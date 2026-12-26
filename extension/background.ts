@@ -274,6 +274,7 @@ api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId)
 api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
 api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
+api.windows?.onFocusChanged?.addListener((windowId) => hostedTabs.windowFocused(windowId, api.windows));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());
 api.tabs.onActivated.addListener(() => appLink.tabActivated());
 // Safari's events come on time while a slowed background's timers don't: each one heard runs the link's waits that are

@@ -768,6 +768,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // The other layout, every window of its with its toolbar, and the person's back. (`noLent`: started with that one's
     // hidden too.)
     var noLent = false
+    var panelPages: [Int: CGRect] = [:] // an extension's panel: where its page is in it
     var warned: Set<Int> = [] // Safari's own warning over the page of these
     func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
         calls.append("toolbars in")
@@ -1032,6 +1033,7 @@ nonisolated final class FakeHostAX: HostAX, @unchecked Sendable {
     override func window(pid: pid_t, number: Int) async -> HostWindow? { await line.window(pid, number) }
     override func windows(pid: pid_t) async -> [HostWindow]? { await line.windows(pid) }
     override func focusPage(pid: pid_t, window: Int) async -> Bool { await line.focusPage(pid, window) }
+    override func panelPage(pid: pid_t, window: Int) async -> CGRect? { await line.ask(pid, fails: nil) { $0.panelPages[window] } }
     override func safariWarns(pid: pid_t, window: Int) async -> Bool { await line.ask(pid, fails: false) { $0.warned.contains(window) } }
     override func safariHead(pid: pid_t, window: Int) async -> (toolbar: Bool, page: CGFloat?)? { await line.safariHead(pid, window) }
     override func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool { await line.setFullScreen(pid, window, on) }

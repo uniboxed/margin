@@ -200,6 +200,19 @@ nonisolated struct HostSafariWindow: Equatable, Sendable {
     let bounds: CGRect?
 }
 
+// A Chrome or Edge item's window with its browser's toolbar, or without it again (`itemToolbar`): its copy's id of it, where
+// it is, and how large its page is there (nil: just made).
+nonisolated struct HostToolbarWindow: Equatable, Sendable {
+    let window: HostSafariWindow
+    let page: CGSize?
+    var color: NSColor? // its page's own, when it said one
+}
+// What hangs from a page's window, on screen, and how round its corners are: Margin's cover over the toolbar is open there.
+nonisolated struct HostHung: Equatable, Sendable {
+    let rect: CGRect
+    let radius: CGFloat
+}
+
 // The crash marker (hosted.json): the apps this Margin started, and the person's own it took in with what giving each back
 // needs. Numbers, bundle ids, launch times and frames only. (A Margin of before 2026-12-23 kept more in it: left out as it's read.)
 nonisolated struct HostMarker: Codable, Equatable, Sendable {

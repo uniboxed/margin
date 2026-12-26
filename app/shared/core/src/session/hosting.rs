@@ -681,6 +681,55 @@ impl Core {
         Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title })
     }
 
+    /// The browser's own toolbar in a Chrome or Edge item's window for a moment, or out of it again (`hostToolbar`): its
+    /// copy makes a window of the other kind around the item's tab, the item's own from then on. `on` None: only asked how
+    /// it is. Its id and bounds, and its page's size there (as the copy says it); None: no window of its own, or the copy
+    /// or its browser refused.
+    async fn item_toolbar(
+        &self,
+        profile: Option<&str>,
+        item: &str,
+        on: Option<bool>,
+        bounds: Option<Rect>,
+        background: bool,
+    ) -> Option<(i64, Option<Rect>, Value, Value)> {
+        let p = self.resolve(profile);
+        let was = self.read(|s| s.item_windows.get(item).filter(|(q, _)| *q == p).map(|(_, id)| *id))?;
+        let mut ask = object(json!({ "itemId": item }));
+        if let Some(on) = on {
+            ask.insert("on".into(), json!(on));
+        }
+        if background {
+            ask.insert("background".into(), json!(true));
+        }
+        if let Some(b) = bounds {
+            let at = json!({ "left": b.x, "top": b.y, "width": b.width, "height": b.height });
+            ask.insert("bounds".into(), at);
+        }
+        let there = || self.read(|s| s.item_windows.contains_key(item));
+        let answer = self.ask_held(&p, "hostToolbar", ask, there).await;
+        let Some(m) = answer.result.as_ref().and_then(SpaceWindowAnswer::from_result) else {
+            let why = answer.error.as_deref().unwrap_or("refused");
+            self.note(format!("window {was} of {p}: not made again {} its toolbar ({why})", with(on == Some(true))));
+            return None;
+        };
+        if m.window_id != was {
+            self.edit(Field::SafariWindows, |s| {
+                if s.item_windows.contains_key(item) {
+                    s.item_windows.insert(item.to_string(), (p.clone(), m.window_id));
+                }
+            });
+            self.edit(Field::Made, |s| s.made.insert(m.window_id));
+            self.note(format!(
+                "window {was} of {p}: made again {} its toolbar: {}",
+                with(on == Some(true)),
+                m.window_id
+            ));
+        }
+        let said = |key: &str| answer.result.as_ref().and_then(|r| r.get(key)).cloned().unwrap_or(Value::Null);
+        Some((m.window_id, m.bounds, said("page"), said("color")))
+    }
+
     /// The address of the web item of profile `p` that the Margin window being made ready waits on at the start (its
     /// requested item while the start waits for the browser): Safari's main window only, http(s) addresses only.
     fn waited_item_url(&self, p: &str, role: Role) -> Option<String> {
@@ -858,6 +907,7 @@ impl Core {
             "openLink",
             "askDefaultBrowser",
             "requestWindow",
+            "itemToolbar",
             "closeWindow",
             "safariFullScreen",
             "safariFocus",
@@ -947,6 +997,24 @@ impl Core {
                         None => Value::Null,
                     }
                 }
+                "itemToolbar" => {
+                    let at = json::object(args.get("bounds")).and_then(|b| {
+                        let n = |k: &str| json::num(b.get(k)).filter(|v| v.is_finite());
+                        Some(Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
+                    });
+                    let on = args.get("on").and_then(Value::as_bool);
+                    let background = args.get("background").and_then(Value::as_bool) == Some(true);
+                    match s("item") {
+                        Some(item) => match c.item_toolbar(s("profile").as_deref(), &item, on, at, background).await {
+                            Some((id, b, page, color)) => {
+                                let b = b.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height }));
+                                json!({ "id": id, "bounds": b, "page": page, "color": color })
+                            }
+                            None => Value::Null,
+                        },
+                        None => Value::Null,
+                    }
+                }
                 "closeWindow" => match swift_int(args.get("windowId")) {
                     Some(n) => json!(c.close_window(s("profile").as_deref(), n).await),
                     None => json!(false),
@@ -1002,6 +1070,10 @@ impl Core {
             }
         });
     }
+}
+
+fn with(on: bool) -> &'static str {
+    if on { "with" } else { "without" }
 }
 
 /// A window a profile's copy made for Margin (`request_window`): its id and bounds as the browser gave them, the mark

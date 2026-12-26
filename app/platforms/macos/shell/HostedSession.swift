@@ -61,6 +61,8 @@ protocol HostedEngine: AnyObject {
     var hasHosts: Bool { get }
     func isHosted(_ id: HostID) -> Bool
     func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? // (Safari's toolbar in for a moment)
+    func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? // (Chrome's or Edge's)
+    func copyWindow(of number: Int) -> Int?
     func warns(_ id: HostID) async -> Bool // (Safari's own warning over that page)
     var shownWindow: Int? { get } // the window of the host shown in Margin's Space (Margin's window in front of it)
     func activateShown(at point: CGPoint?) async // that app in front (a press in Margin's page area around its window; top-left)
@@ -237,6 +239,8 @@ extension HostedEngine {
     func closeOutOfSight(_ id: HostID) async { await close(id) }
     // (A stand-in that doesn't play them: nothing started, nothing hidden.)
     func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? { nil }
+    func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? { nil }
+    func copyWindow(of number: Int) -> Int? { nil }
     func warns(_ id: HostID) async -> Bool { false }
     func hideWoken(bundleId: String, profile: String) {}
     func stopHidingWoken(bundleId: String) {}
@@ -1618,18 +1622,36 @@ final class HostedSession {
     // role, one closed by its copy, one into full screen or out of it, one brought in front.
     func requestSafariWindow(_ profile: String?, role: SafariRole = .main) async -> HostSafariWindow? {
         guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": role.description]) as? JSONObject, let id = int(made["id"]) else { return nil }
-        let b = made["bounds"] as? JSONObject
-        let bounds = b.flatMap { b in num(b["x"]).flatMap { x in num(b["y"]).flatMap { y in num(b["width"]).flatMap { w in num(b["height"]).map { CGRect(x: x, y: y, width: w, height: $0) } } } } }
-        return HostSafariWindow(id: id, bounds: bounds)
+        return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]))
     }
 
     // A Chrome or Edge window for a web item, made by its copy (the core's `requestWindow` with the item: its own window,
     // `Options::item_windows`).
     func requestBrowserWindow(_ profile: String?, item: String?) async -> HostSafariWindow? {
         guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": "main", "item": item ?? NSNull()]) as? JSONObject, let id = int(made["id"]) else { return nil }
-        let b = made["bounds"] as? JSONObject
-        let bounds = b.flatMap { b in num(b["x"]).flatMap { x in num(b["y"]).flatMap { y in num(b["width"]).flatMap { w in num(b["height"]).map { CGRect(x: x, y: y, width: w, height: $0) } } } } }
-        return HostSafariWindow(id: id, bounds: bounds)
+        return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]))
+    }
+
+    // Its browser's toolbar in that window for a moment, or out of it again (the core's `itemToolbar`): the item's window from
+    // then on. `on` nil: only asked how it is.
+    func itemToolbar(_ profile: String?, item: String, on: Bool?, bounds: CGRect?, background: Bool) async -> HostToolbarWindow? {
+        var args: JSONObject = ["profile": profile ?? NSNull(), "item": item]
+        if let on { args["on"] = on }
+        if background { args["background"] = true }
+        if let b = bounds { args["bounds"] = ["x": b.minX, "y": b.minY, "width": b.width, "height": b.height] }
+        guard let made = await call("itemToolbar", args) as? JSONObject, let id = int(made["id"]) else { return nil }
+        let page = (made["page"] as? JSONObject).flatMap { p in num(p["width"]).flatMap { w in num(p["height"]).map { CGSize(width: w, height: $0) } } }
+        return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"])), page: page, color: Self.pageColor(made["color"]))
+    }
+
+    private static func pageColor(_ v: Any?) -> NSColor? { // `#rrggbb`
+        guard let s = v as? String, s.count == 7, s.hasPrefix("#"), let n = Int(s.dropFirst(), radix: 16) else { return nil }
+        return NSColor(srgbRed: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
+    }
+
+    private static func copyRect(_ v: Any?) -> CGRect? {
+        guard let b = v as? JSONObject, let x = num(b["x"]), let y = num(b["y"]), let w = num(b["width"]), let h = num(b["height"]) else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 
     // Chrome's or Edge's copy of `profile` linked (empty: any of that browser's), for the core's `ensureLinked { profile,

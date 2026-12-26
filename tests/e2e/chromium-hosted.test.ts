@@ -192,11 +192,41 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await item.getByText('Download sample').click();
     await reported('download');
 
+    // The browser's toolbar in the item's window for a moment, for an extension's panel (`hostToolbar`): another window
+    // around the same tab, its page never loaded again, and back.
+    const typeOf = (windowId: number) => worker.evaluate((w: number) => chrome.windows.get(w).then((x) => x.type), windowId);
+    const all = () => worker.evaluate(() => chrome.windows.getAll().then((ws) => ws.map((w) => w.id!)));
+    await item.evaluate(() => { (window as any).kept = 'kept'; });
+    const plain = await ask('hostToolbar', { itemId: 't-e2eitem', on: false });
+    assert.equal(await typeOf(plain.windowId), 'popup');
+    assert.equal((await ask('hostToolbar', { itemId: 't-e2eitem' })).color, '#22aa66', 'its page\'s colour, for the cover while its window is made again');
+    const at = { left: 40, top: 60, width: 900, height: 600 };
+    const lent = await ask('hostToolbar', { itemId: 't-e2eitem', on: true, bounds: at });
+    assert.notEqual(lent.windowId, plain.windowId);
+    assert.equal(await typeOf(lent.windowId), 'normal');
+    assert.deepEqual((await tabsOf(lent.windowId)).map((t: any) => t.id), [shown.tabId], 'the item\'s tab alone in it');
+    assert.equal(await item.evaluate(() => (window as any).kept), 'kept', 'its page never loaded again');
+    assert.equal((await ask('hostToolbar', { itemId: 't-e2eitem', on: true })).windowId, lent.windowId, 'there already: as it is');
+
+    // The browser's own page about the item's site, and its extensions' page: one window, over the item's.
+    const its = await ask('hostBrowserPage', { itemId: 't-e2eitem', page: 'site' });
+    await until(async () => String((await tabsOf(its.windowId))[0]?.url).startsWith('chrome://settings/content/siteDetails?site=' + encodeURIComponent(new URL(page.url).origin)),
+      { timeout: 10_000, interval: 50, what: 'the site\'s settings' });
+    const list = await ask('hostBrowserPage', { itemId: 't-e2eitem', page: 'extensions' });
+    await until(async () => String((await tabsOf(list.windowId))[0]?.url).startsWith('chrome://extensions') && !(await all()).includes(its.windowId), { timeout: 10_000, interval: 50, what: 'the extensions\' page in its place' });
+    await worker.evaluate((w: number) => chrome.windows.remove(w), list.windowId);
+
+    const back = await ask('hostToolbar', { itemId: 't-e2eitem', on: false, bounds: at });
+    assert.equal(await typeOf(back.windowId), 'popup');
+    assert.equal(await item.evaluate(() => (window as any).kept), 'kept');
+    await until(async () => !(await all()).includes(lent.windowId), { timeout: 10_000, interval: 50, what: 'the emptied window gone by itself' });
+    assert.equal((await ask('hostShow', { windowId: back.windowId, itemId: 't-e2eitem', url: page.url })).tabId, shown.tabId, 'shown there from then on');
+
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });
     await until(async () => !(await tabsOf(win)).some((t: any) => t.id === second.tabId), { timeout: 10_000, interval: 50, what: 'its tab gone' });
-    await ask('closeWindow', { windowId: win });
-    await until(async () => !(await worker.evaluate((w: number) => chrome.windows.getAll().then((all) => all.some((x) => x.id === w)), win)), { timeout: 10_000, interval: 50, what: 'the window gone' });
+    await ask('closeWindow', { windowId: back.windowId });
+    await until(async () => !(await worker.evaluate((w: number) => chrome.windows.getAll().then((all) => all.some((x) => x.id === w)), back.windowId)), { timeout: 10_000, interval: 50, what: 'the window gone' });
   } finally {
     await context?.close().catch(() => {});
     await relay?.close();

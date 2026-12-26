@@ -2,6 +2,7 @@
 // Application Support as it keeps it (Local State's profiles, each one's Preferences and Secure Preferences, its
 // NativeMessagingHosts), never the person's.
 
+import AppKit
 import Foundation
 
 func chromiumSetupTests() {
@@ -57,4 +58,66 @@ func chromiumSetupTests() {
           some["outside"] as? Bool == true && some["hostFile"] as? String == "ok" && some["extension"] as? String == "on" && some["profiles"] as? Int == 2)
     check("chromium setup: the table: Chrome and Edge, their bundles as the core's",
           ChromiumBrowser.all.map(\.id) == ["chrome", "edge"] && ChromiumBrowser.all.allSatisfy { HostTarget.chromiumBundles[$0.id] == $0.bundle })
+
+    chromiumExtensionTests(root.appendingPathComponent("two", isDirectory: true))
+}
+
+// The extensions turned on in a profile (ChromiumExtensions.swift): its button's name and icon, from the profile's own files.
+private func chromiumExtensionTests(_ root: URL) {
+    let edge = ChromiumBrowser.named("edge")!, data = root.appendingPathComponent(edge.folder)
+    func write(_ path: String, _ bytes: Data) {
+        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : data.appendingPathComponent(path)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? bytes.write(to: url)
+    }
+    func write(_ path: String, _ value: Any) { write(path, try! JSONSerialization.data(withJSONObject: value)) }
+    func id(_ c: String) -> String { String(repeating: c, count: 32) }
+    func names(_ copy: String) -> [String]? { ChromiumExtensions.enabled(edge, copy: copy, root: root)?.map(\.name) }
+    let margin = ChromiumSetup.extensionId, own = root.appendingPathComponent("mine").path
+    check("chromium extensions: a browser never run: not known", names("copy-one-1") == nil)
+    let action: [String: Any] = ["action": ["default_popup": "p.html", "default_icon": ["16": "s.png", "48": "b.png"]]]
+    func entry(_ name: String, _ more: [String: Any] = [:], _ manifest: [String: Any] = action) -> [String: Any] {
+        ["path": "\(name)/1.0_0", "location": 1, "manifest": manifest.merging(["name": name]) { a, _ in a }].merging(more) { $1 }
+    }
+    write("Local State", ["profile": ["info_cache": ["Default": ["name": "One"], "Profile 1": ["name": "Two"], "Profile 2": ["name": "Three"]]]])
+    write("Default/Preferences", ["extensions": ["settings": [margin: ["location": 4], id("a"): entry("Only here")]]])
+    write("Profile 1/Preferences", ["extensions": ["settings": [id("b"): entry("Turned off since", ["disable_reasons": [1]])]]])
+    write("Profile 1/Secure Preferences", ["extensions": ["settings": [
+        margin: ["location": 4, "path": own], id("b"): entry("zebra"), id("c"): entry("Off", ["disable_reasons": [1]]), id("d"): entry("Built in", ["location": 5]),
+        id("e"): entry("No button", [:], ["content_scripts": []]), id("f"): entry("Beside", [:], ["action": [:], "side_panel": ["default_path": "s.html"]]),
+        id("g"): ["path": own, "location": 4], id("h"): entry("Old kind", [:], ["browser_action": [:]]), id("i"): entry("Outside", ["path": "../../x", "manifest": NSNull()]), "not-an-id": entry("Odd"),
+    ]]])
+    write(own + "/manifest.json", ["name": "__MSG_app__", "default_locale": "en", "action": ["default_icon": "s.png"]])
+    write(own + "/_locales/en/messages.json", ["APP": ["message": "Loaded by hand"]])
+    write("Default/Local Extension Settings/\(margin)/000003.log", Data("\u{1}dataMeta:link{\"profile\":\"copy-one-1\"}".utf8))
+    write("Profile 1/Local Extension Settings/\(margin)/000005.ldb", Data([0xff, 0xfe]) + Data("{\"profile\":\"copy-two-2\"}".utf8))
+    check("chromium extensions: the profile by Margin's own copy in it", names("copy-one-1") == ["Only here"], "\(names("copy-one-1") ?? [])")
+    let two = ChromiumExtensions.enabled(edge, copy: "copy-two-2", root: root)
+    check("chromium extensions: those turned on that have a button, the signed file's word taken; never Margin's own nor the browser's built in",
+          two?.map(\.name) == ["Beside", "Loaded by hand", "Old kind", "zebra"], "\(two?.map(\.name) ?? [])")
+    check("chromium extensions: one with a panel is waited for longer", two?.map(\.waits) == [2, 1.2, 1.2, 4] && two?.first?.id == "chrome-extension:" + id("f"))
+    check("chromium extensions: each one's id is one the toolbar may ask for", two?.allSatisfy { SafariTool.extensionID($0.id) && ChromiumExtensions.isId($0.id) } == true
+          && !ChromiumExtensions.isId("chrome-extension:" + id("z")) && !ChromiumExtensions.isId("chrome-extension:abc"))
+    check("chromium extensions: a copy no profile has, with Margin on in two: not known, never a guess", names("copy-three") == nil)
+    write("Default/Preferences", ["extensions": ["settings": [id("a"): entry("Only here")]]])
+    check("chromium extensions: ...on in one alone: that one", names("copy-three")?.count == 4)
+    // Its icon, from any profile that has it; never a file outside its folder.
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSColor.red.setFill()
+    NSBezierPath(ovalIn: NSRect(x: 8, y: 8, width: 32, height: 32)).fill()
+    NSGraphicsContext.restoreGraphicsState()
+    let png = rep.representation(using: .png, properties: [:])!
+    write("Profile 1/Extensions/zebra/1.0_0/b.png", png)
+    write(own + "/s.png", png)
+    let icons = SafariExtensionIcons.answer(["chrome-extension:" + id("z")], folders: []) { _ in nil }
+    check("chromium extensions: its own icon", ChromiumExtensions.icon("chrome-extension:" + id("b"), root: root)?.plain == false && ChromiumExtensions.icon("chrome-extension:" + id("g"), root: root) != nil)
+    check("chromium extensions: none where there's no picture", ChromiumExtensions.icon("chrome-extension:" + id("f"), root: root) == nil && ChromiumExtensions.icon("chrome-extension:" + id("i"), root: root) == nil && icons.isEmpty)
+    // Its row in the browser's own menu.
+    let all = ["Reader", "Reader Plus", "Très bien"], row = { ChromiumToolbarAX.calls($0, $1, of: all) }
+    check("chromium toolbar: an extension's row: its name alone, Chrome's with a mark after it, Edge's with a space",
+          row("Reader", "Reader") && row("Reader, Ask on every visit. Select to change", "Reader") && row("Reader Allowed only when clicked", "Reader") && row("Très bien No access needed", "Très bien"))
+    check("chromium toolbar: ...never one whose name goes on, nor its other buttons",
+          !row("Readers", "Reader") && !row("Reader Plus Allowed on All Sites", "Reader") && row("Reader Plus Allowed on All Sites", "Reader Plus") && !row("Pin Reader to toolbar", "Reader") && !row("Reader", ""))
 }

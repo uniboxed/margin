@@ -132,6 +132,8 @@ final class LateHostEngine: HostedEngine {
     var hasHosts: Bool { engine.hasHosts }
     func isHosted(_ id: HostID) -> Bool { engine.isHosted(id) }
     func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, press) }
+    func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? { await engine.overBrowserToolbar(window, waits: waits, press) }
+    func copyWindow(of number: Int) -> Int? { engine.copyWindow(of: number) }
     func warns(_ id: HostID) async -> Bool { await engine.warns(id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
@@ -195,6 +197,7 @@ extension Shell {
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
+        host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
         let links = ShellHostedLinks(shell: self)

@@ -62,8 +62,7 @@ nonisolated enum ChromiumSetup {
         guard let local = json(data.appendingPathComponent("Local State")),
               let cache = (local["profile"] as? [String: Any])?["info_cache"] as? [String: Any] else { return ("unknown", 0) }
         var on = 0, added = 0
-        for folder in cache.keys.sorted() where !folder.isEmpty && !folder.contains("/") && folder != ".." {
-            let dir = data.appendingPathComponent(folder)
+        for dir in profiles(cache, data) {
             let prefs = json(dir.appendingPathComponent("Preferences"))
             let secure = json(dir.appendingPathComponent("Secure Preferences"))
             let entry = [secure, prefs].compactMap { settings(of: $0) }.first
@@ -74,10 +73,17 @@ nonisolated enum ChromiumSetup {
         return (on > 0 ? "on" : added > 0 ? "off" : "missing", on)
     }
 
-    // Margin's entry in a preferences file's `extensions.settings`.
-    private static func settings(of prefs: [String: Any]?) -> [String: Any]? {
-        ((prefs?["extensions"] as? [String: Any])?["settings"] as? [String: Any])?[extensionId] as? [String: Any]
+    private static func profiles(_ cache: [String: Any], _ data: URL) -> [URL] {
+        cache.keys.sorted().filter { !$0.isEmpty && !$0.contains("/") && $0 != ".." }.map { data.appendingPathComponent($0) }
     }
+    // The folders of a browser's profiles.
+    static func profiles(data: URL) -> [URL] {
+        ((json(data.appendingPathComponent("Local State"))?["profile"] as? [String: Any])?["info_cache"] as? [String: Any]).map { profiles($0, data) } ?? []
+    }
+
+    // Margin's entry in a preferences file's `extensions.settings`.
+    private static func settings(of prefs: [String: Any]?) -> [String: Any]? { entries(of: prefs)[extensionId] as? [String: Any] }
+    static func entries(of prefs: [String: Any]?) -> [String: Any] { ((prefs?["extensions"] as? [String: Any])?["settings"] as? [String: Any]) ?? [:] }
     // On: no reason to be off (`disable_reasons`, a list or a bit set, empty or 0), and not the old `state` 0.
     static func enabled(_ entry: [String: Any]) -> Bool {
         if let state = entry["state"] as? Int, state == 0 { return false }
@@ -88,7 +94,7 @@ nonisolated enum ChromiumSetup {
         }
     }
 
-    private static func json(_ url: URL) -> [String: Any]? {
+    static func json(_ url: URL) -> [String: Any]? {
         // (Preferences files run to a few MB at most; a larger one isn't read.)
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path), (attrs[.size] as? Int ?? 0) <= 32 << 20,
               let data = try? Data(contentsOf: url) else { return nil }

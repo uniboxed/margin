@@ -332,6 +332,7 @@ extension HostEngine {
                             alpha = max(alpha, its?.alpha ?? 0)
                             if run.hung?.rect != open { run.hung = open.map { (window, $0) }; boundsChanged?(window) }
                             if !up, opened || sys.now() - t1 > 1.2 { break }
+                            if shown != h.id { break } // (a press in the split's other pane)
                             await sys.sleep(0.03)
                         }
                     }
@@ -349,7 +350,7 @@ extension HostEngine {
         }
     }
     // A press in Margin beside the panel: closed (it goes with the toolbar).
-    func shutToolbar() { if let run = safari, run.lends { run.shuts = true } }
+    func shutToolbar() { lent?.shuts = true; if let run = safari, run.lends { run.shuts = true } }
     // Safari's own warning over the page of an item shown now (HostAX `safariWarns`).
     func warns(_ id: HostID) async -> Bool {
         guard let run = safari, let h = hosts[id], h.isSafari, h.pid == run.app.pid, visible[id] != nil else { return false }
@@ -375,7 +376,7 @@ extension HostEngine {
         _ = await serial { for h in pagesSeen(run) { await place(h) } }
     }
     // Something of Safari's hangs from that window: a popover, a menu's window aside (and the line with a link's address).
-    private func hangs(from window: Int, of pid: pid_t) -> ServerWindow? {
+    func hangs(from window: Int, of pid: pid_t) -> ServerWindow? {
         let own = Set(heldWindows)
         return (sys.serverWindows(pid: pid) ?? []).first { w in
             w.onScreen && w.alpha > 0 && w.number != window && !own.contains(w.number) && w.bounds.width >= 80 && w.bounds.height >= 40
@@ -383,8 +384,8 @@ extension HostEngine {
         }
     }
     private static let lentTop: CGFloat = 90
-    // That popover without its arrow and the room for its shadow: Margin's cover over the toolbar is open there.
-    var hungOver: CGRect? { safari?.hung?.rect.insetBy(dx: 13, dy: 13) }
+    // (That popover without its arrow and the room for its shadow. Chrome's or Edge's: `whileOpen`.)
+    var hungOver: HostHung? { lent?.hung ?? safari?.hung.map { HostHung(rect: $0.rect.insetBy(dx: 13, dy: 13), radius: 18) } }
 
     // New pages given their windows' keys (a new window has them in its address field), then the focused one in front again.
     func focusPages(_ ids: [HostID]) async -> String? {

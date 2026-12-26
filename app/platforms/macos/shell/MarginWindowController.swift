@@ -2004,6 +2004,24 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The wallpaper cut expands only around the app whose real window is smaller
     // than its pane. Hit testing continues to use the original, unexpanded holes.
     private(set) var windowAppGrounds: [Int: WindowGroundView] = [:]
+    // A page covered whole by its own plain colour while its window is made again (HostEngine `remade`), then faded out.
+    private(set) var pageCover: NSView?
+    func coverPage(_ number: Int, _ color: NSColor?) {
+        if let color {
+            guard let its = windowAppGrounds[number], let content = panel.contentView, !its.isHidden else { return }
+            pageCover?.removeFromSuperview()
+            let view = NSView(frame: its.frame)
+            view.wantsLayer = true
+            view.layer?.backgroundColor = color.cgColor
+            view.layer?.cornerRadius = its.layer?.cornerRadius ?? 0
+            view.layer?.maskedCorners = its.layer?.maskedCorners ?? []
+            content.addSubview(view, positioned: .above, relativeTo: windowAppGrounds.values.max { a, b in (content.subviews.firstIndex(of: a) ?? 0) < (content.subviews.firstIndex(of: b) ?? 0) })
+            pageCover = view
+        } else if let view = pageCover {
+            pageCover = nil
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.1; view.animator().alphaValue = 0 }, completionHandler: { view.removeFromSuperview() })
+        }
+    }
     var windowAppGround: WindowGroundView? { hosted.flatMap { windowAppGrounds[$0] } }
     private var windowAppGroundMessage: String?
 
@@ -2085,7 +2103,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let under = CGRect(x: opening.minX - card.minX, y: title - card.minY, width: opening.width, height: opening.maxY - title)
             view.show(color: .windowBackgroundColor, hole: under, radii: [])
             view.tone(under, above: true)
-            view.cut(owner?.hungOver?().map { local($0).offsetBy(dx: -card.minX, dy: -card.minY) }, radius: 18)
+            let hung = owner?.hungOver?()
+            view.cut(hung.map { local($0.rect).offsetBy(dx: -card.minX, dy: -card.minY) }, radius: hung?.radius ?? 0)
         }
         func message(_ byApps: Bool) -> String {
             let parts = cuts.map { cut -> String in
@@ -2936,8 +2955,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (On another display: the one in use from here on. On the Desktop no press makes a window the key one.)
         if options.onDesktop, here, let owner, owner.front !== self, owner.over(self) == nil, contentFrame.contains(at), landsHere(at) { owner.uses(self) }
         guard owner?.over(self) == nil else { return } // (under another window of Margin's: nobody pressed it)
-        // (Safari's panel closes at a press in its page, but not at one in Margin. A menu of the panel's reaches past it: that press isn't Margin's.)
-        if let hung = owner?.hungOver?(), contentFrame.contains(at), !hung.contains(at), onPanel(at) { owner?.shutToolbar?() }
+        // (A browser's panel closes at a press in its page, but not at one in Margin. A menu of the panel's reaches past it: that press isn't Margin's.)
+        if let hung = owner?.hungOver?()?.rect, contentFrame.contains(at), !hung.contains(at), onPanel(at) { owner?.shutToolbar?() }
         let route = core.pressRoute(at, onHits: onHits, pageArea: window.pageRect, card: cardHole, here: here)
         switch route == .none || landsHere(at) ? route : .none {
         case .caught:
@@ -3735,6 +3754,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     private static let toolbarAX = SafariChromeAX()
+    private static let chromiumAX = ChromiumToolbarAX()
     private var toolInFlight = false
     private var toolHandoff: Int?
 
@@ -3755,20 +3775,21 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let unavailable: JSONObject = ["ok": true, "result": false]
         guard !toolInFlight, let session = (owner?.source as? LibraryWindowSource)?.session,
               let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
-              let open = session.open[item], let profile = open.profile, open.host.raw.hasPrefix("safari:"),
+              let open = session.open[item], let profile = open.profile, let target = session.engine.target(ofWindow: session.engine.shownWindow ?? 0), target.id == open.host, target.copyWindow != nil,
               let action = payload["action"] as? String, let url = payload["url"] as? String,
               let address = URL(string: url), ["http", "https"].contains(address.scheme?.lowercased() ?? ""),
               let host = address.host, !host.isEmpty, let number = session.engine.shownWindow else { return unavailable }
-        func current() -> Bool {
+        // (`now`: its window, another one while its browser's toolbar is there.)
+        func current(_ now: Int? = nil) -> Bool {
             !isClosed && isShown && hosting && pageState == .shown && session.hostingWindow == id &&
             session.shown[id] == item && session.open[item] == open && session.engine.shown == open.host &&
-            session.engine.shownWindow == number && session.library.address(ofItem: item) == url
+            session.engine.shownWindow == now ?? number && session.library.address(ofItem: item) == url
         }
         guard current() else { return unavailable }
         toolInFlight = true
         defer { toolInFlight = false }
         if action == "screenshot" {
-            guard let window = session.safariWindows[SafariKey(profile, open.host.safariRole)],
+            guard let window = target.chromium == nil ? session.safariWindows[SafariKey(profile, open.host.safariRole)] : session.engine.copyWindow(of: number),
                   let tabId = session.safariTabs[item] else { return unavailable }
             let answer = await session.links.request(profile: profile, "hostPicture", [
                 "windowId": window, "itemId": item, "tabId": tabId, "url": url, "screenshot": true
@@ -3781,6 +3802,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": pasteboard.writeObjects([image])]
         }
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
+        if let its = target.chromium { return ["ok": true, "result": await chromiumTool(tool, its.browser, profile, item, number, session) { current($0) }] }
         // (Safari's windows with no toolbar (SafariBare.swift): which extensions there are is read from its files, never from
         // the hidden toolbar: reading that by Accessibility made Safari save it hidden into the person's own settings, the real
         // Mac 2026-12-20 00:59:10.)
@@ -3807,6 +3829,34 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": buttons.map { ["id": $0.id, "name": $0.name] }]
         }
         return ["ok": true, "result": true]
+    }
+
+    // The same of a page of Chrome's or Edge's. A site's settings and the extensions' page are the browser's own pages, in a
+    // window of its own over the page (its copy opens them: hosted.ts `browserPage`); which extensions there are is read from
+    // the profile's files; one opens from the browser's toolbar, there for as long as its panel (`overBrowserToolbar`).
+    private func chromiumTool(_ tool: SafariTool, _ browser: String, _ profile: String, _ item: String, _ number: Int, _ session: HostedSession, _ current: @escaping (Int) -> Bool) async -> Any {
+        func read() async -> [ChromiumExtensions.Extension]? {
+            guard let b = ChromiumBrowser.named(browser) else { return nil }
+            return await Task.detached(priority: .userInitiated) { ChromiumExtensions.enabled(b, copy: profile) }.value
+        }
+        guard let pid = hostedPid(number) else { return false }
+        switch tool {
+        case .permissions, .settings:
+            let answer = await session.links.request(profile: profile, "hostBrowserPage", ["itemId": item, "page": tool == .settings ? "extensions" : "site"])
+            return answer.error == nil && answer.result?["windowId"] != nil
+        case .extensions:
+            return await read().map { $0.map { ["id": $0.id, "name": String($0.name.prefix(48))] } as Any } ?? "unread"
+        case .button(let id):
+            // (One turned off or taken out since: nothing. Not readable: the browser's own menu, to pick from.)
+            let all = await read(), its = all?.first { $0.id == id }
+            guard current(number), all == nil || its != nil else { return false }
+            return await session.engine.overBrowserToolbar(number, waits: its?.waits ?? 1.2) { now in
+                guard current(now) else { return nil }
+                return await Self.chromiumAX.open(its?.name, of: all?.map(\.name) ?? [], pid: pid, window: now)
+            } ?? false
+        case .inspector, .console:
+            return await Self.chromiumAX.open(tool == .inspector ? .inspector : .console, pid: pid)
+        }
     }
 
     static func toolbarImage(_ text: String) -> NSPasteboardItem? {
@@ -4216,7 +4266,7 @@ final class MarginWindows {
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
     var windowedApp: ((Int) -> pid_t?)?
     var buttonsOf: ((Int) -> pid_t?)? // the windows whose buttons are painted out (HostEngine `buttonsPid`)
-    var hungOver: (() -> CGRect?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
+    var hungOver: (() -> HostHung?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
     var shutToolbar: (() -> Void)? // a press in Margin beside it: closed, and Safari's toolbar out
     var titleInView: ((Int) -> CGFloat?)? // a page's window whose title bar lies over the page: how tall it is
     var staysPut: ((Int) -> (pid: pid_t, app: String, asked: CGRect?, sizes: Bool, asks: Bool, page: Bool)?)? // a hosted window (HostEngine `staysPut`)

@@ -105,6 +105,9 @@ const PANE_TOOLS_MIN = 28;
 
 type Pin = { id: string, name: string, profile?: string };
 type ExtIcon = { src: string, plain: boolean };
+// The browser a page is in: Safari's controls, or those Chrome's and Edge's pages have on the Mac (docs/PROTOCOL.md
+// `hostToolbar`, `hostBrowserPage`).
+const BROWSER_NAMES: Record<string, string> = { safari: 'Safari', chrome: 'Chrome', edge: 'Edge' };
 // (Safari opens these only from its toolbar, which Margin brings in for a moment: not one started before Margin could.)
 const TOOLBAR_LATER = 'Quit and reopen Margin once to use this.';
 function validPin(p: any): p is Pin {
@@ -131,7 +134,9 @@ export function installToolbar(rt: Rt) {
   const warned = (id: number) => warnings.has(id) ? warningColor(dark()) : null;
   // A page that hasn't said its colour yet: on a dark Mac Safari's page is empty and as dark as its warnings till then, never
   // the theme's white.
-  const empty = (id: number, url: string) => dark() && (rt.state?.spaces?.[lastSpace]?.browser || 'safari') === 'safari'
+  // (An open page says its browser when it isn't its space's: one of another space's kept since.)
+  const browserOf = (id: number) => (rt.state?.tabs?.[id] as { browser?: string } | undefined)?.browser || rt.state?.spaces?.[lastSpace]?.browser || 'safari';
+  const empty = (id: number, url: string) => dark() && browserOf(id) === 'safari'
     && !host.toolbarTints?.said(id, url) ? warningColor(true) : null;
   let lastSpace = -1;
   const endsOf = (id: number, url: string, loading?: boolean) => warnings.has(id)
@@ -349,13 +354,16 @@ export function installToolbar(rt: Rt) {
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     lastSpace = shown.index;
-    const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
+    const browser = tab ? browserOf(tab.id) : 'safari', safari = browser === 'safari', its = BROWSER_NAMES[browser] ?? 'your browser';
+    // (A pin belongs to its profile. Chrome's and Edge's by their browser too: with none chosen, each has one of its own.)
+    const profile = safari ? space?.profile || host.platform.features?.profileNames?.fallback?.safari || ''
+      : `${browser}:${(space?.browser || 'safari') === browser ? space?.profile || '' : ''}`;
     // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
     const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
     paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id));
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
-    const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark, strongInk(),
+    const key = web ? [compact, tab.id, tab.url, browser, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark, strongInk(),
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode, paneId, addsSplit] : persistent
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
@@ -520,8 +528,15 @@ export function installToolbar(rt: Rt) {
       if (rt.destroyed || token !== generation) return;
       if (ok === true) {
         if (action === 'screenshot') rt.showToast('Screenshot copied');
-        if (action === 'settings') rt.showToast('Choose Extensions in Safari Settings');
-      } else rt.showToast(({
+        if (action === 'settings' && safari) rt.showToast('Choose Extensions in Safari Settings');
+      } else rt.showToast((!safari ? {
+        inspector: `Couldn’t open ${its}’s developer tools.`,
+        console: `Couldn’t open ${its}’s developer tools.`,
+        permissions: `Couldn’t open ${its}’s settings for this site.`,
+        settings: `Couldn’t open ${its}’s extensions page.`,
+        extension: `This extension isn’t available in ${its} now.`,
+        screenshot: 'Couldn’t copy a screenshot of this tab.',
+      } as Record<string, string> : {
         inspector: 'Enable web developer features in Safari Settings › Advanced.',
         console: 'Enable web developer features in Safari Settings › Advanced.',
         permissions: ok === 'no toolbar' ? TOOLBAR_LATER : 'Use Safari Settings › Websites to manage permissions.',
@@ -619,7 +634,7 @@ export function installToolbar(rt: Rt) {
           popup.append(b);
           return b;
         }
-        setting('Site permissions in Safari', 'permissions', 'Notifications', 'Manage in Safari', () => void perform('permissions'));
+        setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
         setting('Developer Mode', 'developer', 'Developer Mode', dev ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(dev));
         const auto = setting('Automatic Picture-In-Picture', 'permissions', 'Automatic Picture-In-Picture', 'Unavailable', () => {});
         auto.disabled = true;
@@ -670,7 +685,7 @@ export function installToolbar(rt: Rt) {
         heading(url.host);
         const more = () => popup.append(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
-        row('Site permissions in Safari', 'permissions', () => void perform('permissions'));
+        row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(dev));
         if (dev && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
@@ -687,8 +702,8 @@ export function installToolbar(rt: Rt) {
           row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
         }
       } else {
-        heading('Safari extensions');
-        row('Safari Settings…', 'extensions', () => void perform('settings'));
+        heading(its + ' extensions');
+        row(safari ? 'Safari Settings…' : `Manage in ${its}…`, 'extensions', () => void perform('settings'));
         const list = doc.createElement('div');
         popup.append(list);
         function show(items: Pin[] | null, bare = false) {
@@ -699,14 +714,18 @@ export function installToolbar(rt: Rt) {
             const pinned = pins.some((x) => x.id === p.id);
             const open = button(p.name, null, () => void perform('extension', p.id), p.name);
             open.prepend(extMark(p));
-            open.disabled = !items?.some((x) => x.id === p.id);
+            // (Not readable: Chrome's or Edge's own menu opens for it, to pick from.)
+            open.disabled = !(bare && !safari) && !items?.some((x) => x.id === p.id);
             const pin = button((pinned ? 'Unpin ' : 'Pin ') + p.name, 'pin', () => togglePin(p));
             pin.setAttribute('aria-pressed', String(pinned));
             line.append(open, pin);
             list.append(line);
           }
           const note = doc.createElement('small');
-          note.textContent = items == null ? 'Checking Safari’s toolbar…' : bare
+          note.textContent = !safari ? items == null ? `Checking ${its}’s extensions…` : bare
+            ? `Margin couldn’t read which extensions are on. Choose Manage in ${its}… to see them.` : items.length
+            ? 'Pin a button to this profile’s toolbar.' : 'No extensions with a button are on in this profile.'
+            : items == null ? 'Checking Safari’s toolbar…' : bare
             ? 'Margin couldn’t read which extensions are on. Check Safari Settings › Extensions.' : items.length
             ? 'Pin a button to this profile’s toolbar.' : 'No extension buttons available. Check Safari Settings › Extensions and Safari’s toolbar.';
           list.append(note);
@@ -714,7 +733,7 @@ export function installToolbar(rt: Rt) {
         show(null);
         void native('extensions').then((result) => {
           if (panel !== popup || token !== generation) return;
-          show(Array.isArray(result) ? result.filter(validPin) : [], result === 'no toolbar');
+          show(Array.isArray(result) ? result.filter(validPin) : [], result === 'no toolbar' || result === 'unread');
           place();
           rt.panelChanged();
         });

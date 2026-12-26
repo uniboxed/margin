@@ -721,10 +721,10 @@ func glueScenario() async {
       made.shutToolbar = { shut += 1 }
       c.pressed(at)
       let none = shut
-      made.hungOver = { CGRect(x: at.x - 40, y: at.y - 40, width: 80, height: 80) }
+      made.hungOver = { HostHung(rect: CGRect(x: at.x - 40, y: at.y - 40, width: 80, height: 80), radius: 18) }
       c.pressed(at)
       let inside = shut
-      made.hungOver = { CGRect(x: at.x + 40, y: at.y + 40, width: 80, height: 80) }
+      made.hungOver = { HostHung(rect: CGRect(x: at.x + 40, y: at.y + 40, width: 80, height: 80), radius: 18) }
       c.pressed(at)
       check("Safari's panel: a press in Margin beside it closes it, one in it doesn't, nor any with none open", none == 0 && inside == 0 && shut == 1, "\(none) \(inside) \(shut)")
       made.hungOver = hung

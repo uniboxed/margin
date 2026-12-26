@@ -121,6 +121,165 @@ extension HostEngine {
         }
     }
 
+    // ---- its toolbar, for a moment ----
+
+    // An extension opens from its browser's toolbar and nowhere else, and a page's window here has none. So its copy makes an
+    // ordinary window round the page (its page goes on: nothing is loaded again), with the toolbar, for as long as what
+    // `press` opened there is open, then a popup again. Margin draws over the toolbar as over the title bar, from before
+    // it's there until after it's gone, and the page starts lower meanwhile, as Safari's does (`overToolbar`).
+    struct Lent {
+        let id: HostID
+        var remaking: HostID? // one window going, the other coming
+        // (From the press until what it opens is there: none of a split's windows raised, and no pane taken for the one in use by
+        // its window's keys. Raised then, the other pane's page of the same browser had them, and the panel shut as it came.)
+        var opens = false
+        var pressed = false
+        var shuts = false // a press in Margin beside what's open
+        var hung: HostHung?
+    }
+    private static let toolbar: CGFloat = 87 // (its tabs' row and its toolbar: Chrome 159's; read as soon as its page is there)
+
+    // (`waits`: how long the panel may take to come. A page or script of the extension's comes first.) Nil: no toolbar came.
+    // `press`: nil when it wasn't taken, else the window of the browser's menu it was made in, which goes as the panel comes
+    // (0: none).
+    func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? {
+        guard itemToolbar != nil, let h = hosts.values.first(where: { $0.window == window && $0.isPage && !$0.isSafari }) else { return nil }
+        // (There already, beside a side panel: pressed in it.)
+        if let lent, lent.id == h.id, lent.remaking == nil, lent.pressed, !lent.shuts { return await press(h.window) != nil }
+        let pid = h.pid, asks = browserAsks[pid] ?? Turns()
+        browserAsks[pid] = asks
+        return await withCheckedContinuation { c in
+            Task {
+                await asks.take {
+                    guard lent == nil, hosts[h.id] === h, h.window == window, visible[h.id] != nil, !quitting, !hidden else { return c.resume(returning: false) }
+                    let t0 = sys.now(), popup = h.popupTop ?? h.top
+                    h.popupTop = popup
+                    lent = Lent(id: h.id)
+                    defer { lent = nil }
+                    tops(h, Self.toolbar)
+                    let copy = h.copy
+                    if await remade(h, toolbar: true) {
+                        await readTop(h)
+                        if visible.count > 1 { look(); await returning?.value } // (all of the split in its place first)
+                        // (Its browser's main window: made as another one closed, it isn't by itself. macOS gives the keys to that one as
+                        // the menu and the panel close, and a page out of sight stood over it each time, 2026-12-26.)
+                        await h.ax.makeMain(pid: pid, window: h.window)
+                        lent?.opens = true
+                        let menu = await press(h.window), pressed = menu != nil
+                        note("\(h.id): its browser's toolbar in for \(pressed ? "a press" : "a press that wasn't taken") in \(ms(t0)) ms, \(Int(h.top)) pt above the page")
+                        lent?.pressed = pressed
+                        c.resume(returning: pressed)
+                        if let menu { await whileOpen(h, asks, menu: menu, waits: waits) }
+                        lent?.opens = false
+                        if lent?.hung != nil { lent?.hung = nil; boundsChanged?(h.window) }
+                    } else {
+                        count("no toolbar came")
+                        c.resume(returning: nil)
+                        if h.copy == copy { return tops(h, popup) }
+                    }
+                    await untilShown { hosts[h.id] === h && sys.processRuns(pid: pid) }
+                    // (Refused or not answered: its toolbar would stay in it, drawn over.)
+                    let t2 = sys.now()
+                    for again in 0..<3 where hosts[h.id] === h && !quitting && sys.processRuns(pid: pid) {
+                        if again > 0 { await sys.sleep(0.3) }
+                        if await remade(h, toolbar: false, top: popup) { return note("\(h.id): its browser's toolbar out again in \(ms(t2)) ms") }
+                    }
+                    if hosts[h.id] === h { count("a toolbar kept"); note("\(h.id): its browser's toolbar is still in its window") }
+                }
+            }
+        }
+    }
+    // As long as something hangs from its window, or lies beside its page there (an extension's side panel).
+    private func whileOpen(_ h: Host, _ asks: Turns, menu: Int, waits: Double) async {
+        var opened = false, alpha = 0.0, beside = false, mine = shown == h.id, t = sys.now(), last: Int?, came = 0.0, edge: CGVector?
+        func goes() -> Bool { lent?.shuts != true && hosts[h.id] === h && visible[h.id] != nil && !asks.waits && !quitting && !hidden && sys.processRuns(pid: h.pid) }
+        while goes() {
+            let its = hangs(from: h.window, of: h.pid)
+            // (The menu gone, by a pick in it or without one: what it opens may still come.)
+            if let its, its.number != menu, !opened { opened = true; lent?.opens = false; look() } else if its?.number == menu { t = sys.now() }
+            if let its, its.number != last { (last, alpha, came, edge) = (its.number, 0, sys.now(), nil) }
+            // (Fading as it closes: shut before it's gone, or the toolbar is seen there.)
+            // (A panel is its page, the edge round it left out, as soon as the page is there. The menu, and one with no edge of
+            // its own, is all of its window, its corners round.)
+            if let its, its.number != menu, edge == nil, sys.now() - came < 2, let page = await h.ax.panelPage(pid: h.pid, window: its.number) { edge = CGVector(dx: page.minX - 0.5, dy: page.minY - 0.5) } // (but its line)
+            let open = its.flatMap { its -> HostHung? in
+                guard its.alpha >= alpha - 0.01 else { return nil }
+                guard let edge else { return HostHung(rect: its.bounds, radius: 12) }
+                return HostHung(rect: CGRect(x: its.bounds.minX + edge.dx, y: its.bounds.minY + edge.dy, width: its.bounds.width - 2 * edge.dx, height: its.bounds.height - edge.dy), radius: 0)
+            }
+            alpha = its == nil ? 0 : max(alpha, its!.alpha)
+            if lent?.hung != open { lent?.hung = open; boundsChanged?(h.window) }
+            // (A press in the split's other pane, taken for that one: what's open here closes, as at one in its own page.)
+            if shown == h.id { mine = true } else if mine, !beside { return }
+            if its == nil, opened || sys.now() - t > waits {
+                beside = await isBeside(h)
+                if !beside { return }
+            }
+            await sys.sleep(beside ? 0.4 : 0.03)
+        }
+    }
+    private func toolbarNow(_ h: Host) async -> HostToolbarWindow? {
+        guard let item = h.target.chromium?.item else { return nil }
+        return await itemToolbar?(h.target.copyWindow?.profile, item, nil, nil, false)
+    }
+    private func isBeside(_ h: Host) async -> Bool {
+        guard let page = await toolbarNow(h)?.page, let width = sys.bounds(window: h.window)?.width else { return false }
+        return page.width < width - 60
+    }
+    // How much there is above its page: more with the person's bookmarks shown.
+    private func readTop(_ h: Host) async {
+        guard let now = await toolbarNow(h), let page = now.page, let all = now.window.bounds, case let top = (all.height - page.height).rounded(), (60...200).contains(top), top != h.top else { return }
+        tops(h, top)
+        _ = await serial { await place(h) }
+    }
+    private func tops(_ h: Host, _ top: CGFloat) {
+        guard h.top != top else { return }
+        h.top = top
+        if visible[h.id] != nil { boundsChanged?(h.window) }
+    }
+    // The other kind of window round its page, in its last one's place. (`top`: what's above its page there, known from then on.)
+    private func remade(_ h: Host, toolbar on: Bool, top: CGFloat? = nil) async -> Bool {
+        guard let item = h.target.chromium?.item else { return false }
+        let pid = h.pid, old = h.window, was = h.top, profile = h.target.copyWindow?.profile, there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
+        // (Its page moves to the new window at once and is drawn there some 50 ms later, black till then: its own plain colour
+        // over it meanwhile, as a tab that's coming to the front has.)
+        if visible[h.id] != nil, let color = await toolbarNow(h)?.color { coverTurn += 1; covers?(old, color) }
+        let turn = coverTurn
+        lent?.remaking = h.id
+        defer {
+            lent?.remaking = nil
+            Task { await sys.sleep(0.07); if turn == coverTurn { covers?(h.window, nil) } }
+        }
+        if let top { h.top = top }
+        let at = aim(h)
+        h.top = was
+        // (The keys gone to another app by then, or to the split's other pane, which closed what was open: they stay there.)
+        guard let made = await itemToolbar?(profile, item, on, at, shown != h.id || !on && !isFront(pid)) else { return false }
+        guard made.window.id != h.copy else { if let top { tops(h, top) }; return true } // (that way already)
+        let t = sys.now()
+        var number: Int?
+        while number == nil, sys.now() - t < 2, sys.processRuns(pid: pid), !quitting {
+            number = newWindow(pid, besides: there, near: made.window.bounds)
+            if number == nil { await sys.sleep(0.004) }
+        }
+        guard hosts[h.id] === h else { // (its row closed meanwhile)
+            leaving.append(Leaving(profile: profile, copy: made.window.id, pid: pid, window: number))
+            closeLeaving()
+            return false
+        }
+        h.copy = made.window.id
+        guard let number else { note("\(h.id): its window \(old) made again, not seen"); return false }
+        let window = await h.ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)
+        (h.window, h.listed, h.resizable, h.asked, h.kept, h.buttonsKnown, h.madeAt) = (number, nil, window.resizable, nil, nil, false, sys.now())
+        if let top { h.top = top }
+        count("a page's window made again")
+        await comesIn(h)
+        if shown != h.id { if visible[h.id] == nil { restack?() }; if !visible.isEmpty { raiseShown(anyway: true) } }
+        return true
+    }
+    // The copy's own id of a page's window.
+    func copyWindow(of number: Int) -> Int? { hosts.values.first { $0.window == number }?.copy }
+
     // Margin quits: their pages' windows closed by their copies, before their browsers quit.
     func closePages(keeping: Set<pid_t>) async {
         let its = hosts.values.filter { $0.isPage && !$0.isSafari && !keeping.contains($0.pid) }

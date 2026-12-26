@@ -139,6 +139,50 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
+  test('a page of Chrome\'s or Edge\'s: its own browser\'s settings and extensions, pins of its own, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      const ext = { id: 'chrome-extension:' + 'a'.repeat(32), name: 'Reader' };
+      await mount(page, 1200, SITE, { pageTool: [ext] });
+      const bar = page.locator('m-page-toolbar'), panel = page.locator('m-site-panel');
+      // (One page's own browser goes before its space's: a tab of another space's kept in a split.)
+      const change = (what: { space?: string, tab?: string }) => page.evaluate((w) => {
+        const rt = (window as any).__rt, state = rt.mock.state;
+        rt.mock.state = { ...state, spaces: state.spaces.map((s: any) => ({ ...s, browser: w.space, profile: 'p-1' })),
+          tabs: { ...state.tabs, 1000: { ...state.tabs[1000], browser: w.tab } } };
+        rt.host.setState(rt.mock.state);
+      }, what);
+      const pins = () => page.evaluate(() => (T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch.toolbarPins as string[]).map((p) => JSON.parse(p).profile));
+      const last = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').at(-1)?.[1]);
+      for (const [what, its, pin] of [[{ space: 'chrome' }, 'Chrome', 'chrome:p-1'], [{ space: 'edge' }, 'Edge', 'edge:p-1'], [{ tab: 'edge' }, 'Edge', 'edge:'], [{ space: 'chrome', tab: 'edge' }, 'Edge', 'edge:'], [{}, 'Safari', 'p-1']] as const) {
+        await change(what);
+        await bar.locator('[data-tool=controls]').click();
+        await panel.getByRole('button', { name: 'Site permissions in ' + its, exact: true }).click();
+        assert.equal((await last()).action, 'permissions');
+        await bar.locator('[data-tool=controls]').click();
+        await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+        await panel.getByText(its + ' extensions', { exact: true }).waitFor();
+        await panel.getByText('Pin a button to this profile’s toolbar.').waitFor();
+        await panel.getByRole('button', { name: 'Pin Reader', exact: true }).click();
+        assert.deepEqual(await pins(), [pin], JSON.stringify(what));
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => T.rtSettings({ toolbarPins: [] }));
+      }
+      // The browser says no: said of that browser, never of Safari.
+      await page.reload();
+      await mount(page, 1200, SITE, { pageTool: 'unread' });
+      await change({ space: 'chrome' });
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      await panel.getByText('Choose Manage in Chrome…').waitFor();
+      assert.ok(!(await panel.innerText()).includes('Safari'));
+      await panel.getByRole('button', { name: 'Manage in Chrome…', exact: true }).click();
+      assert.equal((await last()).action, 'settings');
+      await page.getByText('Couldn’t open Chrome’s extensions page.').waitFor();
+    } finally { await browser.close(); }
+  });
+
   test('the page toolbar sits as Arc\'s, whatever is pinned and however narrow, in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

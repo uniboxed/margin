@@ -24,4 +24,4 @@ page down by 14 points, or by 52 with several tabs. For a day Margin hid that un
 
 ## Left
 
-- Chrome's and Edge's pages: the buttons for a site's settings and for extensions do nothing there yet (`decisions/follow-ups.md`).
+- Chrome's and Edge's pages: 2026-12-26-chromium-site-settings-extensions.md.

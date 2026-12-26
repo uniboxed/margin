@@ -179,6 +179,12 @@ fn write_open(out: &mut String, r: &LiveRow, k: &Item, window: i64) {
         .opt_str("favoriteId", k.favorite_id.as_deref())
         .opt_str("openerId", k.opener_id.as_deref())
         .opt_str("customTitle", k.custom_title.as_deref());
+    // (Chrome's or Edge's page: its toolbar's controls are that browser's, whatever its space opens pages in now.)
+    if let LibTarget::Web { browser, .. } = &k.target
+        && &**browser != "safari"
+    {
+        o.str("browser", browser);
+    }
     if r.audible {
         o.bool("audible", true);
     }

@@ -20,7 +20,7 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules, or null where a feature belongs to another engine.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
-import { CARD_ITEM, createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
+import { CARD_ITEM, createHostedTabs, pipFlow, type HostedTabsApi, type HostedWindowsApi } from './hosted.ts';
 import { colorAt, createDrawnColors } from './drawn-colors.ts';
 import { createTabHistories } from './tab-history.ts';
 import { createSilentPages } from './silent-pages.ts';
@@ -498,6 +498,18 @@ export const handlers = {
   async hostAdoptTab(message: { tabId?: number, itemId?: string, sharedWindow?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return { ok: await hostedTabs.adopt(message) };
+  },
+  // Chrome's and Edge's own toolbar in an item's window for a moment, and the browser's own page about its site: for the
+  // toolbar's two buttons (hosted.ts `toolbar`, `browserPage`).
+  async hostToolbar(message: { itemId?: string, on?: boolean, bounds?: unknown, background?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    const out = await hostedTabs.toolbar(message, api.windows as unknown as HostedWindowsApi);
+    void appLink.windowsNow?.();
+    return out;
+  },
+  async hostBrowserPage(message: { itemId?: string, page?: string }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.browserPage(message, api.windows as unknown as HostedWindowsApi);
   },
   async hostMayClose(message: { itemId?: string, neverSleepSites?: unknown }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

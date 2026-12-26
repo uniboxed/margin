@@ -85,6 +85,8 @@ final class HostEngine {
         var copy: Int?
         var top: CGFloat = 0
         var bare = true
+        var madeAt = -10.0 // when its window was last made again (a new one has the keys by itself)
+        var popupTop: CGFloat? // a page of Chrome's or Edge's: that of its popup, its window having had their toolbar
         var rounded = true // its window has macOS's round corners and the light line round it (read as it's first placed)
         var cornersRead = false
         var keyed = false // its page given its window's keys once (a new window has them elsewhere)
@@ -189,6 +191,7 @@ final class HostEngine {
     // Chrome and Edge (HostBrowser.swift): a start under way, and one new window of each at a time.
     var browserStarts: [String: Task<BrowserStart, Never>] = [:]
     var browserAsks: [pid_t: Turns] = [:]
+    var lent: Lent? // the page whose window has its browser's toolbar for a moment (`overBrowserToolbar`)
     private var turned = (window: 0, pid: pid_t(0), at: -10.0) // the window ⌘` went on to
     var changedAt = -10.0 // when what's shown last changed
     private(set) var counts: [String: Int] = [:] // what happened, for the tests
@@ -241,6 +244,8 @@ final class HostEngine {
     var requestRoleWindow: ((String?, SafariRole) async -> HostSafariWindow?)?
     var requestBrowserWindow: ((String?, String?) async -> HostSafariWindow?)?
     var closeSafariWindow: ((String?, Int) async -> Bool)?
+    // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
+    var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
     var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
     var safariCopyLink: ((String) -> String?)? // which run of the copy's that list is from
     var safariLinked: ((String?, @escaping () -> Bool) async -> Bool)? // (false from the second: given up)
@@ -277,7 +282,7 @@ final class HostEngine {
     final class Opening { var outcome: Outcome?; var picks = 0; var wanted: (@MainActor () -> Bool)?; var ahead = false, closes = false }
 
     private func live(_ id: HostID) -> Host? {
-        guard let h = hosts[id], sys.processRuns(pid: h.pid), sys.bounds(window: h.window) != nil else { return nil }
+        guard let h = hosts[id], sys.processRuns(pid: h.pid), lent?.remaking == id || sys.bounds(window: h.window) != nil else { return nil }
         return h
     }
 
@@ -700,13 +705,14 @@ final class HostEngine {
 
     // ---- where a window goes ----
 
-    private func aim(_ h: Host) -> CGRect {
+    func aim(_ h: Host) -> CGRect {
         let page = reached(h)
         var f = page.insetBy(dx: -Self.crop, dy: -Self.crop)
         if h.isPage {
             // (A preview's card has the page behind it round it, not Margin's ground: what reached past it was seen there.)
             let (side, low) = h.card ? (0, 0) : h.rounded ? (Self.side, Self.low(radius: pageRadius())) : (Self.line, Self.line)
-            f = CGRect(x: page.minX - side, y: page.minY - title(h), width: page.width + 2 * side, height: title(h) + page.height + low)
+            let above = min(title(h), roomAbove(h, page) ?? .infinity)
+            f = CGRect(x: page.minX - side, y: page.minY - above, width: page.width + 2 * side, height: above + page.height + low)
         }
         let top = screenTop() + 1
         if f.minY < top { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
@@ -735,6 +741,13 @@ final class HostEngine {
     // What of a page's window is above its page: its title bar, and the line Safari draws under that, over the page's first
     // half point.
     private func title(_ h: Host) -> CGFloat { h.top > 0 ? h.top + 1 : 0 }
+    // A page under another pane, its browser's toolbar there for a moment: no higher than its title bar reaches, or the toolbar
+    // stood over the pane above it. (Its page starts lower for that, as one at the top of the screen does.)
+    private func roomAbove(_ h: Host, _ page: CGRect) -> CGFloat? {
+        guard let usual = h.isSafari ? safari?.title : h.popupTop, usual > 0, h.top > usual,
+              visible.contains(where: { id, v in id != h.id && v.rect.map { $0.maxY <= page.minY + 1 && $0.minX < page.maxX - 1 && $0.maxX > page.minX + 1 } == true }) else { return nil }
+        return usual + 1
+    }
     // How much of a page's window is its title bar: in view over the page with Margin's toolbar off (macOS lets no window lie
     // higher, out of sight). Where it is now is the window controller's to look at (`titleShown`). Nil: it has none.
     func titleInView(_ number: Int) -> CGFloat? {
@@ -2272,7 +2285,7 @@ final class HostEngine {
     // Margin the active app again after another: the windows shown over what was in front, the focused one last.
     // (`front`: an app of a split in front again by itself, its window with it: the others.)
     func raiseShown(besides front: Int? = nil, anyway: Bool = false) {
-        guard !quitting, !hidden, !switching || anyway else { return } // (a switch under way raises its own)
+        guard !quitting, !hidden, lent?.opens != true, !switching || anyway else { return } // (a switch under way raises its own)
         if front == nil, backToTurned() { return }
         let its = visible.keys.compactMap { hosts[$0] }, pairs = pairs(its), over = ownOver()
         // (Some of them under others, one of these the front app: raised one by one they'd go under that one's.)
@@ -2295,7 +2308,7 @@ final class HostEngine {
             await raiseOwn(over)
         }
     }
-    private var returning: Task<Void, Never>?
+    private(set) var returning: Task<Void, Never>?
     // Margin the active app again after another, its Dock icon clicked: all that's shown in front with its keys. With a window
     // of the app's own over it (a dialog, a page's popup), or two pages of one app, every window the app has at once, in the
     // order they have: raised one by one, the popup was gone behind its page for two frames (2026-12-23).
@@ -2486,7 +2499,7 @@ final class HostEngine {
         guard visible.count > 1, !held else { return }
         Task {
             await sys.sleep(0.03)
-            guard !held, !quitting, let h = pane(of: n, pid), h.id != shown, sys.now() - changedAt > 0.3, isFront(pid),
+            guard !held, lent?.opens != true, lent?.remaking == nil, !quitting, let h = pane(of: n, pid), h.id != shown, sys.now() - h.madeAt > 0.5, sys.now() - changedAt > 0.3, isFront(pid),
                   isUnder(n) || sys.onScreenWindows()?.first(where: { $0.isWindow && $0.pid != own })?.number == n,
                   await h.ax.focusedWindow(pid: pid) == n, !sys.buttonsDown else { return }
             // (Never the page over the preview's card that's up over it: the card again.)
@@ -2849,6 +2862,7 @@ final class HostEngine {
 
     // Its window went: the app's next one in its place (a splash, a chooser), else its row rests.
     private func lost(_ h: Host) {
+        guard lent?.remaking != h.id else { return } // (another one is made round its page)
         h.looking?.cancel()
         h.looking = Task {
             defer { if !Task.isCancelled { h.looking = nil } }
@@ -2895,14 +2909,18 @@ final class HostEngine {
             (h.window, h.resizable, h.asked, h.kept, h.buttonsKnown) = (next.number, next.resizable, nil, nil, false)
             // (Given back as this one was. Another tab of the same window lies where Margin had that one: the place known is theirs.)
             if !h.byMargin { if let its = sys.bounds(window: next.number), !near(its, lay, 2) { h.original = its }; saveMarker() }
-            await serial {
-                guard h.phase == .shown || visible[h.id] != nil else { await place(h); return }
-                await place(h)
-                await readButtons(h)
-                expects?(visible.keys.compactMap { hosts[$0]?.window })
-                if shown == h.id { _ = await bring(h) }
-                say(several: visible.count > 1)
-            }
+            await comesIn(h)
+        }
+    }
+    // Its new window where its last one was.
+    func comesIn(_ h: Host) async {
+        await serial {
+            guard h.phase == .shown || visible[h.id] != nil else { await place(h); return }
+            await place(h)
+            await readButtons(h)
+            expects?(visible.keys.compactMap { hosts[$0]?.window })
+            if shown == h.id { _ = await bring(h) }
+            say(several: visible.count > 1)
         }
     }
     // ---- Margin hidden (its menu, ⌘H, another app's Hide Others): all it holds with it ----
@@ -3356,7 +3374,7 @@ final class HostEngine {
         if loose { restack?() }
         if let stray { strayed(stray) }
         // (Mission Control's own while it's open and till all have landed: a window raised in there and all of them jump. Looked at again then.)
-        let still = !parted && !overview() && !landing()
+        let still = !parted && !overview() && !landing() && lent?.opens != true
         if visible.count > 1, case let pairs = pairs(seen) {
             if Set(pairs.map(\.low)) != unders, !following { hostedWindows?(shownList()) }
             if still, !Self.lie(pairs, list.map(\.number)), !turnsOnItself(list, pairs), !mendsLater(list, its, pairs) { mend() }
@@ -3642,6 +3660,8 @@ final class HostEngine {
     var going: (([(window: Int, frame: CGRect)]) -> Void)? // a drag's step: every window about to be asked for
     var moving: ((Int, CGRect) -> Void)?, moved: ((Int) -> Void)? // a window in view is about to be put somewhere; it was
     var boundsChanged: ((Int) -> Void)? // ...isn't where it was
+    var covers: ((Int, NSColor?) -> Void)? // its page covered by a plain colour while its window is made again; nil: no more
+    var coverTurn = 0
     var readsButtons: ((Int) -> Void)? // ...may have its buttons elsewhere
     var stays: (() -> Void)? // Stage Manager (StageStay)
     var ownDesktop: (() -> UInt64)?, homeDesktop: (() -> UInt64)? // Margin's own Desktop (0: none), and the one before it

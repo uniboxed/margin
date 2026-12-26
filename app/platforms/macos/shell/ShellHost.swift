@@ -134,6 +134,7 @@ extension Shell {
         engine.moving = { [weak windows] n, frame in for c in windows?.controllers ?? [] { c.windowGoes(n, to: frame) } }
         engine.going = { [weak windows] list in for c in windows?.controllers ?? [] { c.windowsGo(list) } }
         engine.moved = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowWent(n) } }
+        engine.covers = { [weak windows] n, color in for c in windows?.controllers ?? [] { c.coverPage(n, color) } }
         engine.boundsChanged = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowMoved(n) } }
         engine.readsButtons = { [weak windows] n in for c in windows?.controllers ?? [] { c.refreshWindowControls(anew: n) } }
         engine.buttonsRead = { [weak windows] n, pid, listed, size in for c in windows?.controllers ?? [] { c.knowButtons(n, pid: pid, listed, size: size) } }

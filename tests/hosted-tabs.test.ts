@@ -560,6 +560,103 @@ test('popupFor: an item\'s popup made around its own tab, or at its address when
   assert.equal(await h.popupFor('t-dddd', 'https://d.example/', async () => null), null);
 });
 
+/** A browser's windows over `fakeTabs`: one made around a tab takes it, an emptied one is gone. */
+function fakeWindows(f: ReturnType<typeof fakeTabs>, list: Record<number, string>) {
+  const wins = new Map(Object.entries(list).map(([id, type]) => [Number(id), { id: Number(id), type, left: 200, top: 40, width: 1000, height: 800 }]));
+  const made: Record<string, unknown>[] = [], removed: number[] = [];
+  let next = 500;
+  return {
+    wins, made, removed,
+    async get(id: number) { const w = wins.get(id); if (!w) throw new Error('No window'); return { ...w }; },
+    async create(p: Record<string, unknown>) {
+      made.push(p);
+      const w = { id: next++, type: String(p.type), left: Number(p.left ?? 0), top: Number(p.top ?? 0), width: Number(p.width ?? 500), height: Number(p.height ?? 500) };
+      wins.set(w.id, w);
+      const t = f.tabs.get(p.tabId as number);
+      if (t) { const from = t.windowId; t.windowId = w.id; if (![...f.tabs.values()].some((o) => o.windowId === from)) wins.delete(from); }
+      return { ...w };
+    },
+    async remove(id: number) { removed.push(id); wins.delete(id); },
+  };
+}
+
+// Chrome's and Edge's toolbar for a moment (the Mac's page toolbar's two buttons): a popup has none, so an ordinary window
+// is made around the item's tab and a popup again after it, nothing loaded again.
+test('toolbar: an ordinary window around the item\'s tab, then a popup again, its page never loaded again', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+  const w = fakeWindows(f, { 60: 'popup' });
+  f.calls.length = 0;
+  assert.deepEqual(await h.toolbar({ itemId: 't-aaaa', on: false }, w), { windowId: 60, bounds: { left: 200, top: 40, width: 1000, height: 800 }, page: null }, 'a popup already');
+  Object.assign(f.tabs.get(100)!, { width: 1000, height: 767 });
+  assert.deepEqual((await h.toolbar({ itemId: 't-aaaa' }, w))?.page, { width: 1000, height: 767 }, 'only asked how it is');
+  assert.equal(w.made.length, 0);
+  const on = await h.toolbar({ itemId: 't-aaaa', on: true }, w);
+  assert.deepEqual(w.made, [{ type: 'normal', tabId: 100, focused: true, left: 200, top: 40, width: 1000, height: 800 }], 'where the popup was');
+  assert.deepEqual(on, { windowId: 500, bounds: { left: 200, top: 40, width: 1000, height: 800 }, page: null });
+  assert.ok(h.isHosted(500) && !w.wins.has(60), 'the app\'s, the emptied popup gone');
+  assert.deepEqual(await h.toolbar({ itemId: 't-aaaa', on: true }, w), { ...on, page: { width: 1000, height: 767 } }, 'asked again: as it is');
+  const off = await h.toolbar({ itemId: 't-aaaa', on: false, bounds: { left: 200.4, top: 8, width: 1000, height: 832 } }, w);
+  assert.deepEqual(off, { windowId: 501, bounds: { left: 200, top: 8, width: 1000, height: 832 }, page: null }, 'where the app asks');
+  assert.equal(w.made[1].type, 'popup');
+  assert.deepEqual(f.calls, [], 'no tab made, moved, sent anywhere or closed: no blank left behind either');
+  assert.deepEqual(await h.show({ windowId: 501, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false });
+  await h.toolbar({ itemId: 't-aaaa', on: true, background: true }, w);
+  assert.equal(w.made[2].focused, false, 'out of sight: never the keys');
+  await h.toolbar({ itemId: 't-aaaa', on: false }, w);
+  // No such tab, the browser refusing, the card, no item.
+  assert.equal(await h.toolbar({ itemId: 't-zzzz', on: true }, w), null);
+  assert.equal(await h.toolbar({ itemId: 't-aaaa', on: true }, { ...w, create: async () => { throw new Error('no'); } }), null);
+  assert.equal(f.tabs.get(100)!.windowId, 503, 'left as it was');
+  await assert.rejects(h.toolbar({ itemId: 'peek-card', on: true }, w), /no item/);
+});
+
+test('toolbar: what an extension opened beside the page meanwhile: a window of its own; a web page left to the app; a blank one closed', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }]);
+  const pushed: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (_, msg) => pushed.push(msg));
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+  const w = fakeWindows(f, { 60: 'popup' });
+  await h.toolbar({ itemId: 't-aaaa', on: true }, w);
+  const options = { id: 301, windowId: 500, url: 'chrome-extension://abc/options.html', active: false };
+  const site = { id: 302, windowId: 500, url: 'https://new.example/', active: true };
+  for (const t of [options, site, { id: 303, windowId: 500, url: 'chrome://newtab/', active: false }]) f.tabs.set(t.id, t);
+  assert.equal(await h.createdTarget(site, w), true, 'said to the app, with no opener named');
+  assert.equal(pushed.at(-1)?.openerItemId, 't-aaaa');
+  f.calls.length = 0;
+  await h.toolbar({ itemId: 't-aaaa', on: false }, w);
+  assert.deepEqual(w.made.slice(1).map((p) => [p.type, p.tabId]), [['popup', 100], ['popup', 301]], 'the item\'s, then the extension\'s page over it');
+  assert.equal(f.tabs.get(302)!.windowId, 500, 'the app\'s to take');
+  await elapse(1600, 'the app has 1.5 s to take a page as an item');
+  assert.equal(w.made.at(-1)!.tabId, 302, 'not taken: a window of its own');
+  assert.ok(!w.wins.has(500) || ![...f.tabs.values()].some((t) => t.windowId === 500));
+});
+
+test('browserPage: the browser\'s own page about the item\'s site over its window, one at a time, gone once something else is in front', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example:8443/path?q=1', active: true }, { id: 101, windowId: 61, url: 'about:blank', active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example:8443/path?q=1' });
+  await h.show({ windowId: 61, itemId: 't-bbbb', url: 'about:blank' });
+  const w = fakeWindows(f, { 60: 'popup', 61: 'popup' });
+  assert.deepEqual(await h.browserPage({ itemId: 't-aaaa', page: 'site' }, w), { windowId: 500 });
+  assert.deepEqual(w.made[0], { type: 'popup', url: 'chrome://settings/content/siteDetails?site=https%3A%2F%2Fa.example%3A8443', focused: true, left: 270, top: 100, width: 860, height: 680 });
+  h.windowFocused(500, w);
+  assert.deepEqual(w.removed, [], 'in front itself');
+  await h.browserPage({ itemId: 't-aaaa', page: 'extensions' }, w);
+  assert.deepEqual(w.removed, [500], 'one at a time');
+  assert.equal(w.made[1].url, 'chrome://extensions/');
+  h.windowFocused(-1, w);
+  h.windowFocused(60, w);
+  assert.deepEqual(w.removed, [500, 501], 'closed, once');
+  await h.browserPage({ itemId: 't-aaaa', page: 'site' }, w);
+  h.windowRemoved(502);
+  h.windowFocused(60, w);
+  assert.deepEqual(w.removed, [500, 501], 'closed by the person: nothing left to close');
+  assert.equal(await h.browserPage({ itemId: 't-bbbb', page: 'site' }, w), null, 'no site');
+  await assert.rejects(h.browserPage({ itemId: 't-aaaa', page: 'https://x' }, w), /not a page/);
+});
+
 // The card's popup (Windows' Chrome and Edge, task 2 C): Chromium puts a tab made in a popup into the person's own normal
 // window, so none is ever left in one. Closed, its page is blanked where it is (the popup kept for the next card);
 // Expand in place makes it the new item's own popup, its tab the item's, nothing moved.

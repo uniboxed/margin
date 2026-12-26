@@ -163,6 +163,11 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
 - [ ] Three or more Chrome items, switching between them fast: only windows move, never a tab change in one.
 - [ ] Quit Margin (Quit with Margin): Chrome, started by Margin, quits with it; with Chrome opened by hand before,
   Margin's show says it's open outside Margin, Settings › Browser's Quit Chrome quits it, and the next show starts it.
+- [ ] The page toolbar's site controls over a Chrome page (decisions/2026-12-26-chromium-site-settings-extensions.md): Site permissions
+  opens Chrome's own page about the site over it, and a press on the page closes that. Manage Extensions lists the profile's
+  extensions; one with a panel opens it, sees the page's address, and Esc closes it. The page is never loaded again, no other
+  page comes up for a moment, and Chrome's own toolbar is never seen. Again with "Show toolbar above the page" off, and in both
+  halves of a split: the other half pressed closes the panel and has the keys.
 - [ ] The same with Edge, and back to Safari: a Safari item still opens as it did (Safari's behaviour unchanged).
 
 ## Safari launch and theme switching (2026-12-15)

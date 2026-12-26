@@ -204,6 +204,15 @@ fn a_windows_state_is_the_snapshot_with_its_open_items_as_tabs() {
         "{got}"
     );
     assert!(got.ends_with(&format!(",{tail}}}")) && !got.contains(r#""t-b":{"#));
+    // Chrome's or Edge's says its browser (its toolbar's controls are that one's); Safari's is the one unsaid.
+    let of = |browser: &str| {
+        let tab = json!({ "url": "https://a/", "title": "A", "spaceId": "a", "target": { "kind": "web", "browser": browser, "profile": null } });
+        let values = json!({ "spaces": { "a": { "name": "A", "order": 0 } }, "tabs": { "t-a": tab } });
+        let s = crate::library::state::state_of(values.as_object().unwrap(), &CodePointOrder);
+        let text = Parts::of(&s, false).state_text(&s, Some((4, &[row("t-a", 3, 0, [true, false, false, false])])), "");
+        serde_json::from_str::<Value>(&text).unwrap()["openTabs"]["tabs"]["3"]["browser"].clone()
+    };
+    assert_eq!([of("chrome"), of("edge"), of("safari")], [json!("chrome"), json!("edge"), Value::Null]);
     // The last kept tab open, the first, every one, two in the middle: the commas right.
     for open in [vec!["t-d"], vec!["t-a"], vec!["t-a", "t-b", "t-c", "t-d"], vec!["t-b", "t-c"]] {
         let rows: Vec<LiveRow> = open

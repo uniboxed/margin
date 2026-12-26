@@ -379,6 +379,34 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
             }
         }
     }
+    // Where the inside of an extension's panel lies in its window (Chrome's and Edge's), from its top left corner: they draw
+    // the panel's edge and shadow round it in the same window. The browser's own frames only, never its page, whose tree the
+    // browser builds for whoever asks. Nil: none there (yet).
+    func panelPage(pid: pid_t, window: Int) async -> CGRect? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                func frame(_ e: AXUIElement) -> CGRect? {
+                    var size = CGSize.zero
+                    guard let at = self.point(e, kAXPositionAttribute), let v = self.attr(e, kAXSizeAttribute), CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
+                    return CGRect(origin: at, size: size)
+                }
+                guard let w = self.element(pid, window), let all = frame(w) else { return c.resume(returning: nil) }
+                var next = (self.attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? [], read = 0
+                while !next.isEmpty, read < 24 {
+                    let e = next.removeFirst()
+                    read += 1
+                    guard let its = frame(e), its.width > 0, its.height > 0, self.attr(e, kAXRoleAttribute) as? String == "AXGroup" else { continue }
+                    let left = its.minX - all.minX, top = its.minY - all.minY
+                    if (1...24).contains(left), (1...24).contains(top), abs(all.maxX - its.maxX - left) <= 2, (0...30).contains(all.maxY - its.maxY) {
+                        return c.resume(returning: its.offsetBy(dx: -all.minX, dy: -all.minY))
+                    }
+                    next += (self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+                }
+                c.resume(returning: nil)
+            }
+        }
+    }
     // Whether Safari shows a warning of its own over that window's page ("This Connection Is Not Secure"): nothing is said
     // of one anywhere, the tab only goes on loading. Its words and buttons are then straight in the page's place (window →
     // split group → tab group → groups), with no scroll area or page beside them. (A PDF's is a group of its own.)

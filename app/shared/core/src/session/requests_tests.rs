@@ -1951,6 +1951,50 @@ fn show_item(s: &Session, world: &World, item: &str, answer: &mut dyn FnMut(&Com
 }
 
 #[test]
+fn an_items_window_made_again_with_its_browsers_toolbar_is_the_items_from_then_on() {
+    let (s, world, _) = item_windows_world(1);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    let its = |s: &Session| s.core().read(|st| st.item_windows.get("w1").cloned());
+    assert_eq!(its(&s), Some(("p-e1".into(), 91)));
+    let ask = |on: Value, bounds: Value, answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "itemToolbar",
+            "args": { "profile": "p-e1", "item": "w1", "on": on, "bounds": bounds } }));
+        let seen = pump(&s, &world, out, &mut |c: &Command| match c {
+            Command::Ask { kind, .. } if kind == "hostToolbar" => answer.clone(),
+            c => usual(c),
+        });
+        let asked = seen.iter().find_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostToolbar" => Some(Value::Object(payload.clone())),
+            _ => None,
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
+        (asked, value.clone())
+    };
+    let bounds = json!({ "left": 200, "top": 38, "width": 1000, "height": 800 });
+    let (asked, reply) = ask(json!(true), Value::Null, json!({ "result": { "windowId": 140, "bounds": bounds } }));
+    assert_eq!(asked, Some(json!({ "itemId": "w1", "on": true })));
+    assert_eq!(reply["id"], 140);
+    assert_eq!(reply["bounds"]["y"], 38.0);
+    assert_eq!(its(&s), Some(("p-e1".into(), 140)), "its shows, its close and its pushes go to the new one");
+    // Back, where the shell wants it.
+    let at = json!({ "x": 200.0, "y": 6.0, "width": 1000.0, "height": 832.0 });
+    let (asked, reply) = ask(json!(false), at, json!({ "result": { "windowId": 141, "bounds": null, "page": null } }));
+    assert_eq!(asked.unwrap()["bounds"], json!({ "left": 200.0, "top": 6.0, "width": 1000.0, "height": 832.0 }));
+    assert_eq!(reply, json!({ "id": 141, "bounds": null, "page": null, "color": null }));
+    // Only asked how it is.
+    let size = json!({ "width": 700, "height": 760 });
+    let (asked, reply) =
+        ask(Value::Null, Value::Null, json!({ "result": { "windowId": 141, "page": size, "color": "#d5e6ff" } }));
+    assert_eq!((asked, &reply["page"], &reply["color"]), (Some(json!({ "itemId": "w1" })), &size, &json!("#d5e6ff")));
+    // Refused by its copy: as it was. An item with no window of its own: nothing asked.
+    let (_, reply) = ask(json!(true), Value::Null, json!({ "result": null }));
+    assert_eq!((reply, its(&s)), (Value::Null, Some(("p-e1".into(), 141))));
+    s.core().edit(Field::SafariWindows, |st| st.item_windows.clear());
+    assert_eq!(ask(json!(true), Value::Null, json!({ "result": null })), (None, Value::Null));
+}
+
+#[test]
 fn edge_items_each_in_a_window_of_its_own_shown_again_by_window_moves_alone() {
     let (s, world, _) = item_windows_world(2);
     let ok = |_: &str| json!({ "result": { "ok": true } });

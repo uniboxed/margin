@@ -19,6 +19,8 @@
 // - `hostClose { itemId }`: the item's tab closed (closed from Margin's sidebar). Answers `{ closed }`.
 // - `hostMayClose { itemId, neverSleepSites? }`: whether the item's own window may be closed as sleep would let its page
 //   go (Margin.app's cap of windows per item). Answers `{ ok, why? }`.
+// - `hostToolbar { itemId, on, bounds? }`, `hostBrowserPage { itemId, page }`: Chrome's and Edge's toolbar in an item's
+//   window for a moment, and the browser's own page about its site (`toolbar`, `browserPage` below).
 // - `hostPicture { windowId, itemId }`: a picture of the item's page, as that window shows it, for its card in another
 //   Margin window (the app's `elsewhere`), asked just before the window leaves. Only while the item's tab is the one in
 //   front there (else it'd be of something else). JPEG, at most PICTURE.width px wide. Answers `{ data }` (a data
@@ -32,13 +34,22 @@
 import { isNewTabPage } from '../shared/view.ts';
 import { appLog } from './switch-log.ts';
 
-type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
+type Tab = { id?: number, windowId?: number, width?: number, height?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
 const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'rate', 'keyframe', 'size']);
 /** When a tab sent somewhere from under Safari's warning is looked at: back at the page under it within about 150 ms. */
 const BACK_UNDER_MS = [120, 120, 160];
+type Bounds = { left: number, top: number, width: number, height: number };
+type Win = { id?: number, type?: string, left?: number, top?: number, width?: number, height?: number };
+/** What of the browser's windows API the toolbar for a moment uses (`toolbar`, `browserPage`). */
+export type HostedWindowsApi = { get(id: number): Promise<Win>, create(props: Record<string, unknown>): Promise<Win | null | undefined>, remove(id: number): Promise<unknown> };
+const boundsOf = (v: unknown): Bounds | null => {
+  const b = (v ?? {}) as Win;
+  const [left, top, width, height] = [b.left, b.top, b.width, b.height].map((n) => (Number.isFinite(n) ? Math.round(n!) : NaN));
+  return [left, top].every(Number.isFinite) && width > 0 && height > 0 ? { left, top, width, height } : null;
+};
 /** What of the browser's tabs API this uses (the extension's `api.tabs`, a test's stand-in). */
 export type HostedTabsApi = {
   get(id: number): Promise<Tab>,
@@ -89,6 +100,11 @@ export const PICTURE = { width: 1600, quality: 60, wholeQuality: 80 } as const;
 const WINDOWS_LISTED = 50;
 const TABS_LISTED = 200;
 const URL_LISTED = 2048;
+/** The browser's own pages a site's page asks for (`hostBrowserPage`), and the window they come in, at most. */
+const BROWSER_PAGES = new Set(['site', 'extensions']);
+const BROWSER_PAGE = { width: 860, height: 680, margin: 40 } as const;
+/** A page opened beside an item's while the toolbar was in: how long the app has to take it as an item. */
+const LEFT_OVER_MS = 1500;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -159,6 +175,24 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     await t().create({ windowId, url: 'about:blank', active: false }).catch(() => null);
     setTimeout(() => { const n = (blanking.get(windowId) ?? 1) - 1; if (n > 0) blanking.set(windowId, n); else blanking.delete(windowId); }, 1000);
   }
+  // The browser's own page over an item's (`browserPage`): one at a time.
+  let pageWindow: number | null = null;
+  // What an extension opened in an item's window while its toolbar was in: not the item's, so a window of its own. A web
+  // page's first left to the app, which takes it as a new item (`createdTarget`).
+  async function sortOut(windowId: number, wins: HostedWindowsApi, at: Bounds | null, web: boolean) {
+    const left = (await tabs().query({ windowId }).catch(() => [] as Tab[])).filter((t) => t.id != null && !tagged(t.id));
+    for (const t of left) {
+      const url = String(t.pendingUrl || t.url || '');
+      if (/^https?:/i.test(url) && !web) continue;
+      if (!url || url === 'about:blank' || isNewTabPage(url)) await tabs().remove(t.id!).catch(() => {});
+      else await wins.create({ type: 'popup', tabId: t.id, focused: true, ...(at ? inside(at) : {}) }).catch(() => null);
+    }
+    return left.length > 0;
+  }
+  const inside = (b: Bounds): Bounds => {
+    const width = Math.max(320, Math.min(BROWSER_PAGE.width, b.width - 2 * BROWSER_PAGE.margin)), height = Math.max(240, Math.min(BROWSER_PAGE.height, b.height - 2 * BROWSER_PAGE.margin));
+    return { left: Math.round(b.left + (b.width - width) / 2), top: Math.round(b.top + (b.height - height) / 2), width, height };
+  };
   const tagged = (tabId: number) => [...byItem.values()].includes(tabId);
   // Margin's history (margin-core session/visits.rs and library/history.rs, whose rules decide what's kept): a page
   // loaded in a tab of an item Margin.app hosts, said to it as `visit { itemId, tabId, url, title, load }`, from the tab
@@ -351,6 +385,61 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const first = win.tabs?.[0];
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
       return title ? { win, title } : { win };
+    },
+    /** Chrome's and Edge's toolbar in an item's window for a moment (`hostToolbar`, the Mac's): its page has a popup, which
+     * has none, and a window's kind is given at its making, so a window of the other kind is made around its tab (its page
+     * kept, nothing loaded again) and the emptied one goes by itself. `on` false: a popup again. That way already, or no
+     * `on` (only asked how it is): as it is. With its page's size (`page`): what's beside it (an extension's side panel) and
+     * above it (the person's bookmarks) is known by that. `background`: out of sight, never the keys. Null: no such tab, or
+     * the browser refused. */
+    async toolbar({ itemId, on, bounds, background }: { itemId?: unknown, on?: unknown, bounds?: unknown, background?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number, bounds: Bounds | null, page: { width: number, height: number } | null, color?: string } | null> {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
+      const tab = await own(itemId, null);
+      const from = tab?.windowId;
+      if (tab?.id == null || from == null || !shownIn.has(from)) return null;
+      const was = await wins.get(from).catch(() => null);
+      if (!was) return null;
+      const page = tab.width! > 0 && tab.height! > 0 ? { width: tab.width!, height: tab.height! } : null;
+      if (typeof on !== 'boolean' || (was.type === 'normal') === on) return { windowId: from, bounds: boundsOf(was), page, ...(colors.has(tab.id) ? { color: colors.get(tab.id)! } : {}) };
+      const at = boundsOf(bounds) ?? boundsOf(was);
+      const win = await wins.create({ type: on ? 'normal' : 'popup', tabId: tab.id, focused: background !== true, ...at })
+        .catch((e: unknown) => { appLog(`an item's window with${on ? '' : 'out'} the toolbar not made: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
+      if (win?.id == null) return null;
+      shownIn.add(win.id);
+      made.add(win.id);
+      if (!on) popups.add(win.id);
+      frontIn.set(win.id, tab.id);
+      placed.delete(itemId);
+      if (!on && await sortOut(from, wins, at, false)) setTimeout(() => { void sortOut(from, wins, at, true); }, LEFT_OVER_MS);
+      return { windowId: win.id, bounds: boundsOf(win), page: null };
+    },
+    /** The browser's own page about an item's site (what it may do there), or its extensions' page (`hostBrowserPage`): in a
+     * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own. */
+    async browserPage({ itemId, page }: { itemId?: unknown, page?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number } | null> {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
+      if (typeof page !== 'string' || !BROWSER_PAGES.has(page)) throw new Error('not a page of the browser\'s');
+      const tab = await own(itemId, null);
+      if (tab?.windowId == null || !shownIn.has(tab.windowId)) return null;
+      let origin = '';
+      try { origin = new URL(tab.url ?? '').origin; } catch { /* no page */ }
+      if (page === 'site' && !/^https?:/.test(origin)) return null;
+      const at = boundsOf(await wins.get(tab.windowId).catch(() => null));
+      const before = pageWindow;
+      pageWindow = null;
+      if (before != null) await wins.remove(before).catch(() => {});
+      const url = page === 'site' ? `chrome://settings/content/siteDetails?site=${encodeURIComponent(origin)}` : 'chrome://extensions/';
+      const win = await wins.create({ type: 'popup', url, focused: true, ...(at ? inside(at) : {}) })
+        .catch((e: unknown) => { appLog(`the browser's own page not opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
+      if (win?.id == null) return null;
+      pageWindow = win.id;
+      return { windowId: win.id };
+    },
+    /** Another window in front (`windows.onFocusChanged`): the browser's own page over an item's goes. */
+    windowFocused(windowId: number, wins: { remove(id: number): Promise<unknown> }) {
+      const its = pageWindow;
+      if (its == null || windowId === its) return;
+      pageWindow = null;
+      void wins.remove(its).catch(() => {});
     },
     async createdTarget(tab: Tab & { openerTabId?: number }, windows: { get(id: number): Promise<{ type?: string }> }) {
       const url = tab.pendingUrl || tab.url;
@@ -973,6 +1062,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     hostedItemTab,
     /** A window closed: not the card's any more. */
     windowRemoved(windowId: number) {
+      if (pageWindow === windowId) pageWindow = null;
       cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); frontIn.delete(windowId);
       for (const [item, p] of placed) if (p.windowId === windowId) placed.delete(item);
     },

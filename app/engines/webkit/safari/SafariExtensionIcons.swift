@@ -64,14 +64,16 @@ nonisolated enum SafariExtensionIcons {
     /// `page_action`, else its `icons`), a Safari app extension's in its Info.plist.
     static func toolbarPicture(in bundle: URL) -> URL? {
         let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
-        if let manifest = json(resources.appendingPathComponent("manifest.json")) {
-            let given = ["action", "browser_action", "page_action"].compactMap { (manifest[$0] as? [String: Any])?["default_icon"] } + [manifest["icons"] as Any]
-            for one in given { if let path = best(one), let file = inside(resources, path) { return file } }
-            return nil
-        }
+        if let manifest = json(resources.appendingPathComponent("manifest.json")) { return picture(manifest, in: resources) }
         let ext = plist(bundle)?["NSExtension"] as? [String: Any]
         guard let name = (ext?["SFSafariToolbarItem"] as? [String: Any])?["Image"] as? String else { return nil }
         return inside(resources, name)
+    }
+
+    static func picture(_ manifest: [String: Any], in resources: URL) -> URL? {
+        let given = ["action", "browser_action", "page_action"].compactMap { (manifest[$0] as? [String: Any])?["default_icon"] } + [manifest["icons"] as Any]
+        for one in given { if let path = best(one), let file = inside(resources, path) { return file } }
+        return nil
     }
 
     /// One path, or the smallest of several big enough to be sharp (else the biggest).
@@ -90,7 +92,7 @@ nonisolated enum SafariExtensionIcons {
         return file
     }
 
-    fileprivate static func json(_ file: URL) -> [String: Any]? {
+    static func json(_ file: URL) -> [String: Any]? {
         read(file, most: maxManifest).flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.json5Allowed]) } as? [String: Any]
     }
 
@@ -139,7 +141,7 @@ nonisolated enum SafariExtensionIcons {
     static func answer(_ ids: [String], folders: [URL], app: (String) -> URL?) -> [String: [String: Any]] {
         var out: [String: [String: Any]] = [:]
         for id in ids.prefix(100) where out[id] == nil && id.utf8.count <= 200 {
-            if let icon = icon(id, folders: folders, app: app) { out[id] = ["src": AppIconCache.url(icon.png), "plain": icon.plain] }
+            if let icon = ChromiumExtensions.isId(id) ? ChromiumExtensions.icon(id) : icon(id, folders: folders, app: app) { out[id] = ["src": AppIconCache.url(icon.png), "plain": icon.plain] }
         }
         return out
     }
@@ -165,18 +167,19 @@ nonisolated enum SafariExtensions {
         }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
     }
 
+    static func name(_ manifest: [String: Any], in resources: URL) -> String? {
+        guard let its = manifest["name"] as? String else { return nil }
+        guard its.hasPrefix("__MSG_"), its.hasSuffix("__") else { return its }
+        guard let locale = manifest["default_locale"] as? String, locale.count <= 16, locale.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else { return nil }
+        let key = its.dropFirst(6).dropLast(2).lowercased()
+        let texts = SafariExtensionIcons.json(resources.appendingPathComponent("_locales/\(locale)/messages.json"))
+        return (texts?.first { $0.key.lowercased() == key }?.value as? [String: Any])?["message"] as? String
+    }
+
     /// Its manifest's name, in its own language where it's kept apart (`__MSG_name__`), else its bundle's.
     static func name(_ bundle: URL) -> String? {
         let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true), manifest = SafariExtensionIcons.json(resources.appendingPathComponent("manifest.json"))
-        var name = manifest?["name"] as? String
-        if let its = name, its.hasPrefix("__MSG_"), its.hasSuffix("__") {
-            name = nil
-            if let locale = manifest?["default_locale"] as? String, locale.count <= 16, locale.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) {
-                let key = its.dropFirst(6).dropLast(2).lowercased()
-                let texts = SafariExtensionIcons.json(resources.appendingPathComponent("_locales/\(locale)/messages.json"))
-                name = (texts?.first { $0.key.lowercased() == key }?.value as? [String: Any])?["message"] as? String
-            }
-        }
+        let name = manifest.flatMap { Self.name($0, in: resources) }
         let info = name == nil ? SafariExtensionIcons.plist(bundle) : nil
         let text = (name ?? info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.flatMap { $0.isEmpty ? nil : String($0.prefix(48)) }
