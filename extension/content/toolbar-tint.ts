@@ -67,8 +67,17 @@ export function toolbarTint(doc: Document, win: Window, watchBand?: (element: El
   return c === a || c === b ? c : null;
 }
 
+/** Nothing painted at all in the corner: the browser's own canvas shows there. */
+function bareCorner(doc: Document, win: Window) {
+  return [...doc.elementsFromPoint(win.innerWidth - 8, 6), ...(doc.body ? [doc.body] : [])].every((el) => {
+    const style = win.getComputedStyle(el);
+    return !/^(IMG|VIDEO|CANVAS|IFRAME|SVG|OBJECT|EMBED)$/i.test(el.tagName) && rgb(style.backgroundColor) === null && style.backgroundImage === 'none';
+  });
+}
+const isLight = (color: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 100; };
+
 /** Listen only while the hosted document is visible. No scroll tracking or polling. */
-export function watchToolbarTint(active: () => boolean, report: (url: string, color: string | null) => Promise<unknown>) {
+export function watchToolbarTint(active: () => boolean, report: (url: string, color: string | null, spot?: [number, number]) => Promise<unknown>) {
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const navigation = (window as Window & { navigation?: EventTarget }).navigation;
   const attributeFilter = ['class', 'style', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme', 'data-color-scheme'];
@@ -109,10 +118,13 @@ export function watchToolbarTint(active: () => boolean, report: (url: string, co
     const shell = body?.firstElementChild;
     if (shell && !shell.firstChild) band.observe(shell, { childList: true, attributeFilter });
     if (!color && (!body || (document.readyState === 'loading' && !shell))) return;
-    const key = url + '\n' + color;
+    // (A light colour while the Mac is dark: Safari may be painting the page dark, and no style says so. The background
+    // looks at the spot itself: background/drawn-colors.ts.)
+    const spot = scheme.matches && (color ? isLight(color) : document.readyState !== 'loading' && bareCorner(document, window)) ? [(window.innerWidth - 8) / window.innerWidth, 6 / window.innerHeight] as [number, number] : undefined;
+    const key = url + '\n' + color + '\n' + !!spot;
     if (key === last) return;
     last = key;
-    void report(url, color).then(ok => {
+    void report(url, color, spot).then(ok => {
       if (ok || last !== key) return;
       last = '';
       // A first sample can beat the hosted tab binding or a URL change.

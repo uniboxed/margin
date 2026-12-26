@@ -21,6 +21,7 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
+import { colorAt, createDrawnColors } from './drawn-colors.ts';
 import { createTabHistories } from './tab-history.ts';
 import type { HistorySeen } from '../shared/tab-history.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
@@ -160,6 +161,13 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
   });
   const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
   return result && typeof result === 'object' ? result : null;
+});
+// The toolbar's colour as Safari draws the page (its own dark mode for light pages): background/drawn-colors.ts.
+export const drawnColors = createDrawnColors<NonNullable<BrowserMessageSender['tab']>>({
+  push: (tab, url, color) => hostedTabs.toolbarTint(tab, url, color),
+  tab: (id) => api.tabs.get(id),
+  capture: (windowId) => api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 }),
+  read: colorAt,
 });
 // Whether each tab can go back and forward (the toolbar's buttons): background/tab-history.ts.
 export const tabHistories = createTabHistories<NonNullable<BrowserMessageSender['tab']>>((tab, url, ends) => hostedTabs.pageHistory(tab, url, ends));
@@ -424,6 +432,8 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
     const shown = await hostedTabs.show(engine.hostedNavigation?.(message) ?? message, sender.stopped);
+    const { color } = shown as { color?: string };
+    if (color && message.url) (shown as { color?: string }).color = drawnColors.drawn(message.url, color); // (its loader's too)
     // (After the app has the answer: it takes only its item's own tab.)
     setTimeout(() => tabHistories.shown({ id: shown.tabId, windowId: message.windowId } as NonNullable<BrowserMessageSender['tab']>));
     return shown;
@@ -565,10 +575,10 @@ export const handlers = {
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
     return hostedTabs.pageColor(tab.id as number, color);
   },
-  async toolbarTint({ color, url }: { color?: string | null, url?: string }, sender: BrowserMessageSender) {
+  async toolbarTint({ color, url, spot }: { color?: string | null, url?: string, spot?: [number, number] }, sender: BrowserMessageSender) {
     const tab = sender.tab;
     if (sender.app || sender.frameId || !tab || url !== (tab.url ?? sender.url)) return false;
-    return hostedTabs.toolbarTint(tab, url, color);
+    return drawnColors.said(tab, url, color, spot);
   },
   // A page's place in its tab's history (content/tab-history.ts), kept for every tab and said to the app for one it shows.
   async pageHistory({ url, ...seen }: Partial<HistorySeen> & { url?: string }, sender: BrowserMessageSender) {

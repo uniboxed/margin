@@ -22,6 +22,11 @@ Tirth, of the three things the toolbar still did differently from Arc (2026-12-2
 
 - Colours written the newer ways (`oklch()`, which many sites' style sheets use now, `oklab`, `lab`, `lch`, `color()`) are read
   (`page-color.ts`): the bar was left white over a dark page that wrote its colour so (iana.org, seen in the installed app).
+- **Safari's own dark mode for light pages** (Adaptive Dark Mode, Safari 27.3) paints a light page dark and hides it from the page: its
+  styles still say the light colour, so the bar was light over a dark page. The page can't tell, so the extension looks: at one spot of its
+  own picture of the tab (`tabs.captureVisibleTab`, as for the app's pictures; no Screen Recording), only while the Mac is dark and the page's
+  colour is light or none, once for each site and colour (twice at most), kept in memory (`background/drawn-colors.ts`). The first page of a
+  colour never seen shows its own colour for a moment.
 
 ## The pinned extensions' icons
 

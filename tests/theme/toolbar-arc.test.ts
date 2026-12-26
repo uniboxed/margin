@@ -242,6 +242,21 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
+  test('a light page on a dark Mac asks for its corner to be looked at, others don\'t, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [scheme, body, want] of [['dark', 'background:#fff', ['#ffffff', true]], ['dark', '', [null, true]], ['dark', 'background:#222', ['#222222', false]],
+        ['light', 'background:#fff', ['#ffffff', false]], ['dark', 'background:linear-gradient(red,blue)', [null, false]]] as const) {
+        const page = await browser.newPage({ viewport: { width: 800, height: 400 }, colorScheme: scheme });
+        await page.setContent(`<!doctype html><body style="${body}"><p>words</p></body>`);
+        await page.addScriptTag({ content: tintScript });
+        const got = await page.evaluate(() => new Promise<unknown>((done) => { tint.watchToolbarTint(() => true, async (_url, color, spot) => { done([color, spot ? spot[0] > 0.98 && spot[1] < 0.02 : false]); return true; })(); }));
+        assert.deepEqual(got, want, `${scheme} ${body}`);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
+
   test('the toolbar\'s colour is the page\'s top right corner as drawn in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
