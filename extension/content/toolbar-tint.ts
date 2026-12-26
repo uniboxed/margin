@@ -1,4 +1,4 @@
-import { rgb } from './page-color.ts';
+import { rgb, rgba } from './page-color.ts';
 
 // The page's top right corner as it's drawn, as Arc's (docs/ARC-SIDEBAR.md "The page toolbar"): everything there from the
 // top down to the first solid colour, see-through colours laid over it. A few points down: a thin line along the top is
@@ -17,9 +17,9 @@ function cornerColor(doc: Document, win: Window, watchBand?: (element: Element) 
     if (style.backgroundImage !== 'none' || style.opacity !== '1') return null;
     if (solid === null) continue;
     if (solid === undefined) {
-      const part = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(style.backgroundColor);
+      const part = rgba(style.backgroundColor);
       if (!part) return null;
-      over.push(part.slice(1).map(Number));
+      over.push(part);
       continue;
     }
     let base = [1, 3, 5].map((i) => parseInt(solid.slice(i, i + 2), 16));

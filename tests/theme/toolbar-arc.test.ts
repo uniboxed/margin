@@ -253,6 +253,19 @@ for (const [name, engine] of ENGINES) {
       assert.equal(await color(head + '<div style="display:flex"><div style="flex:7;background:#00f"></div><div style="flex:3;background:#0a0"></div></div>'), '#00aa00', 'the right end, not the most of it');
       assert.equal(await color(head + '<div style="background:rgba(255,255,255,.5);position:fixed;inset:0 0 auto"></div>'), '#878787', 'a see-through header over the page');
       assert.equal(await color(head + '<div style="background:#123456"></div><div style="position:absolute;inset:0 0 auto;height:2px;background:red"></div>'), '#123456', 'a thin line along the top is not its colour');
+      // (The newer ways to write a colour, as the browser itself paints them. Colours sRGB has: past its edge browsers differ.)
+      for (const c of ['oklch(0.95 0.005 220)', 'oklch(0.21 0.034 264.7)', 'oklch(0.62 0.12 150)', 'oklab(0.5 0.05 -0.1)', 'lab(40 20 -30)', 'lch(70 30 100)', 'color(srgb 0.2 0.4 0.6)', 'color(display-p3 0.4 0.5 0.3)', 'hsl(200 50% 40%)']) {
+        const ours = await color(head + `<div style="background:${c}"></div>`);
+        const painted = await page.evaluate((c) => {
+          const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
+          x.fillStyle = c;
+          x.fillRect(0, 0, 1, 1);
+          return [...x.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        }, c);
+        const got = [1, 3, 5].map((i) => parseInt(String(ours).slice(i, i + 2), 16));
+        assert.ok(got.every((n, i) => Math.abs(n - painted[i]) <= 1), `${c}: ${got}, painted ${painted}`);
+      }
+      assert.equal(await color(head + '<div style="background:oklch(1 0 0 / .5);position:fixed;inset:0 0 auto"></div>'), '#878787', 'a see-through one over the page');
     } finally { await browser.close(); }
   });
 

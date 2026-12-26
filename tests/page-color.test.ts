@@ -6,6 +6,9 @@ import { pageColor, rgb } from '../extension/content/page-color.ts';
 const s = (backgroundColor: string, backgroundImage = 'none', colorScheme = 'normal') => ({ backgroundColor, backgroundImage, colorScheme });
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
+// (One part of 255 off is the browsers' own difference.)
+const near = (a: string | null | undefined, b: string) => typeof a === 'string' && [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 1);
+
 test('rgb: an opaque colour as #rrggbb; transparent none; see-through or unread: undefined', () => {
   assert.equal(rgb('rgb(255, 255, 255)'), '#ffffff');
   assert.equal(rgb('rgb(26, 43, 60)'), '#1a2b3c');
@@ -17,7 +20,14 @@ test('rgb: an opaque colour as #rrggbb; transparent none; see-through or unread:
   assert.equal(rgb('transparent'), null);
   assert.equal(rgb('rgba(26, 43, 60, 0.5)'), undefined, 'see-through: never guessed');
   assert.equal(rgb('rgb(26 43 60 / 50%)'), undefined);
-  for (const odd of ['color(srgb 1 1 1)', 'oklch(0.5 0.1 200)', '#fff', '', 'rgb(300, 0, 0)', 'rgb(1, 2)']) assert.equal(rgb(odd), undefined, odd);
+  for (const [form, is] of [
+    ['color(srgb 1 1 1)', '#ffffff'], ['color(srgb 0.2 0.4 0.6 / 1)', '#336699'], ['oklch(1 0 0)', '#ffffff'], ['oklch(0 0 none)', '#000000'],
+    ['oklch(0.628 0.2577 29.23)', '#ff0000'], ['oklch(0.208 0.042 265.755)', '#0f172b'], ['oklab(0.45201 -0.03246 -0.31153)', '#0000ff'],
+    ['lab(100 0 0)', '#ffffff'], ['lab(54.29 80.81 69.89)', '#ff0000'], ['lch(54.29 106.84 40.86)', '#ff0000'], ['color(display-p3 1 1 1)', '#ffffff'], ['color(display-p3 0 1 0)', '#00ff00'],
+  ]) assert.ok(near(rgb(form), is), `${form}: ${rgb(form)}, ${is}`);
+  assert.equal(rgb('oklch(0.5 0.1 200 / 0)'), null);
+  assert.equal(rgb('oklch(0.5 0.1 200 / 0.4)'), undefined, 'see-through');
+  for (const odd of ['color(rec2020 1 1 1)', 'color(srgb 1 1)', 'oklch(0.5 x 200)', '#fff', '', 'rgb(300, 0, 0)', 'rgb(1, 2)']) assert.equal(rgb(odd), undefined, odd);
 });
 
 test('pageColor: the root\'s colour, else the body\'s, else the browser\'s white canvas', () => {

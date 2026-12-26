@@ -18,6 +18,11 @@ Tirth, of the three things the toolbar still did differently from Arc (2026-12-2
 - One small message for each page gone to, in memory only. Off means off: a faded button can't be pressed. In the bar, a split pane's own bar, site
   controls and the sidebar, in every theme.
 
+## The page's colour
+
+- Colours written the newer ways (`oklch()`, which many sites' style sheets use now, `oklab`, `lab`, `lch`, `color()`) are read
+  (`page-color.ts`): the bar was left white over a dark page that wrote its colour so (iana.org, seen in the installed app).
+
 ## The pinned extensions' icons
 
 - Safari gives a button's name and identifier. The identifier names the extension inside its app, so its icon is read from the app
