@@ -9,8 +9,8 @@ Tirth, of what the page toolbar still couldn't do (2026-12-25-toolbar-history-ic
   hidden, that one is read or pressed, and the person's own layout is chosen again after. A *hidden* toolbar is still never read or pressed (2026-12-20-safari-bare-toolbar-on-and-saved-hidden.md). Safari's saved settings were
   compared before and after: the same.
 - **Nothing of it is seen**: Margin's window covers the top 90 points (the toolbar and the row of tabs) before it comes, and is opened only where Safari's own
-  panel hangs, as long as that panel is whole. The page moved down a little while a panel was open; since
-  2026-12-26 it stays (2026-12-26-safari-panel-page-stays.md).
+  panel hangs, as long as that panel is whole. The page moves down a little while a panel is open, and back after
+  (2026-12-26-safari-panel-page-moves.md).
 - The extensions turned on are read from Safari's own answer. None on: the list has "Manage Extensions" alone.
 - If the toolbar can't be shown, the panel says "Quit and reopen Margin once to use this."
 - **Not tried**: another maker's extension opened this way. None is turned on on the Mac this was made on.

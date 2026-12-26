@@ -714,34 +714,21 @@ func glueScenario() async {
     check("the press tap: the core's way over what it was told: the empty spot Margin's UI with the keys staying, the page area Calculator's",
           panelTold.map { PanelPress.way(CGPoint(x: display.minX + spot.x, y: display.minY + spot.y), $0) } == .ui
             && panelTold.map { p in c.hole.map { PanelPress.way(CGPoint(x: $0.midX, y: $0.midY), p) } } == .some(.through))
-    // A picture over what's shown (PageStills.swift, a page's while Safari's toolbar is in): presses there are Margin's, but not
-    // in the panel's opening, and its own again once the picture is gone. (Told to the tap as well: they weren't, and no
-    // click reached a page after its picture, 2026-12-26.)
+    // Safari's panel (HostSafari `overToolbar`) closes at a press in Margin beside it, not at one in it.
     do {
-      let scale = c.window.backingScaleFactor, size = centred.size
-      func way(_ x: CGFloat, _ y: CGFloat) -> PanelPress.Way? { ((taps.last?.scenes.last ?? nil)?.panels.first).map { PanelPress.way(CGPoint(x: x, y: y), $0) } }
-      func picture(_ w: CGFloat, _ h: CGFloat) -> CGImage? {
-        CGContext(data: nil, width: Int(w * scale), height: Int(h * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue)?.makeImage()
-      }
-      let hung = made.hungOver
-      let other = picture(size.width, size.height - 40).map { c.holdStill(calcWindow, $0, [], fades: false) }
-      let held = picture(size.width, size.height).map { c.holdStill(calcWindow, $0, [], fades: false) }
-      let over = way(centred.midX, centred.midY)
-      made.hungOver = { CGRect(x: centred.minX + 20, y: centred.midY - 40, width: 100, height: 80) }
-      c.windowMoved(calcWindow)
-      let inPanel = way(centred.minX + 60, centred.midY), besidePanel = way(centred.maxX - 20, centred.midY)
+      let hung = made.hungOver, at = CGPoint(x: display.minX + spot.x, y: display.minY + spot.y)
       var shut = 0
       made.shutToolbar = { shut += 1 }
-      c.pressed(CGPoint(x: centred.minX + 60, y: centred.midY))
+      c.pressed(at)
+      let none = shut
+      made.hungOver = { CGRect(x: at.x - 40, y: at.y - 40, width: 80, height: 80) }
+      c.pressed(at)
       let inside = shut
-      c.pressed(CGPoint(x: centred.maxX - 20, y: centred.midY))
-      check("a picture over what's shown: only one of its own size; a press there is Margin's and closes the panel, in the panel's opening it goes through",
-            other == false && held == true && over != .through && inPanel == .through && besidePanel != .through && inside == 0 && shut == 1,
-            "\(String(describing: other)) \(String(describing: held)) \(String(describing: over)) \(String(describing: inPanel)) \(String(describing: besidePanel)) \(inside) \(shut)")
+      made.hungOver = { CGRect(x: at.x + 40, y: at.y + 40, width: 80, height: 80) }
+      c.pressed(at)
+      check("Safari's panel: a press in Margin beside it closes it, one in it doesn't, nor any with none open", none == 0 && inside == 0 && shut == 1, "\(none) \(inside) \(shut)")
       made.hungOver = hung
       made.shutToolbar = nil
-      c.dropStills([calcWindow], fades: false)
-      check("a picture over what's shown: gone, every press is its own again, the press tap told", way(centred.midX, centred.midY) == .through && way(centred.maxX - 20, centred.midY) == .through)
     }
     do {
       taps.last?.panelClaims = [7001]

@@ -297,10 +297,9 @@ extension HostEngine {
     // it hidden, the menu's own press for those did nothing (27.3, 2026-12-25). So the toolbar is there for as long as what
     // `press` opened is: the other Tab Layout, whose toolbar isn't hidden (SafariBare `lent`), then the person's again.
     // Margin draws over it as over the title bar (`titleInView`): from before it's there until after it's gone. Its page
-    // starts lower meanwhile, as macOS lets no window lie higher: under its picture (PageStills.swift), until `back`, called
-    // once, whatever became of it. `moves`: the pages are in their places under it (false), or it's about to go (true). Nil: no toolbar came (a Safari started by an older Margin).
-    func overToolbar(_ window: Int, back: @escaping () -> Void = {}, moves: @escaping (Bool) async -> Void = { _ in }, _ press: @escaping () async -> Bool) async -> Bool? {
-        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { back(); return nil }
+    // starts lower meanwhile, as macOS lets no window lie higher. Nil: no toolbar came (a Safari started by an older Margin).
+    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? {
+        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
         return await withCheckedContinuation { c in
             Task {
                 await run.presses.take {
@@ -320,7 +319,6 @@ extension HostEngine {
                         await readTops(run, until: { $0 > run.title + 1 }, else: Self.lentTop)
                         // (A switch under way places its windows itself, and may be waiting for this turn.)
                         if !busy { await placePages(run) }
-                        await moves(false)
                         let pressed = await press(), t1 = sys.now()
                         note("\(h.id): Safari's toolbar in for \(pressed ? "a press" : "a press that wasn't taken") in \(ms(t0)) ms, \(Int(h.top)) pt above the page")
                         c.resume(returning: pressed)
@@ -338,7 +336,6 @@ extension HostEngine {
                         }
                     }
                     if run.hung != nil { run.hung = nil; boundsChanged?(window) }
-                    if there { await moves(true) }
                     let t2 = sys.now(), (gone, how) = asked ? await sys.hideSafariToolbars(pid: pid) : (true, said)
                     if gone, there {
                         while sys.now() - t2 < 1, sys.processRuns(pid: pid), await h.ax.safariHead(pid: pid, window: window)?.toolbar == true { await sys.sleep(0.01) }
@@ -348,13 +345,11 @@ extension HostEngine {
                     if !there { c.resume(returning: nil) }
                 }
                 await placePages(run)
-                back()
             }
         }
     }
-    // A press beside the panel: closed (it goes with the toolbar).
+    // A press in Margin beside the panel: closed (it goes with the toolbar).
     func shutToolbar() { if let run = safari, run.lends { run.shuts = true } }
-    var pagesShown: [(window: Int, host: HostID)] { safari.map { run in pagesSeen(run).map { ($0.window, $0.id) } } ?? [] }
     // Safari's own warning over the page of an item shown now (HostAX `safariWarns`).
     func warns(_ id: HostID) async -> Bool {
         guard let run = safari, let h = hosts[id], h.isSafari, h.pid == run.app.pid, visible[id] != nil else { return false }

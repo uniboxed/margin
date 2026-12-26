@@ -225,14 +225,6 @@ test('hostPicture: the item\'s page while its tab is in front, made smaller; not
   const privately = createHostedTabs(() => ({ ...secret.api, async captureVisibleTab() { throw new Error('never asked'); } }));
   assert.deepEqual(await privately.picture({ windowId: 4, whole: true }), { data: null, why: 'a private window' });
   assert.deepEqual(qualities, [80, 80, 80]);
-  // `still`: laid over that page: what the page says of it goes with it, and no wait for one that doesn't answer (one of
-  // Safari's own).
-  const heard: unknown[] = [];
-  const stills = (says: unknown) => createHostedTabs(() => ({ ...f.api, sendMessage: async (_id: number, m: unknown) => { heard.push(m); if (says instanceof Error) throw says; return says === 'never' ? new Promise(() => {}) : says; }, async captureVisibleTab() { return 'data:image/jpeg;base64,QUJD'; } }));
-  const plain = { data: 'data:image/jpeg;base64,QUJD' }, films = { width: 100, page: '1', glass: [], sharp: false, films: [{ at: [0, 0, 9, 9], round: 0 }] };
-  for (const [says, want] of [[films, { ...plain, says: films }], [undefined, plain], ['words', plain], [new Error('no receiver'), plain], ['never', plain]] as const) assert.deepEqual(await stills(says).picture({ windowId: 9, whole: true, still: true }), want);
-  await stills(films).picture({ windowId: 9, whole: true, still: true, again: true });
-  assert.deepEqual([heard[0], heard.at(-1)], [{ type: 'pageStill', again: false }, { type: 'pageStill', again: true }]);
   await assert.rejects(whole.picture({ windowId: 9 }), /no item/);
   await assert.rejects(whole.picture({ windowId: 9, whole: true, screenshot: true }), /no item/);
   // Another item in front: the first one's picture would be of it.

@@ -26,8 +26,6 @@
 //   `whole: true`: at the size Safari draws it (not made smaller), PICTURE.wholeQuality, for the app's screen cover over
 //   a new window's ask (the page held as it is under it, a moment: MarginWindows `coverPage`); with no `itemId`, the
 //   window's own, whatever it shows in front, only one of the app's windows (a split's pane while it's restored).
-//   `still: true` with it: laid over the page while Safari's toolbar is in (PageStills.swift): `says` beside it is what the
-//   page tells of it (content/page-still.ts: its glass, its films). `again: true`: a later one, the first lying there.
 //
 // The tags (item → tab) are this copy's memory only: a copy restarted finds an item's tab again by its address.
 // Nothing here touches the copy's own spaces: its usual tab tracking goes on as for any tab.
@@ -86,7 +84,7 @@ function timedTabs(api: HostedTabsApi, steps: string[]): HostedTabsApi {
   };
 }
 
-export const PICTURE = { width: 1600, quality: 60, wholeQuality: 80, stillWait: 150 } as const;
+export const PICTURE = { width: 1600, quality: 60, wholeQuality: 80 } as const;
 // What `windows` lists at most (a profile has a few windows of Margin's; the person's own are listed too, never used).
 const WINDOWS_LISTED = 50;
 const TABS_LISTED = 200;
@@ -706,7 +704,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       return { tags: out };
     },
-    async picture({ windowId, itemId, screenshot, whole, still, again, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, whole?: boolean, still?: boolean, again?: boolean, tabId?: number, url?: string }) {
+    async picture({ windowId, itemId, screenshot, whole, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
       // The app's screen cover's picture of a window it shows (`whole`, no item named: what's on the screen, whatever
       // that window shows in front now; a split restored before the app knows which item each pane shows). Any of this
@@ -718,13 +716,8 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         const front = (await tabs().query({ windowId: windowId as number }).catch(() => [] as Tab[])).find((t) => t.active) as (Tab & { incognito?: boolean }) | undefined;
         if (!front || front.windowId !== windowId) return { data: null, why: 'no such window' };
         if (front.incognito === true) return { data: null, why: 'a private window' };
-        // (`still`: it's laid over that page, so the page says what a picture of it lacks; a page of Safari's own can't say.)
-        const asked = still === true && front.id != null
-          ? Promise.race([Promise.resolve(tabs().sendMessage?.(front.id, { type: 'pageStill', again: again === true })).catch(() => null), new Promise((r) => { setTimeout(r, PICTURE.stillWait, null); })]) as Promise<object | null | undefined>
-          : null;
         const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: PICTURE.wholeQuality }).catch(() => null);
-        const says = await asked;
-        return typeof shot === 'string' && PICTURE_URL.test(shot) ? { data: shot, ...(says && typeof says === 'object' ? { says } : {}) } : { data: null, why: 'not captured' };
+        return typeof shot === 'string' && PICTURE_URL.test(shot) ? { data: shot } : { data: null, why: 'not captured' };
       }
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       const capture = tabs().captureVisibleTab;

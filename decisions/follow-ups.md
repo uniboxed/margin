@@ -71,3 +71,5 @@ Things to revisit. Remove an item once it's done.
   press on it copies the link. It could drag too, once moved a few points.
 - **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
   (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.
+- **A site's settings and extensions of Chrome's and Edge's pages** (read in the code 2026-12-26, not tried live): the page toolbar's buttons for them answer only for Safari's
+  (`MarginWindowController` checks for `com.apple.Safari`), and call it "in Safari". Those browsers need a way of their own.

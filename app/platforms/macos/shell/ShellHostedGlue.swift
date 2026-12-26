@@ -131,8 +131,7 @@ final class LateHostEngine: HostedEngine {
     var shown: HostID? { engine.shown }
     var hasHosts: Bool { engine.hasHosts }
     func isHosted(_ id: HostID) -> Bool { engine.isHosted(id) }
-    func overToolbar(_ window: Int, back: @escaping () -> Void, moves: @escaping (Bool) async -> Void, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, back: back, moves: moves, press) }
-    var pagesShown: [(window: Int, host: HostID)] { engine.pagesShown }
+    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, press) }
     func warns(_ id: HostID) async -> Bool { await engine.warns(id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
