@@ -637,17 +637,18 @@ test('toolbar: only asked, says when an extension\'s own tab is in front of the 
   const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }, { id: 101, windowId: 70, url: 'https://b.example/', active: true }]);
   const h = createHostedTabs(() => withMove(f));
   await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
-  const w = fakeWindows(f, { 60: 'popup', 70: 'normal' }), held: [number, boolean][] = [];
-  const hold = async (tabId: number, on: boolean) => { held.push([tabId, on]); return true; };
+  const w = fakeWindows(f, { 60: 'popup', 70: 'normal' }), held: [number, boolean | undefined][] = [];
+  const hold = async (tabId: number, on?: boolean) => { held.push([tabId, on]); return true; };
   assert.equal((await h.toolbar({ itemId: 't-aaaa' }, w))?.behind, undefined);
   assert.deepEqual(await h.hold({ windowId: 60, on: true }, hold), { held: true });
   f.tabs.get(100)!.active = false;
   f.tabs.set(301, { id: 301, windowId: 60, url: 'chrome-extension://abc/page.html', active: true });
   assert.equal((await h.toolbar({ itemId: 't-aaaa' }, w))?.behind, true);
   assert.deepEqual(await h.hold({ windowId: 60, on: false }, hold), { held: true });
-  assert.deepEqual(held, [[100, true], [100, false]], 'the item\'s, behind the extension\'s own');
-  for (const ask of [{ windowId: 70, on: true }, { windowId: 99, on: true }, { windowId: 60 }, {}]) assert.deepEqual(await h.hold(ask, hold), { held: false });
-  assert.equal(held.length, 2, 'the person\'s own window: never');
+  assert.deepEqual(await h.hold({ windowId: 60 }, hold), { held: true });
+  assert.deepEqual(held, [[100, true], [100, false], [100, undefined]], 'the item\'s, behind the extension\'s own; with no `on`, whether it\'s drawn');
+  for (const ask of [{ windowId: 70, on: true }, { windowId: 99, on: true }, { windowId: 70 }, { windowId: 60, on: 1 }, {}]) assert.deepEqual(await h.hold(ask, hold), { held: false });
+  assert.equal(held.length, 3, 'the person\'s own window: never');
   assert.deepEqual(await h.hold({ windowId: 60, on: true }, async () => false), { held: false }, 'a page that doesn\'t scroll, or didn\'t answer');
 });
 

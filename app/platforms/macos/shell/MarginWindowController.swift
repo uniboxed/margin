@@ -1066,6 +1066,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pushLayout(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
     }
     var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
+    // A pane whose page's window has its browser's toolbar in it, and the least that window takes then (HostEngine `widens`; none:
+    // no more): it opens to fit by itself meanwhile (behaviors/split.ts). A moment's: in no hello.
+    func setPaneOpens(_ needs: [String: CGSize]) {
+        pushLayout(#"{"type":"paneOpens","items":"# + Self.minimums(needs).json + "}")
+    }
     // The keys an app reads as it starts held as Margin is to start it (HostedSession `keysHeld`): its page's loader says
     // to let go of them (behaviors/keys.ts). Said when it changes, and again once its page is drawn.
     private(set) var keysHeld: (keys: [String], app: String?)?
@@ -2004,21 +2009,29 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The wallpaper cut expands only around the app whose real window is smaller
     // than its pane. Hit testing continues to use the original, unexpanded holes.
     private(set) var windowAppGrounds: [Int: WindowGroundView] = [:]
-    // A page covered whole by its own plain colour while its window is made again (HostEngine `remade`), then faded out.
+    // A page covered by its own plain colour while its window is made again (HostEngine `remade`), then faded out. (`part`:
+    // from then on only so much of it at its top right.)
     private(set) var pageCover: NSView?
-    func coverPage(_ number: Int, _ color: NSColor?) {
+    func coverPage(_ number: Int, _ color: NSColor?, _ part: CGSize? = nil) {
+        let last = pageCover
         if let color {
             guard let its = windowAppGrounds[number], let content = panel.contentView, !its.isHidden else { return }
-            pageCover?.removeFromSuperview()
-            let view = NSView(frame: its.frame)
+            if part == nil { last?.removeFromSuperview() }
+            let all = its.frame, size = CGSize(width: min(part?.width ?? all.width, all.width), height: min(part?.height ?? all.height, all.height))
+            let view = NSView(frame: CGRect(x: all.maxX - size.width, y: all.maxY - size.height, width: size.width, height: size.height))
             view.wantsLayer = true
             view.layer?.backgroundColor = color.cgColor
             view.layer?.cornerRadius = its.layer?.cornerRadius ?? 0
             view.layer?.maskedCorners = its.layer?.maskedCorners ?? []
             content.addSubview(view, positioned: .above, relativeTo: windowAppGrounds.values.max { a, b in (content.subviews.firstIndex(of: a) ?? 0) < (content.subviews.firstIndex(of: b) ?? 0) })
             pageCover = view
-        } else if let view = pageCover {
-            pageCover = nil
+            // (All of it within two frames: its window is there that long at least, HostEngine `remade`.)
+            if part == nil, last == nil {
+                view.alphaValue = 0
+                NSAnimationContext.runAnimationGroup { $0.duration = 0.025; view.animator().alphaValue = 1 }
+            }
+        } else { pageCover = nil }
+        if part != nil || color == nil, let view = last {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.1; view.animator().alphaValue = 0 }, completionHandler: { view.removeFromSuperview() })
         }
     }

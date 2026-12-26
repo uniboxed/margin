@@ -233,8 +233,9 @@ The app owns the spaces and their items (its library, `docs/MARGIN-APP.md`) and 
 - `hostHold { windowId, on }` (Safari's, Chrome's and Edge's copies, asked on the Mac): told just before the browser's toolbar
   comes into that window (`on: true`), and just before it goes. The page listens for the change itself, 2.5 s at most, and
   scrolls by as much as its box starts lower, in the same frame, so what's on it stays where it is on the screen
-  (`background/hold.ts`). Answered `{ held }`: false for a page that doesn't scroll, or snaps, one no script may run in, one
-  that didn't answer within 0.15 s, and a window that isn't the app's.
+  (`background/hold.ts`). A page with nothing to scroll is made as much longer for as long, if what's on it stays as tall. Answered
+  `{ held }`: false for one that can't be, or snaps, one no script may run in, one that didn't answer within 0.15 s, and a
+  window that isn't the app's. With no `on`: answered once that window's page is drawn there, 0.2 s at most (`held`: it said so).
 - `hostBrowserPage { itemId, page }` (the same copies): the browser's own page about the item's site (`page: "site"`:
   `chrome://settings/content/siteDetails`, the address read from its tab) or its extensions (`"extensions"`), in a popup
   over the item's window, closed by the copy once another window of the browser's or another app is in front. Answered
@@ -251,6 +252,8 @@ The app owns the spaces and their items (its library, `docs/MARGIN-APP.md`) and 
   - `toast { text }`: a word in the theme's toast (at most 140 characters).
 
 A split's pane kept in it whose window didn't open (docs/PEEK-SPLIT.md §4), Margin's own window only: `{ type: 'paneUnopened', items: [<item id>…] }` (also the hello's `paneUnopened`, said only when there are some; `[]`: none). The page draws Margin's word in those panes' boxes with a Try Again that takes the pointer; pressed, the pane is picked (`activateTab`), which shows the split again and asks for its window again.
+
+The split's pane whose page's window has its browser's toolbar in it, for an extension's panel, Margin's own window only: `{ type: 'paneOpens', items: { <item id>: [w, h] } }`, the least that window takes then (pt; `{}`: none any more). The pane opens to fit by itself, as by its arrow, and the split is back at its sizes once there's none (behaviors/split.ts `opensItself`).
 
 The top band of a hosted Chrome or Edge window on Windows, past the room above the page area (the covered route, margin-core host/layout.rs `covered_strip`), Margin's own window only: `{ type: 'hostStrip', height }` (pt; 0: none). The page draws its bar over it (behaviors/chrome.ts): the item's title and site. (`hostChrome`, `chromeAction` and `chromeDrawn`, Margin's cards over Safari's dialogs, find bar and sheets, went on 2026-12-24 with Safari's full-screen windows.)
 

@@ -161,9 +161,13 @@ extension HostEngine {
                     lent = Lent(id: h.id)
                     defer { lent = nil }
                     let bar = bars[pid] ?? Bar(), copy = h.copy
+                    let room = await makesRoom(h)
+                    defer { if room { widens?([:]) } }
                     tops(h, bar.top)
                     await holds([h], true)
                     if await remade(h, toolbar: true, frame: bar.frame) {
+                        // (Seen again as soon as it's drawn there, all but where the browser's own menu comes.)
+                        if let coverColor { uncovers(h, but: coverColor) }
                         await readTop(h)
                         if visible.count > 1 { look(); await returning?.value } // (all of the split in its place first)
                         // (Its browser's main window: made as another one closed, it isn't by itself. macOS gives the keys to that one as
@@ -174,7 +178,7 @@ extension HostEngine {
                         // (The browser's own menu, there for a moment on the way: gone before the page is seen again.)
                         let t1 = sys.now()
                         while let menu, menu > 0, sys.now() - t1 < 0.2, sys.bounds(window: menu) != nil, hangs(from: h.window, of: pid)?.number == menu { await sys.sleep(0.008) }
-                        if pressed { uncovers(h, after: menu == 0 ? 0.07 : 0) } // (else it goes again at once, under the same cover)
+                        if pressed { uncovers(h) } // (else it goes again at once, covered once more)
                         note("\(h.id): its browser's toolbar in for \(pressed ? "a press" : "a press that wasn't taken") in \(ms(t0)) ms, \(Int(h.top)) pt above the page")
                         lent?.pressed = pressed
                         c.resume(returning: pressed)
@@ -182,11 +186,12 @@ extension HostEngine {
                         lent?.opens = false
                         if lent?.hung != nil { lent?.hung = nil; boundsChanged?(h.window) }
                     } else {
-                        uncovers(h, after: 0.07)
+                        uncovers(h)
                         count("no toolbar came")
                         c.resume(returning: nil)
                         if h.copy == copy { return tops(h, popup) }
                     }
+                    if room { widens?([:]) }
                     await untilShown { hosts[h.id] === h && sys.processRuns(pid: pid) }
                     // (Refused or not answered: its toolbar would stay in it, drawn over.)
                     let t2 = sys.now()
@@ -200,6 +205,18 @@ extension HostEngine {
             }
         }
     }
+    // A split's pane narrower than its browser makes a window with its toolbar: it opens to fit before that comes, or the window
+    // would lie over the pane beside it. (With a side panel in it later, more: known by then, `learnFloor`.)
+    private func makesRoom(_ h: Host) async -> Bool {
+        guard visible.count > 1, !h.card, let item = h.target.chromium?.item, let was = h.rect else { return false }
+        widens?([item: CGSize(width: Self.barred, height: 0)])
+        guard was.width < Self.barred else { return true }
+        let t0 = sys.now()
+        while h.rect == was, sys.now() - t0 < 0.25 { await sys.sleep(0.008) }
+        _ = await serial {}
+        return true
+    }
+    private static let barred: CGFloat = 500 // (Chromium's own least width of such a window)
     // What's on those pages stays in its place on the screen as their toolbar comes in over them, or goes: their copies tell
     // them before it does (extension/background/hold.ts). One too busy to hear isn't waited for: it moves with its window.
     func holds(_ pages: [Host], _ on: Bool) async {
@@ -224,8 +241,13 @@ extension HostEngine {
             if let its, its.number != menu, edge == nil, sys.now() - came < 2, let page = await h.ax.panelPage(pid: h.pid, window: its.number) { edge = CGVector(dx: page.minX - 0.5, dy: page.minY - 0.5) } // (but its line)
             let open = its.flatMap { its -> HostHung? in
                 guard its.alpha >= alpha - 0.01 else { return nil }
-                guard let edge else { return HostHung(rect: its.bounds, radius: 12) }
-                return HostHung(rect: CGRect(x: its.bounds.minX + edge.dx, y: its.bounds.minY + edge.dy, width: its.bounds.width - 2 * edge.dx, height: its.bounds.height - edge.dy), radius: 0)
+                var rect = its.bounds
+                if let edge { rect = CGRect(x: rect.minX + edge.dx, y: rect.minY + edge.dy, width: rect.width - 2 * edge.dx, height: rect.height - edge.dy) }
+                // (A panel begins a little over the page's top: the toolbar's foot was seen there, a dark line for two frames after it.)
+                if its.number != menu, let page = sys.bounds(window: h.window).map({ $0.minY + h.top }), page > rect.minY, page - rect.minY <= 16 {
+                    rect = CGRect(x: rect.minX, y: page, width: rect.width, height: rect.maxY - page)
+                }
+                return HostHung(rect: rect, radius: edge == nil ? 12 : 0)
             }
             alpha = its == nil ? 0 : max(alpha, its!.alpha)
             if lent?.hung != open { lent?.hung = open; boundsChanged?(h.window) }
@@ -279,14 +301,15 @@ extension HostEngine {
     private func remade(_ h: Host, toolbar on: Bool, top: CGFloat? = nil, frame: CGFloat = 0) async -> Bool {
         guard let item = h.target.chromium?.item else { return false }
         let pid = h.pid, old = h.window, was = (h.top, h.frame), profile = h.target.copyWindow?.profile, there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
-        // (Its page moves to the new window at once and is drawn there some 50 ms later, black till then: its own plain colour
-        // over it meanwhile, as a tab that's coming to the front has.)
-        if visible[h.id] != nil, let color = await toolbarNow(h)?.color { coverTurn += 1; covers?(old, color) }
+        // (Its browser takes the old window away 30 to 60 ms from now, the new one is there 30 ms after that, and its page drawn
+        // in it a frame or two later: its own plain colour over it meanwhile, as a tab that's coming to the front has.)
+        coverColor = visible[h.id] == nil ? nil : await toolbarNow(h)?.color
+        if let coverColor { coverTurn += 1; covers?(old, coverColor, nil) }
         lent?.remaking = h.id
         defer {
             lent?.remaking = nil
-            // (Its toolbar in: until what's pressed there is, `overBrowserToolbar`.)
-            if !on { uncovers(h, after: 0.07) }
+            // (Its toolbar in: `overBrowserToolbar` does.)
+            if !on { uncovers(h) }
         }
         if let top { h.top = top }
         h.frame = frame
@@ -307,6 +330,7 @@ extension HostEngine {
             return false
         }
         h.copy = made.window.id
+        redrawn = drawn(h)
         guard let number else { note("\(h.id): its window \(old) made again, not seen"); return false }
         let window = await h.ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)
         (h.window, h.listed, h.resizable, h.asked, h.kept, h.buttonsKnown, h.madeAt) = (number, nil, window.resizable, nil, nil, false, sys.now())
@@ -317,9 +341,21 @@ extension HostEngine {
         if shown != h.id { if visible[h.id] == nil { restack?() }; if !visible.isEmpty { raiseShown(anyway: true) } }
         return true
     }
-    private func uncovers(_ h: Host, after s: Double) {
-        let turn = coverTurn
-        Task { if s > 0 { await sys.sleep(s) }; if turn == coverTurn { covers?(h.window, nil) } }
+    // `but`: that colour left where the browser's Extensions menu comes, at the page's top right.
+    private func uncovers(_ h: Host, but color: NSColor? = nil) {
+        coverTurn += 1
+        let turn = coverTurn, redrawn = redrawn
+        Task { await redrawn?.value; if turn == coverTurn { covers?(h.window, color, color == nil ? nil : Self.menuRoom) } }
+    }
+    private static let menuRoom = CGSize(width: 560, height: 640) // (Chrome's with six extensions: 448 by 475)
+    // Its page drawn in the window just made, by its own word: a heavy one takes longer. (None, where no script runs: some 70 ms.)
+    private func drawn(_ h: Host) -> Task<Void, Never> {
+        Task {
+            let t0 = sys.now()
+            if let holdPage, let copy = h.copy, await holdPage(h.target.copyWindow?.profile, copy, nil) { return }
+            let left = 0.07 - (sys.now() - t0)
+            if left > 0 { await sys.sleep(left) }
+        }
     }
     // The copy's own id of a page's window.
     func copyWindow(of number: Int) -> Int? { hosts.values.first { $0.window == number }?.copy }

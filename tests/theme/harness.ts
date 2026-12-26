@@ -1231,6 +1231,8 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
   },
   rtPaneMin(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneMinimums: items }); rt.host.setState(rt.mock.state); },
+  // The pane whose window has its browser's toolbar in it, and the least that window takes (Margin.app's `paneOpens`).
+  rtPaneOpens(its: { item: string, need: readonly [number, number] } | null) { Object.assign(rt.host, { paneOpens: its }); rt.host.setState(rt.mock.state); },
   // A split's panes as tiles in Margin's Space (the hello's `paneTiles`): a cut one's rest across past its pane's end.
   rtPaneTiles(on: boolean) { Object.assign(rt.host, { paneTiles: on }); rt.host.setState(rt.mock.state); },
   // A split's panes' floors as Margin.app says them (`paneMin`'s `[w,h,1]`: a window-mode window's own size, docs/PEEK-SPLIT.md §4c).

@@ -540,6 +540,27 @@ test("the app host in Margin's own window: every app's known minimum (`appMin`, 
   assert.deepEqual(over.appMinimums, {}, 'over a browser: none');
 });
 
+test("the app host in Margin's own window: the pane whose window has its browser's toolbar in it (`paneOpens`), and none again; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.paneOpens, null);
+  host.receive({ type: 'paneOpens', items: { 't-1': [499.4, 0] } });
+  assert.deepEqual(host.paneOpens, { item: 't-1', need: [500, 0] });
+  host.receive({ type: 'paneOpens', items: { 't-1': [500, 0] } });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  for (const items of [{}, { 't-1': 'nope' }, null, { 't-1': [1] }]) {
+    host.receive({ type: 'paneOpens', items: { 't-1': [762, 533] } });
+    assert.deepEqual(host.paneOpens, { item: 't-1', need: [762, 533] });
+    host.receive({ type: 'paneOpens', items });
+    assert.equal(host.paneOpens, null, `${JSON.stringify(items)}: none`);
+  }
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'paneOpens', items: { 't-1': [500, 0] } });
+  assert.equal(over.paneOpens, null, 'over a browser: none');
+});
+
 test("the app host in Margin's own window: a split's panes' minimums and floors (`paneMin`, a floor `[w,h,1]`), each apart; in its hello; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

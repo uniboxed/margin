@@ -249,7 +249,7 @@ final class HostEngine {
     // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
     var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
     // (A profile, its copy's id of a window: what's on its page held in its place as its toolbar comes or goes; whether it heard.)
-    var holdPage: ((String?, Int, Bool) async -> Bool)?
+    var holdPage: ((String?, Int, Bool?) async -> Bool)?
     var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
     var safariCopyLink: ((String) -> String?)? // which run of the copy's that list is from
     var safariLinked: ((String?, @escaping () -> Bool) async -> Bool)? // (false from the second: given up)
@@ -1082,7 +1082,9 @@ final class HostEngine {
     // no other window when an app with no Dock icon closes the one that had them, a dialog or a page's popup: it took no
     // key more until a click, 2026-12-23. `gone`: one just closed, still listed for a moment.)
     private func rekey(_ pid: pid_t, gone: Int? = nil) async {
-        func its() -> Host? { isFront(pid) && !quitting && !hidden ? hosts.values.first { $0.pid == pid && visible[$0.id] != nil } : nil }
+        // (Not as what's pressed in its browser's toolbar opens: the page's last window went just then, and the panel shut again as the
+        // keys came back to the page, one press in three in a split, 2026-12-26.)
+        func its() -> Host? { isFront(pid) && !quitting && !hidden && lent?.opens != true ? hosts.values.first { $0.pid == pid && visible[$0.id] != nil } : nil }
         guard let ax = its()?.ax else { return }
         let has = await ax.focusedWindow(pid: pid)
         guard !held, its() != nil, let list = sys.onScreenWindows()?.prefix(while: { $0.number != marginWindow }).filter({ $0.pid == pid && $0.isWindow && $0.number != gone }),
@@ -3670,8 +3672,10 @@ final class HostEngine {
     var going: (([(window: Int, frame: CGRect)]) -> Void)? // a drag's step: every window about to be asked for
     var moving: ((Int, CGRect) -> Void)?, moved: ((Int) -> Void)? // a window in view is about to be put somewhere; it was
     var boundsChanged: ((Int) -> Void)? // ...isn't where it was
-    var covers: ((Int, NSColor?) -> Void)? // its page covered by a plain colour while its window is made again; nil: no more
-    var coverTurn = 0
+    // Its page covered by a plain colour while its window is made again, all of it or only so much at its top right; nil: no more.
+    var covers: ((Int, NSColor?, CGSize?) -> Void)?
+    var widens: (([String: CGSize]) -> Void)? // the item whose window has its browser's toolbar in it, and the least it takes then (none: no more)
+    var coverTurn = 0, coverColor: NSColor?, redrawn: Task<Void, Never>? // (its page drawn in the window just made)
     var readsButtons: ((Int) -> Void)? // ...may have its buttons elsewhere
     var stays: (() -> Void)? // Stage Manager (StageStay)
     var ownDesktop: (() -> UInt64)?, homeDesktop: (() -> UInt64)? // Margin's own Desktop (0: none), and the one before it

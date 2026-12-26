@@ -2,23 +2,31 @@
 // a page made of plain objects: how far it's scrolled as its window changes, in the browser's own order.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOLD_MS, holdInPage, holdPage } from '../extension/background/hold.ts';
+import { HOLD_MS, drawnInPage, holdInPage, holdPage, pageDrawn } from '../extension/background/hold.ts';
 
 /** A page `tall` high in a window `high` by `wide`: a browser keeps it within its end by itself as it grows. */
-function page({ tall = 5000, high = 1000, wide = 1400, at = 300, snap = 'none' } = {}) {
+function page({ tall = 5000, high = 1000, wide = 1400, at = 300, snap = 'none', mark, foot = 'rgba(0, 0, 0, 0)' }: {
+  tall?: number, high?: number, wide?: number, at?: number, snap?: string,
+  /** Something on it, by the window's height, and what its foot is coloured (a short page's). */
+  mark?: (high: number) => { top: number, height: number }, foot?: string,
+} = {}) {
   const heard: Record<string, Set<() => void>> = { resize: new Set(), scroll: new Set() };
   const fire = (name: string) => { for (const f of [...heard[name]!]) f(); };
   const g = globalThis as Record<string, unknown>, timers: (() => void)[] = [];
   const root = {
-    scrollTop: at, isConnected: true, scrollHeight: tall,
+    scrollTop: at, isConnected: true, style: { least: '', getPropertyValue: (k: string) => (k === 'min-height' ? root.style.least : ''), getPropertyPriority: () => '', setProperty(k: string, v: string) { if (k === 'min-height') root.style.least = v; } },
+    hasAttribute: () => false, removeAttribute() { root.style.least = ''; },
+    get scrollHeight() { return Math.max(tall, parseFloat(root.style.least) || 0, root.clientHeight); },
     get clientHeight() { return g.innerHeight as number; },
-    scrollTo({ top }: { top: number }) { root.scrollTop = Math.min(Math.max(0, top), Math.max(0, tall - root.clientHeight)); },
+    scrollTo({ top }: { top: number }) { root.scrollTop = Math.min(Math.max(0, top), Math.max(0, root.scrollHeight - root.clientHeight)); },
   };
+  const box = { scrollHeight: 0, clientHeight: 0, getRootNode: () => ({}) }, body = { ...box, ground: 'rgb(255, 227, 234)' }, wrap = { ...box, ground: foot, parentElement: body };
+  const its = mark && { ...box, ground: 'rgba(0, 0, 0, 0)', parentElement: wrap, getBoundingClientRect() { const r = mark(root.clientHeight); return { top: r.top - root.scrollTop, height: r.height }; } };
   const on = (name: string, f: () => void) => { heard[name]?.add(f); }, off = (name: string, f: () => void) => { heard[name]?.delete(f); };
   const was = { setTimeout: g.setTimeout, clearTimeout: g.clearTimeout };
   Object.assign(g, {
-    innerHeight: high, innerWidth: wide, addEventListener: on, removeEventListener: off, getComputedStyle: () => ({ scrollSnapType: snap, overflowY: 'visible' }),
-    document: { scrollingElement: root, body: null, elementFromPoint: () => null, addEventListener: on, removeEventListener: off },
+    innerHeight: high, innerWidth: wide, addEventListener: on, removeEventListener: off, getComputedStyle: (e: { ground?: string }) => ({ scrollSnapType: snap, overflowY: 'visible', backgroundImage: 'none', backgroundColor: e.ground ?? 'rgba(0, 0, 0, 0)' }),
+    document: { scrollingElement: root, body: mark ? body : null, elementFromPoint: (_: number, y: number) => (!mark ? null : y > root.clientHeight - 5 ? wrap : its), addEventListener: on, removeEventListener: off },
     setTimeout: (f: () => void) => timers.push(f), clearTimeout: () => { timers.length = 0; },
   });
   return {
@@ -26,13 +34,16 @@ function page({ tall = 5000, high = 1000, wide = 1400, at = 300, snap = 'none' }
     set at(v: number) { root.scrollTop = v; fire('scroll'); },
     size(h: number, w = g.innerWidth as number) {
       Object.assign(g, { innerHeight: h, innerWidth: w });
-      const end = Math.max(0, tall - h);
+      const end = Math.max(0, root.scrollHeight - h);
       if (root.scrollTop > end) root.scrollTop = end;
       fire('resize');
       fire('scroll');
     },
     hold: (it: boolean, panels = true) => holdInPage(it, HOLD_MS, panels),
     late() { for (const f of timers.splice(0)) f(); },
+    /** Where the thing on it is on the screen, its window's foot staying where it is. */
+    get seen() { return its!.getBoundingClientRect().top + high - (g.innerHeight as number); },
+    get least() { return root.style.least; },
     get listens() { return heard.resize!.size + heard.scroll!.size; },
     done() { Object.assign(g, was); for (const k of ['innerHeight', 'innerWidth', 'addEventListener', 'removeEventListener', 'getComputedStyle', 'document', 'marginHold']) delete g[k]; },
   };
@@ -122,4 +133,61 @@ test('hold: a page no script may run in, or too busy to hear it: not waited for'
   const asked: unknown[] = [];
   assert.equal(await holdPage({ executeScript: async (o) => { asked.push(o.target.tabId, o.args); return [{ result: true }]; } }, 7, false, true), true);
   assert.deepEqual(asked, [7, [false, HOLD_MS, true]]);
+});
+
+test('hold: a page says that it\'s drawn in its new window a few frames on; one that gets no frames, after a while', async () => {
+  const g = globalThis as Record<string, unknown>, frames: (() => void)[] = [];
+  g.requestAnimationFrame = (f: () => void) => frames.push(f);
+  try {
+    let said = 0;
+    const drawn = drawnInPage(300).then(() => { said++; });
+    for (let i = 0; i < 3; i++) frames.shift()!();
+    await Promise.resolve();
+    assert.equal(said, 0, 'drawn, not on the screen yet');
+    frames.shift()!();
+    await drawn;
+    assert.equal(await drawnInPage(5), true, 'no frames');
+    assert.equal(await pageDrawn({ executeScript: async (o) => [{ result: o.target.tabId === 7 && o.func === drawnInPage }] }, 7), true);
+    assert.equal(await pageDrawn({ executeScript: async () => { throw new Error('Cannot access'); } }, 7), false, 'no script runs there: the app waits by itself');
+  } finally { delete g.requestAnimationFrame; }
+});
+
+const short = { tall: 0, at: 0 };
+over('a short page: made as much taller for as long, and stays', { ...short, mark: () => ({ top: 100, height: 40 }) }, (p) => {
+  p.hold(true);
+  p.size(945);
+  assert.deepEqual([p.seen, p.at, p.least], [100, 55, '1000px']);
+  p.late();
+  p.hold(false);
+  p.size(1000);
+  assert.deepEqual([p.seen, p.at, p.least], [100, 0, ''], 'as it was made');
+  p.late();
+  assert.equal(p.listens, 0);
+});
+over('a short page in the middle of its window: by half as much', { ...short, mark: (h) => ({ top: h / 2 - 20, height: 40 }) }, (p) => {
+  p.hold(true);
+  p.size(944);
+  assert.deepEqual([p.seen, p.at], [480, 28]);
+  p.hold(false);
+  p.size(1000);
+  assert.deepEqual([p.seen, p.least], [480, '']);
+});
+over('one laid out to its window\'s height is left to that', { ...short, mark: (h) => ({ top: 0, height: h * 0.6 }) }, (p) => {
+  p.hold(true);
+  p.size(945);
+  assert.deepEqual([p.at, p.least], [0, '']);
+});
+over('...and one with a colour of its own down to its foot', { ...short, foot: 'rgb(1, 2, 3)', mark: () => ({ top: 100, height: 40 }) }, (p) => {
+  p.hold(true);
+  p.size(945);
+  assert.deepEqual([p.at, p.least], [0, '']);
+  p.late();
+  assert.equal(p.hold(false), false);
+});
+over('something fixed there that doesn\'t go with it: put back as it was', { ...short, mark: () => ({ top: 100, height: 40 }) }, (p) => {
+  const g = globalThis as Record<string, unknown>, doc = g.document as { elementFromPoint(x: number, y: number): { getBoundingClientRect(): unknown } | null }, was = doc.elementFromPoint;
+  doc.elementFromPoint = (x, y) => { const e = was(x, y); return y > 990 ? e : Object.assign(Object.create(e), { getBoundingClientRect: () => ({ top: 100, height: 40 }) }); };
+  p.hold(true);
+  p.size(945);
+  assert.deepEqual([p.at, p.least], [0, '']);
 });

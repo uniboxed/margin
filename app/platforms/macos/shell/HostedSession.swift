@@ -1644,9 +1644,10 @@ final class HostedSession {
         return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"])), page: page, color: Self.pageColor(made["color"]), behind: made["behind"] as? Bool == true)
     }
 
-    // What's on the page of that window (its copy's id) held in its place while its toolbar comes or goes (`holdPage`).
-    func holdPage(_ profile: String?, _ window: Int, on: Bool) async -> Bool {
-        await call("holdPage", ["profile": profile ?? NSNull(), "windowId": window, "on": on]) as? Bool == true
+    // What's on the page of that window (its copy's id) held in its place while its toolbar comes or goes (`holdPage`). `on` nil:
+    // told once it's drawn in that window, one just made.
+    func holdPage(_ profile: String?, _ window: Int, on: Bool?) async -> Bool {
+        await call("holdPage", ["profile": profile ?? NSNull(), "windowId": window, "on": on ?? NSNull()]) as? Bool == true
     }
 
     private static func pageColor(_ v: Any?) -> NSColor? { // `#rrggbb`

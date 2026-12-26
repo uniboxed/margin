@@ -351,6 +351,32 @@ for (const [name, engine] of ENGINES) {
         // Both fit: no arrow.
         await ev((m) => T.rtPaneMin(m), {});
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
+        // A pane whose window has its browser's toolbar in it, for an extension's panel, takes more than it has: it opens by
+        // itself, its arrow pointing back; pressed, it goes back and stays there; the split at its sizes once the panel's gone.
+        const itsWidth = async (w: number, why: string) => eventually(async () => {
+          await frames(page);
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[1].width, w, 3) && near(a[0].width, room - w, 3), `${why}: ${a.map((x) => x.width)} of ${w}`);
+          return a;
+        });
+        await ev((i) => T.rtPaneOpens({ item: i, need: [220, 0] }), cutId);
+        await frames(page);
+        await itsWidth(room / 2, 'wide enough: as it was');
+        await ev(() => T.rtPaneOpens(null));
+        for (const back of [false, true]) {
+          await ev((a) => T.rtPaneOpens({ item: a.i, need: [a.w, 0] }), { i: cutId, w: need });
+          const a = await itsWidth(need, 'opened by itself');
+          assert.ok(a[1].arrow?.opened, `its arrow pointing back: ${JSON.stringify(a[1].arrow)}`);
+          if (back) {
+            await press(1);
+            await itsWidth(room / 2, 'its arrow pressed: back');
+            await page.waitForTimeout(400);
+            await itsWidth(room / 2, 'not opened again');
+          }
+          await ev(() => T.rtPaneOpens(null));
+          await itsWidth(room / 2, 'the panel gone: at its sizes');
+        }
+        await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow after'); });
         // Live as a divider's dragged (Tirth, 2026-12-20): a pane narrowed past its app's minimum shows its arrow, on its
         // cut edge, while the divider's still held; widened again in the same drag, it's gone before the divider's let go.
         await ev((m) => T.rtPaneMin(m), { [cutId]: [Math.round(room / 2) - 40, 300] });

@@ -411,7 +411,10 @@ export function installSplit(rt: Rt) {
   // A pane opened to fit its app by its arrow (docs/FLEX-SPLIT.md step 1): the split's id, the pane's item, its app's
   // minimum when it opened (kept while it's open: an app may say a smaller one once it's wide, Reminders 570 narrow, 350
   // at 570: the real screen, 2026-11-28 17:33) and the edge its arrow was on (it stays there, pointing back); null: none.
-  let opened: { split: string, item: string, need: [number, number] | null, edge: SplitSide } | null = null;
+  type Opened = { split: string, item: string, need: [number, number] | null, edge: SplitSide };
+  let opened: Opened | null = null;
+  // A pane that opened by itself, its browser's toolbar in it (Margin.app's `paneOpens`), and the one open before it.
+  let itself: { split: string, item: string, before: Opened | null } | null = null;
   // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), when it began (the
   // page's clock, ms).
   let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
@@ -420,7 +423,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, paneTiles?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, paneTiles?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], paneOpens?: { item: string, need: [number, number] } | null, hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -623,8 +626,9 @@ export function installSplit(rt: Rt) {
   const clock = () => rt.win.performance?.now?.() ?? Date.now();
   // A pane's app minimum along `axis` (Margin.app's `paneMin`, by its item), null: not known.
   const needOf = (id: string, axis: Axis) => {
-    const m = host().paneMinimums?.[id];
-    const now = m ? (axis === 'horizontal' ? m[0] : m[1]) : null;
+    const along = (m?: [number, number]) => (m ? (axis === 'horizontal' ? m[0] : m[1]) : null);
+    const its = host().paneOpens, wants = its?.item === id ? along(its.need) : null, app = along(host().paneMinimums?.[id]);
+    const now = wants && wants > (app ?? 0) ? wants : app;
     // (The open pane's: at least what it opened with.)
     const kept = opened && opened.item === id && opened.need ? (axis === 'horizontal' ? opened.need[0] : opened.need[1]) : null;
     return now == null ? kept : kept == null ? now : Math.max(now, kept);
@@ -705,6 +709,24 @@ export function installSplit(rt: Rt) {
     host().note?.(`split: ${item ? `${item} opened to fit its app` : 'back at its sizes'} (${said})`);
     if (atOnce) { sync(rt.vm); view.flushLayout?.(); arrows(); } else step();
   }
+  // A page's window goes no narrower than 500 points with its browser's toolbar in it, there for an extension's panel, nor than
+  // some 780 with a side panel beside the page: it lay over the pane beside it. That pane opens to fit by itself (once: its arrow
+  // and the dividers are the person's after that), and the split is as it was once that's gone.
+  function opensItself(split: Split | null): void {
+    const wants = host().paneOpens?.item ?? null;
+    if (drag || motion || itself && wants === itself.item) return;
+    if (itself) {
+      const { split: its, item, before } = itself;
+      itself = null;
+      if (split?.id === its && opened?.item === item) openPane(before?.split === its && before.item !== item ? before.item : null, before?.edge);
+      if (wants) arrowsSoon();
+    } else if (split && wants && opened?.item !== wants) {
+      const o = openedSizes(split, wants, !!opened);
+      if (!o) return; // (its need not known yet, or it fits)
+      itself = { split: split.id, item: wants, before: opened };
+      openPane(wants, edgeOf(wants, o.axis));
+    }
+  }
   // One frame of the move: drawn and measured (the windows follow it); its last puts the windows in place.
   function step() {
     const m = motion;
@@ -718,6 +740,7 @@ export function installSplit(rt: Rt) {
       motion = null;
       sync(rt.vm);
       tell(false);
+      arrowsSoon(); // (a panel opened or gone meanwhile: `opensItself`)
       return;
     }
     // (Each frame, and a timer for a window that gets no frames now, whichever comes first.)
@@ -746,6 +769,7 @@ export function installSplit(rt: Rt) {
     const split = shown();
     const el = page();
     if (!el) return;
+    opensItself(split);
     const all = allPanes(el).map((p) => {
       const id = p.getAttribute('m-pane-id') ?? '';
       const pane = split ? paneById(split, id) : null;

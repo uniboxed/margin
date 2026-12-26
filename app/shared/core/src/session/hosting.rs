@@ -732,10 +732,13 @@ impl Core {
     }
 
     /// What's on the page of a window Margin hosts held in its place on the screen while the browser's toolbar comes in
-    /// over it, or goes (`hostHold`, told before each). True: its page heard it.
-    async fn hold_page(&self, profile: Option<&str>, window_id: i64, on: bool) -> bool {
+    /// over it, or goes (`hostHold`, told before each). True: its page heard it. `on` None: it's drawn in that window, one just made.
+    async fn hold_page(&self, profile: Option<&str>, window_id: i64, on: Option<bool>) -> bool {
         let p = self.resolve(profile);
-        let ask = object(json!({ "windowId": self.id_now(&p, window_id), "on": on }));
+        let mut ask = object(json!({ "windowId": self.id_now(&p, window_id) }));
+        if let Some(on) = on {
+            ask.insert("on".into(), json!(on));
+        }
         let answer = self.ask_held(&p, "hostHold", ask, || self.link_wanted(&p)).await;
         answer.result.as_ref().and_then(|r| json::flag(r.get("held"))) == Some(true)
     }
@@ -1028,7 +1031,7 @@ impl Core {
                 }
                 "holdPage" => match swift_int(args.get("windowId")) {
                     Some(n) => {
-                        let on = args.get("on").and_then(Value::as_bool) == Some(true);
+                        let on = args.get("on").and_then(Value::as_bool);
                         json!(c.hold_page(s("profile").as_deref(), n, on).await)
                     }
                     None => json!(false),

@@ -21,7 +21,8 @@
 //   go (Margin.app's cap of windows per item). Answers `{ ok, why? }`.
 // - `hostToolbar { itemId, on, bounds? }`, `hostBrowserPage { itemId, page }`: Chrome's and Edge's toolbar in an item's
 //   window for a moment, and the browser's own page about its site (`toolbar`, `browserPage` below).
-// - `hostHold { windowId, on }`: what's on that window's page held in its place while its toolbar comes or goes (hold.ts).
+// - `hostHold { windowId, on }`: what's on that window's page held in its place while its toolbar comes or goes (hold.ts);
+//   no `on`: answered once that page is drawn in it.
 // - `hostPicture { windowId, itemId }`: a picture of the item's page, as that window shows it, for its card in another
 //   Margin window (the app's `elsewhere`), asked just before the window leaves. Only while the item's tab is the one in
 //   front there (else it'd be of something else). JPEG, at most PICTURE.width px wide. Answers `{ data }` (a data
@@ -414,9 +415,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (!on && await sortOut(from, wins, at, false)) setTimeout(() => { void sortOut(from, wins, at, true); }, LEFT_OVER_MS);
       return { windowId: win.id, bounds: boundsOf(win), page: null };
     },
-    /** The page in front in one of the app's windows: held where it is on the screen (background/hold.ts), or let go. */
-    async hold({ windowId, on }: { windowId?: unknown, on?: unknown }, hold: (tabId: number, on: boolean) => Promise<boolean>): Promise<{ held: boolean }> {
-      if (typeof windowId !== 'number' || typeof on !== 'boolean' || !hostedWindow(windowId)) return { held: false };
+    /** The page in front in one of the app's windows: held where it is on the screen (background/hold.ts), or let go; no `on`: once it's drawn there. */
+    async hold({ windowId, on }: { windowId?: unknown, on?: unknown }, hold: (tabId: number, on?: boolean) => Promise<boolean>): Promise<{ held: boolean }> {
+      if (typeof windowId !== 'number' || on !== undefined && typeof on !== 'boolean' || !hostedWindow(windowId)) return { held: false };
       // (An extension's own tab may be in front in it by now: the item's, behind that one.)
       const its = (await tabs().query({ windowId }).catch(() => [] as Tab[])).filter((t) => t.id != null && tagged(t.id)), tab = its.find((t) => t.active) ?? its[0];
       return { held: tab?.id != null && await hold(tab.id, on) };

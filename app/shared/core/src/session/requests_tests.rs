@@ -2017,6 +2017,10 @@ fn whats_on_a_page_held_in_its_place_by_the_copy_its_window_is_shown_by() {
     let (asked, held) =
         ask(json!({ "profile": "p-e1", "windowId": 91, "on": true }), json!({ "result": { "held": true } }));
     assert_eq!((asked, held), (Some(json!({ "windowId": 91, "on": true })), json!(true)));
+    // Asked with no `on`: once it's drawn there.
+    let (asked, drawn) =
+        ask(json!({ "profile": "p-e1", "windowId": 91, "on": null }), json!({ "result": { "held": true } }));
+    assert_eq!((asked, drawn), (Some(json!({ "windowId": 91 })), json!(true)));
     // A page that doesn't scroll; a copy from before it: moves with its window.
     let let_go = json!({ "profile": "p-e1", "windowId": 91, "on": false });
     assert_eq!(ask(let_go.clone(), json!({ "result": { "held": false } })).1, json!(false));

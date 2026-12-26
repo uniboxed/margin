@@ -278,7 +278,7 @@ private func toolbarForAMoment() {
         let n = r.window("page"), was = r.frame("page"), top = r.engine.titleInView(n)
         w.noLent = c.noLent
         var held: [String] = []
-        r.engine.holdPage = { _, _, on in held.append("\(on) \(w.toolbars.contains(n))"); return true }
+        r.engine.holdPage = { _, _, on in held.append("\(on.map(String.init) ?? "drawn") \(w.toolbars.contains(n))"); return true }
         var answer: Bool??, popover: Int?, during: (toolbar: Bool, top: CGFloat?) = (false, nil), drawnBefore: CGFloat?
         w.onCall = { if $0 == "toolbars in" { drawnBefore = r.engine.titleInView(n) } }
         Task {
@@ -1133,8 +1133,8 @@ private func chromiumToolbar() {
             its.open("mail")
             r.waits(1)
             let was = its.window("mail")
-            var answer: Bool??, pressed = 0, top: CGFloat?, panel: Int?, covers: [NSColor?] = []
-            r.engine.covers = { _, color in covers.append(color) }
+            var answer: Bool??, pressed = 0, top: CGFloat?, panel: Int?, covers: [String] = []
+            r.engine.covers = { _, color, part in covers.append(color.map { "\($0 == .systemTeal ? "its own" : "another")\(part == nil ? "" : ", in part")" } ?? "none") }
             Task {
                 answer = .some(await r.engine.overBrowserToolbar(was, waits: 1.2) { n in
                     (pressed, top) = (n, r.engine.titleInView(n))
@@ -1154,7 +1154,7 @@ private func chromiumToolbar() {
             }
             r.waits(2)
             its.shows("\(what): ...then the page as it was, in a popup again", "mail")
-            check("\(what): ...its page's own colour over it both times, and off again", covers == (c.press ? [.systemTeal, nil, .systemTeal, nil] : [.systemTeal, .systemTeal, nil]), "\(covers)")
+            check("\(what): ...its page's own colour over it both times, and off again", covers == (c.press ? ["its own", "none", "its own", "none"] : ["its own", "its own", "none"]), "\(covers)")
             check("\(what): ...told of nothing gone, no other window left", its.barred.isEmpty && w.windows(of: its.pid) == [its.window("mail")] && !r.told.contains { $0.hasPrefix("closed") || $0.hasPrefix("windowClosed") } && r.engine.hungOver == nil,
                   "\(r.told) \(w.windows(of: its.pid))")
             its.close("mail")
@@ -1166,9 +1166,11 @@ private func chromiumToolbar() {
         let r = HostRig(), its = Chromium(r), w = r.world, what = "Chrome's menu, \(picks ? "an extension picked" : "nothing picked")", at = CGRect(x: 1100, y: 100, width: 300, height: 400)
         its.open("mail")
         r.waits(1)
-        var menu = 0
-        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in menu = w.attach(.popover, to: n, at); return menu } }
+        var menu = 0, covers: [String] = []
+        r.engine.covers = { _, color, part in covers.append(color == nil ? "none" : part == nil ? "all" : "part") }
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in menu = w.attach(.popover, to: n, at); await w.sleep(0.15); return menu } }
         r.waits(4)
+        check("\(what): the page seen as soon as it's drawn, all but where the menu comes", covers == ["all", "part", "none"], "\(covers)")
         check("\(what): the toolbar there as long as the menu", its.barred.count == 1 && r.engine.hungOver?.rect == at)
         w.closeWindow(menu)
         r.waits(0.8)
@@ -1211,7 +1213,7 @@ private func chromiumToolbar() {
         let r = HostRig(), its = Chromium(r, "edge"), w = r.world
         (its.above, its.frame) = (80, 4)
         var held: [String] = []
-        r.engine.holdPage = { profile, copy, on in held.append("\(on) \(its.barred.count) \(profile == its.profile && its.copy.windowOf[copy] == its.window("mail"))"); return true }
+        r.engine.holdPage = { profile, copy, on in held.append("\(on.map(String.init) ?? "drawn") \(its.barred.count) \(profile == its.profile && (on == nil ? its.copy.windowOf[copy] != nil : its.copy.windowOf[copy] == its.window("mail")))"); return true }
         its.open("mail")
         r.waits(1)
         let popup = w.bounds(window: its.window("mail")) ?? .zero
@@ -1226,8 +1228,59 @@ private func chromiumToolbar() {
             w.closeWindow(panel)
             r.waits(1)
             check("Edge's frame, \(time): ...none in its popup", r.engine.pageFramed(its.window("mail")) == nil && w.bounds(window: its.window("mail")) == popup, "\(r.engine.r(w.bounds(window: its.window("mail"))))")
-            check("Edge's toolbar, \(time): what's on the page held before it comes, and before it goes", held == ["true 0 true", "false 1 true"], "\(held)")
+            check("Edge's toolbar, \(time): what's on the page held before it comes, and before it goes; asked each time whether it's drawn", held == ["true 0 true", "drawn 1 true", "false 1 true", "drawn 0 true"], "\(held)")
         }
+    }
+    // Its last window goes as the panel opens, and macOS gives the keys to none: they aren't given back to the page just then
+    // (the panel shut again). Once the panel has come and gone, as ever.
+    do {
+        let r = HostRig(), its = Chromium(r), w = r.world
+        its.beside("Notes", "mail")
+        r.waits(1)
+        var menu = 0, taken: [String] = [], pressed = false
+        Task {
+            _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 0.5) { n in
+                menu = w.attach(.popover, to: n, CGRect(x: 1100, y: 100, width: 300, height: 400))
+                w.focused[its.pid] = menu
+                w.calls = []
+                w.closeWindow(menu)
+                w.focused[its.pid] = nil
+                await w.sleep(0.1)
+                (taken, pressed) = (w.calls.filter { $0.hasPrefix("keys") || $0.hasPrefix("raise") }, true)
+                return menu
+            }
+        }
+        r.waits(3)
+        check("A panel on its way in a split: the page takes no keys back meanwhile", pressed && taken.isEmpty, "\(taken)")
+        check("...and has them once it's over", its.barred.isEmpty && w.keys == its.window("mail"), "\(r.keys)")
+    }
+    // In a split's pane narrower than Chrome makes such a window: it opens to fit before the toolbar comes (the page's part,
+    // `widens`), and is told to go back once the panel's gone. One wide enough: told the same, nothing waited for.
+    for left: CGFloat in [360, 640] {
+        let r = HostRig(), its = Chromium(r), w = r.world, page = HostRig.page, what = "A panel in a pane \(Int(left)) wide"
+        its.open("mail")
+        func laid(_ width: CGFloat) async {
+            let a = CGRect(x: page.minX, y: page.minY, width: width, height: page.height), b = CGRect(x: a.maxX + 8, y: page.minY, width: page.width - width - 8, height: page.height)
+            _ = await r.engine.setLayout(main: its.target("mail"), mainRect: a, extras: [HostExtra(target: r.target("Notes"), role: .pane, rect: b)], focused: its.target("mail").id, in: r.placement,
+                                         marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true })
+        }
+        r.run { await laid(left) }
+        r.waits(0.5)
+        var asked: [String] = [], panel = 0, made = CGRect.zero
+        r.engine.widens = { needs in
+            asked.append(needs.map { "\($0.key) \(Int($0.value.width))" }.first ?? "back")
+            if left < 500 { Task { await laid(needs.isEmpty ? left : 500) } }
+        }
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in made = w.bounds(window: n) ?? .zero; panel = w.attach(.popover, to: n, CGRect(x: 420, y: 160, width: 200, height: 300)); return 0 } }
+        r.waits(1)
+        let notes = w.windows(of: w.pid(r.bundle("Notes"))).first.flatMap { w.bounds(window: $0) } ?? .zero
+        check("\(what): the window with the toolbar as wide as its pane then, nothing over the one beside it", made.width == max(left, 500) + 2 && made.maxX <= notes.minX + 2 && its.barred.count == 1,
+              "\(r.engine.r(made)) \(r.engine.r(notes))")
+        check("\(what): the page asked to open it", asked == ["mail 500"], "\(asked)")
+        w.closeWindow(panel)
+        r.waits(1.5)
+        check("\(what): ...and to put it back, the page as wide as it was", asked.first == "mail 500" && asked.count > 1 && asked.dropFirst().allSatisfy { $0 == "back" } && its.barred.isEmpty
+              && w.bounds(window: its.window("mail"))?.width == left + 2, "\(asked) \(r.engine.r(w.bounds(window: its.window("mail"))))")
     }
     // An extension that opens a page of its own, in front of the item's in its window: into another window at once.
     do {

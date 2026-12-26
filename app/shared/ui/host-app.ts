@@ -475,7 +475,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -556,6 +556,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return out;
   };
   let panesUnopened = panesUnopenedOf(hello?.paneUnopened);
+  let paneOpens: { item: string, need: [number, number] } | null = null;
   // The covered route's strip (Windows' Chrome and Edge: margin-core host/layout.rs `covered_strip`): the browser's top band
   // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
   // there's title and site, the theme's `<m-chrome-bar>`) while hosting, the window's page below it. 0: none.
@@ -939,6 +940,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get panesCover() { return panesCover; },
     get keysHeld() { return keysHeld; },
     get panesUnopened() { return panesUnopened; },
+    get paneOpens() { return paneOpens; },
     get hostChrome() { return withStrip(); },
     get hostedFrames() { return hostedFrames; },
     setHostedFrames(list: HostedWindowFrame[]) {
@@ -1347,6 +1349,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = panesUnopenedOf(msg.items);
           if (next.join('\n') === panesUnopened.join('\n')) return;
           panesUnopened = next;
+          return emit();
+        }
+        case 'paneOpens': {
+          // A pane whose window has its browser's toolbar in it, for as long as that: it opens to fit by itself.
+          const [k, need] = Object.entries(paneMinOf(msg.items, 1))[0] ?? [];
+          const next = k && need ? { item: k, need } : null;
+          if (JSON.stringify(next) === JSON.stringify(paneOpens)) return;
+          paneOpens = next;
           return emit();
         }
         case 'pageState': {

@@ -3,7 +3,8 @@
 Tirth's ask (2026-11-28), after the prototype: three changes to the split view (docs/PEEK-SPLIT.md §4, §4b), in
 this order.
 
-1. **A pane opens to fit its app, by its arrow** (changed 2026-11-28, Tirth: never by itself). A pane narrower or
+1. **A pane opens to fit its app, by its arrow** (changed 2026-11-28, Tirth: never by itself; one exception since
+   2026-12-26, a Chrome or Edge page for as long as an extension's panel is open in it: `paneOpens`). A pane narrower or
    lower than its app has an arrow on the edge it's cut at; pressed, the pane opens to its app's minimum and the
    others just get narrower. Pressed again, the split is back at its sizes. (First built as hover-to-open with the
    others folded into blurred cards; see "Before: hover and folded cards" below.)

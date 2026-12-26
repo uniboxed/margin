@@ -38,8 +38,7 @@ goes the same way, not tried again by hand.
 
 ## Left
 
-- A page that doesn't scroll (one full screen of its own, a very short one, one that snaps from part to part) still starts lower while a panel is open. A header that stays at the top gets taller
-  for as long.
-- As the panel opens and as it closes, the page's plain colour is over it for some 0.2 s in Chrome and Edge: the browser draws the page black in a window just made.
-- Beside a side panel Chrome takes no window under a least width and height, so in a small pane it's cut off at the pane's edge, as any app that goes no smaller.
+Short pages, the plain colour and small panes: [2026-12-26-panels-in-small-panes-and-short-pages.md](2026-12-26-panels-in-small-panes-and-short-pages.md), later the same day.
+
+- A header that stays at the top gets taller for as long.
 - Firefox isn't hosted at all yet.
