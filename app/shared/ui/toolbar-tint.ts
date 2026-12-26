@@ -7,7 +7,8 @@ export function toolbarInk(color: string) {
   if (!bg) return null;
   const black = { r: 0, g: 0, b: 0 }, white = { r: 1, g: 1, b: 1 };
   const ink = contrast(bg, black) > contrast(bg, white) ? black : white;
-  for (let i = 72; i < 100; i += 4) {
+  // (Arc's: black at 60% on a light bar, white at 85% on a dark one.)
+  for (let i = ink === black ? 60 : 85; i < 100; i += 4) {
     const softened = rgbToHex(over(ink, i / 100, bg));
     if (contrast(bg, hexToRgb(softened)!) >= 4.5) return softened;
   }

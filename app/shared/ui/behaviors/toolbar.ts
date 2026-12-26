@@ -88,6 +88,17 @@ export function paneRooms(tree: SplitNode, safari: (id: string) => boolean): Map
   return out;
 }
 
+/** A site's name too long for the bar cut at its start, its end the part that says whose it is (Arc's; the drawing is the
+ *  bar's CSS: the span right to left, the name in it left to right). */
+function endShown(address: HTMLElement) {
+  const span = address.querySelector('span');
+  if (!span) return;
+  const name = address.ownerDocument.createElement('bdi');
+  name.dir = 'ltr';
+  name.append(...span.childNodes);
+  span.append(name);
+}
+
 /** A pane's toolbar's least height (px): a button's and a little room (a stacked pane's band). */
 const PANE_TOOLS_MIN = 28;
 
@@ -107,6 +118,22 @@ export function installToolbar(rt: Rt) {
     const color = host.toolbarTints?.get(tintTab.id, tintTab.url, tintTab.loading);
     bar.style.setProperty('--m-tab-color', color ?? '');
     bar.style.setProperty('--m-tab-ink', color ? toolbarInk(color) : '');
+  }
+  // Stop in Reload's place, as Arc's, once a load has gone on for half a second (the drawing's wait is the theme's: a quick
+  // load never flashes it). Arcadia's own bar only.
+  let loadingSince = 0;
+  const STOP_AFTER_MS = 500;
+  function paintStop() {
+    const reload = bar?.querySelector<HTMLElement>('[data-tool=reload]:has(.m-tool-stop)');
+    if (!bar || !reload) return;
+    const on = !!tintTab?.loading;
+    if (on !== !!loadingSince) loadingSince = on ? Date.now() : 0;
+    bar.toggleAttribute('m-loading', on);
+    const label = on ? 'Stop' : 'Reload';
+    if (reload.getAttribute('aria-label') === label) return;
+    reload.setAttribute('aria-label', label);
+    if (reload.title) reload.title = label;
+    else view.help(reload, label);
   }
   const offTint = host.toolbarTints?.onChange((id, url) => {
     if (id === tintTab?.id && url === tintTab.url) paintTint();
@@ -212,6 +239,8 @@ export function installToolbar(rt: Rt) {
     const tab = vm.tab, settings = rt.state?.settings;
     const web = tab && webPage(vm);
     const loading = host.pageState === 'loading' || !!tab?.loading;
+    const paneId = vm.split && vm.split.panes.length > 1 ? vm.split.panes.find((p) => p.active)?.tabId ?? null : null;
+    const addsSplit = host.platform.features?.newSplit === true && paneId == null && !!tab && (!vm.localAddress || vm.localAddress.startsWith('app://'));
     const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
@@ -222,11 +251,11 @@ export function installToolbar(rt: Rt) {
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
-      settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode] : persistent
-      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode] : [];
+      settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode, paneId, addsSplit] : persistent
+      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
-      if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
+      if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); paintStop(); }
       return;
     }
     previous = key;
@@ -235,6 +264,7 @@ export function installToolbar(rt: Rt) {
     slot = null;
     bar = null;
     tintTab = null;
+    loadingSince = 0;
     const token = ++generation;
     root.removeAttribute('m-page-toolbar');
     root.removeAttribute('m-site-tools');
@@ -306,19 +336,23 @@ export function installToolbar(rt: Rt) {
         else trailing.push(side);
       }
       if (compact && !dev) {
-        // Reserve the larger wing on both sides so pins never shift the domain.
-        bar.style.setProperty('--m-tool-slots', String(Math.max(leading.length, trailing.length)));
         for (const group of [leading, middle, trailing]) {
           const row = doc.createElement('div');
           row.append(...group);
           bar.append(row);
         }
       } else bar.append(...leading, ...middle, ...trailing);
+      paintStop();
       slot = next ? inDestination(bar, next, compact && !dev, settings?.instantHighlights === true) : bar;
       page.append(slot);
     };
 
     const dispatch = (name: string, arg?: number | string) => { close(); return rt.dispatch(name, arg, 'behavior'); };
+    // The bar's end, as Arc's: Add Split View, or in a split the pane's options and its close. Arcadia's own bar only.
+    const ends = !compact ? [] : paneId != null ? [
+      button('Split View Options', 'panes', (el) => { close(); paneMenu(el, paneId); }),
+      button('Close Split Pane', 'close', () => dispatch('split.closePane', paneId)),
+    ] : addsSplit ? [button('Add Split View', 'panes', () => dispatch('split.new'))] : [];
     let url: URL | null = null;
     if (web && tab) {
       try { url = new URL(tab.url); } catch { /* Show the generic search action. */ }
@@ -332,7 +366,7 @@ export function installToolbar(rt: Rt) {
       label.dir = 'ltr';
       help(label, localTitle + ' — Search or enter address');
       const middle = vm.localAddress ? [button('Copy URL', 'copy', el => { if (dispatch('tab.copyUrl')) markCopied(el); }), label] : [label];
-      showBar(false, [], middle, []);
+      showBar(false, [], middle, ends);
       return;
     }
     url.username = url.password = '';
@@ -392,7 +426,8 @@ export function installToolbar(rt: Rt) {
     const camera = () => void perform('screenshot');
     const copy = (el?: HTMLButtonElement) => { if (dispatch('tab.copyUrl')) markCopied(el); };
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
-      button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
+      button(name[0].toUpperCase() + name.slice(1), name, () =>
+        dispatch(name === 'reload' && loadingSince && Date.now() - loadingSince > STOP_AFTER_MS ? 'nav.stop' : 'nav.' + name)));
     const placeholder = (label: string, icon: ToolIcon) => {
       const b = button(label, icon, () => {});
       b.disabled = true;
@@ -629,7 +664,13 @@ export function installToolbar(rt: Rt) {
     const link = button('Copy URL', 'copy', copy);
     const pinned = pins.slice(0, 4).map(pinButton);
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
-    if (compact && !dev) return showBar(false, navigation(), [link, address], [...pinned, siteButton]);
+    if (compact && !dev) {
+      endShown(address);
+      const nav = navigation(), stop = iconOnly('stop');
+      stop.classList.add('m-tool-stop');
+      nav[2].append(stop);
+      return showBar(false, nav, [link, address], [...pinned, siteButton, ...ends]);
+    }
     const actions = [link];
     if (dev) actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')));
     const screenshot = button('Copy screenshot', 'camera', camera);
@@ -640,10 +681,16 @@ export function installToolbar(rt: Rt) {
     const extensions = button('Extensions', 'extensions', (b) => tools(b, true));
     extensions.setAttribute('aria-haspopup', 'dialog');
     extensions.setAttribute('aria-expanded', 'false');
-    if (compact) actions.push(extensions, ...pinned, siteButton);
+    if (compact) actions.push(extensions, ...pinned, siteButton, ...ends);
     else actions.push(...pinned, extensions);
     showBar(dev, compact ? [] : [...navigation(), siteButton], [address], actions);
   }
+  // A pane's Split View Options, under its button.
+  function paneMenu(el: HTMLElement, tabId: string | number) {
+    const r = el.getBoundingClientRect();
+    rt.behaviors.menus.open({ kind: 'pane', id: tabId }, { x: r.left, y: r.bottom + 4 }, {});
+  }
+
   // ---- a split's panes' bars ----------------------------------------------------------------------------------------
 
   const px = (v: number) => `${Math.round(v * 2) / 2}px`;
@@ -748,7 +795,7 @@ export function installToolbar(rt: Rt) {
       press(null);
     });
     const ns = 'http://www.w3.org/2000/svg';
-    const make = (label: string, icon: ToolIcon | null, action: string | null, text = '') => {
+    const make = (label: string, icon: ToolIcon | null, action: string | null | ((el: HTMLElement) => void), text = '') => {
       const b = doc.createElement('button');
       b.type = 'button';
       b.setAttribute('aria-label', label);
@@ -771,7 +818,10 @@ export function installToolbar(rt: Rt) {
       }
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (e.isTrusted && b.isConnected && !rt.destroyed) { close(); press(action); }
+        if (!e.isTrusted || !b.isConnected || rt.destroyed) return;
+        close();
+        if (typeof action === 'function') action(b);
+        else press(action);
       });
       return b;
     };
@@ -779,20 +829,24 @@ export function installToolbar(rt: Rt) {
     if (/^https?:\/\//i.test(p.url)) { try { url = new URL(p.url); } catch { /* its title instead */ } }
     const rows = (leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
       if (!compact) { el.append(...leading, ...middle, ...trailing); return; }
-      el.style.setProperty('--m-tool-slots', String(Math.max(leading.length, trailing.length)));
       for (const group of [leading, middle, trailing]) {
         const row = doc.createElement('div');
         row.append(...group);
         el.append(row);
       }
     };
+    // (Its options and its close are this pane's own: done at once, the focus left where it is.)
+    const ends = compact ? [
+      make('Split View Options', 'panes', (b) => paneMenu(b, p.tabId)),
+      make('Close Split Pane', 'close', () => { rt.dispatch('split.closePane', p.tabId, 'behavior'); }),
+    ] : [];
     if (!url) {
       const title = p.title || p.host || 'New Tab';
       const label = make('Search or enter address', null, 'palette.open', title);
       label.className = 'm-tool-url m-tool-title';
       label.dir = 'ltr';
       view.help(label, title + ' — Search or enter address');
-      rows([], [label], []);
+      rows([], [label], ends);
       return el;
     }
     url.username = url.password = '';
@@ -805,7 +859,8 @@ export function installToolbar(rt: Rt) {
     address.className = 'm-tool-url';
     const copy = make('Copy URL', 'copy', 'tab.copyUrl');
     const site = make('Site controls', 'controls', null);
-    if (compact) rows(nav, [copy, address], [site]);
+    if (compact) endShown(address);
+    if (compact) rows(nav, [copy, address], [site, ...ends]);
     else rows([...nav, site], [address], [copy]);
     return el;
   }

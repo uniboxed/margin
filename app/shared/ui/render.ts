@@ -122,19 +122,33 @@ m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
 m-site-panel button[data-tool="pin"]{width:32px}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
-[m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
-[m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end}
-[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
-[m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
+/* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
+   only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
+   the address's left, so it's the address that's centred. */
+[m-page-toolbar=compact] m-page-toolbar{gap:0;padding:1px 0 0}
+[m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:max-content;gap:0;flex:1 1 0}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end;gap:4px;padding:0}
+[m-page-toolbar=compact] m-page-toolbar>div:first-child::before{content:'';flex:none;width:2.5px}
+[m-page-toolbar=compact] m-page-toolbar>div:first-child::after{content:'';flex:none;width:34px}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child::before{content:'';flex:none;width:10px}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child::after{content:'';flex:none;width:1px}
+[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;min-width:0;margin-left:-20px}
+[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2):not(:has([data-tool="copy"])){margin-left:0}
+[m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 7px}
+[m-page-toolbar=compact] m-page-toolbar .m-tool-url span:has(>bdi){direction:rtl}
+[m-page-toolbar=compact] m-page-toolbar [data-tool="panes"]+[data-tool="close"]{margin-left:-4px}
+/* A pane neither focused nor under the pointer has only Back and Forward, its address and its close. */
+[m-page-toolbar=compact] m-page-toolbar[m-face]:not(:hover,:focus-within) :is([data-tool="reload"],[data-tool="controls"],[data-tool="panes"]){visibility:hidden}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
-  [m-page-toolbar=compact] m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
 }
-@container (max-width:380px){
-  [m-page-toolbar=compact] m-page-toolbar>div{flex:0 0 auto;gap:0}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
+@container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar [data-tool="reload"]{display:none}}
+@container (max-width:308px){
+  [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0}
+  [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
 }
-@container (max-width:450px){m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
+@container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}

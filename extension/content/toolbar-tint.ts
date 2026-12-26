@@ -1,8 +1,42 @@
 import { rgb } from './page-color.ts';
 
-// A site's explicit color, then the solid band adjoining the toolbar. Never
-// infer white from a transparent page or use the loader's canvas default.
+// The page's top right corner as it's drawn, as Arc's (docs/ARC-SIDEBAR.md "The page toolbar"): everything there from the
+// top down to the first solid colour, see-through colours laid over it. A few points down: a thin line along the top is
+// not the page's colour. Null: a picture, a gradient or something see-through as a whole is there, or no colour at all.
+function cornerColor(doc: Document, win: Window, watchBand?: (element: Element) => void): string | null {
+  const x = Math.min(win.innerWidth, doc.documentElement?.clientWidth || win.innerWidth) - 2;
+  const over: number[][] = [];
+  const at = doc.elementsFromPoint(x, 6).slice(0, 24);
+  // (The body's colour fills the page past the body's own box.)
+  if (doc.body && !at.includes(doc.body)) at.push(doc.body);
+  for (const el of at) {
+    if (/^(IMG|VIDEO|CANVAS|IFRAME|SVG|OBJECT|EMBED)$/i.test(el.tagName)) return null;
+    const style = win.getComputedStyle(el);
+    const solid = rgb(style.backgroundColor);
+    if (solid !== null || style.backgroundImage !== 'none' || el.tagName === 'HEADER') watchBand?.(el);
+    if (style.backgroundImage !== 'none' || style.opacity !== '1') return null;
+    if (solid === null) continue;
+    if (solid === undefined) {
+      const part = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(style.backgroundColor);
+      if (!part) return null;
+      over.push(part.slice(1).map(Number));
+      continue;
+    }
+    let base = [1, 3, 5].map((i) => parseInt(solid.slice(i, i + 2), 16));
+    for (const [r, g, b, a] of over.reverse()) base = [r, g, b].map((v, i) => v * a + base[i] * (1 - a));
+    return '#' + base.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  }
+  return null;
+}
+
+// The corner's colour, then a site's explicit color, then the solid band adjoining the toolbar. (Arc never looks at the
+// explicit one: a site's own is often its brand's, or left light in its dark look.) Never infer white from a
+// transparent page or use the loader's canvas default.
 export function toolbarTint(doc: Document, win: Window, watchBand?: (element: Element) => void): string | null {
+  if (doc.body && win.innerWidth && win.innerHeight) {
+    const corner = cornerColor(doc, win, watchBand);
+    if (corner) return corner;
+  }
   for (const meta of doc.head?.querySelectorAll<HTMLMetaElement>('meta[name="theme-color" i]') ?? []) {
     if (meta.media && !win.matchMedia(meta.media).matches) continue;
     const text = meta.content.trim().toLowerCase();

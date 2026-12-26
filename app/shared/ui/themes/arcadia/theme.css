@@ -280,16 +280,22 @@
 }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 m-page-toolbar, m-site-panel { --m-toolbar-background: var(--panel); --m-toolbar-color: var(--panel-fg); }
-m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar { --bar-base: #f6f6f7; --bar-ink: #626265; }
-m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar { --bar-base: #242426; --bar-ink: #cdcdcf; }
+m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar { --bar-base: #fff; --bar-ink: #666; }
+m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar { --bar-base: #242426; --bar-ink: #dededf; }
 m-page-toolbar {
-  --m-toolbar-background: var(--m-tab-color, var(--bar-base, light-dark(#f6f6f7, #242426)));
-  --m-toolbar-color: var(--m-tab-ink, var(--bar-ink, light-dark(#626265, #cdcdcf)));
-  border-bottom-color: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)); /* Arc's line under its toolbar: 5% */
+  --m-toolbar-background: var(--m-tab-color, var(--bar-base, light-dark(#fff, #242426)));
+  --m-toolbar-color: var(--m-tab-ink, var(--bar-ink, light-dark(#666, #dededf)));
+  border-bottom-color: color-mix(in srgb, currentColor 7%, transparent); /* Arc's line under its toolbar: about 5% */
 }
-m-page-toolbar button { width: 32px; height: 26px; border-radius: 6px; }
+/* Arc's boxes: ← → ↻ 37 wide edge to edge, the others 32 (docs/ARC-SIDEBAR.md "The page toolbar"). */
+m-page-toolbar button { width: 32px; height: 26px; border-radius: 7px; }
+m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { width: 37px; position: relative; }
 m-site-tools [data-tool=controls] svg { opacity: .6; }
-m-page-toolbar button svg { width: 17px; height: 17px; }
+m-page-toolbar button svg { width: 18px; height: 18px; opacity: .92; }
+[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 24px; }
+[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 24px; margin-right: -4px; }
+m-page-toolbar .m-tool-stop { position: absolute; }
+m-page-toolbar:not([m-loading]) .m-tool-stop, m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; scale: .7; }
 @media (prefers-reduced-motion: no-preference) {
   /* Held, as Arc's: the address's tools shrink a little with their fill, Reload turns a quarter; the others keep still. */
   .margin-sidebar .mini-btn svg { transition: transform 155ms cubic-bezier(.2,.85,.32,1.35); }
@@ -297,8 +303,9 @@ m-page-toolbar button svg { width: 17px; height: 17px; }
   m-site-tools button, .margin-sidebar .address-tool { transition: transform 150ms ease-out, background-color 150ms cubic-bezier(0.62, 0, 0.82, 1); }
   :is(m-site-tools button, .margin-sidebar .address-tool):enabled:active { transform: scale(.93); }
   m-page-toolbar button { transition: background-color 150ms ease-out; }
-  m-page-toolbar button[data-tool=reload] svg { transform-origin: 50% 58%; transition: transform 150ms ease-in-out; }
-  m-page-toolbar button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); }
+  m-page-toolbar button[data-tool=reload] svg { transform-origin: 50% 57.5%; transition: transform 150ms ease-in-out, opacity 85ms ease-in-out, scale 85ms ease-in-out; }
+  m-page-toolbar[m-loading] [data-tool=reload] svg { transition-delay: 0s, .5s, .5s; }
+  m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); }
   /* Copied (the button clicked): the link shrinks away, a checkmark draws itself, holds and goes back the way it came, and
      the link springs back, as Arc's. */
   [m-copied] :is(.addr-link, svg > path:first-child:not(:only-child)) {
@@ -320,7 +327,7 @@ m-page-toolbar button[data-tool=copy] svg path:nth-child(2) { stroke-width: 2.1;
   100% { opacity: 0; stroke-dashoffset: .7; }
 }
 m-page-toolbar .m-tool-url {
-  background: none; font-weight: 570; letter-spacing: -.01em;
+  background: none; font-weight: 500;
 }
 m-page-toolbar[m-developer] {
   --m-toolbar-background: var(--m-bg, var(--space-color));
@@ -328,18 +335,24 @@ m-page-toolbar[m-developer] {
   background-image: repeating-linear-gradient(45deg, transparent 0 18px, rgba(255,255,255,.04) 18px 36px);
 }
 m-page-toolbar[m-developer] .m-tool-url {
-  box-shadow: none; font: 550 12px ui-monospace, monospace; gap: 10px; letter-spacing: 0;
+  box-shadow: none; font: 550 12px ui-monospace, monospace; gap: 11px; padding: 0 7px 0 15px;
 }
+/* Arc's: 28 pt boxes edge to edge, a rule between the groups. */
+m-page-toolbar[m-developer] { gap: 0; padding: 0 5.5px 0 0; }
+m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; height: 28px; border-radius: 6px; }
+m-page-toolbar[m-developer] button svg { width: 17px; height: 17px; }
+m-page-toolbar[m-developer] .m-tool-url svg { width: 14px; height: 14px; }
 m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
 m-page-toolbar[m-developer] button:disabled { opacity: .6; }
 @container (max-width: 680px) {
   m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; }
 }
 m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) {
-  margin-left: 10px; position: relative;
+  margin-left: var(--rule); position: relative; --rule: 17px;
 }
+m-page-toolbar[m-developer] [data-tool="inspector"] { --rule: 28px; }
 m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before {
-  content: ""; position: absolute; left: -6px; top: 4px; bottom: 4px; width: 1px; background: currentColor; opacity: .2;
+  content: ""; position: absolute; left: calc(var(--rule) / -2 - .5px); top: 4px; bottom: 4px; width: 1px; background: currentColor; opacity: .2;
 }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 /* The card's depth, above the sidebar so it also falls on its edge: Arc's one shadow, no hairline (docs/ARC-SIDEBAR.md:

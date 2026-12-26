@@ -331,6 +331,27 @@ dropped); Arc's catalogue images played only as references. Nothing of Arc's goe
 - **Not done**: Arc's speaker (a tab playing sound: none on the real Mac at the time), the `+` menu's pictures, the
   pinned tab's "back to its URL" icon, Tidy.
 
+## The page toolbar (2026-12-25, `feat/windowed-trial`)
+
+Tirth: the toolbar didn't look exactly like Arc's. From a picture of Arc 1.170 with two panes (1.08 pt a pixel) and numbers others measured
+on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
+
+- **The bar**: 32 tall in the page's card, a line under it of about 5% of its ink. White till the page gives a colour, in a dark
+  appearance Margin's own dark grey. Its colour is the page's **top right corner** as drawn once it's there, never the
+  colour a site names (`theme-color`: Margin's fallback only). Ink: black 60% on a light bar, near white (85%) on a dark one, icons a little less.
+- **Left**: ← → ↻ in boxes 37 × 26, corner 7, edge to edge: middles at 21, 58 and 95. Arrows 12 to 13 wide, lines 1.4.
+- **Right**: boxes of 32, 4 apart, the last one's middle 21 from the end: pinned extensions, site controls (a rounded square of 14.6 with two
+  sliders), Split View (14 square, lines 1.3, one down its middle).
+- **The address** is in the middle of the bar, whatever is beside it, and moves only as far as the buttons make it. 13 pt medium, the host
+  alone; its fill 24 tall, 7 round the text. Copy URL is its own 24 square to its left, the address starting 20 into it. Too long, it's
+  cut at its start (`…mi.kildahl.dk`).
+- **A split's pane**: no Split View; its options and its close (✕) at the end, edge to edge. A pane not in focus has only ← →, the address and ✕ till
+  the pointer is on its bar.
+- **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308.
+- **Loading**: ↻ is ✕ once half a second has passed.
+- **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40.
+- **Not Margin's**: ← and → don't dim with nowhere to go (Safari doesn't say), and pinned extensions are letters (nor does it give their icons).
+
 ## The icons, matched again (2026-12-25, `feat/windowed-trial`)
 
 Tirth: Arcadia's icons and their animations still weren't Arc's. Arc itself no longer opens (its makers switched it off), so

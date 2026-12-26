@@ -131,6 +131,14 @@ for (const [name, engine] of ENGINES) {
       await reported('#0d1010');
       await page.evaluate(() => { document.querySelector('header')!.style.background = '#116980'; });
       await reported('#116980');
+      // (The corner as it's drawn before the colour a site names, as Arc: a dark header under a light theme-color is dark.)
+      await page.evaluate(() => { document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#ffffff">'); });
+      assert.equal(await read(), '#116980');
+      await page.evaluate(() => {
+        document.querySelector('meta')!.remove();
+        document.querySelector('header')!.style.background = 'none';
+      });
+      await reported('null');
       await page.evaluate(() => document.head.insertAdjacentHTML('beforeend',
         '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123"><meta name="theme-color" content="rgb(247, 247, 247)">'));
       await reported('#f7f7f7');
@@ -174,9 +182,8 @@ for (const [name, engine] of ENGINES) {
       assert.notEqual(light, dark);
       assert.equal(await bar.locator('.m-tool-url').textContent(), 'example.org');
       assert.ok(await bar.evaluate(el => {
-        const a = el.getBoundingClientRect(), b = el.querySelector('[data-tool=copy]')!.getBoundingClientRect();
-        const c = el.querySelector('.m-tool-url')!.getBoundingClientRect();
-        return a.height === 32 && Math.abs(b.left + c.right - a.left - a.right) < 2;
+        const a = el.getBoundingClientRect(), c = el.querySelector('.m-tool-url')!.getBoundingClientRect();
+        return a.height === 32 && Math.abs(c.left + c.right - a.left - a.right) < 2;
       }));
       await say('#cc0033');
       assert.equal(await background(), 'rgb(204, 0, 51)');
@@ -490,12 +497,11 @@ for (const [name, engine] of ENGINES) {
           const seam = await bar.evaluate(el => {
             const rect = el.getBoundingClientRect();
             const b = el.querySelector('.m-tool-title')!.getBoundingClientRect();
-            const link = el.querySelector('[data-tool=copy]')!.getBoundingClientRect();
-            return { bottom: rect.bottom, centerOffset: (link.left + b.right - rect.left - rect.right) / 2,
+            return { bottom: rect.bottom, centerOffset: (b.left + b.right - rect.left - rect.right) / 2,
               hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
-          if (id === 'arcadia') assert.ok(near(seam.centerOffset, 0), 'link and address remain centered');
+          if (id === 'arcadia') assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
           assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
           if (content) {
             const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);

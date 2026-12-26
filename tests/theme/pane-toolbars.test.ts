@@ -119,6 +119,8 @@ for (const [name, engine] of ENGINES) {
 
         // A press on the other pane's reload: its pane focused, then reloaded once it's the focused one.
         const before = (await ev(() => T.rtPerformed())).length;
+        // (Arcadia's shows it only under the pointer, as Arc's: tests/theme/toolbar-arc.test.ts.)
+        await page.locator('m-page > m-page-toolbar[m-face]').hover({ position: { x: 80, y: 4 } });
         await page.locator('m-page > m-page-toolbar[m-face] [data-tool=reload]').click();
         const asked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab').map(([, p]) => String(p.tabId));
         assert.deepEqual(asked.slice(-1), [other.id], 'the pane focused first');

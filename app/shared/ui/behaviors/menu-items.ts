@@ -27,7 +27,7 @@ export type MenuItem = { id: string, label: string, separator: boolean, danger: 
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null, group?: string, selection?: Selection };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -43,6 +43,18 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   let s = 0;
   const item = (label: string, action: string, arg?: unknown, extra = {}) => list.push({ id: `i${n++}`, label, separator: false, danger: false, confirm: false, action, ...(arg === undefined ? {} : { arg }), ...extra });
   const separator = () => { if (list.length && !list.at(-1)!.separator) list.push({ id: `s${s++}`, label: '', separator: true, danger: false, confirm: false, action: null }); };
+  const splitItems = (split: NonNullable<State['splits']>[number], tabId: unknown) => {
+    item('Remove from Split View', 'split.remove', tabId);
+    item('Break Out of Split View', 'split.breakOut', tabId);
+    item('Swap Panes', 'split.swap', split.id);
+    item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id);
+    // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one.)
+    if (split.panes.length < 3) return;
+    item('Arrange in Columns', 'split.arrange', { split: split.id, preset: 'columns', main: null });
+    item('Arrange in Rows', 'split.arrange', { split: split.id, preset: 'rows', main: null });
+    item('Arrange in a Grid', 'split.arrange', { split: split.id, preset: 'grid', main: null });
+    item('Make This the Main Pane', 'split.arrange', { split: split.id, preset: 'main', main: tabId });
+  };
   const pinned = space?.pinned ?? [];
   const flat = space?.pinnedFlat ?? null;
   // Include destinations under collapsed parents. Keep the complete path for duplicate names.
@@ -183,19 +195,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // Split View (docs/PEEK-SPLIT.md §4): a pane's own items; any other row (not one of Margin's own pages) is added to
       // the split of the item in front, or split with it (the row's menu is the chooser of what's added).
       const inSplit = (state.splits ?? []).find((g) => g.panes.includes(String(tabId)) || (live?.mid && g.panes.includes(live.mid)));
-      if (inSplit) {
-        item('Remove from Split View', 'split.remove', tabId);
-        item('Break Out of Split View', 'split.breakOut', tabId);
-        item('Swap Panes', 'split.swap', inSplit.id);
-        item(inSplit.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', inSplit.id);
-        // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one.)
-        if (inSplit.panes.length >= 3) {
-          item('Arrange in Columns', 'split.arrange', { split: inSplit.id, preset: 'columns', main: null });
-          item('Arrange in Rows', 'split.arrange', { split: inSplit.id, preset: 'rows', main: null });
-          item('Arrange in a Grid', 'split.arrange', { split: inSplit.id, preset: 'grid', main: null });
-          item('Make This the Main Pane', 'split.arrange', { split: inSplit.id, preset: 'main', main: tabId });
-        }
-      } else if (!/^margin:/i.test(url)) {
+      if (inSplit) splitItems(inSplit, tabId);
+      else if (!/^margin:/i.test(url)) {
         if (features?.nestedTabs && tabId != null) {
           const rows = new Map(space?.today.map((t) => [t.id, t]));
           const row = rows.get(tabId);
@@ -295,6 +296,17 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Site Boosts…', 'boost.open');
       item('New Quick Tab', 'quickTab.open');
       break;
+    case 'pane': {
+      // A pane's Split View Options (its toolbar's button, behaviors/toolbar.ts), as Arc's: what its tab's own menu has for
+      // a split, and Close.
+      const tabId = target.id;
+      const split = (state.splits ?? []).find((g) => g.panes.includes(String(tabId)));
+      if (!split || tabId == null) return [];
+      splitItems(split, tabId);
+      separator();
+      item('Close Split Pane', 'split.closePane', tabId);
+      break;
+    }
     case 'preview':
       item('Open in Split View', 'preview.split');
       separator();
