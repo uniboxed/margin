@@ -224,8 +224,8 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await size(550);
     await until(async () => (await scrolled()).tall === before.tall - 50, { timeout: 5000, interval: 50, what: 'smaller again' });
     await size(600);
-    await until(async () => (await scrolled()).tall === before.tall, { timeout: 5000, interval: 50, what: 'as it was' });
-    assert.equal((await scrolled()).at, before.at, 'let go: its box alone changes');
+    // (Its height is said a moment before it hears of it.)
+    await until(async () => (await scrolled()).tall === before.tall && (await scrolled()).at === before.at, { timeout: 5000, interval: 50, what: 'let go: where it was' });
     await item.evaluate(() => { document.getElementById('tall')!.remove(); });
     assert.deepEqual(await ask('hostHold', { windowId: 999_999, on: true }), { held: false }, 'no window of the app\'s');
 
