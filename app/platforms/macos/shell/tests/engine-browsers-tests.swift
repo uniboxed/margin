@@ -293,10 +293,10 @@ private func toolbarForAMoment() {
             r.waits(5)
             check("toolbar for a moment: ...there as long as what it opened is", w.toolbars.contains(n) && r.times("toolbars out") == 0)
             if let popover {
-                check("toolbar for a moment: ...open to it over the toolbar, its arrow and shadow left out", r.engine.hungOver(n) == CGRect(x: 713, y: 73, width: 274, height: 374), "\(String(describing: r.engine.hungOver(n)))")
+                check("toolbar for a moment: ...open to it over the toolbar, its arrow and shadow left out", r.engine.hungOver == CGRect(x: 713, y: 73, width: 274, height: 374), "\(String(describing: r.engine.hungOver))")
                 w.wins[popover]?.alpha = 0.7
                 r.waits(0.05)
-                check("toolbar for a moment: ...shut as it fades, the toolbar still there", r.engine.hungOver(n) == nil && w.toolbars.contains(n))
+                check("toolbar for a moment: ...shut as it fades, the toolbar still there", r.engine.hungOver == nil && w.toolbars.contains(n))
                 w.closeWindow(popover)
             }
         }
@@ -304,6 +304,26 @@ private func toolbarForAMoment() {
         check("toolbar for a moment: ...then out again, the page as it was", !w.toolbars.contains(n) && r.times("toolbars out") == 1 && r.engine.titleInView(n) == top && r.frame("page") == was,
               "\(w.toolbars) \(r.at("page")) \(String(describing: r.engine.titleInView(n)))")
         r.shows("toolbar for a moment: ...the page shown", "page")
+    }
+    // The page is back in its place before its picture goes, whatever became of the panel; a press beside it closes it.
+    for (what, shuts, gone, lent) in [("closed by itself", false, false, true), ("a press beside it", true, false, true), ("another item picked", false, true, true), ("no toolbar to be had", false, false, false)] {
+        let r = HostRig(), w = r.world
+        r.open("Notes")
+        r.open("page")
+        r.waits(1)
+        let n = r.window("page"), was = r.frame("page")
+        check("page's picture: \(what): of the page shown", r.engine.pagesShown.map(\.window) == [n])
+        w.noLent = !lent
+        var backs = 0, then: CGRect?, popover: Int?, left = false
+        Task { _ = await r.engine.overToolbar(n, back: { backs += 1; then = r.frame("page"); left = w.toolbars.contains(n) }) { popover = w.attach(.popover, to: n, CGRect(x: 700, y: 60, width: 300, height: 400)); return true } }
+        r.waits(1)
+        if lent { check("page's picture: \(what): kept while the panel is open", backs == 0 && w.toolbars.contains(n)) }
+        if shuts { r.engine.shutToolbar() } else if gone { r.open("Notes") } else if let popover { w.closeWindow(popover) }
+        r.waits(shuts ? 0.5 : 3)
+        check("page's picture: \(what): then once, the toolbar out and the page back", backs == 1 && !left && (gone || then == was), "\(backs) \(left) \(String(describing: then))")
+        r.engine.shutToolbar()
+        r.waits(1)
+        check("page's picture: \(what): ...once only", backs == 1)
     }
     // Safari's own warning over a page: only a page shown is looked at.
     do {

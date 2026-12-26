@@ -225,6 +225,12 @@ test('hostPicture: the item\'s page while its tab is in front, made smaller; not
   const privately = createHostedTabs(() => ({ ...secret.api, async captureVisibleTab() { throw new Error('never asked'); } }));
   assert.deepEqual(await privately.picture({ windowId: 4, whole: true }), { data: null, why: 'a private window' });
   assert.deepEqual(qualities, [80, 80, 80]);
+  // `still`: laid over that page: it says what the picture can't show; none of a protected film, and no wait for a page
+  // that doesn't answer (one of Safari's own).
+  const stills = (says: unknown) => createHostedTabs(() => ({ ...f.api, sendMessage: async (_id: number, m: { type?: string }) => { assert.equal(m.type, 'pageStill'); if (says instanceof Error) throw says; return says === 'never' ? new Promise(() => {}) : says; }, async captureVisibleTab() { return 'data:image/jpeg;base64,QUJD'; } }));
+  const plain = { data: 'data:image/jpeg;base64,QUJD' };
+  for (const [says, want] of [[{ glass: false, locked: false }, plain], [{ glass: true, locked: false }, { ...plain, glass: true }], [{ glass: true, locked: true }, { data: null, why: 'a protected film' }],
+    [undefined, plain], [new Error('no receiver'), plain], ['never', plain]] as const) assert.deepEqual(await stills(says).picture({ windowId: 9, whole: true, still: true }), want);
   await assert.rejects(whole.picture({ windowId: 9 }), /no item/);
   await assert.rejects(whole.picture({ windowId: 9, whole: true, screenshot: true }), /no item/);
   // Another item in front: the first one's picture would be of it.

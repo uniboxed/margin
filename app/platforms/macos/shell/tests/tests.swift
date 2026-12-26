@@ -135,6 +135,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     paneFrontingTests() // pane-fronting-tests.swift: a page put beside the one that's shown, its window made ahead or not there yet (2026-11-21)
     loopGuardTests() // loop-guard-tests.swift: the engine never fights an app without end; nothing left to do with nothing hosted
     stayPutTests() // stay-put-tests.swift: a windowed app stays where Margin put it, whatever is pulled at in it
+    pageStillsTests() // page-stills-tests.swift: pages' pictures while Safari's toolbar is in
     windowedTests() // windowed-tests.swift: what the windowed design works out without a screen
     paneClickTests() // pane-click-tests.swift: the first click in another pane goes through (the tap's decision, its hold, the engine's bookkeeping)
     panesActiveTests() // panes-active-tests.swift: the record that gives a window the keys, its launch check, the front app's calls

@@ -95,7 +95,7 @@ final class SafariAX: @unchecked Sendable {
         }
     }
 
-    private struct Layouts { let start: String, other: String, back: AXUIElement }
+    private struct Layouts { let pid: pid_t, start: String, other: String, back: AXUIElement }
     private enum Away {
         case away(Layouts), not(String)
         func flatMap(_ f: (Layouts) -> (Bool, String)) -> (Bool, String) {
@@ -128,7 +128,16 @@ final class SafariAX: @unchecked Sendable {
         guard let away = layouts[other], let back = layouts[start] else { return .not("Tab Layout's \(name(other)) not found") }
         SafariBare.noteLayout()
         guard AXUIElementPerformAction(away, kAXPressAction as CFString) == .success else { return .not("Tab Layout's \(name(other)) didn't press") }
-        return .away(Layouts(start: name(start), other: name(other), back: back))
+        return .away(Layouts(pid: pid, start: name(start), other: name(other), back: back))
+    }
+    private func hasToolbar(_ pid: pid_t) -> Bool {
+        func list(_ e: AXUIElement, _ a: String) -> [AXUIElement]? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v as? [AXUIElement] : nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 3)
+        guard let windows = list(app, kAXWindowsAttribute), !windows.isEmpty else { return true } // (none to tell by: pressed again)
+        return windows.contains { w in
+            (list(w, kAXChildrenAttribute) ?? []).contains { var v: AnyObject?; return AXUIElementCopyAttributeValue($0, kAXRoleAttribute as CFString, &v) == .success && v as? String == "AXToolbar" }
+        }
     }
     private func layoutBack(_ l: Layouts) -> (Bool, String) {
         // (The mark isn't kept up to date until the menu is shown: each press's own answer says it was taken.)
@@ -138,6 +147,9 @@ final class SafariAX: @unchecked Sendable {
                 return (true, "Tab Layout \(l.start) → \(l.other) → \(l.start)\(tries > 1 ? " (pressed back \(tries) times)" : "")")
             }
             usleep(100_000)
+            // (No answer, and taken all the same: pressed twice in a row, Safari leaves a row of tabs in its windows for good,
+            // the pages 38 pt lower, 2026-12-26. Taken, no window has a toolbar any longer.)
+            if !hasToolbar(l.pid) { SafariBare.layoutIsBack(); return (true, "Tab Layout \(l.start) → \(l.other) → \(l.start) (taken without an answer)") }
         }
         return (false, "the person's Tab Layout (\(l.start)) not pressed back: left at \(l.other)")
     }

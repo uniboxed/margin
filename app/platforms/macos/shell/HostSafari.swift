@@ -20,6 +20,7 @@ extension HostEngine {
         var others: Set<Int> = [] // its windows that aren't pages' (the one it starts with): under Margin's base
         var popups: [Int: (host: HostID, item: String?)] = [:] // the ones a page opened: over that page, shown with it
         var out = false // on screen, under Margin's base
+        var shuts = false // ...and to go now, what hangs there or not
         var lends = false // its toolbars are in its windows for a moment (`overToolbar`)
         var hung: (window: Int, rect: CGRect)? // ...and what hangs from one of them meanwhile
         var asksNow = false // it asks something as it starts, in front for that
@@ -296,15 +297,16 @@ extension HostEngine {
     // it hidden, the menu's own press for those did nothing (27.3, 2026-12-25). So the toolbar is there for as long as what
     // `press` opened is: the other Tab Layout, whose toolbar isn't hidden (SafariBare `lent`), then the person's again.
     // Margin draws over it as over the title bar (`titleInView`): from before it's there until after it's gone. Its page
-    // starts lower meanwhile, as macOS lets no window lie higher. Nil: no toolbar came (a Safari started by an older Margin).
-    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? {
-        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
+    // starts lower meanwhile, as macOS lets no window lie higher: under its picture (PageStills.swift), until `back`, called
+    // once, whatever became of it. Nil: no toolbar came (a Safari started by an older Margin).
+    func overToolbar(_ window: Int, back: @escaping () -> Void = {}, _ press: @escaping () async -> Bool) async -> Bool? {
+        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { back(); return nil }
         return await withCheckedContinuation { c in
             Task {
                 await run.presses.take {
                     guard safari === run, visible[h.id] != nil, !quitting else { return c.resume(returning: false) }
                     let t0 = sys.now(), pid = run.app.pid
-                    run.lends = true
+                    (run.lends, run.shuts) = (true, false)
                     defer { run.lends = false }
                     // (As tall as it can be, its row of tabs too: which it is can't be known before.)
                     tops(run, Self.lentTop)
@@ -323,7 +325,7 @@ extension HostEngine {
                         c.resume(returning: pressed)
                         // (Nothing says that it closed. One that opens nothing, a button that just does something, is waited for once.)
                         var opened = false, alpha = 0.0
-                        while pressed, safari === run, visible[h.id] != nil, !quitting, sys.processRuns(pid: pid) {
+                        while pressed, !run.shuts, safari === run, visible[h.id] != nil, !quitting, sys.processRuns(pid: pid) {
                             let its = hangs(from: window, of: pid), up = its != nil
                             if up, !opened { opened = true; look() }
                             // (Fading as it closes: shut before it's gone, or the toolbar is seen there.)
@@ -344,9 +346,13 @@ extension HostEngine {
                     if !there { c.resume(returning: nil) }
                 }
                 await placePages(run)
+                back()
             }
         }
     }
+    // A press beside the panel: closed (it goes with the toolbar).
+    func shutToolbar() { if let run = safari, run.lends { run.shuts = true } }
+    var pagesShown: [(window: Int, host: HostID)] { safari.map { run in pagesSeen(run).map { ($0.window, $0.id) } } ?? [] }
     // Safari's own warning over the page of an item shown now (HostAX `safariWarns`).
     func warns(_ id: HostID) async -> Bool {
         guard let run = safari, let h = hosts[id], h.isSafari, h.pid == run.app.pid, visible[id] != nil else { return false }
@@ -381,10 +387,7 @@ extension HostEngine {
     }
     private static let lentTop: CGFloat = 90
     // That popover without its arrow and the room for its shadow: Margin's cover over the toolbar is open there.
-    func hungOver(_ window: Int) -> CGRect? {
-        guard let hung = safari?.hung, hung.window == window else { return nil }
-        return hung.rect.insetBy(dx: 13, dy: 13)
-    }
+    var hungOver: CGRect? { safari?.hung?.rect.insetBy(dx: 13, dy: 13) }
 
     // New pages given their windows' keys (a new window has them in its address field), then the focused one in front again.
     func focusPages(_ ids: [HostID]) async -> String? {

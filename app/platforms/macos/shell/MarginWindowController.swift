@@ -135,6 +135,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private let options: Options
     private let catcher = CatchView(frame: .zero)
     let paneFill = PaneFill(frame: .zero) // (the tests read it)
+    let stills = PageStills(frame: .zero) // pages' pictures while Safari's toolbar is in (PageStills.swift)
     let appCorners = AppColorCorners(frame: .zero) // the page's corners a shown app's window is too round for (the tests read it)
     let cardCorners = CardCorners(frame: .zero) // a preview card's lower corners, its window square there (the tests read it)
     // The old theme's picture over its page while a switch draws another theme (ThemeCover.swift; its page's `cover`).
@@ -407,6 +408,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         ground.frame = content.bounds
         ground.autoresizingMask = [.width, .height]
         content.addSubview(ground)
+        stills.frame = content.bounds
+        stills.autoresizingMask = [.width, .height]
+        content.addSubview(stills)
         paneFill.frame = content.bounds
         paneFill.autoresizingMask = [.width, .height]
         content.addSubview(paneFill)
@@ -2085,7 +2089,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let under = CGRect(x: opening.minX - card.minX, y: title - card.minY, width: opening.width, height: opening.maxY - title)
             view.show(color: .windowBackgroundColor, hole: under, radii: [])
             view.tone(under, above: true)
-            view.cut(owner?.hungOver?(number).map { local($0).offsetBy(dx: -card.minX, dy: -card.minY) }, radius: 12)
+            view.cut(owner?.hungOver?().map { local($0).offsetBy(dx: -card.minX, dy: -card.minY) }, radius: PageStills.round)
         }
         func message(_ byApps: Bool) -> String {
             let parts = cuts.map { cut -> String in
@@ -2362,7 +2366,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard !holeKept else { return }
         if followingPage, !holeNow { return holeSoon() }
         if updateButtonCovers() {
-            core.setHits(hits + buttonHits, captureAll: captureAll)
+            core.setHits(hits + buttonHits + stills.hits, captureAll: captureAll)
             if placeHole() { pointerAgain() }
         }
         fillCorners()
@@ -2555,16 +2559,66 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !holeKept {
             if updateButtonCovers() {
                 // Publish through the same hit geometry as menus, including the first press in another pane.
-                core.setHits(hits + buttonHits, captureAll: captureAll)
+                core.setHits(hits + buttonHits + stills.hits, captureAll: captureAll)
                 changed = placeHole() || changed
             }
             fillCorners()
+        }
+        if keepStills() {
+            core.setHits(hits + buttonHits + stills.hits, captureAll: captureAll)
+            changed = placeHole() || changed
         }
         if changed { pointerAgain() }
         fillPanes()
         sayGroundHoles()
         sayPanesCover()
         owner?.paneSceneChanged()
+    }
+    // Every window shown with the hole it's seen through (in the content's points).
+    private func seenThrough() -> [(window: Int, hole: WindowGroundView.Hole)] {
+        guard ground.isShown, let first = ground.hole else { return [] }
+        return ([.init(rect: first, radii: ground.radii)] + ground.extras).compactMap { h in
+            let middle = CGPoint(x: h.rect.midX + contentFrame.minX, y: h.rect.midY + contentFrame.minY)
+            return (visibleHosts.count > 1 ? paneHoles.first { $0.rect.contains(middle) }?.window : hosted).map { ($0, h) }
+        }
+    }
+    // A page's picture over it, exactly (PageHold): false where the page isn't what's in the picture (something of Safari's
+    // beside it, a zoom), or isn't in place.
+    func holdStill(_ number: Int, _ image: CGImage, fades: Bool) -> Bool {
+        guard !isClosed, hosting, !followingPage, let its = seenThrough().first(where: { $0.window == number }), let b = boundsNow(number) else { return false }
+        // (`titleInView` has the line under the title bar too: not in the page, and over it only where the bar lies in the hole.)
+        let title = owner?.titleInView?(number) ?? 0, scale = window.backingScaleFactor, hole = its.hole.rect
+        let page = CGPoint(x: b.minX - contentFrame.minX, y: b.minY - contentFrame.minY + max(0, title - 1)), top = max(hole.minY, page.y + min(title, 1))
+        let size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
+        guard abs(size.width - b.width) < 1.5, abs(size.height - (b.maxY - contentFrame.minY - page.y)) < 1.5 else {
+            Diagnostics.note("a page's picture is \(Int(size.width)) × \(Int(size.height)), the page \(Int(b.width)) × \(Int(b.maxY - contentFrame.minY - page.y)): not held")
+            return false
+        }
+        let r = its.hole.radii.count == 4 ? its.hole.radii : [0, 0, 0, 0]
+        stills.show(number, image, fades: fades, rect: CGRect(x: hole.minX, y: top, width: hole.width, height: hole.maxY - top), radii: top > hole.minY + 0.25 ? [0, 0, r[2], r[3]] : r,
+                    page: page, scale: scale, pane: pane(of: number), card: visibleHosts.contains { $0.window == number && $0.role == .card })
+        stillsTake()
+        return true
+    }
+    func dropStills(_ windows: [Int], fades: Bool) {
+        guard windows.contains(where: { stills.stills[$0] != nil }) else { return }
+        stills.drop(windows, fades: fades)
+        stillsTake()
+    }
+    // (Where they take the pointer and the presses, and where the page has them again: the press tap told too.)
+    private func stillsTake() {
+        core.setHits(hits + buttonHits + stills.hits, captureAll: captureAll)
+        if placeHole() { pointerAgain() }
+        owner?.paneSceneChanged()
+    }
+    private func pane(of number: Int) -> CGRect { visibleHosts.first { $0.window == number }?.rect ?? window.pageRect ?? .zero }
+    // Whether they're others than they were: one whose page isn't shown now, or has another place, goes; open where the panel is.
+    private func keepStills() -> Bool {
+        guard !stills.stills.isEmpty else { return false }
+        let past = stills.stills.filter { n, s in !(n == hosted || visibleHosts.contains { $0.window == n }) || pane(of: n) != s.pane }.map(\.key), was = stills.opening
+        if !past.isEmpty { stills.drop(past); owner?.hold.gone(past) }
+        stills.open(owner?.hungOver?().map { $0.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY) })
+        return !past.isEmpty || stills.opening != was
     }
     // The panes whose app's window can't be seen in them (PaneFill): every one while Mission Control is open, else those said
     // (`emptied`: HostEngine `fills`). At once where one goes; as Mission Control opens and closes they fade.
@@ -2578,12 +2632,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let all = owner?.overview == true || owner?.isLanding == true
         guard all || !emptied.isEmpty || !paneFill.panes.isEmpty, options.onDesktop else { return }
         var its: [PaneFill.Pane] = []
-        if ground.isShown, let first = ground.hole {
-            for h in [WindowGroundView.Hole(rect: first, radii: ground.radii)] + ground.extras {
-                let middle = CGPoint(x: h.rect.midX + contentFrame.minX, y: h.rect.midY + contentFrame.minY)
-                guard let number = visibleHosts.count > 1 ? paneHoles.first(where: { $0.rect.contains(middle) })?.window : hosted, all || emptied.contains(number) else { continue }
-                its.append(.init(window: number, rect: h.rect, radii: h.radii) { [weak self] in self?.hostedPid(number).flatMap { NSRunningApplication(processIdentifier: $0)?.icon } })
-            }
+        for (number, h) in seenThrough() where all || emptied.contains(number) {
+            its.append(.init(window: number, rect: h.rect, radii: h.radii) { [weak self] in self?.hostedPid(number).flatMap { NSRunningApplication(processIdentifier: $0)?.icon } })
         }
         // (The base's colour, in the base's light or dark.)
         var color = NSColor.windowBackgroundColor.cgColor
@@ -2936,6 +2986,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (On another display: the one in use from here on. On the Desktop no press makes a window the key one.)
         if options.onDesktop, here, let owner, owner.front !== self, owner.over(self) == nil, contentFrame.contains(at), landsHere(at) { owner.uses(self) }
         guard owner?.over(self) == nil else { return } // (under another window of Margin's: nobody pressed it)
+        // (Safari's panel closes at a press beside it, but not at one in Margin. A menu of the panel's reaches past it: that press isn't Margin's.)
+        if !stills.stills.isEmpty, contentFrame.contains(at), stills.opening?.contains(p) != true, onPanel(at) { owner?.shutToolbar?() }
         let route = core.pressRoute(at, onHits: onHits, pageArea: window.pageRect, card: cardHole, here: here)
         switch route == .none || landsHere(at) ? route : .none {
         case .caught:
@@ -2966,6 +3018,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Whether a press there lands in Margin or in what it shows: not in a menu or a panel that reaches over the page, nor in
     // another app's window over it. (A menu of one pane's app over the other pane: that pane's app came in front at the press
     // in it, and the menu closed with nothing picked. The pane's own app's is that pane's.)
+    private func onPanel(_ at: CGPoint) -> Bool {
+        guard !options.harness else { return true }
+        let n = NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(at), belowWindowWithWindowNumber: 0)
+        return n == panel.windowNumber || n == window.windowNumber
+    }
     private func landsHere(_ at: CGPoint, only: Int? = nil) -> Bool {
         guard options.onDesktop, !options.harness else { return true }
         let n = NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(at), belowWindowWithWindowNumber: 0)
@@ -3788,7 +3845,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         guard let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari" else { return unavailable }
         if bare, tool.needsToolbar {
-            let done = await session.engine.overToolbar(number) {
+            // (Every page of Safari's shown, in any window of Margin's: the toolbar comes into them all.)
+            let hold = owner?.hold
+            await hold?.take(session.engine.pagesShown.compactMap { page in
+                guard let its = session.open.values.first(where: { $0.host == page.host })?.profile,
+                      let safari = session.safariWindows[SafariKey(its, page.host.safariRole)] else { return nil }
+                return PageHold.Page(window: page.window) { limits in
+                    let said = await session.links.request(profile: its, "hostPicture", ["windowId": safari, "whole": true, "still": limits]).result
+                    return (said?["data"] as? String).map { ($0, said?["glass"] as? Bool == true) }
+                }
+            })
+            let done = await session.engine.overToolbar(number, back: { hold?.letGo() }) {
                 guard current() else { return false }
                 return await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool) != nil
             }
@@ -4096,7 +4163,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .hits(let rects, let all):
             hits = rects
             captureAll = all
-            if !buttonHits.isEmpty { core.setHits(hits + buttonHits, captureAll: all) }
+            if !buttonHits.isEmpty || !stills.stills.isEmpty { core.setHits(hits + buttonHits + stills.hits, captureAll: all) }
             updatePage()
         case .chrome(let controls, let drags):
             let had = self.controls
@@ -4208,7 +4275,15 @@ final class MarginWindows {
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
     var windowedApp: ((Int) -> pid_t?)?
     var buttonsOf: ((Int) -> pid_t?)? // the windows whose buttons are painted out (HostEngine `buttonsPid`)
-    var hungOver: ((Int) -> CGRect?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
+    var hungOver: (() -> CGRect?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
+    var shutToolbar: (() -> Void)? // a press beside it: closed, and Safari's toolbar out
+    lazy var hold: PageHold = {
+        let its = PageHold()
+        its.show = { [weak self] n, image, fades in self?.controllers.contains { $0.holdStill(n, image, fades: fades) } == true }
+        its.update = { [weak self] n, image in for c in self?.controllers ?? [] { c.stills.update(n, image) } }
+        its.drop = { [weak self] windows, fades in for c in self?.controllers ?? [] { c.dropStills(windows, fades: fades) } }
+        return its
+    }()
     var titleInView: ((Int) -> CGFloat?)? // a page's window whose title bar lies over the page: how tall it is
     var staysPut: ((Int) -> (pid: pid_t, app: String, asked: CGRect?, sizes: Bool, asks: Bool, page: Bool)?)? // a hosted window (HostEngine `staysPut`)
     var windowSizesItself: ((Int) -> Bool)? // its app is sizing it right now (HostEngine `sizesItself`)

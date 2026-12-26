@@ -131,7 +131,8 @@ final class LateHostEngine: HostedEngine {
     var shown: HostID? { engine.shown }
     var hasHosts: Bool { engine.hasHosts }
     func isHosted(_ id: HostID) -> Bool { engine.isHosted(id) }
-    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, press) }
+    func overToolbar(_ window: Int, back: @escaping () -> Void, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, back: back, press) }
+    var pagesShown: [(window: Int, host: HostID)] { engine.pagesShown }
     func warns(_ id: HostID) async -> Bool { await engine.warns(id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
@@ -382,7 +383,8 @@ extension Shell {
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("MarginWindowColors.") { UserDefaults.standard.removeObject(forKey: key) }
         windows.windowedApp = { [weak self] number in self?.host?.windowedAppPID(number) }
         windows.buttonsOf = { [weak self] number in self?.host?.buttonsPid(number) }
-        windows.hungOver = { [weak self] number in self?.host?.hungOver(number) }
+        windows.hungOver = { [weak self] in self?.host?.hungOver }
+        windows.shutToolbar = { [weak self] in self?.host?.shutToolbar() }
         windows.titleInView = { [weak self] number in self?.host?.titleInView(number) }
         windows.staysPut = { [weak self] number in self?.host?.staysPut(number) }
         windows.windowSizesItself = { [weak self] number in self?.host?.sizesItself(number) == true }
