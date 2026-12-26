@@ -2365,6 +2365,23 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('library.close'));
       });
 
+      await t.test('the Library\'s section shown: its icon white inside, its line another colour, in light and dark; the others clear', async () => {
+        await fresh();
+        await ev(() => T.rtDispatch('library.open'));
+        await page.waitForFunction(() => document.querySelector('.lib-section.active .li .s'), null, { timeout: scaled(2000) });
+        for (const colorScheme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme });
+          const seen = await ev(() => {
+            const fill = (q: string) => [...new Set([...document.querySelectorAll(q)].map((e) => getComputedStyle(e).fill))];
+            return { on: fill('.lib-section.active .li .s'), line: getComputedStyle(document.querySelector('.lib-section.active')!).color, off: fill('.lib-section:not(.active) .li .s') };
+          });
+          assert.deepEqual([seen.on, seen.off], [['rgb(255, 255, 255)'], ['rgba(0, 0, 0, 0)']], `${colorScheme}: ${JSON.stringify(seen)}`);
+          assert.notEqual(seen.line, 'rgb(255, 255, 255)', `${colorScheme}: its line shows on the white`);
+        }
+        await page.emulateMedia({ colorScheme: 'light' });
+        await ev(() => T.rtDispatch('library.close'));
+      });
+
       await t.test('a key\'s switch of space while the Library or Create a Space is open: they go, and that space is shown', async () => {
         await fresh();
         const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((s: any) => s.id) as string[]);
@@ -2844,7 +2861,7 @@ for (const [engineName, engine] of ENGINES) {
         const e = await read();
         assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, null, 0]);
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
-        // Arc's words for each (read from its app), its icons: the one shown whole, over the space's palest shade.
+        // Arc's words for each (read from its app), its icons: the one shown whole, white inside.
         await page.locator('.lib-section').nth(1).click();
         await page.locator('[data-activity]').waitFor({ state: 'attached' });
         await page.keyboard.press('Escape');
@@ -2852,7 +2869,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.locator('.lib-section[data-icon="boosts"]').click();
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
         const fills = await ev(() => [...document.querySelectorAll('.lib-section:not(:has(.lib-symbol))')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
-        assert.ok(fills[3] !== fills[0] && /^color\(srgb 1 0\.9/.test(fills[3]), `the one shown filled with the space's palest shade (${fills.join(' / ')})`);
+        assert.ok(fills[3] !== fills[0] && fills[3] === 'rgb(255, 255, 255)', `the one shown white inside (${fills.join(' / ')})`);
         // Spaces: Arc's space manager across the window, a card per space as its sidebar has it.
         await page.locator('.lib-section[data-icon="spaces"]').click();
         assert.equal((await read()).placeholder, null, 'Spaces: no search, as Arc\'s');

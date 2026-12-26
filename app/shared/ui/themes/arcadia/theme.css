@@ -2306,11 +2306,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-section:hover::before { background: color-mix(in srgb, var(--fg) 5%, transparent); }
 .lib-section.active::before { background: color-mix(in srgb, var(--fg) 10%, transparent); }
 .lib-section:active::before { clip-path: inset(2px round 10px); }
-/* (Its icon's outline is the space's darkest shade, its palest on a dark sidebar, at 70%; the one shown whole, over the
-   other of the two. Above Arcadia's button reset, color: inherit, which would make them the text's colour.) */
+/* (Its icon's outline is the space's darkest shade, its palest on a dark sidebar, at 70%. The one shown is whole and white
+   inside; on a dark sidebar its line is then the middle shade, which shows on the white and round it. Link Routing, all
+   line, keeps the pale one. Above Arcadia's button reset, color: inherit, which would make them the text's colour.) */
 .library { --li-s: transparent; }
 .library .lib-section { color: var(--folder-ink); }
-.library .lib-section.active { --li-s: light-dark(var(--folder-light), var(--folder-dark)); }
+.library .lib-section.active { --li-s: #fff; color: light-dark(var(--folder-dark), var(--folder-mid)); }
+.lib-section.active .routing { color: var(--folder-ink); }
 .lib-section:not(.active) .li { opacity: .7; }
 /* Its icons (Arc's Library icons, drawn anew as Margin's own shapes on Arc's measured parts, a 128 pt design shown at
    28 pt): an outline (.p filled, .pk stroked at a width in the design's units, .pl stroked at a width on screen) and an
@@ -2729,6 +2731,8 @@ a.lc-row:hover { background: var(--hover); }
 .bar-button.archive:is(:hover, :focus-visible) .lb-star { translate: -2.9px -4.65px; rotate: 104deg; }
 .bar-button.archive:is(:hover, :focus-visible) .lb-dot { translate: 3px -10px; }
 .bar-button.archive:is(:hover, :focus-visible) .lb-tri { translate: 6.17px -5.03px; rotate: -121deg; }
+/* (Lifted into the light, the star and the triangle are whiter.) */
+@media (prefers-color-scheme: dark) { .bar-button.archive:is(:hover, :focus-visible) .lb-cut { opacity: .76; } }
 .bar-button.archive:active :is(.lb-box, .lb-cut, .lb-dot) { opacity: .92; }
 /* In dark, light fans up from the box while the pointer is on it. */
 .margin-sidebar .bar-button.archive::after {

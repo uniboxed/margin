@@ -341,7 +341,7 @@ Where they differ from the two sections above, these hold. Every shape is still 
   the line dark and the front pale, the other way round in dark. A mark sits on the front panel.
 - **The Library button**: box 12 × 9, star, dot and triangle posed about the button's middle. Under the pointer one critically damped spring
   (14.5 a second) moves them, both ways; at .14 s the triangle is swapped for one coming in at 1.4×, the dot is gone until .3 s. In
-  dark a light fans up out of the box. It plays over the whole button, not the icon alone.
+  dark a light fans up out of the box, the star and triangle whiter in it (76%, 60% at rest). It plays over the whole button, not the icon alone.
 - **Presses**: a button's fill draws in to .93 (150 ms); Back and Forward go 2.8 pt their way and spring back, Reload turns 90° on
   a spring. The `+` turns into × past its end and back. Copy URL: the link shrinks away, a checkmark draws itself, holds, and
   the link springs back (1.9 s; the runtime marks the button `m-copied` once the address is on its way to the clipboard).
@@ -349,8 +349,9 @@ Where they differ from the two sections above, these hold. Every shape is still 
   (`nav.reloadOrStop`, `nav.stop`; the copy's `stop` runs the page's `window.stop`).
 - **An open pin put back**: its row jumps to .9 and comes back on a critically damped spring (14 a second), no overshoot.
 - **A tab's ×** in a 24 pt box, corners 6, 6.5 pt from the fill's right. **The speaker** between the icon and the title: a click mutes.
-- **The Library's rail**: icons 28 pt (were 32), 4 pt over the label; the outline the space's dark shade (the pale one in dark) at 70%, the one shown whole
-  over the other of the two; the fill the text's colour at 10%, 5% under the pointer; pressed, the fill alone draws in by 2 pt. Labels at 70% and 100%.
+- **The Library's rail**: icons 28 pt (were 32), 4 pt over the label; the outline the space's dark shade (the pale one in dark) at 70%;
+  the one shown whole and white inside, its line in dark the middle shade (Tirth's choice, 2026-12-25; Arc's own code has a dark inside there);
+  the fill the text's colour at 10%, 5% under the pointer; pressed, the fill alone draws in by 2 pt. Labels at 70% and 100%.
 - **The command bar**: a new tab's empty field keeps the magnifier, 11.9 pt with a short handle, in the text's colour; the rows' arrow
   12.6 pt (was 8.5).
 
