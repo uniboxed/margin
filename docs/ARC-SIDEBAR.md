@@ -338,7 +338,7 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
 
 - **The bar**: 32 tall in the page's card, a line under it of about 5% of its ink. White till the page gives a colour, in a dark
   appearance Margin's own dark grey. Its colour is the page's **top right corner** as drawn once it's there, never the
-  colour a site names (`theme-color`: Margin's fallback only). Ink: black 60% on a light bar, near white (85%) on a dark one, icons a little less.
+  colour a site names (`theme-color`: Margin's fallback only). Over an app: light or dark as the system is, not the Space. Ink: black 60% on a light bar, near white (85%) on a dark one, icons a little less.
 - **Left**: ← → ↻ in boxes 37 × 26, corner 7, edge to edge: middles at 21, 58 and 95. Arrows 12 to 13 wide, lines 1.4.
 - **Right**: boxes of 32, 4 apart, the last one's middle 21 from the end: pinned extensions, site controls (a rounded square of 14.6 with two
   sliders), Split View (14 square, lines 1.3, one down its middle).

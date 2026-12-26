@@ -324,6 +324,8 @@ export function installToolbar(rt: Rt) {
         if (compact) bar.style.setProperty('--m-space-ink', toolbarInk((next?.space ?? vm.space).color));
       } else {
         if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+        // (Over an app: light or dark as the app under it is, the system's, not the Space's.)
+        bar.toggleAttribute('m-app', !!vm.localAddress?.startsWith('app://'));
         paintTint();
       }
       // Keep the theme's pin control in its header, including while the sidebar
@@ -783,6 +785,7 @@ export function installToolbar(rt: Rt) {
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', `Toolbar of ${p.title || p.host || 'this pane'}`);
     if (typeof host.systemDark === 'boolean') el.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+    el.toggleAttribute('m-app', p.url.startsWith('app://'));
     const press = (action: string | null) => {
       pendingPress = action ? { tab: String(p.tabId), action, at: Date.now() } : null;
       rt.dispatch('split.focus', p.tabId, 'behavior');

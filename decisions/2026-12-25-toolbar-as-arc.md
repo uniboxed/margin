@@ -13,4 +13,5 @@ Tirth: "toolbar doesn't exactly look like arc's". The numbers: `docs/ARC-SIDEBAR
 - **A background pane's extra buttons are hidden, not removed**, so nothing moves when the pointer comes or the pane gets the focus.
 - **Stop is Arcadia's bar only**, its click still Reload for the first half second, as drawn.
 - **Contrast stays at least 4.5:1**: on middle colours the ink is stronger than Arc's.
+- **Over an app the bar follows the system's light or dark**, as the app does. By the Space's look it was white over a dark app.
 - Other themes keep their own toolbar.

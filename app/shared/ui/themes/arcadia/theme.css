@@ -280,8 +280,8 @@
 }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 m-page-toolbar, m-site-panel { --m-toolbar-background: var(--panel); --m-toolbar-color: var(--panel-fg); }
-m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar { --bar-base: #fff; --bar-ink: #666; }
-m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar { --bar-base: #242426; --bar-ink: #dededf; }
+m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar, .arcadia m-page-toolbar[m-app][m-system="light"] { --bar-base: #fff; --bar-ink: #666; }
+m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar, .arcadia m-page-toolbar[m-app][m-system="dark"] { --bar-base: #242426; --bar-ink: #dededf; }
 m-page-toolbar {
   --m-toolbar-background: var(--m-tab-color, var(--bar-base, light-dark(#fff, #242426)));
   --m-toolbar-color: var(--m-tab-ink, var(--bar-ink, light-dark(#666, #dededf)));

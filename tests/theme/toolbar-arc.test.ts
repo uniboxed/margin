@@ -82,6 +82,18 @@ for (const [name, engine] of ENGINES) {
         T.rtApply('activate', 1001);
       });
       assert.deepEqual((await bars(page))[0].tools, ['copy', 'address', 'panes']);
+      // Its bar is light or dark as the app is (the system's), whatever the Space's own look; a page's keeps the Space's.
+      const ground = () => page.locator('m-page-toolbar').evaluate((el) => getComputedStyle(el).backgroundColor);
+      for (const [dark, own] of [[true, 'light'], [false, 'dark']] as const) {
+        await page.evaluate(([dark, appearance]) => {
+          (window as any).__systemDark = dark;
+          T.rtChange('setBackground', 'personal', { colors: ['#ddeedd'], intensity: 0.7, appearance });
+          T.rtApply('activate', 1000);
+        }, [dark, own] as const);
+        assert.equal(await ground(), own === 'light' ? 'rgb(255, 255, 255)' : 'rgb(36, 36, 38)', 'a page with no colour yet');
+        await page.evaluate(() => T.rtApply('activate', 1001));
+        assert.equal(await ground(), dark ? 'rgb(36, 36, 38)' : 'rgb(255, 255, 255)', 'an app');
+      }
       await page.evaluate(() => T.rtPageState('empty'));
       assert.deepEqual((await bars(page))[0].tools, ['copy', 'address']);
     } finally { await browser.close(); }
