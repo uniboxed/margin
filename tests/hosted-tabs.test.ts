@@ -919,14 +919,14 @@ test('where a page can go is said for hosted item tabs, again as its item is sho
   const pushed: unknown[] = [];
   const h = createHostedTabs(() => f.api, undefined, (w, msg) => pushed.push([w, msg]));
   const tabs = createTabHistories<{ id?: number, windowId?: number, incognito?: boolean }>((tab, at, ends) => h.pageHistory(tab, at, ends));
-  const tab = { id: 1, windowId: 9 }, seen = { key: 'k1', length: 1, index: 0, entries: 1, type: 'push' };
+  const tab = { id: 1, windowId: 9 }, seen = { key: 'k1', length: 1, index: 0, entries: 1, how: 'push' };
   assert.equal(tabs.said(tab, url, seen), false, 'not an item yet: kept, not said');
   await h.show({ windowId: 9, itemId: 'a', url });
   assert.equal(tabs.shown(tab), true);
   assert.equal(tabs.said({ ...tab, incognito: true }, url, seen), false);
   assert.equal(tabs.said(tab, 'about:blank', seen), false);
-  for (const bad of [null, {}, { ...seen, key: '' }, { ...seen, length: 0 }, { ...seen, index: 1 }, { ...seen, type: 'x' }]) assert.equal(tabs.said(tab, url, bad), false);
-  assert.equal(tabs.said(tab, url, { ...seen, key: 'k9', length: 4, type: 'traverse' }), true);
+  for (const bad of [null, {}, { ...seen, key: '' }, { ...seen, length: 0 }, { ...seen, index: 1 }, { ...seen, how: 'x' }]) assert.equal(tabs.said(tab, url, bad), false);
+  assert.equal(tabs.said(tab, url, { ...seen, key: 'k9', length: 4, how: 'traverse' }), true);
   const say = (back: boolean, forward: boolean) => [9, { type: 'pageHistory', itemId: 'a', tabId: 1, url, back, forward }];
   assert.deepEqual(pushed, [say(false, false), say(true, true)]);
   tabs.removed(1);

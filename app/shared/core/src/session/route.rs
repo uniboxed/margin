@@ -12,6 +12,17 @@ use super::{Core, Field, object, push, swift_int};
 use crate::json::{self, Object};
 use crate::library::object::SITE_ICON;
 
+/// A page's word of itself (its toolbar colour, where it can go) said before its tab was known as its item's: the newest
+/// of each kind, kept until its copy's answer names the item's tab (`tab_known`).
+pub(super) struct EarlyWord {
+    pub(super) item: String,
+    profile: String,
+    window: i64,
+    tab: i64,
+    msg: Object,
+}
+const EARLY_WORDS: usize = 32;
+
 /// Which of a copy's windows Margin draws (`drawn`, background/link.ts), as the copy is told on change: true only for
 /// the ones in `hosted` (the windows the session hosts for its profile, every role), false for every other (the
 /// person's own: their ⌘T and keys stay the browser's). `sent`: what each window was last told, kept for the windows
@@ -111,13 +122,15 @@ impl Core {
         }
         if browser != "safari" {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
-            // draws, the copy giving up on one, the card's page, Esc and ⌘↩ in it (card.rs checks each window).)
+            // draws, the copy giving up on one, the card's page, Esc and ⌘↩ in it (card.rs checks each window); and
+            // where an item's page can go, for the toolbar's Back and Forward.)
             if self.hosts_browser(browser) {
                 match json::string(msg.get("type")) {
                     Some("peekOpen") => self.peek_open(profile, window, msg),
                     Some("peekCancel") => self.peek_cancel(profile, msg),
                     Some("cardPage") => self.card_page(profile, window, msg),
                     Some("cardKey") => self.card_key(profile, window, json::string(msg.get("key")).unwrap_or("")),
+                    Some("pageHistory") => self.copy_push(profile, window, msg),
                     _ => {}
                 }
             }
@@ -152,13 +165,17 @@ impl Core {
     /// push (`media`) is taken back from the window that had it when another gets it (its empty one).
     pub(crate) fn copy_push(&self, profile: &str, window: Option<i64>, msg: &Object) {
         let Some(window) = window else { return };
-        let ours = self.read(|s| s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window));
+        let ours = self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
+        });
         let Some(kind) = json::string(msg.get("type")) else { return };
-        if !ours {
+        let of_page = matches!(kind, "toolbarTint" | "pageHistory");
+        if !ours && !of_page {
             return;
         }
         // A late word of a page must never reassign a tab by its address (two items may show the same page).
-        let page_item = if matches!(kind, "toolbarTint" | "pageHistory") {
+        let page_item = if of_page {
             let Some(item) = json::string(msg.get("itemId")) else { return };
             let Some(tab) = swift_int(msg.get("tabId")) else { return };
             let Some(url) = json::string(msg.get("url")) else { return };
@@ -167,11 +184,21 @@ impl Core {
                 || (kind == "toolbarTint"
                     && msg.get("color") != Some(&Value::Null)
                     && super::quiet_loader::color(msg.get("color")).is_none())
-                || !self.read(|s| {
+            {
+                return;
+            }
+            let mut early = self.early_words.borrow_mut();
+            early.retain(|e| e.item != item || json::string(e.msg.get("type")) != Some(kind));
+            let known = ours
+                && self.read(|s| {
                     s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))
                         && s.safari_tabs.get(item) == Some(&tab)
-                })
-            {
+                });
+            if !known {
+                if early.len() >= EARLY_WORDS {
+                    early.remove(0);
+                }
+                early.push(EarlyWord { item: item.into(), profile: profile.into(), window, tab, msg: msg.clone() });
                 return;
             }
             Some(item)
@@ -245,6 +272,25 @@ impl Core {
         self.ports.push(target, &text);
     }
 
+    /// An item's tab as its copy answered it (every one kept is kept here), and what its page said before that: a page
+    /// speaks as it starts, often before its show's answer has had its turn, or before its window is found again after
+    /// its copy's background started again. Another tab's words are dropped.
+    pub(crate) fn tab_known(&self, item: &str, tab: i64) {
+        self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(item.to_string(), tab));
+        let said: Vec<EarlyWord> = {
+            let mut early = self.early_words.borrow_mut();
+            if early.iter().all(|e| e.item != item) {
+                return;
+            }
+            let (its, rest) = early.drain(..).partition(|e| e.item == item);
+            *early = rest;
+            its
+        };
+        for e in said.into_iter().filter(|e| e.tab == tab) {
+            self.copy_push(&e.profile, Some(e.window), &e.msg);
+        }
+    }
+
     /// The item a copy's tab shows, and the UI's number for it: the item the copy names (its tag:
     /// background/hosted.ts), else the item whose tab it is (hostShow's answer), else the open item of that profile at
     /// its address (a copy started again knows no tags until the next hostShow, and Safari's tab ids change as it
@@ -272,7 +318,7 @@ impl Core {
         }
         let item = item?;
         if let Some(tab) = tab {
-            self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(item.clone(), tab));
+            self.tab_known(&item, tab);
         }
         let n = self.number(&item);
         Some((item, n))

@@ -334,7 +334,7 @@ impl Core {
                 continue;
             }
             found += 1;
-            self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(item.to_string(), tab));
+            self.tab_known(item, tab);
             // (The page the item shown went to while its copy couldn't say it: taken as its visit would have been.)
             let url = t.get("url").and_then(Value::as_str).unwrap_or("");
             let Some((was, window)) = fronts.get(item) else { continue };

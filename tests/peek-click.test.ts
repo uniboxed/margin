@@ -232,7 +232,8 @@ test('Preview click: the copy passes a page\'s box on only as numbers in bounds'
 test('Preview click: a page asks its tab and window again after its background starts again, and takes the window appDrawn names', async () => {
   const { readFile } = await import('node:fs/promises');
   const core = await readFile(new URL('../extension/content/core.ts', import.meta.url), 'utf8');
-  assert.match(core, /const greet = \(\) => send\('hello'\)/, 'hello is one function');
+  assert.match(core, /const greet = \(\)(?:: Promise<void>)? => send\('hello'\)/, 'hello is one function');
+  assert.match(core, /if \(\+\+unanswered <= \d\) setTimeout\(.*void greet\(\)/, 'asked again a few times when nothing answered');
   assert.match(core, /relinked = \(\) => \{\s*void greet\(\);/, 'asked again at a new epoch (its background started again)');
   assert.match(core, /void greet\(\);\n/, 'and as the page starts');
   const drawn = core.slice(core.indexOf("message?.type === 'appDrawn'"));

@@ -1046,7 +1046,7 @@ impl Core {
         let o = OpenItem { host: part.target.id(), profile: Some(p.clone()) };
         self.edit(Field::Open, |s| s.open.insert(part.item.clone(), o));
         if let Some(tab) = swift_int(result.get("tabId")) {
-            self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
+            self.tab_known(&part.item, tab);
         }
         true
     }
@@ -1073,10 +1073,10 @@ impl Core {
                 return false;
             };
             self.page_color_said(&part.item, &result);
-            if let Some(tab) = swift_int(result.get("tabId")) {
-                self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
-            }
             self.set_open(&part.item, Some(OpenItem { host: id, profile: Some(p.to_string()) }));
+            if let Some(tab) = swift_int(result.get("tabId")) {
+                self.tab_known(&part.item, tab);
+            }
         }
         self.edit(Field::SafariWindows, |s| {
             s.item_used.retain(|i| i != &part.item);

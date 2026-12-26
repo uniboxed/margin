@@ -120,6 +120,17 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await until(async () => { const ts = await tabsOf(win); return ts.length === 1 && ts[0].url === page.url && ts[0].id === shown.tabId; }, { timeout: 10_000, interval: 50, what: 'the item\'s page alone in the window' });
     await until(async () => (await tabsOf(win))[0].title === 'Item page', { timeout: 10_000, interval: 50, what: 'the item\'s page loaded' });
 
+    // Where the page can go, said through the copy as it comes: nowhere at first, back after a same-page navigation.
+    const said = async (url: string, back: boolean, what: string) => {
+      const m = await app.next('push', { ms: 8000, test: (p) => p.msg?.type === 'pageHistory' && p.msg.url === url && p.msg.back === back });
+      assert.ok(m, what);
+      assert.deepEqual([m.windowId, m.msg.itemId, m.msg.tabId, m.msg.forward], [win, 't-e2eitem', shown.tabId, false], what);
+    };
+    await said(page.url, false, 'a new page: nowhere to go');
+    await context.pages().find((p: any) => p.url() === page.url).evaluate(() => { history.pushState(null, '', '#two'); });
+    await said(page.url + '#two', true, 'gone on in the page: back there is');
+    await context.pages().find((p: any) => p.url() === page.url + '#two').evaluate(() => { history.replaceState(null, '', location.pathname); });
+
     // The window into full screen by the app; Chromium's own "Margin full screen" leaves it there: every windows call
     // the copy makes is recorded from here (the background's `api.windows` is this object), and its bounds changes.
     await worker.evaluate(() => {

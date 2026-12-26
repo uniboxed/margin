@@ -22,12 +22,12 @@ class Browser {
     return this.see('replace');
   }
   go(by: number) { this.at += by; return this.see('traverse'); }
-  see(type: HistorySeen['type']): HistorySeen {
+  see(how: HistorySeen['how']): HistorySeen {
     const { site, key } = this.list[this.at];
     let from = this.at, to = this.at;
     while (from > 0 && this.list[from - 1].site === site) from--;
     while (to < this.list.length - 1 && this.list[to + 1].site === site) to++;
-    return { key, length: this.list.length, index: this.at - from, entries: to - from + 1, type };
+    return { key, length: this.list.length, index: this.at - from, entries: to - from + 1, how };
   }
   get ends() { return { back: this.at > 0, forward: this.at < this.list.length - 1 }; }
 }
@@ -81,21 +81,21 @@ test('a tab first met midway, and one with pages that say nothing: never wrong, 
         all++;
         if (was[side] != null) { known++; assert.equal(was[side], is[side], `run ${run}, step ${step}, ${side}: ${JSON.stringify(seen)}`); }
       }
-      if (seen.type === 'push') assert.notEqual(was.back ?? was.forward, null);
+      if (seen.how === 'push') assert.notEqual(was.back ?? was.forward, null);
     }
   }
   assert.ok(known / all > 0.85, `known ${known} of ${all}`);
 });
 
 test('a frame gone somewhere is an entry of the tab\'s: back there is; gone back over, not known', () => {
-  const page = (length: number, type: HistorySeen['type'] = null): HistorySeen => ({ key: 'k', length, index: 0, entries: 1, type });
+  const page = (length: number, how: HistorySeen['how'] = null): HistorySeen => ({ key: 'k', length, index: 0, entries: 1, how });
   let was = historyStep(null, page(1, 'push'));
   assert.deepEqual(ends(was), { back: false, forward: false });
   was = historyStep(was, page(2));
   assert.deepEqual(ends(was), { back: true, forward: false });
   was = historyStep(was, page(2));
   assert.deepEqual(ends(was), { back: null, forward: null });
-  was = historyStep(was, { key: 'n', length: 3, index: 0, entries: 1, type: 'push' });
+  was = historyStep(was, { key: 'n', length: 3, index: 0, entries: 1, how: 'push' });
   assert.equal(was.forward, false);
   was = historyStep(was, page(3, 'traverse'));
   assert.deepEqual(ends(was), { back: null, forward: true });

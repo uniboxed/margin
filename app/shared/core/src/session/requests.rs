@@ -171,10 +171,13 @@ impl Core {
     }
 
     pub(super) fn set_safari_tab(&self, item: &str, tab: Option<i64>) {
-        self.edit(Field::SafariTabs, |s| match tab {
-            Some(t) => s.safari_tabs.insert(item.to_string(), t),
-            None => s.safari_tabs.remove(item),
-        });
+        match tab {
+            Some(t) => self.tab_known(item, t),
+            None => {
+                self.edit(Field::SafariTabs, |s| s.safari_tabs.remove(item));
+                self.early_words.borrow_mut().retain(|e| e.item != item);
+            }
+        }
     }
 
     fn forget_audio(&self, item: &str) {
@@ -938,6 +941,7 @@ impl Core {
             let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
             match self.ask_show(w, item, p, payload, &label, pace).await {
                 Asked::Tab(result) | Asked::Moved(result) => {
+                    self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
                     if let Some(tab) = swift_int(result.get("tabId")) {
                         self.set_safari_tab(item, Some(tab));
                     }

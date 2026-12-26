@@ -7,6 +7,11 @@ Tirth, of the three things the toolbar still did differently from Arc (2026-12-2
 - **No browser tells an extension** whether a tab can go back. Its page knows its own site's entries and how many the tab has in all
   (`navigation`, `history.length`). So each page says its place, and Margin's extension keeps the places in order for each tab, by each entry's
   key (`extension/shared/tab-history.ts`): right across sites too.
+- **A page's word isn't lost** (found in the installed app the same evening: the first build's words never arrived, their field `type`
+  taking the message's own name, which only a test of the whole built extension could show: `tests/e2e/chromium-hosted.test.ts` checks it
+  now). A message's name is sent last. A page says its place, its colour and which window it's in again when the extension wasn't there to
+  hear it (macOS restarts it at times), and when a preview becomes a tab. The app keeps a word that comes before it knows the item's tab
+  (`route.rs` `tab_known`) instead of dropping it. Chrome's and Edge's pages are heard as Safari's.
 - **Never a guess**: not known, the button stays lit. A page that says nothing (a PDF, an error page) leaves it lit until the next page.
 - **Not by Accessibility**: reading Safari's hidden toolbar made Safari save it hidden into the person's own settings
   (2026-12-20-safari-bare-toolbar-on-and-saved-hidden.md).

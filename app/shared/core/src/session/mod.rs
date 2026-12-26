@@ -1093,6 +1093,8 @@ pub(crate) struct Core {
     /// Each web item's page colour as its copy last said it, and the Margin windows whose page was told a quiet
     /// loader's fill (quiet_loader.rs).
     page_colors: RefCell<quiet_loader::Colors>,
+    /// What pages said of themselves before their tabs were known as their items' (route.rs `tab_known`).
+    early_words: RefCell<Vec<route::EarlyWord>>,
     quiet_loader_in: RefCell<std::collections::BTreeSet<i64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
@@ -1169,6 +1171,7 @@ impl Session {
             windows_lost: RefCell::default(),
             pane_check_due: Cell::new(false),
             page_colors: RefCell::default(),
+            early_words: RefCell::default(),
             quiet_loader_in: RefCell::default(),
             first_space: RefCell::new(None),
             holds: RefCell::default(),

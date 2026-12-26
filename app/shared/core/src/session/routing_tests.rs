@@ -158,6 +158,37 @@ fn where_a_page_can_go_is_only_for_the_named_hosted_tab() {
     );
 }
 
+/// A page speaks as it starts: before its show's answer has had its turn, or before its window is found again. Its newest
+/// word is given once its tab is known, another tab's never.
+#[test]
+fn a_pages_early_word_waits_for_its_tab() {
+    let (s, world, lib) = session();
+    item(&lib, "a", json!({ "url": "https://a.example/", "spaceId": "home" }));
+    set(&s, json!({ "hostingWindow": { "put": [[1]] }, "open": { "put": [["a", "safari:s-default", "s-default"]] } }));
+    let ends = |tab: i64, back: bool| json!({"type":"pageHistory", "tabId":tab, "itemId":"a", "url":"https://a.example/", "back":back, "forward":false});
+    let tint = json!({"type":"toolbarTint", "tabId":500, "itemId":"a", "url":"https://a.example/", "color":"#222222"});
+    message(&s, "s-default", Some(90), ends(500, false));
+    message(&s, "s-default", Some(90), ends(500, true));
+    message(&s, "s-default", Some(90), tint);
+    assert!(named(&acts(&world), "push").is_empty());
+    set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 90]] } }));
+    s.core().tab_known("a", 500);
+    let said = |a: &[Value]| -> Vec<Value> {
+        named(a, "push").iter().map(|p| serde_json::from_str(p[2].as_str().unwrap_or("")).unwrap_or_default()).collect()
+    };
+    let got = said(&acts(&world));
+    assert_eq!(got.len(), 2);
+    assert_eq!((&got[0]["type"], &got[0]["back"]), (&json!("pageHistory"), &json!(true)));
+    assert_eq!(got[1]["color"], json!("#222222"));
+    // Given once; a word of a tab that isn't the item's any more: dropped.
+    let before = named(&acts(&world), "push").len();
+    s.core().tab_known("a", 500);
+    message(&s, "s-default", Some(90), ends(700, true));
+    s.core().tab_known("a", 501);
+    s.core().tab_known("a", 700);
+    assert!(named(&acts(&world), "push").len() <= before);
+}
+
 #[test]
 fn the_mini_players_window_and_its_standing_push_taken_back() {
     let (s, world, lib) = session();

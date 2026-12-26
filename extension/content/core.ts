@@ -118,7 +118,7 @@ export function startCore() {
       // Never waited on forever: in WebKit a copy left from before Margin
       // was updated sends into nothing, and the message neither arrives nor
       // fails.
-      const reply = api.runtime.sendMessage({ type, ...payload });
+      const reply = api.runtime.sendMessage({ ...payload, type }); // (its name last: no field of the payload's is ever taken for it)
       const res = await Promise.race([
         reply,
         new Promise<any>((_, reject) => { timer = setTimeout(() => reject(new Error(NO_ANSWER)), waitMs); }),
@@ -402,9 +402,17 @@ export function startCore() {
   // Which tab and window this page is, asked as it starts and again after its background started again (relinked,
   // below): Safari numbers every tab and window anew then, and a page holding the old ones takes its window for one
   // Margin.app doesn't draw (no preview's Shift-click, no keys) or, through the stored tabs, another tab's.
-  const greet = () => send('hello').then((ctx) => {
+  // (Not answered: the background is starting again, and a page that began just then would never know its window. Asked
+  // again a few times, further apart.)
+  let unanswered = 0;
+  const greet = (): Promise<void> => send('hello').then((ctx) => {
     if (dormant) return;
-    if (!ctx) return render(); // no background: what the state says
+    if (!ctx) {
+      if (++unanswered <= 4) setTimeout(() => { if (!dormant) void greet(); }, 500 * 2 ** unanswered);
+      return render(); // no background: what the state says
+    }
+    if (unanswered) updateHistory(); // (lost with it)
+    unanswered = 0;
     helloAnswered = true;
     tabId = ctx.tabId;
     Margin.content.instanceId = ctx.instanceId; // see background.ts injectIntoOpenTabs
@@ -509,6 +517,7 @@ export function startCore() {
   // again (the mini player's and picture in picture's).
   relinked = () => {
     void greet();
+    updateHistory(); // (said while the background was gone: lost)
     mediaWatcher.again();
   };
   // The preview's link clicks (content/peek.ts): only in a window Margin.app draws, never in a copy that stood back; the
@@ -557,7 +566,12 @@ export function startCore() {
     // (extension/engines/webkit/safari/newtab-hint.ts: Margin.app's overlay says it).
     if (message?.type === 'newtab-hint') return sendResponse({ fromNothing: !document.referrer && history.length === 1 });
     // This page's tab in the card's window of Margin.app's Peek, or out of it (background/hosted.ts).
-    if (message?.type === 'cardWindow' && typeof message.on === 'boolean') return cardKeys.set(message.on);
+    if (message?.type === 'cardWindow' && typeof message.on === 'boolean') {
+      cardKeys.set(message.on);
+      // (An item's tab now: its colour and its place, refused while it was the card's, said again.)
+      if (!message.on) { updateTint?.(); updateHistory(); }
+      return;
+    }
     // This page's tab a quick window's, or not any more (background/quick.ts).
     if (message?.type === 'quickWindow') { quickId = typeof message.quickId === 'string' ? message.quickId : null; return quickKeys.set(quickId != null); }
     // ...and which one, asked by the toolbar button's press after the copy's background started again.
