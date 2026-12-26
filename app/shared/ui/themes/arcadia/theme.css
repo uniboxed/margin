@@ -2325,6 +2325,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .li .ai { transform-origin: 0 0; }
 .li .s { fill: var(--li-s); }
 .li .pk { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* (A part behind another: cut out where the front one rests while the insides are clear; in the one shown, whose parts move,
+   whole under the front one's inside.) */
+.lib-section.active .li-cut, .lib-section:not(.active) .li-whole { display: none; }
 .lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: color-mix(in srgb, var(--fg) var(--lib-label, 70%), transparent); white-space: nowrap; }
 .lib-section.active .lib-label { color: var(--fg); }
 /* The Library icons' motion (generated from Arc's measured motion; see above). */

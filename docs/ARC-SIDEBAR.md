@@ -272,7 +272,8 @@ them goes into Margin: they were played only to measure.
   12.2, a 7.5 frame, its bar to 21.4), Spaces' cards (73.3 × 93.5, corners 11.2, a 7.5 frame), Boosts' rounded square
   (88 × 88, corners 20.5, a 7.7 frame), Media's back photo (the front photo's frame), and every inside. Where Arc cuts
   a part behind another (Spaces' back card behind the front one, Boosts' square round the brush, Media's back photo
-  behind the front one), ours is cut the same way, once, as a static shape.
+  behind the front one), ours is cut the same way, once, as a static shape, while the insides are clear; in the one
+  shown each part is whole and the front one covers it (2026-12-25).
 - **Their motion**: each part moves as Arc's layer does, frame by frame: its whole transform (position, rotation,
   scale, its parents') every half frame, relative to rest, as CSS keyframes (frames on a straight line between their
   neighbours dropped). Arc's few changes of shape done with transforms of our parts: the Downloads shaft shortening
