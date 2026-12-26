@@ -28,6 +28,5 @@ split. Also Chrome with the sidebar hidden and the toolbar off. The person's own
 
 ## Left
 
-- The page starts up to 55 points lower while an extension's panel is open, as Safari's does. With Margin's toolbar off and a side panel open, a plain strip stays above the page.
-- Edge draws a thin dark frame with round corners about its page as long as its toolbar is there.
+- The page that moved, the plain strip and Edge's frame: put right the same day, 2026-12-26-page-held-under-a-toolbar.md.
 - Firefox isn't hosted at all yet.

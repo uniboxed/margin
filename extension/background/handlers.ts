@@ -35,6 +35,7 @@ import { shrinkPicture } from './picture.ts';
 import { noticeAnswered } from './notices.ts';
 import { isNoticeAction } from '../shared/notices.ts';
 import * as pageLoads from './page-loads.ts';
+import { holdPage } from './hold.ts';
 import { MAX_SETTINGS, PACKAGE_THEMES, SETTING_NAME, USER_THEMES_KEY, USER_THEME_ID, plainSetting } from '../../app/shared/ui/themes/packages.ts';
 
 // The tab a nav request is for: the one named, the page's own, or the one
@@ -506,6 +507,10 @@ export const handlers = {
     const out = await hostedTabs.toolbar(message, api.windows as unknown as HostedWindowsApi);
     void appLink.windowsNow?.();
     return out;
+  },
+  async hostHold(message: { windowId?: number, on?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.hold(message, (tabId, on) => holdPage(api.scripting as Parameters<typeof holdPage>[0], tabId, on, capabilities?.sidePanels === true));
   },
   async hostBrowserPage(message: { itemId?: string, page?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

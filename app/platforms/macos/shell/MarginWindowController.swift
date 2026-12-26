@@ -2457,8 +2457,21 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (None under a preview's card: its page is seen there, and its own lower ones filled from what's beside it.)
     private func fillCorners() {
         let card = cardHole?.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
-        appCorners.show(cornered.flatMap { cornersToFill($0.number, $0.frame, $0.opening) }.filter { card?.contains($0.at) != true })
+        appCorners.show((cornered.flatMap { cornersToFill($0.number, $0.frame, $0.opening) } + pageCornersToFill()).filter { card?.contains($0.at) != true })
         cardCorners.show(card, radius: cardRadius)
+    }
+    // A page in a frame of its browser's (Edge's, its toolbar there for a moment; Chrome's, with a side panel): the frame is out of
+    // sight, HostEngine `aim`, but the page in it has round corners, dark behind them (at the right the side panel, if it's there).
+    private func pageCornersToFill() -> [AppColorCorner] {
+        guard let framed = owner?.pageFramed else { return [] }
+        return windowAppGrounds.flatMap { number, ground -> [AppColorCorner] in
+            guard let frame = framed(number), let hole = ground.hole, let window = boundsNow(number) ?? (number == hosted ? hostedFrame : nil) else { return [] }
+            let seen = hole.offsetBy(dx: ground.frame.minX, dy: contentFrame.height - ground.frame.maxY), all = window.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
+            // (The bar above it ends a point under its top, HostEngine `title`.)
+            let page = CGRect(x: all.minX + frame, y: seen.minY - 1, width: all.width - 2 * frame, height: all.maxY - frame - seen.minY + 1)
+            let round = pageCorners[number] ?? [], own = [0, 0] + (2..<4).map { $0 < round.count ? round[$0] : 0 }
+            return AppColorCorner.around(seen, page: own, window: page, radii: Array(repeating: AppColorCorner.usual, count: 4))
+        }
     }
     // (Never a page's of Safari: HostEngine `side` and `low` keep its corners out of sight.)
     private func cornersToFill(_ number: Int, _ frame: CGRect, _ opening: CGRect) -> [AppColorCorner] {
@@ -4268,6 +4281,7 @@ final class MarginWindows {
     var buttonsOf: ((Int) -> pid_t?)? // the windows whose buttons are painted out (HostEngine `buttonsPid`)
     var hungOver: (() -> HostHung?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
     var shutToolbar: (() -> Void)? // a press in Margin beside it: closed, and Safari's toolbar out
+    var pageFramed: ((Int) -> CGFloat?)? // a page in a frame of its browser's
     var titleInView: ((Int) -> CGFloat?)? // a page's window whose title bar lies over the page: how tall it is
     var staysPut: ((Int) -> (pid: pid_t, app: String, asked: CGRect?, sizes: Bool, asks: Bool, page: Bool)?)? // a hosted window (HostEngine `staysPut`)
     var windowSizesItself: ((Int) -> Bool)? // its app is sizing it right now (HostEngine `sizesItself`)

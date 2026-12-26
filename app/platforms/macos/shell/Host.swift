@@ -206,6 +206,7 @@ nonisolated struct HostToolbarWindow: Equatable, Sendable {
     let window: HostSafariWindow
     let page: CGSize?
     var color: NSColor? // its page's own, when it said one
+    var behind = false // another tab in front of its page there: an extension's own
 }
 // What hangs from a page's window, on screen, and how round its corners are: Margin's cover over the toolbar is open there.
 nonisolated struct HostHung: Equatable, Sendable {

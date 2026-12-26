@@ -309,6 +309,7 @@ extension HostEngine {
                     defer { run.lends = false }
                     // (As tall as it can be, its row of tabs too: which it is can't be known before.)
                     tops(run, Self.lentTop)
+                    await holds(pagesSeen(run), true)
                     let (asked, said) = await sys.showSafariToolbars(pid: pid)
                     var there = false
                     while asked, !there, sys.now() - t0 < 1, sys.processRuns(pid: pid) {
@@ -337,6 +338,7 @@ extension HostEngine {
                         }
                     }
                     if run.hung != nil { run.hung = nil; boundsChanged?(window) }
+                    if there { await holds(pagesSeen(run), false) }
                     let t2 = sys.now(), (gone, how) = asked ? await sys.hideSafariToolbars(pid: pid) : (true, said)
                     if gone, there {
                         while sys.now() - t2 < 1, sys.processRuns(pid: pid), await h.ax.safariHead(pid: pid, window: window)?.toolbar == true { await sys.sleep(0.01) }

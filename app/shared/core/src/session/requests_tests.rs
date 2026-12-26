@@ -1981,17 +1981,47 @@ fn an_items_window_made_again_with_its_browsers_toolbar_is_the_items_from_then_o
     let at = json!({ "x": 200.0, "y": 6.0, "width": 1000.0, "height": 832.0 });
     let (asked, reply) = ask(json!(false), at, json!({ "result": { "windowId": 141, "bounds": null, "page": null } }));
     assert_eq!(asked.unwrap()["bounds"], json!({ "left": 200.0, "top": 6.0, "width": 1000.0, "height": 832.0 }));
-    assert_eq!(reply, json!({ "id": 141, "bounds": null, "page": null, "color": null }));
+    assert_eq!(reply, json!({ "id": 141, "bounds": null, "page": null, "color": null, "behind": null }));
     // Only asked how it is.
     let size = json!({ "width": 700, "height": 760 });
-    let (asked, reply) =
-        ask(Value::Null, Value::Null, json!({ "result": { "windowId": 141, "page": size, "color": "#d5e6ff" } }));
+    let (asked, reply) = ask(
+        Value::Null,
+        Value::Null,
+        json!({ "result": { "windowId": 141, "page": size, "color": "#d5e6ff", "behind": true } }),
+    );
     assert_eq!((asked, &reply["page"], &reply["color"]), (Some(json!({ "itemId": "w1" })), &size, &json!("#d5e6ff")));
+    assert_eq!(reply["behind"], true, "an extension's own tab in front of it");
     // Refused by its copy: as it was. An item with no window of its own: nothing asked.
     let (_, reply) = ask(json!(true), Value::Null, json!({ "result": null }));
     assert_eq!((reply, its(&s)), (Value::Null, Some(("p-e1".into(), 141))));
     s.core().edit(Field::SafariWindows, |st| st.item_windows.clear());
     assert_eq!(ask(json!(true), Value::Null, json!({ "result": null })), (None, Value::Null));
+}
+
+#[test]
+fn whats_on_a_page_held_in_its_place_by_the_copy_its_window_is_shown_by() {
+    let (s, world, _) = item_windows_world(1);
+    let ask = |args: Value, answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "holdPage", "args": args }));
+        let seen = pump(&s, &world, out, &mut |c: &Command| match c {
+            Command::Ask { kind, .. } if kind == "hostHold" => answer.clone(),
+            c => usual(c),
+        });
+        let asked = seen.iter().find_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostHold" => Some(Value::Object(payload.clone())),
+            _ => None,
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
+        (asked, value.clone())
+    };
+    let (asked, held) =
+        ask(json!({ "profile": "p-e1", "windowId": 91, "on": true }), json!({ "result": { "held": true } }));
+    assert_eq!((asked, held), (Some(json!({ "windowId": 91, "on": true })), json!(true)));
+    // A page that doesn't scroll; a copy from before it: moves with its window.
+    let let_go = json!({ "profile": "p-e1", "windowId": 91, "on": false });
+    assert_eq!(ask(let_go.clone(), json!({ "result": { "held": false } })).1, json!(false));
+    assert_eq!(ask(let_go, json!({ "error": "unknown request" })).1, json!(false));
+    assert_eq!(ask(json!({ "profile": "p-e1" }), Value::Null), (None, json!(false)), "no window named");
 }
 
 #[test]

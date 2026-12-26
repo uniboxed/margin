@@ -207,6 +207,27 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     assert.deepEqual((await tabsOf(lent.windowId)).map((t: any) => t.id), [shown.tabId], 'the item\'s tab alone in it');
     assert.equal(await item.evaluate(() => (window as any).kept), 'kept', 'its page never loaded again');
     assert.equal((await ask('hostToolbar', { itemId: 't-e2eitem', on: true })).windowId, lent.windowId, 'there already: as it is');
+    assert.equal((await ask('hostToolbar', { itemId: 't-e2eitem' })).behind, undefined, 'its tab in front');
+
+    // What's on it held in its place as its box shrinks from the top, and let go again (`hostHold`).
+    const size = (height: number) => item.setViewportSize({ width: 900, height });
+    await size(600);
+    const scrolled = () => item.evaluate(() => ({ at: scrollY, tall: innerHeight }));
+    await item.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div id="tall" style="height:4000px"></div>'); scrollTo(0, 300); });
+    const before = await scrolled();
+    assert.deepEqual(await ask('hostHold', { windowId: lent.windowId, on: true }), { held: true });
+    await size(550);
+    await until(async () => (await scrolled()).tall === before.tall - 50 && (await scrolled()).at === before.at + 50, { timeout: 5000, interval: 50, what: 'scrolled by as much as its box starts lower' });
+    assert.deepEqual(await ask('hostHold', { windowId: lent.windowId, on: false }), { held: true });
+    await size(600);
+    await until(async () => (await scrolled()).tall === before.tall && (await scrolled()).at === before.at, { timeout: 5000, interval: 50, what: 'back where it was' });
+    await size(550);
+    await until(async () => (await scrolled()).tall === before.tall - 50, { timeout: 5000, interval: 50, what: 'smaller again' });
+    await size(600);
+    await until(async () => (await scrolled()).tall === before.tall, { timeout: 5000, interval: 50, what: 'as it was' });
+    assert.equal((await scrolled()).at, before.at, 'let go: its box alone changes');
+    await item.evaluate(() => { document.getElementById('tall')!.remove(); });
+    assert.deepEqual(await ask('hostHold', { windowId: 999_999, on: true }), { held: false }, 'no window of the app\'s');
 
     // The browser's own page about the item's site, and its extensions' page: one window, over the item's.
     const its = await ask('hostBrowserPage', { itemId: 't-e2eitem', page: 'site' });

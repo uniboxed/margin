@@ -87,6 +87,7 @@ final class HostEngine {
         var bare = true
         var madeAt = -10.0 // when its window was last made again (a new one has the keys by itself)
         var popupTop: CGFloat? // a page of Chrome's or Edge's: that of its popup, its window having had their toolbar
+        var frame: CGFloat = 0 // what's round its page on the other three sides there: Edge's own frame, with its toolbar, or Chrome's round a side panel
         var rounded = true // its window has macOS's round corners and the light line round it (read as it's first placed)
         var cornersRead = false
         var keyed = false // its page given its window's keys once (a new window has them elsewhere)
@@ -191,6 +192,7 @@ final class HostEngine {
     // Chrome and Edge (HostBrowser.swift): a start under way, and one new window of each at a time.
     var browserStarts: [String: Task<BrowserStart, Never>] = [:]
     var browserAsks: [pid_t: Turns] = [:]
+    var bars: [pid_t: Bar] = [:] // what's round a page of that browser's then, as last read
     var lent: Lent? // the page whose window has its browser's toolbar for a moment (`overBrowserToolbar`)
     private var turned = (window: 0, pid: pid_t(0), at: -10.0) // the window ⌘` went on to
     var changedAt = -10.0 // when what's shown last changed
@@ -246,6 +248,8 @@ final class HostEngine {
     var closeSafariWindow: ((String?, Int) async -> Bool)?
     // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
     var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
+    // (A profile, its copy's id of a window: what's on its page held in its place as its toolbar comes or goes; whether it heard.)
+    var holdPage: ((String?, Int, Bool) async -> Bool)?
     var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
     var safariCopyLink: ((String) -> String?)? // which run of the copy's that list is from
     var safariLinked: ((String?, @escaping () -> Bool) async -> Bool)? // (false from the second: given up)
@@ -712,7 +716,7 @@ final class HostEngine {
             // (A preview's card has the page behind it round it, not Margin's ground: what reached past it was seen there.)
             let (side, low) = h.card ? (0, 0) : h.rounded ? (Self.side, Self.low(radius: pageRadius())) : (Self.line, Self.line)
             let above = min(title(h), roomAbove(h, page) ?? .infinity)
-            f = CGRect(x: page.minX - side, y: page.minY - above, width: page.width + 2 * side, height: above + page.height + low)
+            f = CGRect(x: page.minX - side - h.frame, y: page.minY - above, width: page.width + 2 * (side + h.frame), height: above + page.height + low + h.frame)
         }
         let top = screenTop() + 1
         if f.minY < top { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
@@ -753,6 +757,12 @@ final class HostEngine {
     func titleInView(_ number: Int) -> CGFloat? {
         guard let h = hosts.values.first(where: { $0.window == number }), h.isPage, h.top > 0 else { return nil }
         return title(h)
+    }
+    // The page in a window whose browser draws a frame round it, its corners round (Edge's, with its toolbar; Chrome's beside an
+    // extension's side panel): the frame's width.
+    func pageFramed(_ number: Int) -> CGFloat? {
+        guard let h = hosts.values.first(where: { $0.window == number }), h.frame > 0 else { return nil }
+        return h.frame
     }
     // (macOS keeps a window's top below the menu bar's band.)
     private func screenTop() -> CGFloat {
@@ -3106,7 +3116,7 @@ final class HostEngine {
         openedOutside[pid] = nil
         defer { wakeSleepers() }
         let its = hosts.values.filter { $0.pid == pid }
-        if safari?.app.pid == pid { safariQuit() } else { browserAsks[pid] = nil; leaving.removeAll { $0.pid == pid } }
+        if safari?.app.pid == pid { safariQuit() } else { (browserAsks[pid], bars[pid]) = (nil, nil); leaving.removeAll { $0.pid == pid } }
         guard !its.isEmpty else {
             if launched[pid] != nil, closing.isEmpty { launched[pid] = nil; saveMarker() }
             return

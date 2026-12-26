@@ -24,4 +24,5 @@ page down by 14 points, or by 52 with several tabs. For a day Margin hid that un
 
 ## Left
 
+- The move itself: the page's box still starts lower, but what's on it stays in its place now, with no pictures: 2026-12-26-page-held-under-a-toolbar.md.
 - Chrome's and Edge's pages: 2026-12-26-chromium-site-settings-extensions.md.

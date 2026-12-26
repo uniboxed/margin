@@ -1641,7 +1641,12 @@ final class HostedSession {
         if let b = bounds { args["bounds"] = ["x": b.minX, "y": b.minY, "width": b.width, "height": b.height] }
         guard let made = await call("itemToolbar", args) as? JSONObject, let id = int(made["id"]) else { return nil }
         let page = (made["page"] as? JSONObject).flatMap { p in num(p["width"]).flatMap { w in num(p["height"]).map { CGSize(width: w, height: $0) } } }
-        return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"])), page: page, color: Self.pageColor(made["color"]))
+        return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"])), page: page, color: Self.pageColor(made["color"]), behind: made["behind"] as? Bool == true)
+    }
+
+    // What's on the page of that window (its copy's id) held in its place while its toolbar comes or goes (`holdPage`).
+    func holdPage(_ profile: String?, _ window: Int, on: Bool) async -> Bool {
+        await call("holdPage", ["profile": profile ?? NSNull(), "windowId": window, "on": on]) as? Bool == true
     }
 
     private static func pageColor(_ v: Any?) -> NSColor? { // `#rrggbb`

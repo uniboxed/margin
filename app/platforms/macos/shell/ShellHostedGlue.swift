@@ -198,6 +198,7 @@ extension Shell {
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
         host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
+        host.holdPage = { [weak session] in await session?.holdPage($0, $1, on: $2) ?? false }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
         let links = ShellHostedLinks(shell: self)
@@ -388,6 +389,7 @@ extension Shell {
         windows.hungOver = { [weak self] in self?.host?.hungOver }
         windows.shutToolbar = { [weak self] in self?.host?.shutToolbar() }
         windows.titleInView = { [weak self] number in self?.host?.titleInView(number) }
+        windows.pageFramed = { [weak self] number in self?.host?.pageFramed(number) }
         windows.staysPut = { [weak self] number in self?.host?.staysPut(number) }
         windows.windowSizesItself = { [weak self] number in self?.host?.sizesItself(number) == true }
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }

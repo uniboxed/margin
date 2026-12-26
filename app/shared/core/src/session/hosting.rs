@@ -683,7 +683,8 @@ impl Core {
 
     /// The browser's own toolbar in a Chrome or Edge item's window for a moment, or out of it again (`hostToolbar`): its
     /// copy makes a window of the other kind around the item's tab, the item's own from then on. `on` None: only asked how
-    /// it is. Its id and bounds, and its page's size there (as the copy says it); None: no window of its own, or the copy
+    /// it is. Its id and bounds, and as the copy says them its page's size there, its colour and whether another tab is
+    /// in front of it there; None: no window of its own, or the copy
     /// or its browser refused.
     async fn item_toolbar(
         &self,
@@ -692,7 +693,7 @@ impl Core {
         on: Option<bool>,
         bounds: Option<Rect>,
         background: bool,
-    ) -> Option<(i64, Option<Rect>, Value, Value)> {
+    ) -> Option<(i64, Option<Rect>, [Value; 3])> {
         let p = self.resolve(profile);
         let was = self.read(|s| s.item_windows.get(item).filter(|(q, _)| *q == p).map(|(_, id)| *id))?;
         let mut ask = object(json!({ "itemId": item }));
@@ -727,7 +728,16 @@ impl Core {
             ));
         }
         let said = |key: &str| answer.result.as_ref().and_then(|r| r.get(key)).cloned().unwrap_or(Value::Null);
-        Some((m.window_id, m.bounds, said("page"), said("color")))
+        Some((m.window_id, m.bounds, ["page", "color", "behind"].map(said)))
+    }
+
+    /// What's on the page of a window Margin hosts held in its place on the screen while the browser's toolbar comes in
+    /// over it, or goes (`hostHold`, told before each). True: its page heard it.
+    async fn hold_page(&self, profile: Option<&str>, window_id: i64, on: bool) -> bool {
+        let p = self.resolve(profile);
+        let ask = object(json!({ "windowId": self.id_now(&p, window_id), "on": on }));
+        let answer = self.ask_held(&p, "hostHold", ask, || self.link_wanted(&p)).await;
+        answer.result.as_ref().and_then(|r| json::flag(r.get("held"))) == Some(true)
     }
 
     /// The address of the web item of profile `p` that the Margin window being made ready waits on at the start (its
@@ -908,6 +918,7 @@ impl Core {
             "askDefaultBrowser",
             "requestWindow",
             "itemToolbar",
+            "holdPage",
             "closeWindow",
             "safariFullScreen",
             "safariFocus",
@@ -1006,15 +1017,22 @@ impl Core {
                     let background = args.get("background").and_then(Value::as_bool) == Some(true);
                     match s("item") {
                         Some(item) => match c.item_toolbar(s("profile").as_deref(), &item, on, at, background).await {
-                            Some((id, b, page, color)) => {
+                            Some((id, b, [page, color, behind])) => {
                                 let b = b.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height }));
-                                json!({ "id": id, "bounds": b, "page": page, "color": color })
+                                json!({ "id": id, "bounds": b, "page": page, "color": color, "behind": behind })
                             }
                             None => Value::Null,
                         },
                         None => Value::Null,
                     }
                 }
+                "holdPage" => match swift_int(args.get("windowId")) {
+                    Some(n) => {
+                        let on = args.get("on").and_then(Value::as_bool) == Some(true);
+                        json!(c.hold_page(s("profile").as_deref(), n, on).await)
+                    }
+                    None => json!(false),
+                },
                 "closeWindow" => match swift_int(args.get("windowId")) {
                     Some(n) => json!(c.close_window(s("profile").as_deref(), n).await),
                     None => json!(false),

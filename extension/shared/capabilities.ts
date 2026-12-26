@@ -16,6 +16,7 @@ export type Capabilities = {
   newTabHint: boolean,
   sleepTabs: 'close' | 'discard',
   zoomedWheel: boolean,
+  sidePanels: boolean,
   nativeApp: boolean,
   blockGestures: boolean,
   search: 'app' | 'browser',

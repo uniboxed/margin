@@ -633,6 +633,24 @@ test('toolbar: what an extension opened beside the page meanwhile: a window of i
   assert.ok(!w.wins.has(500) || ![...f.tabs.values()].some((t) => t.windowId === 500));
 });
 
+test('toolbar: only asked, says when an extension\'s own tab is in front of the item\'s; hold: the item\'s tab in that window, no other window\'s', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }, { id: 101, windowId: 70, url: 'https://b.example/', active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+  const w = fakeWindows(f, { 60: 'popup', 70: 'normal' }), held: [number, boolean][] = [];
+  const hold = async (tabId: number, on: boolean) => { held.push([tabId, on]); return true; };
+  assert.equal((await h.toolbar({ itemId: 't-aaaa' }, w))?.behind, undefined);
+  assert.deepEqual(await h.hold({ windowId: 60, on: true }, hold), { held: true });
+  f.tabs.get(100)!.active = false;
+  f.tabs.set(301, { id: 301, windowId: 60, url: 'chrome-extension://abc/page.html', active: true });
+  assert.equal((await h.toolbar({ itemId: 't-aaaa' }, w))?.behind, true);
+  assert.deepEqual(await h.hold({ windowId: 60, on: false }, hold), { held: true });
+  assert.deepEqual(held, [[100, true], [100, false]], 'the item\'s, behind the extension\'s own');
+  for (const ask of [{ windowId: 70, on: true }, { windowId: 99, on: true }, { windowId: 60 }, {}]) assert.deepEqual(await h.hold(ask, hold), { held: false });
+  assert.equal(held.length, 2, 'the person\'s own window: never');
+  assert.deepEqual(await h.hold({ windowId: 60, on: true }, async () => false), { held: false }, 'a page that doesn\'t scroll, or didn\'t answer');
+});
+
 test('browserPage: the browser\'s own page about the item\'s site over its window, one at a time, gone once something else is in front', async () => {
   const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example:8443/path?q=1', active: true }, { id: 101, windowId: 61, url: 'about:blank', active: true }]);
   const h = createHostedTabs(() => withMove(f));

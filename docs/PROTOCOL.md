@@ -227,9 +227,14 @@ The app owns the spaces and their items (its library, `docs/MARGIN-APP.md`) and 
   window of the other kind is made around the item's tab (`on`: an ordinary one, else a popup again), its page kept; the
   emptied one closes by itself. At `bounds { left, top, width, height }`, else where the other was. What an extension opened
   beside the page meanwhile gets a window of its own on the way back; a web page is said as `hostTabOpened`, as any other.
-  `background`: never focused. No `on`: only asked how it is. Answered `{ windowId, bounds, page, color? }`: the item's window from
-  then on (`color`: as `hostShow`'s, when only asked), and its page's size there (`{ width, height }`, null of a window just made: an extension's side panel or the
+  `background`: never focused. No `on`: only asked how it is. Answered `{ windowId, bounds, page, color?, behind? }`: the item's window from
+  then on (`color`: as `hostShow`'s, `behind`: another tab in front there, an extension's own; when only asked), and its page's size there (`{ width, height }`, null of a window just made: an extension's side panel or the
   person's bookmarks bar is what's missing of it); null: no such tab, or the browser refused.
+- `hostHold { windowId, on }` (Safari's, Chrome's and Edge's copies, asked on the Mac): told just before the browser's toolbar
+  comes into that window (`on: true`), and just before it goes. The page listens for the change itself, 2.5 s at most, and
+  scrolls by as much as its box starts lower, in the same frame, so what's on it stays where it is on the screen
+  (`background/hold.ts`). Answered `{ held }`: false for a page that doesn't scroll, or snaps, one no script may run in, one
+  that didn't answer within 0.15 s, and a window that isn't the app's.
 - `hostBrowserPage { itemId, page }` (the same copies): the browser's own page about the item's site (`page: "site"`:
   `chrome://settings/content/siteDetails`, the address read from its tab) or its extensions (`"extensions"`), in a popup
   over the item's window, closed by the copy once another window of the browser's or another app is in front. Answered

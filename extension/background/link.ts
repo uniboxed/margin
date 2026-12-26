@@ -168,6 +168,8 @@ export const APP_REQUESTS = new Set([
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
   // …Chrome's and Edge's toolbar in an item's window for a moment, and the browser's own page about its site (hosted.ts).
   'hostToolbar', 'hostBrowserPage',
+  // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
+  'hostHold',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),
   // and its items' tabs tagged again there (hosted.ts retag).
   'hostWindows', 'hostTags',

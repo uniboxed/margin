@@ -19,6 +19,7 @@ export const capabilities: Capabilities = {
   // Wheel deltas are in screen points whatever the page's zoom (WebKit's
   // WheelEvent passes the platform's deltas on as they are).
   zoomedWheel: false,
+  sidePanels: false,
   // Margin's Mac app (its set-up window) hears from the extension
   // (onboarding.ts, here; native messaging).
   nativeApp: true,

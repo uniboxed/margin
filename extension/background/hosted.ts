@@ -21,6 +21,7 @@
 //   go (Margin.app's cap of windows per item). Answers `{ ok, why? }`.
 // - `hostToolbar { itemId, on, bounds? }`, `hostBrowserPage { itemId, page }`: Chrome's and Edge's toolbar in an item's
 //   window for a moment, and the browser's own page about its site (`toolbar`, `browserPage` below).
+// - `hostHold { windowId, on }`: what's on that window's page held in its place while its toolbar comes or goes (hold.ts).
 // - `hostPicture { windowId, itemId }`: a picture of the item's page, as that window shows it, for its card in another
 //   Margin window (the app's `elsewhere`), asked just before the window leaves. Only while the item's tab is the one in
 //   front there (else it'd be of something else). JPEG, at most PICTURE.width px wide. Answers `{ data }` (a data
@@ -392,7 +393,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      * `on` (only asked how it is): as it is. With its page's size (`page`): what's beside it (an extension's side panel) and
      * above it (the person's bookmarks) is known by that. `background`: out of sight, never the keys. Null: no such tab, or
      * the browser refused. */
-    async toolbar({ itemId, on, bounds, background }: { itemId?: unknown, on?: unknown, bounds?: unknown, background?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number, bounds: Bounds | null, page: { width: number, height: number } | null, color?: string } | null> {
+    async toolbar({ itemId, on, bounds, background }: { itemId?: unknown, on?: unknown, bounds?: unknown, background?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number, bounds: Bounds | null, page: { width: number, height: number } | null, color?: string, behind?: boolean } | null> {
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
       const tab = await own(itemId, null);
       const from = tab?.windowId;
@@ -400,7 +401,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const was = await wins.get(from).catch(() => null);
       if (!was) return null;
       const page = tab.width! > 0 && tab.height! > 0 ? { width: tab.width!, height: tab.height! } : null;
-      if (typeof on !== 'boolean' || (was.type === 'normal') === on) return { windowId: from, bounds: boundsOf(was), page, ...(colors.has(tab.id) ? { color: colors.get(tab.id)! } : {}) };
+      if (typeof on !== 'boolean' || (was.type === 'normal') === on) return { windowId: from, bounds: boundsOf(was), page, ...(colors.has(tab.id) ? { color: colors.get(tab.id)! } : {}), ...(tab.active === false ? { behind: true } : {}) };
       const at = boundsOf(bounds) ?? boundsOf(was);
       const win = await wins.create({ type: on ? 'normal' : 'popup', tabId: tab.id, focused: background !== true, ...at })
         .catch((e: unknown) => { appLog(`an item's window with${on ? '' : 'out'} the toolbar not made: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
@@ -412,6 +413,13 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       placed.delete(itemId);
       if (!on && await sortOut(from, wins, at, false)) setTimeout(() => { void sortOut(from, wins, at, true); }, LEFT_OVER_MS);
       return { windowId: win.id, bounds: boundsOf(win), page: null };
+    },
+    /** The page in front in one of the app's windows: held where it is on the screen (background/hold.ts), or let go. */
+    async hold({ windowId, on }: { windowId?: unknown, on?: unknown }, hold: (tabId: number, on: boolean) => Promise<boolean>): Promise<{ held: boolean }> {
+      if (typeof windowId !== 'number' || typeof on !== 'boolean' || !hostedWindow(windowId)) return { held: false };
+      // (An extension's own tab may be in front in it by now: the item's, behind that one.)
+      const its = (await tabs().query({ windowId }).catch(() => [] as Tab[])).filter((t) => t.id != null && tagged(t.id)), tab = its.find((t) => t.active) ?? its[0];
+      return { held: tab?.id != null && await hold(tab.id, on) };
     },
     /** The browser's own page about an item's site (what it may do there), or its extensions' page (`hostBrowserPage`): in a
      * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own. */

@@ -277,6 +277,8 @@ private func toolbarForAMoment() {
         r.waits(1)
         let n = r.window("page"), was = r.frame("page"), top = r.engine.titleInView(n)
         w.noLent = c.noLent
+        var held: [String] = []
+        r.engine.holdPage = { _, _, on in held.append("\(on) \(w.toolbars.contains(n))"); return true }
         var answer: Bool??, popover: Int?, during: (toolbar: Bool, top: CGFloat?) = (false, nil), drawnBefore: CGFloat?
         w.onCall = { if $0 == "toolbars in" { drawnBefore = r.engine.titleInView(n) } }
         Task {
@@ -305,6 +307,7 @@ private func toolbarForAMoment() {
         check("toolbar for a moment: ...then out again, the page as it was", !w.toolbars.contains(n) && r.times("toolbars out") == 1 && r.engine.titleInView(n) == top && r.frame("page") == was,
               "\(w.toolbars) \(r.at("page")) \(String(describing: r.engine.titleInView(n)))")
         r.shows("toolbar for a moment: ...the page shown", "page")
+        check("toolbar for a moment: \(c.what): what's on the page held before it comes, and before it goes", held == (c.noLent ? ["true false"] : ["true false", "false true"]), "\(held)")
     }
     // A press in Margin beside the panel closes it: the toolbar out, the page where it was. Later ones do nothing.
     do {
@@ -992,14 +995,15 @@ private final class Chromium {
     // Its toolbar in an item's window: an ordinary window round the page, its popup gone; and back.
     var barred: Set<Int> { withBar.filter { copy.windowOf[$0] != nil } } // its ids of those that have it now
     private var withBar: Set<Int> = []
-    var above: CGFloat = 87, beside: CGFloat = 0 // what's above a page there, and beside it
+    var above: CGFloat = 87, beside: CGFloat = 0, frame: CGFloat = 0 // what's above a page there, beside it, and round both
+    var behind = false // another tab in front of the item's there
     var refusesToolbar = false, refusesPopups = 0, asides: [Bool] = []
     private func toolbar(_ item: String, _ on: Bool?, _ at: CGRect?, _ background: Bool) async -> HostToolbarWindow? {
         guard let h = r.engine.hosts[target(item).id], let id = h.copy, let old = copy.windowOf[id], let b = r.world.bounds(window: old) else { return nil }
         await r.world.sleep(0.004)
         guard let on, on != barred.contains(id) else {
             let bar = barred.contains(id)
-            return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: b), page: CGSize(width: b.width - (bar ? beside : 0), height: b.height - (bar ? above : 32)), color: .systemTeal)
+            return HostToolbarWindow(window: HostSafariWindow(id: id, bounds: b), page: CGSize(width: b.width - (bar ? beside + 2 * frame : 0), height: b.height - (bar ? above + frame : 32)), color: .systemTeal, behind: bar && behind)
         }
         if on, refusesToolbar { return nil }
         if !on, refusesPopups > 0 { refusesPopups -= 1; return nil }
@@ -1183,22 +1187,57 @@ private func chromiumToolbar() {
     // The person's bookmarks shown there: as much more is drawn over. A side panel: there until it's closed.
     do {
         let r = HostRig(), its = Chromium(r)
-        (its.above, its.beside) = (120, 320)
+        its.above = 120
         its.open("mail")
         r.waits(1)
-        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { _ in 0 } }
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { _ in (its.beside, its.frame) = (320, 8); return 0 } }
         r.waits(6)
         check("Chrome's toolbar: bookmarks under it drawn over too", r.engine.titleInView(its.window("mail")) == 121, "\(String(describing: r.engine.titleInView(its.window("mail"))))")
         check("Chrome's toolbar: there as long as a side panel is", its.barred.count == 1)
+        check("Chrome's toolbar: ...the frame it draws round both then out of sight too", r.engine.pageFramed(its.window("mail")) == 8, "\(String(describing: r.engine.pageFramed(its.window("mail"))))")
         let there = its.window("mail")
         var again: Int?
         Task { _ = await r.engine.overBrowserToolbar(there, waits: 1.2) { n in again = n; return 0 } }
         r.waits(0.5)
         check("Chrome's toolbar: ...another extension opened from it as it is", again == there && its.window("mail") == there && its.barred.count == 1)
-        its.beside = 0
+        (its.beside, its.frame) = (0, 0)
         r.waits(1.5)
         its.shows("Chrome's toolbar: ...then a popup again", "mail")
-        check("Chrome's toolbar: ...told of nothing gone", its.barred.isEmpty)
+        check("Chrome's toolbar: ...told of nothing gone", its.barred.isEmpty && r.engine.pageFramed(its.window("mail")) == nil)
+    }
+    // Edge's frame round the page there: read the first time, its window that much larger from the start the next. What's on the
+    // page is held in its place before each change, by its copy.
+    do {
+        let r = HostRig(), its = Chromium(r, "edge"), w = r.world
+        (its.above, its.frame) = (80, 4)
+        var held: [String] = []
+        r.engine.holdPage = { profile, copy, on in held.append("\(on) \(its.barred.count) \(profile == its.profile && its.copy.windowOf[copy] == its.window("mail"))"); return true }
+        its.open("mail")
+        r.waits(1)
+        let popup = w.bounds(window: its.window("mail")) ?? .zero
+        for time in ["the first time", "again"] {
+            held = []
+            var panel = 0, made = CGRect.zero
+            Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in made = w.bounds(window: n) ?? .zero; panel = w.attach(.popover, to: n, CGRect(x: 1200, y: 100, width: 300, height: 400)); return 0 } }
+            r.waits(1)
+            let n = its.window("mail")
+            check("Edge's frame, \(time): out of sight on three sides", r.engine.pageFramed(n) == 4 && made.minX == popup.minX - 4 && made.width == popup.width + 8 && made.maxY == popup.maxY + 4 && r.engine.titleInView(n) == 81,
+                  "\(r.engine.r(made)) \(r.engine.r(popup)) \(String(describing: r.engine.titleInView(n)))")
+            w.closeWindow(panel)
+            r.waits(1)
+            check("Edge's frame, \(time): ...none in its popup", r.engine.pageFramed(its.window("mail")) == nil && w.bounds(window: its.window("mail")) == popup, "\(r.engine.r(w.bounds(window: its.window("mail"))))")
+            check("Edge's toolbar, \(time): what's on the page held before it comes, and before it goes", held == ["true 0 true", "false 1 true"], "\(held)")
+        }
+    }
+    // An extension that opens a page of its own, in front of the item's in its window: into another window at once.
+    do {
+        let r = HostRig(), its = Chromium(r)
+        its.open("mail")
+        r.waits(1)
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { _ in its.behind = true; return 0 } }
+        r.waits(0.6)
+        check("Chrome's toolbar: a page of the extension's own in front: out at once, not once a panel has had its time", its.barred.isEmpty)
+        its.shows("Chrome's toolbar: ...the page as it was", "mail")
     }
     // Beside another page of the same browser's: that one's window had the keys for a moment as the panel was on its way (raised
     // with it), was taken for the pane in use, and the panel shut as it came. Once it's there, its keys count again (⌘`).

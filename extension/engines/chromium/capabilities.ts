@@ -19,6 +19,8 @@ export const capabilities: Capabilities = {
   // Wheel deltas are in the page's zoomed pixels (Chromium divides them by
   // the page's zoom).
   zoomedWheel: true,
+  // An extension may open beside the page, in the browser's side panel.
+  sidePanels: true,
   // No extension handler (Safari's set-up messages). Chrome and Edge still link to Margin's app on the Mac and
   // Windows, through its connector (linksApp, below).
   nativeApp: false,
