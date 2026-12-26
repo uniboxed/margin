@@ -60,7 +60,7 @@ protocol HostedEngine: AnyObject {
     var shown: HostID? { get }
     var hasHosts: Bool { get }
     func isHosted(_ id: HostID) -> Bool
-    func overToolbar(_ window: Int, back: @escaping () -> Void, _ press: @escaping () async -> Bool) async -> Bool? // (Safari's toolbar in for a moment)
+    func overToolbar(_ window: Int, back: @escaping () -> Void, moves: @escaping (Bool) async -> Void, _ press: @escaping () async -> Bool) async -> Bool? // (Safari's toolbar in for a moment)
     var pagesShown: [(window: Int, host: HostID)] { get } // Safari's, in every window of Margin's
     func warns(_ id: HostID) async -> Bool // (Safari's own warning over that page)
     var shownWindow: Int? { get } // the window of the host shown in Margin's Space (Margin's window in front of it)
@@ -237,7 +237,7 @@ struct HostedLayout: Equatable {
 extension HostedEngine {
     func closeOutOfSight(_ id: HostID) async { await close(id) }
     // (A stand-in that doesn't play them: nothing started, nothing hidden.)
-    func overToolbar(_ window: Int, back: @escaping () -> Void, _ press: @escaping () async -> Bool) async -> Bool? { back(); return nil }
+    func overToolbar(_ window: Int, back: @escaping () -> Void, moves: @escaping (Bool) async -> Void, _ press: @escaping () async -> Bool) async -> Bool? { back(); return nil }
     var pagesShown: [(window: Int, host: HostID)] { [] }
     func warns(_ id: HostID) async -> Bool { false }
     func hideWoken(bundleId: String, profile: String) {}

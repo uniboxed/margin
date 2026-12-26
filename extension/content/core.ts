@@ -19,7 +19,7 @@ import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
 import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
-import { stillLimits } from './page-still.ts';
+import { pageStill } from './page-still.ts';
 import { watchToolbarTint } from './toolbar-tint.ts';
 import { watchTabHistory } from './tab-history.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
@@ -590,8 +590,8 @@ export function startCore() {
       void pageScale.layout({ whole: message.whole === true, below, deadline }).then(sendResponse, () => sendResponse(null));
       return true;
     }
-    // What the picture of this page being taken now can't show (content/page-still.ts).
-    if (message?.type === 'pageStill') return sendResponse(stillLimits());
+    // What the picture of this page being taken now lacks (content/page-still.ts).
+    if (message?.type === 'pageStill') return sendResponse(pageStill(message.again === true));
     // Whether Margin.app draws over this window, as it changes (background.ts appLink.onDrawn).
     if (message?.type === 'appDrawn' && Number.isInteger(message.windowId) && typeof message.drawn === 'boolean') {
       if (!appLink) return;

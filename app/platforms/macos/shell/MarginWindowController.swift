@@ -2584,7 +2584,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     // A page's picture over it, exactly (PageHold): false where the page isn't what's in the picture (something of Safari's
     // beside it, a zoom), or isn't in place.
-    func holdStill(_ number: Int, _ image: CGImage, fades: Bool) -> Bool {
+    func holdStill(_ number: Int, _ image: CGImage, _ films: [PageStills.Film], fades: Bool) -> Bool {
         guard !isClosed, hosting, !followingPage, let its = seenThrough().first(where: { $0.window == number }), let b = boundsNow(number) else { return false }
         // (`titleInView` has the line under the title bar too: not in the page, and over it only where the bar lies in the hole.)
         let title = owner?.titleInView?(number) ?? 0, scale = window.backingScaleFactor, hole = its.hole.rect
@@ -2595,8 +2595,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return false
         }
         let r = its.hole.radii.count == 4 ? its.hole.radii : [0, 0, 0, 0]
-        stills.show(number, image, fades: fades, rect: CGRect(x: hole.minX, y: top, width: hole.width, height: hole.maxY - top), radii: top > hole.minY + 0.25 ? [0, 0, r[2], r[3]] : r,
+        stills.show(number, image, films: films, fades: fades, rect: CGRect(x: hole.minX, y: top, width: hole.width, height: hole.maxY - top), radii: top > hole.minY + 0.25 ? [0, 0, r[2], r[3]] : r,
                     page: page, scale: scale, pane: pane(of: number), card: visibleHosts.contains { $0.window == number && $0.role == .card })
+        stillsTake()
+        return true
+    }
+    // No picture of it: a plain sheet over it as it moves (PageHold), in its colour or the one Safari's own warnings have.
+    func holdSheet(_ number: Int, _ color: CGColor?) -> Bool {
+        guard !isClosed, hosting, !followingPage, let its = seenThrough().first(where: { $0.window == number }) else { return false }
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, tone: CGFloat = dark ? 0x1e / 255.0 : 0xf6 / 255.0
+        let hole = its.hole.rect, r = its.hole.radii.count == 4 ? its.hole.radii : [0, 0, 0, 0]
+        stills.sheet(number, color ?? CGColor(srgbRed: tone, green: tone, blue: tone, alpha: 1), rect: hole, radii: r,
+                     pane: pane(of: number), card: visibleHosts.contains { $0.window == number && $0.role == .card })
         stillsTake()
         return true
     }
@@ -3850,12 +3860,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             await hold?.take(session.engine.pagesShown.compactMap { page in
                 guard let its = session.open.values.first(where: { $0.host == page.host })?.profile,
                       let safari = session.safariWindows[SafariKey(its, page.host.safariRole)] else { return nil }
-                return PageHold.Page(window: page.window) { limits in
-                    let said = await session.links.request(profile: its, "hostPicture", ["windowId": safari, "whole": true, "still": limits]).result
-                    return (said?["data"] as? String).map { ($0, said?["glass"] as? Bool == true) }
+                return PageHold.Page(window: page.window) { again in
+                    let said = await session.links.request(profile: its, "hostPicture", ["windowId": safari, "whole": true, "still": true, "again": again]).result
+                    return (said?["data"] as? String).map { .init(data: $0, says: PageSays(said?["says"] as? [String: Any])) }
                 }
             })
-            let done = await session.engine.overToolbar(number, back: { hold?.letGo() }) {
+            let done = await session.engine.overToolbar(number, back: { hold?.letGo() }, moves: { await hold?.moves($0) }) {
                 guard current() else { return false }
                 return await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool) != nil
             }
@@ -4279,8 +4289,9 @@ final class MarginWindows {
     var shutToolbar: (() -> Void)? // a press beside it: closed, and Safari's toolbar out
     lazy var hold: PageHold = {
         let its = PageHold()
-        its.show = { [weak self] n, image, fades in self?.controllers.contains { $0.holdStill(n, image, fades: fades) } == true }
-        its.update = { [weak self] n, image in for c in self?.controllers ?? [] { c.stills.update(n, image) } }
+        its.show = { [weak self] n, image, films, fades in self?.controllers.contains { $0.holdStill(n, image, films, fades: fades) } == true }
+        its.sheet = { [weak self] n, color in self?.controllers.contains { $0.holdSheet(n, color) } == true }
+        its.update = { [weak self] n, image, films in for c in self?.controllers ?? [] { c.stills.update(n, image, films) } }
         its.drop = { [weak self] windows, fades in for c in self?.controllers ?? [] { c.dropStills(windows, fades: fades) } }
         return its
     }()

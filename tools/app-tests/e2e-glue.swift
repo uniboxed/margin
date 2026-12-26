@@ -724,8 +724,8 @@ func glueScenario() async {
         CGContext(data: nil, width: Int(w * scale), height: Int(h * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue)?.makeImage()
       }
       let hung = made.hungOver
-      let other = picture(size.width, size.height - 40).map { c.holdStill(calcWindow, $0, fades: false) }
-      let held = picture(size.width, size.height).map { c.holdStill(calcWindow, $0, fades: false) }
+      let other = picture(size.width, size.height - 40).map { c.holdStill(calcWindow, $0, [], fades: false) }
+      let held = picture(size.width, size.height).map { c.holdStill(calcWindow, $0, [], fades: false) }
       let over = way(centred.midX, centred.midY)
       made.hungOver = { CGRect(x: centred.minX + 20, y: centred.midY - 40, width: 100, height: 80) }
       c.windowMoved(calcWindow)
