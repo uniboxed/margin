@@ -126,7 +126,7 @@
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0 !important; border-radius: 0 !important; background: var(--face); box-shadow: var(--up); }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip.active { font-weight: 700; }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: repeating-conic-gradient(var(--hi) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; box-shadow: var(--down); }
-.gray :is(.tab-menu, .palette, .notice, .prompt) { box-shadow: var(--k-shadow); }
+.gray :is(.tab-menu, .folder-card, .palette, .notice, .prompt) { box-shadow: var(--k-shadow); }
 
 /* Its icons' insides, in the sixteen colours of the day. */
 .arcadia.gray .k-2 { fill: light-dark(#fff, #5d5d62); }

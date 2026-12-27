@@ -1166,6 +1166,23 @@ m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
 m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--selection); }
 m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--space-color) 18%, var(--selection)); }
 .menu-separator { height: 1px; margin: 4px 6px; background: var(--selection); }
+/* A closed folder's card (measured on Arc's): 239 pt wide, a 48 pt field over 44 pt rows. */
+.folder-card { display: flex; flex-direction: column; width: 239px; max-height: min(412px, 100vh - 16px); overflow: hidden; border-radius: 12px; background: light-dark(#f8f8f8, #2a2a2e); color: var(--panel-fg); box-shadow: 0 0 0 .5px var(--panel-edge), 0 8px 24px rgba(0, 0, 0, .24); transform-origin: 0 50%; animation: arcadia-pop-grow 120ms var(--ease-out-cubic) both, arcadia-pop-show 80ms var(--ease-out-cubic) both; }
+m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+m-folder-card[m-closing] { --m-exit: 1; }
+m-folder-card[m-closing] .folder-card { animation: arcadia-pop-hide 90ms linear both; }
+.folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--panel-line); }
+.folder-find svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; color: var(--panel-muted); }
+.folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 13px; }
+.folder-find input::placeholder { color: var(--panel-muted); }
+.folder-tabs { min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.arcadia .folder-tab { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 8px; border-radius: 5px; text-align: left; }
+.folder-tab + .folder-tab { margin-top: 1px; }
+.folder-tab[m-chosen] { background: light-dark(rgba(0, 0, 0, .09), rgba(255, 255, 255, .12)); }
+.folder-words { min-width: 0; }
+.folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 17px; }
+.folder-words > small { font-size: 11px; line-height: 15px; color: var(--panel-muted); }
+.folder-none { margin: 0; padding: 15px; text-align: center; color: var(--panel-muted); }
 m-menu[m-closing] { --m-exit: 1; }
 m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 120ms linear both; }
 @keyframes arcadia-menu-out { to { opacity: 0; } }
@@ -1210,7 +1227,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 @keyframes arcadia-pop-show { from { opacity: 0; } }
 @keyframes arcadia-pop-shrink { to { scale: .95; } }
 @keyframes arcadia-pop-hide { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { m-menu .tab-menu { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { :is(m-menu .tab-menu, .folder-card) { animation: none !important; } }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .bar .add .plus-icon { transition: opacity 150ms ease-out, rotate 400ms linear(0,.157,.48,.799,1.027,1.141,1.161,1.127,1.072,1.023,.99,.975,.974,.981,.99,.998,1.002,1.004,1.004,1.003,1); }
 }

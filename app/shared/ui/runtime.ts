@@ -50,6 +50,7 @@ import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
 import { installHover } from './behaviors/hover.ts';
 import { installHints } from './behaviors/hints.ts';
+import { installFolderCard } from './behaviors/folder-card.ts';
 import { installPrompts } from './behaviors/prompts.ts';
 import { installSplit } from './behaviors/split.ts';
 import { installToolbar } from './behaviors/toolbar.ts';
@@ -1697,7 +1698,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const pickerIds = vm?.picker ? pickerItemIds(vm.picker) : [];
     const verdict = checkAction(name, arg, contextFromState(state, items.map((i) => i.id), { menuIds: menu.filter((i) => !i.separator).map((i) => i.id), colorIds: colors, noticeIds, promptIds, settingIds, themeIds, pickerIds }));
     if (!verdict.ok) return refuse(name, arg, (verdict as any).reason);
-    if (name === 'space.switch' || name === 'tab.activate' || name === 'pin.open' || name === 'favorite.open') behaviors.selection?.clear();
+    if (name === 'space.switch' || name === 'tab.activate' || name === 'pin.open' || name === 'favorite.open') { behaviors.selection?.clear(); behaviors.folderCard?.close(); }
     // A pane that can't fit in Margin's window's page area beside the others (each one's minimum): not added, said.
     if (name === 'split.add' || name === 'split.addPane') {
       const why = behaviors.split?.refusesAdd?.(arg);
@@ -1981,7 +1982,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'folder.icon': return behaviors.menus.open({ kind: 'folderIcon', id: arg }, info?.point ?? { x: 0, y: 0 }, {});
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
-      case 'pin.rename': return behaviors.rename.start('pin', arg);
+      case 'pin.rename':
+        // (Asked for in a closed folder's card: its row, where the name is typed, comes with the folder open.)
+        if (!view.marked('m-rename', 'pin').some((el) => (view.subjectOf(el) as { id?: string } | null)?.id === arg)) {
+          const folders = vm?.space?.folders ?? [];
+          let folder = folders.find((f) => f.pins.some((p) => p.id === arg && p.folderId === f.id));
+          for (let i = 0; folder && i < folders.length; i++) {
+            if (!folder.open) dispatch('folder.toggle', folder.id, 'behavior');
+            folder = folders.find((f) => f.id === folder!.parentFolderId);
+          }
+        }
+        return behaviors.rename.start('pin', arg);
       case 'favorite.rename': return behaviors.rename.start('favorite', arg);
       case 'split.new': if (!addSplit) return false; addSplit(); return true;
       case 'menu.open': {
@@ -2230,6 +2241,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     resize: installResize(rt),
     hover: installHover(rt),
     hints: installHints(rt),
+    folderCard: installFolderCard(rt),
     split: installSplit(rt),
     chrome: installChrome(rt),
     // (After the split: a split's panes' toolbars are laid over the panes it has just drawn.)

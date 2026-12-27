@@ -245,6 +245,10 @@
 .look .tab-menu { --ground: var(--k-surface); --selection: var(--k-select); --key: var(--k-surface-muted); border-radius: var(--k-r-card); }
 .look m-menu[m-creation] .tab-menu { color: var(--k-surface-fg); border-radius: var(--k-r-card); }
 .look m-menu[m-creation] .menu-keys { color: var(--k-surface-muted); }
+.look .folder-card { border-radius: var(--k-r-card); background: var(--k-surface); color: var(--k-surface-fg); }
+.arcadia.look .folder-tab { border-radius: max(0px, var(--k-r-card) - 4px); }
+.look .folder-tab[m-chosen] { background: var(--k-select); color: var(--k-select-fg); }
+.look .folder-tab[m-chosen] small { color: inherit; opacity: .75; }
 .look .tab-menu .menu-item, .look m-menu[m-creation] .menu-item { border-radius: max(0px, var(--k-r-card) - 5px); }
 .look m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
 .look m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),

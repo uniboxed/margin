@@ -7,7 +7,7 @@ export function hoverSelector(windowHover?: boolean) {
 }
 
 export function hoverAttribute(name: string | null) {
-  return name === HOVER_ATTR || name === 'm-hover-hint' || name === 'm-hover-away';
+  return name === HOVER_ATTR || name === 'm-hover-hint' || name === 'm-hover-away' || name === 'm-chosen';
 }
 
 /** Update the marked path, including the host above a shadow panel. */

@@ -232,7 +232,7 @@ m-page[m-moving] m-pane{box-shadow:none!important}
 m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-box;pointer-events:none!important;border-radius:10px;background:rgb(10 132 255/.16);box-shadow:inset 0 0 0 2px rgb(10 132 255/.75);transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out}
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
-m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker{display:block}
+m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker,m-folder-card{display:block}
 m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(22px,6vw,72px) clamp(16px,5vw,64px);overflow-wrap:anywhere}
 m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
 m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
@@ -267,9 +267,10 @@ m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,
 @keyframes m-preview-fade-out{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){m-preview[m-default]>[m-preview-card]{animation-name:m-preview-fade-in}m-preview[m-default][m-closing]>[m-preview-card]{animation-name:m-preview-fade-out}}
 m-menu{position:fixed;left:var(--m-menu-x,0px);top:var(--m-menu-y,0px);z-index:2147483600;outline:none}
+m-folder-card{position:fixed;left:var(--m-folder-card-x,0px);top:var(--m-folder-card-y,0px);z-index:2147483590}
 m-picker{position:fixed;left:var(--m-picker-x,0px);top:var(--m-picker-y,0px);z-index:2147483600;outline:none}
-m-menu:empty,m-editor:empty,m-palette:empty,m-notice:empty,m-launcher:empty,m-prompt:empty,m-settings:empty,m-page-loader:empty,m-toast:empty,m-preview:empty,m-picker:empty{display:none}
-:is(m-menu,m-editor,m-palette,m-notice,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview:not([m-default]),m-picker)[m-closing]{pointer-events:none}
+m-menu:empty,m-editor:empty,m-palette:empty,m-notice:empty,m-launcher:empty,m-prompt:empty,m-settings:empty,m-page-loader:empty,m-toast:empty,m-preview:empty,m-picker:empty,m-folder-card:empty{display:none}
+:is(m-menu,m-editor,m-palette,m-notice,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview:not([m-default]),m-picker,m-folder-card)[m-closing]{pointer-events:none}
 m-picker-field,m-picker-slider,m-picker-dial{display:block;position:relative;box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none}
 m-picker-field{min-height:120px;overflow:hidden}
 m-picker-field[m-variant=wheel]{background:var(--m-field-wheel)}
@@ -380,6 +381,7 @@ template{display:none!important}
 // else what the theme put inside the slot, while `test` holds.
 const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-menu': { part: 'menu', test: ['menu'] },
+  'm-folder-card': { part: 'folder-card', test: ['folderCard'] },
   'm-editor': { part: 'space-editor', test: ['editor'] },
   'm-palette': { part: 'palette', test: ['palette', 'open'] },
   'm-notice': { part: 'notice', test: ['notice'] },

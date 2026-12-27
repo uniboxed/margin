@@ -361,7 +361,7 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
 export const FOLLOW_INSET = 40;
 /** Margin's own parts of a theme that float over the card and stay whole while it moves (never cleared from it): its
  *  menus, notices, prompts, editor, toasts, preview, picker, palette, window controls. */
-const OVER_CARD = 'm-menu,m-picker,m-palette,m-notice,m-prompt,m-editor,m-toast,m-preview,m-window-controls,m-drag-region,m-page-picture,m-page-slow,m-page-restore,.palette-layer';
+const OVER_CARD = 'm-menu,m-folder-card,m-picker,m-palette,m-notice,m-prompt,m-editor,m-toast,m-preview,m-window-controls,m-drag-region,m-page-picture,m-page-slow,m-page-restore,.palette-layer';
 function readToolbar(page: HTMLElement) {
   const el = page.querySelector(':scope > m-page-toolbar');
   const win = page.ownerDocument.defaultView;

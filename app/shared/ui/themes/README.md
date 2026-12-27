@@ -173,6 +173,7 @@ Margin's slots:
 |---|---|---|
 | `<m-page>` (one, required) | the browser's page: its box is the page's place, where Margin.app puts the hosted window (its insets and corner radius reported to the host); never paints, never takes the pointer | always |
 | `<m-menu>` | the `menu` part; placed by Margin at `--m-menu-x`, `--m-menu-y` | `menu` |
+| `<m-folder-card>` | the `folder-card` part (a closed folder's tabs, the pointer resting on its row, below); placed by Margin at `--m-folder-card-x`, `--m-folder-card-y`, `m-left` on it where the sidebar is on the right | `folderCard` |
 | `<m-editor>` | the `space-editor` part | `editor` |
 | `<m-palette>` | the `palette` part (or draw it yourself inside `<m-if test="palette.open">`) | `palette.open` |
 | `<m-notice>` | the `notice` part | `notice` |
@@ -187,7 +188,7 @@ Margin's slots:
 | `<m-picker>` | the `background-picker` part (guarded: Edit Theme Color drawn by your theme, below); placed by Margin at `--m-picker-x`, `--m-picker-y` | `picker` |
 | `<m-window-controls>`, `<m-drag-region>` | the window's buttons and where a drag moves it (windowed mode) | always |
 
-Parts are `<template m-part="name">` anywhere in the template: `menu`,
+Parts are `<template m-part="name">` anywhere in the template: `menu`, `folder-card`,
 `menu-item`, `space-editor`, `palette`, `palette-row`, `notice`, `prompt`,
 `toast`, `preview`, `quick-bar`, `launcher`, `settings`, `window-controls`, `page-loader`, `background-picker`. What a theme puts
 inside a slot is used when it has no part for it.
@@ -236,6 +237,14 @@ profile and the host, or "Copied"; the two apart as `profile` and `where`), `ope
 
 Arcadia draws Little Arc's; the four themes with a layout of their own, their preview card bar's look (`.preview-bar`,
 `.preview-btn`, `.preview-host`).
+
+### A closed folder's card (the `folder-card` part)
+
+The pointer resting on a closed folder's row (`folder.toggle`) shows the folder's tabs beside the sidebar. A theme with
+no `<m-folder-card>` has no card. `folderCard` has `id`, `name`, `rows` (the folder's pins, as in `space.pinned`, those its
+field's text finds, each with a `note`: "9 months ago" since its tab was last in front, else its site), `hasRows` and
+`labels` (`search`, `none`). Give each row `m-action="pin.open"`: the one Return opens, the pointer's or the arrows', has
+`m-chosen`. Its field is `<input m-input="folder-search">`.
 
 ### The preview card and Quick Tab (the `preview` part)
 

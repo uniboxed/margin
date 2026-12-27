@@ -72,6 +72,8 @@ export type UiState = {
   // grows out of it, `intoLink` while it closes back into it. Themes see it as `preview` (PreviewView).
   peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, choice?: number, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
   menu?: (MenuTarget & { x?: number, y?: number, above?: boolean, confirming?: string | null }) | null,
+  // A closed folder's card (ui/behaviors/folder-card.ts): the folder pointed at, its field's text.
+  folderCard?: { id: string, query: string } | null,
   // Edit Theme Color drawn by the theme (its `background-picker` part, M2.9 step 5b: ui/picker/part.ts); null with
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
   picker?: PickerUi | null,
@@ -180,6 +182,11 @@ export type FolderRow = {
   kind: 'folder', isFolder: true, id: string, name: string, emoji?: string, open: boolean,
   parentFolderId: string | null, depth: number,
   count: number, pins: PinRow[], shown: PinRow[], shownFlat: (FolderRow | PinRow)[], hasShown: boolean,
+};
+/** A closed folder's card (its `folder-card` part): the tabs in it that its field's text finds. `note`: when the tab was
+ *  last in front ("9 months ago"), else its site ('' for an app). */
+export type FolderCardView = {
+  id: string, name: string, rows: (PinRow & { note: string })[], hasRows: boolean, labels: { search: string, none: string },
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
@@ -423,6 +430,7 @@ export type ViewModel = {
     noMatches: boolean,
   },
   menu: { kind: string, id: string | number | null, x: number, y: number, label: string, items: MenuRow[], panels: { id: string, label: string, items: MenuRow[], child: boolean }[], hasItems: boolean, /** The theme's creation menu. */ arc: boolean } | null,
+  folderCard: FolderCardView | null,
   picker: PickerVm | null,
   editing: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   editor: EditorView | null,
@@ -690,7 +698,7 @@ function fresh(input: ViewModelInput): ViewModel {
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
-      menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
     };
   }
@@ -978,6 +986,21 @@ function fresh(input: ViewModelInput): ViewModel {
     }
   }
 
+  let folderCard: FolderCardView | null = null;
+  const pointed = ui.folderCard ? folders.find((f) => f.id === ui.folderCard!.id) : null;
+  if (pointed && !pointed.open && pointed.count) {
+    const words = ui.folderCard!.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = pointed.pins.filter((p) => words.every((w) => `${p.title} ${p.isApp ? '' : p.host}`.toLowerCase().includes(w)))
+      .map((p) => {
+        const used = p.tabId != null && !p.active ? Number(state.tabs[p.tabId]?.lastActive) || 0 : 0;
+        return { ...p, note: used ? agoInWords(used, now) : p.host === p.title ? '' : p.host };
+      });
+    folderCard = {
+      id: pointed.id, name: pointed.name, rows, hasRows: rows.length > 0,
+      labels: { search: `Search ${pointed.name}…`, none: 'No Tabs Found' },
+    };
+  }
+
   // The space editor (ui/behaviors/editor.ts), while a space is edited.
   let editor: ViewModel['editor'] = null;
   const edited = ui.editor?.spaceId != null ? state.spaces.find((s) => s.id === ui.editor?.spaceId) : null;
@@ -1169,6 +1192,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasArchive: !ui.settingsPage && archive.length > 0,
     palette: paletteView(state, ui, input.platform, space.color),
     menu,
+    folderCard,
     picker: ui.picker ? pickerView(ui.picker) : null,
     editing,
     editor,
@@ -1331,6 +1355,14 @@ function ago(ts: number, now: number) {
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
   return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
+}
+
+function agoInWords(ts: number, now: number) {
+  const minutes = Math.round((now - ts) / 60000);
+  if (minutes < 1) return 'just now';
+  const [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.round(minutes / 60), 'hour']
+    : minutes < 43200 ? [Math.round(minutes / 1440), 'day'] : minutes < 525600 ? [Math.round(minutes / 43200), 'month'] : [Math.round(minutes / 525600), 'year'];
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
 const LAUNCHER_ARCHIVE = 12;

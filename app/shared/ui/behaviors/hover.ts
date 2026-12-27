@@ -22,6 +22,7 @@ export function installHover(rt: Rt) {
     if (!next) {
       dismiss();
       if (rt.ui.menu) behaviors.menus.pointAt(null, false);
+      behaviors.folderCard.pointAt(null, false);
       return;
     }
     const resume = dismissed && moved;
@@ -32,6 +33,7 @@ export function installHover(rt: Rt) {
     if (rt.ui.menu) behaviors.menus.pointAt(next, moved);
     else if (rt.ui.palette.open && moved) behaviors.palette.pointAt(next);
     behaviors.hints.pointAt?.(next, moved);
+    behaviors.folderCard.pointAt(next, moved);
   }
 
   function direct(e: PointerEvent) {
