@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Blue title bar, green button, 2001",
-  "description": "Windows XP's look: a blue title bar and taskbar, a green New Tab and folding blue panels of tabs.",
+  "description": "Windows XP’s look: a blue title bar and taskbar, a green New Tab and folding blue panels of tabs.",
   "licence": "Icons: Apache License 2.0 (Pictogrammers), see icons/LICENSE-MaterialDesignIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

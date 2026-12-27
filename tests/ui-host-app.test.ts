@@ -645,6 +645,12 @@ test("the app host in Margin's own window: an app picked in another Margin windo
   const settings = structuredClone(theirs);
   settings.tabs[13].url = 'margin://settings';
   assert.equal(told(settings), 'Docs', 'Settings shown here: its row stays in front');
+  // (The theme store the same: a page of Margin's own.)
+  settings.tabs[13].url = 'margin://themes';
+  host.receive({ type: 'marginPage', page: 'themes' });
+  assert.deepEqual([told(structuredClone(settings)), host.themesAsked, host.settingsAsked], ['Docs', true, false]);
+  host.receive({ type: 'marginPage', page: 'nothing' });
+  assert.deepEqual([host.marginPage, host.themesAsked], [null, false], 'a page this window doesn\'t have: none');
   host.receive({ type: 'marginPage', page: null });
   host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
   assert.equal(told(structuredClone(theirs)), 'Docs', '... as before after it');
@@ -1182,14 +1188,25 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, linked: true, path: '/etc' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: '../evil' }), true, 'a bad link: a plain save');
+  // (`space`: the theme store's, which alone uses it then: only in Margin's own window. This is a copy's overlay.)
+  assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, space: 'work' }), true);
   assert.equal(host.perform('theme.unlink', { id: 'mine' }), true);
   assert.equal(host.perform('theme.unlink', { id: '../x' }), false);
   assert.equal(host.perform('theme.unlink', {}), false);
   await tick();
   assert.deepEqual(performed(), [['theme.import', null], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.remove', { id: 'mine' }],
     ['theme.link', null], ['theme.save', { value: { format: 2, id: 'mine' }, linked: true }], ['theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }],
-    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
+    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
   host.destroy();
+  const own = bridge();
+  const window = createAppHost({ hello: hello({ host: 'app-window' }), post: own.post });
+  const value = { format: 2, id: 'mine' };
+  window.perform('theme.save', { value, space: 'work' });
+  window.perform('theme.save', { value, space: 7 });
+  window.perform('theme.save', { value, link: 'mine', space: 'work' });
+  await tick();
+  assert.deepEqual(own.posts.filter((p) => p.name === 'theme.save').map((p) => p.arg), [{ value, space: 'work' }, { value }, { value, link: 'mine' }], 'a linked folder read again: whoever uses it, no space');
+  window.destroy();
 });
 
 

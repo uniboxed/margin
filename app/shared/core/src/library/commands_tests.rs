@@ -214,7 +214,8 @@ fn a_plain_item_in_front() {
         [("settings.category", json!("browsing")), ("settings.open", Value::Null)]
     );
     assert_eq!(find(&list, "link-rules").category, Some("browsing"));
-    assert_eq!(find(&list, "settings-themes").category, Some("themes"));
+    assert_eq!(find(&list, "settings-themes").run, [("themes.open", Value::Null)], "the theme store, not Settings");
+    assert_eq!(find(&list, "settings-themes").category, None);
     assert_eq!(find(&list, "settings").category, None);
 }
 

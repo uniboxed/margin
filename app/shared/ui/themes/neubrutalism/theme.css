@@ -626,10 +626,8 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .swatch { --swatch: var(--paper); width: 24px; height: 24px; border: 1.5px solid var(--rim); border-radius: 50%; background: var(--swatch); }
 .swatch:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--drop); }
 .swatch.on { transform: translate(-1px, -1px) scale(1.12); box-shadow: 2px 2px 0 var(--drop); }
-.theme-choices { display: flex; gap: 6px; flex-wrap: wrap; }
-.theme-choice { height: 26px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; }
+.theme-choice { align-self: flex-start; height: 26px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; }
 .theme-choice:hover { border-color: var(--line-hover); background: var(--panel-hover); }
-.theme-choice.on { background: var(--primary); color: var(--on-primary); border-color: var(--rim); box-shadow: 2px 2px 0 var(--drop); transform: translate(-1px, -1px); }
 /* Small keys: notices, prompts, the editor, Settings, the preview card. */
 .small { height: 30px; padding: 0 12px; white-space: nowrap; font-size: 12px; font-weight: 600; }
 .small.primary { background: var(--primary); color: var(--on-primary); border-color: var(--rim); }

@@ -23,8 +23,11 @@ export function installHover(rt: Rt) {
       dismiss();
       if (rt.ui.menu) behaviors.menus.pointAt(null, false);
       behaviors.folderCard.pointAt(null, false);
+      behaviors.themeStore?.pointAt(null, false);
       return;
     }
+    // (Every move, within one control too: a card of the theme store turns over once the pointer rests on it.)
+    behaviors.themeStore?.pointAt(next, moved);
     const resume = dismissed && moved;
     // A redraw may have put a different control under a still pointer.
     // Leave it eligible for a dwell on the first actual move within it.

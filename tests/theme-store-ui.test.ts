@@ -1,12 +1,11 @@
-// Settings' Themes, the theme store in Margin.app (docs/THEME-STORE.md §4; ui/settings-form.ts storeFields, storePrompt,
-// storeWords; ui/view-model.ts its category; ui/host-app.ts what goes to the app and what comes back): each store theme
-// with what it is to this install, Try / Update / Report; Share on the person's own themes; only an id ever sent.
+// The theme store's requests and words (docs/THEME-STORE.md; ui/settings-form.ts storeRows, storePrompt, storeWords;
+// ui/host-app.ts what goes to the app and what comes back): the store's rows as Margin takes them, Report and Share asked
+// about first, only an id ever sent. The store itself: tests/theme-store.test.ts and tests/theme/theme-store.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { settingsFields, fieldsIn, storePrompt, storeRows, storeWords, storeKey, categoryOf, type SettingsField } from '../app/shared/ui/settings-form.ts';
-import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
+import { settingsFields, fieldsIn, storePrompt, storeRows, storeWords, storeKey, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
-import { smallState, W } from './ui/fixtures.ts';
+import { W } from './ui/fixtures.ts';
 import { tick } from './support/wait.ts';
 import { MAC } from './support/app-platform.ts';
 
@@ -26,40 +25,10 @@ const FEATURES = { importThemes: true, themeStore: { state: 'ready', rows: ROWS 
   { id: 'paper', name: 'Paper', version: '1.9.0', author: 'Bo', store: { version: '1.9.0', sha256: 'a'.repeat(64) } },
 ] };
 
-test('Themes: none without the store (a browser\'s overlay); its words while loading, closed, refused', () => {
-  assert.equal(settingsFields({}, { importThemes: true }).some((f) => f.id.startsWith('store')), false);
-  const words = (themeStore: unknown) => byId(settingsFields({}, { themeStore })).storeRefresh;
-  assert.match(words({}).status, /Loading the store’s themes/);
-  assert.equal(words({ state: 'closed' }).status, 'The theme store isn’t open yet.');
-  assert.deepEqual([words({ state: 'error', message: 'Margin can’t use the store’s list.' }).status, words({ state: 'error' }).error], ['Margin can’t use the store’s list.', true]);
-  assert.equal(words({ state: 'ready', rows: [] }).status, 'No themes yet.');
-  assert.equal(words({ state: 'ready', rows: ROWS.slice(0, 1) }).status, '1 theme.');
-  assert.equal(byId(settingsFields({}, { themeStore: {} }, { status: { storeRefresh: { text: 'Loading…' } } })).storeRefresh.status, 'Loading…', 'a line of its own wins');
-});
-
-test('Themes: each store theme with what it is here: Try, Update to its version, installed, the person\'s own; bad rows left out', () => {
-  const all = settingsFields({}, FEATURES);
-  const f = byId(all);
-  assert.deepEqual(storeRows(FEATURES.themeStore).map((r) => r.id), ['dusk', 'paper', 'kept', 'mine'], 'a built-in\'s id, a bad id, a state no store gives: left out');
-  assert.equal(f['storeTheme:dusk'].label, '“Dusk” 1.2.0 · by Ana (0123abcd)');
-  assert.equal(f['storeText:dusk'].label, 'Warm and dark', 'the store\'s words cleaned (no bidi marks)');
-  assert.equal(f['storeTry:dusk'].label, 'Try “Dusk”');
-  assert.equal(f['storeTry:dusk'].isButton, true);
-  assert.equal(f['storeTheme:paper'].label, '“Paper” 2.0.0 · by Bo (ffffffff) · 1.9.0 installed');
-  assert.equal(f['storeTry:paper'].label, 'Update “Paper” to 2.0.0');
-  assert.match(f['storeTheme:kept'].label, / · installed$/);
-  assert.equal(f['storeTry:kept'], undefined, 'installed: nothing to try');
-  assert.match(f['storeTheme:mine'].label, /you have a theme of your own with this id/);
-  assert.equal(f['storeTry:mine'], undefined, 'the person\'s own is never replaced from the store');
-  assert.equal(f['storeReport:mine'], undefined);
-  assert.equal(f['storeReport:dusk'].label, 'Report “Dusk”…');
-  assert.equal(f['storeTheme:arcadia'], undefined);
-  // All in Settings' Themes; the person's own themes stay in Appearance.
-  for (const x of all.filter((x) => x.id.startsWith('store'))) assert.equal(categoryOf(x.id), 'themes', x.id);
-  assert.deepEqual(fieldsIn(all, 'themes').map((x) => x.id).slice(0, 3), ['storeGroup', 'storeAbout', 'storeRefresh']);
-  // A row's own line: its Try's status (what happened to it).
-  const tried = byId(settingsFields({}, FEATURES, { status: { 'storeTry:dusk': { text: 'Downloading it…' } } }));
-  assert.equal(tried['storeTry:dusk'].status, 'Downloading it…');
+test('the store\'s rows: a built-in\'s id, a bad id or a state no store gives left out; the words cleaned', () => {
+  const rows = storeRows(FEATURES.themeStore);
+  assert.deepEqual(rows.map((r) => r.id), ['dusk', 'paper', 'kept', 'mine']);
+  assert.equal(rows[0].description, 'Warm and dark', 'no bidi marks');
 });
 
 test('Appearance: Share on the person\'s own (a copy, linked), never on one from the store; a store one says so, and an update in Themes', () => {
@@ -92,19 +61,6 @@ test('what a store request came to, in Margin\'s words', () => {
   assert.deepEqual(storeWords({ key: 'storeTry:dusk', ok: false, message: 'The theme store doesn’t have that.' }), { text: 'The theme store doesn’t have that.', error: true });
   assert.equal(storeWords({ key: 'storeTry:dusk', ok: false }).text, 'The theme store didn’t answer: try again later.');
   assert.ok(storeKey('storeTry:dusk') && storeKey('themeShare:mine') && !storeKey('themeImport') && !storeKey('storeTry:../x') && !storeKey('theme:dusk'));
-});
-
-test('the Settings page: Themes is a category only where the store is offered; asked for elsewhere, Appearance', () => {
-  const state = { ...smallState(), settings: { ...smallState().settings, theme: 'arcadia' } };
-  const vm = (ui: UiState, features: Record<string, unknown>) => buildViewModel({ state, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, ...ui }, platform: { browser: 'safari', os: 'mac', features } });
-  const app = vm({ settingsCategory: 'themes' }, FEATURES);
-  assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'themes', 'tabs', 'browsing', 'keyboard']);
-  assert.equal(app.settingsTab!.current.id, 'themes');
-  assert.ok(app.settingsTab!.categories.find((c) => c.id === 'themes')!.isThemes);
-  assert.ok(app.settingsForm!.fields.some((f) => f.id === 'storeTry:dusk') && !app.settingsForm!.fields.some((f) => f.id === 'theme'));
-  const safari = vm({ settingsCategory: 'themes' }, { importThemes: false });
-  assert.deepEqual(safari.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'keyboard']);
-  assert.equal(safari.settingsTab!.current.id, 'appearance');
 });
 
 test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s own window; its answers kept and passed on', async () => {

@@ -1,5 +1,5 @@
 // A space's theme (2026-11-20, Tirth: a theme per space; chosen as it's made, the theme of the space it was made from
-// by default; changed in its editor, its menu's Theme, or Settings' Theme for the space shown). A space keeps a theme's
+// by default; changed in the theme store, ui/theme-store/). A space keeps a theme's
 // id (state/model.ts `theme`); none (spaces from before) is the profile's settings.theme. One that isn't there (an
 // imported theme removed since) is drawn with the profile's, else Arcadia: never an error, the space's choice kept.
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from './themes/packages.ts';
@@ -24,4 +24,12 @@ export function spaceThemeId(space: { theme?: string } | null | undefined, setti
   if (there(space?.theme)) return space.theme;
   if (there(settings?.theme)) return settings.theme;
   return PACKAGE_THEMES[0];
+}
+
+/** The setting naming the theme a new space is made with (the theme store's "Use it for new spaces"): a theme's id; none,
+ *  or one that isn't there any more: the theme of the space it's made from. */
+export const NEW_SPACE_THEME = 'newSpaceTheme';
+export function newSpaceTheme(settings: any, features: any): string | null {
+  const id = settings?.[NEW_SPACE_THEME];
+  return typeof id === 'string' && id && spaceThemesOn(features) && themeChoices(features).some((c) => c.id === id) ? id : null;
 }

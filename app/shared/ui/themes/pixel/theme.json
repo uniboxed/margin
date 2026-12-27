@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Drawn one square at a time",
-  "description": "A calm 8-bit game: dotted paper by day, a quiet night by night, notched corners, pixel letters for the small labels and a ▶ beside the tab you're in.",
+  "description": "A calm 8-bit game: dotted paper by day, a quiet night by night, notched corners, pixel letters for the small labels and a ▶ beside the tab you’re in.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-PressStart2P.txt and fonts/OFL-PixelifySans.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

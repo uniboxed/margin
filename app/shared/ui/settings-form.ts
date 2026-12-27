@@ -167,9 +167,13 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const chosen = spaced ? ui.spaceTheme : s.theme;
   const theme = known(chosen) ? chosen : PACKAGE_THEMES[0];
   const options = [...PACKAGE_THEMES.map((id) => ({ id, label: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })), ...imported.map((t) => ({ id: t.id, label: t.name || t.id }))];
-  list.push(field({ id: 'theme', kind: 'choice', label: spaced ? 'Theme of this space' : 'Theme', help: spaced ? 'Each space has its own theme. New spaces start with the theme of the space they’re made from.' : '', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
-  list.push(...importFields(f, status, imported));
-  list.push(...storeFields(f, status));
+  // (In Margin.app's own window a space's theme is chosen in the theme store: ui/theme-store/, where themes from outside
+  // are added and removed too.)
+  if (spaced) list.push(field({ id: 'themeStore', kind: 'button', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}.`, error: !!status.theme?.error }));
+  else {
+    list.push(field({ id: 'theme', kind: 'choice', label: 'Theme', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
+    list.push(...importFields(f, status, imported));
+  }
   // Which side the sidebar is on (ui/sidebar-side.ts), for every theme; a theme can have its own over it (in its
   // settings, below: themeSideField). The theme drawn now draws it on those it names in its theme.json; one that draws
   // one side only keeps it there, the choice kept for the themes that draw both.
@@ -555,8 +559,6 @@ function saveMemoryField(s: any): SettingsField {
  */
 export const SETTINGS_CATEGORIES = Object.freeze([
   { id: 'appearance', label: 'Appearance', help: 'The theme Margin is drawn with, and its own settings.' },
-  // Margin.app only (`features.themeStore`): view-model.ts leaves it out elsewhere.
-  { id: 'themes', label: 'Themes', help: 'Themes other people made: try one in your window before you install it.' },
   { id: 'tabs', label: 'Tabs', help: 'When tabs are archived or put to sleep, and how much memory Margin uses.' },
   { id: 'browsing', label: 'Browsing', help: 'Searches, gestures and pages.' },
   // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
@@ -577,7 +579,6 @@ const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), '
 
 /** The category a field is in (one of SETTINGS_CATEGORIES'): Appearance for the themes' fields and any field not listed. */
 export function categoryOf(id: string): SettingsCategory {
-  if (STORE_FIELDS.has(id) || STORE_PREFIXES.some((p) => id.startsWith(p))) return 'themes';
   if (TABS_FIELDS.has(id)) return 'tabs';
   if (BROWSING_FIELDS.has(id)) return 'browsing';
   if (APPS_FIELDS.has(id)) return 'apps';
@@ -644,7 +645,7 @@ const SETTING_PREFIX = 'themeSetting:';
 // theme.
 const SIDE_OF_PREFIX = 'sidebarSideOf:';
 const SIDE_ALL = 'all';
-const REMOVE_PREFIX = 'removeTheme:';
+export const REMOVE_PREFIX = 'removeTheme:';
 /** Unlink “Name” (a theme loaded unpacked: its folder followed no more). */
 export const UNLINK_PREFIX = 'unlinkTheme:';
 
@@ -675,16 +676,13 @@ function importFields(f: Record<string, any>, status: Record<string, { text: str
   return out;
 }
 
-// ---- the theme store (Margin.app: docs/THEME-STORE.md §4) -------------------------------------------------
-// Settings' Themes: the store's themes (Margin.app checked its list's signature and says what each is to this install:
-// `features.themeStore`, `{ state, rows, message }`), each with Try (it's downloaded and previewed like an import, and
-// Use Theme in the preview's bar installs it), Update, and Report. Every word is Margin's; a theme's name, author and
-// description are the store's, cleaned.
+// ---- the theme store (docs/THEME-STORE.md) ----------------------------------------------------------------
+// Other people's themes, as Margin.app says them (it checked the list's signature and says what each is to this
+// install: `features.themeStore`, `{ state, rows, message }`), and the words for what's done with one. Drawn by
+// ui/theme-store/; every word is Margin's, a theme's name, author and description the store's, cleaned.
 export const STORE_TRY = 'storeTry:';
 export const STORE_REPORT = 'storeReport:';
 export const THEME_SHARE = 'themeShare:';
-const STORE_FIELDS = new Set(['storeGroup', 'storeAbout', 'storeRefresh']);
-const STORE_PREFIXES = ['storeTheme:', 'storeText:', STORE_TRY, STORE_REPORT];
 const STORE_MAX = 200;
 const STORE_STATES = ['install', 'installed', 'update', 'yours'];
 
@@ -696,30 +694,6 @@ export function storeRows(store: unknown) {
       id: r.id as string, name: themeText(r.name, 60) || r.id, version: themeText(r.version, 16), author: themeText(r.author, 40), authorKey: /^[0-9a-f]{8}$/.test(r.authorKey) ? r.authorKey as string : '',
       description: themeText(r.description, 280), state: r.state as string, installedVersion: themeText(r.installedVersion, 16),
     }));
-}
-
-function storeFields(f: Record<string, any>, status: Record<string, { text: string; error?: boolean; } | undefined>) {
-  const out: SettingsField[] = [];
-  if (!f.themeStore) return out;
-  const store = f.themeStore && typeof f.themeStore === 'object' ? f.themeStore : {};
-  const rows = storeRows(store);
-  out.push(field({ id: 'storeGroup', kind: 'group', label: 'The theme store' }));
-  out.push(field({ id: 'storeAbout', kind: 'info', label: 'Themes other people made. Try draws one in your window first, and Use Theme in its bar installs it. Margin checks each one as it checks a theme you import: a theme runs no code and loads nothing from outside itself.' }));
-  const said = store.state === 'ready' ? (rows.length ? `${rows.length} ${rows.length === 1 ? 'theme' : 'themes'}.` : 'No themes yet.')
-    : store.state === 'closed' ? 'The theme store isn’t open yet.'
-    : store.state === 'error' ? themeText(store.message, 300) || 'Margin couldn’t read the theme store’s list.'
-    : 'Loading the store’s themes…';
-  out.push(field({ id: 'storeRefresh', kind: 'button', label: 'Refresh', status: status.storeRefresh?.text ?? said, error: status.storeRefresh ? !!status.storeRefresh.error : store.state === 'error' }));
-  for (const r of rows) {
-    const by = `${r.author ? ` · by ${r.author}` : ''}${r.authorKey ? ` (${r.authorKey})` : ''}`;
-    const state = r.state === 'installed' ? ' · installed' : r.state === 'update' ? ` · ${r.installedVersion} installed` : r.state === 'yours' ? ' · you have a theme of your own with this id' : '';
-    out.push(field({ id: `storeTheme:${r.id}`, kind: 'info', label: `“${r.name}” ${r.version}${by}${state}` }));
-    if (r.description) out.push(field({ id: `storeText:${r.id}`, kind: 'info', label: r.description }));
-    const tryLabel = r.state === 'update' ? `Update “${r.name}” to ${r.version}` : r.state === 'install' ? `Try “${r.name}”` : null;
-    if (tryLabel) out.push(field({ id: `${STORE_TRY}${r.id}`, kind: 'button', label: tryLabel, status: status[`${STORE_TRY}${r.id}`]?.text ?? '', error: !!status[`${STORE_TRY}${r.id}`]?.error }));
-    if (r.state !== 'yours') out.push(field({ id: `${STORE_REPORT}${r.id}`, kind: 'button', label: `Report “${r.name}”…`, status: status[`${STORE_REPORT}${r.id}`]?.text ?? '', error: !!status[`${STORE_REPORT}${r.id}`]?.error }));
-  }
-  return out;
 }
 
 /** The reasons a report gives, as the store takes them (cloud/themes/src/store.ts REPORT_REASONS). */
@@ -757,7 +731,7 @@ export function storePrompt(fieldId: string, features: Record<string, any>) {
   return null;
 }
 
-/** A Settings line a theme store answer may go to: a store theme's Try or Report, one of the person's Share. */
+/** A line a theme store answer may go to: a store theme's Try or Report, one of the person's Share. */
 export const storeKey = (key: unknown): key is string => typeof key === 'string' && /^(storeTry|storeReport|themeShare):[a-z0-9][a-z0-9-]{0,40}$/.test(key);
 
 /** What a theme store request came to, in Margin's words: the store's own on a refusal (capped by the app). */

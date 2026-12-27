@@ -137,7 +137,7 @@ pub const CATALOGUE: &[Spec] = &[
     spec("archive", "View Archive", &["Archive", "Archived Tabs", "Closed Tabs"], "archive", None),
     spec("settings", "Settings", &["Preferences", "Options", "Open Settings"], "settings", None),
     spec("settings-appearance", "Appearance Settings", &["Appearance", "Theme Settings"], "appearance", None),
-    spec("settings-themes", "Themes", &["Theme Store", "Browse Themes", "Get Themes"], "themes", None),
+    spec("settings-themes", "Themes", &["Theme Store", "Change Theme", "Browse Themes", "Get Themes"], "themes", None),
     spec("settings-tabs", "Tab Settings", &["Sleeping Tabs", "Archive Settings", "Tab Sleep"], "tabs", None),
     spec(
         "settings-browsing",
@@ -164,9 +164,8 @@ pub fn spec_of(id: &str) -> Option<&'static Spec> {
 
 /// Each Settings command's category (app/shared/ui/settings-form.ts `SETTINGS_CATEGORIES`: the page leaves out one it
 /// doesn't draw on this platform, as its Settings does).
-const SETTINGS_CATEGORIES: [(&str, &str); 7] = [
+const SETTINGS_CATEGORIES: [(&str, &str); 6] = [
     ("settings-appearance", "appearance"),
-    ("settings-themes", "themes"),
     ("settings-tabs", "tabs"),
     ("settings-browsing", "browsing"),
     ("link-rules", "browsing"),
@@ -590,6 +589,8 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("library", true, vec![("library.open", Value::Null)]));
     out.push(plain("archive", true, vec![("library.section", Value::from("archive")), ("library.open", Value::Null)]));
     out.push(plain("settings", true, vec![("settings.open", Value::Null)]));
+    // (The theme store, a page of Margin's own; its id from when it was a category of Settings: what's learned of it holds.)
+    out.push(plain("settings-themes", true, vec![("themes.open", Value::Null)]));
     for (id, category) in SETTINGS_CATEGORIES {
         out.push(plain(id, true, vec![("settings.category", Value::from(category)), ("settings.open", Value::Null)]));
     }

@@ -25,26 +25,36 @@ const LOOK_PANELS: Readonly<Record<string, string>> = {
   gray: "--paper:light-dark(#c8c8c8,#37373b);--ink:light-dark(#000,#ececee);--surface:light-dark(#fff,#1d1d1f);--key:light-dark(#000080,#a9b4ff);--r:0px;--edge:1px solid light-dark(#6a6a6a,#111);--lift:none;font-family:Tahoma,Verdana,system-ui,sans-serif",
 };
 
+// A panel's tokens with no theme's own over them: its ground, words, lines, raised surface, key colour, shadow, corners.
+const BASE = '--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);--surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;--edge:1px solid var(--line)';
+/** The five templates' own (every look has Arcadia's under its own). */
+const THEME_PANELS: Readonly<Record<string, string>> = {
+  arcadia: '--paper:light-dark(#f7f7f9,#23232a);--r:13px;--lift:0 1px 2px #00000012,0 7px 24px #15152d14',
+  material: '--paper:light-dark(#f6f1fb,#211c29);--r:24px;--key:light-dark(#6750a4,#cfbaf9);--edge:1px solid transparent',
+  'liquid-glass': '--surface:light-dark(#fffd,#31353dde);--paper:light-dark(#edf5fa,#1d2a36);--r:21px;--edge:1px solid #ffffff66;--lift:inset 0 1px 0 #fffa,0 5px 18px #1232',
+  pixel: '--r:0px;--edge:2px solid var(--ink);--lift:3px 3px 0 var(--ink);font-family:ui-monospace,monospace',
+  neubrutalism: '--r:8px;--edge:2px solid var(--ink);--lift:4px 4px 0 var(--ink);font-weight:750;--paper:light-dark(#fff6df,#211d27)',
+};
+/** The tokens every panel of Margin's is drawn with, on `selector` marked by `panelTheme`: each theme's own. */
+export const panelTokens = (selector: string) => [
+  `${selector}{${BASE}}`,
+  ...Object.entries(THEME_PANELS).map(([id, own]) => `${selector}[data-theme=${id}]{${own}}`),
+  ...Object.entries(LOOK_PANELS).map(([id, own]) => `${selector}[data-look=${id}]{${own}}`),
+].join('\n');
+
 export const PANEL_STYLE = `
-dialog{--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);
- --surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;
- --edge:1px solid var(--line);color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+dialog{color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
  padding:clamp(6px,2vw,32px);border:0;background:#15152666;overflow:hidden;font:500 14px/1.4 -apple-system,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 dialog::backdrop{background:none}
 *{box-sizing:border-box}
-dialog[data-theme=arcadia]{--paper:light-dark(#f7f7f9,#23232a);--r:13px;--lift:0 1px 2px #00000012,0 7px 24px #15152d14}
 dialog[data-theme=arcadia] header{background:linear-gradient(112deg,color-mix(in srgb,var(--tint) 32%,var(--paper)),color-mix(in srgb,var(--tint) 11%,var(--paper)))}
 dialog[data-theme=arcadia] nav{background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 2px 5px #1018370a,0 10px 36px #1018371c}
 dialog[data-theme=arcadia] header input{letter-spacing:-.02em}
 dialog[data-theme=arcadia] button:active{transform:scale(.96)}
-dialog[data-theme=material]{--paper:light-dark(#f6f1fb,#211c29);--r:24px;--key:light-dark(#6750a4,#cfbaf9);--edge:1px solid transparent}
-dialog[data-theme=liquid-glass]{--surface:light-dark(#fffd,#31353dde);--paper:light-dark(#edf5fa,#1d2a36);--r:21px;--edge:1px solid #ffffff66;--lift:inset 0 1px 0 #fffa,0 5px 18px #1232}
 dialog[data-theme=pixel] button svg{shape-rendering:crispEdges}
 dialog[data-theme=material] button.primary{background:var(--key)}
 dialog[data-theme=neubrutalism] button.primary{background:#ffdc67;color:#15151b;border:2px solid #15151b}
 dialog[data-theme=liquid-glass] nav{border-radius:30px}
-dialog[data-theme=pixel]{--r:0px;--edge:2px solid var(--ink);--lift:3px 3px 0 var(--ink);font-family:ui-monospace,monospace}
-dialog[data-theme=neubrutalism]{--r:8px;--edge:2px solid var(--ink);--lift:4px 4px 0 var(--ink);font-weight:750;--paper:light-dark(#fff6df,#211d27)}
 main{height:100%;display:flex;flex-direction:column;background:var(--paper);border:var(--edge);border-radius:calc(var(--r)*1.4);overflow:hidden;box-shadow:0 24px 80px #0004}
 header,footer,nav,.row{display:flex;align-items:center;gap:6px}
 header{padding:10px 14px;background:color-mix(in srgb,var(--tint) 16%,var(--paper));border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -57,7 +67,7 @@ button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--key);outline-offset:-2px}
 button.primary{background:var(--ink);color:var(--paper);font-weight:650}
 button.danger{color:light-dark(#ba2432,#ffa6ad)}
-${Object.entries(LOOK_PANELS).map(([id, own]) => `dialog[data-look=${id}]{${own}}`).join('\n')}
+${panelTokens('dialog')}
 dialog[data-look] header{background:var(--paper)}
 dialog[data-look].editor main{border-radius:var(--r);background:var(--paper)}
 dialog[data-look].editor header{background:var(--surface)}

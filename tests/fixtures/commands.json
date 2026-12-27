@@ -1067,6 +1067,31 @@
       ]
     },
     {
+      "id": "settings-themes",
+      "command": "settings-themes",
+      "title": [
+        {
+          "text": "Themes"
+        }
+      ],
+      "words": [
+        "themes",
+        "theme store",
+        "change theme",
+        "browse themes",
+        "get themes"
+      ],
+      "icon": "themes",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "themes.open",
+          null
+        ]
+      ]
+    },
+    {
       "id": "settings-appearance",
       "command": "settings-appearance",
       "title": [
@@ -1093,35 +1118,6 @@
         ]
       ],
       "category": "appearance"
-    },
-    {
-      "id": "settings-themes",
-      "command": "settings-themes",
-      "title": [
-        {
-          "text": "Themes"
-        }
-      ],
-      "words": [
-        "themes",
-        "theme store",
-        "browse themes",
-        "get themes"
-      ],
-      "icon": "themes",
-      "key": null,
-      "on": true,
-      "run": [
-        [
-          "settings.category",
-          "themes"
-        ],
-        [
-          "settings.open",
-          null
-        ]
-      ],
-      "category": "themes"
     },
     {
       "id": "settings-tabs",

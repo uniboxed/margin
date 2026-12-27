@@ -10,9 +10,9 @@
 // and Margin's own shortcuts wait meanwhile (`ui.recording`).
 import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
-import { motionSummary } from '../theme-motion.ts';
+import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, browserFixOf, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { saveField, saveThemeField, runField, browserFixOf, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP } from '../settings-form.ts';
 import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -158,27 +158,7 @@ export function installSettings(rt: SettingsHost) {
     el.blur();
   }, true);
 
-  // Settings' Themes drawn for the first time (its Refresh shown, the store not asked yet): Margin.app asked for its list.
-  let storeAsked = false;
-  let shareRequest = 0;
-  async function confirmShare(id: string, prompt: NonNullable<ReturnType<typeof storePrompt>>) {
-    const request = shareRequest;
-    const space = rt.vm?.space.id;
-    const themes = rt.host.userThemes;
-    const root = view.rootElement();
-    const css = await rt.host.shareCSS?.(prompt.id.slice('share-theme:'.length)).catch(() => undefined);
-    // Never open a late confirmation over a new dialog or a different page.
-    if (request !== shareRequest || !root?.isConnected || rt.ui.prompt || space !== rt.vm?.space.id || themes !== rt.host.userThemes ||
-        !rt.vm?.settingsForm?.fields.some(row => row.id === id && row.isButton)) return;
-    const advice = css && motionSummary(css);
-    rt.setUi({ prompt: advice ? { ...prompt, text: prompt.text + ' ' + advice } : prompt });
-  }
-  function askStore() {
-    if (storeAsked || !rt.vm?.settingsForm?.fields.some((x) => x.id === 'storeRefresh')) return;
-    if (rt.host.themeStore?.state) return; // (told already)
-    storeAsked = true;
-    rt.host.perform?.('theme.store.open');
-  }
+  const acts = themeActs(rt);
 
   // Settings › Brief drawn for the first time (Margin.app's word on it not had yet): asked for.
   let briefAsked = false;
@@ -195,38 +175,16 @@ export function installSettings(rt: SettingsHost) {
   }
 
   return {
-    afterRender() { sync(); askStore(); askBrief(); },
+    afterRender() { sync(); askBrief(); },
     /** A button of the form (settings.run). */
     run(id: string) {
-      shareRequest++;
+      acts.pressed();
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
-      // Themes (Margin.app): Import asks the app for its file picker; Remove asks first, in Margin's prompt.
-      if (id === 'themeImport') {
-        status('themeImport', 'Choose a theme’s folder or a .margintheme file…');
-        return rt.host.perform?.('theme.import') === true;
-      }
-      // Load Unpacked asks for the app's folder picker; Unlink stops following a linked theme's folder (it stays).
-      if (id === 'themeLink') {
-        status('themeLink', 'Choose a theme’s folder…');
-        return rt.host.perform?.('theme.link') === true;
-      }
-      if (id.startsWith(UNLINK_PREFIX) && f) {
-        const themeId = id.slice(UNLINK_PREFIX.length);
-        const done = rt.host.perform?.('theme.unlink', { id: themeId }) === true;
-        if (done) status('themeLink', 'Unlinked: the theme stays as it was last drawn, now a copy; its folder isn’t followed any more.');
-        return done;
-      }
-      // The theme store (Margin.app): its list asked again; a theme tried (downloaded, then previewed as an import is,
-      // Use Theme installing it) or updated the same way. Report and Share ask first, in Margin's prompt.
-      if (id === 'storeRefresh' && f) {
-        storeAsked = true;
-        status('storeRefresh', 'Loading the store’s themes…');
-        return rt.host.perform?.('theme.store.open') === true;
-      }
-      if (id.startsWith(STORE_TRY) && f) {
-        status(id, 'Downloading it…');
-        return rt.host.perform?.('theme.store.try', { id: id.slice(STORE_TRY.length) }) === true;
-      }
+      // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
+      // over a browser.
+      if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;
+      const theme = acts.run(id, () => !!f && !!rt.vm?.settingsForm?.fields.some((row) => row.id === id && row.isButton));
+      if (theme != null) return theme;
       // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
       // a tier's AI tested (its line says what came of it).
       if (f && id === 'briefOpen') return rt.host.perform?.('brief.open') === true;
@@ -297,12 +255,6 @@ export function installSettings(rt: SettingsHost) {
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
-      const prompt = f ? removePrompt(id, rt.host.userThemes ?? []) ?? storePrompt(id, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore }) : null;
-      if (prompt?.id.startsWith('share-theme:') && rt.host.shareCSS) {
-        void confirmShare(id, prompt);
-        return true;
-      }
-      if (prompt) { rt.setUi({ prompt }); return true; }
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);
       if (!request) return false;
       if (id === 'forgetPalette') {

@@ -53,7 +53,7 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
   // handed was refused, missing, or left no usable page, so it draws Arcadia,
   // bundled with the app. The theme's name isn't said: it may be what's broken.
   'theme-failed': {
-    text: 'Margin couldn’t draw the theme you chose, so it’s using Arcadia for now. Settings › Theme says why.',
+    text: 'Margin couldn’t draw the theme you chose, so it’s using Arcadia for now. Settings › Appearance says why.',
     actions: [{ id: 'settings', label: 'Settings', primary: true }, { id: 'ok', label: 'OK' }],
     ms: 20000,
     tab: false,

@@ -15,7 +15,7 @@
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
-import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { newSpaceTheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
@@ -61,6 +61,7 @@ import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
+import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installDrag } from './behaviors/drag.ts';
@@ -99,7 +100,7 @@ const JUST_SHOWN_MS = 2000;
 // after a choice that shows another tab, or until the page is hidden
 // (content/palette.js newTabCloser).
 const NEW_TAB_HOLD_MS = 1500;
-const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher']);
+const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher', 'openMarginPage']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
 // What a theme's address and its buttons do while a preview's card is up (`vm.address.preview`): its page's.
 const IN_CARD: Record<string, string | undefined> = { 'nav.back': 'preview.back', 'nav.forward': 'preview.forward', 'nav.reload': 'preview.reload', 'nav.reloadOrStop': 'preview.reload', 'tab.copyUrl': 'preview.copyUrl' };
@@ -383,6 +384,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     sidebarDocked: !!(host as { sidebarDocked?: boolean }).sidebarDocked,
     briefPage: !!host.briefAsked || !!ui.briefPage,
     settingsPage: !!host.settingsAsked || !!ui.settingsPage,
+    themesPage: !!host.themesAsked || !!ui.themesPage,
     // Margin.app's own window: Settings is its own tab there (margin://settings), never under the launcher's search.
     appWindow: !!host.appWindow,
     // The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time.
@@ -542,7 +544,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
     const out = buildViewModel({ state, platform: host.platform, settings, ui: {
-      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, settingsOpen: false } : {}),
+      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null,
     } });
     return out.space?.id === id ? out : null;
@@ -1122,11 +1124,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Settings can stay selected across Spaces without another marginPage message. Leave the visible
     // page in place through the swipe and theme change. Never create it in the outgoing theme or
     // cover a returning hosted window, even if the two models otherwise compare equal.
-    settingsSpace = waits && vm.ready && host.appWindow && host.launcher && host.settingsAsked ? pageSpace : null;
+    const kept = waits && vm.ready && host.appWindow && host.launcher;
+    settingsSpace = kept && host.settingsAsked ? pageSpace : null;
     if (pageTheme && !confirmed(pageTheme.id)) clearIncoming();
     if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearForm();
     if (view.holdLauncher) showForm();
-    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
+    // (The theme store the same: a theme chosen in it changes the window round it, and its page never blinks away.)
+    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage)
+      || !!kept && !!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes);
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
@@ -1717,6 +1722,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Margin's own pages over a browser (the launcher) open their Settings in place; Margin's window opens its Settings
     // tab (the host's openLauncher: HostedSession.swift, a margin://settings item).
     if (name === 'settings.open' && host.launcher && !host.appWindow) return local('settings.toggle', undefined, info);
+    // The theme store, for a space: the one named, the one being edited (what's typed there kept first), else the one shown.
+    if (name === 'themes.open') {
+      if (!host.appWindow) return refuse(name, arg, 'themes.open: no theme store here');
+      const edited = ui.editor?.spaceId ?? null;
+      if (edited) behaviors.editor.save();
+      behaviors.themeStore.aim(arg || edited);
+    }
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
@@ -1725,6 +1737,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     if (way === 'split' && !splitsWithFront()) way = 'plain';
     const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
+    // (A new space: the theme chosen for new ones in the theme store, if there is one.)
+    const fresh = request.kind === 'send' && request.type === 'createSpace' ? newSpaceTheme(state?.settings, host.platform?.features) : null;
+    if (fresh && request.kind === 'send') request.payload.theme = fresh;
     // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
     if (name === 'palette.run' && way === 'split' && request.kind === 'send') {
       const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
@@ -2262,6 +2277,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     fit: installFit(rt),
     settings: installSettings(rt),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
+    // Margin's theme store (margin://themes, Margin.app's own window: ui/theme-store/).
+    themeStore: installThemeStore(rt),
   });
   const list = Object.values(behaviors);
 
@@ -2465,6 +2482,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */
     pickerTicks: () => feedback.played,
+    /** The theme store's own tree, for the tests (closed to the page); null while it isn't shown. */
+    themeStoreParts: (): ShadowRoot | null => behaviors.themeStore.parts(),
+    themeTryParts: (): ShadowRoot | null => behaviors.themeStore.tryParts(),
+    /** The space the theme store is for: a theme added is used there (host/overlay.ts). */
+    themeStoreSpace: (): string | null => behaviors.themeStore.space(),
     /** The new-tab launcher's field focused, by the host's word (its overlay shown over a new window: behaviors/palette.js). */
     focusLauncher: () => !!behaviors.palette?.focusLauncher(),
     /** The tab list's scroll: saved now (before a switch), or set (a page prepared for a show). */

@@ -1,6 +1,6 @@
 // The space editor (themes/arcadia/sidebar.js, "space editor"): its name,
-// emoji, color and theme (`editor.themes`, each `editor.theme` with its id;
-// 2026-11-20: a theme per space, asked as it's made), and deleting it. The theme draws it: its
+// emoji, color and theme (a button to the theme store, `themes.open` with the space's id, what's typed here saved first;
+// a theme from before the store lists `editor.themes`, each `editor.theme` with its id), and deleting it. The theme draws it: its
 // `<template m-part="space-editor">` goes in `<m-editor>` while `editor` is
 // set, with the fields `m-input="space-name"` and `m-input="space-emoji"`,
 // the swatches (`editor.colors`, each `editor.color` with its id), and

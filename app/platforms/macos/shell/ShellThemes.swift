@@ -10,13 +10,14 @@
 //                           here (`pendingLink`) until the page's Use Theme: the path never comes from a page.
 //   theme.save { value }    a theme the page checked and the person chose to use: stored, the index
 //                           to every window and linked copy, and Margin's own settings set to it.
+//     { space: id }         …for one space (the theme store's): that space's theme, Margin's own settings as they were.
 //     { linked: true }      …the folder just picked (`pendingLink`) linked to it and followed from now on.
 //     { link: id }          …a linked folder's theme read again and checked (`linkedFolderChanged`): stored
 //                           again (only for the theme linked under that id), drawn again, nothing chosen.
 //     { store: true }       …a theme from the theme store (`theme.store.try` just downloaded it): stored with the
 //                           store's version and package (ShellThemeStore.swift), so an update can be offered.
 //   theme.unlink { id }     its folder followed no more; the theme stays as it was last stored.
-//   theme.store.open        Settings' Themes: the store's list, checked (`themeStore` { state, rows | message }).
+//   theme.store.open        the theme store's page: the store's list, checked (`themeStore` { state, rows | message }).
 //   theme.store.try { id }  a store theme downloaded and checked against the list, then to the page as an import's
 //                           file is (`themeFile` with `store`): previewed, and Use Theme installs it.
 //   theme.store.report { id, reason }, theme.share { id }: a report; one of the person's own themes uploaded. Each
@@ -148,11 +149,13 @@ extension Shell {
     }
 
     // A Margin window's page asked (the core's `theme` route): its replies go to that window's page; a theme chosen is
-    // set in Margin's own settings, as Settings' Theme choice sets it.
+    // the asked space's (`space`: the theme store's), else set in Margin's own settings.
     func themeAsked(_ name: String, _ payload: JSONObject, window: Int?) {
         let controller = window.flatMap { id in marginWindows?.controllers.first { $0.id == id } } ?? marginWindows?.front
         performTheme(name, payload, reply: { [weak controller] json in controller?.push(json) }, chose: { [weak controller] id in
-            _ = controller?.ask("updateSettings", ["patch": ["theme": id]])
+            if name == "theme.save", let space = payload["space"] as? String {
+                _ = controller?.ask("setSpaceTheme", ["spaceId": space, "theme": id])
+            } else { _ = controller?.ask("updateSettings", ["patch": ["theme": id]]) }
         })
     }
 
@@ -188,7 +191,7 @@ extension Shell {
                 reply(said(message))
             }
         case "theme.store.open":
-            // Settings' Themes: the store's list, checked, each theme with what it is to this install.
+            // The theme store's page: the store's list, checked, each theme with what it is to this install.
             Task { [weak self] in
                 guard let self else { return }
                 let shown = await userThemes.storeClient.catalog(installed: userThemes.store.list())
@@ -282,6 +285,7 @@ extension Shell {
                 Task { _ = try? await entry.connection.request(type: "updateSettings", payload: ["patch": ["theme": "arcadia"]], windowId: nil) }
             }
             themesListChanged()
+            marginWindows?.themeStored() // (a space that had it: drawn with the next one down, hostedTheme)
         default:
             Diagnostics.note("\(name) isn't the app's yet")
         }
@@ -322,7 +326,7 @@ extension Shell {
     // The index as Margin's windows and the copies get it.
     var themesListJSON: String { jsonString(userThemes.store.list()) ?? "[]" }
 
-    // The index changed: every Margin window and every linked copy told; and Settings' Themes, if it was shown, what each
+    // The index changed: every Margin window and every linked copy told; and the theme store's page, if it was shown, what each
     // store theme is now (installed, an update, yours).
     func themesListChanged() {
         marginWindows?.tellThemes()

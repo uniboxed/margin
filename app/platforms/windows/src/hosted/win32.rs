@@ -1840,6 +1840,15 @@ impl Runner {
                     Ok((id, bytes)) => {
                         say(&format!("themes: one stored ({bytes} bytes)"));
                         self.themes_changed();
+                        // (For one space, the theme store's: that space's theme, Margin's own settings as they were.)
+                        if let Some(space) = payload.get("space").and_then(Value::as_str) {
+                            let its = json!({ "spaceId": space, "theme": id });
+                            let done = self.library.perform("setSpaceTheme", &its);
+                            if !done.outcome.requests.is_empty() {
+                                self.input(json!({ "type": "edited" }));
+                            }
+                            return self.draw();
+                        }
                         let patch = json!({ "patch": { "theme": id } });
                         let patch = patch.as_object().cloned().unwrap_or_default();
                         if self.source.borrow_mut().perform(&self.library, "updateSettings", &patch, wall_ms(), &say) {
@@ -1870,8 +1879,8 @@ impl Runner {
                         self.themes_changed();
                         if chosen {
                             self.settings_changed();
-                            self.draw();
                         }
+                        self.draw(); // (a space that had it: drawn with the next one down)
                     }
                     Err(e) => log::warn(format!("hosted: themes: one couldn't be removed: {e}")),
                 }

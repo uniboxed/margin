@@ -89,7 +89,7 @@ export const ACTIONS = Object.freeze({
   'space.setName': Object.freeze({ space: 'space', name: 'name' }),
   // (`emoji: null` removes the space's icon: Arc's space with none, a dot in the switcher; M2.10.)
   'space.update': Object.freeze({ space: 'space', name: 'name', emoji: 'emoji?', color: 'hex?', theme: 'theme?' }),
-  // A space's theme (ui/space-theme.ts; null: none, the profile's): its menu's Theme items, Settings' Theme.
+  // A space's theme (ui/space-theme.ts; null: none, the profile's): chosen in the theme store.
   'space.setTheme': Object.freeze({ space: 'space', theme: 'theme?' }),
   // A space's background (M2.9: Edit Theme Color, ui/behaviors/background-picker.ts): the picker opened for it, and
   // what it saves (null: none, the theme's own; `color` its key colour, null: as it is).
@@ -210,6 +210,8 @@ export const ACTIONS = Object.freeze({
   // A Margin window of its own (the command bar's New Window: margin-core library/commands.rs), as ⌘N makes it.
   'window.new': 'none',
   'settings.open': 'none',
+  // The theme store (margin://themes, ui/theme-store/), for a space (none: the one in front).
+  'themes.open': 'optional-space',
   // Margin's notices and prompts (the `notice` and `prompt` parts): one of
   // the shown one's buttons, or closing it. The new-tab launcher's "Show all".
   'notice.run': 'notice-item',
@@ -240,7 +242,7 @@ export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
-export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'themes', 'tabs', 'browsing', 'apps', 'browser', 'brief', 'keyboard']);
+export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'tabs', 'browsing', 'apps', 'browser', 'brief', 'keyboard']);
 
 // An id as the state holds it: a tab id is a safe integer (the browser's),
 // other ids are short strings of letters, digits, '-', '_' and ':'.
@@ -483,6 +485,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | window.minimise    | none              | host (the app's window)       |                                         |
 // | window.fullscreen  | none              | host (the app's window)       |                                         |
 // | settings.open      | none              | openLauncher                  | { windowId }                            |
+// | themes.open        | none, or space id | openMarginPage                | { windowId, page: 'themes' }            |
 // | notice.run         | notice item id    | local: the host's (the notice's button), then it closes |              |
 // | notice.close       | none              | local                         |                                         |
 // | prompt.run         | prompt item id    | local: the host's (the prompt's button), then it closes |              |
@@ -637,6 +640,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     // On a web page: Margin's start page, its Settings open (Margin's own
     // pages toggle the form: ui/runtime.ts).
     case 'settings.open': return send('openLauncher', { windowId, settings: true });
+    case 'themes.open': return send('openMarginPage', { windowId, page: 'themes' });
     case 'archive.restore': return send('restoreArchive', { archiveId: arg, windowId });
     case 'archive.restoreLast': return send('restoreLastArchive', { windowId });
     case 'media.toggle': return send('mediaControl', { command: 'toggle' });

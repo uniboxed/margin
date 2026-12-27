@@ -86,6 +86,8 @@ export type Host = {
   readonly inNewTab?: boolean,
   readonly briefAsked?: boolean,
   readonly settingsAsked?: boolean,
+  /** Margin.app's own window with the theme store in front (margin://themes: ui/theme-store/). */
+  readonly themesAsked?: boolean,
   readonly launcher?: boolean,
   /** Drawn in Margin.app's own window (ui/host-app.ts): Settings is a tab of its own there (margin://settings). */
   readonly appWindow?: boolean,
@@ -164,6 +166,6 @@ export type Host = {
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */
   shareCSS?(id: string): Promise<string | undefined>,
-  // Margin.app's theme store as Settings' Themes shows it (`{ state, rows, message }`), for its Report prompt.
+  // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

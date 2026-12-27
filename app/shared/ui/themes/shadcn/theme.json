@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Black, white and hairlines",
-  "description": "The look of today's web apps: near-white, thin lines, small type, and the page in a card with its own header.",
+  "description": "The look of today’s web apps: near-white, thin lines, small type, and the page in a card with its own header.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Geist.txt. Icons: ISC (some icons MIT, from Feather), see icons/LICENSE-Lucide.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

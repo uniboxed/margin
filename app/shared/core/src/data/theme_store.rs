@@ -447,7 +447,7 @@ pub fn state_of(entry: &StoreEntry, installed: &[Object]) -> (&'static str, Opti
     (if newer { "update" } else { "installed" }, Some(version))
 }
 
-/// The rows Settings' Themes shows: each entry with its state, newest first.
+/// The rows the theme store's page shows: each entry with its state, newest first.
 pub fn catalog(entries: &[StoreEntry], installed: &[Object]) -> Vec<Value> {
     let mut rows: Vec<&StoreEntry> = entries.iter().collect();
     rows.sort_by(|a, b| b.updated.total_cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
