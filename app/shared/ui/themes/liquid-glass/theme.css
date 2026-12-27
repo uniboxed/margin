@@ -484,12 +484,12 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 .m-renaming { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 1px; border-radius: 6px; background: var(--field); color: var(--label); min-width: 2ch; cursor: text; }
 
 /* ---- Menus (Margin's <m-menu>, the "menu" part): a small glass panel ------ */
-.menu { min-width: 190px; max-width: 300px; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; border-radius: 14px; font: 13px/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--label); cursor: default; -webkit-user-select: none; user-select: none; animation: lg-fade .12s ease-out; }
-.menu-item { display: block; height: 26px; line-height: 26px; padding: 0 10px; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.menu { min-width: 190px; max-width: 300px; max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; border-radius: 14px; font: 13px/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--label); cursor: default; -webkit-user-select: none; user-select: none; animation: lg-fade .12s ease-out; }
+.menu-item { flex: none; display: block; height: 26px; line-height: 26px; padding: 0 10px; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .menu-item:focus { background: var(--accent); color: var(--on-accent); outline: none; }
 .menu-item.danger { color: var(--danger); }
 .menu-item.danger:focus, .menu-item.confirming { background: var(--danger); color: var(--on-accent); }
-.menu-sep { height: 1px; margin: 5px 10px; background: var(--separator); }
+.menu-sep { flex: none; height: 1px; margin: 5px 10px; background: var(--separator); }
 @keyframes lg-fade { from { opacity: 0; } }
 
 /* ---- The space editor (Margin's <m-editor>, the "space-editor" part) ------ */

@@ -605,12 +605,12 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .picker button:focus-visible, .picker [m-knob="key"]:focus-visible, .picker m-picker-slider:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Context menus (Margin's <m-menu>, the "menu" part): a panel, 13 px rows, a soft wash under the pointer. */
-.menu { min-width: 200px; max-width: 300px; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 3px 3px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color: var(--ink); animation: nb-pop .14s var(--ease); }
-.menu-item { display: block; height: 28px; line-height: 28px; padding: 0 10px; border-radius: 7px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.menu { min-width: 200px; max-width: 300px; max-height: calc(100vh - 12px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 3px 3px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color: var(--ink); animation: nb-pop .14s var(--ease); }
+.menu-item { flex: none; display: block; height: 28px; line-height: 28px; padding: 0 10px; border-radius: 7px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .menu-item:focus { background: var(--panel-hover); outline: none; }
 .menu-item.danger { color: var(--danger); }
 .menu-item.danger:focus, .menu-item.confirming { background: var(--danger); color: var(--on-danger); }
-.menu-sep { border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); margin: 4px 6px; }
+.menu-sep { flex: none; border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); margin: 4px 6px; }
 @keyframes nb-pop { from { opacity: 0; transform: translateY(-3px); } }
 
 /* The space editor (Margin's <m-editor>, the "space-editor" part) */
