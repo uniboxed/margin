@@ -1064,6 +1064,32 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         }
     }
 
+    private let keysQueue = DispatchQueue(label: "margin.pane-hover.keys", qos: .userInteractive)
+    func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool {
+        guard !refuses, ![CGMouseButton.left, .right, .center].contains(where: { CGEventSource.buttonState(.combinedSessionState, button: $0) }) else { return false }
+        // (Who the keys are with, a search field over everything included: its app is never the front one. Asked beside this thread:
+        // the wait for a busy app can't be set for the whole system's element alone.)
+        let done = DispatchSemaphore(value: 0), found = OSAllocatedUnfairLock<pid_t?>(initialState: nil)
+        keysQueue.async {
+            var pid: pid_t = 0
+            if let v = self.attr(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute), CFGetTypeID(v) == AXUIElementGetTypeID(), AXUIElementGetPid(v as! AXUIElement, &pid) == .success { found.withLock { [pid] in $0 = pid } }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + 0.05) == .success else { return false }
+        let ours = Set(panes.map(\.pid)), pid = found.withLock { $0 }
+        if let pid, pid != getpid() {
+            guard ours.contains(pid) else { return false }
+            // (In a window of that app's own that's no pane: its settings, a question it asks.)
+            if let n = keyState(pid: pid, until: until)?.window, !panes.contains(where: { $0.window == n }) { return false }
+        }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return !list.contains { w in
+            func number(_ key: CFString) -> Double { (w[key as String] as? NSNumber)?.doubleValue ?? 0 }
+            let owner = pid_t(number(kCGWindowOwnerPID)), layer = Int(number(kCGWindowLayer))
+            return layer >= Int(CGWindowLevelForKey(.popUpMenuWindow)) && !PaneClick.overlay(layer: layer) && number(kCGWindowAlpha) > 0 && (owner == getpid() || ours.contains(owner))
+        }
+    }
+
     // The tap runs off the main thread. A busy app must never block the
     // pointer indefinitely. A late reply only signals this one lookup and
     // cannot deliver an event or approve a subsequent click.

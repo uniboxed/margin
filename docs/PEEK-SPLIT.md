@@ -164,7 +164,8 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 - **Dividers** move the panes' windows live, as the sidebar's edge does
   ([decision](../decisions/2026-12-24-split-divider-live.md)). Let go, `split.resize` saves the ratios. Escape or cancelled
   pointer capture puts the sizes back. Double-click resets to equal sizes.
-- **Focus:** a click in a pane focuses it (keys, the sidebar's highlight). ⌘W closes the focused pane's tab: the split
+- **Focus:** the pane the pointer comes into has the keys and the sidebar's highlight, as has one clicked
+  ([decision](../decisions/2026-12-27-focus-follows-the-pointer.md), `PaneHover.swift`). ⌘W closes the focused pane's tab: the split
   goes on with the rest, or ends at one. The first click in another pane goes through (the pane click tap,
   `PaneClickTap.swift`).
 - **Every pane draws active** (`PanesActive.swift`, DECISIONS.md 2026-11-21): each visible pane whose app isn't the

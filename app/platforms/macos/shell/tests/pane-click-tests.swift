@@ -67,6 +67,8 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     var origins: [Int: CGPoint] = [:]
     var hit: Bool? // what the pointer really goes to at a press, under a window listed over the whole pane (nil: no answer)
     func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { hit }
+    var isFree = true // the keys may go from pane to pane (pane-hover-tests.swift)
+    func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool { isFree }
     var strange: Set<pid_t> = [] // whose windows are in front of all of these
     func strange(above window: Int, besides: Set<pid_t>) -> Bool { !strange.subtracting(besides).isEmpty }
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {

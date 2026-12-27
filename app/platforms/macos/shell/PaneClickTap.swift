@@ -184,6 +184,7 @@ nonisolated struct PaneClickResult: Equatable, Sendable {
     var ms: Double // from the press's arrival to its window key (or the give-up)
     var crossApp = false // its app made the front app (another app had the keys)
     var number = 0 // the press's event number (the window server's mouseEventNumber)
+    var hover = false // no press: the pointer came into its pane (PaneHover.swift)
 }
 
 // A pane's window made key, as the tap's thread asks it (HostSystem.swift `AXPaneFocus`; a test's stand-in). Every call
@@ -211,6 +212,9 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     // given to it, its upper left at `origin`. False: neither is there, and the press goes on as it came.
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool
     func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool
+    // Whether the keys can go from pane to pane now with nobody the worse: they're in one of these windows or with Margin, no
+    // button is down and no menu of theirs is open.
+    func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool
     // Another app's ordinary window in front of it, wherever that one is (`besides`: the split's own apps).
     func strange(above window: Int, besides: Set<pid_t>) -> Bool
     // A window that stays put (StayPut.swift): its bounds now; what lies at a press in it, asked beside the press; its app
@@ -225,6 +229,7 @@ extension PaneFocusing {
     nonisolated func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     nonisolated func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { false }
     nonisolated func strange(above window: Int, besides: Set<pid_t>) -> Bool { false }
+    nonisolated func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool { false }
     nonisolated func windowBounds(_ window: Int) -> CGRect? { nil }
     nonisolated func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? { nil }
     nonisolated func asks(pid: pid_t) -> AppAnswer? { nil }
@@ -592,6 +597,43 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         return true
     }
 
+    // The pointer has come into the pane at `point` (PaneHover.swift): its window has the keys, nothing raised, nothing pressed.
+    // On the tap's thread: a press right after waits for it.
+    func hovered(_ point: CGPoint) {
+        let t0 = focuser.now()
+        lock.lock()
+        let scene = self.scene, busy = redirect != nil
+        if let g = given, t0 - g.at > givenFor { given = nil }
+        let focused = given?.window ?? scene?.focused
+        lock.unlock()
+        guard !busy, gift == nil, let scene else { return }
+        let pane: PaneClickScene.Pane
+        switch PaneClick.decide(point, flags: [], otherButtons: false, scene: scene, focused: focused, cover: { self.cover(point, $0, scene.marginWindows) }) {
+        case .hold(let p), .give(let p): pane = p
+        case .pass, .covered: return
+        }
+        let until = t0 + cap
+        guard pane.window != focused, focuser.free(scene.panes, until: until) else { return }
+        func has() -> Bool { focuser.keyState(pid: pane.pid, until: until).map { $0.front && $0.window == pane.window } ?? false }
+        let already = has()
+        if !already {
+            let others = scene.panes.filter { $0.pid == pane.pid && $0.window != pane.window }.map(\.window)
+            guard focuser.keysOnly(pid: pane.pid, window: pane.window, from: others)
+                    || !pane.under && focuser.focus(pid: pane.pid, window: pane.window, frontmost: true, until: until) else { return }
+            while !has() {
+                guard focuser.now() < until else {
+                    report(PaneClickResult(window: pane.window, pid: pane.pid, outcome: .notKey, ms: ms(since: t0), crossApp: true, hover: true))
+                    return
+                }
+                focuser.pause(every)
+            }
+        }
+        lock.lock()
+        given = (pane.window, focuser.now())
+        lock.unlock()
+        report(PaneClickResult(window: pane.window, pid: pane.pid, outcome: .delivered(already: already), ms: ms(since: t0), crossApp: !already, hover: true))
+    }
+
     // Another window over `pane` at a press. One listed over the whole pane can let the pointer through all of it but a
     // small part (Notification Center's, over the display on macOS 27.3, layer 23: every press in a split was let go for
     // it, the real Mac 2026-12-22): the window the pointer really goes to there is asked for, never a layer or an app
@@ -693,6 +735,7 @@ nonisolated protocol PaneClickTapping: AnyObject {
     func update(_ scene: PaneClickScene?)
     func claimed(number: Int, at point: CGPoint) -> Bool
     func claimedPanel(number: Int) -> Bool
+    func hovered(_ point: CGPoint)
 }
 
 // The event tap: a session tap at the head, active, on left presses only, on a thread of its own with its own run loop.
@@ -781,6 +824,14 @@ nonisolated final class PaneClickTap: PaneClickTapping, @unchecked Sendable {
         splitSaid(running: nil)
     }
     func claimed(number: Int, at point: CGPoint) -> Bool { core.claimed(number: number, at: point) }
+    func hovered(_ point: CGPoint) {
+        lock.lock()
+        let loop = stopped ? nil : self.loop
+        lock.unlock()
+        guard let loop else { return }
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [core] in core.hovered(point) }
+        CFRunLoopWakeUp(loop)
+    }
 
     // `pane clicks: on` while the tap runs and its scene has a split's panes, `off` once either is over: said once each
     // way, from whichever thread saw the change (the main thread's scene, the tap's own thread starting). `running`: the

@@ -1441,6 +1441,12 @@ final class HostedSession {
         let id = engine.target(ofWindow: r.window)?.id
         let who = id.map { "host: \($0)" } ?? "host: window \(r.window)"
         let had = engine.shown.map { " while \($0) had the keys" } ?? ""
+        if r.hover {
+            guard case .delivered(let already) = r.outcome else { return Diagnostics.note("\(who): the pointer in its pane\(had): its window \(r.window) not key within \(r.ms) ms") }
+            Diagnostics.note("\(who): the pointer in its pane\(had): its window \(r.window) key \(already ? "already" : "in \(r.ms) ms")")
+            if let id, w.id == hostingWindow { pressedHost(id, in: w, fronted: true) }
+            return
+        }
         switch r.outcome {
         case .delivered(let already):
             Diagnostics.note(already ? "\(who): a click in its pane\(had): its window \(r.window) key already (\(r.ms) ms; Margin's word behind): the click delivered"

@@ -4523,6 +4523,7 @@ final class MarginWindows {
         pointer.onMove = { [weak self] at, held in
             guard self?.isHeld != true else { return } // (over Mission Control's row and pictures, not Margin's own)
             for c in self?.controllers ?? [] { c.pointerMoved(at, buttonsDown: held) }
+            self?.paneHover.moved(at, held: held)
             // (Without separate Spaces only the main display has a menu bar: none to be had at another one's top.)
             if let desktop = self?.desktop, desktop.on, let s = self?.front?.window.screen, NSScreen.screensHaveSeparateSpaces || s == NSScreen.screens.first {
                 desktop.pointer(at, in: ScreenGeometry.appKitRect(s.frame), band: DesktopLook.top(of: s))
@@ -5232,6 +5233,16 @@ final class MarginWindows {
     var onComesUp: ((Int, @escaping @Sendable () -> Void) -> Void)? // a press waits for the split to be over another app's window
     var onWindowZoomed: ((Int) -> Void)? // a double click in its title bar that went on to it
     private(set) var paneTap: PaneClickTapping?
+    private var splitScene: PaneClickScene? // the split's panes as the tap has them
+    // The pane the pointer comes into has the keys (PaneHover.swift).
+    private(set) lazy var paneHover: PaneHover = {
+        let h = PaneHover()
+        h.scene = { [weak self] in self?.splitScene.flatMap { self?.hoverFocus() == true ? $0 : nil } }
+        h.ask = { [weak self] at in if self?.menusTracking == 0 { self?.paneTap?.hovered(at) } }
+        return h
+    }()
+    // Off, a pane is focused by a click in it (`defaults write com.unibox.margin MarginHoverFocus -bool NO`, asked at each move).
+    var hoverFocus: () -> Bool = { UserDefaults.standard.object(forKey: "MarginHoverFocus") as? Bool != false }
     private(set) var paneTapsMade = 0 // (the tests read them)
     private(set) var paneTapsEnded = 0
     private var paneTapEnd: DispatchWorkItem?
@@ -5243,8 +5254,9 @@ final class MarginWindows {
     // window closed): the tap made, told, or let go. The split's panes, and every hosting window's panel with them, or
     // alone (docs/SIDEBAR-PRESS.md).
     func paneSceneChanged() {
-        guard !isHeld else { return paneTap?.update(nil) ?? () } // (a press in Mission Control is that one's)
+        guard !isHeld else { splitScene = nil; return paneTap?.update(nil) ?? () } // (a press in Mission Control is that one's)
         let split = closingAll ? nil : controllers.lazy.compactMap { $0.paneScene }.first
+        splitScene = split
         let panels = closingAll || !sidebarTap() ? [] : controllers.compactMap { $0.panelScene }
         var scene = split
         if !panels.isEmpty {
