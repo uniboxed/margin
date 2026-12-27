@@ -413,8 +413,9 @@ export function installSplit(rt: Rt) {
   // at 570: the real screen, 2026-11-28 17:33) and the edge its arrow was on (it stays there, pointing back); null: none.
   type Opened = { split: string, item: string, need: [number, number] | null, edge: SplitSide };
   let opened: Opened | null = null;
-  // A pane that opened by itself, its browser's toolbar in it (Margin.app's `paneOpens`), and the one open before it.
-  let itself: { split: string, item: string, before: Opened | null } | null = null;
+  // A pane that opened by itself, its browser's toolbar in it (Margin.app's `paneOpens`), and the one open before it;
+  // `gone`: its panel has gone since, the split not yet back (another may come in the same frame: its own opening).
+  let itself: { split: string, item: string, before: Opened | null, gone?: boolean } | null = null;
   // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), when it began (the
   // page's clock, ms).
   let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
@@ -672,7 +673,7 @@ export function installSplit(rt: Rt) {
     }
     if (!opened || opened.split !== split.id || drag) return null;
     const o = openedSizes(split, opened.item);
-    if (!o) opened = null;
+    if (!o && !(itself?.gone && itself.item === opened.item)) opened = null; // (`opensItself` puts that one back)
     return o;
   }
   // Opens `item` (null: the split back at its ratios), moving there over EXPAND_TIME, the windows following each frame (or at once).
@@ -714,7 +715,7 @@ export function installSplit(rt: Rt) {
   // and the dividers are the person's after that), and the split is as it was once that's gone.
   function opensItself(split: Split | null): void {
     const wants = host().paneOpens?.item ?? null;
-    if (drag || motion || itself && wants === itself.item) return;
+    if (drag || motion || itself && !itself.gone && wants === itself.item) return;
     if (itself) {
       const { split: its, item, before } = itself;
       itself = null;
@@ -880,6 +881,7 @@ export function installSplit(rt: Rt) {
       return;
     }
     if (opened && opened.split !== split.id) opened = null;
+    if (itself && host().paneOpens?.item !== itself.item) itself.gone = true;
     // (The arrows read after the layout this makes, whether or not anything below changes: an app's minimum may.)
     watch();
     arrowsSoon();

@@ -376,6 +376,15 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtPaneOpens(null));
           await itsWidth(room / 2, 'the panel gone: at its sizes');
         }
+        // One panel gone and another there within a frame: open for that one too.
+        await ev((a) => T.rtPaneOpens({ item: a.i, need: [a.w, 0] }), { i: cutId, w: need });
+        await itsWidth(need, 'opened by itself');
+        await elapse(400, 'its opening over');
+        await ev((a) => { T.rtPaneOpens(null); T.rtPaneOpens({ item: a.i, need: [a.w, 0] }); }, { i: cutId, w: need });
+        await frames(page);
+        await itsWidth(need, 'open for the next one');
+        await ev(() => T.rtPaneOpens(null));
+        await itsWidth(room / 2, 'that one gone too');
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow after'); });
         // Live as a divider's dragged (Tirth, 2026-12-20): a pane narrowed past its app's minimum shows its arrow, on its
         // cut edge, while the divider's still held; widened again in the same drag, it's gone before the divider's let go.
