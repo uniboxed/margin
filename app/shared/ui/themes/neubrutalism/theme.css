@@ -176,16 +176,8 @@
   pointer-events: none;
   background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
   background-size: 18px 18px;
-  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, var(--page-left) var(--frame-top);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right)) calc(100% - var(--frame-top) - var(--frame));
-  -webkit-mask-composite: xor;
-  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
-  mask-repeat: no-repeat;
-  mask-position: 0 0, var(--page-left) var(--frame-top);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right)) calc(100% - var(--frame-top) - var(--frame));
-  mask-composite: exclude;
+  /* (A path, not a mask: drawn again each frame of a space's slide, a mask took twice the drawing in Safari's engine.) */
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--page-left) var(--frame-top), var(--page-left) calc(100% - var(--frame)), calc(100% - var(--page-right)) calc(100% - var(--frame)), calc(100% - var(--page-right)) var(--frame-top), var(--page-left) var(--frame-top));
 }
 [data-sidebar="hidden"], [data-sidebar="peek"] { --page-left: var(--frame); }
 /* Windowed: the window's rounded corners and its controls at the top left; the card keeps the whole gutter above it. */
