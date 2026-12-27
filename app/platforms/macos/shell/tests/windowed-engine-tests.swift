@@ -357,6 +357,12 @@ private func hostRigTests() {
         r.close("page#card")
         r.pass(1)
         r.shows("kit: ...closed: the page again", "page")
+        // (A card without a bar: as much of its title bar above it as Margin's own can cover, the rest in it.)
+        let whole = card.minY - (r.frame("page#card")?.minY ?? 0)
+        r.engine.cardRoom = { min($0, 12) }
+        r.lays([("page", .main, nil), ("page#card", .card, card)], focused: "page#card")
+        let f = r.frame("page#card") ?? .zero
+        check("kit: a card without a bar: 12 points of its title bar above it, its other edges on the card's", whole > 12 && f == CGRect(x: card.minX, y: card.minY - 12, width: card.width, height: card.height + 12), "\(f), \(whole) before")
     }
     // The page area wider at once, then dragged back.
     do {

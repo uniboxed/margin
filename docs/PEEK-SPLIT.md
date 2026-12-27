@@ -100,6 +100,9 @@ Expand.
 - **Rect:** the theme's `preview` part has an `m-preview-page` element; the overlay measures it as it measures `<m-page>`
   and the app places the card window there. Margin's default part: centred, 8% side and 7% top/bottom margins,
   420×320 minimum, a 52 pt bar for the theme above the page (at least: the card window's Safari toolbar rests in those 52 pt) (back, forward, the address, copy, Expand, close).
+  In Arcadia on the Mac there's no bar (2026-12-27, [decision](../decisions/2026-12-27-the-preview-card-without-a-bar.md)): the card
+  is 10 pt from the page card's top and bottom and 81% as wide, over the page's toolbar too, its three buttons beside it. What's
+  left of the window's title bar in the card is painted over in the page's own colour (`MarginWindowController.cardRoom`, `updateWindowAppGround`).
 - **Look:** the overlay dims the page area (translucent, so main shows through, dimmed), the card's page area is
   clear and its window is in the hole. Open: dim to its level and the card from 0.96 scale and 0 opacity, 150 ms,
   transform and opacity only; the window revealed at the end (it's under the card's loader until it's in place).
@@ -165,8 +168,8 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   ([decision](../decisions/2026-12-24-split-divider-live.md)). Let go, `split.resize` saves the ratios. Escape or cancelled
   pointer capture puts the sizes back. Double-click resets to equal sizes.
 - **Focus:** the pane the pointer comes into has the keys and the sidebar's highlight, as has one clicked
-  ([decision](../decisions/2026-12-27-focus-follows-the-pointer.md), `PaneHover.swift`). ⌘W closes the focused pane's tab: the split
-  goes on with the rest, or ends at one. The first click in another pane goes through (the pane click tap,
+  ([decision](../decisions/2026-12-27-focus-follows-the-pointer.md), `PaneHover.swift`). ⌘W closes the whole
+  split ([decision](../decisions/2026-12-06-close-whole-split.md)); a pane's own × that pane. The first click in another pane goes through (the pane click tap,
   `PaneClickTap.swift`).
 - **Every pane draws active** (`PanesActive.swift`, DECISIONS.md 2026-11-21): each visible pane whose app isn't the
   front one is kept active by the window server's records (its caret, selection, active toolbar, `document.hasFocus()`),

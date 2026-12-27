@@ -1149,7 +1149,9 @@ impl Page {
                 } else {
                     v.rect
                 };
-                let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &page));
+                // (A preview's card may lie over Margin's own page toolbar: cut to the window's content, not the page area.)
+                let within = if v.role == role::CARD { content } else { page };
+                let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &within));
                 let Some(r) = r.filter(|r| r.width >= 1.0 && r.height >= 1.0) else { continue };
                 // Its window's own caption buttons taken out (never while a drag is followed), each piece with the
                 // corners `cut_buttons` gives it.
@@ -1180,12 +1182,12 @@ impl Page {
                 self.cut_radii.push(self.list_radii[k]);
             }
         }
-        if let Some(page) = page {
+        if page.is_some() {
             for (i, v) in self.visible.iter().enumerate() {
                 if v.role != role::CARD {
                     continue;
                 }
-                if let Some(r) = Cg::intersection(&v.rect, &page).filter(|r| r.width >= 1.0 && r.height >= 1.0) {
+                if let Some(r) = Cg::intersection(&v.rect, &content).filter(|r| r.width >= 1.0 && r.height >= 1.0) {
                     self.cuts.push((r, i));
                     self.cut_radii.push(None);
                 }

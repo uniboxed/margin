@@ -93,3 +93,5 @@ Things to revisit. Remove an item once it's done.
   before a release.
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
+- **A preview card closes in the panel's colour, not its page's** (decisions/2026-12-27-the-preview-card-without-a-bar.md): a dark page's
+  turns light for the 0.15 s it takes. The extension would have to say the card's colour, as it does a tab's (`toolbarTint`).

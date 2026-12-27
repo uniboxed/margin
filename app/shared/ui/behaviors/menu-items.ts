@@ -323,6 +323,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     }
     case 'preview':
       item('Open in Split View', 'preview.split');
+      item('Copy URL', 'preview.copyUrl');
       separator();
       for (const sp of state.spaces ?? []) item(`Open in ${sp.emoji ? sp.emoji + ' ' : ''}${sp.name}`, 'preview.openIn', sp.id);
       break;

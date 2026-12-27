@@ -38,9 +38,9 @@
         </div>
       </div>
 
-      <button class="btn address capsule" aria-label="Address: {{tab.url}}. Open command bar" m-action="palette.open">
+      <button class="btn address capsule" aria-label="Address: {{address.url}}. Open command bar" m-action="palette.open">
         <svg class="ico lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12" height="9" rx="2.5"></rect><path d="M8.75 10.5V8a3.25 3.25 0 0 1 6.5 0v2.5"></path></svg>
-        <span class="host ellipsis">{{tab.host}}</span>
+        <span class="host ellipsis">{{address.host}}</span>
       </button>
 
       <m-if test="favorites.hasItems">

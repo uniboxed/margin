@@ -92,7 +92,7 @@ test('the core is every OS\'s: no code of its own for one', () => {
 });
 
 test('the copies of the lists agree', () => {
-  const list = (file: string) => [...read(file).slice(read(file).indexOf('pub const FEATURES')).matchAll(/Feature::(\w+)/g)].map((m) => m[1]);
+  const list = (file: string) => [...read(file).split('pub const FEATURES')[1].split('];')[0].matchAll(/Feature::(\w+)/g)].map((m) => m[1]);
   const names = Object.fromEntries([...read('app/shared/core/src/page/features.rs').matchAll(/^ {4}(\w+) = "(\w+)",/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual([...FEATURES].sort(), Object.values(names).sort(), 'app/shared/ui/platform.ts FEATURES');
   assert.deepEqual([...MAC_FEATURES].sort(), list('app/platforms/macos/ffi/src/features.rs').map((f) => names[f]).sort(), 'the Mac\'s, in the tests');

@@ -323,8 +323,8 @@ impl Core {
                 self.card_grown(window);
                 return ok();
             }
-            "peek.back" | "peek.forward" => {
-                self.card_history(window, kind == "peek.back");
+            "peek.back" | "peek.forward" | "peek.reload" => {
+                self.card_navigate(window, &kind["peek.".len()..]);
                 return ok();
             }
             "peek.littleArc" => {

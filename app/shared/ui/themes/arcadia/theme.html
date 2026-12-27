@@ -52,13 +52,13 @@
     <!-- The address pill: the site of the tab in front; a click opens the command bar. Under the pointer, Arc's
          tools at its right: Copy URL, and Site Boosts. -->
     <div class="address-bar">
-      <button class="address" title="{{tab.url}}" aria-label="Search or enter address" m-action="palette.open">
-        <m-if test="tab.host">
-          <span class="host">{{tab.host}}</span>
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>
         </m-if>
       </button>
-      <m-if test="tab.host">
+      <m-if test="address.host">
         <span class="address-tools">
           <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
             <!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"><path stroke-width="1.34" d="M6.22 13.33A3.47 3.47 0 0 1 1.75 8.04L2.74 7.07M7.88 5.1A3.47 3.47 0 0 1 8.9 10.74L6.62 12.99A3.47 3.47 0 0 1 0.89 11.6M8.48 1.39A3.47 3.47 0 0 1 12.95 6.68L11.96 7.65M6.81 9.62A3.47 3.47 0 0 1 5.8 3.97L8.08 1.73A3.47 3.47 0 0 1 13.81 3.11"/></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 14 14" aria-hidden="true"><path pathLength="1" d="M2.06 7.87L5.02 11.94L11.94 2.06"></path></svg>
@@ -789,11 +789,12 @@
   </template>
 
   <template m-part="preview">
-    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}">
+    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
       <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
+      <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
       <div class="preview-dim" aria-hidden="true"></div>
       <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
-        <div class="preview-bar">
+        <m-if test="preview.bare"><m-else><div class="preview-bar">
           <m-if test="preview.isQuickTab">
             <input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
             <m-else>
@@ -806,7 +807,7 @@
             </m-else>
           </m-if>
           <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
-        </div>
+        </div></m-else></m-if>
         <m-if test="preview.hasSuggestions">
           <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
             <m-for each="preview.suggestions" as="s">
@@ -819,6 +820,14 @@
         </m-if>
         <m-preview-page class="preview-page"></m-preview-page>
       </div>
+      <!-- No bar over the card where the app hides its window's own (`bare`): its three buttons beside its corner. -->
+      <m-if test="preview.bare">
+        <div class="preview-tools">
+          <button class="preview-round" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M11.8 11.8 22.2 22.2M22.2 11.8 11.8 22.2"/></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.expand}}" m-attr:aria-label="{{preview.labels.expand}}" m-action="preview.expand"><!-- icon: expand --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M18.4 15.6 23.2 10.8M19 10.8h4.2V15M15.6 18.4 10.8 23.2M15 23.2h-4.2V19"/></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><rect x="10.8" y="11.8" width="12.4" height="10.4" rx="2"/><path d="M17 11.8v10.4"/></svg></button>
+        </div>
+      </m-if>
     </div>
   </template>
 

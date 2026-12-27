@@ -302,7 +302,7 @@ impl SlotBuf {
     /// The Mac's slot (CGRect's edges): the page area from its layout (`frame` the window's content, top left) with
     /// the page's hits, cut to what shows through. One host: the slot's rect within the hole, its corners rounded only
     /// where the hole is the page card's (within 2 pt of the slot's rect, else square). Several: the slot's rect with
-    /// the holes. None at all without a layout or a hole, or with nothing left.
+    /// the holes, up to the highest of them. None at all without a layout or a hole, or with nothing left.
     pub fn place(
         &mut self,
         frame: Rect,
@@ -334,6 +334,9 @@ impl SlotBuf {
             Holes::Several(list) => {
                 self.has_holes = true;
                 self.holes.extend_from_slice(list);
+                // (A preview's card reaches over Margin's page toolbar, above the page area: the pointer goes through there too.)
+                let top = list.iter().map(|h| Cg::standard(h).y).fold(self.rect.y, f64::min);
+                self.rect = Rect { y: top, height: self.rect.max_y() - top, ..self.rect };
             }
             Holes::One(None) => return,
         }

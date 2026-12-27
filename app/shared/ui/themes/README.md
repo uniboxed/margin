@@ -257,6 +257,12 @@ it in mind:
   (also Esc and ⌘W), the address (`preview.host`); Quick Tab: `<input m-input="preview">` (Return takes it as the palette
   does: an address, else a search; Escape closes) in `<m-if test="preview.isQuickTab">`, with `<m-preview-page>` hidden.
   Its words are Margin's (`preview.labels`).
+- **No bar, where the app hides the window's own** (`preview.bare`: Margin.app on the Mac): the card may be its page alone,
+  `<m-preview-page>` flush with the card's top, with your buttons beside it (Arcadia's three round ones). The card's window
+  keeps its title bar under what Margin draws right above the card, else at the card's top, and there Margin paints it over in
+  the page's own colour with the card's corners (`border-radius` on the card, `overflow: hidden`). It may also lie over the
+  page's toolbar: start `<m-preview>` `--m-bar-height` higher, dim that part too and put a button with `preview.close` over
+  it. Where `bare` is false (Windows, another browser's card) draw the bar.
 - **Motion.** Open: the dim fades in and the card comes from `scale(0.96)` and `opacity: 0` in about 150 ms; close
   (`preview.closing`, then the part is gone 150 ms later): the reverse. Transform and opacity only; with
   `prefers-reduced-motion`, opacity only.
@@ -603,7 +609,9 @@ host. Immutable: rows that didn't change are the same objects.
 - `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
 - `media` (the background mini player: null unless a tab not in front of this window is playing, or paused within the last 30 s; hosted Mac apps later): `title`, `subtitle`, `artwork` (a data URL, or null), `icon`, `letter`, `color`, `playing`, `paused`, `muted`, `canPrev`, `canNext`.
 - `toast` (null unless showing; guarded): `id`, `text`.
-- `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `copyUrl`, `close`, `back`, `forward`, `search`).
+- `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `bare` (it needs no bar), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `split`, `copyUrl`, `close`, `back`, `forward`, `search`).
+- `address`: `url`, `host`, `preview`: what an address button shows, the tab's in front or, while a preview's card is up, that card's
+  (`preview` true). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
 - `split` (null unless the active tab is inside a Split View): `id`, `axis`, `isHorizontal`, `isVertical`, `panes[]`, `dividers[]`, `canAddPane`, `labels`.
 - Each tab or pin row: `id`, `title`, `url`, `host`, `icon` (or `letter` on
   `color`; an app item's, in Margin.app: the installed app's icon, its name's
@@ -744,7 +752,7 @@ else is ignored and logged.
   `folder.newWithPin` (pin), `folder.rename`, `folder.delete` (its pins stay).
 - Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`, `media.dismiss`.
   A control inside `data-media-id="{{track.id}}"` targets that item in `mediaDeck`. Dismiss hides this track locally and leaves playback running.
-- The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.openIn` (space), `menu.open` with `preview` for the chooser, `preview.back`, `preview.forward`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`.
+- The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.openIn` (space), `menu.open` with `preview` for the chooser, `preview.back`, `preview.forward`, `preview.reload`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`. A right-click on `preview.expand` opens the chooser too.
 - Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-small]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the

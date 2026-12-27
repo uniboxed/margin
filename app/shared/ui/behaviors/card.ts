@@ -338,13 +338,17 @@ export function installCard(rt: Rt) {
   // ---- the page area, for the theme's CSS (and Margin's default card) ----
   // While a card is up, the page's place (`<m-page>`'s content box, as the view measures it) is on the theme's root as
   // `--m-page-left`, `--m-page-top`, `--m-page-right`, `--m-page-bottom` (px from the window's edges) and
-  // `--m-page-radius`: a theme's `<m-preview>` lays its dim over the page area alone with them.
+  // `--m-page-radius`: a theme's `<m-preview>` lays its dim over the page area alone with them. And its page's own colour, if
+  // that's known (`m-page-under`, `--m-page-under`: ui/render.ts): a first card has the page behind it covered while Safari
+  // makes its window, and that cover in the theme's loader's white was a flash round the card over a dark page.
   let placedKey = '';
   function placePage() {
     const root = view.rootElement() as HTMLElement | null;
     if (!root?.style) return;
     const g = rt.ui.peek ? view.measure() : null;
-    const key = g ? JSON.stringify([g.insets, g.radius]) : '';
+    const tab = g ? rt.vm?.tab : null;
+    const under = tab?.id != null && tab.url ? rt.host.toolbarTints?.get(tab.id, tab.url, false) ?? null : null;
+    const key = g ? JSON.stringify([g.insets, g.radius, under]) : '';
     if (key === placedKey) return;
     placedKey = key;
     const names = ['left', 'top', 'right', 'bottom'] as const;
@@ -352,6 +356,8 @@ export function installCard(rt: Rt) {
       if (g) root.style.setProperty(`--m-page-${n}`, `${g.insets[n]}px`); else root.style.removeProperty(`--m-page-${n}`);
     }
     if (g) root.style.setProperty('--m-page-radius', `${g.radius}px`); else root.style.removeProperty('--m-page-radius');
+    if (under) root.style.setProperty('--m-page-under', under); else root.style.removeProperty('--m-page-under');
+    root.toggleAttribute('m-page-under', !!under);
   }
 
   // ---- nothing of the page's place painted inside the card's page ----
@@ -361,18 +367,23 @@ export function installCard(rt: Rt) {
   // `<m-page>` is clipped to everything but the card's page box (`m-card-clip`, an even-odd path in its own border box,
   // its outer edge far outside it so a theme's frame or shadow on it is never cut), so nothing of it paints or takes a
   // press there; the dividers aren't reported as taking the pointer meanwhile either (host-app.ts hitRects: the dim
-  // around the card is Margin's, the card's page the card's).
+  // around the card is Margin's, the card's page the card's). Not cut while the card is on its way out of its link or
+  // going: it's opaque then and not over all of its place, and a hole stood there in the page's toolbar.
   let clipped: HTMLElement | null = null;
   let clipKey = '';
   function clipPage() {
     const pageEl = view.pageEl as HTMLElement | null;
-    const box = rt.ui.peek ? view.measurePeekPage() : null;
+    const cur = rt.ui.peek;
+    const box = cur ? view.measurePeekPage() : null;
     const g = box && pageEl?.isConnected ? view.measure() : null;
     let key = '';
     if (box && g && box.width > 0 && box.height > 0) {
       const n = (v: number) => Math.round(v * 100) / 100;
-      const x = n(box.x - g.outer.left), y = n(box.y - g.outer.top), far = 100000;
-      key = `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z M${x} ${y}h${n(box.width)}v${n(box.height)}h${n(-box.width)}Z")`;
+      const x = n(box.x - g.outer.left), y = n(box.y - g.outer.top), far = 100000, w = n(box.width), h = n(box.height);
+      // (Round where the card is: its upper corners lie over the toolbar where the theme has no bar over its page.)
+      const r = box.top ? n(Math.min(box.radius, w / 2, h / 2)) : 0;
+      const hole = r ? `M${n(x + r)} ${y}h${n(w - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}v${n(h - r)}h${-w}v${n(r - h)}a${r} ${r} 0 0 1 ${r} ${-r}Z` : `M${x} ${y}h${w}v${h}h${-w}Z`;
+      key = cur!.growing || cur!.closing ? 'none' : `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z ${hole}")`;
     }
     if (clipped && clipped !== pageEl) { clipped.style.removeProperty('clip-path'); clipped.removeAttribute('m-card-clip'); clipped = null; clipKey = ''; }
     if (!pageEl?.style || key === clipKey) return;

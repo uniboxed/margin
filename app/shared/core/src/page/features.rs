@@ -58,6 +58,8 @@ features! {
     MediaFolders = "mediaFolders",
     /// An easel's pictures picked, and its exports saved, through the app.
     EaselFiles = "easelFiles",
+    /// A preview's card with no bar of Margin's over its page: its window's own title bar is drawn over in the page's colour.
+    BareCards = "bareCards",
 }
 
 /// The features' names as the hello has them: a JSON list.

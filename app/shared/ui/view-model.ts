@@ -365,8 +365,10 @@ export type PreviewView = {
   /** On its way out of the clicked link or back into it (its window not in place: the whole page area dimmed). */
   morphing: boolean,
   canGoBack: boolean, canGoForward: boolean,
+  /** No bar over its page: the app draws over its window's own title bar (`features.bareCards`; Quick Tab has its field's). */
+  bare: boolean,
   query: string,
-  labels: { suggestions: string, more: string, expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
+  labels: { suggestions: string, more: string, split: string, expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
 };
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
@@ -399,6 +401,9 @@ export type ViewModel = {
   tab: ActiveTab | null,
   /** Display and copy address for the local page, independent of the stored item URL. */
   localAddress: string,
+  /** What the address shows: the page of the preview card while one is up (`preview`: Back, Forward, Reload and Copy URL
+   *  are its then too), else the tab in front's. */
+  address: { url: string, host: string, preview: boolean },
   archive: ArchiveRow[],
   hasArchive: boolean,
   palette: {
@@ -683,7 +688,7 @@ function fresh(input: ViewModelInput): ViewModel {
     return {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
+      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
@@ -1116,8 +1121,9 @@ function fresh(input: ViewModelInput): ViewModel {
       morphing: !quickTab && (!!ui.peek.growing || (!!ui.peek.closing && !!ui.peek.intoLink)),
       canGoBack: ui.peek.canGoBack !== false,
       canGoForward: ui.peek.canGoForward !== false,
+      bare: !quickTab && (input.platform?.features as Record<string, unknown> | undefined)?.bareCards === true,
       query: String(ui.peek.query ?? '').slice(0, 2048),
-      labels: { suggestions: 'Suggestions', more: 'Open in Split View or another space', expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
+      labels: { suggestions: 'Suggestions', more: 'Open in Split View or another space', split: 'Open in Split View', expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
     };
   }
 
@@ -1157,6 +1163,8 @@ function fresh(input: ViewModelInput): ViewModel {
     favorites,
     tab,
     localAddress,
+    address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true }
+      : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false },
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
     palette: paletteView(state, ui, input.platform, space.color),

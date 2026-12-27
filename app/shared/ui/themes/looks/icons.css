@@ -50,7 +50,7 @@
 .arcadia.look .palette .cmd-chip-folder.k-i { width: 14px; height: 14px; }
 .arcadia.look .palette .row-x svg.k-i { width: 12px; height: 12px; }
 .arcadia.look .category-icon svg.k-i { width: 18px; height: 18px; }
-.arcadia.look .preview-btn svg.k-i { width: 16px; height: 16px; }
+.arcadia.look :is(.preview-btn, .preview-round) svg.k-i { width: 16px; height: 16px; }
 .arcadia.look .lib-section .li { width: 26px; height: 26px; }
 .arcadia.look .lib-empty .li { width: 62px; height: 62px; }
 .arcadia.look :is(.lib-bottom, .lib-search) svg.k-i { width: 17px; height: 17px; }

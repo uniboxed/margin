@@ -2031,14 +2031,25 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    0.96 and nothing in 150 ms; close: the reverse. Transform and opacity only; Reduce Motion: a fade. Once the window is
    in place the dimmed page never takes the pointer (Margin.app catches a press there and closes the card); while it
    loads, and for Quick Tab's field alone, the scrim does (a click there closes it). */
-.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: var(--m-page-top, 0px); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--m-page-radius, 0px); pointer-events: none; --preview-dim: rgba(0, 0, 0, 0.26); }
-@media (prefers-color-scheme: dark) { .preview-slot { --preview-dim: rgba(0, 0, 0, 0.46); } }
-.preview-backdrop { position: absolute; inset: 0; pointer-events: none; }
+.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius); pointer-events: none; --preview-dim: color-mix(in srgb, var(--frame) 70%, transparent); }
+.preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
 .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
-.preview-backdrop:is(.loading, .quick-tab) > .preview-scrim { pointer-events: auto; }
+.preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
 /* (On whole pixels: its window is, and half a one of the card stood along its page's edge as a light line.) */
 .preview-dim, .preview-card { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
 .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 46px; }
+/* With no bar (Arc's Peek, measured on its own help pages): the card 10 pt from the page card's top and bottom and 81% as
+   wide, over the page's toolbar too, its three round buttons (34 pt, 43 apart) 13 pt right of it. */
+.preview-backdrop.bare { --beside: round(down, clamp(58px, calc((100% - 420px) / 2), 9.5%), 1px); }
+.preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; border-radius: var(--k-r-card, 8px); }
+.preview-backdrop.bare .preview-card { box-shadow: 0 0 0 1px var(--panel-edge), 0 6px 28px rgba(0, 0, 0, .16); }
+.preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; transition: opacity .15s; animation: arcadia-preview-fade-in 150ms ease-out both; }
+.preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.preview-tools .preview-round { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: default; background: light-dark(#fdfeff, color-mix(in srgb, #fff 16%, var(--frame))); color: light-dark(color-mix(in srgb, var(--fg) 72%, var(--frame)), var(--fg)); box-shadow: 0 1px 5px rgba(0, 0, 0, .18); }
+.preview-tools .preview-round:hover { background: light-dark(color-mix(in srgb, #fdfeff 86%, var(--frame)), color-mix(in srgb, #fff 24%, var(--frame))); }
+.preview-tools .preview-round:active { transform: scale(.94); }
+.preview-round .line-icon { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 150ms ease-out both; }
 .preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 150ms ease-in both; }
 .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; transform-origin: 50% 40%; animation: arcadia-preview-in 150ms cubic-bezier(.2, .8, .2, 1) both; background: transparent; box-shadow: 0 0 0 1px var(--panel-edge), 0 24px 64px rgba(0, 0, 0, 0.32); }
@@ -2048,7 +2059,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .preview-field { flex: 1 1 0; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 10px; font: inherit; outline: none; border: 1px solid var(--panel-line); border-radius: 8px; background: transparent; color: var(--panel-fg); }
 .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
 /* Out of the link and back (ui/card-motion.ts): no window yet, the page area dimmed whole; its cover fades out. */
-.preview-backdrop.morphing .preview-dim { inset: 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .preview-backdrop:not(.ready) .preview-page { background: var(--panel); pointer-events: auto; }

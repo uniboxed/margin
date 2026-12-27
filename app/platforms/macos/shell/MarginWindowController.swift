@@ -203,7 +203,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var hostedFrame: CGRect? { let r = core.read; return r.has_frame ? CGRect(r.frame) : nil }
     // The preview card page as its page draws it (the theme's <m-preview-page>, top-left screen points), nil: none drawn.
     private(set) var cardRect: CGRect?
-    private var cardRadius: CGFloat = 0 // how round the theme's card draws that page's lower corners
+    private var cardRadius: CGFloat = 0 // how round the theme's card draws that page's corners
+    private var cardAbove: CGFloat = .infinity // how much of Margin's own is right above it, for its window's title bar to lie under
+    // How much of that title bar (`title` high) lies above the card: all of it, or what leaves as much in the card as its round
+    // corners need (drawn over there, `updateWindowAppGround`).
+    func cardRoom(_ title: CGFloat) -> CGFloat { cardAbove >= title ? title : max(0, min(cardAbove, title - cardRadius - 1)) }
     // The engine's slow step (a first open, a placing again): the app's name; an item the session is showing that
     // isn't ready yet: its name. Either: the page card is `loading` (the second only after `loaderGrace`). Each with the
     // app whose icon the loader shows (a bundle id: the page looks it up in its list of installed apps), and whether the
@@ -2155,6 +2159,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 if let title = titleShown(number, opening.minY) {
                     pageTop(number, opening, title, opening == local(page) ? corners(opening) : pageCorners[number] ?? [0, 0, 0, 0])
                 } else if let over = cardHole.map(local) { surround(number, local(rect.intersection(page)), opening, over) }
+            }
+            // The card's own title bar, where the theme has no bar over it: in the colour of its page's top edge, over what's
+            // drawn of the page behind.
+            for h in paneHoles where h.card {
+                let opening = local(h.rect)
+                guard let title = titleShown(h.window, opening.minY) else { continue }
+                pageTop(h.window, opening, title, Array(repeating: cardRadius, count: 4))
+                let drawn = Set(windowAppGrounds.values.map { ObjectIdentifier($0) })
+                if let view = windowAppGrounds[h.window], let last = content.subviews.last(where: { drawn.contains(ObjectIdentifier($0)) }), last !== view {
+                    content.addSubview(view, positioned: .above, relativeTo: last)
+                }
             }
             for n in windowAppGrounds.keys where !keep.contains(n) { windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview() }
             windowAppGroundMessage = nil
@@ -4193,8 +4208,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // (A split's panes laid out again with the page area where it was: a divider dragged, the axis or the order
             // changed. The session places the panes' windows, docs/PEEK-SPLIT.md §4.)
             if hosting, panesChanged { owner?.onPanes?(self) }
-        case .peekRect(let next, let radius):
+        case .peekRect(let next, let radius, let above):
             if radius != cardRadius { cardRadius = radius; if cardHole != nil { fillCorners() } }
+            cardAbove = above
             // Where the theme draws the preview card page (overlay.ts reportPeekPage), in the window: the card's window goes there.
             guard next != cardRect else { return }
             cardRect = next

@@ -417,3 +417,88 @@ for (const [name, engine] of ENGINES) {
   }
 }
 
+// Where the app draws over the card's own title bar (`bareCards`: Margin.app on the Mac), Arcadia's card is Arc's Peek: no
+// bar, its three round buttons beside it, over the page's own toolbar too, and the sidebar's address and buttons its page's.
+for (const [name, engine] of ENGINES) {
+  for (const [id, dir] of themesInScope([['arcadia', ARCADIA]] as const)) {
+    for (const toolbar of [true, false]) {
+      test(`${id}: the preview card without a bar, the page's toolbar ${toolbar ? 'on' : 'off'}, in ${name}`, { skip: absent(engine) }, async () => {
+        const browser = await engine.launch({ headless: true });
+        try {
+          const context = await browser.newContext({ viewport: { width: W, height: H } });
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on('pageerror', (e) => errors.push(e.message));
+          await context.route('**/*', (route) => route.abort());
+          await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+          await page.addScriptTag({ content: script });
+          const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+          assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
+          await ev((pageToolbar) => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen', closed: false, appWindow: true, hosted: true,
+            settings: { pageToolbar }, platform: { browser: 'safari', os: 'mac', app: true, features: { bareCards: true, pageToolbar: true } } }), toolbar);
+          await page.waitForFunction(() => T.rtLayouts().length > 0);
+          const URL_ = 'https://docs.example.org/guide', from = [140, 420, 160, 24];
+          const area = (await ev(() => T.rtRect('m-page')))!; // (the toolbar with it)
+          const clip = () => ev(() => T.rtComputed('m-page', 'clip-path'));
+          const own = (await ev(() => T.rtText('.address .host')))[0];
+
+          // Out of its link: the toolbar dimmed with the page, and nothing cut out of it while the card isn't over it.
+          const grows = await ev(async ({ u, f }) => {
+            T.rtCard({ url: u, title: 'The Guide', loading: true, from: f, growing: true });
+            await T.rtFrames(1);
+            return { morphing: T.rtPeekMorph().morphing, clip: T.rtComputed('m-page', 'clip-path'), dim: T.rtRect('.preview-dim'), tools: T.rtComputed('.preview-tools', 'opacity') };
+          }, { u: URL_, f: from });
+          assert.deepEqual([grows.morphing, grows.clip], [true, 'none']);
+          assert.ok(Math.abs(grows.dim!.top - area.top) < 1 && Math.abs(grows.dim!.bottom - area.bottom) < 1, `the whole of it dimmed: ${JSON.stringify({ dim: grows.dim, area })}`);
+          await page.waitForFunction(() => T.rtPeekMorph().grown > 0 && !T.rtPeekMorph().morphing, undefined, { timeout: scaled(3000) });
+          await ev(({ u, f }) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: f }), { u: URL_, f: from });
+          await ev(() => T.rtFrames(2));
+
+          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it.
+          const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
+          assert.equal(await ev(() => T.rtCount('.preview-bar')), 0, 'no bar');
+          assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
+          assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
+          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top, card.width, card.height]);
+          // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
+          assert.equal(r.above, toolbar ? Math.min(24, card.top) : 0);
+          assert.ok(r.radius >= 6, `its corners said: ${r.radius}`);
+          assert.match(String(await clip()), /^path\(/, 'the page cut under it');
+          // Its buttons beside it, each by its name.
+          const labels = await ev(() => [...document.querySelectorAll('.preview-round')].map((b) => b.getAttribute('aria-label')));
+          assert.ok(labels.length === 3 && labels[0] === 'Close' && /^Open in /.test(labels[1]!) && labels[2] === 'Open in Split View', JSON.stringify(labels));
+          const rounds = await ev(() => [0, 1, 2].map((i) => T.rtRect('.preview-round', i)!));
+          for (const b of rounds) assert.deepEqual([Math.round(b.width), Math.round(b.height), Math.round(b.left - card.right)], [34, 34, 13]);
+          assert.deepEqual([rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top], [43, 43]);
+          assert.ok(rounds[2].right < area.right, 'inside the page card');
+
+          // The address its page's, and what goes with it; its own again once it's closed.
+          if (!toolbar) {
+            assert.equal((await ev(() => T.rtText('.address .host')))[0], 'docs.example.org');
+            await page.click('[aria-label="Reload"]');
+            assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.reload');
+          }
+          // Expand's right-click: the other spaces, its split and its address.
+          await page.locator('.preview-round').nth(1).click({ button: 'right' });
+          await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') > 0, undefined, { timeout: scaled(2000) });
+          const items = await ev(() => T.rtText('m-menu [role^="menuitem"]'));
+          assert.ok(items.includes('Copy URL') && items.includes('Open in Split View') && items.some((t) => t.startsWith('Open in ') && t !== 'Open in Split View'), JSON.stringify(items));
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') === 0, undefined, { timeout: scaled(2000) });
+
+          // A press on the toolbar round it closes it, as one on the page round it does (the app's to hear, there).
+          if (toolbar) await page.mouse.click(area.left + 40, area.top + 14); else await page.locator('.preview-round').first().click();
+          assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
+          assert.equal(await clip(), 'none', 'nothing cut as it goes');
+          await ev(() => T.rtCard(null, { gone: true }));
+          await page.waitForFunction(() => T.rtCount('.preview-backdrop') === 0, undefined, { timeout: scaled(3000) });
+          assert.equal((await ev(() => T.rtText('.address .host')))[0], own);
+          assert.deepEqual(errors, []);
+          assert.deepEqual(await ev(() => T.rtWarnings()), []);
+        } finally {
+          await browser.close();
+        }
+      });
+    }
+  }
+}

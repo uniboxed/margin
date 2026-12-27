@@ -20,4 +20,10 @@ pub const FEATURES: &[Feature] = &[
     Feature::WindowHover,
     Feature::MediaFolders,
     Feature::EaselFiles,
+    Feature::BareCards,
 ];
+
+/// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over.
+pub fn with(covers_title: bool) -> Vec<Feature> {
+    FEATURES.iter().copied().filter(|f| covers_title || *f != Feature::BareCards).collect()
+}

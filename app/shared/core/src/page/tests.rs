@@ -491,6 +491,23 @@ fn several_hosts_holes() {
     );
     assert_eq!(p.pane_holes(), &[PaneHole { rect: Rect::new(400.0, 100.0, 700.0, 10.0), window: 3, card: true }]);
     assert!(p.ground_holes().iter().filter(|h| !h.has_radii).count() > 0, "the card in pieces around the panes");
+    // One that reaches over the page's toolbar, above the page area: cut and the pointer's there too.
+    let high = Rect::new(400.0, 2.0, 700.0, 700.0);
+    with_card[2].rect = high;
+    p.set_visible(&with_card);
+    p.set_frames([(1, left), (2, right), (3, Rect::new(400.0, -16.0, 700.0, 718.0))]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[left, right, high]);
+    assert_eq!(p.pane_holes(), &[PaneHole { rect: high, window: 3, card: true }]);
+    let slot = p.pointer.slot().expect("a slot");
+    assert!(crate::passthrough::PassThrough::gets::<crate::passthrough::Cg>(
+        crate::geometry::Point::new(500.0, 4.0),
+        Some(slot)
+    ));
+    assert!(!crate::passthrough::PassThrough::gets::<crate::passthrough::Cg>(
+        crate::geometry::Point::new(300.0, 4.0),
+        Some(slot)
+    ));
     // In front: ordered above the focused one.
     assert_eq!(p.front_target(), Some(2));
 }

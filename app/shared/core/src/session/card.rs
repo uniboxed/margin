@@ -1023,13 +1023,17 @@ impl Core {
         }
     }
 
-    /// The card's Back and Forward: its page's history (the copy's goBack/goForward for the card's window's tab).
-    pub(crate) fn card_history(&self, window: Option<i64>, back: bool) {
+    /// The card's Back, Forward and Reload (`how`): the copy's goBack, goForward, reload for the card's window's tab.
+    pub(crate) fn card_navigate(&self, window: Option<i64>, how: &str) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(c) = self.open_card_in(w) else { return };
         let Some(card_window) = self.safari_window(&c.profile, Role::Card) else { return };
         let Some(core) = self.rc() else { return };
-        let kind = if back { "goBack" } else { "goForward" };
+        let kind = match how {
+            "back" => "goBack",
+            "forward" => "goForward",
+            _ => "reload",
+        };
         self.exec.spawn(async move {
             core.ask(&c.profile, kind, object(json!({ "windowId": card_window }))).await;
         });
@@ -1124,7 +1128,10 @@ impl Core {
             }
             "closeForKey" => return Ok(Some(json!(self.close_card_for_key(window)))),
             "expand" => self.expand_card(window, s("space")),
-            "history" => self.card_history(window, a.get("back").and_then(Value::as_bool) == Some(true)),
+            "history" => {
+                let back = a.get("back").and_then(Value::as_bool) == Some(true);
+                self.card_navigate(window, if back { "back" } else { "forward" })
+            }
             "hostGone" => self.card_host_gone(s("host").unwrap_or("")),
             "idle" => self.close_idle_cards(),
             "rect" => {

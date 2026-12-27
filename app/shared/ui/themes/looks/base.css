@@ -263,7 +263,7 @@
 .look .mini-card { box-shadow: var(--k-player); }
 .look .mini-player:not(:hover, :has(:focus-visible))::after { content: ""; position: absolute; inset: 0; border-radius: var(--k-r-card); box-shadow: var(--k-player); pointer-events: none; }
 .look .preview-card, .look .preview-dim { border-radius: var(--k-r-card); }
-.look :is(.preview-btn, .preview-field, .quick-option) { border-radius: var(--k-r-field); }
+.look :is(.preview-btn, .preview-tools .preview-round, .preview-field, .quick-option) { border-radius: var(--k-r-field); }
 
 /* The command bar. */
 .arcadia.look, .arcadia.look .palette {

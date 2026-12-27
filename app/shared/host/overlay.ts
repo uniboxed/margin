@@ -341,10 +341,10 @@ let lastPeekPage = 'null';
 function reportPeekPage() {
   if (!host?.appWindow || !runtime) return;
   const r = runtime.measurePeekPage();
-  const said = r ? JSON.stringify([[r.x, r.y, r.width, r.height], r.radius]) : 'null';
+  const said = r ? JSON.stringify([[r.x, r.y, r.width, r.height], r.radius, r.above]) : 'null';
   if (said === lastPeekPage) return;
   lastPeekPage = said;
-  void post('peekRect', r ? { rect: [r.x, r.y, r.width, r.height], radius: r.radius } : { rect: null }).catch(() => {});
+  void post('peekRect', r ? { rect: [r.x, r.y, r.width, r.height], radius: r.radius, ...(r.above == null ? {} : { above: r.above }) } : { rect: null }).catch(() => {});
 }
 // Margin's own window: where the theme draws its buttons and where a drag moves it (host-app.ts chromeRects).
 let lastChrome = '';

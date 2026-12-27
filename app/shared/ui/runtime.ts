@@ -100,6 +100,8 @@ const JUST_SHOWN_MS = 2000;
 const NEW_TAB_HOLD_MS = 1500;
 const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
+// What a theme's address and its buttons do while a preview's card is up (`vm.address.preview`): its page's.
+const IN_CARD: Record<string, string | undefined> = { 'nav.back': 'preview.back', 'nav.forward': 'preview.forward', 'nav.reload': 'preview.reload', 'nav.reloadOrStop': 'preview.reload', 'tab.copyUrl': 'preview.copyUrl' };
 // Rows a ⌃-click opens the menu on rather than runs (the Mac's right-click).
 const ROW_ACTIONS = new Set(['tab.activate', 'split.focus', 'pin.open', 'favorite.open', 'folder.toggle']);
 
@@ -1676,6 +1678,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    // (A preview's card up: the address is its page's, and so is what goes with it.)
+    if (origin === 'theme' && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
     // (One button for both: what it shows is what it does.)
     if (name === 'nav.reloadOrStop' && vm?.tab?.loading) name = 'nav.stop';
     if (origin === 'theme' && BEHAVIOR_ONLY.has(name)) return refuse(name, arg, `${name}: only Margin's behaviors and menus run it`);
@@ -1968,6 +1972,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.back', {});
       case 'preview.forward':
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.forward', {});
+      case 'preview.reload':
+        return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.reload', {});
       case 'space.edit': return behaviors.editor.open(arg);
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);

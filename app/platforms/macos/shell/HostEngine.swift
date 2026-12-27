@@ -747,7 +747,7 @@ final class HostEngine {
         if h.isPage {
             // (A preview's card has the page behind it round it, not Margin's ground: what reached past it was seen there.)
             let (side, low) = h.card ? (0, 0) : h.rounded ? (Self.side, Self.low(radius: pageRadius())) : (Self.line, Self.line)
-            let above = min(title(h), roomAbove(h, page) ?? .infinity)
+            let above = min(h.card ? cardRoom(title(h)) : title(h), roomAbove(h, page) ?? .infinity)
             f = CGRect(x: page.minX - side - h.frame, y: page.minY - above, width: page.width + 2 * (side + h.frame), height: above + page.height + low + h.frame)
         }
         let top = screenTop() + 1
@@ -3770,6 +3770,7 @@ final class HostEngine {
     func sizesItself(_ number: Int) -> Bool { hosts.values.first { $0.window == number }.map { $0.sizing > sys.now() } ?? false }
     // Every app Margin has or is starting: one of them in front is Margin in front.
     var pageRadius: () -> CGFloat = { 0 } // the page area's lower corners, as Margin's theme draws them
+    var cardRoom: (CGFloat) -> CGFloat = { $0 } // how much of a preview's card window's title bar lies above the card, under Margin's own
     var itemIn: ((HostID) -> String?)? // the item a page's window shows now (its tab in front)
     var askedFor: () -> Set<String> = { [] } // the items picked, not shown yet
     var itemOpen: (String) -> Bool = { _ in true } // a page of it is open

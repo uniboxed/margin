@@ -82,7 +82,8 @@ final class PageCore {
         case none, ready, want, fullScreen
         case haptic(level: Bool)
         case layout(taken: Bool, panesChanged: Bool)
-        case peekRect(CGRect?, radius: CGFloat) // its lower corners' radius, as the theme's card draws them
+        // Its corners' radius, as the theme's card draws them, and how much of Margin's own is right above it.
+        case peekRect(CGRect?, radius: CGFloat, above: CGFloat)
         case hits([CGRect], all: Bool)
         case chrome(controls: CGRect?, drags: [CGRect])
         case focus(Bool, was: Bool) // a field of Margin's wants the keys (kept by the core), and whether one did before
@@ -114,7 +115,7 @@ final class PageCore {
         case 2:
             if out.flag { layoutRev += 1 }
             return .layout(taken: out.flag, panesChanged: out.flag2)
-        case 3: return .peekRect(rect, radius: CGFloat(out.a) / 100)
+        case 3: return .peekRect(rect, radius: CGFloat(out.a) / 100, above: out.b < 0 ? .infinity : CGFloat(out.b) / 100)
         case 4: return .hits(listed(), all: out.flag)
         case 5: return .chrome(controls: rect, drags: listed())
         case 6: return .focus(out.flag, was: out.flag2)
@@ -209,7 +210,7 @@ final class PageCore {
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
                                      hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
                                      outside_activates: !singleSpace && !takesIn && HostDestination.hostsAppsHere,
-                                     pane_tiles: singleSpace)
+                                     pane_tiles: singleSpace, covers_title: HostDestination.hostsAppsHere && AppColorFill.available)
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }

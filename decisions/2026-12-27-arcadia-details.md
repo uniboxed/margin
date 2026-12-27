@@ -19,4 +19,4 @@ Tirth: "light/dark mode sometimes text or dots not visible". Two causes, both in
 - As Arc's now too: a favorite's tile (its fill and size, wide when there are one or two), "New Tab" fainter than its +, the space's
   name semibold, the bottom bar's edge only while the list goes on under it (`m-list-more`).
 
-Tests: tests/theme/arcadia.test.ts, pane-ring.test.ts, tab-row-words.test.ts.
+Tests: tests/theme/arcadia.test.ts, pane-ring.test.ts, split-row.test.ts.

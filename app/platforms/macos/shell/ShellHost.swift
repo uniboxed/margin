@@ -111,6 +111,7 @@ extension Shell {
             guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }
             return CGFloat(min(r[2], r[3]))
         }
+        engine.cardRoom = { [weak windows] in windows?.front?.cardRoom($0) ?? $0 }
         engine.comesBack = { [weak self] bundle, late in await self?.hosted?.appComesBack(bundle, late: late) ?? false }
         engine.itemIn = { [weak self] host in
             guard let session = self?.hosted else { return nil }

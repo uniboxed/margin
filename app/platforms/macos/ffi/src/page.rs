@@ -1700,9 +1700,10 @@ pub unsafe extern "C" fn margin_page_said(
             (out.flag, out.flag2) = (l.taken, l.panes_changed);
             2
         }
-        Said::PeekRect(r, radius) => {
-            if let Some(r) = r {
-                // (`a`: its lower corners' radius, in hundredths of a point.)
+        Said::PeekRect { rect, radius, above } => {
+            // (`a`: its corners' radius, `b`: what's Margin's right above it, both in hundredths of a point; -1: not said.)
+            out.b = above.map_or(-1, |a| (a * 100.0).round() as i64);
+            if let Some(r) = rect {
                 (out.has_rect, out.rect, out.a) = (true, r.into(), (radius * 100.0).round() as i64);
             }
             3
@@ -1800,6 +1801,8 @@ pub struct MarginHelloFacts {
     pub pane_unopened: MarginBytes,
     pub outside_activates: bool,
     pub pane_tiles: bool,
+    /// Whether a page's own title bar can be drawn over (margin-core features.rs `BareCards`).
+    pub covers_title: bool,
 }
 
 /// The page's hello: its JSON text (freed with `margin_buffer_free`); null for a null page or facts.
@@ -1819,10 +1822,11 @@ pub unsafe extern "C" fn margin_page_hello(
     if out_len.is_null() {
         return std::ptr::null_mut();
     }
+    let features = crate::features::with(f.covers_title);
     let facts = margin_core::page::hello::HelloFacts {
         window_id: f.window_id,
         os: margin_core::shortcuts::Os::MacOs,
-        features: crate::features::FEATURES,
+        features: &features,
         browser: f.browser.text().unwrap_or(""),
         mode: f.mode.text().unwrap_or(""),
         state: f.state.text().unwrap_or("null"),

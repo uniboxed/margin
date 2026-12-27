@@ -319,6 +319,7 @@ m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
 @keyframes m-quiet-over{to{opacity:0}}
 [m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
 @media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
+[m-page-under] m-page-loader{background:var(--m-page-under)!important}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}
@@ -1756,7 +1757,7 @@ export class View {
    * not as drawn: the card's open (a scale) and close never move it (offsets ignore transforms). Null with no card drawn
    * (none in the theme, Quick Tab's field alone, the element hidden).
    */
-  measurePeekPage(): { x: number, y: number, width: number, height: number, radius: number } | null {
+  measurePeekPage(): { x: number, y: number, width: number, height: number, radius: number, above: number | null, top: boolean } | null {
     const root = this.rootElement();
     const el = root?.querySelector('m-preview-page') as HTMLElement | null;
     if (!el || !el.isConnected || typeof el.offsetWidth !== 'number') return null;
@@ -1778,7 +1779,13 @@ export class View {
     const round = (v: number) => Math.round(v * 100) / 100;
     // (The card rounds what it draws there, not the window behind it: its lower corners are the page's where it ends at them.)
     const card = el.closest('[m-preview-card]') as HTMLElement | null;
-    let clipped = 0;
+    // (What's Margin's right above it, opaque: the card's bar; with none, the page's toolbar and the frame where the card
+    // reaches over them, never all of a title bar: what's drawn over that one makes the card's upper corners round.)
+    let bar: number | null = null, clipped = 0;
+    if (card && card !== el && el.offsetParent === card) {
+      const over = this.pageEl ? this.measure()?.insets.top ?? 0 : 0, at = y - c.top;
+      bar = el.offsetTop > 0.5 ? el.offsetTop : over > at ? Math.min(at, 24) : 0;
+    }
     if (card && card !== el && el.offsetParent === card && el.offsetLeft <= 0.5
       && Math.abs(card.clientWidth - el.offsetLeft - el.offsetWidth) <= 1 && Math.abs(card.clientHeight - el.offsetTop - el.offsetHeight) <= 1) {
       const its = win.getComputedStyle(card);
@@ -1788,6 +1795,8 @@ export class View {
       x: round(x - c.left + left), y: round(y - c.top + top),
       width: round(Math.max(0, el.offsetWidth - left - right)), height: round(Math.max(0, el.offsetHeight - top - bottom)),
       radius: round(Math.max(0, clipped, px(String(cs.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth)))),
+      above: bar == null ? null : round(bar),
+      top: bar != null && el.offsetTop <= 0.5,
     };
   }
 

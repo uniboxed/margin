@@ -74,7 +74,7 @@ pub enum PressRoute {
 
 impl Page {
     /// Where a press at `at` goes (top left, the window server's coordinates): only in the page area (`page`, on the
-    /// screen; None: none), never on what the page draws over it (`on_hits`: a split's divider, a folded pane's card),
+    /// screen; None: none) or on a card reaching over it, never on what the page draws over it (`on_hits`: a split's divider, a folded pane's card),
     /// while the page card is shown, no field of Margin's has the keys and the window is where the person is (`here`:
     /// visible on the current Space). Several visible: a card open catches a press outside its content (`card`, its
     /// hole), else the tap's or its host's; one: its host's.
@@ -90,7 +90,7 @@ impl Page {
             && self.state == PageState::Shown
             && !self.field_keys
             && here
-            && page.is_some_and(|p| Cg::contains(&p, at));
+            && page.is_some_and(|p| Cg::contains(&p, at) || card.is_some_and(|c| Cg::contains(&c, at)));
         if !open {
             return PressRoute::None;
         }
@@ -182,6 +182,9 @@ mod tests {
             PressRoute::TapOrHost,
             "on the card"
         );
+        let over_the_toolbar = Some(Rect::new(400.0, 2.0, 600.0, 700.0));
+        assert_eq!(page.press_route(p(500.0, 4.0), false, Some(PAGE), over_the_toolbar, true), PressRoute::TapOrHost);
+        assert_eq!(page.press_route(p(300.0, 4.0), false, Some(PAGE), over_the_toolbar, true), PressRoute::None);
         page.set_field_keys(true);
         assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "a field has the keys");
         assert!(page.press_outside(p(-5.0, 10.0), false), "off the content, a field with the keys");

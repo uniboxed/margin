@@ -53,6 +53,8 @@ export function installMenus(rt: Rt) {
     for (let n: Node | null = target as Node; n; n = n!.parentNode) {
       const hit = view.actionAt(n);
       if (!hit) break;
+      // (The preview card's Expand, one button for the space it's in: the other spaces.)
+      if (hit.name === 'preview.expand') return { kind: 'preview' };
       if (ROW_OF_ACTION[hit.name] && hit.arg != null) return { kind: ROW_OF_ACTION[hit.name], id: hit.arg };
       n = hit.el;
     }

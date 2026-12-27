@@ -504,7 +504,7 @@ void margin_page_place_hole(MarginPage *page, MarginRect content, MarginHolePlac
 void margin_page_read(const MarginPage *page, MarginPageRead *out);
 ptrdiff_t margin_page_text(const MarginPage *page, uint8_t which, uint8_t *buf, size_t cap); // 0 loader, 1 loader's app, 2 slow step, 3 show, 4 stuck; -1: none
 // What the page said (core/page/said.rs): an op and its body's JSON (a layout's: its report) → its route (`kind`: 0
-// nothing, 1 ready, 2 layout (flag taken, flag2 panes changed), 3 the card's rect (has_rect, rect), 4 hits (flag all;
+// nothing, 1 ready, 2 layout (flag taken, flag2 panes changed), 3 the card's rect (has_rect, rect; a: its corners' radius, b: what's Margin's right above it, hundredths of a point, -1: not said), 4 hits (flag all;
 // `rects` of them), 5 chrome (has_rect: controls; drags as rects), 6 focus (flag; flag2: one wanted the keys before), 7 counts (a, b), 8 the pointer's
 // wants, 9 full screen, 10 resizing (flag on, flag2 divider), 11 haptic (flag: a level's change), 12 unused (was a cut pane's slide), 13 ask (text
 // `{ name, arg }`), 14 log (flag warn; text), 15 drawn (a: the last layout push it drew)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
@@ -515,7 +515,7 @@ typedef struct MarginHelloFacts {
     MarginBytes browser; MarginBytes mode; MarginBytes state; MarginBytes windows; MarginBytes themes; MarginBytes apps;
     MarginBytes margin_page; MarginBytes pane_min; MarginBytes app_min; MarginBytes pane_loading;
     MarginBytes picture; MarginBytes hosted_frame; MarginBytes hosted_frames; MarginBytes theme; MarginBytes pane_unopened;
-    bool outside_activates; bool pane_tiles;
+    bool outside_activates; bool pane_tiles; bool covers_title;
 } MarginHelloFacts;
 uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, const uint8_t *body, size_t body_len, MarginRect content, MarginSaid *out);
 size_t margin_page_said_rects(const MarginPage *page, MarginRect *out, size_t cap);

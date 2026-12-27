@@ -683,7 +683,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -1077,12 +1077,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void post('perform', { name, arg: { url: arg.url } }).catch(() => {});
           return true;
         // The preview card and Quick Tab (ui/behaviors/card.ts; app/platforms/macos/shell/HostedPeek.swift): only
-        // Margin's own window has one. Close, back and forward say nothing more; Expand its space; Quick Tab's field its
+        // Margin's own window has one. Close, back, forward and reload say nothing more; Expand its space; Quick Tab's field its
         // address or search (`peek.go`), and that it's open (`peek.littleArc`: ⌘W and Esc are the card's then). These
         // `peek.*` names are the app's (Margin.app's perform), not the theme's `preview.*` actions: kept.
         case 'peek.close':
         case 'peek.back':
         case 'peek.forward':
+        case 'peek.reload':
         // (The card grew out of its link: its window may be put in place now.)
         case 'peek.grown':
           if (!appWindow) return false;

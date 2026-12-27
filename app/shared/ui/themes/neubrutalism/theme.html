@@ -26,9 +26,9 @@
         </button>
       </div>
 
-      <button class="btn push address" aria-label="Address: {{tab.url}}. Open command bar" m-action="palette.open">
+      <button class="btn push address" aria-label="Address: {{address.url}}. Open command bar" m-action="palette.open">
         <svg class="ico lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9"></rect><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"></path></svg>
-        <span class="ellipsis">{{tab.host}}</span>
+        <span class="ellipsis">{{address.host}}</span>
       </button>
 
       <m-if test="favorites.hasItems">
