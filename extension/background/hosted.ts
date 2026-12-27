@@ -199,6 +199,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // The browser's own page over an item's (`browserPage`, `ownPage`): one at a time. One the person opened stays while another
   // app is in front.
   let pageWindow: number | null = null, pageStays = false, pageAt = 0, pageOver: number | null = null, pageGone: number | null = null;
+  let pageOpens: Promise<unknown> | null = null; // the window `browserPage` makes, its tab heard of before the window's id is known
   // The tabs just made, the window with the keys, and the item's that had them before it.
   const born = new Map<number, number>();
   let ordinary = false; // an ordinary window has been there in this run
@@ -512,11 +513,15 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const at = boundsOf(await wins.get(tab.windowId).catch(() => null));
       pageGoes(wins);
       const url = page === 'site' ? `chrome://settings/content/siteDetails?site=${encodeURIComponent(origin)}` : 'chrome://extensions/';
-      const win = await wins.create({ type: 'popup', url, focused: true, ...(at ? inside(at) : {}) })
+      const win = wins.create({ type: 'popup', url, focused: true, ...(at ? inside(at) : {}) })
         .catch((e: unknown) => { appLog(`the browser's own page not opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
-      if (win?.id == null) return null;
-      [pageWindow, pageStays, pageOver] = [win.id, false, tab.windowId];
-      return { windowId: win.id };
+      const known = pageOpens = win.then((w) => {
+        if (w?.id != null) [pageWindow, pageStays, pageOver] = [w.id, false, tab.windowId!];
+        if (pageOpens === known) pageOpens = null;
+      });
+      await known;
+      const id = (await win)?.id;
+      return id == null ? null : { windowId: id };
     },
     /** A page of the browser's own the person opened from an item's page (⌘, the menus): no popup takes a new tab, so the
      * browser puts it in an ordinary window, one made for it or the person's. In a window over the item's instead, as the
@@ -527,6 +532,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (fresh) { for (const [t, at] of born) if (now - at > OWN_PAGE_MS) born.delete(t); born.set(tab.id, now); }
       const at = born.get(tab.id), its = tab.windowId;
       if (at == null || !OWN_PAGE.test(String(tab.pendingUrl || tab.url || ''))) return false;
+      if (pageOpens) await pageOpens; // (Margin's own on its way, whose tab this may be: not the person's)
       if (now - at > OWN_PAGE_MS || its == null || hosts(its) || its === pageWindow || tagged(tab.id)) return false;
       const from = keysIn != null && shownIn.has(keysIn) ? keysIn : before && now - before.at < OWN_PAGE_MS ? before.windowId : null;
       if (from == null || !shownIn.has(from)) return false;

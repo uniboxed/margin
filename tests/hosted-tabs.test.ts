@@ -720,6 +720,29 @@ test('browserPage: the browser\'s own page about the item\'s site over its windo
   await assert.rejects(h.browserPage({ itemId: 't-aaaa', page: 'https://x' }, w), /not a page/);
 });
 
+// (Chrome says the new window's tab before it answers with the window: taken for one the person opened, it was closed at once.)
+test('browserPage: its own window\'s tab heard of before the window is known isn\'t taken for the person\'s', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+  const w = fakeWindows(f, { 60: 'popup' }), create = w.create.bind(w), took: Promise<boolean>[] = [];
+  w.create = async (p) => {
+    const win = await create(p);
+    const its = { id: 300 + win.id, windowId: win.id, url: String(p.url), active: true };
+    f.tabs.set(its.id, its);
+    took.push(h.ownPage({ ...its }, w, true));
+    await elapse(20, 'the browser answers a moment later');
+    return win;
+  };
+  h.windowFocused(60, w);
+  assert.deepEqual(await h.browserPage({ itemId: 't-aaaa', page: 'site' }, w), { windowId: 500 });
+  h.windowFocused(500, w);
+  assert.deepEqual(await h.browserPage({ itemId: 't-aaaa', page: 'extensions' }, w), { windowId: 501 });
+  h.windowFocused(501, w);
+  assert.deepEqual(await Promise.all(took), [false, false]);
+  assert.deepEqual([w.made.length, w.removed], [2, [500]], 'the first closed for the second, which stays');
+});
+
 // ⌘, and the browser's own menus over an item's page: a popup takes no new tab, so the browser makes an ordinary window for
 // it, or takes one of the person's.
 test('ownPage: a page of the browser\'s own opened from an item\'s page: over it, the window made for it gone, not before', async () => {
