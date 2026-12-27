@@ -361,11 +361,13 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
 - **The address** is in the middle of the bar, whatever is beside it, and moves only as far as the buttons make it. 13 pt medium, the host
   alone; its fill 24 tall, 7 round the text. Copy URL is its own 24 square to its left, the address starting 20 into it. Too long, it's
   cut at its start (`…mi.kildahl.dk`).
-- **A split's pane**: no Split View; its options and its close (✕) at the end, edge to edge. A pane not in focus has only ← →, the address and ✕ till
-  the pointer is on its bar.
+- **A split's pane**: no Split View; its options and its close (✕) at the end, edge to edge. In Arc a pane not in focus has only ← →, the
+  address and ✕ till the pointer is on its bar. In Margin every pane's bar has all it has, whichever pane has the keys
+  (Tirth, 2026-12-27; decisions/2026-12-27-a-splits-bars-stay-the-same.md).
 - **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308.
 - **Loading**: ↻ is ✕ once half a second has passed.
-- **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40.
+- **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40. Not in a
+  split: its tools are in the site controls there.
 - **← and → with nowhere to go** are at about a third of the others' strength (measured on the same picture), and can't be pressed.
 - **Pinned extensions** are their own icons, 16 square. On a Mac where Margin hides Safari's toolbar it's
   brought in for a moment, under Margin's own bar, to read and open them (decisions/2026-12-25-safari-toolbar-for-a-moment.md).

@@ -122,7 +122,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // display's it says it is. (Else a lone one can be another display's, this one's not there yet.)
     private static func row(_ id: CGDirectDisplayID, one: Bool) -> AXUIElement? {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first else { return nil }
-        let all = named("mc.display", in: limited(AXUIElementCreateApplication(app.processIdentifier)))
+        let all = named("mc.display", in: limited(axApp(app.processIdentifier)))
         return (all.first { (attribute($0, "AXDisplayID") as? NSNumber)?.uint32Value == id } ?? (one && all.count == 1 ? all[0] : nil)).flatMap { named("mc.spaces", in: $0).first }
     }
     private static func list(_ id: CGDirectDisplayID, one: Bool) -> AXUIElement? { row(id, one: one).flatMap { named("mc.spaces.list", in: $0).first } }
@@ -181,7 +181,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     private static var dockAnswers: Bool {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return false }
         var v: AnyObject?
-        return AXUIElementCopyAttributeValue(limited(AXUIElementCreateApplication(dock.processIdentifier)), kAXRoleAttribute as CFString, &v) != .cannotComplete
+        return AXUIElementCopyAttributeValue(limited(axApp(dock.processIdentifier)), kAXRoleAttribute as CFString, &v) != .cannotComplete
     }
     private func toggle() { _ = notify("com.apple.expose.awake" as CFString, 0) } // (opens it, and closes it when it's open)
 

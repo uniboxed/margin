@@ -106,7 +106,7 @@ nonisolated class BrowserToolbarAX: @unchecked Sendable {
         }.first
     }
     func app(_ pid: pid_t) -> AXUIElement {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, 0.35)
         return app
     }

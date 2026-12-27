@@ -14,6 +14,8 @@ Tirth: "we have to focus split apps on hover instead of on clicks please". Until
 - **Nobody loses their keys to it.** Nothing happens with a button down (a drag from pane to pane), a menu of one of the split's apps
   open, a field of Margin's with the keys (the palette), or the keys in a window that's no pane (Spotlight, an app's settings, a
   question it asks). It's looked at again as the pointer moves on, and twice by itself for an app slow to answer.
+- **Who has the keys is asked of the apps themselves, never of the system as a whole**
+  (2026-12-27-never-ask-margin-about-itself.md): each pane's app, then the app of any window over the ordinary ones.
 - **Margin's own bar over a page is that page's.**
 - **No new listening.** The pointer's moves are heard already (`PointerWatch`). A move costs a look at the panes' rects, nothing while
   no split is shown.

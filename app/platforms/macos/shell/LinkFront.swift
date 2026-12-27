@@ -152,7 +152,7 @@ final class LinkFront {
     // The app's window at that frame (within 2 points) raised and made its main window. (Off the main thread: a read
     // waits for the app, at most half a second.)
     nonisolated private static func raiseWindow(pid: pid_t, frame: CGRect) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         var list: AnyObject?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &list) == .success, let windows = list as? [AXUIElement] else { return false }

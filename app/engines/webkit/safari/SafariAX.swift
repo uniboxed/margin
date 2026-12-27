@@ -41,7 +41,7 @@ final class SafariAX: @unchecked Sendable {
             func attr(_ e: AXUIElement, _ a: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
             func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
             func title(_ e: AXUIElement) -> String { (attr(e, kAXTitleAttribute) as? String) ?? "" }
-            let app = AXUIElementCreateApplication(pid)
+            let app = axApp(pid)
             AXUIElementSetMessagingTimeout(app, 1)
             var pressed = false
             if let bar = attr(app, kAXMenuBarAttribute) {
@@ -107,7 +107,7 @@ final class SafariAX: @unchecked Sendable {
     private func layoutAway(_ pid: pid_t) -> Away {
         func attr(_ e: AXUIElement, _ a: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
         func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         // (Each press waits for Safari's main thread, which makes every window's toolbar again in it.)
         AXUIElementSetMessagingTimeout(app, 3)
         guard let barValue = attr(app, kAXMenuBarAttribute), CFGetTypeID(barValue) == AXUIElementGetTypeID() else { return .not("its menu bar didn't read") }
@@ -132,7 +132,7 @@ final class SafariAX: @unchecked Sendable {
     }
     private func hasToolbar(_ pid: pid_t) -> Bool {
         func list(_ e: AXUIElement, _ a: String) -> [AXUIElement]? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v as? [AXUIElement] : nil }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, 3)
         guard let windows = list(app, kAXWindowsAttribute), !windows.isEmpty else { return true } // (none to tell by: pressed again)
         return windows.contains { w in

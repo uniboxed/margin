@@ -97,3 +97,6 @@ Things to revisit. Remove an item once it's done.
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
 - **A preview card closes in the panel's colour, not its page's** (decisions/2026-12-27-the-preview-card-without-a-bar.md): a dark page's
   turns light for the 0.15 s it takes. The extension would have to say the card's colour, as it does a tab's (`toolbarTint`).
+- **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
+  ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
+  them back in place, and stay open. To decide.

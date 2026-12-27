@@ -55,7 +55,7 @@ nonisolated final class WindowMatch: @unchecked Sendable {
     private var reads: [CGWindowID: AXUIElement] = [:]
     private func own(_ e: AXUIElement, _ pid: pid_t) -> AXUIElement? {
         var v: AnyObject?
-        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &v) == .success,
+        guard AXUIElementCopyAttributeValue(axApp(pid), kAXWindowsAttribute as CFString, &v) == .success,
               let mine = (v as? [AXUIElement])?.first(where: { CFEqual($0, e) }), AXUIElementSetMessagingTimeout(mine, 0.05) == .success else { return nil }
         return mine
     }
@@ -109,7 +109,7 @@ nonisolated final class WindowMatch: @unchecked Sendable {
                 // matched yet, both lists from the front to the back, when there are as many of each.
                 if found == nil, turn > 0 {
                     var v: AnyObject?
-                    let app = AXUIElementCreateApplication(pid)
+                    let app = axApp(pid)
                     if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v) == .success, let all = v as? [AXUIElement] {
                         lock.lock(); let left = all.filter { known[$0] == nil }; lock.unlock()
                         // (Else of the drawn ones: an app keeps panels made and never shown, Font Book two.)
@@ -126,6 +126,12 @@ nonisolated final class WindowMatch: @unchecked Sendable {
 }
 
 // The window list's number of an element's window. (Looked up, not linked: Margin wouldn't start in a macOS without it.)
+// An app's Accessibility element, the only way to one. Off the main thread never Margin's own: Accessibility answers for the
+// process that asks right there, on its thread, out of AppKit, which ends the app for it (27.3, the crash of 2026-12-27). There
+// it's an element of no app: every question to it is an error. And never the whole system's (`AXUIElementCreateSystemWide`):
+// it asks whichever app has the keys, Margin among them. (tests/own-accessibility.test.ts)
+nonisolated func axApp(_ pid: pid_t) -> AXUIElement { AXUIElementCreateApplication(pid == getpid() && !Thread.isMainThread ? 0 : pid) }
+
 nonisolated func windowNumber(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError {
     if let real = WindowMatch.real {
         let said = real(e, id)

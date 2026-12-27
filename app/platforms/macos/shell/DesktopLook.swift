@@ -551,7 +551,7 @@ nonisolated enum DockList {
         let at = PointerWatch.location
         queue.async {
             guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier else { return }
-            let app = AXUIElementCreateApplication(pid)
+            let app = axApp(pid)
             AXUIElementSetMessagingTimeout(app, 0.5)
             func read(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil }
             guard let list = (read(app, kAXChildrenAttribute) as? [AXUIElement])?.first(where: { read($0, kAXRoleAttribute) as? String == kAXListRole }) else { return }

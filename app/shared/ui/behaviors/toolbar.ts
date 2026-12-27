@@ -2,7 +2,8 @@
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
 // A split shown in Margin's own window with the toolbar on (Tirth, 2026-12-19): each pane has its own toolbar along its
 // top rather than one bar over all of them. The live one is the focused pane's and every other pane gets the same bar
-// drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed. Each bar is
+// drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed. Both are made
+// by the same code (`pageParts`, `localParts`): the keys go with the pointer, and nothing in a bar may change as they do. Each is
 // laid over its pane's column: a top pane's from the page area's top down past the strip Margin draws over Safari's own
 // toolbar, a stacked pane's over its band. With the toolbar off there's no bar over the panes: the sidebar's address
 // and site controls are the focused pane's (its tab is the one in front), as for a single page.
@@ -20,6 +21,8 @@ import { drawMark } from '../look-marks.ts';
 import { markCopied } from '../copied-mark.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
+import { localAddressOf } from '../view-model.ts';
+import { appOfItem } from '../../../../extension/shared/apps.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -107,6 +110,12 @@ function endShown(address: HTMLElement) {
 const PANE_TOOLS_MIN = 28;
 
 type Pin = { id: string, name: string, profile?: string };
+/** A bar's button: its label, its icon, what it does and its text. */
+type Make = (label: string, icon: ToolIcon | null, run: (el: HTMLButtonElement) => void, text?: string) => HTMLButtonElement;
+type Kit = { glyph(icon: ToolIcon): SVGElement, help(el: HTMLElement, label: string): void, button: Make };
+/** What a press in a bar does, by its key (`back`, `controls`, `address`, `ext:<id>`…), and each key's own once the bar is made. */
+type Act = (key: string, el: HTMLButtonElement) => void;
+type Keys = Map<string, () => void>;
 type ExtIcon = { src: string, plain: boolean };
 // (Safari opens these only from its toolbar, which Margin brings in for a moment: not one started before Margin could.)
 const TOOLBAR_LATER = 'Quit and reopen Margin once to use this.';
@@ -178,20 +187,21 @@ export function installToolbar(rt: Rt) {
     if (id === historyTab?.id) paintHistory();
     for (const f of faces.values()) if (f.tab === id) paintFaceHistory(f.el, id, f.url);
   });
+  const loads = (id: number | null) => id != null && !!(rt.state?.tabs?.[id] as { loading?: boolean } | undefined)?.loading;
   function paintFaceHistory(el: HTMLElement, id: number | null, url: string) {
-    const at = id == null ? null : endsOf(id, url);
+    const at = id == null ? null : endsOf(id, url, loads(id));
     for (const name of ['back', 'forward'] as const) offWhen(el.querySelectorAll(`[data-tool=${name}]`), !!at && !at[name]);
   }
   // Stop in Reload's place, as Arc's, once a load has gone on for half a second (the drawing's wait is the theme's: a quick
   // load never flashes it). Arcadia's own bar only.
-  let loadingSince = 0;
+  const loadingSince = new Map<number, number>();
   const STOP_AFTER_MS = 500;
-  function paintStop() {
-    const reload = bar?.querySelector<HTMLElement>('[data-tool=reload]:has(.m-tool-stop)');
-    if (!bar || !reload) return;
-    const on = !!tintTab?.loading;
-    if (on !== !!loadingSince) loadingSince = on ? Date.now() : 0;
-    bar.toggleAttribute('m-loading', on);
+  const stops = (id: number) => Date.now() - (loadingSince.get(id) ?? Infinity) > STOP_AFTER_MS;
+  function paintStop(el: HTMLElement | null, id: number | null | undefined, on: boolean) {
+    const reload = el?.querySelector<HTMLElement>('[data-tool=reload]:has(.m-tool-stop)');
+    if (id != null) { if (!on) loadingSince.delete(id); else if (!loadingSince.has(id)) loadingSince.set(id, Date.now()); }
+    if (!el || !reload) return;
+    el.toggleAttribute('m-loading', on);
     const label = on ? 'Stop' : 'Reload';
     if (reload.getAttribute('aria-label') === label) return;
     reload.setAttribute('aria-label', label);
@@ -234,7 +244,7 @@ export function installToolbar(rt: Rt) {
         extIcons.set(id, typeof icon?.src === 'string' && icon.src.length <= 200_000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(icon.src)
           ? { src: icon.src, plain: icon.plain === true } : null);
       }
-      for (const el of [bar, panel]) for (const mark of el?.querySelectorAll<HTMLElement>('m-ext-icon') ?? []) if (ids.includes(mark.dataset.ext!)) drawExt(mark);
+      for (const el of [bar, panel, ...[...faces.values()].map((f) => f.el)]) for (const mark of el?.querySelectorAll<HTMLElement>('m-ext-icon') ?? []) if (ids.includes(mark.dataset.ext!)) drawExt(mark);
     });
   }
   const offTint = host.toolbarTints?.onChange((id, url) => {
@@ -278,7 +288,8 @@ export function installToolbar(rt: Rt) {
   const faces = new Map<string, { el: HTMLElement, key: string, tab: number | null, url: string }>();
   // Each pane with a bar's card round its bar and page (`m-pane-card`, by pane id).
   const cards = new Map<string, HTMLElement>();
-  let pendingPress: { tab: string, action: string, at: number } | null = null;
+  let pendingPress: { tab: string, key: string, at: number } | null = null;
+  let liveKeys: Keys = new Map(); // the live bar's own, for a press on another pane's
   let lastVm: ViewModel | null = null;
   let watcher: ResizeObserver | null = null, watched: Element[] = [];
   // State pushes often repeat the same values in new arrays. Skip rebuilding controls, parsing
@@ -324,6 +335,7 @@ export function installToolbar(rt: Rt) {
     if (vm.window.pageOutside) return false;
     const settings = rt.state?.settings;
     if (settings?.pageToolbar) return true;
+    if ((vm.split?.panes.length ?? 0) > 1) return false; // (as `dev` there)
     if (!Array.isArray(settings?.developerSites) || !settings.developerSites.length || !vm.tab || !webPage(vm)) return false;
     try { return settings.developerSites.includes(new URL(vm.tab.url).hostname); } catch { return false; }
   }
@@ -346,7 +358,7 @@ export function installToolbar(rt: Rt) {
       const silent = (id: number, url: string) => host.toolbarTints?.get(id, url) == null;
       const pages = web ? [{ id: tab.id, url: tab.url, loading: !!tab.loading, silent: silent(tab.id, tab.url) }] : [];
       for (const { tabId: id, url } of vm.split?.panes ?? []) {
-        if (typeof id === 'number' && id !== tab?.id && /^https?:/i.test(url)) pages.push({ id, url, loading: !!(rt.state?.tabs?.[id] as { loading?: boolean } | undefined)?.loading, silent: silent(id, url) });
+        if (typeof id === 'number' && id !== tab?.id && /^https?:/i.test(url)) pages.push({ id, url, loading: loads(id), silent: silent(id, url) });
       }
       warnings.show(wantsBar(vm) ? pages : []);
     }
@@ -359,8 +371,7 @@ export function installToolbar(rt: Rt) {
     lastSpace = shown.index;
     const browser = tab ? browserOf(tab.id) : DEFAULT_BROWSER, tabbed = !!browserNamed(browser)?.tabbed, its = browserNamed(browser)?.name ?? 'your browser';
     // (A pin belongs to its profile. Chrome's and Edge's by their browser too: with none chosen, each has one of its own.)
-    const profile = tabbed ? space?.profile || host.platform.features?.profileNames?.fallback?.[browser] || ''
-      : `${browser}:${(space?.browser || DEFAULT_BROWSER) === browser ? space?.profile || '' : ''}`;
+    const profile = profileOf(browser, space);
     // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
     const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
     paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id));
@@ -371,7 +382,7 @@ export function installToolbar(rt: Rt) {
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
-      if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); paintStop(); }
+      if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); paintStop(bar, tintTab.id, loading); }
       return;
     }
     previous = key;
@@ -380,62 +391,18 @@ export function installToolbar(rt: Rt) {
     slot = null;
     bar = null;
     tintTab = null;
-    loadingSince = 0;
+    liveKeys = new Map();
     const token = ++generation;
     root.removeAttribute('m-page-toolbar');
     root.removeAttribute('m-site-tools');
     if (!web && !persistent) return;
 
     const marks = next ? next.theme.marks : rt.themeInfo.marks;
-    const iconOnly = (icon: ToolIcon) => {
-      const own = drawMark(doc, marks, 'tool', icon);
-      if (own) {
-        // (Its checkmark in the link's place once it's copied.)
-        if (icon === 'copy') own.append(...drawMark(doc, marks, 'tool', 'check')?.childNodes ?? []);
-        return own;
-      }
-      const ns = 'http://www.w3.org/2000/svg';
-      const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('aria-hidden', 'true');
-      const outline = !compact && paths[icon];
-      if (outline) path.setAttribute('d', outline);
-      else drawGlyph(path, toolGlyphs[icon]);
-      svg.append(path);
-      // (The checkmark a theme can draw in the link's place once it's copied, `m-copied`; unseen without one.)
-      if (icon === 'copy') {
-        const check = doc.createElementNS(ns, 'path');
-        check.setAttribute('d', 'M6 13.1 9.6 18 18 6');
-        check.setAttribute('pathLength', '1');
-        check.setAttribute('opacity', '0');
-        svg.append(check);
-      }
-      return svg;
-    };
     const help = (el: HTMLElement, label: string) => {
       if (next) el.title = label;
       else view.help(el, label);
     };
-    const button = (label: string, icon: ToolIcon | null, run: (el: HTMLButtonElement) => void, text = '') => {
-      const el = doc.createElement('button');
-      el.type = 'button';
-      help(el, label);
-      el.setAttribute('aria-label', label);
-      if (icon) {
-        el.append(iconOnly(icon));
-        el.dataset.tool = icon;
-      }
-      if (text) {
-        const span = doc.createElement('span');
-        span.textContent = text;
-        el.append(span);
-      }
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (e.isTrusted && el.isConnected && !rt.destroyed) run(el);
-      });
-      return el;
-    };
+    const tools_ = kit(marks, compact, help), { button, glyph: iconOnly } = tools_;
 
     const showBar = (dev: boolean, leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
       root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
@@ -467,7 +434,7 @@ export function installToolbar(rt: Rt) {
           bar.append(row);
         }
       } else bar.append(...leading, ...middle, ...trailing);
-      paintStop();
+      if (tintTab) paintStop(bar, tintTab.id, tintTab.loading);
       paintHistory();
       slot = next ? inDestination(bar, next, compact && !dev, settings?.instantHighlights === true) : bar;
       page.append(slot);
@@ -487,11 +454,11 @@ export function installToolbar(rt: Rt) {
       if (!persistent) return;
       // A launcher can still have the previous tab in the host snapshot.
       // Open searches in a new tab, keeping the app or Settings in place.
-      const label = button('Search or enter address', null, () => dispatch(vm.localAddress ? 'palette.open' : 'tab.new'), localTitle);
-      label.className = 'm-tool-url m-tool-title';
-      label.dir = 'ltr';
-      help(label, localTitle + ' — Search or enter address');
-      const middle = vm.localAddress ? [button('Copy URL', 'copy', el => { if (dispatch('tab.copyUrl')) markCopied(el); }), label] : [label];
+      const act: Act = (key, el) => {
+        if (key === 'address') dispatch(vm.localAddress ? 'palette.open' : 'tab.new');
+        else if (dispatch('tab.copyUrl')) markCopied(el);
+      };
+      const middle = localParts(tools_, act, vm.localAddress, localTitle, liveKeys);
       showBar(false, [], middle, ends);
       return;
     }
@@ -499,22 +466,15 @@ export function installToolbar(rt: Rt) {
     const { id: tabId, url: currentUrl } = tab;
     const site = url.hostname;
     const sites = Array.isArray(settings?.developerSites) ? settings.developerSites : [];
-    const dev = sites.includes(site);
+    // (Its own bar is taller, and its page shorter for it: not in a split, where each pane the pointer came into would have
+    // moved every window. The tools are in site controls there.)
+    const developer = sites.includes(site), dev = developer && paneId == null;
     const above = settings?.pageToolbar === true || dev;
-    const saved = Array.isArray(settings?.toolbarPins) ? settings.toolbarPins : [];
-    const pins: Pin[] = [];
-    const others: string[] = [];
-    for (const entry of saved) {
-      try {
-        const p = JSON.parse(entry);
-        if (validPin(p) && p.profile === profile) pins.push(p);
-        else if (validPin(p)) others.push(entry);
-      } catch { /* Ignore a damaged preference. */ }
-    }
+    const { pins, others } = pinsOf(profile);
     const save = (patch: Record<string, unknown>) => { close(); void rt.send('updateSettings', { patch }); };
     const toggleDev = () => {
-      if (!dev && sites.length >= 500) return rt.showToast('Turn off Developer Mode for another site first.');
-      save({ developerSites: dev ? sites.filter((s) => s !== site) : [...sites, site] });
+      if (!developer && sites.length >= 500) return rt.showToast('Turn off Developer Mode for another site first.');
+      save({ developerSites: developer ? sites.filter((s) => s !== site) : [...sites, site] });
     };
     const togglePin = (p: Pin) => {
       const next = pins.some((x) => x.id === p.id) ? pins.filter((x) => x.id !== p.id) : [...pins, p];
@@ -562,16 +522,11 @@ export function installToolbar(rt: Rt) {
     };
     const camera = () => void perform('screenshot');
     const copy = (el?: HTMLButtonElement) => { if (dispatch('tab.copyUrl')) markCopied(el); };
+    const navigate = (name: string) => { dispatch(name === 'reload' && stops(tabId) ? 'nav.stop' : 'nav.' + name); };
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () =>
-        dispatch(name === 'reload' && loadingSince && Date.now() - loadingSince > STOP_AFTER_MS ? 'nav.stop' : 'nav.' + name)));
-    const placeholder = (label: string, icon: ToolIcon) => {
-      const b = button(label, icon, () => {});
-      b.disabled = true;
-      help(b, label + ' is not available yet');
-      b.setAttribute('aria-description', 'Unavailable');
-      return b;
-    };
+        navigate(name)));
+    const placeholder = (label: string, icon: ToolIcon) => unavailable(tools_, label, icon);
     const tools = (where: HTMLElement, extensions = false) => {
       const again = anchor === where;
       close();
@@ -645,10 +600,10 @@ export function installToolbar(rt: Rt) {
           return b;
         }
         setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
-        setting('Developer Mode', 'developer', 'Developer Mode', dev ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(dev));
+        setting('Developer Mode', 'developer', 'Developer Mode', developer ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(developer));
         const auto = setting('Automatic Picture-In-Picture', 'permissions', 'Automatic Picture-In-Picture', 'Unavailable', () => {});
         auto.disabled = true;
-        if (dev && !visible('[data-tool=inspector]')) {
+        if (developer && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
         }
@@ -696,8 +651,8 @@ export function installToolbar(rt: Rt) {
         const more = () => popup.append(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
         row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
-        row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(dev));
-        if (dev && !visible('[data-tool=inspector]')) {
+        row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(developer));
+        if (developer && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
         }
@@ -777,9 +732,7 @@ export function installToolbar(rt: Rt) {
       rt.panelChanged();
     };
 
-    const siteButton = button('Site controls', 'controls', (b) => tools(b));
-    siteButton.setAttribute('aria-haspopup', 'dialog');
-    siteButton.setAttribute('aria-expanded', 'false');
+    const siteButton = opensPanel(button('Site controls', 'controls', (b) => tools(b)));
     if (!above) {
       const address = root.querySelector('.address, .m-toolbar-address');
       if (!address || view.actionAt(address)?.name !== 'palette.open') return;
@@ -797,38 +750,153 @@ export function installToolbar(rt: Rt) {
       wrapper.append(slot);
       return;
     }
+    if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
+    const act: Act = (key, el) => {
+      if (key.startsWith('ext:')) void perform('extension', key.slice(4));
+      else if (key === 'back' || key === 'forward' || key === 'reload') navigate(key);
+      else if (key === 'controls' || key === 'extensions') tools(el, key === 'extensions');
+      else if (key === 'address') dispatch('palette.open');
+      else if (key === 'copy') copy(el);
+      else if (key === 'camera') camera();
+      else void perform(key);
+    };
+    showBar(dev, ...pageParts(tools_, act, { url, compact, dev, pins, ends }, liveKeys));
+  }
+
+  // ---- what a toolbar holds -----------------------------------------------------------------------------------------
+
+  // A browser's profile a pin belongs to, and the pins saved for one (`others`: the rest, kept as they are).
+  function profileOf(browser: string, space: { profile?: string | null, browser?: string | null } | undefined) {
+    return browserNamed(browser)?.tabbed ? space?.profile || host.platform.features?.profileNames?.fallback?.[browser] || ''
+      : `${browser}:${(space?.browser || DEFAULT_BROWSER) === browser ? space?.profile || '' : ''}`;
+  }
+  function pinsOf(profile: string) {
+    const saved = rt.state?.settings?.toolbarPins, pins: Pin[] = [], others: string[] = [];
+    for (const entry of Array.isArray(saved) ? saved : []) {
+      try {
+        const p = JSON.parse(entry);
+        if (validPin(p) && p.profile === profile) pins.push(p);
+        else if (validPin(p)) others.push(entry);
+      } catch { /* Ignore a damaged preference. */ }
+    }
+    return { pins, others };
+  }
+
+  function kit(marks: LoadedTheme['marks'], compact: boolean, help: Kit['help']): Kit {
+    const glyph = (icon: ToolIcon) => {
+      const own = drawMark(doc, marks, 'tool', icon);
+      if (own) {
+        // (Its checkmark in the link's place once it's copied.)
+        if (icon === 'copy') own.append(...drawMark(doc, marks, 'tool', 'check')?.childNodes ?? []);
+        return own;
+      }
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const outline = !compact && paths[icon];
+      if (outline) path.setAttribute('d', outline);
+      else drawGlyph(path, toolGlyphs[icon]);
+      svg.append(path);
+      // (The checkmark a theme can draw in the link's place once it's copied, `m-copied`; unseen without one.)
+      if (icon === 'copy') {
+        const check = doc.createElementNS(ns, 'path');
+        check.setAttribute('d', 'M6 13.1 9.6 18 18 6');
+        check.setAttribute('pathLength', '1');
+        check.setAttribute('opacity', '0');
+        svg.append(check);
+      }
+      return svg;
+    };
+    const button: Make = (label, icon, run, text = '') => {
+      const el = doc.createElement('button');
+      el.type = 'button';
+      help(el, label);
+      el.setAttribute('aria-label', label);
+      if (icon) {
+        el.append(glyph(icon));
+        el.dataset.tool = icon;
+      }
+      if (text) {
+        const span = doc.createElement('span');
+        span.textContent = text;
+        el.append(span);
+      }
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.isTrusted && el.isConnected && !rt.destroyed) run(el);
+      });
+      return el;
+    };
+    return { glyph, help, button };
+  }
+  function unavailable({ button, help }: Kit, label: string, icon: ToolIcon) {
+    const b = button(label, icon, () => {});
+    b.disabled = true;
+    help(b, label + ' is not available yet');
+    b.setAttribute('aria-description', 'Unavailable');
+    return b;
+  }
+  function opensPanel(b: HTMLButtonElement) {
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-expanded', 'false');
+    return b;
+  }
+
+  // A page's: what stands at the bar's start, in its middle and at its end.
+  function pageParts(k: Kit, act: Act, { url, compact, dev, pins, ends }: { url: URL, compact: boolean, dev: boolean, pins: Pin[], ends: HTMLElement[] }, keys: Keys): [HTMLElement[], HTMLElement[], HTMLElement[]] {
+    const put = (key: string, label: string, icon: ToolIcon | null, text?: string) => {
+      const b = k.button(label, icon, (el) => act(key, el), text);
+      keys.set(key, () => act(key, b));
+      return b;
+    };
     const scheme = compact && dev ? (url.protocol === 'https:' ? 'lock' : 'warning') : null;
     const display = compact && !dev ? url.host : url.href;
     // Only shorten a leading host label. Keep domains like www.com intact.
-    const label = !dev && /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
-    const address = button('Search or enter address', scheme, () => dispatch('palette.open'), label);
-    help(address, url.href);
+    const shown = !dev && /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
+    const address = put('address', 'Search or enter address', scheme, shown);
+    k.help(address, url.href);
     address.dir = 'ltr';
     address.className = 'm-tool-url';
-    const link = button('Copy URL', 'copy', copy);
-    const pinned = pins.slice(0, 4).map(pinButton);
-    if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
+    const nav = compact && dev ? [] : (['back', 'forward', 'reload'] as const).map((n) => put(n, n[0].toUpperCase() + n.slice(1), n));
+    const link = put('copy', 'Copy URL', 'copy'), site = opensPanel(put('controls', 'Site controls', 'controls'));
+    const pinned = pins.slice(0, 4).map((p) => {
+      const b = put('ext:' + p.id, p.name, null);
+      b.append(extMark(p));
+      return b;
+    });
     if (compact && !dev) {
       endShown(address);
-      const nav = navigation(), stop = iconOnly('stop');
+      const stop = k.glyph('stop');
       stop.classList.add('m-tool-stop');
       nav[2].append(stop);
-      return showBar(false, nav, [link, address], [...pinned, siteButton, ...ends]);
+      return [nav, [link, address], [...pinned, site, ...ends]];
     }
-    const actions = [link];
-    if (dev) actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')));
-    const screenshot = button('Copy screenshot', 'camera', camera);
+    const actions: HTMLElement[] = [link];
+    if (dev) actions.push(put('inspector', 'Web Inspector', 'inspector'));
+    const screenshot = put('camera', 'Copy screenshot', 'camera');
     if (compact) actions.push(screenshot);
-    if (dev) actions.push(button('JavaScript Console', 'console', () => void perform('console')));
-    if (compact && dev) actions.push(placeholder('Network Inspector', 'network'), placeholder('Inspect Element', 'element'));
+    if (dev) actions.push(put('console', 'JavaScript Console', 'console'));
+    if (compact && dev) actions.push(unavailable(k, 'Network Inspector', 'network'), unavailable(k, 'Inspect Element', 'element'));
     if (!compact) actions.push(screenshot);
-    const extensions = button('Extensions', 'extensions', (b) => tools(b, true));
-    extensions.setAttribute('aria-haspopup', 'dialog');
-    extensions.setAttribute('aria-expanded', 'false');
+    const extensions = opensPanel(put('extensions', 'Extensions', 'extensions'));
     actions.push(...(compact ? [extensions, ...pinned] : [...pinned, extensions]));
-    if (compact) actions.push(siteButton, ...ends);
-    showBar(dev, compact ? [] : [...navigation(), siteButton], [address], actions);
+    if (compact) actions.push(site, ...ends);
+    return [compact ? [] : [...nav, site], [address], actions];
   }
+  // An app's, or a page of Margin's own: its address (none: `title`) in the middle.
+  function localParts(k: Kit, act: Act, address: string, title: string, keys: Keys): HTMLElement[] {
+    const label = k.button('Search or enter address', null, (el) => act('address', el), title);
+    keys.set('address', () => act('address', label));
+    label.className = 'm-tool-url m-tool-title';
+    label.dir = 'ltr';
+    k.help(label, title + ' — Search or enter address');
+    if (!address) return [label];
+    const link = k.button('Copy URL', 'copy', (el) => act('copy', el));
+    keys.set('copy', () => act('copy', link));
+    return [link, label];
+  }
+
   // A pane's Split View Options, under its button.
   function paneMenu(el: HTMLElement, tabId: string | number) {
     const r = el.getBoundingClientRect();
@@ -928,91 +996,37 @@ export function installToolbar(rt: Rt) {
     el.setAttribute('aria-label', `Toolbar of ${p.title || p.host || 'this pane'}`);
     if (typeof host.systemDark === 'boolean') el.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
     el.toggleAttribute('m-app', p.url.startsWith('app://'));
-    const press = (action: string | null) => {
-      pendingPress = action ? { tab: String(p.tabId), action, at: Date.now() } : null;
+    const press = (key: string | null) => {
+      close();
+      pendingPress = key ? { tab: String(p.tabId), key, at: Date.now() } : null;
       rt.dispatch('split.focus', p.tabId, 'behavior');
     };
     // (A press on the bar itself, not a button: its pane focused, as a press on its page would.)
     el.addEventListener('click', (e) => {
       if (!e.isTrusted || !el.isConnected || rt.destroyed || (e.target as Element | null)?.closest?.('button')) return;
       e.stopPropagation();
-      close();
       press(null);
     });
-    const ns = 'http://www.w3.org/2000/svg';
-    const make = (label: string, icon: ToolIcon | null, action: string | null | ((el: HTMLElement) => void), text = '') => {
-      const b = doc.createElement('button');
-      b.type = 'button';
-      b.setAttribute('aria-label', label);
-      view.help(b, label);
-      if (icon) {
-        const own = drawMark(doc, rt.themeInfo.marks, 'tool', icon);
-        const svg = own ?? doc.createElementNS(ns, 'svg');
-        if (!own) {
-          const path = doc.createElementNS(ns, 'path');
-          svg.setAttribute('viewBox', '0 0 24 24');
-          svg.setAttribute('aria-hidden', 'true');
-          const outline = !compact && paths[icon];
-          if (outline) path.setAttribute('d', outline);
-          else drawGlyph(path, toolGlyphs[icon]);
-          svg.append(path);
-        }
-        b.append(svg);
-        b.dataset.tool = icon;
-      }
-      if (text) {
-        const span = doc.createElement('span');
-        span.textContent = text;
-        b.append(span);
-      }
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!e.isTrusted || !b.isConnected || rt.destroyed) return;
-        close();
-        if (typeof action === 'function') action(b);
-        else press(action);
-      });
-      return b;
-    };
-    let url: URL | null = null;
-    if (/^https?:\/\//i.test(p.url)) { try { url = new URL(p.url); } catch { /* its title instead */ } }
-    const rows = (leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
-      if (!compact) { el.append(...leading, ...middle, ...trailing); return; }
-      for (const group of [leading, middle, trailing]) {
-        const row = doc.createElement('div');
-        row.append(...group);
-        el.append(row);
-      }
-    };
+    const k = kit(rt.themeInfo.marks, compact, (b, label) => view.help(b, label));
     // (Its options and its close are this pane's own: done at once, the focus left where it is.)
     const ends = compact ? [
-      make('Split View Options', 'panes', (b) => paneMenu(b, p.tabId)),
-      make('Close Split Pane', 'close', () => { rt.dispatch('split.closePane', p.tabId, 'behavior'); }),
+      k.button('Split View Options', 'panes', (b) => { close(); paneMenu(b, p.tabId); }),
+      k.button('Close Split Pane', 'close', () => { close(); rt.dispatch('split.closePane', p.tabId, 'behavior'); }),
     ] : [];
-    if (!url) {
-      const title = p.title || p.host || 'New Tab';
-      const label = make('Search or enter address', null, 'palette.open', title);
-      label.className = 'm-tool-url m-tool-title';
-      label.dir = 'ltr';
-      view.help(label, title + ' — Search or enter address');
-      rows([], [label], ends);
-      return el;
-    }
-    url.username = url.password = '';
-    const nav = (['back', 'forward', 'reload'] as const).map((n) => make(n[0].toUpperCase() + n.slice(1), n, 'nav.' + n));
-    const display = compact ? url.host : url.href;
-    const shown = /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
-    const address = make('Search or enter address', null, 'palette.open', shown);
-    view.help(address, url.href);
-    address.dir = 'ltr';
-    address.className = 'm-tool-url';
-    const copy = make('Copy URL', 'copy', 'tab.copyUrl');
-    const site = make('Site controls', 'controls', null);
-    if (compact) endShown(address);
-    if (compact) rows(nav, [copy, address], [site, ...ends]);
-    else rows([...nav, site], [address], [copy]);
+    let url: URL | null = null;
+    if (/^https?:\/\//i.test(p.url)) { try { url = new URL(p.url); } catch { /* Show the generic search action. */ } }
+    if (url) url.username = url.password = '';
+    const local = localAddressOf(rt.state?.apps, appOfItem(p), p.url);
+    const rows = url ? pageParts(k, press, { url, compact, dev: false, pins: facePins(p), ends }, new Map())
+      : [[], localParts(k, press, local, local || p.host || 'New Tab', new Map()), ends];
+    if (compact) for (const group of rows) {
+      const row = doc.createElement('div');
+      row.append(...group);
+      el.append(row);
+    } else el.append(...rows.flat());
     return el;
   }
+  const facePins = (p: SplitPaneView) => typeof p.tabId === 'number' ? pinsOf(profileOf(browserOf(p.tabId), rt.state?.spaces?.[lastSpace])).pins : [];
 
   // Each pane's bar laid over its pane's column (after the split's panes are drawn, and again as they're resized).
   function place(vm: ViewModel) {
@@ -1103,7 +1117,7 @@ export function installToolbar(rt: Rt) {
         if (id === focusedId || !b) continue;
         wanted.add(id);
         const tab = typeof p.tabId === 'number' ? p.tabId : null;
-        const key = JSON.stringify([p.tabId, p.url, p.title, p.host, compact, host.systemDark, strongInk(), rt.themeInfo.id]);
+        const key = JSON.stringify([p.tabId, p.url, p.title, p.host, compact, host.systemDark, strongInk(), rt.themeInfo.id, localAddressOf(rt.state?.apps, appOfItem(p), p.url), facePins(p)]);
         let f = faces.get(id);
         if (!f || f.key !== key || !f.el.isConnected || f.el.parentElement !== page) {
           f?.el.remove();
@@ -1113,6 +1127,8 @@ export function installToolbar(rt: Rt) {
           paintFace(f.el, tab, p.url);
           paintFaceHistory(f.el, tab, p.url);
         }
+        if (f.el.hasAttribute('m-loading') !== loads(tab)) paintFaceHistory(f.el, tab, p.url);
+        paintStop(f.el, tab, loads(tab));
         put(f.el, b, bars.rooms.get(id) === 'band');
       }
     }
@@ -1142,8 +1158,11 @@ export function installToolbar(rt: Rt) {
     if (!press) return;
     if (Date.now() - press.at > 3000) { pendingPress = null; return; }
     if (!vm.tab || String(vm.tab.id) !== press.tab || !paneMode) return;
+    // (By the live bar's own button. Its page not there yet: as it comes.)
+    const run = liveKeys.get(press.key);
+    if (!run) return;
     pendingPress = null;
-    rt.win.setTimeout(() => { if (!rt.destroyed) rt.dispatch(press.action, undefined, 'behavior'); }, 0);
+    rt.win.setTimeout(() => { if (!rt.destroyed) run(); }, 0);
   }
 
   return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() {

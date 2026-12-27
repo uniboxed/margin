@@ -154,6 +154,9 @@ export type ViewModelInput = {
  * transparent room inside their image, so a theme draws them bigger than a site's icon in the same place (`.app`),
  * in their own shape, with no tile or frame.
  * */
+/** What stands for an app's address, or a page of Margin's own, in a toolbar; '' a web page's. */
+export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
+  : /^margin:\/\/(settings|brief)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
@@ -1068,8 +1071,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const bundle = loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
     : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : launcher ? 'margin://newtab'
-    : bundle ? appAddress((state as { apps?: InstalledApp[] }).apps, bundle)
-    : /^margin:\/\/(settings|brief)\/?$/i.exec(tab?.url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
+    : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
   for (const t of Object.values(state.tabs)) {

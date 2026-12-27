@@ -134,6 +134,17 @@ nonisolated enum PaneClick {
     static let overlayLayer = Int(CGWindowLevelForKey(.assistiveTechHighWindow))
     static func overlay(layer: Int) -> Bool { layer >= overlayLayer }
 
+    // The windows on the screen, for whether the keys can go from pane to pane (`PaneFocusing.free`).
+    struct Over: Equatable, Sendable { var pid: pid_t; var layer: Int; var alpha: Double }
+    static func menuOpen(_ all: [Over], of pids: Set<pid_t>) -> Bool {
+        all.contains { $0.layer >= Int(CGWindowLevelForKey(.popUpMenuWindow)) && !overlay(layer: $0.layer) && $0.alpha > 0 && pids.contains($0.pid) }
+    }
+    // The other apps with a window over the ordinary ones, each once: one of them may have the keys with another app in front.
+    static func mayHaveKeys(_ all: [Over], besides: Set<pid_t>) -> [pid_t] {
+        var seen = besides
+        return all.filter { $0.layer > 0 && !overlay(layer: $0.layer) && $0.alpha > 0 }.compactMap { seen.insert($0.pid).inserted ? $0.pid : nil }
+    }
+
     enum Pass: Equatable, Sendable {
         case noPanes // no split up (no scene, or no pane in it)
         case field // a field of Margin's has the keys
@@ -213,8 +224,8 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool
     func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool
     // Whether the keys can go from pane to pane now with nobody the worse: they're in one of these windows or with Margin, no
-    // button is down and no menu of theirs is open.
-    func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool
+    // button is down and no menu of theirs is open. (`ours`: with Margin, as it says itself.)
+    func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool
     // Another app's ordinary window in front of it, wherever that one is (`besides`: the split's own apps).
     func strange(above window: Int, besides: Set<pid_t>) -> Bool
     // A window that stays put (StayPut.swift): its bounds now; what lies at a press in it, asked beside the press; its app
@@ -229,7 +240,7 @@ extension PaneFocusing {
     nonisolated func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     nonisolated func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { false }
     nonisolated func strange(above window: Int, besides: Set<pid_t>) -> Bool { false }
-    nonisolated func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool { false }
+    nonisolated func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool { false }
     nonisolated func windowBounds(_ window: Int) -> CGRect? { nil }
     nonisolated func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? { nil }
     nonisolated func asks(pid: pid_t) -> AppAnswer? { nil }
@@ -599,7 +610,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
 
     // The pointer has come into the pane at `point` (PaneHover.swift): its window has the keys, nothing raised, nothing pressed.
     // On the tap's thread: a press right after waits for it.
-    func hovered(_ point: CGPoint) {
+    func hovered(_ point: CGPoint, ours: Bool) {
         let t0 = focuser.now()
         lock.lock()
         let scene = self.scene, busy = redirect != nil
@@ -613,7 +624,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         case .pass, .covered: return
         }
         let until = t0 + cap
-        guard pane.window != focused, focuser.free(scene.panes, until: until) else { return }
+        guard pane.window != focused, focuser.free(scene.panes, ours: ours, until: until) else { return }
         func has() -> Bool { focuser.keyState(pid: pane.pid, until: until).map { $0.front && $0.window == pane.window } ?? false }
         let already = has()
         if !already {
@@ -735,7 +746,7 @@ nonisolated protocol PaneClickTapping: AnyObject {
     func update(_ scene: PaneClickScene?)
     func claimed(number: Int, at point: CGPoint) -> Bool
     func claimedPanel(number: Int) -> Bool
-    func hovered(_ point: CGPoint)
+    func hovered(_ point: CGPoint, ours: Bool)
 }
 
 // The event tap: a session tap at the head, active, on left presses only, on a thread of its own with its own run loop.
@@ -824,12 +835,12 @@ nonisolated final class PaneClickTap: PaneClickTapping, @unchecked Sendable {
         splitSaid(running: nil)
     }
     func claimed(number: Int, at point: CGPoint) -> Bool { core.claimed(number: number, at: point) }
-    func hovered(_ point: CGPoint) {
+    func hovered(_ point: CGPoint, ours: Bool) {
         lock.lock()
         let loop = stopped ? nil : self.loop
         lock.unlock()
         guard let loop else { return }
-        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [core] in core.hovered(point) }
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [core] in core.hovered(point, ours: ours) }
         CFRunLoopWakeUp(loop)
     }
 

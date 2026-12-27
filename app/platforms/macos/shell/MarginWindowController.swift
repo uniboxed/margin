@@ -3090,7 +3090,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, !self.isClosed, self.isShown, self.panel.isVisible, self.pageWantsKeyboard, !self.panel.isKeyWindow else { return }
             self.lastResorts += 1
-            let made = AXUIElementSetAttributeValue(AXUIElementCreateApplication(getpid()), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
+            let made = AXUIElementSetAttributeValue(axApp(getpid()), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
             Diagnostics.warn("Margin's window \(self.id): its panel didn't become key for a field of Margin's (\(self.fullScreenState)): Margin made frontmost through Accessibility as a last resort (\(made ? "asked" : "refused"))")
             self.panel.makeKey()
             if self.panel.firstResponder !== self.webView { self.panel.makeFirstResponder(self.webView) }
@@ -5255,7 +5255,7 @@ final class MarginWindows {
     private(set) lazy var paneHover: PaneHover = {
         let h = PaneHover()
         h.scene = { [weak self] in self?.splitScene.flatMap { self?.hoverFocus() == true ? $0 : nil } }
-        h.ask = { [weak self] at in if self?.menusTracking == 0 { self?.paneTap?.hovered(at) } }
+        h.ask = { [weak self] at in if self?.menusTracking == 0 { self?.paneTap?.hovered(at, ours: NSApp.isActive || NSApp.keyWindow != nil) } }
         return h
     }()
     // Off, a pane is focused by a click in it (`defaults write com.unibox.margin MarginHoverFocus -bool NO`, asked at each move).

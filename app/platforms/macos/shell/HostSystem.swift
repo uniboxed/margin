@@ -284,7 +284,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                               resizable: settable(w, kAXSizeAttribute), zoomable: zoomable(w), minimized: (attr(w, kAXMinimizedAttribute) as? Bool) == true, role: role.isEmpty ? nil : role,
                               modal: role == "AXWindow/AXDialog" && (attr(w, "AXModal") as? Bool) == true)
         }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, timeout(pid))
         var candidates = (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
         for name in [kAXMainWindowAttribute, kAXFocusedWindowAttribute] {
@@ -307,7 +307,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     private func read(_ pid: pid_t) -> [HostWindow]? {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, timeout(pid))
         guard let list = attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         var out: [HostWindow] = []
@@ -481,7 +481,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.4)
                 guard let focus = self.attr(app, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
                 let field = focus as! AXUIElement
@@ -530,7 +530,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, self.timeout(pid))
                 guard let v = self.attr(app, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
                 var n: CGWindowID = 0
@@ -644,7 +644,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, AXIsProcessTrusted() else { return false }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, self.timeout(pid))
                 guard allowed() else { return c.resume(returning: false) }
                 c.resume(returning: AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success)
@@ -699,7 +699,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                 guard let running = NSRunningApplication(processIdentifier: launch.pid),
                       launch.identifies(RealHostSystem.hostApp(running))
                 else { return c.resume(returning: false) }
-                let app = AXUIElementCreateApplication(launch.pid)
+                let app = axApp(launch.pid)
                 AXUIElementSetMessagingTimeout(app, 0.35)
                 let ok = AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, hidden ? kCFBooleanTrue : kCFBooleanFalse)
                 c.resume(returning: ok == .success)
@@ -716,7 +716,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         return await withCheckedContinuation { c in
             // (On no app's own queue: behind what waits there for one that hangs, a second each, it held every switch.)
             DispatchQueue.global(qos: .userInteractive).async {
-                func app(_ p: pid_t) -> AXUIElement { let a = AXUIElementCreateApplication(p); AXUIElementSetMessagingTimeout(a, 0.6); return a }
+                func app(_ p: pid_t) -> AXUIElement { let a = axApp(p); AXUIElementSetMessagingTimeout(a, 0.6); return a }
                 for p in now.filter({ $0 != front }) { AXUIElementSetAttributeValue(app(p), kAXHiddenAttribute as CFString, kCFBooleanFalse) }
                 // (It doesn't answer: nothing is hidden for it. What was shown went, and nothing came in its place.)
                 if AXUIElementSetAttributeValue(app(front), kAXHiddenAttribute as CFString, kCFBooleanFalse) == .cannotComplete { return c.resume(returning: false) }
@@ -765,7 +765,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.25)
                 guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
                 func isSheet(_ e: AXUIElement) -> Bool { (self.attr(e, kAXRoleAttribute) as? String) == kAXSheetRole }
@@ -795,7 +795,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.25)
                 guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
                 var all: [CGRect] = []
@@ -895,7 +895,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
             guard let title = child(attr(w, kAXTitleUIElementAttribute)).flatMap(frame), title.width > 0, abs(title.midY - top - its.bar / 2) < 6 else { return .unknown }
             return .ground("AXWindow", sure: true)
         }
-        let app = AXUIElementCreateApplication(its.pid)
+        let app = axApp(its.pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let hit else { return .unknown }
@@ -935,7 +935,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         guard !refuses else { return nil }
         let answer = AppAnswer()
         DispatchQueue.global(qos: .userInteractive).async {
-            let app = AXUIElementCreateApplication(pid)
+            let app = axApp(pid)
             AXUIElementSetMessagingTimeout(app, Float(StayPut.busy))
             var v: AnyObject?
             if AXUIElementCopyAttributeValue(app, kAXFrontmostAttribute as CFString, &v) != .cannotComplete { answer.came(self.now()) }
@@ -984,7 +984,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
 
     func keyState(pid: pid_t, until: Double) -> (front: Bool, window: Int?)? {
         guard !refuses, let t = timeout(until) else { return nil }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, t)
         guard let front = attr(app, kAXFrontmostAttribute) as? Bool else { return nil }
         guard let t2 = timeout(until) else { return (front, nil) }
@@ -999,7 +999,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         lock.unlock()
         if let kept, kept.pid == pid { return kept.element }
         guard let t = timeout(until) else { return nil }
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, t)
         guard let list = attr(app, kAXWindowsAttribute) as? [AXUIElement], let found = list.first(where: { number($0) == window }) else { return nil }
         lock.lock()
@@ -1015,7 +1015,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         let alone = frontmost && activator?.becomesFront(pid: pid, window: window) == true
         var asked = alone
         if frontmost, !alone, let t = timeout(until) {
-            let app = AXUIElementCreateApplication(pid)
+            let app = axApp(pid)
             AXUIElementSetMessagingTimeout(app, t)
             asked = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
         }
@@ -1064,30 +1064,34 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         }
     }
 
-    private let keysQueue = DispatchQueue(label: "margin.pane-hover.keys", qos: .userInteractive)
-    func free(_ panes: [PaneClickScene.Pane], until: Double) -> Bool {
+    // (Who the keys are with. Margin knows of itself (`ours`), and only the others are asked, each with a limit of its own: the
+    // whole system asked for it asks Margin too, on this thread, and ended it, 2026-12-27.)
+    func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool {
         guard !refuses, ![CGMouseButton.left, .right, .center].contains(where: { CGEventSource.buttonState(.combinedSessionState, button: $0) }) else { return false }
-        // (Who the keys are with, a search field over everything included: its app is never the front one. Asked beside this thread:
-        // the wait for a busy app can't be set for the whole system's element alone.)
-        let done = DispatchSemaphore(value: 0), found = OSAllocatedUnfairLock<pid_t?>(initialState: nil)
-        keysQueue.async {
-            var pid: pid_t = 0
-            if let v = self.attr(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute), CFGetTypeID(v) == AXUIElementGetTypeID(), AXUIElementGetPid(v as! AXUIElement, &pid) == .success { found.withLock { [pid] in $0 = pid } }
-            done.signal()
-        }
-        guard done.wait(timeout: .now() + 0.05) == .success else { return false }
-        let ours = Set(panes.map(\.pid)), pid = found.withLock { $0 }
-        if let pid, pid != getpid() {
-            guard ours.contains(pid) else { return false }
+        let by = min(until, now() + 0.05), pids = Set(panes.map(\.pid))
+        if !ours {
+            var asked = Set<pid_t>(), its: Int??
+            for p in panes where its == nil && asked.insert(p.pid).inserted { if let s = keyState(pid: p.pid, until: by), s.front { its = .some(s.window) } }
+            guard let its else { return false }
             // (In a window of that app's own that's no pane: its settings, a question it asks.)
-            if let n = keyState(pid: pid, until: until)?.window, !panes.contains(where: { $0.window == n }) { return false }
+            if let its, !panes.contains(where: { $0.window == its }) { return false }
         }
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return !list.contains { w in
+        let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).map { w in
             func number(_ key: CFString) -> Double { (w[key as String] as? NSNumber)?.doubleValue ?? 0 }
-            let owner = pid_t(number(kCGWindowOwnerPID)), layer = Int(number(kCGWindowLayer))
-            return layer >= Int(CGWindowLevelForKey(.popUpMenuWindow)) && !PaneClick.overlay(layer: layer) && number(kCGWindowAlpha) > 0 && (owner == getpid() || ours.contains(owner))
+            return PaneClick.Over(pid: pid_t(number(kCGWindowOwnerPID)), layer: Int(number(kCGWindowLayer)), alpha: number(kCGWindowAlpha))
         }
+        guard !PaneClick.menuOpen(list, of: pids.union([getpid()])) else { return false }
+        // (A search field over everything has them while the pane's app stays the front one, and only its own app says so.)
+        for pid in PaneClick.mayHaveKeys(list, besides: pids.union([getpid()])) {
+            guard let t = timeout(by) else { return false }
+            let app = axApp(pid)
+            AXUIElementSetMessagingTimeout(app, min(t, 0.03))
+            guard let w = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { continue }
+            AXUIElementSetMessagingTimeout(w as! AXUIElement, min(t, 0.03))
+            // (An app that isn't in front names its main window there, with no keys: one that floats would keep them for good.)
+            if (attr(app, kAXFrontmostAttribute) as? Bool) == true || (attr(w as! AXUIElement, kAXMainAttribute) as? Bool) == false { return false }
+        }
+        return true
     }
 
     // The tap runs off the main thread. A busy app must never block the
@@ -1465,7 +1469,7 @@ final class RealHostSystem: HostSystem {
         await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInteractive).async {
                 func value(_ e: AXUIElement, _ name: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil }
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.3)
                 var hit: AXUIElement?, role = ""
                 let t0 = DispatchTime.now().uptimeNanoseconds

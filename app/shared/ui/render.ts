@@ -139,8 +139,6 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 [m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 7px}
 [m-page-toolbar=compact] m-page-toolbar .m-tool-url span:has(>bdi){direction:rtl}
 [m-page-toolbar=compact] m-page-toolbar [data-tool="panes"]+[data-tool="close"]{margin-left:-4px}
-/* A pane neither focused nor under the pointer has only Back and Forward, its address and its close. */
-[m-page-toolbar=compact] m-page-toolbar[m-face]:not(:hover,:focus-within) :is([data-tool="reload"],[data-tool="controls"],[data-tool="panes"]){visibility:hidden}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
 }

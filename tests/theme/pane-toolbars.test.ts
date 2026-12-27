@@ -120,8 +120,6 @@ for (const [name, engine] of ENGINES) {
 
         // A press on the other pane's reload: its pane focused, then reloaded once it's the focused one.
         const before = (await ev(() => T.rtPerformed())).length;
-        // (Arcadia's shows it only under the pointer, as Arc's: tests/theme/toolbar-arc.test.ts.)
-        await page.locator('m-page > m-page-toolbar[m-face]').hover({ position: { x: 80, y: 4 } });
         await page.locator('m-page > m-page-toolbar[m-face] [data-tool=reload]').click();
         const asked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab').map(([, p]) => String(p.tabId));
         assert.deepEqual(asked.slice(-1), [other.id], 'the pane focused first');
@@ -197,17 +195,23 @@ for (const [name, engine] of ENGINES) {
         assert.ok(s.bands[0].under, 'the band under the bar');
         await checkCards('stacked, bare');
 
-        // A developer site in front: its bar the full one (40) in Arcadia too, and the stacked pane's band and bar as tall
-        // as the top one's (split.ts `bandOf`, by the root's `m-page-toolbar`, as toolbar.ts draws the top ones).
-        const dev = await ev(() => T.rtFrontHost());
+        // A developer site in front: no bar of its own in a split (40 tall, in Arcadia; its page shorter for it, so every window moved
+        // as the keys went from pane to pane): the same bars, its tools in site controls.
+        const was = s, dev = await ev(() => T.rtFrontHost());
         assert.ok(dev, 'the tab in front has a host');
         await ev((h) => T.rtSettings({ developerSites: [h] }), dev);
         await frames(page);
         s = await read();
-        const devTop = s.bars.find((b) => b.room === 'top')!, devBand = s.bars.find((b) => b.room === 'band');
-        assert.ok(devTop && devBand, `a bar for each pane, a developer site in front: ${JSON.stringify(s.bars)}`);
-        assert.ok(near(devTop.height, 40), `the full bar on top: ${JSON.stringify(devTop)}`);
-        assert.ok(near(devBand.height, devTop.height), `the stacked pane's bar as tall as the top one's, a developer site in front: ${JSON.stringify({ devTop, devBand })}`);
+        const boxes = (l: typeof s.bars) => l.map((b) => [b.top, b.left, b.width, b.height, ...b.tools].join(' ')).sort();
+        assert.deepEqual(boxes(s.bars), boxes(was.bars), 'the bars as they were');
+        assert.equal(s.pageToolbar, was.pageToolbar);
+        await page.locator('m-page > m-page-toolbar:not([m-face]) [data-tool=controls]').click();
+        assert.equal(await page.locator('m-site-panel [data-tool=inspector]').count(), 1, 'the inspector in site controls');
+        await page.keyboard.press('Escape');
+        await ev(() => T.rtSettings({ pageToolbar: false }));
+        await frames(page);
+        assert.equal((await read()).bars.length, 0, 'the toolbar off: no bar over the split for it');
+        await ev(() => T.rtSettings({ pageToolbar: true }));
         await ev(() => T.rtSettings({ developerSites: [] }));
         await frames(page);
 

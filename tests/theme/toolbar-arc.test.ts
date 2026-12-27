@@ -7,8 +7,7 @@ import type { Page } from 'playwright';
 import { buildSync } from 'esbuild';
 import { absent, enginesInScope } from './engines.ts';
 import { ARCADIA, harnessScript, themeForPage } from './package.ts';
-import { mountOverlay } from './overlay-fixture.ts';
-import { elapse } from '../support/wait.ts';
+import { elapse, until } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -241,7 +240,78 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
-  test('a split\'s pane in the background keeps to the essentials till the pointer is on its toolbar in ' + name, { skip: absent(engine) }, async () => {
+  // The keys go with the pointer: a button gone or moved, or another name in one of the bars, blinked at every move from pane to
+  // pane (2026-12-27: "why are we changing the toolbar").
+  test('a split\'s toolbars hold the same whichever pane has the keys in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const kind of ['pages', 'pages, one loading', 'a developer site', 'apps', 'an app and a page', 'pages, narrow'] as const) {
+        const page = await browser.newPage({ viewport: { width: kind.endsWith('narrow') ? 860 : 1300, height: 600 } });
+        await mount(page, kind.endsWith('narrow') ? 860 : 1300);
+        await page.mouse.move(700, 500);
+        const ids = await page.evaluate((kind) => {
+          const rt = (window as any).__rt, ids = T.rtTodayIds(2) as number[], [a, b] = ids, tabs = { ...rt.mock.state.tabs };
+          const site = (id: number, host: string, loading = false) => { tabs[id] = { ...tabs[id], url: `https://${host}/page`, title: 'Page of ' + host, loading }; };
+          const app = (id: number, name: string) => { tabs[id] = { ...tabs[id], url: 'app://com.example.' + name, title: name }; };
+          site(a, 'www.example.org', kind.endsWith('loading')); site(b, 'news.example.com');
+          if (kind.includes('app')) app(a, 'Notes');
+          if (kind === 'apps') app(b, 'Maps');
+          const pins = [{ profile: 'safari:', name: 'Reader Plus', id: 'com.example.reader' }, { profile: 'safari:', name: 'Notes Clipper', id: 'com.example.clip' }].map((p) => JSON.stringify(p));
+          rt.mock.state = { ...rt.mock.state, tabs, apps: ['Notes', 'Maps'].map((name) => ({ bundleId: 'com.example.' + name, name, icon: null })),
+            settings: { ...rt.mock.state.settings, toolbarPins: pins, developerSites: kind === 'a developer site' ? ['www.example.org'] : [] } };
+          rt.host.setState(rt.mock.state);
+          return ids;
+        }, kind);
+        await page.evaluate((ids) => T.rtSplit(ids), ids);
+        await page.locator('m-page-toolbar[m-face]').waitFor();
+        await elapse(700, 'a load is Stop by then, in both bars');
+        const read = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('m-page > m-page-toolbar')].map((bar) => {
+          const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' '); };
+          const look = getComputedStyle(bar);
+          return [bar.getAttribute('m-tools-for')!, { at: at(bar), look: [look.backgroundColor, look.color, look.borderBottom].join(' | '), face: bar.hasAttribute('m-face'),
+            buttons: [...bar.querySelectorAll<HTMLButtonElement>('button')].map((b) => {
+              const c = getComputedStyle(b);
+              return [b.getAttribute('aria-label'), b.textContent, at(b), c.visibility, c.opacity, c.color, b.disabled, [...b.querySelectorAll('svg')].map((s) => getComputedStyle(s).opacity + s.outerHTML.length)].join(' | ');
+            }) }];
+        })));
+        const before = await read(), panes = Object.keys(before);
+        assert.equal(panes.length, 2, kind);
+        assert.ok(panes.every((id) => before[id].buttons.every((b) => !b.includes('hidden'))), `${kind}: nothing hidden: ${JSON.stringify(before, null, 1)}`);
+        await page.evaluate((id) => T.rtApply('activate', id), ids[1]);
+        await page.waitForFunction((id) => document.querySelector(`m-page > m-page-toolbar[m-tools-for="${id}"]:not([m-face])`), String(ids[1]));
+        const after = await read();
+        for (const id of panes) {
+          assert.notEqual(after[id].face, before[id].face, `${kind}: the live bar went to the other pane`);
+          assert.deepEqual({ ...after[id], face: 0 }, { ...before[id], face: 0 }, `${kind}: pane ${id}'s bar as it was`);
+        }
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
+
+  test('a press on the toolbar of a split\'s pane without the keys is done once it has them in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      await mount(page, 1200);
+      const ids = await page.evaluate(() => T.rtTodayIds(2)) as number[];
+      await page.evaluate((ids) => T.rtSplit(ids), ids);
+      const performed = () => page.evaluate(() => T.rtPerformed());
+      let front = 0;
+      for (const [press, done] of [['[data-tool=copy]', async () => (await performed()).at(-1) === 'copyUrl'], ['[data-tool=reload]', async () => (await performed()).at(-1) === 'nav.reload'],
+        ['[data-tool=controls]', async () => await page.locator('m-site-panel').count() === 1]] as const) {
+        await page.locator('m-page-toolbar[m-face] ' + press).click();
+        front = 1 - front;
+        await page.evaluate((id) => T.rtApply('activate', id), ids[front]);
+        await until(done, { what: press + ' done in the pane pressed' });
+      }
+      // The site controls open under that pane's own button.
+      const at = await page.evaluate(() => { const b = document.querySelector('m-page-toolbar:not([m-face]) [data-tool=controls]')!; return [b.getAttribute('aria-expanded'), document.querySelector('m-page-toolbar[m-face] [data-tool=controls]')!.getAttribute('aria-expanded')]; });
+      assert.deepEqual(at, ['true', 'false']);
+    } finally { await browser.close(); }
+  });
+
+  test('a split\'s pane without the keys: its own options and close, a long name cut at its start in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
@@ -255,21 +325,16 @@ for (const [name, engine] of ENGINES) {
       }, [ids[0], 'https://a-long-name-in-front.of-the-site-itself.example.org/'] as const);
       await page.evaluate((ids) => T.rtSplit(ids), ids);
       await page.locator('m-page-toolbar[m-face]').waitFor();
-      const read = async () => { const all = await bars(page); return { live: all.find((b) => !b.face)!, face: all.find((b) => b.face)! }; };
-      let { live, face } = await read();
+      const all = await bars(page), live = all.find((b) => !b.face)!, face = all.find((b) => b.face)!;
       assert.deepEqual(live.tools, ['back', 'forward', 'reload', 'copy', 'address', 'controls', 'panes', 'close']);
-      assert.deepEqual(face.tools, ['back', 'forward', 'copy', 'address', 'close']);
-      near(live.right.close, 21, 'Close');
-      near(live.right.panes, 53, 'the options beside it');
-      near(live.right.controls, 89, 'Site controls');
-      const was = face.left;
+      assert.deepEqual(face.tools, live.tools);
+      for (const bar of [live, face]) {
+        near(bar.right.close, 21, 'Close');
+        near(bar.right.panes, 53, 'the options beside it');
+        near(bar.right.controls, 89, 'Site controls');
+      }
       const other = await page.evaluate(() => T.rtPaneToolbars().panes.find((p) => !p.focused)!.id);
       const closed = () => page.evaluate(() => T.rtSent().filter(([type]) => type === 'closeSplitPane').map(([, p]) => String(p.tabId)));
-      await page.locator('m-page-toolbar[m-face]').hover({ position: { x: 100, y: 3 } });
-      ({ face } = await read());
-      assert.deepEqual(face.tools, live.tools);
-      for (const [tool, at] of Object.entries(was)) near(face.left[tool], at, tool + ' stays put');
-
       // The options, for that pane: the focus left where it is.
       await page.locator('m-page-toolbar[m-face] [data-tool=panes]').click();
       const items = page.locator('m-menu .menu-item');
@@ -363,21 +428,6 @@ for (const [name, engine] of ENGINES) {
         assert.ok(got.every((n, i) => Math.abs(n - painted[i]) <= 1), `${c}: ${got}, painted ${painted}`);
       }
       assert.equal(await color(head + '<div style="background:oklch(1 0 0 / .5);position:fixed;inset:0 0 auto"></div>'), '#878787', 'a see-through one over the page');
-    } finally { await browser.close(); }
-  });
-
-  test('Margin\'s own pointer, not the web view\'s, reveals a pane\'s buttons in ' + name, { skip: absent(engine) }, async () => {
-    const browser = await engine.launch({ headless: true });
-    try {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-      await mountOverlay(page);
-      const rules = await page.evaluate(() => {
-        const found: string[] = [];
-        const walk = (list: CSSRuleList) => { for (const r of Array.from(list)) { if (r instanceof CSSStyleRule && r.selectorText.includes('m-page-toolbar[m-face]')) found.push(r.selectorText); const inner = (r as any).cssRules; if (inner) walk(inner); } };
-        for (const s of [...document.adoptedStyleSheets, ...Array.from(document.styleSheets)]) walk(s.cssRules);
-        return found;
-      });
-      assert.ok(rules.length && rules.every((r) => r.includes('[m-hover]') && !r.includes(':hover')), JSON.stringify(rules));
     } finally { await browser.close(); }
   });
 }

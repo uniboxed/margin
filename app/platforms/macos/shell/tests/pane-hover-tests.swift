@@ -18,6 +18,24 @@ private func scene(focused: Int? = 10, under: Bool = false, field: Bool = false,
 func paneHoverTests() {
     paneHoverAskTests()
     paneHoverKeysTests()
+    paneHoverWhoTests()
+}
+
+// Who has the keys is asked of the other apps only: Margin's own windows, asked off the main thread, ended it (2026-12-27).
+private func paneHoverWhoTests() {
+    @Sendable func pid(of e: AXUIElement) -> pid_t { var p: pid_t = -7; return AXUIElementGetPid(e, &p) == .success ? p : -7 }
+    let made = PaneBox<[pid_t]>([]), its = getpid()
+    let done = DispatchSemaphore(value: 0)
+    Thread { made.value = [pid(of: axApp(its)), pid(of: axApp(1))]; done.signal() }.start()
+    _ = done.wait(timeout: .now() + 5)
+    check("accessibility: Margin's own element is made on the main thread alone; off it one of no app, and any other app's as asked", pid(of: axApp(its)) == its && made.value == [-7, 1], "\(made.value)")
+    let menu = Int(CGWindowLevelForKey(.popUpMenuWindow)), over = Int(CGWindowLevelForKey(.assistiveTechHighWindow))
+    let all: [PaneClick.Over] = [.init(pid: 9, layer: over, alpha: 1), .init(pid: 7, layer: 25, alpha: 1), .init(pid: 5, layer: 25, alpha: 1), .init(pid: 7, layer: 24, alpha: 1), .init(pid: 8, layer: 25, alpha: 0),
+                                 .init(pid: 501, layer: 3, alpha: 1), .init(pid: 6, layer: 8, alpha: 1), .init(pid: 4, layer: 0, alpha: 1)]
+    check("pane hover: asked whether they have the keys: the other apps with a window over the ordinary ones, each once; never Margin (5), the split's (501), one seen through or one that only lies over",
+          PaneClick.mayHaveKeys(all, besides: [5, 501]) == [7, 6], "\(PaneClick.mayHaveKeys(all, besides: [5, 501]))")
+    check("pane hover: a menu open, of the split's apps or Margin's; not another app's, nor one seen through",
+          PaneClick.menuOpen([.init(pid: 501, layer: menu, alpha: 1)], of: [5, 501]) && !PaneClick.menuOpen([.init(pid: 7, layer: menu, alpha: 1), .init(pid: 501, layer: menu, alpha: 0), .init(pid: 501, layer: 3, alpha: 1)], of: [5, 501]))
 }
 
 // The pointer on a clock of its own: moves of 8 ms each, what's waited for run when its time comes.
@@ -121,7 +139,7 @@ private func paneHoverKeysTests() {
     }
     for under in [false, true] {
         let (c, f, said) = rig(scene(under: under))
-        c.hovered(inRight)
+        c.hovered(inRight, ours: false)
         check("pane hover: its window has the keys, nothing raised and nothing pressed\(under ? ", under its neighbour too" : ""); said once, as the pointer's",
               f.log == ["keys only 20"] && f.front == 502 && said.value.count == 1 && said.value.first?.hover == true && said.value.first?.outcome == .delivered(already: false) && said.value.first?.window == 20,
               "\(f.log) \(said.value)")
@@ -133,26 +151,31 @@ private func paneHoverKeysTests() {
     }
     do {
         let (c, f, said) = rig(scene())
+        c.hovered(inRight, ours: true)
+        check("pane hover: the keys with Margin: said to what asks for them, which then never asks Margin", f.log == ["with Margin", "keys only 20"] && said.value.count == 1, "\(f.log)")
+    }
+    do {
+        let (c, f, said) = rig(scene())
         f.isFree = false
-        c.hovered(inRight)
+        c.hovered(inRight, ours: false)
         check("pane hover: a menu open, a button down or the keys in another window: left there, nothing said", f.log.isEmpty && said.value.isEmpty, "\(f.log)")
         f.isFree = true
-        c.hovered(inLeft); c.hovered(inSidebar)
+        c.hovered(inLeft, ours: false); c.hovered(inSidebar, ours: false)
         check("pane hover: the pane with the keys, or Margin's own part: nothing", f.log.isEmpty && said.value.isEmpty, "\(f.log)")
         f.cover = PaneClickCover(window: 99, pid: 900, layer: 0)
-        c.hovered(inRight)
+        c.hovered(inRight, ours: false)
         check("pane hover: another window over the pane there: nothing", f.log.isEmpty && said.value.isEmpty, "\(f.log) \(said.value)")
         f.cover = nil; f.keyAfter = nil
-        c.hovered(inRight)
+        c.hovered(inRight, ours: false)
         check("pane hover: an app that doesn't take them in time: said as such, not taken for the one with the keys", said.value.map(\.outcome) == [.notKey] && said.value.first?.hover == true, "\(said.value)")
     }
     do {
         let (c, f, _) = rig(scene())
         f.delivers = false // (the window server's records refused on this macOS)
-        c.hovered(inRight)
+        c.hovered(inRight, ours: false)
         let (u, g, _) = rig(scene(under: true))
         g.delivers = false
-        u.hovered(inRight)
+        u.hovered(inRight, ours: false)
         check("pane hover: without the window server's records by Accessibility, but for a pane under its neighbour, which would come over it",
               f.log == ["focus 20 frontmost"] && g.log.isEmpty, "\(f.log) \(g.log)")
     }

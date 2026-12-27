@@ -312,5 +312,5 @@ nonisolated final class FakePaneTap: PaneClickTapping, @unchecked Sendable {
   var panelClaims: Set<Int> = []
   func claimedPanel(number: Int) -> Bool { panelClaims.remove(number) != nil }
   // (The pointer resting in a pane: the real one's here, nothing of the run's.)
-  func hovered(_ point: CGPoint) {}
+  func hovered(_ point: CGPoint, ours: Bool) {}
 }

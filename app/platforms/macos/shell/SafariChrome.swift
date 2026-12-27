@@ -97,7 +97,7 @@ extension SafariChromeAX {
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             acts.async { [self] in
-                let app = AXUIElementCreateApplication(pid)
+                let app = axApp(pid)
                 AXUIElementSetMessagingTimeout(app, 0.35)
                 func focused() -> Bool {
                     guard let value = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return false }

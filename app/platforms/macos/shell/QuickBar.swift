@@ -99,7 +99,7 @@ nonisolated enum QuickBarMath {
 nonisolated enum QuickBarAX {
     // The window of `pid` at `frame` (within 2 points; top left).
     static func window(pid: pid_t, frame: CGRect) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(pid)
+        let app = axApp(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         guard let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         return windows.first { w in

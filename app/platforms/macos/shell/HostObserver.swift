@@ -105,7 +105,7 @@ nonisolated final class HostAXWatch: @unchecked Sendable {
     // (queue) The app's own notifications, and the windows it has. An app just started takes none yet, and says so: asked
     // again until it does, 10 s at most (Safari, watched from its start, was never heard at all, 2026-12-23).
     private func register(_ entry: Entry, _ observer: AXObserver, until: Date) {
-        let refcon = Unmanaged.passUnretained(entry).toOpaque(), app = AXUIElementCreateApplication(entry.pid)
+        let refcon = Unmanaged.passUnretained(entry).toOpaque(), app = axApp(entry.pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         var refused = false
         for (name, _) in Self.appNotes {
