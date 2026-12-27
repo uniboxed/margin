@@ -311,4 +311,6 @@ nonisolated final class FakePaneTap: PaneClickTapping, @unchecked Sendable {
   // (A press it delivered to a Margin window's panel: docs/SIDEBAR-PRESS.md.)
   var panelClaims: Set<Int> = []
   func claimedPanel(number: Int) -> Bool { panelClaims.remove(number) != nil }
+  // (The pointer resting in a pane: the real one's here, nothing of the run's.)
+  func hovered(_ point: CGPoint) {}
 }
