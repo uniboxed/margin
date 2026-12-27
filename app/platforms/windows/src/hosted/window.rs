@@ -56,6 +56,10 @@ pub enum Heard {
     Ready,
     /// A request of its source (the session's UI request), its `windowId` set as the Mac's `ask` sets it.
     Ask { name: String, arg: Object },
+    /// Its close asked by the page (the command bar's Close Window), as its close button asks it.
+    Close,
+    /// Its own full screen toggled by the page (a theme's button).
+    FullScreen,
     /// A line for the log.
     Log { warn: bool, text: String },
     /// Its ground changed (the layout's fills, the core's `fill::ground`): told to its surface, to be kept.
@@ -215,6 +219,8 @@ impl<S: Surface> MarginWindow<S> {
                 }
                 Heard::Done
             }
+            Said::Ask { name, .. } if name == "window.close" => Heard::Close,
+            Said::FullScreen => Heard::FullScreen,
             Said::Ask { name, mut arg } => {
                 arg.entry("windowId").or_insert(Value::from(self.id));
                 Heard::Ask { name, arg }
@@ -263,7 +269,6 @@ impl<S: Surface> MarginWindow<S> {
             | Said::Counts { .. }
             | Said::Want
             | Said::Resizing { .. }
-            | Said::FullScreen
             | Said::Haptic { .. }
             | Said::Drawn { .. } => Heard::Done,
         }
@@ -840,6 +845,9 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // (Its own window's close and full screen: carried out here, never asked of the library.)
+        assert_eq!(said(&w, "perform", json!({ "name": "window.close" })), Heard::Close);
+        assert_eq!(said(&w, "perform", json!({ "name": "window.fullscreen" })), Heard::FullScreen);
         assert_eq!(
             said(&w, "log", json!({ "level": "warn", "text": "x" })),
             Heard::Log { warn: true, text: "x".into() }

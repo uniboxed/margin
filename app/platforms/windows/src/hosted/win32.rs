@@ -2570,6 +2570,11 @@ impl Runner {
                     Heard::Ask { name, arg } => {
                         self.ui(&name, arg);
                     }
+                    // (As its close button: the command bar's Close Window.)
+                    Heard::Close => w.surface.app.ask_close(),
+                    Heard::FullScreen => {
+                        self.ui("toggleFullscreen", Map::from_iter([("windowId".to_owned(), Value::from(w.id))]));
+                    }
                     Heard::Log { warn, text } => say(warn, &format!("Margin's window {}: {text}", w.id)),
                     Heard::Ground(c) => {
                         let (r, g, b) = rgb(c);
