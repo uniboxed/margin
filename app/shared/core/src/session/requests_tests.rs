@@ -50,7 +50,7 @@ pub(super) fn pump(s: &Session, world: &World, first: Out, answer: &mut dyn FnMu
 /// nothing after a park; the rest leave it.
 pub(super) fn engine_after(world: &World, c: &Command, a: &Value) {
     if let Command::Engine { op, .. } = c {
-        match op.as_str() {
+        match op.name() {
             "open" | "show" | "prepare" => {
                 if let Some(id) = a.get("shown").and_then(Value::as_str)
                     && op != "prepare"
@@ -91,7 +91,7 @@ pub(super) fn kinds(cs: &[Command]) -> Vec<String> {
         .map(|c| match c {
             Command::Ask { kind, .. } => format!("ask {kind}"),
             Command::Run { .. } => "run".into(),
-            Command::Engine { op, .. } => format!("engine {op}"),
+            Command::Engine { op, .. } => format!("engine {}", op.name()),
             Command::Waker { op, .. } => format!("waker {op}"),
             Command::Reply { .. } => "reply".into(),
             Command::Done { .. } => "done".into(),

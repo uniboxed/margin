@@ -1,6 +1,6 @@
 // Chrome's and Edge's app side on the Mac (decisions/2026-12-18-browser-settings.md): what Settings › Browser says of
 // each, read from the browser's own files (never written: the browser owns them) and from Margin's links, and the fixes
-// Margin can make for it. One table row per browser (`ChromiumBrowser.all`); every check is the same for each.
+// Margin can make for it. One row per browser (`ChromiumBrowser.all`, of app/engines/browsers); every check is the same for each.
 //
 // - Installed: LaunchServices knows its bundle id.
 // - Registered (`hostFile`): its NativeMessagingHosts/com.unibox.margin.json names a connector that exists and allows
@@ -19,11 +19,15 @@ nonisolated struct ChromiumBrowser: Sendable, Equatable {
     let folder: String // its data, under ~/Library/Application Support
     let extensionsPage: String
 
-    static let all = [
-        ChromiumBrowser(id: "chrome", name: "Google Chrome", short: "Chrome", bundle: "com.google.Chrome", folder: "Google/Chrome", extensionsPage: "chrome://extensions"),
-        ChromiumBrowser(id: "edge", name: "Microsoft Edge", short: "Edge", bundle: "com.microsoft.edgemac", folder: "Microsoft Edge", extensionsPage: "edge://extensions"),
-    ]
+    static let all = Browsers.of(engine: "chromium").compactMap { b in
+        b.data.map { ChromiumBrowser(id: b.id, name: b.app, short: b.name, bundle: b.bundle, folder: $0, extensionsPage: b.extensions ?? "") }
+    }
     static func named(_ id: String) -> ChromiumBrowser? { all.first { $0.id == id } }
+
+    // How Margin starts one for its web items' windows: with none of its own.
+    static func started(_ b: Browser) -> HostTarget.ItemBrowser {
+        HostTarget.ItemBrowser(id: b.id, name: b.name, bundle: b.bundle, arguments: ["--no-startup-window"], readsWords: true)
+    }
 }
 
 nonisolated enum ChromiumSetup {

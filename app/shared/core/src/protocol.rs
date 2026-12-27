@@ -8,6 +8,7 @@
 //! over 1 MB ([`MAX_APP_MESSAGE`]: Chrome closes a native port on a bigger message from the host):
 //! [`AppMessage::encode`] refuses it rather than send it.
 
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::json::{self, Object};
 use serde_json::Value;
@@ -356,9 +357,6 @@ pub fn is_profile_id(s: &str) -> bool {
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'-'))
 }
 
-/// The browsers a hello may name.
-pub const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
-
 /// `LinkMessage.Change`: a stored key in a delta: its new value, or gone.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
@@ -458,7 +456,7 @@ impl LinkMessage {
                 }
                 let epoch = epoch.filter(|e| !e.is_empty())?;
                 let profile = json::string(m.get("profile")).filter(|p| is_profile_id(p))?;
-                let browser = json::string(m.get("browser")).filter(|b| BROWSERS.contains(b))?;
+                let browser = json::string(m.get("browser")).filter(|b| browsers::known(b))?;
                 let text = |key: &str| json::string(m.get(key)).map(str::to_owned);
                 Some(Self::Hello(Hello {
                     epoch,

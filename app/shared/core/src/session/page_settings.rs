@@ -8,6 +8,7 @@
 use serde_json::{Map, Value};
 
 use super::{Command, Core, object};
+use crate::browsers;
 
 /// The settings a copy's pages read (extension/content/trackpad.ts, core.ts, peek.ts; sleep's never-sleep list).
 pub const PAGE_SETTINGS: [&str; 6] =
@@ -35,7 +36,7 @@ impl Core {
             return;
         }
         *self.page_settings.borrow_mut() = Some(now.clone());
-        let mut profiles: Vec<String> = crate::protocol::BROWSERS.iter().flat_map(|b| self.ports.profiles(b)).collect();
+        let mut profiles: Vec<String> = browsers::ALL.iter().flat_map(|b| self.ports.profiles(b.id)).collect();
         profiles.sort();
         profiles.dedup();
         for p in profiles {

@@ -436,11 +436,11 @@ export function installSplit(rt: Rt) {
   // Its tree (a flat split's: one node of its panes).
   const treeOfSplit = (split: Split): SplitNode => split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
   const paneById = (split: Split, id: string) => split.panes.find((p) => String(p.id) === id) ?? null;
-  // Each pane with a bar of its own, the toolbar on (behaviors/toolbar.ts `splitBars`: Margin's own window on the Mac,
+  // Each pane with a bar of its own, the toolbar on (behaviors/toolbar.ts `splitBars`: where the app has them,
   // its page hosted there).
   const paneBars = () => {
     const h = host();
-    return rt.state?.settings?.pageToolbar === true && !!h.appWindow && !!h.pageHosted && !rt.vm?.window?.pageOutside && h.platform?.os === 'mac';
+    return rt.state?.settings?.pageToolbar === true && !!h.appWindow && !!h.pageHosted && !rt.vm?.window?.pageOutside && !!h.platform?.features?.pageToolbar;
   };
   // A pane with a band above it when stacked: any, its bar's, the toolbar on; else a Safari pane, while Safari's windows
   // have their toolbar (Margin.app's `hostBare`: none once it took them off, SafariBare.swift; a bare Safari pane is

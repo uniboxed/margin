@@ -27,23 +27,23 @@ nonisolated enum HostTarget: Hashable, Sendable {
     }
 
     // The browsers whose web items each have a window of their own (margin-core session/choice.rs), and how each is started
-    // for them: with no Dock icon and no window of the person's.
+    // for them: with no Dock icon and no window of the person's (each engine's: app/engines/<engine>/mac).
     struct ItemBrowser: Sendable, Equatable {
         let id: String, name: String, bundle: String
-        let arguments: [String]
+        var arguments: [String] = []
         var readsWords = false // a word without a dash is an address to open
         // Its extensions run only once it has had a window: it starts with an empty one, closed once its copy has linked.
         var startsWithWindow = false
         // The least a window of its with its toolbar in it takes (measured: Chrome 159 500 by 375, Edge 159 371 high).
         var barred = CGSize(width: 500, height: 375)
     }
-    // (Firefox's: a private one. An ordinary first window brings back the windows of the person's last run, where they chose
-    // that, and those would be Margin's then: decisions/2026-12-26-firefox-pages.md.)
-    static let itemBrowsers = [
-        ItemBrowser(id: "chrome", name: "Chrome", bundle: "com.google.Chrome", arguments: ["--no-startup-window"], readsWords: true),
-        ItemBrowser(id: "edge", name: "Edge", bundle: "com.microsoft.edgemac", arguments: ["--no-startup-window"], readsWords: true),
-        ItemBrowser(id: "firefox", name: "Firefox", bundle: GeckoSetup.bundle, arguments: ["-private-window"], startsWithWindow: true, barred: CGSize(width: 500, height: 120)),
-    ]
+    static let itemBrowsers = Browsers.all.filter { !$0.tabbed }.map { b in
+        switch b.engine {
+        case "chromium": ChromiumBrowser.started(b)
+        case "gecko": GeckoSetup.started(b)
+        default: ItemBrowser(id: b.id, name: b.name, bundle: b.bundle)
+        }
+    }
     static func itemBrowser(_ id: String) -> ItemBrowser? { itemBrowsers.first { $0.id == id } }
     static func itemBrowser(bundle: String) -> ItemBrowser? { itemBrowsers.first { $0.bundle == bundle } }
     static func isItemBrowser(bundle: String) -> Bool { itemBrowser(bundle: bundle) != nil }

@@ -30,6 +30,10 @@ export type Capabilities = {
   listensForStart: boolean,
   // Margin's page listener also takes the manifest commands' keys (shared/shortcuts.ts commandKeys).
   pageCommandKeys: boolean,
+  // Its page says its colour to the app (`toolbarTint`), for the toolbar drawn over it.
+  toolbarTint: boolean,
+  // Its own new tab's address, for a new tab Margin.app doesn't take (newtab/newtab.ts); null: none it opens, left blank.
+  ownNewTab: () => string | null,
   // Its default shortcuts, and the id its settings save them under (shared/navigation-defaults.ts).
   navigationId: NavigationId,
   navigation: Navigation,

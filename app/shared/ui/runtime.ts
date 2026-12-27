@@ -598,6 +598,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // divider was up to 24 px wide until then, 2026-12-24), where it's one that does (`features.fillsPanes`) and
   // didn't say otherwise in the drag before. `ahead`: not said yet.
   let ahead = false, fillsPanes = host.platform?.features?.fillsPanes === true;
+  const liveResize = host.platform?.features?.liveResize === true;
   function laidOut(g: Layout): PageBox[] {
     return g.panes ? g.panes.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) : [holeOf(g)];
   }
@@ -698,7 +699,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     resize.lastConfirmed = confirmed;
     const turning = !resize.expanding;
     if (confirmed !== previous) resize.expanding = confirmed < previous;
-    if (host.platform?.os === 'mac' && previous - confirmed > 8 && win.requestAnimationFrame) {
+    if (liveResize && previous - confirmed > 8 && win.requestAnimationFrame) {
       resize.untilPaint = Math.max(resize.untilPaint ?? 0, previous);
       if (resize.paint === undefined) {
         const drag = resize;
@@ -727,13 +728,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const g = view.layout;
     if (on) {
       releasePanes();
-      if (fillsPanes && g?.panes && host.appWindow && host.platform?.os === 'mac' && holesSaid?.length === g.panes.length) {
+      if (fillsPanes && g?.panes && holesSaid?.length === g.panes.length) {
         releaseResize();
         filled = true;
         if (openAsLaidOut(g)) { ahead = true; return; }
         filled = false;
       }
-      if (g?.panes && host.appWindow && host.platform?.os === 'mac' && host.pageState === 'shown'
+      if (liveResize && g?.panes && host.pageState === 'shown'
           && view.pageEl && !whole && !slide && holesSaid?.length === g.panes.length) {
         panePaint = livePanes(view.pageEl, g);
         presentPanes(g);
@@ -779,7 +780,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     if (whole || !layout || !holesSaid?.length || host.pageState !== 'shown' || !view.rootElement()?.hasAttribute('m-page-slides')) return;
     if (!fillsPage(layout, holesSaid)) return;
-    const follow = host.platform?.os === 'mac' && !!view.pageEl
+    const follow = liveResize && !!view.pageEl
       && win.getComputedStyle(view.pageEl).getPropertyValue('--m-library-follow').trim() === '1';
     slide = { layout, last: layout, shown: layout.insets.left, farInset: Math.min(layout.insets.left, layout.insets.right),
       trim: 0, holes: holesSaid, follow, ending: false };

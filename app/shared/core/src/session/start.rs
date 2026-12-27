@@ -10,12 +10,14 @@
 //! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari;
 //! Tirth: "we shouldn't show the full screen loader". Its state stays, never shown: `StartScreen::shown`.)
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::exec::begin;
 use super::hosting::HostTarget;
 use super::target::Target;
 use super::{Core, Field, choice};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::json;
@@ -129,7 +131,7 @@ pub fn last_item<'a>(items: impl IntoIterator<Item = Candidate<'a>>) -> Option<L
             (if name.is_empty() { bundle.clone() } else { name.clone() }, Some(bundle.clone()))
         }
         Target::Web { browser, .. } => {
-            if browser != "safari" {
+            if !browsers::tabbed(browser) {
                 return None;
             }
             (title.unwrap_or("Safari").to_owned(), None)
@@ -328,7 +330,7 @@ impl Core {
         // preparation of its profile (`prepare_browser`); an app, Margin's own page or no item (the launcher): nothing,
         // the window shows it at once while the browser's preparation runs out of sight.
         // (A Chrome or Edge page: its browser is started by its own show, nothing of Safari's waited for.)
-        let needs_browser = matches!(&last, Some((_, Target::Web { browser, .. }, _)) if browser == "safari");
+        let needs_browser = matches!(&last, Some((_, Target::Web { browser, .. }, _)) if browsers::tabbed(browser));
         let gate =
             needs_browser && self.options.borrow().prepares_browser && self.start(|st| st.startup != Startup::Done);
         if !gate && let Some((item, _, _)) = &last {
@@ -538,7 +540,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
             if c.ports.engine_shown().is_some() && c.hosting() == Some(id) {
-                c.engine("parkShown", json!({ "why": "the launcher asked for in Margin's window" })).await;
+                c.engine(EngineOp::ParkShown, json!({ "why": "the launcher asked for in Margin's window" })).await;
             }
             c.settle_hosting();
             if c.ports.window(Some(id)).is_some() {
@@ -589,7 +591,7 @@ impl Core {
         };
         // (Chrome and Edge: each web item has a window of its own, asked of its copy at its show; the browser starts
         // then, as Windows starts it: nothing made ready out of sight here.)
-        if name != "safari" {
+        if !browsers::tabbed(name) {
             return skip(format!("{name} starts at its first web item's show"));
         }
         // (A Safari the person opened whose question isn't over: nothing made ready in it, which would host it as it
@@ -603,7 +605,7 @@ impl Core {
         // 1. the browser started at once, beside Margin's own window going full screen, not after it.
         let mut starting = self
             .exec
-            .command(super::Command::Engine { op: "start".into(), args: super::object(json!({ "bundle": bundle })) });
+            .command(super::Command::Engine { op: EngineOp::Start, args: super::object(json!({ "bundle": bundle })) });
         begin(&mut starting).await;
         // 2. a Margin window in full screen, its page area measured.
         let wait = self.options.borrow().prepare_window_wait;
@@ -691,7 +693,7 @@ impl Core {
         }
         let answer = self
             .exec
-            .command(super::Command::Engine { op: "start".into(), args: super::object(json!({ "bundle": bundle })) })
+            .command(super::Command::Engine { op: EngineOp::Start, args: super::object(json!({ "bundle": bundle })) })
             .await;
         if json::flag(answer.get("started")) == Some(true) {
             let ms = ((self.ports.now() - started) * 1000.0).round() as i64;
@@ -740,7 +742,8 @@ impl Core {
         self.edit(Field::PreparingWindow, |s| s.preparing_window = Some(w));
         self.edit(Field::PreparingProfile, |s| s.preparing_profile = Some(p.clone()));
         let t0 = self.ports.now();
-        let result = self.engine("prepare", json!({ "target": target.json(), "window": w, "space": space })).await;
+        let result =
+            self.engine(EngineOp::Prepare, json!({ "target": target.json(), "window": w, "space": space })).await;
         self.edit(Field::PreparingWindow, |s| s.preparing_window = None);
         self.edit(Field::PreparingProfile, |s| s.preparing_profile = None);
         if was_active && !self.ports.margin_active() {

@@ -3,6 +3,9 @@
 import type { Capabilities } from '../../shared/capabilities.ts';
 import { NAVIGATION_DEFAULTS } from '../../shared/navigation-defaults.ts';
 
+// Edge's user agent says `Edg/` (this build runs in both, and in the other Chromium browsers).
+const inEdge = () => /\bEdg\//.test(globalThis.navigator?.userAgent ?? '');
+
 // Where Margin's app runs, by the browser's own word (its user agent): the Mac (`Macintosh`) and Windows
 // (`Windows NT`). Chrome's and Edge's copies link to the app there, through its connector, over the same
 // WebSocket as Safari's (docs/PROTOCOL.md "Transport (Chrome and Edge)").
@@ -36,9 +39,12 @@ export const capabilities: Capabilities = {
   listensForStart: false,
   // Chrome matches its commands before the page.
   pageCommandKeys: false,
+  toolbarTint: false,
+  // Chrome's; none for Edge (it opens that address as an error page, and its own, `edge://newtab/`, is Margin's page
+  // again: left blank there). Tested headless 2026-11-27, Chrome 156 and Edge.
+  ownNewTab: () => (inEdge() ? null : 'chrome://new-tab-page/'),
   navigationId: 'chrome',
   navigation: NAVIGATION_DEFAULTS.chrome,
   linksApp: linksHere,
-  // Edge's user agent says `Edg/` (this build runs in both, and in the other Chromium browsers).
-  browser: () => (/\bEdg\//.test(globalThis.navigator?.userAgent ?? '') ? 'edge' : 'chrome'),
+  browser: () => (inEdge() ? 'edge' : 'chrome'),
 };

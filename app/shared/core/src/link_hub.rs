@@ -26,6 +26,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::browsers;
 use crate::chunks::{ChunkAssembler, Outcome};
 use crate::json::Object;
 use crate::link::{Action, ConnId, Level, LinkError, Timing};
@@ -505,7 +506,7 @@ impl LinkHub {
 /// process, or a hello not as its relay said). `heard`: whether a connector named that pid. Safari's copies find the
 /// app through its extension handler, never a connector: never said. Shell.swift's `unheardPid`, word for word.
 pub fn unheard_pid(key: &str, hello: &Hello, heard: impl Fn(u32) -> bool) -> Option<String> {
-    if hello.browser == "safari" {
+    if !browsers::by_connector(&hello.browser) {
         return None;
     }
     let pid = hello.pid.and_then(|p| u32::try_from(p).ok()).filter(|p| *p > 0)?;

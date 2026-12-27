@@ -141,7 +141,7 @@ fn a_hosts_crash_marker_is_written_before_its_window_is_touched() {
         let ids = p.hosting.hosts.iter().map(|h| h.id.clone()).collect();
         kept.borrow_mut().push((ids, w.bounds, w.taskbar, w.visible));
     }));
-    e.op(0.0, 7, "open", &open_args("calc", "i1"));
+    e.op(0.0, 7, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     let seen = seen.borrow();
     let first = seen.first().expect("the journal called");
@@ -154,7 +154,7 @@ fn a_hosts_crash_marker_is_written_before_its_window_is_touched() {
 #[test]
 fn an_open_is_answered_when_its_runs_end_shown_at_the_page_area() {
     let mut e = engine();
-    assert_eq!(e.op(0.0, 7, "open", &open_args("calc", "i1")), None, "answered by a pump");
+    assert_eq!(e.op(0.0, 7, EngineOp::Open, &open_args("calc", "i1")), None, "answered by a pump");
     let after = e.pump(0.0, &always);
     assert_eq!(after.answers, vec![(7, json!({ "shown": "app:calc", "placed": true }))]);
     assert_eq!(e.shown(), Some("app:calc"));
@@ -167,20 +167,20 @@ fn an_open_is_answered_when_its_runs_end_shown_at_the_page_area() {
 #[test]
 fn another_shown_parks_the_one_before_and_showing_it_again_parks_that_one() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
-    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    e.op(0.1, 2, EngineOp::Open, &open_args("map", "i2"));
     assert_eq!(e.pump(0.1, &always).answers, vec![(2, json!({ "shown": "app:map", "placed": true }))]);
     assert!(!e.parts.hosting.os.windows[&0x10].visible, "the one before parked (hidden)");
     // Shown again by its item: parked one shown, the other parked; no open run (hosted already).
     assert_eq!(
-        e.op(0.2, 3, "show", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()),
+        e.op(0.2, 3, EngineOp::Show, &json!({ "host": "app:calc" }).as_object().cloned().unwrap()),
         Some(json!({ "shown": "app:calc", "placed": true }))
     );
     assert!(!e.parts.hosting.os.windows[&0x20].visible);
     assert!(e.parts.hosting.os.windows[&0x10].visible);
     // (Its open asked again: shown at once, nothing started.)
-    e.op(0.3, 4, "open", &open_args("map", "i2"));
+    e.op(0.3, 4, EngineOp::Open, &open_args("map", "i2"));
     assert_eq!(e.pump(0.3, &always).answers, vec![(4, json!({ "shown": "app:map", "placed": true }))]);
     assert!(e.parts.apps.calls.is_empty(), "{:?}", e.parts.apps.calls);
 }
@@ -191,12 +191,12 @@ fn another_shown_parks_the_one_before_and_showing_it_again_parks_that_one() {
 #[test]
 fn a_parked_host_shown_again_never_lists_its_apps_processes() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
-    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    e.op(0.1, 2, EngineOp::Open, &open_args("map", "i2"));
     e.pump(0.1, &always);
     e.parts.apps.instance_reads = 0;
-    let shown = e.op(0.2, 3, "show", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    let shown = e.op(0.2, 3, EngineOp::Show, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     assert_eq!(shown, Some(json!({ "shown": "app:calc", "placed": true })));
     assert_eq!(e.parts.apps.instance_reads, 0, "its processes listed for a replacement");
 }
@@ -204,12 +204,15 @@ fn a_parked_host_shown_again_never_lists_its_apps_processes() {
 #[test]
 fn parked_then_closed_gives_the_window_back_as_it_was_found() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
-    assert_eq!(e.op(0.1, 2, "parkShown", &json!({ "why": "test" }).as_object().cloned().unwrap()), Some(json!({})));
+    assert_eq!(
+        e.op(0.1, 2, EngineOp::ParkShown, &json!({ "why": "test" }).as_object().cloned().unwrap()),
+        Some(json!({}))
+    );
     assert_eq!(e.shown(), None);
     assert!(!e.parts.hosting.os.windows[&0x10].visible);
-    assert_eq!(e.op(0.2, 3, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    assert_eq!(e.op(0.2, 3, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
     assert_eq!(e.pump(0.2, &always).answers, vec![(3, json!({}))], "answered once its close is over");
     let w = &e.parts.hosting.os.windows[&0x10];
     assert_eq!((w.bounds, w.visible, w.taskbar), (Rect::new(10.0, 10.0, 640.0, 480.0), true, true), "as found");
@@ -223,9 +226,9 @@ fn parked_then_closed_gives_the_window_back_as_it_was_found() {
 #[test]
 fn a_hosts_pane_goes_with_it_and_the_same_app_opened_again_is_at_the_page_area() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
-    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    e.op(0.1, 2, EngineOp::Open, &open_args("map", "i2"));
     e.pump(0.1, &always);
     let half = |y: f64| Rect::new(280.0, y, 800.0, 300.0);
     e.parts.layout = Some(WinLayout {
@@ -233,11 +236,11 @@ fn a_hosts_pane_goes_with_it_and_the_same_app_opened_again_is_at_the_page_area()
         focused: "app:calc".into(),
     });
     for (n, host) in [(3, "app:calc"), (4, "app:map")] {
-        e.op(1.0, n, "close", &json!({ "host": host }).as_object().cloned().unwrap());
+        e.op(1.0, n, EngineOp::Close, &json!({ "host": host }).as_object().cloned().unwrap());
         e.pump(1.0, &always);
     }
     assert!(e.parts.layout.is_none(), "{:?}", e.parts.layout.as_ref().map(|l| &l.rects));
-    e.op(2.0, 5, "open", &open_args("calc", "i3"));
+    e.op(2.0, 5, EngineOp::Open, &open_args("calc", "i3"));
     assert_eq!(e.pump(2.0, &always).answers, vec![(5, json!({ "shown": "app:calc", "placed": true }))]);
     let w = &e.parts.hosting.os.windows[&0x10];
     assert_eq!(w.bounds, Rect::new(100.0 + 280.0 * 1.5, 50.0 + 48.0 * 1.5, 1200.0, 900.0), "at the page area");
@@ -266,19 +269,19 @@ fn only_a_minimized_window_is_answered_minimized_never_hosted_or_quit_and_its_ca
     let mut e = engine();
     e.parts.apps.minimized.push(0x10);
     e.parts.hosting.os.windows.get_mut(&0x10).unwrap().minimized = true;
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     let v = answered(&mut e, 1, 0.0);
     assert_eq!((&v["failed"], &v["restorable"]), (&json!("minimized"), &json!(true)), "{v}");
     assert!(!e.parts.is_hosted("app:calc"));
     assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "{:?}", e.parts.apps.calls);
     assert!(e.parts.hosting.os.windows[&0x10].minimized, "left as it was");
     // The card's click: restored (never activated: Margin's own place follows), waited for until Windows reads it so.
-    assert_eq!(e.op(20.0, 2, "restore", &restore_args("calc")), None, "waited for");
+    assert_eq!(e.op(20.0, 2, EngineOp::Restore, &restore_args("calc")), None, "waited for");
     assert!(!e.parts.hosting.os.windows[&0x10].minimized);
     e.parts.apps.minimized.clear();
     assert_eq!(e.pump(20.1, &always).answers, vec![(2, json!({ "restored": true }))]);
     // The session's show that follows: the same window hosted.
-    e.op(20.2, 3, "open", &open_args("calc", "i1"));
+    e.op(20.2, 3, EngineOp::Open, &open_args("calc", "i1"));
     assert_eq!(e.pump(20.2, &always).answers, vec![(3, json!({ "shown": "app:calc", "placed": true }))]);
     assert_eq!(e.parts.hosting.hosts.iter().map(|h| h.window).collect::<Vec<_>>(), [0x10]);
 }
@@ -288,11 +291,11 @@ fn only_a_minimized_window_is_answered_minimized_never_hosted_or_quit_and_its_ca
 #[test]
 fn the_one_shown_before_a_minimized_open_is_parked_for_its_card() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("map", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("map", "i1"));
     e.pump(0.0, &always);
     assert_eq!(e.shown(), Some("app:map"));
     e.parts.apps.minimized.push(0x10);
-    e.op(1.0, 2, "open", &open_args("calc", "i2"));
+    e.op(1.0, 2, EngineOp::Open, &open_args("calc", "i2"));
     assert_eq!(answered(&mut e, 2, 1.0)["failed"], json!("minimized"));
     assert_eq!(e.shown(), None, "nothing shown");
     assert!(!e.parts.hosting.os.windows[&0x20].visible, "the one before parked (hidden)");
@@ -304,9 +307,9 @@ fn an_elevated_apps_minimized_window_is_said_not_restorable_and_never_asked() {
     let mut e = engine();
     e.parts.apps.minimized.push(0x10);
     e.parts.hosting.os.elevated.insert(10);
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     assert_eq!(answered(&mut e, 1, 0.0)["restorable"], json!(false));
-    let v = e.op(20.0, 2, "restore", &restore_args("calc"));
+    let v = e.op(20.0, 2, EngineOp::Restore, &restore_args("calc"));
     assert_eq!(v.as_ref().map(|v| &v["restored"]), Some(&json!(false)), "{v:?}");
     assert_eq!(e.parts.hosting.os.calls.get("restore"), None, "never asked of Windows");
 }
@@ -315,21 +318,21 @@ fn an_elevated_apps_minimized_window_is_said_not_restorable_and_never_asked() {
 fn a_restore_windows_never_takes_is_answered_at_the_windows_wait() {
     let mut e = engine();
     e.parts.apps.minimized.push(0x10);
-    assert_eq!(e.op(0.0, 2, "restore", &restore_args("calc")), None);
+    assert_eq!(e.op(0.0, 2, EngineOp::Restore, &restore_args("calc")), None);
     // (Windows still reads it minimized: read at the engine's pace, answered at the open's window wait, 12 s.)
     let v = answered(&mut e, 2, 0.0);
     assert_eq!(v["restored"], json!(false));
     assert!(v["why"].as_str().is_some_and(|w| w.contains("still minimized after 12 s")), "{v}");
     // (No minimized window at all: answered at once.)
     e.parts.apps.minimized.clear();
-    let v = e.op(13.0, 3, "restore", &restore_args("calc"));
+    let v = e.op(13.0, 3, EngineOp::Restore, &restore_args("calc"));
     assert_eq!(v.as_ref().map(|v| &v["restored"]), Some(&json!(false)), "{v:?}");
 }
 
 /// An open of an app not running yet: Margin starts it (its process listed at once, its window there).
 fn started(e: &mut Engine<Sim, Apps2>, app: &str, item: &str, command: u64) {
     e.parts.apps.running.retain(|(a, _)| a != app);
-    e.op(0.0, command, "open", &open_args(app, item));
+    e.op(0.0, command, EngineOp::Open, &open_args(app, item));
     e.pump(0.0, &always);
     let pid = if app == "calc" { 10 } else { 20 };
     e.parts.apps.running.push((app.into(), pid));
@@ -341,7 +344,7 @@ fn started(e: &mut Engine<Sim, Apps2>, app: &str, item: &str, command: u64) {
 fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_quit() {
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    assert_eq!(e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    assert_eq!(e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
     e.exited(&[10]); // (its exit heard while it closes)
     assert!(
         e.take_told().iter().all(|t| !matches!(t, Told::Input(v) if v["kind"] == "quitByUser")),
@@ -359,7 +362,7 @@ fn closing_an_app_while_it_asks_something_reveals_it_in_place_answers_at_once_an
     started(&mut e, "calc", "i1", 1);
     let placed = e.parts.hosting.os.windows[&0x10].bounds;
     e.parts.apps.asking.push(0x10);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     let after = e.pump(1.0, &always);
     assert_eq!(after.answers, vec![(2, json!({}))], "the row's close answered at once (detached)");
     assert_eq!(after.until, Some(1.0 + close::READ_EVERY), "read again soon while the person answers");
@@ -372,7 +375,7 @@ fn closing_an_app_while_it_asks_something_reveals_it_in_place_answers_at_once_an
         e.parts.apps.calls
     );
     // The next item shown meanwhile: never parked or hidden by it, nor by a look.
-    e.op(1.5, 3, "open", &open_args("map", "i2"));
+    e.op(1.5, 3, EngineOp::Open, &open_args("map", "i2"));
     e.pump(1.5, &always);
     e.look(1.6, false);
     assert!(e.parts.hosting.os.windows[&0x10].visible, "revealed: the person's to answer");
@@ -387,7 +390,7 @@ fn closing_an_app_while_it_asks_something_reveals_it_in_place_answers_at_once_an
 fn a_rows_close_is_answered_as_it_detaches_before_its_window_has_closed() {
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     // (Its window doesn't close at its press: an app asking to save.)
     e.parts.apps.sticky.push(0x10);
     let after = e.pump(1.0, &always);
@@ -400,7 +403,7 @@ fn an_app_a_close_asked_to_quit_is_heard_gone_or_taken_back_at_its_cap() {
     // Heard gone: forgotten.
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     e.pump(1.0, &always);
     assert!(e.parts.exits.has(10), "its exit watched");
     e.exited(&[10]);
@@ -408,7 +411,7 @@ fn an_app_a_close_asked_to_quit_is_heard_gone_or_taken_back_at_its_cap() {
     // Still running at its cap, the same launch: Margin's again, asked again at Margin's quit.
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     let after = e.pump(1.0, &always);
     assert_eq!(after.until, Some(1.0 + 6.0), "read again at its cap");
     e.pump(6.5, &always);
@@ -422,12 +425,12 @@ fn an_app_a_close_asked_to_quit_is_heard_gone_or_taken_back_at_its_cap() {
 fn an_open_of_an_app_still_finishing_waits_for_its_exit_first() {
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     e.pump(1.0, &always);
     // Opened again while pid 10 still runs: waited for, never reused.
     let launches = |e: &Engine<Sim, Apps2>| e.parts.apps.calls.iter().filter(|c| *c == "launch calc").count();
     let before = launches(&e);
-    e.op(1.5, 3, "open", &open_args("calc", "i1"));
+    e.op(1.5, 3, EngineOp::Open, &open_args("calc", "i1"));
     let after = e.pump(1.5, &always);
     assert!(after.answers.is_empty(), "{after:?}");
     assert_eq!(launches(&e), before, "{:?}", e.parts.apps.calls);
@@ -442,7 +445,7 @@ fn an_open_of_an_app_still_finishing_waits_for_its_exit_first() {
 fn margins_quit_closes_every_host_and_asks_each_app_it_started_once() {
     let mut e = engine();
     started(&mut e, "calc", "i1", 1);
-    e.op(1.0, 2, "open", &open_args("map", "i2"));
+    e.op(1.0, 2, EngineOp::Open, &open_args("map", "i2"));
     e.pump(1.0, &always); // (the person's Character Map: hosted, never quit)
     e.quit_begin();
     let mut t = 1.0;
@@ -459,11 +462,11 @@ fn margins_quit_closes_every_host_and_asks_each_app_it_started_once() {
 #[test]
 fn the_page_area_moving_places_the_shown_one_again() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     let args =
         json!({ "placement": { "page": [300, 48, 780, 600], "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] } });
-    assert_eq!(e.op(0.5, 2, "pageRectChanged", args.as_object().unwrap()), Some(json!({ "placed": true })));
+    assert_eq!(e.op(0.5, 2, EngineOp::PageRectChanged, args.as_object().unwrap()), Some(json!({ "placed": true })));
     assert_eq!(e.parts.hosting.os.windows[&0x10].bounds.x, 100.0 + 300.0 * 1.5);
 }
 
@@ -471,11 +474,11 @@ fn the_page_area_moving_places_the_shown_one_again() {
 fn an_open_given_up_for_another_item_answers_superseded_then_the_next_one_runs() {
     let mut e = engine();
     e.parts.apps.running.clear(); // (not running: started, its process awaited)
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     let after = e.pump(0.0, &always);
     assert!(after.answers.is_empty() && after.until.is_some(), "{after:?}");
     e.parts.apps.running.push(("calc".into(), 10));
-    e.op(0.2, 2, "open", &open_args("map", "i2"));
+    e.op(0.2, 2, EngineOp::Open, &open_args("map", "i2"));
     e.parts.apps.running.push(("map".into(), 20));
     let after = e.pump(0.2, &|_, item| item == "i2");
     assert_eq!(after.answers[0].0, 1);
@@ -487,7 +490,7 @@ fn an_open_given_up_for_another_item_answers_superseded_then_the_next_one_runs()
 #[test]
 fn a_window_gone_is_told_to_the_session() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.take_told();
     e.parts.hosting.os.windows.remove(&0x10);
@@ -508,7 +511,7 @@ fn a_window_gone_is_told_to_the_session() {
 #[test]
 fn a_correction_held_by_the_guard_is_made_once_its_hold_ends() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     let placed = e.parts.hosting.os.windows[&0x10].bounds;
     // (The hold in force: every reaction this second spent.)
@@ -535,13 +538,13 @@ fn a_correction_held_by_the_guard_is_made_once_its_hold_ends() {
 #[test]
 fn an_open_of_a_host_whose_window_went_reopens_its_app_and_adopts_the_new_window() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.parts.hosting.os.windows.remove(&0x10);
     e.parts.apps.windows = vec![(0x20, 20)];
     e.look(0.2, false);
     e.take_told();
-    e.op(0.3, 2, "open", &open_args("calc", "i1"));
+    e.op(0.3, 2, EngineOp::Open, &open_args("calc", "i1"));
     let after = e.pump(0.3, &always);
     assert!(after.answers.is_empty(), "never answered shown with its window gone: {after:?}");
     // (No window of its app's: launched again, the reopen.)
@@ -571,13 +574,13 @@ fn an_open_of_a_host_whose_window_went_reopens_its_app_and_adopts_the_new_window
 #[test]
 fn a_reopen_that_brings_no_window_closes_the_hosts_item() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.parts.hosting.os.windows.remove(&0x10);
     e.parts.apps.windows = vec![(0x20, 20)];
     e.look(0.2, false);
     e.take_told();
-    e.op(0.3, 2, "open", &open_args("calc", "i1"));
+    e.op(0.3, 2, EngineOp::Open, &open_args("calc", "i1"));
     let mut t = 0.3;
     let mut answers = Vec::new();
     while answers.is_empty() && t < 60.0 {
@@ -598,7 +601,7 @@ fn a_reopen_that_brings_no_window_closes_the_hosts_item() {
 fn an_app_that_replaces_its_window_has_the_new_one_hosted() {
     // (A packaged app's first frame swapped for its own as it starts: Calculator, on the PC.)
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.parts.hosting.os.windows.remove(&0x10);
     e.parts.hosting.os.add(0x11, 10, Rect::new(500.0, 500.0, 300.0, 400.0));
@@ -614,7 +617,7 @@ fn an_app_that_replaces_its_window_has_the_new_one_hosted() {
 #[test]
 fn a_shown_window_off_screen_in_its_late_watch_is_waited_for() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.parts.apps.windows = vec![(0x20, 20)]; // (no other window of its app's yet)
     e.parts.hosting.os.win(0x10).visible = false;
@@ -626,7 +629,7 @@ fn a_shown_window_off_screen_in_its_late_watch_is_waited_for() {
 #[test]
 fn an_apps_exit_ends_its_host_told_as_the_app_quit() {
     let mut e = engine();
-    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.op(0.0, 1, EngineOp::Open, &open_args("calc", "i1"));
     e.pump(0.0, &always);
     e.take_told();
     e.exited(&[99]);
@@ -642,9 +645,9 @@ fn an_apps_exit_ends_its_host_told_as_the_app_quit() {
 fn only_apps_and_nothing_made_ready_out_of_sight() {
     let mut e = engine();
     let web = json!({ "target": { "kind": "safari", "profile": "p" }, "window": 1, "item": "w" });
-    e.op(0.0, 1, "open", web.as_object().unwrap());
+    e.op(0.0, 1, EngineOp::Open, web.as_object().unwrap());
     assert_eq!(e.pump(0.0, &always).answers[0].1["failed"], "window");
-    assert_eq!(e.op(0.0, 2, "prepare", &Map::new()).unwrap()["failed"], "window");
+    assert_eq!(e.op(0.0, 2, EngineOp::Prepare, &Map::new()).unwrap()["failed"], "window");
 }
 
 // ---- Chrome's and Edge's windows (step 6c): made by the profile's copy, found by their mark ----
@@ -679,7 +682,7 @@ fn edge_open() -> Engine<Sim, Apps2> {
     e.parts.hosting.os.add(0x30, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
     e.parts.apps.windows.push((0x30, 30));
     e.parts.apps.browser.push(edge_window(0x30, "Inbox - Personal - Microsoft Edge"));
-    assert_eq!(e.op(0.0, 7, "open", &edge_args("w1")), None, "answered by a pump");
+    assert_eq!(e.op(0.0, 7, EngineOp::Open, &edge_args("w1")), None, "answered by a pump");
     let after = e.pump(0.0, &always);
     assert!(after.answers.is_empty());
     let told = e.take_told();
@@ -774,7 +777,7 @@ fn margins_quit_has_a_browser_window_it_made_closed_by_its_copy() {
 fn left_calc(e: &mut Engine<Sim, Apps2>) -> f64 {
     started(e, "calc", "i1", 1);
     e.parts.apps.asking.push(0x10);
-    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.op(1.0, 2, EngineOp::Close, &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
     let mut t = 1.0;
     while let Some(until) = e.pump(t, &always).until {
         assert!(t < 60.0, "it ends");
@@ -819,7 +822,7 @@ fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
     let mut e = engine();
     let mut args = edge_args("w1");
     args["target"]["item"] = json!("w1");
-    e.op(0.0, 7, "open", &args);
+    e.op(0.0, 7, EngineOp::Open, &args);
     e.pump(0.0, &always);
     let told = e.take_told();
     let asked = Told::AskWindow {
@@ -845,7 +848,7 @@ fn an_edge_card_popup_hosted_by_its_id_then_renamed_the_items_own() {
     let mut e = engine();
     let mut args = edge_args("w1");
     args["target"]["role"] = json!("card");
-    e.op(0.0, 7, "open", &args);
+    e.op(0.0, 7, EngineOp::Open, &args);
     e.pump(0.0, &always);
     let asked = Told::AskWindow {
         host: "edge:p-e1#card".into(),
@@ -862,11 +865,11 @@ fn an_edge_card_popup_hosted_by_its_id_then_renamed_the_items_own() {
     assert_eq!(e.pump(0.2, &always).answers, vec![(7, json!({ "shown": "edge:p-e1#card", "placed": true }))]);
     let bounds = e.parts.hosting.os.windows[&0x40].bounds;
     let rename = json!({ "from": "edge:p-e1#card", "to": "edge:p-e1@t-new" });
-    assert_eq!(e.op(1.0, 8, "rename", rename.as_object().unwrap()), Some(json!({ "renamed": true })));
+    assert_eq!(e.op(1.0, 8, EngineOp::Rename, rename.as_object().unwrap()), Some(json!({ "renamed": true })));
     assert!(e.parts.is_hosted("edge:p-e1@t-new") && !e.parts.is_hosted("edge:p-e1#card"));
     assert_eq!(e.shown(), Some("edge:p-e1@t-new"));
     assert_eq!(e.parts.hosting.os.windows[&0x40].bounds, bounds, "never moved");
-    assert_eq!(e.op(1.0, 9, "rename", rename.as_object().unwrap()), Some(json!({ "renamed": false })), "gone");
+    assert_eq!(e.op(1.0, 9, EngineOp::Rename, rename.as_object().unwrap()), Some(json!({ "renamed": false })), "gone");
 }
 
 // The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4): a browser window whose top band is read is hosted with it
@@ -895,7 +898,7 @@ fn an_edge_window_with_its_band_read_is_covered_its_band_under_margins_window() 
     assert_eq!((b.y, b.height), (50.0, 568.0 * 1.5 + 120.0), "{b:?}");
     // The page's own placement, below its strip: the same place.
     let below = json!({ "placement": { "page": [280.0, 80.0, 800.0, 568.0], "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] } });
-    assert_eq!(e.op(1.0, 8, "pageRectChanged", below.as_object().unwrap()), Some(json!({ "placed": true })));
+    assert_eq!(e.op(1.0, 8, EngineOp::PageRectChanged, below.as_object().unwrap()), Some(json!({ "placed": true })));
     assert_eq!(e.parts.hosting.os.windows[&0x40].bounds, b);
 }
 
@@ -990,7 +993,7 @@ fn an_items_window_opened_parked_is_hosted_hidden_never_shown() {
     let mut args = edge_args("t-new");
     args["target"]["item"] = json!("t-new");
     args.insert("parked".into(), json!(true));
-    assert_eq!(e.op(0.0, 7, "open", &args), None);
+    assert_eq!(e.op(0.0, 7, EngineOp::Open, &args), None);
     e.pump(0.0, &always);
     let told = e.take_told();
     assert!(
@@ -1010,7 +1013,7 @@ fn an_items_window_opened_parked_is_hosted_hidden_never_shown() {
     let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1@t-new").unwrap();
     assert_eq!((h.window, h.rect), (0x50, None), "hosted, parked");
     assert!(!e.parts.hosting.os.windows[&0x50].visible, "hidden at once");
-    assert_eq!(e.op(0.3, 8, "open", &args), None, "answered by a pump");
+    assert_eq!(e.op(0.3, 8, EngineOp::Open, &args), None, "answered by a pump");
     assert_eq!(
         e.pump(0.3, &always).answers,
         vec![(8, json!({ "parked": "edge:p-e1@t-new" }))],
@@ -1038,7 +1041,7 @@ fn an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_
     e.parts.hosting.os.add(0x60, 30, frame);
     e.parts.apps.browser.push(popup_window(0x60, "Sign in", at));
     let args = json!({ "host": "edge:p-e1", "bounds": { "x": 300.0, "y": 200.0, "width": 500.0, "height": 400.0 }, "title": "Sign in" });
-    assert_eq!(e.op(1.0, 9, "ownWindow", args.as_object().unwrap()), Some(json!({})));
+    assert_eq!(e.op(1.0, 9, EngineOp::OwnWindow, args.as_object().unwrap()), Some(json!({})));
     e.look(1.1, false);
     let lifts = |e: &Engine<Sim, Apps2>| e.parts.hosting.os.calls.get("lift").copied().unwrap_or(0);
     let w = |e: &Engine<Sim, Apps2>| e.parts.hosting.os.windows[&0x60].clone();
@@ -1050,10 +1053,10 @@ fn an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_
     assert!(w(&e).above_margin && lifts(&e) > before, "lifted again");
     assert_eq!(w(&e).bounds, frame, "never moved or sized");
     // Its item parked: hidden with it; shown again: back with it.
-    e.op(2.0, 10, "parkShown", json!({ "why": "a test" }).as_object().unwrap());
+    e.op(2.0, 10, EngineOp::ParkShown, json!({ "why": "a test" }).as_object().unwrap());
     e.look(2.1, false);
     assert!(!w(&e).visible, "hidden with its item");
-    e.op(3.0, 11, "show", json!({ "host": "edge:p-e1" }).as_object().unwrap());
+    e.op(3.0, 11, EngineOp::Show, json!({ "host": "edge:p-e1" }).as_object().unwrap());
     e.look(3.1, false);
     assert!(w(&e).visible && w(&e).above_margin, "back with its item");
     // Gone (signed in): forgotten, nothing done to it again.
@@ -1076,7 +1079,7 @@ fn margins_quit_shows_an_items_own_window_again() {
     e.pump(0.2, &always);
     e.parts.hosting.os.add(0x60, 30, Rect::new(611.0, 400.0, 978.0, 789.0));
     e.parts.own.push(("edge:p-e1".into(), 0x60));
-    e.op(1.0, 10, "parkShown", json!({ "why": "a test" }).as_object().unwrap());
+    e.op(1.0, 10, EngineOp::ParkShown, json!({ "why": "a test" }).as_object().unwrap());
     e.look(1.1, false);
     assert!(!e.parts.hosting.os.windows[&0x60].visible, "hidden with its item");
     e.quit_begin();
@@ -1129,7 +1132,7 @@ fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
     edge_item_host(&mut e, "w1", 0x41);
     edge_item_host(&mut e, "w2", 0x42);
     let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
-    assert_eq!(e.op(0.0, 7, "setLayout", &args), None, "answered by a pump");
+    assert_eq!(e.op(0.0, 7, EngineOp::SetLayout, &args), None, "answered by a pump");
     let after = e.pump(0.0, &always);
     assert_eq!(after.answers[0].0, 7);
     assert_eq!(results(&after), [("edge:p-e1@w1".to_string(), true), ("edge:p-e1@w2".to_string(), true)]);
@@ -1145,7 +1148,7 @@ fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
     assert_eq!(visible, ["edge:p-e1@w1", "edge:p-e1@w2"]);
     // One shown alone after it: the other parked, at the page area.
     assert_eq!(
-        e.op(1.0, 8, "show", json!({ "host": "edge:p-e1@w1" }).as_object().unwrap()).unwrap()["shown"],
+        e.op(1.0, 8, EngineOp::Show, json!({ "host": "edge:p-e1@w1" }).as_object().unwrap()).unwrap()["shown"],
         "edge:p-e1@w1"
     );
     assert!(!e.parts.hosting.os.windows[&0x42].visible, "the other pane parked");
@@ -1153,10 +1156,10 @@ fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
     // The focused one of a layout shown alone (a card just made an item's own): at the page area, the others parked,
     // never hidden itself.
     let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
-    e.op(2.0, 9, "setLayout", &args);
+    e.op(2.0, 9, EngineOp::SetLayout, &args);
     e.pump(2.0, &always);
     assert_eq!(e.shown(), Some("edge:p-e1@w2"));
-    let shown = e.op(3.0, 10, "show", json!({ "host": "edge:p-e1@w2" }).as_object().unwrap()).unwrap();
+    let shown = e.op(3.0, 10, EngineOp::Show, json!({ "host": "edge:p-e1@w2" }).as_object().unwrap()).unwrap();
     assert_eq!(shown["shown"], "edge:p-e1@w2");
     let w2 = e.parts.hosting.os.windows[&0x42].clone();
     assert!(w2.visible && !e.parts.hosting.os.windows[&0x41].visible, "alone, the other parked");
@@ -1171,13 +1174,13 @@ fn a_splits_panes_moved_by_the_page_each_window_placed_again() {
     edge_item_host(&mut e, "w1", 0x41);
     edge_item_host(&mut e, "w2", 0x42);
     let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
-    e.op(0.0, 7, "setLayout", &args);
+    e.op(0.0, 7, EngineOp::SetLayout, &args);
     e.pump(0.0, &always);
     let moved = json!({
         "placement": { "page": PAGE, "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] },
         "rects": [["edge:p-e1@w1", 280.0, 48.0, 800.0, 296.0], ["edge:p-e1@w2", 280.0, 352.0, 800.0, 296.0]],
     });
-    assert_eq!(e.op(1.0, 8, "pageRectChanged", moved.as_object().unwrap()), Some(json!({ "placed": true })));
+    assert_eq!(e.op(1.0, 8, EngineOp::PageRectChanged, moved.as_object().unwrap()), Some(json!({ "placed": true })));
     let (w1, w2) = (e.parts.hosting.os.windows[&0x41].clone(), e.parts.hosting.os.windows[&0x42].clone());
     assert_eq!((w1.bounds.width, w2.bounds.width), (800.0 * 1.5, 800.0 * 1.5), "each as wide as the page area");
     assert!(w2.bounds.y > w1.bounds.y + 296.0 * 1.5 - 1.0, "stacked: {:?} {:?}", w1.bounds, w2.bounds);
@@ -1191,7 +1194,7 @@ fn a_card_over_one_item_main_at_the_page_area_the_card_in_front() {
     edge_item_host(&mut e, "w2", 0x42);
     let mut args = layout_args("w1", [0.0, 0.0, 0.0, 0.0], &[("w2", [400.0, 150.0, 300.0, 300.0])], "edge:p-e1@w2");
     args.insert("mainRect".into(), Value::Null);
-    e.op(0.0, 7, "setLayout", &args);
+    e.op(0.0, 7, EngineOp::SetLayout, &args);
     e.pump(0.0, &always);
     let w1 = e.parts.hosting.os.windows[&0x41].clone();
     assert_eq!((w1.bounds.x, w1.bounds.width), (100.0 + 280.0 * 1.5, 800.0 * 1.5), "main at the page area");
@@ -1203,7 +1206,7 @@ fn a_layouts_pane_not_hosted_yet_opens_parked_then_is_placed() {
     let mut e = engine();
     edge_item_host(&mut e, "w1", 0x41);
     let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w1");
-    e.op(0.0, 7, "setLayout", &args);
+    e.op(0.0, 7, EngineOp::SetLayout, &args);
     let after = e.pump(0.0, &always);
     assert!(after.answers.is_empty(), "its pane's window asked for");
     let told = e.take_told();
@@ -1230,10 +1233,10 @@ fn a_host_out_of_the_layout_is_parked_one_left_alone_at_the_page_area() {
     edge_item_host(&mut e, "w1", 0x41);
     edge_item_host(&mut e, "w2", 0x42);
     let both = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w1");
-    e.op(0.0, 7, "setLayout", &both);
+    e.op(0.0, 7, EngineOp::SetLayout, &both);
     e.pump(0.0, &always);
     let alone = layout_args("w1", [280.0, 48.0, 800.0, 600.0], &[], "edge:p-e1@w1");
-    e.op(1.0, 8, "setLayout", &alone);
+    e.op(1.0, 8, EngineOp::SetLayout, &alone);
     let after = e.pump(1.0, &always);
     assert_eq!(results(&after), [("edge:p-e1@w1".to_string(), true)]);
     assert!(!e.parts.hosting.os.windows[&0x42].visible, "out of the layout: parked");

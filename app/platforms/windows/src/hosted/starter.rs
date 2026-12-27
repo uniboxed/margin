@@ -6,6 +6,7 @@
 //! link after Margin started it, not running before, is the launch's folder's: learned, kept in `browser.json`.
 //! OS-neutral (the shell reads the browser's files and launches it).
 
+use margin_core::browsers;
 use margin_core::host::browser_start::{self, EVIDENCE_WITHIN, Folders, Launched, Start};
 use serde_json::{Value, json};
 
@@ -54,14 +55,6 @@ pub struct Starter {
     waits: Vec<Wait>,
 }
 
-fn name(browser: &str) -> &str {
-    match browser {
-        "chrome" => "Chrome",
-        "edge" => "Edge",
-        other => other,
-    }
-}
-
 impl Starter {
     /// With `browser.json`'s text (none: nothing known).
     pub fn new(text: Option<&str>) -> Starter {
@@ -89,7 +82,12 @@ impl Starter {
         // (Margin's own launch still waiting for its first link: the browser runs, as far as anything else is concerned.)
         let ours = self.launched.as_ref().is_some_and(|l| l.browser == browser && now - l.at <= EVIDENCE_WITHIN);
         let known = self.folders.get(browser, profile).map(str::to_string);
-        match browser_start::plan(name(browser), known.as_deref(), look.running || ours, look.last_used.as_deref()) {
+        match browser_start::plan(
+            browsers::name(browser),
+            known.as_deref(),
+            look.running || ours,
+            look.last_used.as_deref(),
+        ) {
             Start::Launch { folder, evidence } => {
                 out.push(StartDo::Log(format!(
                     "{browser} started in {} ({}{})",

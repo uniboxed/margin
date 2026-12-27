@@ -18,6 +18,7 @@ import type { Layout } from '../../app/shared/ui/render.ts';
 import type { CleanNode } from '../../app/shared/ui/sanitize.ts';
 import type { UiState, ViewModel } from '../../app/shared/ui/view-model.ts';
 import type { MockTab } from './view-model.ts';
+import { MAC_DRAWN, PAGE_BROWSERS } from '../support/app-platform.ts';
 
 // A theme package as Node hands it over (tests/theme/package.ts themeForPage): its files in base64.
 type PagePackage = Omit<ThemePackage, 'files'> & { files: Record<string, string> };
@@ -359,7 +360,7 @@ function startEmpty(pageState: 'empty' | 'loading' | 'shown', name: string | nul
   (T as typeof T & { unmountRuntime(): void }).unmountRuntime();
   const mock = new MockState();
   const hosted = pageState !== 'empty';
-  const host = Object.assign(createMockHost({ state: null as any, windowId: 1, platform: { browser: 'safari', os: 'mac' }, mode: 'fullscreen' }),
+  const host = Object.assign(createMockHost({ state: null as any, windowId: 1, platform: { browser: 'safari', os: 'mac', browsers: PAGE_BROWSERS, features: MAC_DRAWN }, mode: 'fullscreen' }),
     { appWindow: true, launcher: !hosted, pageHosted: hosted, sidebarDocked: hosted, inNewTab: false, pageState, pageOpening: pageState === 'loading' ? name : null });
   document.documentElement.style.cssText = 'margin:0;height:100%';
   document.body.style.cssText = 'margin:0;height:100%';
@@ -391,7 +392,7 @@ const withRuntime = Object.assign(T, {
   // `settings`: the stored settings changed first.
   mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, windowHover = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
     width?: number, height?: number, container?: 'shadow' | 'document', closed?: boolean,
-    platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown> }, replies?: Record<string, unknown>,
+    platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown>, browsers?: typeof PAGE_BROWSERS }, replies?: Record<string, unknown>,
     settings?: Record<string, unknown> | null, mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
     focusLauncherAtMount?: boolean, warnings?: unknown,
     staysOnScreen?: boolean,
@@ -424,6 +425,11 @@ const withRuntime = Object.assign(T, {
     (T as typeof T & { unmountRuntime(): void }).unmountRuntime(); // (added with these steps)
     if (!keepPhases) Object.assign(wheelPhases(document), { known: false, fingers: false, momentum: false });
     const mock = new MockState();
+    // (Drawn as on the Mac: what its app says it can do for the page, unless the test says otherwise.)
+    if (platform.os === 'mac') {
+      const app = appWindow || hosted;
+      platform = { ...platform, browsers: PAGE_BROWSERS, features: { ...(app ? MAC_DRAWN : { liveResize: true }), ...platform.features } };
+    }
     if (settings) mock.state = { ...mock.state, settings: { ...mock.state.settings, ...settings } };
     prepare?.(mock);
     const answers = { createSpace: () => ({ spaceId: 'studio' }), ...Object.fromEntries(Object.entries(replies).map(([k, v]) => [k, () => v])) };

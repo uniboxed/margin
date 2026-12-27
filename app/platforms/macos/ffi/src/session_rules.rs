@@ -6,9 +6,11 @@
 
 use std::ffi::c_void;
 
+use margin_core::browsers::{self, Browser, Link, Pages};
 use margin_core::json::{self, Object};
 use margin_core::protocol::{MAX_PANES, PageLayout};
 use margin_core::session::card::{self, WebAddress};
+use margin_core::session::engine_op::EngineOp;
 use margin_core::session::layout;
 use margin_core::session::start::{self, Candidate};
 use margin_core::session::target::Target;
@@ -23,6 +25,19 @@ fn strings(v: Option<&Value>) -> Vec<&str> {
     json::array(v).into_iter().flatten().filter_map(Value::as_str).collect()
 }
 
+/// The browsers whose pages the Mac hosts (app/engines/browsers), as Browsers.swift reads them.
+fn mac_browsers() -> Vec<Value> {
+    let row = |b: &Browser| {
+        let mac = b.mac?;
+        Some(json!({
+            "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs,
+            "connector": b.link == Link::Connector, "bundles": mac.bundles, "app": mac.app, "data": mac.data,
+            "extensions": mac.extensions,
+        }))
+    };
+    browsers::ALL.iter().filter_map(row).collect()
+}
+
 fn rule(req: &Object) -> Value {
     match json::string(req.get("rule")).unwrap_or("") {
         "constants" => json!({
@@ -34,6 +49,8 @@ fn rule(req: &Object) -> Value {
             "startupSlow": start::STARTUP_SLOW,
             "startupNoLink": start::STARTUP_NO_LINK,
             "pageOutAfter": margin_core::page::hidden::PAGE_OUT_AFTER,
+            "browsers": mac_browsers(),
+            "engineOperations": EngineOp::ALL.iter().map(|op| op.name()).collect::<Vec<_>>(),
         }),
         "restoredSweep" => {
             // (SafariWaker's sweep: one linked profile of a Safari Margin started, at a look.)

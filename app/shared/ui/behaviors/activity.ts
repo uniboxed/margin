@@ -82,10 +82,10 @@ export function installActivity(rt: Rt) {
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
     const main = el('main'), header = el('header'), nav = el('nav'), footer = el('footer'), list = el('section');
     const search = el('input'), status = el('output'), folder = el('small');
-    const mac = rt.host.appWindow && rt.host.platform.os === 'mac';
+    const folders = !!rt.host.platform.features?.mediaFolders;
     let files: Activity[] = [], rows: Activity[] = [];
     let version = 0, timer = 0, filter = 'all', off = false, loadingFiles = false;
-    // Media in Margin.app on a Mac: Arc's, the pictures and videos in the three folders, as a grid (else the pages that
+    // Media where the app reads the folders: Arc's, the pictures and videos in the three folders, as a grid (else the pages that
     // played, from history).
     let pictures: Media[] | null = null, mediaAllowed = false, mediaMode = false;
     const thumbs = new Map<string, string>(), asked = new Set<string>();
@@ -202,7 +202,7 @@ export function installActivity(rt: Rt) {
     done.className = 'primary';
     header.append(media, saved, search, done);
     nav.append(folder, choose, forget);
-    nav.hidden = !mac;
+    nav.hidden = !folders;
     status.setAttribute('aria-live', 'polite');
     search.type = 'search';
     function draw() {
@@ -244,7 +244,7 @@ export function installActivity(rt: Rt) {
       list.replaceChildren(result);
     }
     async function refreshFiles(p: Record<string, boolean>) {
-      if (!mac || loadingFiles) return;
+      if (!folders || loadingFiles) return;
       loadingFiles = choose.disabled = forget.disabled = true;
       const res = await send('downloads', p);
       loadingFiles = choose.disabled = forget.disabled = false;
@@ -268,7 +268,7 @@ export function installActivity(rt: Rt) {
     function switchTo(next: boolean) {
       win.clearTimeout(timer);
       downloads = next;
-      mediaMode = !next && !!mac;
+      mediaMode = !next && folders;
       filter = 'all';
       seen.disconnect();
       choose.hidden = mediaMode;
@@ -280,7 +280,7 @@ export function installActivity(rt: Rt) {
       search.setAttribute('aria-label', search.placeholder);
       media.setAttribute('aria-pressed', String(!downloads));
       saved.setAttribute('aria-pressed', String(downloads));
-      const filters = downloads ? ['all','requests',...(mac ? ['files'] : [])] : mediaMode ? ['all','images','videos'] : ['all','video','audio'];
+      const filters = downloads ? ['all','requests',...(folders ? ['files'] : [])] : mediaMode ? ['all','images','videos'] : ['all','video','audio'];
       footer.replaceChildren(...filters.map(f => {
         const b = button(f[0].toUpperCase() + f.slice(1), () => {
           filter = f;

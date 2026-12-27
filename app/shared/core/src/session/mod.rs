@@ -33,6 +33,7 @@ pub mod card;
 pub mod choice;
 mod copy_set;
 pub mod elsewhere;
+pub mod engine_op;
 pub mod events;
 mod exec;
 pub mod first_run;
@@ -84,11 +85,13 @@ use std::task::Poll;
 
 use serde_json::{Map, Value, json};
 
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::host::layout::{Placement, Size};
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
 use crate::page::Pace;
+use engine_op::EngineOp;
 use exec::Exec;
 pub use hosting::HostTarget;
 pub use items::Split;
@@ -126,7 +129,7 @@ pub trait Ports {
     /// A browser's copies linked now (Safari's: `safari_profiles`; Chrome's and Edge's: none unless the platform
     /// hosts them).
     fn profiles(&self, browser: &str) -> Vec<String> {
-        if browser == "safari" { self.safari_profiles() } else { Vec::new() }
+        if browsers::tabbed(browser) { self.safari_profiles() } else { Vec::new() }
     }
     /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
     fn link_epoch(&self, profile: &str) -> Option<String>;
@@ -338,14 +341,8 @@ pub enum Command {
     Ask { profile: String, kind: String, payload: Object },
     /// A Swift job of the session's queue (HostedSession `enqueue`'s body), its turn come: answered when it's over.
     Run { job: u64 },
-    /// An engine operation (`open` `{ target, placement, space, window, item }` → `{ shown, placed }` or
-    /// `{ failed, why }`, `parkShown` `{ why }`, `close` `{ host }`, `show` `{ host }` → a result as `open`'s,
-    /// `setLayout` `{ main, mainRect, extras: [{ target, role, rect }], focused, placement, window, space }` →
-    /// `{ results: [[host, result, said]] }` (`said`: the result as the Swift writes it), `focusPages`
-    /// `{ hosts }`, `pageRectChanged` `{ placement, rects? }` → `{ placed }`, `start` `{ bundle }` → `{ started }`,
-    /// `prepare` `{ target, window, space }` → as `open`'s, at that window's launcher's page area): answered when it's
-    /// over.
-    Engine { op: String, args: Object },
+    /// An engine operation (engine_op.rs): answered when it's over.
+    Engine { op: EngineOp, args: Object },
     /// The Safari waker's (Safari's own window mechanics, the Mac's): `ensureLinked` `{ profile }` → `{ linked }`
     /// (woken through Safari's menu if it has no window, `margin_session_link_wanted` read at each look),
     /// `closeWoken` `{ profile, except, why }`. (The launch's preparation's `ensureLinked` says `prepare`: its look
@@ -371,7 +368,7 @@ impl Command {
             }
             Command::Cancel { profile, id: ask } => json!({ "op": "cancel", "id": id, "profile": profile, "ask": ask }),
             Command::Run { job } => json!({ "op": "run", "id": id, "job": job }),
-            Command::Engine { op, args } => json!({ "op": "engine", "id": id, "name": op, "args": args }),
+            Command::Engine { op, args } => json!({ "op": "engine", "id": id, "name": op.name(), "args": args }),
             Command::Waker { op, args } => json!({ "op": "waker", "id": id, "name": op, "args": args }),
             Command::Reply { to, value } => json!({ "op": "reply", "id": id, "to": to, "value": value }),
             Command::Done { then } => json!({ "op": "done", "id": id, "then": then }),
@@ -557,7 +554,7 @@ impl Default for Options {
             quit_wait: None,
             quit_unread: 1.0,
             hosts_windowed: false,
-            browsers: vec!["safari".into()],
+            browsers: vec![browsers::DEFAULT.into()],
             item_windows: Vec::new(),
             item_popups: false,
             any_browser_profile: false,
@@ -1563,7 +1560,7 @@ impl Core {
                     self.copy_linked(&browser, &profile);
                     // (Its windows found again: Safari's ids for them are new if its background started again,
                     // relearn.rs.)
-                    if browser == "safari" {
+                    if browsers::tabbed(&browser) {
                         self.relearn_soon(&profile);
                     }
                 }
@@ -1865,8 +1862,8 @@ impl Core {
     }
 
     /// An engine operation, or the Safari waker's, answered when it's over.
-    pub(crate) async fn engine(&self, op: &str, args: Value) -> Value {
-        let command = Command::Engine { op: op.to_string(), args: object(args) };
+    pub(crate) async fn engine(&self, op: EngineOp, args: Value) -> Value {
+        let command = Command::Engine { op, args: object(args) };
         self.exec.command(command).await
     }
 

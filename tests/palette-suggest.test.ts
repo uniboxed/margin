@@ -12,6 +12,7 @@ import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
+import { MAC } from './support/app-platform.ts';
 
 const ENGINE = { id: 'duckduckgo', name: 'DuckDuckGo' };
 
@@ -22,7 +23,7 @@ function appHost(answer: (payload: Record<string, any>) => unknown, appWindow = 
     return op === 'send' && body.type === 'search.suggest' ? JSON.stringify(answer(body.payload)) : null;
   };
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
   return { host: createAppHost({ hello, post }), posts };
 }
 

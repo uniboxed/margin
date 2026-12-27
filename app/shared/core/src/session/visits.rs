@@ -26,6 +26,7 @@ use serde_json::{Value, json};
 
 use super::target::Target;
 use super::{Core, object, swift_int};
+use crate::browsers;
 use crate::json::{self, Object};
 use crate::library::object::HISTORY_VISIT;
 
@@ -59,14 +60,14 @@ impl Core {
         // none, the one it opens in.)
         let its_own = |item: &str| {
             let Some(Target::Web { browser: b, profile: named }) = self.target_of(item) else { return false };
-            browser != "safari"
+            !browsers::tabbed(browser)
                 && b == browser
                 && self.browser_profile_now(item, browser, named).as_deref() == Some(profile)
         };
         let tab = swift_int(msg.get("tabId"));
         let mut item = json::string(msg.get("itemId")).filter(|i| of_profile(i) || its_own(i)).map(str::to_string);
         if item.is_none()
-            && browser == "safari"
+            && browsers::tabbed(browser)
             && let Some(tab) = tab
         {
             let tabs: Vec<String> =
@@ -74,7 +75,7 @@ impl Core {
             item = tabs.into_iter().find(|i| of_profile(i));
         }
         let Some(item) = item else { return };
-        if browser == "safari" {
+        if browsers::tabbed(browser) {
             let hosted = self.read(|s| s.safari_windows.iter().any(|((p, _), id)| p == profile && Some(*id) == window));
             if !hosted {
                 return;

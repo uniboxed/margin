@@ -16,6 +16,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+use margin_core::browsers;
 use margin_core::geometry::Rect;
 use margin_core::hosted_browser::title_has_mark;
 
@@ -143,12 +144,7 @@ pub fn start_window(windows: &[Candidate], mark: &str) -> Option<i64> {
 /// A browser's user data folder (its profiles' folders, `Local State`, the `lockfile` it holds while it runs) under
 /// `%LOCALAPPDATA%`.
 pub fn user_data_under(local_app_data: &std::path::Path, browser: &str) -> Option<PathBuf> {
-    let rest = match browser {
-        "chrome" => ["Google", "Chrome", "User Data"],
-        "edge" => ["Microsoft", "Edge", "User Data"],
-        _ => return None,
-    };
-    Some(rest.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
+    Some(browsers::get(browser)?.windows?.data.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
 }
 
 /// Which browser data Margin reads and starts browsers with.
@@ -235,11 +231,7 @@ pub fn profiles(local_state: &str) -> Vec<(String, String)> {
 
 /// The browsers' executables Margin starts, by browser.
 pub fn exe_name(browser: &str) -> Option<&'static str> {
-    match browser {
-        "chrome" => Some("chrome.exe"),
-        "edge" => Some("msedge.exe"),
-        _ => None,
-    }
+    Some(browsers::get(browser)?.windows?.exe)
 }
 
 #[cfg(windows)]

@@ -119,7 +119,9 @@ fn input(s: &Session, world: &World, v: Value, focused: bool) -> Vec<Command> {
 }
 
 fn engine_ops(seen: &[Command]) -> Vec<String> {
-    seen.iter().filter_map(|c| if let Command::Engine { op, .. } = c { Some(op.clone()) } else { None }).collect()
+    seen.iter()
+        .filter_map(|c| if let Command::Engine { op, .. } = c { Some(op.name().to_string()) } else { None })
+        .collect()
 }
 
 #[test]

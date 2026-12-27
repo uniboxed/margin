@@ -333,7 +333,7 @@ impl Ports for SwiftPorts {
         Self::strings(&self.ask(json!({ "port": "safariProfiles" })), "profiles")
     }
     fn profiles(&self, browser: &str) -> Vec<String> {
-        if browser == "safari" {
+        if margin_core::browsers::tabbed(browser) {
             return self.safari_profiles();
         }
         // (Chrome's and Edge's copies: asked when one of their items is shown, rare, JSON.)

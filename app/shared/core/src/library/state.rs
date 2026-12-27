@@ -21,6 +21,7 @@ use indexmap::IndexMap;
 use serde_json::{Map, Value};
 
 use super::js::{self, LocaleCompare};
+use crate::browsers;
 use crate::data::set::DataSet;
 
 /// A string of the state: shared, so a copy of the state (or of an item, `{ ...k, order }`) copies no text.
@@ -28,8 +29,6 @@ pub type Str = Rc<str>;
 /// A collection of the state (`State['pins']`…): shared, its elements shared (JS's object identity).
 pub type List<T> = Rc<Vec<Rc<T>>>;
 
-/// The browsers a web target or a space can be of (LT:39 `BROWSERS`); anything else is Safari's.
-pub const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 /// Margin's own pages and the title each item of one has (LT:41 `MARGIN_PAGES`).
 pub const MARGIN_PAGES: [(&str, &str); 2] = [("settings", "Settings"), ("brief", "Brief")];
 /// The snapshot's `library.v` (LT:25 `FORMAT`).
@@ -242,7 +241,7 @@ impl LibTarget {
 
     /// `webTarget('safari', null)`: every fallback's (LT:92-127, 142-157).
     pub fn safari() -> LibTarget {
-        LibTarget::web("safari", None)
+        LibTarget::web(browsers::DEFAULT, None)
     }
 
     /// Its `kind`.
@@ -282,7 +281,7 @@ pub fn target_of(raw: Option<&Value>) -> Option<LibTarget> {
         }
         Some("web") => {
             let browser =
-                raw.get("browser").and_then(Value::as_str).filter(|b| BROWSERS.contains(b)).unwrap_or("safari");
+                raw.get("browser").and_then(Value::as_str).filter(|b| browsers::known(b)).unwrap_or(browsers::DEFAULT);
             Some(LibTarget::web(browser, some_text(raw.get("profile"), 256)))
         }
         _ => None,
@@ -305,13 +304,13 @@ impl<'a> TargetView<'a> {
 
     /// `targetOf(t) ?? webTarget('safari', null)`.
     pub(crate) fn checked(t: Option<&'a LibTarget>) -> TargetView<'a> {
-        const SAFARI: TargetView<'static> = TargetView::Web { browser: "safari", profile: None };
+        const DEFAULT: TargetView<'static> = TargetView::Web { browser: browsers::DEFAULT, profile: None };
         match t {
-            None => SAFARI,
+            None => DEFAULT,
             Some(LibTarget::App { bundle_id, name }) => {
                 let bundle_id = js::slice16(bundle_id, 255);
                 if !bundle_id_ok(bundle_id) {
-                    return SAFARI;
+                    return DEFAULT;
                 }
                 let name = js::slice16(name, 100);
                 TargetView::App { bundle_id, name: if name.is_empty() { bundle_id } else { name } }
@@ -320,11 +319,11 @@ impl<'a> TargetView<'a> {
                 if margin_page_title(page).is_some() {
                     TargetView::Margin { page }
                 } else {
-                    SAFARI
+                    DEFAULT
                 }
             }
             Some(LibTarget::Web { browser, profile }) => TargetView::Web {
-                browser: if BROWSERS.contains(&&**browser) { browser } else { "safari" },
+                browser: if browsers::known(browser) { browser } else { browsers::DEFAULT },
                 profile: profile.as_deref().filter(|p| !p.is_empty()).map(|p| js::slice16(p, 256)),
             },
         }
@@ -379,7 +378,7 @@ pub struct Space {
     pub name: Str,
     pub emoji: Str,
     pub color: Str,
-    /// One of [`BROWSERS`]; a space M makes has none, which `valuesOf` writes as Safari's (`s.browser ?? 'safari'`).
+    /// One of `browsers::ALL`; a space M makes has none, which `valuesOf` writes as Safari's (`s.browser ?? 'safari'`).
     pub browser: Str,
     /// `None`: the browser's default profile (null).
     pub profile: Option<Str>,
@@ -772,10 +771,10 @@ fn finite_or(v: Option<&Value>, or: f64) -> f64 {
 /// LT:87 `stateOf(values)`: each collection read, checked, cut and sorted. `compare` is `localeCompare` (the system's
 /// sorter): it breaks ties of spaces' and link rules' `order` and of the archive's `closedAt`.
 pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> LibState {
-    let safari: Str = "safari".into();
+    let default: Str = browsers::DEFAULT.into();
     let shared = |s: &str, common: &Str| if **common == *s { common.clone() } else { Str::from(s) };
     let target =
-        |v: Option<&Value>| target_of(v).unwrap_or_else(|| LibTarget::Web { browser: safari.clone(), profile: None });
+        |v: Option<&Value>| target_of(v).unwrap_or_else(|| LibTarget::Web { browser: default.clone(), profile: None });
 
     let mut spaces = sorted(values, "spaces");
     spaces.sort_by(|a, b| {
@@ -785,13 +784,14 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
     let spaces: Vec<Rc<Space>> = spaces
         .into_iter()
         .map(|(id, s)| {
-            let browser = s.get("browser").and_then(Value::as_str).filter(|b| BROWSERS.contains(b)).unwrap_or("safari");
+            let browser =
+                s.get("browser").and_then(Value::as_str).filter(|b| browsers::known(b)).unwrap_or(browsers::DEFAULT);
             Rc::new(Space {
                 id: id.into(),
                 name: str_of(s.get("name"), 200).into(),
                 emoji: str_of(s.get("emoji"), 16).into(),
                 color: str_of(s.get("color"), 32).into(),
-                browser: shared(browser, &safari),
+                browser: shared(browser, &default),
                 profile: some_str(s.get("profile")).map(Str::from),
                 theme: s.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from),
                 background: background_of(s.get("background")).map(Rc::new),

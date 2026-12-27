@@ -92,7 +92,7 @@ fn kinds(cs: &[Command]) -> Vec<String> {
         .map(|c| match c {
             Command::Ask { kind, .. } => format!("ask {kind}"),
             Command::Run { .. } => "run".into(),
-            Command::Engine { op, .. } => format!("engine {op}"),
+            Command::Engine { op, .. } => format!("engine {}", op.name()),
             Command::Waker { op, .. } => format!("waker {op}"),
             Command::Reply { .. } => "reply".into(),
             Command::Done { then } => format!("done {then}"),

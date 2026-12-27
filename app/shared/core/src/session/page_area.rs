@@ -8,6 +8,7 @@
 //! - A placing never drops the item: a window that didn't leave full screen stays shown at its frame; one that left
 //!   and didn't come back in is shown again once, `refitRetryAfter` later, behind the loader.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::{Core, Field, host_id, layout};
@@ -406,7 +407,7 @@ impl Core {
         if !rects.is_empty() {
             args["rects"] = rects.rows();
         }
-        let placed = json::flag(self.engine("pageRectChanged", args).await.get("placed")) == Some(true);
+        let placed = json::flag(self.engine(EngineOp::PageRectChanged, args).await.get("placed")) == Some(true);
         if placed {
             self.placed.borrow_mut().insert(w, (key, now));
         }
@@ -442,7 +443,7 @@ impl Core {
         {
             return;
         }
-        let result = self.engine("show", json!({ "host": id })).await;
+        let result = self.engine(EngineOp::Show, json!({ "host": id })).await;
         let logged = host_id::logged(id);
         match result.get("failed").and_then(Value::as_str) {
             Some(step) => {

@@ -10,20 +10,20 @@
 // | ⌥⌘⏎             | `card`       | in the preview card (Arc's Little Arc: Margin's Quick Tab, at the page)          |
 // | ⇧⌘⏎, ⌥⇧⌘⏎, ⌃…   | `none`       | nothing (Arc's bar does nothing for ⇧⌘⏎; ⌃⏎ is the text field's menu there)      |
 //
-// On Windows Ctrl is ⌘ (and the Windows key, ⌃'s place on the Mac, does nothing), as Arc's Windows keys are.
+// Elsewhere Ctrl is ⌘ (and the Windows key, ⌃'s place on the Mac, does nothing), as Arc's Windows keys are.
 export type PaletteWay = 'plain' | 'background' | 'split' | 'card' | 'none';
 
 export type HeldKeys = { metaKey?: boolean, ctrlKey?: boolean, altKey?: boolean, shiftKey?: boolean };
 
-/** The OS a host's platform names that has Ctrl where the Mac has ⌘ (`platform.os`: 'win', or 'windows'). */
-const isWindows = (os: unknown) => os === 'win' || os === 'windows';
+/** Whether the OS a host's platform names has Ctrl where the Mac has ⌘ (`platform.os`): every one but the Mac; none said, the Mac. */
+const ctrlForCommand = (os: unknown) => typeof os === 'string' && os !== 'mac';
 
-/** The way a row opens with these keys held (`os`: the host's platform's: Ctrl is ⌘ on Windows). */
+/** The way a row opens with these keys held (`os`: the host's platform's: Ctrl is ⌘ but on the Mac). */
 export function paletteWay(keys: HeldKeys | null | undefined, os?: unknown): PaletteWay {
   if (!keys) return 'plain';
-  const win = isWindows(os);
-  const primary = !!(win ? keys.ctrlKey : keys.metaKey);
-  const other = !!(win ? keys.metaKey : keys.ctrlKey);
+  const ctrl = ctrlForCommand(os);
+  const primary = !!(ctrl ? keys.ctrlKey : keys.metaKey);
+  const other = !!(ctrl ? keys.metaKey : keys.ctrlKey);
   const alt = !!keys.altKey;
   const shift = !!keys.shiftKey;
   if (other) return 'none';

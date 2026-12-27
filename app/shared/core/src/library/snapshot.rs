@@ -17,6 +17,7 @@ use super::state::{
     ArchiveEntry, Background, FORMAT, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, SplitKid,
     SplitNode, Values, is_imported, state_of,
 };
+use crate::browsers;
 use crate::session::LiveRow;
 
 /// LT:839 `JSON.stringify(snapshot(values))`.
@@ -181,7 +182,7 @@ fn write_open(out: &mut String, r: &LiveRow, k: &Item, window: i64) {
         .opt_str("customTitle", k.custom_title.as_deref());
     // (Chrome's or Edge's page: its toolbar's controls are that browser's, whatever its space opens pages in now.)
     if let LibTarget::Web { browser, .. } = &k.target
-        && &**browser != "safari"
+        && &**browser != browsers::DEFAULT
     {
         o.str("browser", browser);
     }

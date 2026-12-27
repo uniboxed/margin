@@ -76,6 +76,7 @@ import { briefArg, briefState } from './brief-settings.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import { createToolbarTints } from './toolbar-tint.ts';
 import { createPageHistory } from './page-history.ts';
+import { DEFAULT_BROWSER, browsersOf, osName, type Feature } from './platform.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
 function engineOf(v: any): { id: string, name: string } | null {
@@ -491,6 +492,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let mode = hello?.mode === 'windowed' ? 'windowed' : 'fullscreen';
   // Drawn in Margin's own window (its hello's `host`), not over a browser's: never changes for a page.
   const appWindow = hello?.host === 'app-window';
+  // What this OS's app can do that not every one does, as its hello lists it (margin-core page/features.rs: each OS's app
+  // has its own list), in Margin's own window. Asked by name everywhere here, never worked out from the OS.
+  const offered = new Set<unknown>(appWindow && Array.isArray(hello?.platform?.features) ? hello.platform.features : []);
+  const can = (feature: Feature) => offered.has(feature);
   // Margin's window hosting another app's window beside it: no page area of its own (only in Margin's own window).
   let pageOutside = appWindow && hello?.pageOutside === true;
   // A hosted app's window in the page area: no launcher there.
@@ -505,7 +510,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const layoutText = appWindow && hello?.layoutText === true;
   // One of Margin's own pages in the page area while nothing's hosted there (Settings: its tab, margin://settings,
   // HostedSession.swift ItemTarget.margin), null: the launcher.
-  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || (v === 'brief' && hello?.platform?.os === 'mac')) ? v : null);
+  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || (v === 'brief' && can('briefAi'))) ? v : null);
   let marginPage: 'settings' | 'brief' | null = marginPageOf(hello?.marginPage);
   // The hosted window's own minimum width (Margin's points; 0: none): a drag of the sidebar's edge stops there.
   const minOf = (v: unknown) => (appWindow && typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
@@ -652,10 +657,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // capabilities (scripts/build.ts builds the overlay with Safari's), as the new-tab
   // page gave them when Settings were drawn there.
   const platform = {
-    browser: String(hello?.platform?.browser ?? hello?.browser ?? 'safari'),
-    // The app's OS as its hello says it (Margin.app: mac; Margin for Windows: windows in its own window's hello, core
-    // page/hello.rs, win in its shell's), the Mac's when it says none.
-    os: hello?.platform?.os === 'win' || hello?.platform?.os === 'windows' ? 'win' : 'mac', app: true,
+    browser: String(hello?.platform?.browser ?? hello?.browser ?? DEFAULT_BROWSER),
+    // The app's OS as its hello says it (core page/hello.rs), for its keys and its words alone; the Mac's when it says none.
+    os: osName(hello?.platform?.os), app: true,
+    // The browsers a page can be of (app/engines/browsers, in the hello): each one's name and what it is.
+    browsers: browsersOf(hello?.platform?.browsers),
     features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
   };
   // The keyboard shortcuts' defaults for this OS, the core's (its hello's `shortcuts`: core shortcuts.rs
@@ -666,21 +672,18 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];
   // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
-  (platform.features as any).themeStore = appWindow ? {} : false;
-  // Settings › Smart Intelligence (docs/BRIEF.md §5): Margin.app's own window on the Mac (its app runs the AI chosen): what it was
-  // last told (`briefAi`), `{}` until then (Settings asks when Brief is drawn).
-  (platform.features as any).briefAi = appWindow && platform.os === 'mac' ? {} : false;
+  (platform.features as any).themeStore = can('themeStore') ? {} : false;
+  // Settings › Smart Intelligence (docs/BRIEF.md §5; its app runs the AI chosen): what it was last told (`briefAi`), `{}`
+  // until then (Settings asks when Brief is drawn).
+  (platform.features as any).briefAi = can('briefAi') ? {} : false;
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
-  (platform.features as any).pageToolbar = appWindow && platform.os === 'mac';
-  // Haptics (Edit Theme Color's ticks, M2.9 step 6): Margin.app's own window on the Mac plays them (`haptic.*`).
-  (platform.features as any).haptics = appWindow && platform.os === 'mac';
-  // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on
-  // the Mac takes the old theme's picture apart (its cover's effects, CoverEffects.swift). Windows: the circle.
-  (platform.features as any).spaceTransitions = appWindow && platform.os === 'mac';
-  // A split's windows followed live, what they leave of their panes in their own colours: ui/runtime.ts `ahead`.
-  (platform.features as any).fillsPanes = appWindow && platform.os === 'mac';
+  // What only some OSes' apps do, on or off as this one's says (each explained in margin-core page/features.rs): Edit Theme
+  // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
+  // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
+  for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -688,26 +691,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Margin's own history (margin-core library/history.rs): kept by Margin.app, searched from its own window's palette,
   // cleared from its Settings › Browsing.
   (platform.features as any).history = appWindow;
-  // Picture in picture (Settings › Browsing; margin-core session/pip.rs, ui/pip.ts): Margin's own window, on the Mac (Windows
-  // unchecked yet).
-  (platform.features as any).pip = appWindow && platform.os === 'mac';
   (platform.features as any).nestedTabs = appWindow;
-  // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
-  (platform.features as any).appDock = appWindow && platform.os === 'mac';
-  // The browser web pages open in, and each one's needs (Settings › Browser; Margin.app on the Mac:
-  // app/engines/chromium/mac/ChromiumSetup.swift says them, `settings.browserSetup`).
-  (platform.features as any).browserChoice = appWindow && platform.os === 'mac';
-  // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
-  (platform.features as any).saveMemory = appWindow && platform.os === 'mac';
-  // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
-  // session/links.rs; docs/LINK-ROUTING.md).
-  (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
-  // Links from other apps in a quick window (Settings › Browsing; margin-core session/quick.rs): the Mac's own window
-  // (Windows makes none yet: docs/LINK-ROUTING.md).
-  (platform.features as any).quickWindows = appWindow && platform.os === 'mac';
-  // Margin opening at sign-in (Settings › Browsing; margin-core session/sign_in.rs): Margin's own window on Windows (the
-  // Mac's login item, through System Settings, until its side is added).
-  (platform.features as any).openAtSignIn = appWindow && platform.os === 'win';
   // A split's panes laid out in Margin.app's own window (behaviors/split.ts): Settings › Apps offers how a pane opens to
   // fit its app (docs/FLEX-SPLIT.md step 1).
   (platform.features as any).splitPanes = appWindow;
@@ -828,7 +812,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     platform,
     get windowId() { return windowId; },
     get appWindow() { return appWindow; },
-    windowHover: appWindow && platform.os === 'mac',
+    windowHover: can('windowHover'),
     // A space's picture: served by Margin.app's scheme by its id alone (OverlayWebView.swift `/background/<id>`).
     pictureUrl: (id: string) => (/^[0-9a-f]{64}$/.test(id) ? `margin-app://app/background/${id}` : null),
     /** The page area is another window's, beside Margin's (Margin's own window hosting): the sidebar alone here. */
@@ -925,7 +909,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * its end. False: no cover now (its window not on screen) or none here.
      */
     async previewTransition(style: string) {
-      if (destroyed || !appWindow || platform.os !== 'mac') return false;
+      if (destroyed || !can('spaceTransitions')) return false;
       const up = await post('cover', { step: 'show' }).catch(() => false);
       if (up !== true) return false;
       try {
@@ -1062,7 +1046,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get windows() { return windows; },
     /** Margin.app's index of imported themes. */
     get userThemes() { return (platform.features as any).userThemes; },
-    shareCSS: appWindow && platform.os === 'mac' ? async (id: string) => {
+    shareCSS: can('themeStore') ? async (id: string) => {
       if (!USER_THEME_ID.test(id)) return;
       const css = await send('theme.shareCSS', { id });
       return typeof css === 'string' ? css : undefined;
@@ -1221,7 +1205,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
           covering = false;
-          const sidebar = name === 'sidebar.resizing' && arg.on && platform.os === 'mac';
+          const sidebar = name === 'sidebar.resizing' && arg.on && can('liveResize');
           sliding = sidebar && arg.slide === true;
           resizing = sidebar && !sliding && !arg.keep;
           // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)

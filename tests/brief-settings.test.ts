@@ -12,6 +12,7 @@ import { iconFor } from '../extension/shared/view.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import { plainState } from './ui/plain-state.ts';
 import { tick } from './support/wait.ts';
+import { MAC, WINDOWS } from './support/app-platform.ts';
 
 // As ShellBrief.swift says it (margin-ffi's brief_ai.rs `backends`, `settings`).
 const BACKENDS = [
@@ -193,7 +194,7 @@ test('the Brief page: its own address and icon, never offered from another space
 test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, checked; what the app says kept', async () => {
   const posts: Record<string, any>[] = [];
   const got: any[] = [];
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: { browser: 'safari', os: 'mac', app: true }, state: null, windows: [], theme: null, themes: [] };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: MAC, state: null, windows: [], theme: null, themes: [] };
   const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; }, onMessage: (m) => got.push(m) });
   const told = (): any => (host.platform.features as any).briefAi;
   assert.deepEqual(told(), {}, 'offered, nothing told yet');
@@ -216,7 +217,7 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   assert.equal(got.at(-1).type, 'briefAiResult', 'the overlay puts it on its line');
   host.destroy();
   // A browser's overlay, or Margin's window on Windows: no Brief settings.
-  for (const other of [{ ...hello, host: undefined }, { ...hello, platform: { ...hello.platform, os: 'windows' } }]) {
+  for (const other of [{ ...hello, host: undefined }, { ...hello, platform: WINDOWS }]) {
     const h = createAppHost({ hello: other, post: async () => null });
     assert.equal((h.platform.features as any).briefAi, false);
     assert.equal(h.perform('brief.ai.open'), false);

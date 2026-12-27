@@ -29,10 +29,11 @@ use super::model::kept::{self, ForWhom, Side};
 use super::model::{Arg, bound_elsewhere, has_space, links, order, spaces, split_tree, splits};
 use super::picks;
 use super::state::{
-    ArchiveEntry, Axis, BROWSERS, Favorite, ICON_MAX, Item, LibState, LibTarget, MAX_SPLIT_PANES, Pin, Space, Split,
-    Str, TEXT_MAX, TargetView, margin_page_title, place_of, str_of, target_of, theme_id_ok,
+    ArchiveEntry, Axis, Favorite, ICON_MAX, Item, LibState, LibTarget, MAX_SPLIT_PANES, Pin, Space, Split, Str,
+    TEXT_MAX, TargetView, margin_page_title, place_of, str_of, target_of, theme_id_ok,
 };
 use super::values::{Change, diff};
+use crate::browsers;
 
 mod selection;
 
@@ -606,9 +607,9 @@ fn create_space(s: &LibState, cx: &mut Cx) -> Done {
     let id = cx.ids.other("sp");
     let w = cx.win();
     let from = space_of(s, window_space(s, w.as_deref()).unwrap_or(""));
-    let browser: Str = match cx.str("browser").filter(|b| BROWSERS.contains(b)) {
+    let browser: Str = match cx.str("browser").filter(|b| browsers::known(b)) {
         Some(b) => b.into(),
-        None => from.map_or_else(|| "safari".into(), |f| f.browser.clone()),
+        None => from.map_or_else(|| browsers::DEFAULT.into(), |f| f.browser.clone()),
     };
     let profile: Option<Str> = if cx.p.contains_key("profile") {
         some_id(cx.str("profile")).map(Str::from)
@@ -680,7 +681,7 @@ fn set_space_profile(s: &LibState, cx: &mut Cx) -> Done {
 fn with_space_profile(s: &LibState, cx: &Cx) -> Option<LibState> {
     let space_id = given_space(s, cx.get("spaceId"))?;
     let profile: Option<Str> = some_id(cx.str("profile")).map(|x| Str::from(js::slice16(x, 256)));
-    let browser: Option<Str> = cx.str("browser").filter(|b| BROWSERS.contains(b)).map(Str::from);
+    let browser: Option<Str> = cx.str("browser").filter(|b| browsers::known(b)).map(Str::from);
     let list: Vec<Rc<Space>> = s
         .spaces
         .iter()

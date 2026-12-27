@@ -18,6 +18,7 @@ import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
+import { MAC, PAGE_BROWSERS, WINDOWS } from './support/app-platform.ts';
 
 // The state as pages read it (shared/stored.ts fromStorage): the stored state, and whose its tabs are.
 type PageState = State & { openTabsBy: { origin: string, since: number, synced: boolean } | null };
@@ -43,7 +44,7 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
   };
 }
 
-const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
+const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
 
 test('the app host: the state from the hello, in the pages\' shape, drawable', () => {
   const b = bridge();
@@ -53,9 +54,9 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(host.tabId, null);
   assert.equal(host.mode, 'fullscreen');
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
-  assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true });
+  assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'fillsPanes', 'haptics', 'history', 'importThemes', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -75,7 +76,11 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).splitPanes, true, 'Margin.app\'s own window does');
   assert.equal(pageToolbar, false, 'a browser overlay leaves its toolbar to the browser');
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.pageToolbar, true);
-  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: { os: 'win' } }), post: b.post }).platform.features.pageToolbar, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: WINDOWS }), post: b.post }).platform.features.pageToolbar, false);
+  // What the app doesn't say it can do isn't offered, whatever its OS (margin-core page/features.rs).
+  const windows = createAppHost({ hello: hello({ host: 'app-window', platform: WINDOWS }), post: b.post });
+  assert.deepEqual([windows.platform.features.openAtSignIn, windows.platform.features.defaultBrowser, windows.platform.features.pip, windows.themeStore, windows.windowHover], [true, true, false, false, false]);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: { ...MAC, features: undefined } }), post: b.post }).platform.features.pip, false);
   assert.equal(features.spaceThemes, false, 'a browser\'s overlay draws its profile\'s theme');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).spaceThemes, true, 'Margin.app\'s own window draws each space\'s');
   assert.equal(features.importThemes, true, 'Margin.app imports themes');
@@ -87,12 +92,13 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(vm.space.name, 'Home');
 });
 
-test("the app host: the app's OS from its hello, the Mac's when it says none or something else", () => {
+test("the app host: the app's OS from its hello, the Mac's when it says none", () => {
   const os = (platform: Record<string, unknown>) => createAppHost({ hello: hello({ platform }), post: bridge().post }).platform.os;
-  assert.equal(os({ browser: 'edge', os: 'win', app: true }), 'win', 'Margin for Windows');
+  assert.equal(os({ browser: 'edge', os: 'windows', app: true }), 'win', 'Margin for Windows');
+  assert.equal(os({ browser: 'chrome', os: 'linux', app: true }), 'linux', 'another OS by its own name, never the Mac');
   assert.equal(os({ browser: 'safari', os: 'mac', app: true }), 'mac');
   assert.equal(os({ browser: 'safari', app: true }), 'mac', 'an older Margin.app');
-  assert.equal(os({ browser: 'chrome', os: '<b>', app: true }), 'mac', 'only a known word');
+  assert.equal(os({ browser: 'chrome', os: '<b>', app: true }), 'mac', 'only a word');
 });
 
 test('the app host: no state yet, then a snapshot; changes and icons as diffs; each drawn', () => {

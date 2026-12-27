@@ -38,6 +38,9 @@ export const capabilities: Capabilities = {
   // WebKit gives the focused page every ⌘ key before the menu, so Margin's page listener takes the manifest
   // commands' keys too (shared/shortcuts.ts commandKeys).
   pageCommandKeys: true,
+  toolbarTint: true,
+  // Its start page (tested on the person's Safari).
+  ownNewTab: () => 'favorites://',
   // Default shortcuts (Settings; Margin's page listener; Margin.app holds them while it draws): shared/navigation-defaults.ts.
   navigationId: 'safari-2',
   navigation: NAVIGATION_DEFAULTS['safari-2'],

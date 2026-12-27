@@ -15,6 +15,7 @@
 //! - Margin's window is made ready first (`prepare`): one window hosts at a time (the other's item parked, pictured
 //!   and drawn there as a card), in full screen, its page's full-screen layout, hosting, its page area measured.
 
+use super::engine_op::EngineOp;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -24,6 +25,7 @@ use super::page_area::{placement_json, rect_json};
 use super::state::{Extra, Layout, host_role_name};
 use super::target::Target;
 use super::{Core, Field, OpenItem, SAFARI_BUNDLE, object, swift_int};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::geometry::{Rect, cg};
 use crate::host::layout::Role as HostRole;
@@ -177,7 +179,7 @@ impl Core {
                         self.note(format!("split {}: {id}: {bundle} is in it already (an app is one pane)", split.id));
                     }
                 }
-                Some(Target::Web { browser, .. }) if browser == "safari" => {
+                Some(Target::Web { browser, .. }) if browsers::tabbed(&browser) => {
                     panes.push(id.clone());
                     webs.push(id.clone());
                 }
@@ -307,7 +309,10 @@ impl Core {
     fn no_profile_for(&self, item: &str) -> bool {
         let Some(Target::Web { browser, profile }) = self.target_of(item) else { return false };
         let p = self.resolve(profile.as_deref());
-        browser == "safari" && p != DEFAULT_PROFILE && self.open_item(item).is_none() && self.ports.unopenable(&p)
+        browsers::tabbed(&browser)
+            && p != DEFAULT_PROFILE
+            && self.open_item(item).is_none()
+            && self.ports.unopenable(&p)
     }
 
     /// The pane split `split`'s layout in `w` keeps in its main window (`show_split`'s main; `panes` the ones it can host,
@@ -511,7 +516,7 @@ impl Core {
                 if let Some((p, url)) = self.card_part(&item) {
                     // (Its profile's browser's card window: Safari's, or Chrome's and Edge's own popup.)
                     let target = self.web_target(&p, Role::Card);
-                    let label = super::hosting::browser_name(&self.browser_of(&p)).to_string();
+                    let label = browsers::name(&self.browser_of(&p)).to_string();
                     self.edit(Field::Labels, |s| s.labels.insert(target.id(), label));
                     parts.push(Part { item, target, profile: Some(p), url, role: HostRole::Card, rect });
                     continue;
@@ -534,7 +539,7 @@ impl Core {
                     parts.push(Part { item, target: HostTarget::App(bundle), profile: None, url, role, rect });
                 }
                 Target::Web { browser, profile } => {
-                    if browser != "safari" {
+                    if !browsers::tabbed(&browser) {
                         // (Chrome's and Edge's: each part its item's own window (`BrowserItem`), the item shown in it
                         // once, then moved alone: issue #43. Never a profile's pane window.)
                         let own = self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser);
@@ -548,9 +553,7 @@ impl Core {
                         };
                         self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
                         let target = HostTarget::BrowserItem(browser.clone(), p.clone(), item.clone());
-                        self.edit(Field::Labels, |s| {
-                            s.labels.insert(target.id(), super::hosting::browser_name(&browser).into())
-                        });
+                        self.edit(Field::Labels, |s| s.labels.insert(target.id(), browsers::name(&browser).into()));
                         parts.push(Part { item, target, profile: Some(p), url, role, rect });
                         continue;
                     }
@@ -790,7 +793,7 @@ impl Core {
         });
         let hosts: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
         self.opening(&hosts, Some(w));
-        let answer = self.engine("setLayout", args).await;
+        let answer = self.engine(EngineOp::SetLayout, args).await;
         self.opening(&hosts, None);
         let results = read_results(&answer);
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
@@ -821,7 +824,7 @@ impl Core {
                 .filter(|id| parts.iter().any(|p| &p.target.id() == *id && shown_items.contains(&p.item)))
                 .collect();
             // (Its page given the keys first, under its loader: a window Safari made keeps them in its address field.)
-            self.engine("focusPages", json!({ "hosts": new })).await;
+            self.engine(EngineOp::FocusPages, json!({ "hosts": new })).await;
             self.release_reveal(w);
         }
         let main_failed_why = results.get(&first.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
@@ -1197,7 +1200,7 @@ impl Core {
             if let Some(item) = &item {
                 picture = self.page_picture(item).await;
             }
-            self.engine("parkShown", json!({ "why": "another Margin window hosts" })).await;
+            self.engine(EngineOp::ParkShown, json!({ "why": "another Margin window hosts" })).await;
             self.edit(Field::Shown, |s| s.shown.remove(&other));
             self.set_hosting(None);
             self.ports.set_hosted(was, None);

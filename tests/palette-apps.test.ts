@@ -12,6 +12,7 @@ import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { MAC } from './support/app-platform.ts';
 
 const ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
 const APPS: InstalledApp[] = [
@@ -168,7 +169,7 @@ test('the app host: the apps from the hello and as they change, the state\'s app
   const posts: Record<string, any>[] = [];
   const post = async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; };
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null };
   assert.equal(createAppHost({ hello, post }).getState()!.apps, undefined, 'none sent (hosting off): none');
   assert.equal(createAppHost({ hello: { ...hello, apps: null }, post }).getState()!.apps, undefined);
   const host = createAppHost({ hello: { ...hello, apps: APPS }, post });

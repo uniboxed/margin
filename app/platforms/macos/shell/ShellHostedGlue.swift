@@ -527,7 +527,7 @@ extension Shell {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
         let front = host?.hosts.values.first { $0.pid == apps.frontPid }
-        let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Set(options.bundleIds.values)) } ?? false
+        let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Browsers.bundles) } ?? false
         // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
         let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
         let counts = target?.rowCounts

@@ -16,6 +16,7 @@ import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
+import { MAC } from './support/app-platform.ts';
 
 const PAGES = JSON.parse(readFileSync(new URL('./fixtures/history-pages.json', import.meta.url), 'utf8'));
 const NOW = 1_764_590_400_000;
@@ -247,7 +248,7 @@ test('the app host asks the core for what\'s typed, keeps its answer (the new pa
     return JSON.stringify({ ok: true, result: true });
   };
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, host: 'app-window' };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, host: 'app-window' };
   const host = createAppHost({ hello, post });
   const history = () => (host.getState() as { history?: any })?.history;
   assert.equal(host.platform.features.history, true, 'Margin.app\'s window offers it');

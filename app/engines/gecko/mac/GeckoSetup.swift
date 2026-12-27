@@ -9,18 +9,24 @@
 import AppKit
 
 nonisolated enum GeckoSetup {
-    static let id = "firefox", name = "Firefox", addonsPage = "about:addons"
+    static let browser = Browsers.of(engine: "gecko")[0] // (Firefox: app/engines/browsers)
+    static let id = browser.id, name = browser.name, addonsPage = browser.extensions ?? ""
     // Margin's add-on's id (its manifest's `browser_specific_settings`): margin-gecko's.
     static let extensionId = "margin@com.unibox.margin"
 
     // Which Firefox is started, looked up once a run: of those installed, the everyday one first, the one Margin's add-on is on
     // in; in none, the first there. (Its own channels keep an add-on Mozilla hasn't signed, the everyday one doesn't.)
-    static let editions = ["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
+    static let editions = browser.bundles
     static let bundle: String = {
         let there = editions.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
         let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Firefox")
         return edition(of: there, data: home) { Bundle(url: $0)?.bundleIdentifier }
     }()
+    // How Margin starts it for its web items' windows: with a private one. (An ordinary first window brings back the windows of
+    // the person's last run, where they chose that, and those would be Margin's then: decisions/2026-12-26-firefox-pages.md.)
+    static func started(_ b: Browser) -> HostTarget.ItemBrowser {
+        HostTarget.ItemBrowser(id: b.id, name: b.name, bundle: bundle, arguments: ["-private-window"], startsWithWindow: true, barred: CGSize(width: 500, height: 120))
+    }
     static func edition(of there: [String], data: URL, bundle: (URL) -> String?) -> String {
         guard there.count > 1 else { return there.first ?? editions[0] }
         let ini = (try? String(contentsOf: data.appendingPathComponent("profiles.ini"), encoding: .utf8)) ?? ""

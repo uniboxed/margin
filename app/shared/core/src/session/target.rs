@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use crate::browsers;
 use crate::json;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +35,7 @@ impl Target {
         let s = |k: &str| json::string(o.get(k));
         match s("kind")? {
             "web" => Some(Target::Web {
-                browser: s("browser").unwrap_or("safari").to_owned(),
+                browser: s("browser").unwrap_or(browsers::DEFAULT).to_owned(),
                 profile: s("profile").filter(|p| !p.is_empty()).map(str::to_owned),
             }),
             "app" => {

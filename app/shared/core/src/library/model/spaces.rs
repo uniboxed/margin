@@ -67,7 +67,7 @@ pub fn create_space(
         name: if name.is_empty() { "New space" } else { name }.into(),
         emoji: text_or(emoji, "✨").into(),
         color: text_or(color, "#00b894").into(),
-        browser: "safari".into(),
+        browser: crate::browsers::DEFAULT.into(),
         profile: None,
         theme: theme.filter(|t| theme_id_ok(t)).map(Str::from),
         background: None,

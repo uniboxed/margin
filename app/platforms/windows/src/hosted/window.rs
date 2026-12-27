@@ -158,7 +158,8 @@ impl<S: Surface> MarginWindow<S> {
         let facts = HelloFacts {
             window_id: self.id,
             browser: f.browser,
-            os: "windows",
+            os: margin_core::shortcuts::Os::Windows,
+            features: crate::features::FEATURES,
             mode: if self.surface.full_screen() { "fullscreen" } else { "windowed" },
             state: f.state,
             windows: &windows,
@@ -256,9 +257,15 @@ impl<S: Surface> MarginWindow<S> {
                 }
             }
             // (The positions the page wants: kept by the core, none told, as the page hears the pointer over the whole
-            // window itself: appwindow.rs. The sidebar's drag, the full screen, a haptic tick, the card's rect: kept by
-            // the core, not carried out yet.)
-            _ => Heard::Done,
+            // window itself: appwindow.rs. The sidebar's drag, a haptic tick: not carried out yet, and not offered to the
+            // page: features.rs.)
+            Said::None
+            | Said::Counts { .. }
+            | Said::Want
+            | Said::Resizing { .. }
+            | Said::FullScreen
+            | Said::Haptic { .. }
+            | Said::Drawn { .. } => Heard::Done,
         }
     }
 

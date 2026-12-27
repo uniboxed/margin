@@ -33,6 +33,7 @@ use super::hosting::HostTarget;
 use super::route::plain;
 use super::state::role_name;
 use super::{Core, Field, object, swift_int};
+use crate::browsers;
 use crate::hosted_browser::Role;
 
 /// How many renames are kept (`window_renames`).
@@ -347,7 +348,7 @@ impl Core {
             self.note(format!("Safari tab of {item}: went to another page while its copy started again: taken"));
             let title = t.get("title").and_then(Value::as_str).unwrap_or("");
             let msg = object(json!({ "itemId": item, "tabId": tab, "url": url, "title": title, "load": true }));
-            self.visit("safari", p, Some(*window), &msg);
+            self.visit(browsers::DEFAULT, p, Some(*window), &msg);
         }
         if found > 0 {
             self.note(format!("Safari tabs of {p}: {found} tagged again by its copy"));

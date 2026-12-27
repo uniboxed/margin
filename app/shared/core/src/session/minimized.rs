@@ -3,6 +3,7 @@
 //! (`restorable`); that click (`minimized.restore`) asks the engine to restore it (`restore`) and shows the item again.
 //! The card goes as soon as the window shows anything, or closes.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::Core;
@@ -37,7 +38,7 @@ impl Core {
         self.ports.changed();
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
-            let r = c.engine("restore", json!({ "target": target })).await;
+            let r = c.engine(EngineOp::Restore, json!({ "target": target })).await;
             if r.get("restored").and_then(Value::as_bool) != Some(true) {
                 let why = r.get("why").and_then(Value::as_str).unwrap_or("not restored");
                 c.note(format!("{item}: its minimized window wasn't brought back: {why}"));

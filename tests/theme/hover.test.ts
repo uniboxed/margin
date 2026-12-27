@@ -318,7 +318,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await t.test('a window without pointer reports keeps browser hover', async () => {
         const direct = await browser.newPage({ reducedMotion: 'reduce' });
         try {
-          await mountOverlay(direct, 0, 'win');
+          await mountOverlay(direct, 0, 'windows');
           await direct.locator('.bar-button.add').click();
           const rows = direct.locator('m-menu .menu-item');
           await rows.first().hover();

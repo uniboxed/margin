@@ -46,6 +46,7 @@
 //!   01:49:35: Calculator closed, the next a split of hosted windows, its boxes drawn see-through over Calculator for
 //!   100 ms, then the loader, then the split.
 
+use super::engine_op::EngineOp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -57,6 +58,7 @@ use super::hosting::HostTarget;
 use super::loading::web_icon;
 use super::target::Target;
 use super::{Core, SAFARI_BUNDLE};
+use crate::browsers;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 use crate::page::cover::CoverPane;
@@ -186,7 +188,7 @@ impl Core {
     /// at once. None: not one, or not hosted so.
     pub(crate) fn own_window_host(&self, item: &str) -> Option<String> {
         let Some(Target::Web { browser, profile }) = self.target_of(item) else { return None };
-        let own = browser != "safari"
+        let own = !browsers::tabbed(&browser)
             && self.hosts_browser(&browser)
             && self.options.borrow().item_windows.contains(&browser);
         let any = self.options.borrow().any_browser_profile;
@@ -207,7 +209,7 @@ impl Core {
                     }
                 }
                 Some(Target::Web { browser, .. })
-                    if browser == "safari"
+                    if browsers::tabbed(&browser)
                         || (self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser)) =>
                 {
                     panes.push(id.clone());
@@ -249,7 +251,7 @@ impl Core {
                     }
                     (HostTarget::App(bundle).id(), false)
                 }
-                Some(Target::Web { browser, profile }) if browser == "safari" => {
+                Some(Target::Web { browser, profile }) if browsers::tabbed(&browser) => {
                     let p = self.resolve(profile.as_deref());
                     let role = if mains.insert(p.clone()) {
                         Role::Main
@@ -280,7 +282,7 @@ impl Core {
                 .is_some_and(|l| l.main == *i || l.extras.iter().any(|e| e.item == *i && e.role != "card"));
             let seen = shown.as_deref() == Some(i.as_str())
                 && match self.target_of(i) {
-                    Some(Target::Web { browser, .. }) if browser == "safari" => order.first() == Some(i),
+                    Some(Target::Web { browser, .. }) if browsers::tabbed(&browser) => order.first() == Some(i),
                     _ => true,
                 };
             let stays = !hold && (had || seen);
@@ -300,7 +302,7 @@ impl Core {
             .collect();
         let hostable = |p: &str| match self.target_of(p) {
             Some(Target::App { .. }) => true,
-            Some(Target::Web { browser, .. }) => browser == "safari" || self.own_window_host(p).is_some(),
+            Some(Target::Web { browser, .. }) => browsers::tabbed(&browser) || self.own_window_host(p).is_some(),
             _ => false,
         };
         let wanted: BTreeSet<&str> = s.panes.iter().map(String::as_str).filter(|p| hostable(p)).collect();
@@ -315,7 +317,7 @@ impl Core {
         for i in &items {
             match self.target_of(i)? {
                 Target::App { bundle, .. } => out.push(HostTarget::App(bundle).id()),
-                Target::Web { browser, profile } if browser == "safari" => {
+                Target::Web { browser, profile } if browsers::tabbed(&browser) => {
                     let p = self.resolve(profile.as_deref());
                     let role = if mains.insert(p.clone()) {
                         Role::Main
@@ -341,7 +343,7 @@ impl Core {
                 Some(bundle),
             ),
             Some(Target::Web { browser, .. }) => (
-                self.title_of(item).unwrap_or_else(|| super::hosting::browser_name(&browser).into()),
+                self.title_of(item).unwrap_or_else(|| browsers::name(&browser).into()),
                 Some(web_icon(&browser).into()),
             ),
             _ => (self.title_of(item).unwrap_or_else(|| "Safari".into()), Some(SAFARI_BUNDLE.into())),
@@ -494,7 +496,7 @@ impl Core {
                 self.cover_panes(w, &list);
                 if let (Some(t), Some(c)) = (token, self.rc()) {
                     self.exec.spawn(async move {
-                        c.engine("releaseScreen", json!({ "token": t })).await;
+                        c.engine(EngineOp::ReleaseScreen, json!({ "token": t })).await;
                     });
                 }
                 Some(PickHold::Panes)
@@ -557,7 +559,7 @@ impl Core {
         }
         let tokens = self.take_holds(|hw, hi| hw == w && hi == item);
         for t in tokens {
-            self.engine("releaseScreen", json!({ "token": t })).await;
+            self.engine(EngineOp::ReleaseScreen, json!({ "token": t })).await;
         }
         let covered = self.holds.borrow().covered.contains(&w);
         if covered && !self.superseded(w, item) {
@@ -626,7 +628,7 @@ impl Core {
         let app = quiet.first().map_or(SAFARI_BUNDLE, |item| self.web_icon_of(item));
         self.cover(w, label, Some(app), quiet);
         for t in self.take_holds(|hw, _| hw == w) {
-            self.engine("releaseScreen", json!({ "token": t })).await;
+            self.engine(EngineOp::ReleaseScreen, json!({ "token": t })).await;
         }
         fut.await
     }

@@ -498,7 +498,7 @@ final class HostedSession {
         var hostsWindowed = false
         var pageWait = 3.0 // its page area measured (its layout in full screen, hosting)
         var every = 0.05
-        var safariBundles: Set<String> = [safariIdentifier, "com.apple.SafariTechnologyPreview"]
+        var safariBundles = Set(Browsers.all.filter(\.tabbed).flatMap(\.bundles))
         var closesRestoredSafariWindows = true // (Tirth, 2026-11-15) a Safari Margin started: its restored windows closed
         var preparesBrowser = true // (Tirth, 2026-11-16) the default browser's window made ready out of sight at launch
         var prepareWindowWait = 30.0 // a Margin window in full screen with its page area measured, at launch
@@ -516,7 +516,7 @@ final class HostedSession {
         // (decisions/2026-12-18-mac-chromium-hosting.md) Chrome's and Edge's web items hosted too, each in a window of its
         // own (margin-core `Options::browsers`, `item_windows`), in the browser's first copy linked when their space
         // names no profile (`any_browser_profile`); a browser Margin starts for them: its copy waited for this long.
-        var browsers = ["safari", "chrome", "edge", "firefox"]
+        var browsers = Browsers.all.map(\.id)
         var itemWindows = HostTarget.itemBrowsers.map(\.id)
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
@@ -773,8 +773,12 @@ final class HostedSession {
             }
         case "engine":
             let args = c["args"] as? JSONObject ?? [:]
-            switch c["name"] as? String {
-            case "open":
+            guard let operation = (c["name"] as? String).flatMap(EngineOperation.init(rawValue:)) else {
+                drive(core.answer(id, ["error": "not an engine operation"]))
+                return
+            }
+            switch operation {
+            case .open:
                 guard let target = Self.hostTarget(args["target"]), let placement = placement(args["placement"]),
                       let wid = int(args["window"]) else {
                     drive(core.answer(id, ["failed": HostStep.margin.rawValue, "why": "the core's open wasn't one"]))
@@ -802,26 +806,26 @@ final class HostedSession {
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
             // (The keyboard to the shown app, and a visible host focused: asked by the core's presses.rs.)
-            case "activateShown":
+            case .activateShown:
                 let at = (args["at"] as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
                 startNow {
                     await self.engine.activateShown(at: at)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "focus":
+            case .focus:
                 let host = HostID(raw: args["host"] as? String ?? "")
                 let fronted = args["fronted"] as? Bool == true
                 startNow {
                     let focused = await self.engine.focus(host, fronted: fronted)
                     self.drive(self.core.answer(id, ["focused": focused]))
                 }
-            case "parkShown":
+            case .parkShown:
                 let why = args["why"] as? String ?? ""
                 startNow {
                     await self.engine.parkShown(why: why)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "close":
+            case .close:
                 // (Answered once it's out of sight: what the session does next, the next item's show, never waits for the
                 // rest of an app's close, which goes on in the background.)
                 let host = HostID(raw: args["host"] as? String ?? "")
@@ -829,13 +833,13 @@ final class HostedSession {
                     await self.engine.closeOutOfSight(host)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "show":
+            case .show:
                 let host = HostID(raw: args["host"] as? String ?? "")
                 startNow {
                     let result = await self.engine.show(host)
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
-            case "setLayout":
+            case .setLayout:
                 guard let main = Self.hostTarget(args["main"]), let placement = placement(args["placement"]), let number = int(args["window"]) else {
                     drive(core.answer(id, ["results": []]))
                     return
@@ -856,26 +860,26 @@ final class HostedSession {
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
                 }
-            case "releaseScreen":
+            case .releaseScreen:
                 let token = int(args["token"]) ?? -1
                 startNow {
                     await self.engine.releasePick(token)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "focusPages":
+            case .focusPages:
                 let hosts = (args["hosts"] as? [String] ?? []).map(HostID.init(raw:))
                 startNow {
                     _ = await self.engine.focusPages(hosts)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "pageRectChanged":
+            case .pageRectChanged:
                 guard let placement = placement(args["placement"]) else { drive(core.answer(id, ["placed": false])); return }
                 let rects = (args["rects"] as? [[Any]]).map { Self.hostRects($0) }
                 startNow {
                     let placed = if let rects { await self.engine.pageRectChanged(placement, rects: rects) } else { await self.engine.pageRectChanged(placement) }
                     self.drive(self.core.answer(id, ["placed": placed]))
                 }
-            case "restartSafari":
+            case .restartSafari:
                 // (The person chose Restart Safari: margin-core session/restart.rs.)
                 guard let pid = int(args["pid"]) else {
                     drive(core.answer(id, ["restarted": false, "why": "the core's restart wasn't one"]))
@@ -887,14 +891,16 @@ final class HostedSession {
                     case .notRestarted(let why): self.drive(self.core.answer(id, ["restarted": false, "why": why]))
                     }
                 }
-            case "start":
+            case .start:
                 // (The browser started behind Margin's window at its start: margin-core session/start.rs.)
                 let bundle = args["bundle"] as? String ?? safariIdentifier
                 startNow {
                     let (app, why) = await self.engine.startBehind(bundleId: bundle)
                     self.drive(self.core.answer(id, app != nil ? ["started": true, "pid": Int(app!.pid)] : ["started": false, "why": why]))
                 }
-            default:
+            // (None of these on the Mac: the session goes on without each. A minimized window is brought back by the open that
+            // follows its card's click: HostEngine.swift.)
+            case .prepare, .restore, .rename, .ownWindow:
                 drive(core.answer(id, ["error": "not an engine operation"]))
             }
         case "waker":

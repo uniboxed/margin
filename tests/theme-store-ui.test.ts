@@ -8,6 +8,7 @@ import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import { tick } from './support/wait.ts';
+import { MAC } from './support/app-platform.ts';
 
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
 const ROWS = [
@@ -109,7 +110,7 @@ test('the Settings page: Themes is a category only where the store is offered; a
 test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s own window; its answers kept and passed on', async () => {
   const posts: Record<string, any>[] = [];
   const got: any[] = [];
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: { browser: 'safari', os: 'mac', app: true }, state: null, windows: [], theme: null, themes: [] };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: MAC, state: null, windows: [], theme: null, themes: [] };
   const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; }, onMessage: (m) => got.push(m) });
   const told = (): any => host.themeStore;
   assert.deepEqual(told(), {}, 'offered, nothing told yet');

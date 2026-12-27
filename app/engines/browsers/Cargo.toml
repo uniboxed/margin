@@ -1,0 +1,15 @@
+[package]
+name = "margin-browsers"
+description = "The browsers Margin works with, one row each: what the core, the connector and every OS's app ask of a browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "margin_browsers"
+path = "src/lib.rs"
+
+[lints]
+workspace = true

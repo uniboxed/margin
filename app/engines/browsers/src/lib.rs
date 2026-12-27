@@ -1,0 +1,281 @@
+//! The browsers Margin works with, one row each ([`ALL`]): the one place in the app that names them. The core
+//! (app/shared/core), the connector (app/shared/connector), the Mac's app (through margin-ffi, `Browsers.swift`) and
+//! Windows' read it, and ask what a browser does ([`tabbed`], [`by_connector`]), never which one it is
+//! (tests/one-table.test.ts). Adding a browser: docs/EXTENDING.md.
+//!
+//! What only one engine's browsers have (host files, setup checks, extensions, toolbars) stays in that engine's folder.
+
+/// What a browser is built on: its build of Margin's extension (extension/engines/) and its folder here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Engine {
+    WebKit,
+    Chromium,
+    Gecko,
+}
+
+impl Engine {
+    pub const ALL: [Engine; 3] = [Engine::WebKit, Engine::Chromium, Engine::Gecko];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Engine::WebKit => "webkit",
+            Engine::Chromium => "chromium",
+            Engine::Gecko => "gecko",
+        }
+    }
+
+    /// The Origin its extensions' pages open a socket from starts so.
+    pub const fn origin(self) -> &'static str {
+        match self {
+            Engine::WebKit => "safari-web-extension://",
+            Engine::Chromium => "chrome-extension://",
+            Engine::Gecko => "moz-extension://",
+        }
+    }
+}
+
+/// How a browser's copy of the extension finds the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Link {
+    /// The extension handler inside Margin.app (a Safari web extension's).
+    Handler,
+    /// Margin's connector, which the browser starts (native messaging).
+    Connector,
+}
+
+/// How a browser's web items are given windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pages {
+    /// Tabs of one window per profile: a switch shows another tab of it.
+    Tabs,
+    /// A window of its own for each item.
+    Windows,
+}
+
+/// A browser on the Mac.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mac {
+    /// Its bundle ids: the everyday one, then its other editions.
+    pub bundles: &'static [&'static str],
+    /// The app's whole name, as the Finder says it.
+    pub app: &'static str,
+    /// Its data's folder, under ~/Library/Application Support (none: it isn't there).
+    pub data: Option<&'static str>,
+    /// Its own page for its extensions, which Settings can open.
+    pub extensions: Option<&'static str>,
+}
+
+/// A browser on Windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Windows {
+    pub exe: &'static str,
+    /// Its data's folder, under %LOCALAPPDATA%.
+    pub data: &'static [&'static str],
+}
+
+/// One browser. `mac`, `windows`: where Margin hosts its pages (`None`: not on that OS, or not yet).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Browser {
+    /// Its name in the library, the settings and the link (docs/PROTOCOL.md): saved, so never changed.
+    pub id: &'static str,
+    /// Its name as Margin says it.
+    pub name: &'static str,
+    pub engine: Engine,
+    pub link: Link,
+    pub pages: Pages,
+    /// Its program's name has this in it, in lowercase, on every OS (the connector's word for who started it). `None`:
+    /// no name of its own to go by ([`of_program`]).
+    pub program: Option<&'static str>,
+    pub mac: Option<Mac>,
+    pub windows: Option<Windows>,
+}
+
+/// Every browser, in the order Settings lists them.
+pub const ALL: &[Browser] = &[
+    Browser {
+        id: "safari",
+        name: "Safari",
+        engine: Engine::WebKit,
+        link: Link::Handler,
+        pages: Pages::Tabs,
+        program: None,
+        mac: Some(Mac {
+            bundles: &["com.apple.Safari", "com.apple.SafariTechnologyPreview"],
+            app: "Safari",
+            data: None,
+            extensions: None,
+        }),
+        windows: None,
+    },
+    Browser {
+        id: "chrome",
+        name: "Chrome",
+        engine: Engine::Chromium,
+        link: Link::Connector,
+        pages: Pages::Windows,
+        program: None,
+        mac: Some(Mac {
+            bundles: &["com.google.Chrome"],
+            app: "Google Chrome",
+            data: Some("Google/Chrome"),
+            extensions: Some("chrome://extensions"),
+        }),
+        windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
+    },
+    Browser {
+        id: "edge",
+        name: "Edge",
+        engine: Engine::Chromium,
+        link: Link::Connector,
+        pages: Pages::Windows,
+        program: Some("edge"),
+        mac: Some(Mac {
+            bundles: &["com.microsoft.edgemac"],
+            app: "Microsoft Edge",
+            data: Some("Microsoft Edge"),
+            extensions: Some("edge://extensions"),
+        }),
+        windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
+    },
+    Browser {
+        id: "firefox",
+        name: "Firefox",
+        engine: Engine::Gecko,
+        link: Link::Connector,
+        pages: Pages::Windows,
+        program: Some("firefox"),
+        mac: Some(Mac {
+            bundles: &["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"],
+            app: "Firefox",
+            data: Some("Firefox"),
+            extensions: Some("about:addons"),
+        }),
+        windows: None,
+    },
+];
+
+/// The browser of an item, a space or a setting that names none, or one Margin doesn't know: the first Margin worked in,
+/// as every library saved since has it.
+pub const DEFAULT: &str = ALL[0].id;
+
+/// A browser by its id.
+pub fn get(id: &str) -> Option<&'static Browser> {
+    ALL.iter().find(|b| b.id == id)
+}
+
+pub fn known(id: &str) -> bool {
+    get(id).is_some()
+}
+
+/// Its name as Margin says it; an id Margin doesn't know: the default's.
+pub fn name(id: &str) -> &'static str {
+    get(id).unwrap_or(&ALL[0]).name
+}
+
+/// Its web items are tabs of one window per profile ([`Pages::Tabs`]); else each has a window of its own.
+pub fn tabbed(id: &str) -> bool {
+    get(id).is_some_and(|b| b.pages == Pages::Tabs)
+}
+
+/// Its copies reach the app through the connector ([`Link::Connector`]).
+pub fn by_connector(id: &str) -> bool {
+    get(id).is_some_and(|b| b.link == Link::Connector)
+}
+
+/// The Mac's bundle id its pages are shown with: the everyday edition's.
+pub fn mac_bundle(id: &str) -> Option<&'static str> {
+    get(id)?.mac?.bundles.first().copied()
+}
+
+/// Any edition of a browser of that engine on the Mac (`com.google.Chrome`, `com.google.Chrome.canary`…).
+pub fn is_mac_app_of(engine: Engine, bundle: &str) -> bool {
+    ALL.iter()
+        .filter(|b| b.engine == engine)
+        .filter_map(|b| b.mac)
+        .any(|m| m.bundles.iter().any(|its| bundle.starts_with(its)))
+}
+
+/// The browser a connector was started by, by its program's own name (`Microsoft Edge`, `msedge.exe`). One with no name
+/// of its own here is another Chromium browser, its copy the same build as Chrome's: Chrome's.
+pub fn of_program(program: &str) -> &'static Browser {
+    let program = program.to_lowercase();
+    ALL.iter()
+        .find(|b| b.program.is_some_and(|p| program.contains(p)))
+        .or_else(|| ALL.iter().find(|b| b.link == Link::Connector && b.program.is_none()))
+        .unwrap_or(&ALL[0])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_row_is_its_own() {
+        for (i, a) in ALL.iter().enumerate() {
+            // (An id is a host id's prefix (`edge:<profile>`) and a key in the saved library.)
+            assert!(!a.id.is_empty() && a.id.bytes().all(|c| c.is_ascii_lowercase()), "{}", a.id);
+            for b in &ALL[i + 1..] {
+                assert_ne!(a.id, b.id);
+                assert_ne!(a.name, b.name);
+                assert!(a.program.is_none() || a.program != b.program, "{} and {}", a.id, b.id);
+                if let (Some(a), Some(b)) = (a.mac, b.mac) {
+                    assert!(a.bundles.iter().all(|x| !b.bundles.contains(x)));
+                }
+                if let (Some(a), Some(b)) = (a.windows, b.windows) {
+                    assert_ne!(a.exe, b.exe);
+                }
+            }
+            assert!(a.mac.is_none_or(|m| !m.bundles.is_empty()), "{}: a Mac browser has a bundle id", a.id);
+            assert!(a.mac.is_some() || a.windows.is_some(), "{}: hosted somewhere", a.id);
+        }
+    }
+
+    /// What libraries, settings and copies have saved and say (docs/PROTOCOL.md): these ids never change.
+    #[test]
+    fn the_ids_saved_so_far() {
+        for id in ["safari", "chrome", "edge", "firefox"] {
+            assert!(known(id), "{id}");
+        }
+        assert_eq!(DEFAULT, "safari");
+        assert!(!known("Safari") && !known(""));
+    }
+
+    #[test]
+    fn what_a_browser_does() {
+        assert!(tabbed("safari") && !by_connector("safari"));
+        for id in ["chrome", "edge", "firefox"] {
+            assert!(!tabbed(id) && by_connector(id), "{id}");
+        }
+        // (One Margin doesn't know: neither, and called by the default's name.)
+        assert!(!tabbed("opera") && !by_connector("opera"));
+        assert_eq!((name("edge"), name("opera")), ("Edge", "Safari"));
+    }
+
+    #[test]
+    fn who_started_a_connector() {
+        for (program, id) in [
+            ("Google Chrome", "chrome"),
+            ("chrome.exe", "chrome"),
+            ("Microsoft Edge", "edge"),
+            ("Microsoft Edge Canary", "edge"),
+            ("msedge.exe", "edge"),
+            ("firefox", "firefox"),
+            ("Brave Browser", "chrome"),
+            ("", "chrome"),
+        ] {
+            assert_eq!(of_program(program).id, id, "{program}");
+        }
+    }
+
+    #[test]
+    fn a_browsers_editions_on_the_mac() {
+        assert_eq!(mac_bundle("chrome"), Some("com.google.Chrome"));
+        assert_eq!(mac_bundle("brave"), None);
+        for bundle in ["com.google.Chrome", "com.google.Chrome.canary", "com.microsoft.edgemac.Dev"] {
+            assert!(is_mac_app_of(Engine::Chromium, bundle), "{bundle}");
+        }
+        for bundle in ["com.apple.Safari", "org.mozilla.firefox", "com.google.drivefs", ""] {
+            assert!(!is_mac_app_of(Engine::Chromium, bundle), "{bundle}");
+        }
+    }
+}

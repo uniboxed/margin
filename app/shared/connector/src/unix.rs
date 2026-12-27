@@ -31,17 +31,8 @@ pub fn browser_and_pid() -> (String, u32) {
     let parent = std::os::unix::process::parent_id();
     // Its program's own name only (Microsoft Edge, msedge), never a folder above it.
     let path = process_path(parent).unwrap_or_default();
-    let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    (browser_of(&name).to_owned(), parent)
-}
-
-/// The browser a program is, by its own name, lowercased.
-fn browser_of(program: &str) -> &'static str {
-    match program {
-        n if n.contains("edge") => "edge",
-        n if n.contains("firefox") => "firefox",
-        _ => "chrome",
-    }
+    let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    (margin_browsers::of_program(&name).id.to_owned(), parent)
 }
 
 #[cfg(target_os = "macos")]
@@ -103,15 +94,6 @@ pub fn install(connector: &Path, support: Option<&Path>) -> Result<Vec<String>, 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_browser_by_its_program() {
-        for (program, browser) in
-            [("google chrome", "chrome"), ("microsoft edge", "edge"), ("msedge", "edge"), ("firefox", "firefox")]
-        {
-            assert_eq!(browser_of(program), browser);
-        }
-    }
 
     #[test]
     #[cfg(target_os = "macos")]

@@ -6,6 +6,7 @@
 //! The flows Swift calls (an engine's ask, a Swift flow's call of `show`, `close`, `profileFallback`; the palette's
 //! `openApp`) start at once (`call_flow`) and answer their caller with a `Reply`.
 
+use super::engine_op::EngineOp;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 use super::state::role_name;
 use super::target::Target;
 use super::{Command, Core, Field, host_id, object, swift_int};
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::hosted_browser::{Ask, Role, State};
 use crate::json;
@@ -56,16 +58,6 @@ impl HostTarget {
             HostTarget::Browser(b, p, role) => json!({ "kind": b, "profile": p, "role": role_name(*role) }),
             HostTarget::BrowserItem(b, p, item) => json!({ "kind": b, "profile": p, "role": "main", "item": item }),
         }
-    }
-}
-
-/// A browser's name as its loader and the log say it.
-pub fn browser_name(browser: &str) -> &'static str {
-    match browser {
-        "chrome" => "Chrome",
-        "edge" => "Edge",
-        "firefox" => "Firefox",
-        _ => "Safari",
     }
 }
 
@@ -153,7 +145,7 @@ impl Core {
 
     /// A profile's browser: Chrome's or Edge's as its items said it, else Safari.
     pub(crate) fn browser_of(&self, p: &str) -> String {
-        self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| "safari".into())
+        self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| browsers::DEFAULT.into())
     }
 
     /// Whether a profile's web items each have a window of their own (its browser's: `Options::item_windows`).
@@ -164,15 +156,17 @@ impl Core {
 
     /// A profile's window in a role, as hosted.
     pub(crate) fn web_target(&self, p: &str, role: Role) -> HostTarget {
-        match self.browser_of(p).as_str() {
-            "safari" => HostTarget::Safari(p.to_string(), role),
-            b => HostTarget::Browser(b.to_string(), p.to_string(), role),
+        let browser = self.browser_of(p);
+        if browsers::tabbed(&browser) {
+            HostTarget::Safari(p.to_string(), role)
+        } else {
+            HostTarget::Browser(browser, p.to_string(), role)
         }
     }
 
     /// The app its loader shows the icon of: its browser's.
     pub(crate) fn browser_app_of(&self, p: &str) -> Option<&'static str> {
-        super::choice::browser_bundle(&self.browser_of(p))
+        browsers::mac_bundle(&self.browser_of(p))
     }
 
     /// A web item's Safari profile (choice.rs `resolve`, over the copies linked now).
@@ -202,7 +196,7 @@ impl Core {
         self.read(|s| {
             let (host, item) = s.showing.iter().find(|(h, _)| {
                 h.strip_prefix("safari:") == Some(p)
-                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if !browsers::tabbed(b) && q == p)
             })?;
             let others: Vec<String> =
                 s.requested.iter().filter(|(_, r)| *r != item).map(|(w, r)| format!("{r} in Margin's window {w}")).collect();
@@ -221,7 +215,7 @@ impl Core {
         self.read(|s| {
             let main = s.showing.iter().find(|(h, _)| {
                 h.strip_prefix("safari:") == Some(p)
-                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if !browsers::tabbed(b) && q == p)
             });
             let Some((_, item)) = main else { return true };
             s.requested.values().all(|r| r == item)
@@ -266,13 +260,13 @@ impl Core {
         }
         let hosts = [target.id()];
         self.opening(&hosts, Some(w));
-        let result = self.engine("open", args).await;
+        let result = self.engine(EngineOp::Open, args).await;
         self.opening(&hosts, None);
         if let Some(id) = result.get("shown").and_then(Value::as_str) {
             if self.ports.window(Some(w)).is_none() {
                 // (Shown into a window closed while it opened: parked at once, nothing of it left where it was.)
                 self.note(format!("{}: shown as Margin's window {w} closed: parked", host_id::logged(id)));
-                self.engine("parkShown", json!({ "why": "its Margin window closed" })).await;
+                self.engine(EngineOp::ParkShown, json!({ "why": "its Margin window closed" })).await;
                 if self.hosting() == Some(w) {
                     self.set_hosting(None);
                 }
@@ -385,7 +379,7 @@ impl Core {
         let near = self.read(|s| s.hosting_window.or(s.preparing_window));
         let space: String = name.unwrap_or_default().chars().take(60).collect();
         if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
-            let note = json!({ "type": "hostNote", "kind": kind, "browser": browser_name(browser), "space": space });
+            let note = json!({ "type": "hostNote", "kind": kind, "browser": browsers::name(browser), "space": space });
             self.ports.push(w, &note.to_string());
         }
     }
@@ -435,7 +429,7 @@ impl Core {
         let mut asked: BTreeMap<(String, String), bool> = BTreeMap::new();
         for id in items {
             let Some(Target::Web { browser, profile }) = self.target_of(id) else { continue };
-            if browser == "safari" || !self.hosts_browser(&browser) {
+            if browsers::tabbed(&browser) || !self.hosts_browser(&browser) {
                 continue;
             }
             let named = profile.unwrap_or_default();
@@ -492,8 +486,8 @@ impl Core {
 
     async fn request_window_in(&self, p: &str, role: Role, item: Option<&str>, background: bool) -> Option<MadeWindow> {
         let browser = self.browser_of(p);
-        let safari = browser == "safari";
-        let name = browser_name(&browser);
+        let safari = browsers::tabbed(&browser);
+        let name = browsers::name(&browser);
         // (The window asked for now is Margin's own: never parked as a woken one.)
         if safari && self.ports.woken_by_menu(p) {
             self.ports.stop_hiding_woken(super::SAFARI_BUNDLE);
@@ -748,7 +742,7 @@ impl Core {
     /// The address of the web item of profile `p` that the Margin window being made ready waits on at the start (its
     /// requested item while the start waits for the browser): Safari's main window only, http(s) addresses only.
     fn waited_item_url(&self, p: &str, role: Role) -> Option<String> {
-        if role != Role::Main || self.browser_of(p) != "safari" || !self.start(|st| st.waiting) {
+        if role != Role::Main || !browsers::tabbed(&self.browser_of(p)) || !self.start(|st| st.waiting) {
             return None;
         }
         let item = self.read(|s| s.preparing_window).and_then(|w| self.requested_in(w))?;
@@ -881,7 +875,7 @@ impl Core {
             .into_iter()
             .filter(|item| match self.target_of(item) {
                 Some(Target::Web { browser, profile }) => {
-                    browser == "safari" && self.resolve(profile.as_deref()) != DEFAULT_PROFILE
+                    browsers::tabbed(&browser) && self.resolve(profile.as_deref()) != DEFAULT_PROFILE
                 }
                 _ => false,
             })

@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { MAC } from './support/app-platform.ts';
 
 test('the app host: the system\'s light or dark as said, none until it is; drawn again only as it changes', () => {
   const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, host: 'app-window' };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, host: 'app-window' };
   const host = createAppHost({ hello, post: async () => ({ ok: true }) });
   let drawn = 0;
   host.onState(() => { drawn++; });

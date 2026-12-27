@@ -196,9 +196,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // Margin works in opens; then the shell starts, in time for its copies' links.
     private var watching = false
     private var browserLaunch: NSObjectProtocol?
-    static let browsers: Set<String> = ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "com.microsoft.edgemac"]
     private static func browserRunning() -> Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier.map(browsers.contains) ?? false }
+        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier.map(Browsers.bundles.contains) ?? false }
     }
 
     private func startShell() {
@@ -214,7 +213,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.note("Margin.app is waiting for a browser to open (no shell until then)")
             browserLaunch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
                 let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-                guard let id, Self.browsers.contains(id) else { return }
+                guard let id, Browsers.bundles.contains(id) else { return }
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if let o = self.browserLaunch { NSWorkspace.shared.notificationCenter.removeObserver(o) }

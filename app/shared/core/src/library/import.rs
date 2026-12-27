@@ -16,11 +16,10 @@ use serde_json::{Map, Value};
 use super::js::{self, LocaleCompare};
 use super::state;
 use super::values::{self, Change};
+use crate::browsers::{self, DEFAULT};
 use crate::data::profiles::BrowserProfiles;
 use crate::data::store::DataStore;
 
-/// The browsers a set can be of (LT:39 `BROWSERS`).
-const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 /// The library's collections (LT:24 `COLLECTIONS`), in its order.
 pub const COLLECTIONS: [&str; 10] =
     ["spaces", "pins", "favorites", "airTraffic", "splits", "folders", "tabs", "archive", "windows", "imports"];
@@ -40,14 +39,14 @@ impl ImportSet {
     /// are an object. `None`: the set is left out (not counted, not in the marker's `sets`).
     pub fn from_json(v: &Value) -> Option<ImportSet> {
         let o = v.as_object()?;
-        let browser = o.get("browser")?.as_str().filter(|b| BROWSERS.contains(b))?;
+        let browser = o.get("browser")?.as_str().filter(|b| browsers::known(b))?;
         let profile = o.get("profile")?.as_str().filter(|p| !p.is_empty())?;
         let values = o.get("values")?.as_object()?;
         Some(ImportSet { browser: browser.into(), profile: profile.into(), values: values.clone() })
     }
 
     fn usable(&self) -> bool {
-        BROWSERS.contains(&self.browser.as_str()) && !self.profile.is_empty()
+        browsers::known(&self.browser) && !self.profile.is_empty()
     }
 }
 
@@ -308,7 +307,7 @@ pub fn import_changes(
 pub fn sources(data: &mut DataStore) -> (Vec<ImportSet>, Vec<(String, String, String)>) {
     let all = data.profiles(None);
     let mut browsers: Vec<&str> = all.iter().map(|p| p.browser.as_str()).collect();
-    browsers.sort_by(|a, b| (*a != "safari", *a).cmp(&(*b != "safari", *b)));
+    browsers.sort_by(|a, b| (*a != DEFAULT, *a).cmp(&(*b != DEFAULT, *b)));
     browsers.dedup();
     let root = data.root().to_path_buf();
     let mut sets = Vec::new();
@@ -360,9 +359,9 @@ pub fn imported_in(done: Option<&Value>, sets: Option<&Value>, browser: &str, pr
     first || sets.is_some_and(|s| s.get(&key).is_some())
 }
 
-/// Whether a browser is one a set can be of (LT:39 `BROWSERS`).
+/// Whether a browser is one a set can be of (app/engines/browsers).
 pub fn known_browser(browser: &str) -> bool {
-    BROWSERS.contains(&browser)
+    browsers::known(browser)
 }
 
 /// Whether a copy's set is only the extension's untouched defaults (MacPro, 2026-12-02): its one space the extension's

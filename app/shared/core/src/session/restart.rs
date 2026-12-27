@@ -117,7 +117,9 @@ impl super::Core {
                 Step::Restart => {
                     let Some(run) = run else { return true };
                     self.restart_ask.set(Some((run.pid, Asked::Restarting)));
-                    let a = self.engine("restartSafari", serde_json::json!({ "pid": run.pid })).await;
+                    let a = self
+                        .engine(super::engine_op::EngineOp::RestartSafari, serde_json::json!({ "pid": run.pid }))
+                        .await;
                     if crate::json::flag(a.get("restarted")) == Some(true) {
                         let pid =
                             a.get("pid").and_then(serde_json::Value::as_i64).map_or("?".into(), |p| p.to_string());

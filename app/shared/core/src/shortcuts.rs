@@ -30,22 +30,28 @@
 //! command's Windows default; everything else is as written. When the extension gets Windows defaults of its own
 //! (the Chromium link), this stays harmless: they're taken as written.
 
+use crate::browsers;
 use crate::time::Secs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
 
-/// The OS whose keys these are.
+/// The OS Margin runs on: whose keys these are, and what a page's hello says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(Default))]
 pub enum Os {
+    #[cfg_attr(test, default)]
     MacOs,
     Windows,
 }
 
 impl Os {
-    /// The OS a page's hello names (`platform.os`: `windows`, or `win` in the Windows shell's; anything else the Mac).
-    pub fn from_page_name(name: &str) -> Os {
-        if matches!(name, "windows" | "win") { Os::Windows } else { Os::MacOs }
+    /// Its name in a page's hello (`platform.os`).
+    pub const fn page_name(self) -> &'static str {
+        match self {
+            Os::MacOs => "mac",
+            Os::Windows => "windows",
+        }
     }
 }
 
@@ -807,7 +813,7 @@ pub fn guards_quick_keys(front_quick: bool, quitting: bool) -> bool {
 
 /// A Chrome or Edge app, any channel (bundle ids `com.google.Chrome…`, `com.microsoft.edgemac…`).
 pub fn is_chromium_bundle(bundle: &str) -> bool {
-    bundle.starts_with("com.google.Chrome") || bundle.starts_with("com.microsoft.edgemac")
+    browsers::is_mac_app_of(browsers::Engine::Chromium, bundle)
 }
 
 /// A hosted app that is a browser (the browser-only keys are Margin's there): one of the browsers Margin links with
@@ -1568,9 +1574,6 @@ mod tests {
                 assert_eq!(bound.iter().find(|(_, v)| **v == command).map(|(k, _)| *k), default, "{name} {t}");
             }
         }
-        assert_eq!(Os::from_page_name("windows"), Os::Windows);
-        assert_eq!(Os::from_page_name("win"), Os::Windows);
-        assert_eq!(Os::from_page_name("mac"), Os::MacOs);
     }
 
     // The keys Margin holds come from Margin's own settings (the ones its Settings page shows and edits: `shortcuts`,

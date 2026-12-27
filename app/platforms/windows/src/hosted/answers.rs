@@ -4,6 +4,7 @@
 //! (session/hosting.rs, layouts.rs, start.rs), as a failure the session lives with, and said in the log. OS-neutral.
 
 use margin_core::session::Command;
+use margin_core::session::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 /// Why the engine's operations fail here (until step 6b's engine).
@@ -21,13 +22,14 @@ pub fn answer(c: &Command) -> (Value, Option<String>) {
         Command::Run { job } => {
             (json!({}), Some(format!("the Mac's job {job}: none on Windows (until its flow is the core's)")))
         }
-        Command::Engine { op, .. } => match op.as_str() {
-            "open" | "show" | "prepare" => {
-                (json!({ "failed": "window", "why": NO_ENGINE }), Some(format!("the engine's {op}: {NO_ENGINE}")))
-            }
-            "setLayout" => (json!({ "results": [] }), None),
-            "pageRectChanged" => (json!({ "placed": false }), None),
-            "start" => (json!({ "started": false }), Some(format!("the engine's start: {NO_ENGINE}"))),
+        Command::Engine { op, .. } => match op {
+            EngineOp::Open | EngineOp::Show | EngineOp::Prepare => (
+                json!({ "failed": "window", "why": NO_ENGINE }),
+                Some(format!("the engine's {}: {NO_ENGINE}", op.name())),
+            ),
+            EngineOp::SetLayout => (json!({ "results": [] }), None),
+            EngineOp::PageRectChanged => (json!({ "placed": false }), None),
+            EngineOp::Start => (json!({ "started": false }), Some(format!("the engine's start: {NO_ENGINE}"))),
             _ => (json!({}), None),
         },
         Command::Waker { op, .. } => match op.as_str() {
@@ -42,8 +44,8 @@ mod tests {
     use super::*;
     use serde_json::Map;
 
-    fn engine(op: &str) -> Command {
-        Command::Engine { op: op.into(), args: Map::new() }
+    fn engine(op: EngineOp) -> Command {
+        Command::Engine { op, args: Map::new() }
     }
 
     #[test]
@@ -64,16 +66,16 @@ mod tests {
 
     #[test]
     fn the_engines_operations_fail_or_do_nothing() {
-        for op in ["open", "show", "prepare"] {
+        for op in [EngineOp::Open, EngineOp::Show, EngineOp::Prepare] {
             let (v, line) = answer(&engine(op));
-            assert_eq!(v, json!({ "failed": "window", "why": NO_ENGINE }), "{op}");
-            assert!(line.is_some(), "{op}");
+            assert_eq!(v, json!({ "failed": "window", "why": NO_ENGINE }), "{op:?}");
+            assert!(line.is_some(), "{op:?}");
         }
-        assert_eq!(answer(&engine("setLayout")).0, json!({ "results": [] }));
-        assert_eq!(answer(&engine("pageRectChanged")).0, json!({ "placed": false }));
-        assert_eq!(answer(&engine("start")).0, json!({ "started": false }));
-        for op in ["close", "parkShown", "focusPages"] {
-            assert_eq!(answer(&engine(op)), (json!({}), None), "{op}");
+        assert_eq!(answer(&engine(EngineOp::SetLayout)).0, json!({ "results": [] }));
+        assert_eq!(answer(&engine(EngineOp::PageRectChanged)).0, json!({ "placed": false }));
+        assert_eq!(answer(&engine(EngineOp::Start)).0, json!({ "started": false }));
+        for op in [EngineOp::Close, EngineOp::ParkShown, EngineOp::FocusPages] {
+            assert_eq!(answer(&engine(op)), (json!({}), None), "{op:?}");
         }
     }
 

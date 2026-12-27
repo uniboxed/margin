@@ -70,7 +70,7 @@ enum LinkMessage {
     struct Hello: Equatable {
         let epoch: String
         let profile: String // the browser profile this copy runs in (one link per profile)
-        let browser: String // "safari", "chrome", "edge"
+        let browser: String // its id (app/engines/browsers)
         let ext: String? // the extension's version
         let owner: Bool // the copy in charge of the state in its profile
         let instanceId: String?

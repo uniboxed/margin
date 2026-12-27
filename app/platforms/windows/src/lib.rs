@@ -10,6 +10,7 @@
 // OS-neutral.
 pub mod args;
 pub mod bridge;
+pub mod features;
 // Margin as a browser Windows can choose: its registration, Windows' default read, a link handed to the running Margin.
 pub mod browser;
 // Chrome and Edge for the hosted design: a copy's window found by its mark, the browser started, its profiles.

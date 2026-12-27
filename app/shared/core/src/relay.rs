@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::browsers;
 use crate::json::{self, Object};
 use crate::link::{ConnId, Level};
 use crate::protocol::VERSION;
@@ -193,7 +194,7 @@ impl RelayHub {
     fn said(&mut self, conn: ConnId, message: &Object, now: Secs, out: &mut Vec<RelayOut>) {
         let Some(relay) = self.relays.get_mut(&conn) else { return };
         let Some(hello) = relay.hello.clone() else {
-            let browser = json::string(message.get("browser")).filter(|b| matches!(*b, "chrome" | "edge" | "firefox"));
+            let browser = json::string(message.get("browser")).filter(|b| browsers::by_connector(b));
             let (Some("relay"), Some(browser)) = (json::string(message.get("k")), browser) else {
                 warn(out, "relay: its first word wasn't its hello: closed".into());
                 return self.close(conn, out);

@@ -1450,6 +1450,8 @@ for (const [engineName, engine] of ENGINES) {
       // (Seen on Arc 1.174.3's command bar, 2026-12-05: docs/ARC-COMMAND-BAR.md "Step 8"; the rule
       // extension/shared/palette-ways.ts, each way's request ui/actions.ts paletteWayRequest.)
       await t.test('⏎ with modifiers, as Arc\'s: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ nothing', async () => {
+        // (The Mac's keys: elsewhere Ctrl is ⌘, tests/command-bar-modifiers.test.ts.)
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', platform: { browser: 'safari', os: 'mac' } }));
         await away();
         const typed = async (text: string) => {
           if (!(await ev(() => (window as any).__rt.runtime.ui.palette.open))) await ev(() => T.rtDispatch('palette.open'));

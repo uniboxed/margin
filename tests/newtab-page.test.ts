@@ -1,13 +1,12 @@
 // Margin's new-tab page (newtab/newtab.ts) against a fake page and browser API: it never draws anything of Margin's
 // (2026-11-27). A fresh new tab Margin.app doesn't take (not linked, or a window it doesn't draw) goes to the browser's
-// own new tab (shared/own-new-tab.ts), once; one it takes is the background's to hand to Margin's palette; anything
+// own new tab (its engine's `ownNewTab`), once; one it takes is the background's to hand to Margin's palette; anything
 // else (Back, a reload, `#launcher`, `?again`, `?mark=`) stays blank and is never sent anywhere; the link changing
 // later never loads it again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
 import { capabilities } from '../extension/shared/capabilities.ts';
-import { ownNewTabUrl } from '../extension/shared/own-new-tab.ts';
 import { elapse } from './support/wait.ts';
 
 type Page = { link: unknown, settings: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number, keydown: ((e: unknown) => void) | null };
@@ -39,7 +38,7 @@ globalThis.browser = fakeBrowser({
     },
   },
 });
-const OWN = ownNewTabUrl(capabilities?.name, navigator.userAgent);
+const OWN = capabilities.ownNewTab();
 let n = 0;
 async function load({ link = null as unknown, fresh = true, hash = '', search = '', refuse = false, settings = null as unknown } = {}) {
   Object.assign(page, { link, settings, sent: [], updates: [], refuse, reloads: 0, storageListeners: 0, keydown: null });

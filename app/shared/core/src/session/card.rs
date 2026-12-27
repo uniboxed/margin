@@ -2,6 +2,7 @@
 //! what a web address is and its host (pure), and the card's state machine and flows, transliterated as requests.rs
 //! is (each decision at the same point between the same awaits).
 
+use super::engine_op::EngineOp;
 use std::cell::Cell;
 use std::ops::Range;
 
@@ -12,6 +13,7 @@ use super::items::Split;
 use super::state::{Card, Extra, Layout};
 use super::target::Target;
 use super::{Core, Field, host_id, object, swift_int, swift_max, swift_min};
+use crate::browsers;
 use crate::geometry::{Rect, cg};
 use crate::host::layout::TOOLBAR_ROOM;
 use crate::hosted_browser::Role;
@@ -683,7 +685,7 @@ impl Core {
         }
         // (Chrome's and Edge's card popup: its own top band lies just above its page, under the theme's opaque bar of
         // 52 points (themes/README.md); a band taller than that would show past it: refused, said.)
-        if self.browser_of(profile) != "safari"
+        if !browsers::tabbed(&self.browser_of(profile))
             && let Some(band) = self.ports.pane_band(w).filter(|b| *b > TOOLBAR_ROOM + 0.5)
         {
             self.note(format!(
@@ -960,7 +962,7 @@ impl Core {
         let Some(core) = self.rc() else { return };
         let url = c.url.clone();
         self.exec.enqueue(async move {
-            if browser != "safari" && core.item_windowed(&p) {
+            if !browsers::tabbed(&browser) && core.item_windowed(&p) {
                 core.expand_in_place(&p, &browser, &item).await;
             } else if let Some(main) = core.safari_window(&p, Role::Main) {
                 let payload = object(json!({ "fromItemId": CARD_TAG, "toWindowId": main, "toItemId": item }));
@@ -996,7 +998,7 @@ impl Core {
                     s.safari_windows.remove(&(p.to_string(), Role::Card));
                     s.item_windows.insert(item.to_string(), (p.to_string(), window));
                 });
-                let renamed = self.engine("rename", json!({ "from": from, "to": to })).await;
+                let renamed = self.engine(EngineOp::Rename, json!({ "from": from, "to": to })).await;
                 if json::flag(renamed.get("renamed")) == Some(true) {
                     self.note(format!("Preview: the card's window is item {item}'s own now"));
                     return;
@@ -1075,7 +1077,7 @@ impl Core {
         self.card_used(profile, None);
         let Some(core) = self.rc() else { return };
         self.exec.enqueue(async move {
-            core.engine("close", json!({ "host": card_id })).await;
+            core.engine(EngineOp::Close, json!({ "host": card_id })).await;
         });
     }
 
@@ -1098,7 +1100,7 @@ impl Core {
             self.note(format!("Preview: the card window unused for {} minutes: closed", (CARD_IDLE / 60.0) as i64));
             let Some(core) = self.rc() else { continue };
             self.exec.enqueue(async move {
-                core.engine("close", json!({ "host": id })).await;
+                core.engine(EngineOp::Close, json!({ "host": id })).await;
             });
         }
     }

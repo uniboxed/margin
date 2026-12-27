@@ -41,6 +41,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::browsers::{self, Engine};
 use crate::json::Object;
 use crate::link::{Action, ConnId, Level, Link, LinkError, Timing};
 use crate::protocol::{AppMessage, VERSION};
@@ -55,7 +56,7 @@ const ASKED: usize = 8;
 
 /// The Origins a copy may open the socket from: a Safari extension's; Chrome's and Edge's, and Firefox's
 /// (through their relay; Firefox gives each profile's copy an id of its own there).
-pub const ALLOWED_ORIGINS: [&str; 3] = ["safari-web-extension://", "chrome-extension://", "moz-extension://"];
+pub const ALLOWED_ORIGINS: [&str; 3] = [Engine::WebKit.origin(), Engine::Chromium.origin(), Engine::Gecko.origin()];
 
 /// Where a dispatch goes: Safari's extension (`browser` "safari": `SFSafariApplication.dispatchMessage`), or one
 /// browser process's relays (`pid` 0: every relay).
@@ -68,21 +69,16 @@ pub struct Via {
 impl Via {
     /// Safari's extension (the Mac's `SafariDispatch`).
     pub fn safari() -> Self {
-        Self { pid: 0, browser: "safari".into() }
+        Self { pid: 0, browser: browsers::DEFAULT.into() }
     }
 
     pub fn is_safari(&self) -> bool {
-        self.browser == "safari"
+        !browsers::by_connector(&self.browser)
     }
 
     /// `RelayDispatch.name`, and Safari's.
     pub fn name(&self) -> &'static str {
-        match self.browser.as_str() {
-            "safari" => "Safari",
-            "edge" => "Edge",
-            "firefox" => "Firefox",
-            _ => "Chrome",
-        }
+        browsers::name(&self.browser)
     }
 }
 

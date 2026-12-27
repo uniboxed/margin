@@ -23,7 +23,6 @@ final class Shell: ExtensionLinkDelegate {
         // The lasting data's folder (margin-core's store, DataSets.swift). Default: ~/Library/Application Support/Margin/data,
         // or a new temporary folder for a harness (a test never touches the real one).
         var dataRoot: URL?
-        var bundleIds = ["safari": safariIdentifier, "chrome": "com.google.Chrome", "edge": "com.microsoft.edgemac"]
         // Seconds since 1970, the clock the extension's focusedAt and createdAt use (tests set it).
         var clock: () -> Double = { Date().timeIntervalSince1970 }
         // Safari's data folder, for its profiles' names (SafariProfiles.swift); nil: not read (the harness, the tests).
@@ -33,7 +32,7 @@ final class Shell: ExtensionLinkDelegate {
         // none, and the host stays off.
         var privateResolver: PrivateResolver?
         var privateCallsDefaults: UserDefaults? // where the macOS build last checked is kept; nil: not kept
-        // The browser Margin was last linked with ("safari", "chrome", "edge"), and each link's told.
+        // The browser Margin was last linked with (its id), and each link's told.
         var lastBrowser: () -> String = { "safari" }
         var sawBrowser: ((String) -> Void)?
         // DEV-HOOK: the dev-only test hook (DevHooks.swift, removed before production): whether
@@ -316,7 +315,7 @@ final class Shell: ExtensionLinkDelegate {
     // kept from before, a connector that knew no process, or a hello not as its relay said. The same in margin-core
     // (app/shared/core/src/link_hub.rs unheard_pid), word for word.
     nonisolated static func unheardPid(_ key: String, _ hello: LinkMessage.Hello, heard: (pid_t) -> Bool) -> String? {
-        guard hello.browser != "safari", let pid = hello.pid, pid > 0, pid <= Int(Int32.max), !heard(pid_t(pid)) else { return nil }
+        guard Browsers.named(hello.browser)?.connector == true, let pid = hello.pid, pid > 0, pid <= Int(Int32.max), !heard(pid_t(pid)) else { return nil }
         return "\(key): its hello says browser process \(pid), which no connector has named: trusted, as on the Mac"
     }
 
@@ -329,7 +328,7 @@ final class Shell: ExtensionLinkDelegate {
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
         hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser)
-        if connection.hello.browser != "safari" { hostedSettings?.readBrowserSetup() } // (Settings › Browser's "linked")
+        if Browsers.named(connection.hello.browser)?.connector == true { hostedSettings?.readBrowserSetup() } // (Settings › Browser's "linked")
         profilesSoon()
         soon()
     }

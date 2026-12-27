@@ -545,7 +545,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       changed();
     } catch { if (board === owner) report('Couldn’t read that image'); }
   }
-  const native = rt.host.appWindow && rt.host.platform.os === 'mac';
+  const native = !!rt.host.platform.features?.easelFiles;
   const picker = el('input');
   picker.type = 'file';
   picker.accept = 'image/jpeg,image/png,image/webp';

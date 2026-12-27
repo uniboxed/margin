@@ -10,6 +10,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
+use margin_core::browsers;
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver, HostAdapter};
 use margin_core::host::front::covers_sidebar;
@@ -17,6 +18,7 @@ use margin_core::host::layout::{self, Placement};
 use margin_core::host::layout_run::{LayoutRun, LayoutStep};
 use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
+use margin_core::session::engine_op::EngineOp;
 use serde_json::{Map, Value, json};
 
 use super::close::{self, CloseOs, Closing};
@@ -91,6 +93,11 @@ fn rect_of(v: Option<&Value>) -> Option<Rect> {
     let a = v?.as_array()?;
     let n = |i: usize| a.get(i).and_then(Value::as_f64);
     Some(Rect::new(n(0)?, n(1)?, n(2)?, n(3)?))
+}
+
+/// Whether a browser's pages are hosted on Windows (app/engines/browsers).
+pub fn hosts_browser(id: &str) -> bool {
+    browsers::get(id).is_some_and(|b| b.windows.is_some())
 }
 
 /// A placement as the session sends it (`{ page, area, display, token? }`).
@@ -876,15 +883,15 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     }
 
     /// One of the session's engine operations: its answer now, or None (an open: answered by a later pump).
-    pub fn op(&mut self, now: f64, command: u64, op: &str, args: &Map<String, Value>) -> Option<Value> {
+    pub fn op(&mut self, now: f64, command: u64, op: EngineOp, args: &Map<String, Value>) -> Option<Value> {
         self.parts.now = now;
         let host = || args.get("host").and_then(Value::as_str).unwrap_or("").to_string();
         Some(match op {
-            "open" => {
+            EngineOp::Open => {
                 self.queued.push_back((command, args.clone()));
                 return None;
             }
-            "show" => {
+            EngineOp::Show => {
                 let host = host();
                 match self.parts.show(&host, false, false) {
                     Ok(placed) => json!({ "shown": host, "placed": placed }),
@@ -898,7 +905,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
             }
             // (A hosted item's own window, a sign-in page's: looked for at the next looks, then kept with its item.)
-            "ownWindow" => {
+            EngineOp::OwnWindow => {
                 let ask = args.get("bounds").and_then(|b| {
                     let n = |k: &str| b.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
                     Some(Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
@@ -913,12 +920,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             }
             // (The card's popup taken as the new item's own (Expand in place): the same window under the item's id,
             // nothing moved or asked of Windows.)
-            "rename" => {
+            EngineOp::Rename => {
                 let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("").to_string();
                 let renamed = self.parts.rename(&s("from"), &s("to"));
                 json!({ "renamed": renamed })
             }
-            "parkShown" => {
+            EngineOp::ParkShown => {
                 if let Some(s) = self.parts.shown.clone() {
                     let why = args.get("why").and_then(Value::as_str).unwrap_or("");
                     self.parts.line(format!("host: {s} parked ({why})"));
@@ -926,13 +933,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
                 json!({})
             }
-            "close" => {
+            EngineOp::Close => {
                 let host = host();
                 let Some(c) = self.closing(&host, Exit::Watched) else { return Some(json!({})) };
                 self.closes.push((Some(command), c));
                 return None;
             }
-            "pageRectChanged" => {
+            EngineOp::PageRectChanged => {
                 if let Some(p) = placement_of(args.get("placement")) {
                     self.parts.placement = Some(p);
                 }
@@ -958,15 +965,15 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 let placed = window.is_some_and(|w| self.parts.place(w).0);
                 json!({ "placed": placed })
             }
-            "prepare" => json!({ "failed": "window", "why": "Windows makes nothing ready out of sight" }),
-            "setLayout" => {
+            EngineOp::Prepare => json!({ "failed": "window", "why": "Windows makes nothing ready out of sight" }),
+            EngineOp::SetLayout => {
                 self.layouts.push_back((command, args.clone()));
                 return None;
             }
-            "start" => json!({ "started": false }),
+            EngineOp::Start => json!({ "started": false }),
             // (The minimized card's click, core session/minimized.rs: its app's minimized window restored, then waited
             // for (IsIconic false), the open's window wait at most; the session's show that follows hosts it.)
-            "restore" => {
+            EngineOp::Restore => {
                 let target = args.get("target");
                 let s = |k: &str| target.and_then(|t| t.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
                 let bundle = s("bundle");
@@ -995,7 +1002,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
                 return answer;
             }
-            _ => json!({}),
+            // (The keyboard: Windows gives it with the window itself. Safari, and a pick's screen kept: the Mac's alone.)
+            EngineOp::Focus
+            | EngineOp::FocusPages
+            | EngineOp::ActivateShown
+            | EngineOp::ReleaseScreen
+            | EngineOp::RestartSafari => json!({}),
         })
     }
 
@@ -1057,7 +1069,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
                 let Some((command, args)) = self.queued.pop_front() else { break };
                 let kind = args.get("target").and_then(|t| t.get("kind")).and_then(Value::as_str).unwrap_or("");
-                if kind == "chrome" || kind == "edge" {
+                if hosts_browser(kind) {
                     match self.begin_browser(command, &args) {
                         Ok(b) => self.browser_open = Some(b),
                         Err(answer) => {
@@ -1683,7 +1695,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         continue;
                     };
                     let kind = args.get("target").and_then(|t| t.get("kind")).and_then(Value::as_str).unwrap_or("");
-                    let started = if kind == "chrome" || kind == "edge" {
+                    let started = if hosts_browser(kind) {
                         args.insert("parked".into(), json!(true));
                         self.begin_browser(LAYOUT_OPEN, &args).map(|b| self.browser_open = Some(b))
                     } else {

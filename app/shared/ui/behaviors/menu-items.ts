@@ -14,6 +14,7 @@ import { normalizeUrl } from '../../../../extension/shared/view.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
+import { DEFAULT_BROWSER } from '../platform.ts';
 
 // Margin.app's key for a new split (Settings' `appKeys.addSplit`, ⌃⇧= by default), '' when it's off.
 const splitKeys = (settings: unknown) => formatAppKey('addSplit', appKeysFor(settings).addSplit);
@@ -328,7 +329,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     case 'profile': {
       // Create a Space's profiles: Margin.app's for the browser the new space opens in (the space in front's), by name.
       const sp = state.spaces?.find((s) => s.id === space?.id) as { browser?: string } | undefined;
-      const browser = typeof sp?.browser === 'string' && sp.browser ? sp.browser : 'safari';
+      const browser = typeof sp?.browser === 'string' && sp.browser ? sp.browser : DEFAULT_BROWSER;
       const names = features?.profileNames?.names?.[browser];
       if (!names || typeof names !== 'object') return [];
       for (const [id, name] of Object.entries(names as Record<string, unknown>)) {

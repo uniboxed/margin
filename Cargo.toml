@@ -3,7 +3,7 @@
 # Swift) links margin-core's hosting core through margin-ffi (app/platforms/macos/ffi/), a static library with a C interface.
 [workspace]
 resolver = "3"
-members = ["app/shared/core", "app/platforms/macos/ffi", "app/shared/connector", "app/platforms/windows", "app/engines/chromium", "app/engines/gecko"]
+members = ["app/engines/browsers", "app/shared/core", "app/platforms/macos/ffi", "app/shared/connector", "app/platforms/windows", "app/engines/chromium", "app/engines/gecko"]
 
 [workspace.package]
 version = "0.1.1"

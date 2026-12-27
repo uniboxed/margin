@@ -25,6 +25,7 @@
 pub mod area;
 pub mod cover;
 pub mod drawn;
+pub mod features;
 pub mod fill;
 pub mod front;
 pub mod hello;

@@ -11,15 +11,17 @@
 //! - `show`: the split first, then an app (the cycle's hold, the engine's open or show), a web item (its profile's
 //!   window, the copy's `hostShow`) or Margin's own page; the item shown before drawn in front again when it fails.
 
+use super::engine_op::EngineOp;
 use std::cell::Cell;
 use std::pin::Pin;
 use std::task::Poll;
 
 use serde_json::{Value, json};
 
-use super::hosting::{HostTarget, browser_name};
+use super::hosting::HostTarget;
 use super::target::Target;
 use super::{Core, Field, OpenItem, Until, object, swift_int};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
@@ -425,7 +427,7 @@ impl Core {
                     && !windows.is_empty()
                     && windows.iter().all(|w| self.requested_in(*w).is_none())
                 {
-                    self.engine("parkShown", json!({ "why": "the last page closed" })).await;
+                    self.engine(EngineOp::ParkShown, json!({ "why": "the last page closed" })).await;
                 }
                 if let (Some(next), Some(&window)) = (next, windows.first())
                     && !self.superseded(window, next)
@@ -635,7 +637,7 @@ impl Core {
                 }
                 // (Safari's profile chosen, or woken; Chrome's and Edge's is its space's, the profile its copy linked as,
                 // its browser kept for its windows.)
-                let mut p = if browser == "safari" {
+                let mut p = if browsers::tabbed(&browser) {
                     self.profile_opened(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
                 } else {
                     // (None named, where any profile does: the copy linked or started, linked already.)
@@ -662,7 +664,7 @@ impl Core {
                 } else {
                     self.web_target(&p, Role::Main).id()
                 };
-                self.set_label(&id, browser_name(&browser));
+                self.set_label(&id, browsers::name(&browser));
                 self.set_showing_item(&id, Some(item));
                 let mut go = if own {
                     // (Its own popup is made at this address when the library has none for it yet: `request_window`.)
@@ -676,7 +678,7 @@ impl Core {
                 // (Its profile not waited for before its loader, and found out only now to be one Margin can't open: the
                 // default one instead, `profile_fallback`.)
                 if go == Go::Stop
-                    && browser == "safari"
+                    && browsers::tabbed(&browser)
                     && self.options.borrow().ready_ahead
                     && !self.superseded(w, item)
                     && p != DEFAULT_PROFILE
@@ -687,7 +689,7 @@ impl Core {
                         self.set_showing_item(&id, None);
                     }
                     id = self.web_target(&p, Role::Main).id();
-                    self.set_label(&id, browser_name(&browser));
+                    self.set_label(&id, browsers::name(&browser));
                     self.set_showing_item(&id, Some(item));
                     go = self.show_web(w, item, &p, &id, &address).await;
                 }
@@ -717,7 +719,7 @@ impl Core {
                     // parking, so Settings can paint while the engine puts the old window away.
                     self.end_hosting(w);
                     let why = format!("Margin's {page} page shown in Margin's window");
-                    self.engine("parkShown", json!({ "why": why })).await;
+                    self.engine(EngineOp::ParkShown, json!({ "why": why })).await;
                 }
                 self.note(format!("{item}: Margin's {page} page shown in Margin's window {w}"));
             }
@@ -787,7 +789,7 @@ impl Core {
         let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || laid_out;
         let there = self.safari_window(p, Role::Main).is_some() && self.ports.is_hosted(id);
         let target = self.web_target(p, Role::Main);
-        let browser = browser_name(&self.browser_of(p));
+        let browser = browsers::name(&self.browser_of(p));
         let app = self.browser_app_of(p);
         let label = self.title_of(item).unwrap_or_else(|| browser.into());
         // (Its window there already: a switch, quick (the page's switch grace); made first: as usual.)
@@ -903,7 +905,7 @@ impl Core {
         ));
         self.windows_lost.borrow_mut().remove(&(p.to_string(), old));
         if self.ports.is_hosted(&host) {
-            self.engine("close", json!({ "host": host })).await;
+            self.engine(EngineOp::Close, json!({ "host": host })).await;
         }
         // (As the engine's word of its close would: said or not, it's gone for Margin now.)
         self.host_gone(&host);
@@ -915,7 +917,7 @@ impl Core {
     /// `ITEM_WINDOWS`.
     async fn show_item_window(&self, w: i64, item: &str, browser: &str, p: &str, id: &str, address: &str) -> Go {
         let target = HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string());
-        let (name, app) = (browser_name(browser), self.browser_app_of(p));
+        let (name, app) = (browsers::name(browser), self.browser_app_of(p));
         let label = self.title_of(item).unwrap_or_else(|| name.into());
         let there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
         // (`shows_alone`: not while its page is in a full screen of its own. Its row goes back to that.)
@@ -1022,7 +1024,7 @@ impl Core {
             s.item_used.retain(|i| i != item);
         });
         if self.ports.is_hosted(&id) {
-            self.engine("close", json!({ "host": id })).await;
+            self.engine(EngineOp::Close, json!({ "host": id })).await;
         }
         self.close_window(Some(&p), window_id).await;
         self.set_open(item, None);
@@ -1243,7 +1245,9 @@ impl Core {
             return false;
         }
         match self.target_of(&next) {
-            Some(Target::Web { browser, profile }) if browser == "safari" => self.resolve(profile.as_deref()) == p,
+            Some(Target::Web { browser, profile }) if browsers::tabbed(&browser) => {
+                self.resolve(profile.as_deref()) == p
+            }
             Some(Target::Web { browser, profile }) => {
                 self.hosts_browser(&browser) && self.browser_profile_now(&next, &browser, profile).as_deref() == Some(p)
             }
@@ -1297,7 +1301,7 @@ impl Core {
                 // (Hosted or not, the engine knows: one still starting, or one whose window had closed, ran on with no
                 // row and no Dock icon until Margin quit.)
                 if !self.read(|s| s.open.values().any(|o| o.host == id)) {
-                    self.engine("close", json!({ "host": id })).await;
+                    self.engine(EngineOp::Close, json!({ "host": id })).await;
                 }
             }
             // (An item with a window of its own: that window closed by its copy; else its tab.)

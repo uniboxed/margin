@@ -12,11 +12,10 @@
 
 use serde_json::Value;
 
+use crate::browsers;
 use crate::geometry::Rect;
 use crate::json::{self, Object};
 
-/// The browsers a web item can be hosted in.
-pub const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 /// The preview card's item (hosted.ts `CARD_ITEM`): its page in the card's window only.
 pub const CARD_ITEM: &str = "peek-card";
 /// The mini player's buttons (hosted.ts `MEDIA_COMMANDS`).
@@ -91,7 +90,7 @@ impl Role {
 /// A browser window's host id: `<browser>:<profile>` for its main window (Safari's as the Mac has always had it),
 /// `#card` and `#pane1`…`#pane3` for the others. None: not a browser Margin hosts, no profile, or a pane out of range.
 pub fn host_id(browser: &str, profile: &str, role: Role) -> Option<String> {
-    if !BROWSERS.contains(&browser) || profile.is_empty() || matches!(role, Role::Pane(n) if !(1..=3).contains(&n)) {
+    if !browsers::known(browser) || profile.is_empty() || matches!(role, Role::Pane(n) if !(1..=3).contains(&n)) {
         return None;
     }
     Some(format!("{browser}:{profile}{}", role.suffix()))
@@ -100,7 +99,7 @@ pub fn host_id(browser: &str, profile: &str, role: Role) -> Option<String> {
 /// A host id read back: its browser, profile and role. None: not a browser window's.
 pub fn parse_host_id(id: &str) -> Option<(&str, &str, Role)> {
     let (browser, rest) = id.split_once(':')?;
-    if !BROWSERS.contains(&browser) {
+    if !browsers::known(browser) {
         return None;
     }
     let (profile, role) = match rest.split_once('#') {

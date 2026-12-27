@@ -6,6 +6,7 @@
 //! The engine tells its events (the Mac: HostEngine `onEvent`, the `hostEvent` input); every choice of what's
 //! forgotten, closed or drawn again is here.
 
+use super::engine_op::EngineOp;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -14,6 +15,7 @@ use super::hosting::HostTarget;
 use super::state::role_name;
 use super::target::Target;
 use super::{Core, Field};
+use crate::browsers;
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
@@ -221,7 +223,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         let why = why.to_string();
         self.exec.spawn(async move {
-            c.engine("parkShown", json!({ "why": why })).await;
+            c.engine(EngineOp::ParkShown, json!({ "why": why })).await;
         });
     }
 
@@ -281,7 +283,7 @@ impl Core {
                 c.note(format!("Safari window of {profile}'s {role_name}: closed with its profile's main window"));
             }
             if c.ports.is_hosted(&id) {
-                c.engine("close", json!({ "host": id })).await;
+                c.engine(EngineOp::Close, json!({ "host": id })).await;
             }
             if let Some(n) = c.read(|s| s.safari_windows.get(&(profile.clone(), role)).copied()) {
                 c.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(profile.clone(), role)));
@@ -311,7 +313,7 @@ impl Core {
             let mut here: BTreeMap<String, u8> = BTreeMap::new();
             for item in &split.panes {
                 let Some(Target::Web { browser, profile }) = self.target_of(item) else { continue };
-                if browser != "safari" {
+                if !browsers::tabbed(&browser) {
                     continue;
                 }
                 let p = self.resolve(profile.as_deref());

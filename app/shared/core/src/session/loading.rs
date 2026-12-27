@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use super::target::Target;
 use super::unicode::{GRAPHEME_EXTEND, has};
 use super::{Core, Field, SAFARI_BUNDLE, host_id};
+use crate::browsers;
 
 /// Whether `text` starts with `prefix` (ASCII) as Swift's `hasPrefix` sees it: as whole characters.
 pub(crate) fn has_prefix_characters(text: &str, prefix: &str) -> bool {
@@ -25,7 +26,7 @@ pub(crate) fn icon_app(host: &str) -> &str {
 /// The app whose icon a web item's loader shows: its browser's (`chrome`), Safari's for one Margin doesn't host. (Its
 /// bundle id on the Mac: a platform whose apps have no such id draws none.)
 pub(crate) fn web_icon(browser: &str) -> &'static str {
-    super::choice::browser_bundle(browser).unwrap_or(SAFARI_BUNDLE)
+    browsers::mac_bundle(browser).unwrap_or(SAFARI_BUNDLE)
 }
 
 impl Core {

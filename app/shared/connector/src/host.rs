@@ -32,7 +32,7 @@ impl Facts {
         let (browser, pid) = os::browser_and_pid();
         let browser = std::env::var("MARGIN_CONNECTOR_BROWSER")
             .ok()
-            .filter(|b| matches!(b.as_str(), "chrome" | "edge" | "firefox"))
+            .filter(|b| margin_browsers::by_connector(b))
             .unwrap_or(browser);
         let socket = std::env::var("MARGIN_CONNECTOR_SOCKET").unwrap_or_else(|_| os::socket_path());
         Facts { version, browser, pid, socket }

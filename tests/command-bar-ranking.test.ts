@@ -44,6 +44,7 @@ import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { MAC } from './support/app-platform.ts';
 
 const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
 const palette = { windowId: W, tabId: 11, inNewTab: false };
@@ -91,7 +92,7 @@ test('the app host tells the core a pick (palettePicked), only in Margin\'s own 
     const posts: Record<string, any>[] = [];
     const post = async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return JSON.stringify({ ok: true, result: true }); };
     const stored = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true });
-    const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
+    const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
     return { host: createAppHost({ hello, post }), posts };
   };
   const { host, posts } = make(true);

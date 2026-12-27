@@ -19,6 +19,18 @@ func sessionRulesTests() {
     pageLayoutReportTests()
     safariControlTests()
     keysHeldTests()
+    sharedListTests()
+}
+
+// ---- the lists the core keeps for every shell (app/engines/browsers, margin-core session/engine_op.rs), as read here ----
+
+private func sharedListTests() {
+    let operations = SessionRules.constants["engineOperations"] as? [String] ?? []
+    check("the shell knows every operation the core asks of the window engine", !operations.isEmpty && Set(operations) == Set(EngineOperation.allCases.map(\.rawValue)), "\(operations)")
+    let ids = Browsers.all.map(\.id)
+    check("the browsers read from the core's table, each with its app", ids == ["safari", "chrome", "edge", "firefox"] && Browsers.named("firefox")?.bundles.count == 3
+          && Browsers.bundles.contains("org.mozilla.firefox") && Browsers.all.allSatisfy { !$0.app.isEmpty && !$0.name.isEmpty }, "\(ids)")
+    check("every browser but the one with tabs of its own has a way to be started", Set(HostTarget.itemBrowsers.map(\.id)) == Set(Browsers.all.filter { !$0.tabbed }.map(\.id)))
 }
 
 // ---- the library's pin and favourite requests (HostedSession.handle: openPin, resetPin, openFavorite, resetFavorite) ----

@@ -83,7 +83,6 @@ func storeScenario() async {
   options.harness = true
   options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
   options.dataRoot = root.appendingPathComponent("data")
-  options.bundleIds = ["safari": fakeBundle]
   options.hostSystem = FakeHostWorld(real: true)
   options.appCatalog.folders = []
   options.appCatalog.spotlight = false

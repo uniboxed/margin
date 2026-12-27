@@ -20,6 +20,7 @@
 use serde_json::{Value, json};
 
 use super::{Core, object};
+use crate::browsers;
 use crate::json;
 
 /// The longest address taken from another app.
@@ -141,7 +142,7 @@ impl Core {
         // Safari and its copy is linked.)
         let quick = area.is_some()
             && super::quick::quick_windows_on(&self.ports.settings())
-            && browser == "safari"
+            && browsers::tabbed(&browser)
             && self.ports.link_epoch(&profile).is_some();
         match link_way(from, main.is_some(), quick) {
             LinkWay::Card => {

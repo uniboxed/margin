@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::{Core, Field, object, push, swift_int};
+use crate::browsers;
 use crate::json::{self, Object};
 use crate::library::object::SITE_ICON;
 
@@ -120,7 +121,7 @@ impl Core {
         if json::string(msg.get("type")) == Some("appCommand") {
             return self.app_command(profile, window, msg);
         }
-        if browser != "safari" {
+        if !browsers::tabbed(browser) {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
             // draws, the copy giving up on one, the card's page, Esc and ⌘↩ in it (card.rs checks each window); and
             // where an item's page can go, for the toolbar's Back and Forward.)
@@ -389,7 +390,7 @@ impl Core {
     /// profile; a Chrome or Edge copy's (Windows) its profile's window and its items' own windows (`item_windows`), its
     /// profile that browser's; none of another browser's. Sorted.
     pub(crate) fn drawn_windows(&self, browser: &str, profile: &str) -> Vec<i64> {
-        if browser != "safari" && self.browser_of(profile) != browser {
+        if !browsers::tabbed(browser) && self.browser_of(profile) != browser {
             return Vec::new();
         }
         let mut out: Vec<i64> = self.read(|s| {

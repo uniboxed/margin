@@ -1,6 +1,6 @@
 // A mock host (app/shared/ui/host.ts Host), for the theme tests: a state set
 // by hand, every request, layout and host action recorded.
-import type { Geometry } from '../../app/shared/ui/host.ts';
+import type { Geometry, Host } from '../../app/shared/ui/host.ts';
 import { createToolbarTints } from '../../app/shared/ui/toolbar-tint.ts';
 import { createPageHistory } from '../../app/shared/ui/page-history.ts';
 
@@ -9,7 +9,7 @@ import { createPageHistory } from '../../app/shared/ui/page-history.ts';
  */
 export function createMockHost({ state = null, windowId = 1, tabId = null, platform = { browser: 'chrome', os: 'linux' }, mode = 'inpage', inNewTab = false, focusLauncherAtMount = undefined, replies = {} }: {
   state?: any, windowId?: number | null, tabId?: number | null,
-  platform?: { browser: string, os: string, marginFullscreen?: boolean },
+  platform?: Host['platform'] & { marginFullscreen?: boolean },
   mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
   focusLauncherAtMount?: boolean,
   replies?: Record<string, (payload: any) => any>,

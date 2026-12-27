@@ -10,12 +10,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
+use margin_core::browsers;
 use margin_core::data::library::LibraryStore;
 use margin_core::data::store::DataStore;
 use margin_core::geometry::Rect;
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
+use margin_core::session::engine_op::EngineOp;
 use margin_core::session::quit::{QuitChoice, QuitSummary, after};
 use margin_core::session::sign_in;
 use margin_core::session::{Out, STARTUP_LABEL, Session};
@@ -34,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::answers;
-use super::engine::{Engine, Frame, Told, back_said, said};
+use super::engine::{Engine, Frame, Told, back_said, hosts_browser, said};
 use super::engine_win32::WinApps;
 use super::keys::{AppKeyDo, KeyDo, Keys, QuitKey, Registrar};
 use super::links::{LinkDo, Links};
@@ -73,7 +75,7 @@ const KEYS: u32 = message_id(44);
 /// A choice in the quit prompt, carried out once the call that told it is over.
 const QUIT_CHOSEN: u32 = message_id(45);
 /// An engine operation as the session handed it out: its command, its name, its arguments.
-type EngineOp = (u64, String, Map<String, Value>);
+type DeferredOp = (u64, EngineOp, Map<String, Value>);
 /// The engine's open driven on (an op that answers later, its timer), a look after Windows said something changed, the
 /// processes' exits, a hosted window's caption buttons read (from its worker thread).
 const ENGINE_PUMP: u32 = message_id(46);
@@ -616,7 +618,7 @@ struct Runner {
     look_armed: Cell<bool>,
     /// Engine operations that came while it was busy, the exits it's to hear, Margin's window minimized or shown again
     /// (each carried out in a turn of its own), and its frame's look asked for.
-    deferred: RefCell<Vec<EngineOp>>,
+    deferred: RefCell<Vec<DeferredOp>>,
     exited: RefCell<Vec<u32>>,
     minimized: Cell<Option<bool>>,
     frame_queued: Cell<bool>,
@@ -708,7 +710,7 @@ impl Runner {
             for (id, c) in std::mem::take(&mut next.start) {
                 // (The engine's: answered now, or once its open is over, `engine_pump`.)
                 if let margin_core::session::Command::Engine { op, args } = &c {
-                    if let Some(value) = self.engine_op(id, op, args) {
+                    if let Some(value) = self.engine_op(id, *op, args) {
                         let o = self.session().answer(id, value);
                         self.drive(o);
                     }
@@ -1093,12 +1095,12 @@ impl Runner {
 
     /// One of the session's engine operations: its answer now, or None (an open, answered by a pump in a turn of its
     /// own: never inside the session's call).
-    fn engine_op(self: &Rc<Self>, id: u64, op: &str, args: &Map<String, Value>) -> Option<Value> {
+    fn engine_op(self: &Rc<Self>, id: u64, op: EngineOp, args: &Map<String, Value>) -> Option<Value> {
         let Some(engine) = self.engine() else { return Some(json!({ "failed": "window", "why": "no engine yet" })) };
         // (The engine in a call of its own (a cross-process call let Windows deliver Margin's window's messages
         // inside it): the operation waits for its turn, answered then.)
         if engine.try_borrow_mut().is_err() {
-            self.deferred.borrow_mut().push((id, op.to_string(), args.clone()));
+            self.deferred.borrow_mut().push((id, op, args.clone()));
             (self.msg.waker(ENGINE_OPS))();
             return None;
         }
@@ -1139,7 +1141,7 @@ impl Runner {
     fn engine_ops(self: &Rc<Self>) {
         let ops = std::mem::take(&mut *self.deferred.borrow_mut());
         for (id, op, args) in ops {
-            if let Some(value) = self.engine_op(id, &op, &args) {
+            if let Some(value) = self.engine_op(id, op, &args) {
                 let o = self.session().answer(id, value);
                 self.drive(o);
             }
@@ -1556,7 +1558,7 @@ impl Runner {
         for (id, s) in &spaces {
             let browser = s.get("browser").and_then(Value::as_str).unwrap_or("");
             let Some(profile) = s.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty()) else { continue };
-            if browser.is_empty() || browser == "safari" {
+            if !hosts_browser(browser) {
                 continue;
             }
             browsers.insert(browser.to_owned());
@@ -1568,7 +1570,7 @@ impl Runner {
                 .or_default()
                 .push((order, id.clone()));
         }
-        browsers.retain(|b| b != "safari");
+        browsers.retain(|b| hosts_browser(b));
         let mut names = Map::new();
         {
             let mut all = self.browser_profiles.borrow_mut();
@@ -2973,14 +2975,15 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
-    // (Chrome's and Edge's web items hosted here, not Safari's.)
+    // (The browsers whose web items are hosted here: app/engines/browsers.)
+    let hosted: Vec<&str> = browsers::ALL.iter().filter(|b| b.windows.is_some()).map(|b| b.id).collect();
     let options = json!({
         "resumesLast": false,
         "preparesBrowser": false,
         "hostsWindowed": true,
-        "browsers": ["chrome", "edge"],
+        "browsers": hosted,
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
-        "itemWindows": ["chrome", "edge"],
+        "itemWindows": hosted.iter().filter(|b| !browsers::tabbed(b)).collect::<Vec<_>>(),
         "itemWindowType": "popup",
         // (New Window: Ctrl+N, the command bar's, the page's.)
         "newWindows": true,

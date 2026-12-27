@@ -12,6 +12,7 @@
 //! and hidden with it (`own_window`, feat/item-own-popups); only the second is a new item. And only a tab an item open in Margin
 //! opened (its opener of this profile, open now): anything else is the person's.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::hosting::HostTarget;
@@ -134,7 +135,7 @@ impl Core {
         self.note(format!("{}: a page's own window, kept with its item", host_id::logged(&host)));
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
-            c.engine("ownWindow", args).await;
+            c.engine(EngineOp::OwnWindow, args).await;
         });
     }
 
@@ -146,7 +147,7 @@ impl Core {
         if let Some((placement, token)) = self.ports.hosted_placement(w) {
             args["placement"] = super::page_area::placement_json(&placement, token);
         }
-        let result = self.engine("open", args).await;
+        let result = self.engine(EngineOp::Open, args).await;
         let Some(id) = result.get("parked").and_then(Value::as_str) else {
             let why = result.get("why").and_then(Value::as_str).unwrap_or("?");
             return self.note(format!("{item}: its window not opened parked ({why})"));

@@ -6,6 +6,7 @@
 //! front takes the item back. A window closing while it hosts has what it shows parked first; one closed forgets what
 //! the session kept for it.
 
+use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::exec::{Either, first_of};
@@ -175,7 +176,7 @@ impl Core {
             let Some(other) = left(&c) else { return };
             c.leaves(other);
             c.set_hosting(None);
-            c.engine("parkShown", json!({ "why": "the Margin window in use shows nothing" })).await;
+            c.engine(EngineOp::ParkShown, json!({ "why": "the Margin window in use shows nothing" })).await;
             if let Some(o) = c.left.take() {
                 c.card_left(o);
             }
@@ -216,7 +217,7 @@ impl Core {
         }
         let Some(other) = self.left.take() else { return };
         if none && self.hosting() == Some(w) {
-            self.engine("parkShown", json!({ "why": "not shown in the Margin window in use" })).await;
+            self.engine(EngineOp::ParkShown, json!({ "why": "not shown in the Margin window in use" })).await;
         }
         self.card_left(other);
     }
@@ -243,7 +244,7 @@ impl Core {
         self.note(format!("Margin's window {window} closing while it hosts: the one shown parked first"));
         let Some(c) = self.rc() else { return false };
         self.exec.spawn(async move {
-            c.engine("parkShown", json!({ "why": "its Margin window closed" })).await;
+            c.engine(EngineOp::ParkShown, json!({ "why": "its Margin window closed" })).await;
             c.exec.command(Command::Done { then }).await;
         });
         true
@@ -271,7 +272,7 @@ impl Core {
                 && let Some(c) = self.rc()
             {
                 self.exec.spawn(async move {
-                    c.engine("parkShown", json!({ "why": "its Margin window closed" })).await;
+                    c.engine(EngineOp::ParkShown, json!({ "why": "its Margin window closed" })).await;
                 });
             }
         }

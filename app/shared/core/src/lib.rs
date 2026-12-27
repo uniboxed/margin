@@ -1,6 +1,9 @@
 //! Margin's OS-neutral shell logic (docs/windows/BRIEF.md, "The plan"): everything of Margin.app that doesn't touch
 //! the OS, ported from app/platforms/macos/shell/ and tested on any OS. Each module names the Swift file it follows.
 
+// The browsers Margin works with, one table (app/engines/browsers).
+pub use margin_browsers as browsers;
+
 pub mod geometry;
 pub mod json;
 pub mod system;

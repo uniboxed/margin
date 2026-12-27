@@ -39,6 +39,7 @@ import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
 import type { LookMarks } from './look-marks.ts';
 import { arcadiaBuilt } from './themes/packages.ts';
+import { DEFAULT_BROWSER } from './platform.ts';
 
 /** The view model's version: a theme reads what this version documents. */
 export const VM_VERSION = 1;
@@ -848,7 +849,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // (Its profile's name, as Margin.app names its profiles: the one a space with none of its own opens in for null.)
   const known = input.platform?.features?.profileNames as { names?: Record<string, Record<string, unknown>>, fallback?: Record<string, unknown> } | undefined;
   const profileOf = (sp: { browser?: string, profile?: string | null }) => {
-    const browser = typeof sp.browser === 'string' && sp.browser ? sp.browser : 'safari';
+    const browser = typeof sp.browser === 'string' && sp.browser ? sp.browser : DEFAULT_BROWSER;
     const id = typeof sp.profile === 'string' && sp.profile ? sp.profile : known?.fallback?.[browser];
     const name = typeof id === 'string' ? known?.names?.[browser]?.[id] : null;
     return typeof name === 'string' ? name.slice(0, 40) : '';
@@ -898,7 +899,7 @@ function fresh(input: ViewModelInput): ViewModel {
   let newSpace: NewSpaceView | null = null;
   const ns = ui.newSpace;
   if (ns && typeof ns === 'object' && typeof ns.color === 'string' && HEX_COLOR.test(ns.color)) {
-    const browser = typeof state.spaces[chip?.index ?? -1]?.browser === 'string' && state.spaces[chip!.index].browser ? state.spaces[chip!.index].browser as string : 'safari';
+    const browser = typeof state.spaces[chip?.index ?? -1]?.browser === 'string' && state.spaces[chip!.index].browser ? state.spaces[chip!.index].browser as string : DEFAULT_BROWSER;
     const names = known?.names?.[browser];
     const ids = names && typeof names === 'object' ? Object.keys(names).filter((id) => typeof names[id] === 'string') : [];
     const own = state.spaces[chip?.index ?? -1]?.profile;

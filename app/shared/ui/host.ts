@@ -9,6 +9,7 @@ import type { State } from '../../../types/margin';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import type { createToolbarTints } from './toolbar-tint.ts';
 import type { createPageHistory } from './page-history.ts';
+import type { PageBrowser } from './platform.ts';
 
 /**
  * Where the theme put the page (ui/render.ts View.measure): `<m-page>`'s
@@ -59,7 +60,7 @@ export function pageTranslation(a: Geometry, b: Geometry): number | null {
  *   (background/handlers.ts); resolves with its result, or undefined when it
  *   failed or went unanswered;
  * - `reportLayout(geometry)`: the page's place, after every layout change;
- * - `platform`: { browser, os };
+ * - `platform`: { browser, os }, in the app its features and browsers (platform.ts);
  * - `windowId`, `tabId`: the browser window the UI is drawn for, and the tab
  *   it's drawn in (in pages; null in the app);
  * - `mode`: 'fullscreen' | 'windowed' | 'inpage';
@@ -78,7 +79,7 @@ export type Host = {
   onState(cb: (state: any, only?: 'palette') => void): () => void,
   send(type: string, payload?: Record<string, any>): Promise<any>,
   reportLayout(geometry: Geometry): void,
-  readonly platform: { browser: string, os: string, features?: Record<string, any> },
+  readonly platform: { browser: string, os: string, features?: Record<string, any>, browsers?: readonly PageBrowser[] },
   readonly windowId: number | null,
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',

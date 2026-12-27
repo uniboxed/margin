@@ -28,6 +28,8 @@ export const capabilities: Capabilities = {
   socketGuard: false,
   listensForStart: true,
   pageCommandKeys: false,
+  toolbarTint: false,
+  ownNewTab: () => null,
   navigationId: 'chrome',
   navigation: NAVIGATION_DEFAULTS.chrome,
   linksApp: linksHere,

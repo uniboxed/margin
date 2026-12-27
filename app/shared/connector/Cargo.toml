@@ -12,6 +12,7 @@ name = "margin-connector"
 path = "src/main.rs"
 
 [dependencies]
+margin-browsers = { path = "../../engines/browsers" }
 margin-chromium = { path = "../../engines/chromium" }
 serde_json.workspace = true
 

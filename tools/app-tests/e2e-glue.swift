@@ -44,7 +44,6 @@ final class HostedMargin {
     options.harness = true
     options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
     options.dataRoot = root
-    options.bundleIds = ["safari": fakeBundle]
     // (No installed apps read: the Mac's folders and Spotlight left alone, the icons' cache a temporary one.)
     options.appCatalog.folders = []
     options.appCatalog.spotlight = false

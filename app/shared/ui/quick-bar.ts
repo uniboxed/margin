@@ -16,6 +16,7 @@
 import { View } from './render.ts';
 import { hoverMarks } from './hover-marks.ts';
 import { prepareControlRules } from './control-rules.ts';
+import { DEFAULT_BROWSER } from './platform.ts';
 
 export type QuickBarSpace = { id: string, name: string, emoji?: string, color?: string };
 export type QuickBar = {
@@ -34,7 +35,7 @@ export const MENU_ROW = 30;
 
 /** Its profile's name as Margin names its profiles (`profileNames`, ShellProfiles.swift); '' when not known. */
 export function profileName(bar: QuickBar, known: ProfileNames) {
-  const browser = typeof bar.browser === 'string' && bar.browser ? bar.browser : 'safari';
+  const browser = typeof bar.browser === 'string' && bar.browser ? bar.browser : DEFAULT_BROWSER;
   const id = typeof bar.profile === 'string' && bar.profile ? bar.profile : known?.fallback?.[browser];
   const name = typeof id === 'string' ? known?.names?.[browser]?.[id] : null;
   return typeof name === 'string' ? name.slice(0, 40) : '';
