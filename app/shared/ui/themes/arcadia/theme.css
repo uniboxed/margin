@@ -91,10 +91,10 @@
   /* Arc's words: the space's colour at 13.5% of its brightness (Cra's reading of Arc, docs/arc-reverse-engineering.md
      there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
   --fg: light-dark(color-mix(in srgb, var(--space-shown) 13.5%, #000), rgba(255, 255, 255, 0.92));
-  --muted: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.6));
-  /* Fainter: "New Tab" (Arc's window in Zapier's review, measured: black at 31% beside its + at 50%; here 40%, so it
-     reads on a dark tint too), a space's dot. */
-  --faint: light-dark(rgba(0, 0, 0, 0.4), rgba(255, 255, 255, 0.5));
+  --muted: light-dark(rgba(0, 0, 0, 0.56), rgba(255, 255, 255, 0.65));
+  /* Fainter: "New Tab" (Arc's window in Zapier's review, measured: black at 31% beside its + at 50%, which goes on a
+     strong red or a dark tint; here 53% beside 60%). */
+  --faint: light-dark(rgba(0, 0, 0, 0.53), rgba(255, 255, 255, 0.6));
   --ink: light-dark(#000, #fff);
   --icon: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.55));
   /* Arc's, measured: a row under the pointer, the address pill and a favorite's tile darken what's under them by 5%
@@ -964,15 +964,17 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: 3px max(0px, calc((100% - 28px) / 2)); border-radius: 8px; }
 .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--hover); }
 .margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--dot); opacity: 0; transform: scale(0.4); }
-/* (An icon in its colours, here and at the title: a hair of the ink around it, so ✨ or 🌙 reads on a yellow space, 🖤 on a dark one.) */
-.margin-sidebar :is(.chip-icon, .space-title .emoji) { --hair: 0 0 .5px color-mix(in srgb, var(--fg) 55%, transparent); filter: saturate(1) opacity(1) drop-shadow(var(--hair)) drop-shadow(var(--hair)); }
+/* (An icon in its colours, here and at the title: a hair of the ink around it, so ✨ or 🌙 reads on a yellow space, 🖤 on a
+   dark one. The letters' own shadow: Safari's engine draws no drop-shadow() after another filter on the screen.) */
+.margin-sidebar :is(.chip-icon, .space-title .emoji) { --hair: 0 0 .5px color-mix(in srgb, var(--fg) 75%, transparent); text-shadow: var(--hair), var(--hair); }
 .margin-sidebar .chip-icon { position: relative; display: block; }
 .margin-sidebar .chip-icon, .margin-sidebar .chip-face::after { transition: transform 230ms cubic-bezier(0.42, 0, 0.58, 1), opacity 250ms ease, filter 250ms ease; }
 .margin-sidebar .chip-face::before { transition: background-color 250ms ease; }
 /* Arc's: an icon's colour at 20%, faded. Faded alone it went where the ground is as light as the icon (✨, 🤍 or ☁️ on a
-   pale space, 🖤 on a dark one: nothing left to see); so the ink's own shape lies under it, twice, and every icon reads
-   on every ground (decisions/2026-12-27-arcadia-details.md). */
-.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(0.2) opacity(0.22) drop-shadow(0 0 0 var(--fg)) drop-shadow(0 0 0 var(--fg)); }
+   pale space, 🖤 on a dark one: nothing left to see); so the ink is drawn round it, and every icon reads on every ground
+   (decisions/2026-12-27-arcadia-details.md). */
+.margin-sidebar .chip-icon { filter: saturate(1) opacity(1); }
+.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { --hair: 0 0 1px var(--fg); text-shadow: var(--hair), var(--hair), var(--hair); filter: saturate(0.2) opacity(0.6); }
 /* Crowded: the space in front's icon (24 pt), the others dots; a dot under the pointer and the front one swap. */
 .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .margin-sidebar .spaces[m-crowded] .chip.active,

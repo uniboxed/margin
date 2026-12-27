@@ -76,8 +76,9 @@ for (const [name, engine] of ENGINES) {
           await comes('activateTab', [{ tabId: two }]);
           assert.deepEqual(await sent('breakOutSplit'), []);
           await start();
+          const first = (await row()).parts[0]; // (Read again: the row may still be on its way back.)
           await page.keyboard.down('Alt');
-          await page.mouse.click(parts[0].x, parts[0].y);
+          await page.mouse.click(first.x, first.y);
           await page.keyboard.up('Alt');
           await comes('breakOutSplit', [{ tabId: one, all: true, windowId: 1 }]);
           assert.deepEqual(await sent('activateTab'), []);

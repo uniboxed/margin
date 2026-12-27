@@ -4,13 +4,23 @@
 // edge only while the list goes on under it. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import type { Harness } from './harness.ts';
-import { elapse, scaled } from '../support/wait.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
+
+// (Seen in the trial app, 2026-12-27: the outlines this test's own WebKit drew were missing in Margin's windows. On the
+// screen Safari's engine leaves out a drop-shadow() that follows another filter: an icon's outline is a text-shadow.)
+test('no theme draws an outline with drop-shadow()', () => {
+  const themes = new URL('../../app/shared/ui/themes/', import.meta.url);
+  const css = readdirSync(themes, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css'));
+  assert.ok(css.length > 10);
+  assert.deepEqual(css.filter((f) => /drop-shadow\(/.test(readFileSync(new URL(f, themes), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))), []);
+});
 
 const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
@@ -55,20 +65,25 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           return far.sort((a, b) => b - a)[Math.floor(far.length / 50)];
         }, png);
       };
-      for (const scheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: scheme });
-        for (const emoji of ['✨', '🤍', '☁️', '🖤', '']) {
+      // (A space with no colour of its own, a middling pink, a yellow and a violet: where a pale icon or a dark one went.)
+      const weak: string[] = [];
+      for (const colors of [null, ['#c5588c'], ['#f2d64b'], ['#6a4cc0']]) for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await ev((c) => { if (c) T.rtChange('setBackground', 'personal', { colors: c, intensity: 1 }); }, colors);
+        for (const emoji of ['✨', '🤍', '☁️', '🖤', '🍋', '']) {
           await ev((e) => {
             for (const s of T.rtState().spaces) Object.assign(s, { emoji: e });
             T.rtApply('setSidebar', null);
           }, emoji);
           await page.mouse.move(700, 300);
-          await elapse(320, 'the icon\'s fade over');
+          await ev(() => T.rtFrames(3));
           const grey = await ev(() => [...document.querySelectorAll('.chip')].findIndex((c) => !c.classList.contains('active')));
           const strength = await seen('.chip', grey);
-          assert.ok(strength >= 50, `${emoji || 'a dot'} greyed on ${scheme}: ${strength} of 255 from its ground`);
+          if (strength < 50) weak.push(`${emoji || 'a dot'} greyed on ${colors?.[0] ?? 'no colour'}, ${scheme}: ${strength} of 255 from its ground`);
         }
       }
+      assert.deepEqual(weak, []);
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
 
       // Four favorites: a row where there's room, two by two where there isn't.
       const rows = async (width: number) => {
