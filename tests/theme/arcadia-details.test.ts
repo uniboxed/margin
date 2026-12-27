@@ -1,0 +1,108 @@
+// Arcadia's details against Arc's (decisions/2026-12-27-arcadia-details.md), in real engines (Playwright's WebKit and
+// Chromium, headless, every network request refused): every space's icon in the bottom bar is seen on its ground, light
+// and dark, greyed too; favorites side by side as Arc balances them, fewer in a narrow sidebar; the bottom bar has its
+// edge only while the list goes on under it. `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { harnessScript, themeForPage, ARCADIA } from './package.ts';
+import type { Harness } from './harness.ts';
+import { elapse, scaled } from '../support/wait.ts';
+
+declare const T: Harness;
+
+const script = harnessScript();
+const pkg = themeForPage(ARCADIA);
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`Arcadia's icons on every ground, its favorites and the bottom bar's edge in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 2 });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await context.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: script });
+      const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+      await ev((p) => T.loadBuiltin(p, 'arcadia'), pkg);
+      await ev(() => T.mountRuntime({ width: 1000, height: 700, container: 'document', mode: 'fullscreen', closed: false, appWindow: true, hosted: true, settings: { sharedSidebarWidth: 260 } }));
+      await page.waitForFunction(() => T.rtLayouts().length > 0);
+
+      // How far the picture of a box strays from its ground (its commonest colour): the most any channel differs.
+      const seen = async (selector: string, i: number) => {
+        const box = (await page.locator(selector).nth(i).boundingBox())!;
+        // (Its middle: a chip is as wide as the bar lets it be.)
+        const clip = { x: box.x + box.width / 2 - 11, y: box.y + box.height / 2 - 11, width: 22, height: 22 };
+        const png = (await page.screenshot({ clip })).toString('base64');
+        return ev(async (data) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${data}`;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d')!;
+          g.drawImage(img, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          const count = new Map<string, number>();
+          for (let k = 0; k < px.length; k += 4) { const s = `${px[k]},${px[k + 1]},${px[k + 2]}`; count.set(s, (count.get(s) ?? 0) + 1); }
+          const ground = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+          // (The strongest fiftieth: a shape, not a stray pixel; a dot is a twenty-fourth.)
+          const far: number[] = [];
+          for (let k = 0; k < px.length; k += 4) far.push(Math.max(...ground.map((v, j) => Math.abs(px[k + j] - v))));
+          return far.sort((a, b) => b - a)[Math.floor(far.length / 50)];
+        }, png);
+      };
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const emoji of ['✨', '🤍', '☁️', '🖤', '']) {
+          await ev((e) => {
+            for (const s of T.rtState().spaces) Object.assign(s, { emoji: e });
+            T.rtApply('setSidebar', null);
+          }, emoji);
+          await page.mouse.move(700, 300);
+          await elapse(320, 'the icon\'s fade over');
+          const grey = await ev(() => [...document.querySelectorAll('.chip')].findIndex((c) => !c.classList.contains('active')));
+          const strength = await seen('.chip', grey);
+          assert.ok(strength >= 50, `${emoji || 'a dot'} greyed on ${scheme}: ${strength} of 255 from its ground`);
+        }
+      }
+
+      // Four favorites: a row where there's room, two by two where there isn't.
+      const rows = async (width: number) => {
+        await ev((w) => T.rtSettings({ sharedSidebarWidth: w }), width);
+        await ev(() => T.rtFrames(3));
+        return ev(() => {
+          const by = new Map<number, number>();
+          for (const t of document.querySelectorAll('.favorite-tile')) { const y = Math.round(t.getBoundingClientRect().top); by.set(y, (by.get(y) ?? 0) + 1); }
+          return [...by.values()];
+        });
+      };
+      await ev(() => {
+        Object.assign(T.rtState(), { favorites: ['a', 'b', 'c', 'd'].map((id, pos) => ({ id: `fav-${id}`, scope: 'global', url: `https://${id}.example/`, title: id, pos })) });
+        T.rtApply('setSidebar', null);
+      });
+      await page.waitForFunction(() => document.querySelectorAll('.favorite-tile').length === 4, null, { timeout: scaled(3000) });
+      assert.deepEqual(await rows(260), [4]);
+      assert.deepEqual(await rows(190), [2, 2]);
+      await rows(260);
+
+      // The bar's edge: while rows go on under it, not at the list's end, nor with a short list.
+      const edge = () => ev(() => document.querySelector('.arcadia')!.hasAttribute('m-list-more'));
+      const says = (on: boolean) => page.waitForFunction((v) => document.querySelector('.arcadia')!.hasAttribute('m-list-more') === v, on, { timeout: scaled(3000) });
+      await says(true);
+      await ev(() => { const l = document.querySelector('[m-scroll="tabs"]')!; l.scrollTop = l.scrollHeight; });
+      await says(false);
+      await ev(() => { document.querySelector('[m-scroll="tabs"]')!.scrollTop = 0; });
+      await says(true);
+      await ev(() => { for (const f of T.rtState().folders) T.rtApply('toggleFolder', f.id); T.rtApply('clearToday'); });
+      await says(false);
+      assert.equal(await edge(), false);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
