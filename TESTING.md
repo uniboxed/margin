@@ -407,6 +407,30 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 - WebKit's own extension engine, Safari reloading Margin, tab ids changing on a relaunch;
 - the app's data files and the real Swift link.
 
+## Smart Intelligence on Mac (manual checks, pending)
+
+Use a disposable space, a scratch document and non-sensitive sample text. The automated checks use
+off-screen windows, synthetic data and WebKit. They cannot verify Safari’s extension permissions,
+what a particular editor exposes through Accessibility or the quality of a week of real recaps.
+
+1. Open a normal article in Safari inside Margin. Right-click the active tab, choose **Ask Smart
+   Intelligence**, and attach a selected sentence. Confirm the preview matches the selection.
+   Start **Compare page** in a new chat, then navigate away. The old conversation should close.
+   In a web editor, check **Compare editor** separately. A form field should give no excerpt.
+2. In a scratch note and then a third-party editor, focus the text area. Compare “Delivery Tuesday”
+   with “Delivery Friday” using **Compare editor** and **Auto-draft changes on this Mac**. Return
+   to chat. Check the two passages and the proposed change. Unsupported editors should offer no
+   comparison. Confirm that switching documents does not produce a misleading summary.
+3. Save one reviewed sentence with **Add to Brief**. In **Settings › Smart Intelligence › Open
+   Brief**, enable app activity and memory. Show an app and visit a web page, then refresh the Brief.
+   Ask a question using **Attach this space’s Brief**. Check that the preview contains only this
+   space’s recent activity. Confirm another space remains empty. Quit and reopen Margin and verify
+   the saved sentence and enrolled app records. Switch back to **Keep only until quit**, quit and
+   reopen, and check that the records are gone.
+4. If testing morning updates, leave the space open past 5 AM and compare the recap with the source
+   titles. Check the next update after three hours. Check Calendar separately if access is granted.
+   Turn off the test settings and remove only the scratch material created for these checks.
+
 ## The real-screen suite (2026-11-17)
 
 Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions/follow-ups.md`): until they're brought over, "Windows on Margin's own Desktop" above is the check, by hand.

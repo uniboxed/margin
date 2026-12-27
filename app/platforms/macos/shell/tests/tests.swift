@@ -121,6 +121,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     devHooksTests() // devhooks-tests.swift (DEV-HOOK: removed with the hook)
     themeTests() // theme-tests.swift
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
+    briefAITests() // brief-ai-tests.swift: the Brief's AI: Settings' Test through a stand-in, the runner's processes, the on-device schema
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
     mediaTests() // media-tests.swift: the Library's Media, the pictures and videos of the folders read
     safariDispatchTests() // safari-dispatch-tests.swift: the Safari a first message waits for, as the last Margin's marker says

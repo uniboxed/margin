@@ -636,6 +636,7 @@ func glueScenario() async {
   }
 
   // ---- an app of a size of its own (Calculator): in the middle of the page area, the page round it painted as its own ----
+  shell.briefSettings.activity.change("enable", space: first)
   let since3 = world.calls.count, buttonsAt = [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) }
   world.onStartedWindow = { n in if world.wins[n].flatMap({ world.apps[$0.pid]?.bundle }) == "com.apple.calculator" { world.buttons[n] = buttonsAt } }
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'perform', name: 'app.open', arg: { bundleId: 'com.apple.calculator' } }); return true")
@@ -666,6 +667,36 @@ func glueScenario() async {
   check("Calculator: only its three title buttons covered, the rest of its title bar its own", covered && blocked && c.panel.ignoresMouseEvents, "slot \(String(describing: c.slot))")
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents, beside = CGPoint(x: page.minX + 20, y: page.minY + 20)
+  do {
+    let at = await js(c.webView, """
+      const chip = document.querySelector('.tab.active'); if (!chip) return null;
+      const r = chip.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      for (const type of ['mousedown', 'contextmenu']) chip.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }));
+      const item = [...document.querySelectorAll('.menu-item')].find((e) => e.textContent.includes('Ask Smart Intelligence'));
+      if (!item) return null;
+      const b = item.getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+      """) as? [Double]
+    if let at, at.count == 2 {
+      let inWindow = c.webView.convert(NSPoint(x: at[0], y: at[1]), to: nil)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        if let e = NSEvent.mouseEvent(with: type, location: inWindow, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.webView.window?.windowNumber ?? 0,
+                                      context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) {
+          if type == .leftMouseDown { c.webView.mouseDown(with: e) } else { c.webView.mouseUp(with: e) }
+        }
+      }
+    }
+    let opened = await until(3) { shell.chatPanel != nil }
+    check("the active app row opens the native chat through the sidebar", opened, "item \(String(describing: at))")
+    let panel = shell.chatPanel
+    check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
+          panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.source.title == "Calculator" && panel?.chat.attachment == "")
+    panel?.close()
+    check("the conversation closes with no retained panel", shell.chatPanel == nil)
+    let apps = shell.briefSettings.activity.snapshot(space: first)["apps"] as? [JSONObject] ?? []
+    check("the hosted Calculator appears once in this space’s recap", apps.count == 1 && apps.first?["name"] as? String == "Calculator", "\(apps)")
+    shell.briefSettings.activity.change("disable", space: first)
+  }
   c.pointerMoved(beside, buttonsDown: false)
   let aroundCalc = c.panel.ignoresMouseEvents
   world.personClicks(c.panel.windowNumber, at: beside)

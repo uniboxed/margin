@@ -19,6 +19,7 @@ import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
+import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartState } from './brief-settings.ts';
 
 /**
  * A field of the form. `kind` and one `is…` flag (a theme's m-if tests
@@ -150,10 +151,11 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { os?: string, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export function settingsFields(settings: any, features: any = {}, ui: { os?: string, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
+  if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
   const list: SettingsField[] = [];
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a
   // space shown (`spaceTheme`: the theme it's drawn with, ui/space-theme.ts), its theme: each space has its own
@@ -198,6 +200,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
       options: Object.entries(SWIPE_FEEDBACK).map(([id, label]) => ({ id, label, selected: id === swipeFeedback })),
     }));
   }
+  // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category, with its on/off switches.
+  list.push(...briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview));
   if (f.pageToolbar) {
     list.push(field({
       id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',
@@ -556,6 +560,8 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   { id: 'apps', label: 'Apps', help: 'Apps Margin opens in its window, and its split views.' },
   // Margin.app on the Mac only (`features.browserChoice`): view-model.ts leaves it out elsewhere.
   { id: 'browser', label: 'Browser', help: 'The browser web pages open in, and what it needs to work in Margin.' },
+  // Margin.app on the Mac only (`features.briefAi`, ui/brief-settings.ts): view-model.ts leaves it out elsewhere.
+  { id: 'brief', label: 'Smart Intelligence', help: 'Ask about a tab or app, review your Brief and choose AI providers.' },
   { id: 'keyboard', label: 'Keyboard', help: 'Shortcuts for Margin’s sidebar, tabs and spaces.' },
 ] as const);
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
@@ -573,6 +579,7 @@ export function categoryOf(id: string): SettingsCategory {
   if (BROWSING_FIELDS.has(id)) return 'browsing';
   if (APPS_FIELDS.has(id)) return 'apps';
   if (id === BROWSER_CHOICE || [BROWSER_GROUP, BROWSER_NEED, BROWSER_FIX].some((p) => id.startsWith(p))) return 'browser';
+  if (isBriefField(id)) return 'brief';
   if (KEYBOARD_FIELDS.has(id)) return 'keyboard';
   if (id === AIR_TRAFFIC_GROUP || id === AIR_TRAFFIC_NONE || id.startsWith(AIR_TRAFFIC_TOGGLE) || id.startsWith(AIR_TRAFFIC_REMOVE)) return 'browsing';
   return 'appearance';

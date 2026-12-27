@@ -84,6 +84,8 @@ export type UiState = {
   launcher?: { allArchived?: boolean } | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
+  briefPage?: boolean,
+  briefSession?: import('./brief-settings.ts').BriefPage | null,
   /** Margin.app's own window (ui/host-app.ts): its Settings is a tab of its own (margin://settings), not in the launcher. */
   appWindow?: boolean,
   /** The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time. */
@@ -91,6 +93,7 @@ export type UiState = {
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
   recording?: string | null,
+  briefPreview?: import('./brief-settings.ts').BriefPreview | null,
   settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
   switchingTo?: number | string | null,
   /**
@@ -365,6 +368,7 @@ export type PreviewView = {
 };
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
+  brief?: { title: string, space: string },
   pins: PinRow[], hasPins: boolean, archive: ArchiveRow[], hasArchive: boolean, emptyArchive: boolean,
   more: boolean, moreLabel: string, settingsOpen: boolean, settingsPage: boolean, canSearch: boolean,
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
@@ -376,7 +380,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
  * categories for a sidebar (`is…`: which one, for a theme's icon), the one shown (`current`) beside them, its fields
  * in `settingsForm`. Every word is Margin's.
  */
-export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isThemes: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isKeyboard: boolean };
+export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isThemes: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView };
 export type ViewModel = {
   version: number,
@@ -578,27 +582,29 @@ function favoriteColumns(count: number): number {
 }
 
 // Shared with the page shown during a Space switch. It needs no tab rows, menus or archive.
-export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airTraffic'>, spaceId: string, ui: UiState, platform: ViewModelInput['platform'], settingsPage: boolean) {
+export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airTraffic'>, spaceId: string, ui: UiState, platform: ViewModelInput['platform'], settingsPage: boolean, briefPage = false) {
   // Settings as its own page: its categories, the one shown.
   let settingsTab: ViewModel['settingsTab'] = null;
   // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
-  // `features.appDock` on the Mac.)
+  // `features.appDock` on the Mac; Smart Intelligence only in Margin.app's window on the Mac: `features.briefAi`.)
   const offered = settingsCategoriesOffered(platform?.features);
-  const named = categoryNamed(ui.settingsCategory);
+  const named = briefPage ? 'brief' : categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
   if (settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isKeyboard: c.id === 'keyboard',
+      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     }));
-    settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
+    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current: categories.find((c) => c.selected)! };
   }
   // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
   // category shown's fields only.
   // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
   const shownSpace = state.spaces.find((s) => s.id === spaceId) ?? null;
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
+  const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
   const settingsForm = { fields, hasFields: fields.length > 0 };
   return { settingsTab, settingsForm };
@@ -994,7 +1000,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // only its Settings page.
   let launcher: ViewModel['launcher'] = null;
   const themeComing = !!ui.themeComing;
-  const settingsPage = !!ui.settingsPage && !themeComing;
+  const briefPage = !!ui.briefPage && !!input.platform?.features?.briefAi && !themeComing;
+  const settingsPage = (!!ui.settingsPage || briefPage) && !themeComing;
   const settingsOpen = !!ui.settingsOpen && !themeComing;
   const bare = !!ui.appWindow && !settingsPage;
   // Leave the destination launcher out until its theme arrives. The renderer may still be showing
@@ -1004,6 +1011,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const all = ui.launcher?.allArchived;
     const shown = all ? archive : archive.slice(0, LAUNCHER_ARCHIVE);
     launcher = {
+      ...(briefPage ? { brief: { title: 'Brief', space: space.name } } : {}),
       pins: bare ? [] : tiles,
       hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
@@ -1017,7 +1025,7 @@ function fresh(input: ViewModelInput): ViewModel {
     };
   }
   const { settingsTab, settingsForm } = launcher && (settingsOpen || settingsPage)
-    ? settingsContent(state, space.id, ui, input.platform, settingsPage)
+    ? settingsContent(state, space.id, ui, input.platform, settingsPage, briefPage)
     : { settingsTab: null, settingsForm: null };
 
   // The background mini player (M2.4, shared/media.ts): only what plays in the background (or paused, within its
@@ -1349,7 +1357,7 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
  *  setting, Browser with its browser choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
   return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice));
+    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
 }
 
 /**

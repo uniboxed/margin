@@ -272,6 +272,7 @@ enum MarginWindowGeometry {
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
+    case intelligence = "intelligence"
     case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", toggleSidebar = "toggle-sidebar"
 }
 
@@ -286,6 +287,7 @@ enum MarginWindowEffect: Equatable {
 extension MarginMenuAction {
     var effect: MarginWindowEffect {
         switch self {
+        case .intelligence: return .source("intelligence.open")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
         case .closeTab: return .source("closeTab")
@@ -374,7 +376,8 @@ enum MarginMenu {
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
         // (AppKit titles it Enter or Exit Full Screen as the key window is.)
-        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar, "s", [.command, .control])]
+        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar, "s", [.command, .control]),
+                          own("Ask Smart Intelligence…", .intelligence, "i", [.command, .control])]
                  + (fullScreenItem ? [.separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])] : []))
         let window = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

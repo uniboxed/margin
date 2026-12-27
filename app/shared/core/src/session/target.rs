@@ -24,7 +24,7 @@ pub enum Target {
 }
 
 /// Margin's own pages (library.ts `MARGIN_PAGES`, ItemTarget `marginPages`).
-pub const MARGIN_PAGES: &[&str] = &["settings"];
+pub const MARGIN_PAGES: &[&str] = &["settings", "brief"];
 
 impl Target {
     /// `ItemTarget(json:)`: `kind` web (its browser, Safari unless it names one; an empty profile is none), app (a

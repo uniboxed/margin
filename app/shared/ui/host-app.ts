@@ -72,6 +72,7 @@ import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
+import { briefArg, briefState } from './brief-settings.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import { createToolbarTints } from './toolbar-tint.ts';
 import { createPageHistory } from './page-history.ts';
@@ -482,7 +483,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -504,8 +505,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const layoutText = appWindow && hello?.layoutText === true;
   // One of Margin's own pages in the page area while nothing's hosted there (Settings: its tab, margin://settings,
   // HostedSession.swift ItemTarget.margin), null: the launcher.
-  const marginPageOf = (v: unknown) => (appWindow && v === 'settings' ? v : null);
-  let marginPage: 'settings' | null = marginPageOf(hello?.marginPage);
+  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || (v === 'brief' && hello?.platform?.os === 'mac')) ? v : null);
+  let marginPage: 'settings' | 'brief' | null = marginPageOf(hello?.marginPage);
   // The hosted window's own minimum width (Margin's points; 0: none): a drag of the sidebar's edge stops there.
   const minOf = (v: unknown) => (appWindow && typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
   let pageMinWidth = minOf(hello?.pageMinWidth);
@@ -666,6 +667,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = appWindow ? {} : false;
+  // Settings › Smart Intelligence (docs/BRIEF.md §5): Margin.app's own window on the Mac (its app runs the AI chosen): what it was
+  // last told (`briefAi`), `{}` until then (Settings asks when Brief is drawn).
+  (platform.features as any).briefAi = appWindow && platform.os === 'mac' ? {} : false;
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
@@ -993,6 +997,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' : !!frontPage(); },
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
+    get briefAsked() { return marginPage === 'brief' && !pageOutside && !pageHosted; },
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },
     get pageTabId() { return frontPage()?.id ?? null; },
     // The window's tab in front, Margin's new-tab page or not.
@@ -1148,6 +1153,35 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;
+        // Settings › Smart Intelligence (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
+        // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'intelligence.open':
+          if (!(platform.features as any).briefAi || !Number.isSafeInteger(arg?.tabId)) return false;
+          void post('perform', { name, arg: { tabId: arg.tabId } }).catch(() => {});
+          return true;
+        case 'brief.open':
+        case 'brief.page':
+        case 'brief.activity':
+        case 'brief.morning':
+        case 'brief.calendar':
+        case 'brief.digest':
+        case 'brief.source':
+        case 'brief.preview':
+        case 'brief.ai.open':
+        case 'brief.ai.set':
+        case 'brief.ai.ask':
+        case 'brief.ai.forget':
+        case 'brief.ai.test': {
+          const checked = (platform.features as any).briefAi ? briefArg(name, arg) : null;
+          if (!checked) return false;
+          void post('perform', { name, arg: checked }).catch(() => {
+            if (name === 'brief.calendar') onMessage({ type: 'briefCalendar', ...checked, calendar: { status: 'unavailable' } });
+            if (name === 'brief.page' || name === 'brief.morning') onMessage({ type: 'briefPage', ...checked, error: true });
+            if (name === 'brief.source') onMessage({ type: 'briefSourceFailed', ...checked });
+            if (name === 'brief.preview' || name === 'brief.digest') onMessage({ type: 'briefPreview', ...checked, mode: 'error' });
+          });
+          return true;
+        }
         // The start screen's choices while Margin's start is held up (HostedSession.swift startupRetry, startupSkip).
         case 'startup.retry':
         case 'startup.skip':
@@ -1434,6 +1468,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           emit();
           return onMessage(msg);
         }
+        case 'briefAi':
+          // Settings › Smart Intelligence as Margin.app says it (ShellBrief.swift): its AIs, each tier's choice, which keys it keeps.
+          if (!(platform.features as any).briefAi) return;
+          (platform.features as any).briefAi = briefState(msg);
+          rebuild();
+          return emit();
         case 'windows': {
           if (!Array.isArray(msg.list)) return;
           const page = pageKey();

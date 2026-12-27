@@ -68,6 +68,83 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 
+  // Settings › Brief (Margin.app's own window on the Mac, docs/BRIEF.md §5): its category, with the theme's icon; each
+  // tier's choice; a chosen one's model, Test and key buttons, drawn with the theme's own inputs.
+  const brief = { ...PLATFORM, features: { ...PLATFORM.features, briefAi: {
+    loaded: true, onDevice: true, keys: { anthropic: false },
+    backends: [{ id: 'codex', label: 'Codex', key: false, needsModel: false, small: '', large: '' }, { id: 'anthropic', label: 'Anthropic API', key: true, needsModel: false, small: 'claude-haiku-5-5', large: 'claude-opus-5-5' }],
+    settings: { small: { backend: 'anthropic', model: '', port: null }, large: null },
+  } } };
+  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: p,
+    prepare(mock) {
+      const tab = Object.values(mock.state.tabs).find((t) => mock.state.tabSpace[t.id] === mock.space.id && !t.active)!;
+      mock.state = { ...mock.state, tabs: { ...mock.state.tabs, [tab.id]: { ...tab, mid: 't-source' } } };
+    },
+  }), brief);
+  await ev(() => T.rtSetUi({ settingsPage: true }));
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Smart Intelligence', 'Keyboard']);
+  assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
+  await page.click('.settings-category[data-category="brief"]');
+  assert.deepEqual(await text('.pane-title'), ['Smart Intelligence']);
+  assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
+  assert.deepEqual(await text('.settings-form .setting-group'), ['Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
+  await page.locator('.settings-form button').filter({ hasText: 'Create a local Brief' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.digest');
+  const sourceId = 'b-' + 'a'.repeat(64);
+  const space = await ev((id) => {
+    const space = T.rtVm().space;
+    T.rtSetUi({ briefPreview: { space, request: 42, digest: true, mode: 'single',
+      groups: [{ topic: 'Recent pages', tabs: [{ id, title: 'Book club', activity: { at: 1790000000000, visits: 3, kept: false } }] }] } });
+    return space;
+  }, sourceId);
+  assert.match((await text('.settings-form')).join(' '), /You visited “Book club” 3 times/);
+  await page.locator('.settings-form button').filter({ hasText: 'Book club' }).click();
+  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['brief.source', { space, request: 42, source: sourceId }]);
+  const source = await ev(() => {
+    T.rtSetUi({ briefPreview: { space: T.rtVm().space, request: 1, mode: 'single',
+      groups: [{ topic: 'Recent tabs', tabs: [{ id: 't-source', title: 'Orchard harvest' }] }] } });
+    T.rtSentClear();
+    return Object.values(T.rtState().tabs).find((t) => t.mid === 't-source')!.id;
+  });
+  await page.locator('.settings-form button').filter({ hasText: 'Orchard harvest' }).click();
+  assert.ok(await ev((id) => T.rtSent().some(([name, arg]) => name === 'activateTab' && arg.tabId === id), source), 'opens the cited tab');
+  await page.click('.settings-category[data-category="tabs"]');
+  await page.click('.settings-category[data-category="brief"]');
+  assert.ok(!(await text('.settings-form button')).includes('Orchard harvest'), 'leaving Brief clears the preview');
+  await page.locator('.settings-form button').filter({ hasText: 'Open Brief' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.open');
+  await ev(() => T.rtSetUi({ settingsPage: false, briefPage: true }));
+  assert.deepEqual(await text('.brief-page h1'), ['Brief']);
+  assert.equal(await count('.brief-page select, .settings-nav'), 0);
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.page');
+  await page.locator('.brief-page button').filter({ hasText: 'Include app activity' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.activity');
+  await page.locator('.brief-page button').filter({ hasText: 'Remember for 7 days' }).click();
+  assert.equal(await ev(() => T.rtPerformedFull().at(-1)?.[1]?.action), 'remember');
+  await page.locator('.brief-page button').filter({ hasText: 'Show calendar' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.calendar');
+  await page.locator('.brief-page button').filter({ hasText: 'Enable morning updates' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.morning');
+  assert.deepEqual(await ev(() => T.rtRefused()), []);
+  await ev(() => T.unmountRuntime());
+
+  // The active hosted row can open the native panel. Only the row number leaves the theme.
+  const active = await ev((p) => {
+    let active = -1;
+    T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform: p,
+      prepare(mock) {
+        active = Number(mock.space.today[0].id);
+        mock.activate(active);
+      },
+    });
+    return active;
+  }, brief);
+  await page.locator('a.tab:not(.pin)').first().click({ button: 'right' });
+  await page.getByText('Ask Smart Intelligence…', { exact: true }).click();
+  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['intelligence.open', { tabId: active }]);
+  assert.deepEqual(await ev(() => T.rtRefused()), []);
+  await ev(() => T.unmountRuntime());
+
   // A real session uses numeric live tab ids and stable item ids for parentage.
   await ev((platform) => T.mountRuntime({
     container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform,

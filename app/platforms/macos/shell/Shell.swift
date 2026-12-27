@@ -153,6 +153,12 @@ final class Shell: ExtensionLinkDelegate {
     var devHooks: DevHooks? // DEV-HOOK: the dev-only test hook (DevHooks.swift), only with Options.devHooksOn
     // ---- user themes (ShellThemes.swift) ----
     lazy var userThemes = UserThemes(harness: options.harness, themeStore: options.themeStore ?? ThemeStoreClient.environmentStore)
+    // ---- the Brief's AI (ShellBrief.swift): in a test, its settings in a folder of its own, no prompt shown, no keychain ----
+    var chatPanel: SmartChatPanel?
+    lazy var briefSettings: BriefSettings = options.harness
+        ? BriefSettings(ai: BriefAI(root: FileManager.default.temporaryDirectory.appendingPathComponent("margin-brief-\(UUID().uuidString)", isDirectory: true)),
+                        prompt: { _, _, _, _, _, then in then(nil) }, keys: ({ _ in false }, { _, _ in false }, { _ in false }), onDevice: { false })
+        : BriefSettings()
 
     init(link: SocketLink, apps: AppWatch, hotKeys: HotKeyRegistrar, options: Options = Options()) {
         self.link = link
@@ -227,6 +233,15 @@ final class Shell: ExtensionLinkDelegate {
         stopped = false
         if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
         link.start()
+        if !options.harness {
+            briefSettings.readCalendar = { await BriefCalendar.upcoming() }
+            briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
+                                         spaces: Set(library.spaces().map(\.id)))
+            briefSettings.activity.onExpiration = { [weak self] in
+                if let self { self.briefSettings.morning.publish(self) }
+            }
+            briefSettings.morning.start(self, defaults: .standard)
+        }
         startSafariNames()
         appsStart()
         // DEV-HOOK: heard only while MarginDevHooks is YES.
@@ -241,6 +256,8 @@ final class Shell: ExtensionLinkDelegate {
     func stop(then: @escaping () -> Void) {
         if let host, host.needsQuitCleanup, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
         stopped = true
+        briefSettings.morning.stop()
+        briefSettings.activity.stop()
         pollTimer?.invalidate()
         shortcuts.set(active: false)
         shortcuts.setQuitGuard(active: false)

@@ -140,6 +140,25 @@ final class Library {
     // fromStorage), the items as kept tabs with their targets, and `library: { v, imported }`.
     func snapshot() -> JSONObject { core.call(["type": "snapshot"])["snapshot"] as? JSONObject ?? [:] }
 
+    // Read-only. Only the core resolves the model's numbers to real items.
+    func briefPreview(window: Int, space: String, at: Double, digest: Bool, onDevice: Bool, stamp: String = "", answer: JSONObject? = nil, writing: JSONObject? = nil) -> JSONObject {
+        var request: JSONObject = ["type": digest ? "brief.digest" : "brief.preview", "window": window, "space": space,
+                                   "at": at, "stamp": stamp, "onDevice": onDevice, "write": digest]
+        if let writing { request["writing"] = writing }
+        if let answer { request["answer"] = answer }
+        return core.call(request)
+    }
+
+    // Resolve the source again before opening it. Only the native library chooses a destination.
+    func openBriefSource(window: Int, space: String, id: String) -> Bool {
+        let source = core.call(["type": "brief.source", "window": window, "space": space, "at": now(), "source": id])
+        if let tab = source["tabId"] as? String {
+            return perform("activateTab", ["windowId": window, "tabId": tab]).ok
+        }
+        guard let url = source["url"] as? String, let title = source["title"] as? String else { return false }
+        return perform("newTab", ["windowId": window, "spaceId": space, "url": url, "title": title]).ok
+    }
+
     // The actions perform() takes.
     var actions: [String] { core.call(["type": "actions"])["actions"] as? [String] ?? [] }
 
@@ -161,6 +180,7 @@ final class Library {
         core.call(["type": "item", "collection": collection, "id": id])["value"] as? JSONObject
     }
 
+    func chatItem(_ id: String) -> JSONObject? { item("tabs", id) }
     func address(ofItem id: String) -> String? { item("tabs", id)?["url"] as? String }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }

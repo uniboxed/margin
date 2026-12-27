@@ -4,6 +4,7 @@
 // The copy's own spaces, pins, folders, favorites, splits, tabs and archive are gone (DECISIONS.md 2026-12-02, the TS
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
+import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
 import { api, isOwner, mutate, thisCopy } from './store.ts';
@@ -487,6 +488,25 @@ export const handlers = {
   async hostTags(message: { windows?: unknown }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.retag(message);
+  },
+  async hostChatText(message: { itemId?: string, page?: boolean, compare?: string, expected?: string }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('Only Margin can ask for an excerpt');
+    const compare = message.compare === 'editor' || message.compare === 'page' ? message.compare : null;
+    const expected = message.expected ?? null;
+    const valid = (key: unknown) => typeof key === 'string' && /^[0-9a-f]{32}$/.test(key);
+    if ((message.compare != null && !compare) || (expected !== null && (!compare || !valid(expected)))) return { text: null };
+    let identity: string | null = null;
+    const text = await hostedTabs.chatText(message.itemId, async (tabId, url) => {
+      const rows = await api.scripting.executeScript({
+        target: { tabId }, func: chatExcerpt, args: [url, !!compare || message.page === true, compare, expected],
+      });
+      const result = rows?.[0]?.result;
+      if (!compare) return result;
+      if (!result || typeof result !== 'object' || !valid(result.identity) || (expected && result.identity !== expected)) return null;
+      identity = result.identity;
+      return result.text;
+    }, compare === 'editor');
+    return text !== null && identity ? { text, identity } : { text };
   },
   async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

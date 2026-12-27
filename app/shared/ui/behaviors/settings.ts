@@ -13,6 +13,7 @@ import { spaceThemesOn } from '../space-theme.ts';
 import { motionSummary } from '../theme-motion.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, browserFixOf, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -21,7 +22,7 @@ const NAMES: Set<string | undefined> = new Set(['setting-number', 'setting-toggl
 const wellColor = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : '#000000');
 
 type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo'> & {
-  readonly vm: { space: { id: string }, settingsForm: NonNullable<Rt['vm']>['settingsForm'] } | null,
+  readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'] } | null,
 };
 
 export function installSettings(rt: SettingsHost) {
@@ -91,6 +92,13 @@ export function installSettings(rt: SettingsHost) {
 
   function save(el: Element, value: string | boolean) {
     const f = fieldOf(el);
+    // Settings › Brief: a tier's AI chosen, Margin.app's to keep (it may ask for a model's name first: ShellBrief.swift).
+    if (f?.id.startsWith(BRIEF_CHOOSE)) {
+      const ask = briefRequest(f.id, String(value));
+      const ok = !!ask && rt.host.perform?.(ask.name, ask.arg) === true;
+      if (!ok) sync();
+      return ok;
+    }
     // Theme, with a space shown: that space's theme (each space has its own, 2026-11-20; ui/space-theme.ts), checked as
     // any action against the themes Margin has. Without one: the profile's, as before.
     const spaceId = rt.vm?.space?.id;
@@ -172,8 +180,22 @@ export function installSettings(rt: SettingsHost) {
     rt.host.perform?.('theme.store.open');
   }
 
+  // Settings › Brief drawn for the first time (Margin.app's word on it not had yet): asked for.
+  let briefAsked = false;
+  function askBrief() {
+    const space = rt.vm?.space.id;
+    if (rt.vm?.launcher?.brief && space && !rt.ui.briefSession) {
+      const request = Date.now();
+      rt.setUi({ briefSession: { request, space } });
+      rt.host.perform?.('brief.page', { request, space });
+    }
+    if (briefAsked || !rt.vm?.settingsForm?.fields.some((x) => x.id === 'briefAiLoading')) return;
+    briefAsked = true;
+    rt.host.perform?.('brief.ai.open');
+  }
+
   return {
-    afterRender() { sync(); askStore(); },
+    afterRender() { sync(); askStore(); askBrief(); },
     /** A button of the form (settings.run). */
     run(id: string) {
       shareRequest++;
@@ -204,6 +226,61 @@ export function installSettings(rt: SettingsHost) {
       if (id.startsWith(STORE_TRY) && f) {
         status(id, 'Downloading it…');
         return rt.host.perform?.('theme.store.try', { id: id.slice(STORE_TRY.length) }) === true;
+      }
+      // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
+      // a tier's AI tested (its line says what came of it).
+      if (f && id === 'briefOpen') return rt.host.perform?.('brief.open') === true;
+      const page = rt.ui.briefSession;
+      if (f && page && (id === 'briefApps' || id === 'briefClearSaved' || id === 'briefMemory')) {
+        const action = id === 'briefMemory' ? (page.activity?.storageError ? 'retry' : page.activity?.remembered ? 'forget' : 'remember')
+          : id === 'briefClearSaved' ? 'clear' : page.activity?.enabled ? 'disable' : 'enable';
+        return rt.host.perform?.('brief.activity', { request: page.request, space: page.space, action }) === true;
+      }
+      if (f && page && id === 'briefMorning') {
+        return rt.host.perform?.('brief.morning', { request: page.request, space: page.space, enable: !page.enabled }) === true;
+      }
+      if (f && page && id === 'briefCalendar') {
+        if (page.calendar?.status === 'pending') return false;
+        if (page.calendar?.status === 'ready') {
+          rt.setUi({ briefSession: { ...page, calendar: undefined } });
+          return true;
+        }
+        const request = Date.now();
+        const sent = rt.host.perform?.('brief.calendar', { request, space: page.space }) === true;
+        rt.setUi({ briefSession: { ...page, calendar: { request, status: sent ? 'pending' : 'unavailable', events: [] } } });
+        return sent;
+      }
+      if (f && (id === 'briefPreview' || id === 'briefDigest')) {
+        const space = rt.vm?.space.id;
+        if (!space || rt.ui.briefPreview?.mode === 'pending') return false;
+        const request = Date.now();
+        const digest = id === 'briefDigest';
+        const sent = rt.host.perform?.(digest ? 'brief.digest' : 'brief.preview', { request, space }) === true;
+        rt.setUi({ briefPreview: { request, space, digest, page: page?.request, mode: sent ? 'pending' : 'error', groups: [] } });
+        return sent;
+      }
+      if (f && id.startsWith(BRIEF_TAB)) {
+        const mid = id.slice(BRIEF_TAB.length);
+        const state = rt.state;
+        const space = rt.ui.briefPreview?.space;
+        if (!state || !space || space !== rt.vm?.space.id) return false;
+        if (rt.ui.briefPreview?.digest) {
+          const { request, groups } = rt.ui.briefPreview;
+          const source = groups.flatMap((g) => g.tabs).find((_, i) => sourceButton(request, i) === id);
+          return !!source && rt.host.perform?.('brief.source', { space, request, source: source.id }) === true;
+        }
+        const live = Object.values(state.tabs ?? {}).find((t) => t.mid === mid && state.tabSpace?.[t.id] === space);
+        if (!live && state.keptTabs?.[mid]?.spaceId !== space) {
+          rt.setUi({ briefPreview: { ...rt.ui.briefPreview!, mode: 'changed', groups: [] } });
+          return false;
+        }
+        return rt.dispatch('tab.activate', live?.id ?? mid, 'behavior');
+      }
+      if (f && isBriefField(id)) {
+        const ask = briefRequest(id);
+        if (!ask) return false;
+        if (id.startsWith(BRIEF_TEST)) status(id, 'Asking it…');
+        return rt.host.perform?.(ask.name, ask.arg) === true;
       }
       // A space transition's preview (Margin.app on the Mac): the one chosen played over this window as it is.
       if (id === 'previewTransition' && f) {

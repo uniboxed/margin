@@ -39,6 +39,7 @@ export const ACTIONS = Object.freeze({
   'tab.new': 'optional-space',
   'tab.pin': 'tab',
   'tab.unpin': 'pin',
+  'tab.ask': 'tab',
   'tab.copyUrl': 'optional-tab',
   'tab.markdown': 'tab',
   'tab.preview': 'tab',
@@ -226,7 +227,7 @@ export const isAction = (name: string) => typeof name === 'string' && Object.has
 // "Really delete?").
 export const BEHAVIOR_ONLY = Object.freeze(new Set([
   ...Object.entries(ACTIONS).filter(([, kind]) => typeof kind === 'object').map(([name]) => name),
-  'space.delete',
+  'space.delete', 'tab.ask',
 ]));
 
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
@@ -236,7 +237,7 @@ export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
-export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'themes', 'tabs', 'browsing', 'apps', 'browser', 'keyboard']);
+export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'themes', 'tabs', 'browsing', 'apps', 'browser', 'brief', 'keyboard']);
 
 // An id as the state holds it: a tab id is a safe integer (the browser's),
 // other ids are short strings of letters, digits, '-', '_' and ':'.
@@ -551,6 +552,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
   switch (name) {
     // A tab that isn't open opens in this window (the app has no page to say which).
     case 'tab.activate': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });
+    case 'tab.ask': return { kind: 'host', name: 'intelligence.open', arg: { tabId: arg } };
     case 'tab.close': return send('closeTab', { tabId: arg, ...show });
     case 'tab.new':
       return arg == null || arg === '' ? { kind: 'local', name: 'palette.open', arg: { newTab: true } } : send('newTab', { windowId, spaceId: arg });

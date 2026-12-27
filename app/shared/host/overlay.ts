@@ -35,6 +35,7 @@ import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
+import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
@@ -1494,6 +1495,38 @@ function onMessage(msg: any) {
     // A Settings button's line from the app host's own work (Clear history…'s: ui/host-app.ts), its key one it says.
     case 'settingsStatus':
       if (msg.key === 'clearHistory') themeStatus(msg.key, String(msg.text ?? '').slice(0, 100), msg.error === true);
+      return;
+    // Settings › Brief (ShellBrief.swift): a choice refused, a key kept or removed, a Test's answer, on its own line.
+    case 'briefCalendar': {
+      const session = runtime?.ui.briefSession;
+      const briefSession = session && calendarReply(session, msg);
+      if (briefSession) runtime?.setUi({ briefSession });
+      return;
+    }
+    case 'briefPage': {
+      const page = runtime?.ui.briefSession;
+      if (!page || page.request !== msg.request || page.space !== msg.space) return;
+      const at = Number.isFinite(msg.at) ? msg.at : undefined;
+      const briefSession = { ...page, activity: briefActivity(msg.activity), enabled: msg.enabled === true, elsewhere: msg.elsewhere === true,
+        running: msg.running === true, changed: msg.changed === true, error: msg.error === true, at };
+      let briefPreview = runtime?.ui.briefPreview;
+      if (briefPreview?.automatic && (!briefSession.enabled || briefSession.changed)) briefPreview = null;
+      if (briefSession.enabled && msg.result && at && at !== page.at && (!briefPreview || briefPreview.request < at)) {
+        const request = Math.trunc(at);
+        briefPreview = previewReply({ request, space: page.space, digest: true, automatic: true, page: page.request, mode: 'pending', groups: [] },
+          { ...msg.result, request, space: page.space });
+      }
+      runtime?.setUi({ briefSession, briefPreview });
+      return;
+    }
+    case 'briefSourceFailed':
+    case 'briefPreview': {
+      const briefPreview = previewReply(runtime?.ui.briefPreview, msg);
+      if (briefPreview) runtime?.setUi({ briefPreview });
+      return;
+    }
+    case 'briefAiResult':
+      if (briefKey(msg.key)) themeStatus(msg.key, String(msg.message ?? '').slice(0, 300) || null, msg.ok !== true);
       return;
     case 'themeStoreBusy':
       if (storeKey(msg.key)) themeStatus(msg.key, String(msg.text ?? '').slice(0, 100));

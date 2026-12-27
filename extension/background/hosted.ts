@@ -37,7 +37,7 @@
 import { isNewTabPage } from '../shared/view.ts';
 import { appLog } from './switch-log.ts';
 
-type Tab = { id?: number, windowId?: number, width?: number, height?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
+type Tab = { incognito?: boolean, id?: number, windowId?: number, width?: number, height?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
@@ -933,6 +933,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         }
       }
       return { tags: out };
+    },
+    // Read only an already-tagged foreground item, never search other windows by address.
+    async chatText(itemId: unknown, read: (tabId: number, url: string) => Promise<unknown>, allowEmpty = false): Promise<string | null> {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) return null;
+      const id = byItem.get(itemId);
+      if (id == null) return null;
+      const current = async () => {
+        const tab = await tabs().get(id).catch(() => null);
+        return tab?.id === id && byItem.get(itemId) === id && tab.active && !tab.incognito &&
+          tab.windowId != null && shownIn.has(tab.windowId) && !tab.pendingUrl && tab.url && /^https?:\/\//i.test(tab.url) ? tab : null;
+      };
+      const before = await current();
+      if (!before?.url) return null;
+      const text = await read(id, before.url).catch(() => null);
+      const after = await current();
+      if (!after || after.url !== before.url || after.windowId !== before.windowId || typeof text !== 'string') return null;
+      return text.trim().slice(0, 1800) || (allowEmpty ? '' : null);
     },
     async picture({ windowId, itemId, screenshot, whole, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');

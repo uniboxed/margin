@@ -54,7 +54,7 @@ function relaySocket(path: string, app: Awaited<ReturnType<typeof startFakeApp>>
 
 // One page to show as an item: a plain, opaque page.
 async function site() {
-  const server: Server = createServer((_, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Item page</title><body style="background:#2a6;margin:0;height:100vh">item</body>'); });
+  const server: Server = createServer((_, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Item page</title><body style="background:#2a6;margin:0;height:100vh"><main><p>Orchard schedule</p><div hidden>hidden</div><form><textarea>draft</textarea></form><div contenteditable>private edit</div><div style="display:none">secret</div><p>Tuesday</p></main></body>'); });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/item`, close: () => new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
 }
@@ -153,9 +153,52 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const picture = await ask('hostPicture', { windowId: win, itemId: 't-e2eitem' });
     assert.match(String(picture?.data ?? ''), /^data:image\/(jpeg|png);base64,/, 'a picture of the page');
 
+    // A request from the app attaches only the selected passage or the page excerpt the user chose.
+    const chat = (page: boolean) => ask('hostChatText', { itemId: 't-e2eitem', page });
+    assert.deepEqual(await chat(false), { text: null });
+    assert.deepEqual(await chat(true), { text: 'Orchard schedule Tuesday' });
+    const article = context.pages().find((p: import('playwright').Page) => p.url() === page.url);
+    await article.evaluate(() => {
+      const text = document.querySelector('p')!.firstChild!;
+      getSelection()!.setBaseAndExtent(text, 0, text, 7);
+    });
+    assert.deepEqual(await chat(false), { text: 'Orchard' });
+
+    const compare = (compare: 'page' | 'editor', expected?: string) => ask('hostChatText', { itemId: 't-e2eitem', compare, expected });
+    const before = await compare('page');
+    assert.equal(before.text, 'Orchard schedule Tuesday');
+    assert.match(before.identity, /^[0-9a-f]{32}$/);
+    await article.evaluate(() => { document.querySelector('p')!.textContent = 'Updated schedule'; });
+    assert.deepEqual(await compare('page', before.identity), { identity: before.identity, text: 'Updated schedule Tuesday' });
+    assert.deepEqual(await compare('page', 'bad'), { text: null });
+    assert.deepEqual(await compare('editor'), { text: null }, 'never fall back to the body for an editor');
+    await article.locator('[contenteditable]').focus();
+    const editor = await compare('editor');
+    assert.equal(editor.text, 'private edit');
+    assert.notEqual(editor.identity, before.identity);
+    await article.locator('[contenteditable]').fill('New draft');
+    assert.deepEqual(await compare('editor', editor.identity), { identity: editor.identity, text: 'New draft' });
+    assert.deepEqual(await chat(true), { text: 'Updated schedule Tuesday' }, 'ordinary excerpts still omit the editor');
+    await article.locator('[contenteditable]').fill('');
+    assert.deepEqual(await compare('editor', editor.identity), { identity: editor.identity, text: '' });
+    await article.evaluate(() => {
+      const next = document.createElement('div');
+      next.contentEditable = 'true';
+      next.textContent = 'Different document';
+      document.body.append(next);
+      next.focus();
+    });
+    assert.deepEqual(await compare('editor', editor.identity), { text: null }, 'a different editor is refused');
+    await article.evaluate(() => { document.querySelector('form')!.append(document.activeElement!); });
+    await article.locator('form [contenteditable]').focus();
+    assert.deepEqual(await compare('editor'), { text: null }, 'form editors are excluded');
+    await article.evaluate(() => { const main = document.querySelector('main')!; main.replaceWith(main.cloneNode(true)); });
+    assert.deepEqual(await compare('page', before.identity), { text: null }, 'replaced page content invalidates comparison');
+
     // A second item, then the first again: a tab switch only.
     const second = await ask('hostShow', { windowId: win, itemId: 't-e2eitem2', url: 'about:blank' });
     assert.notEqual(second.tabId, shown.tabId);
+    assert.deepEqual(await chat(true), { text: null }, 'a background item never contributes text');
     const again = await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url });
     assert.deepEqual({ tabId: again.tabId, created: again.created }, { tabId: shown.tabId, created: false });
     assert.deepEqual(Object.keys(again).filter((k) => k !== 'color'), ['tabId', 'created'], 'nothing else');
@@ -214,18 +257,18 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await size(600);
     const scrolled = () => item.evaluate(() => ({ at: scrollY, tall: innerHeight }));
     await item.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div id="tall" style="height:4000px"></div>'); scrollTo(0, 300); });
-    const before = await scrolled();
+    const top = await scrolled();
     assert.deepEqual(await ask('hostHold', { windowId: lent.windowId, on: true }), { held: true });
     await size(550);
-    await until(async () => (await scrolled()).tall === before.tall - 50 && (await scrolled()).at === before.at + 50, { timeout: 5000, interval: 50, what: 'scrolled by as much as its box starts lower' });
+    await until(async () => (await scrolled()).tall === top.tall - 50 && (await scrolled()).at === top.at + 50, { timeout: 5000, interval: 50, what: 'scrolled by as much as its box starts lower' });
     assert.deepEqual(await ask('hostHold', { windowId: lent.windowId, on: false }), { held: true });
     await size(600);
-    await until(async () => (await scrolled()).tall === before.tall && (await scrolled()).at === before.at, { timeout: 5000, interval: 50, what: 'back where it was' });
+    await until(async () => (await scrolled()).tall === top.tall && (await scrolled()).at === top.at, { timeout: 5000, interval: 50, what: 'back where it was' });
     await size(550);
-    await until(async () => (await scrolled()).tall === before.tall - 50, { timeout: 5000, interval: 50, what: 'smaller again' });
+    await until(async () => (await scrolled()).tall === top.tall - 50, { timeout: 5000, interval: 50, what: 'smaller again' });
     await size(600);
-    // (Its height is said a moment before it hears of it.)
-    await until(async () => (await scrolled()).tall === before.tall && (await scrolled()).at === before.at, { timeout: 5000, interval: 50, what: 'let go: where it was' });
+    // (Its height is said a moment top it hears of it.)
+    await until(async () => (await scrolled()).tall === top.tall && (await scrolled()).at === top.at, { timeout: 5000, interval: 50, what: 'let go: where it was' });
     await item.evaluate(() => { document.getElementById('tall')!.remove(); });
     assert.deepEqual(await ask('hostHold', { windowId: 999_999, on: true }), { held: false }, 'no window of the app\'s');
 
