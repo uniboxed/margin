@@ -114,33 +114,45 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       });
       await t.test('the list\'s own scroller shows as it scrolls, over the resize edge, and gives way to the edge at once', async () => {
         const list = page.locator('.tabs-section');
-        const knob = () => page.evaluate(() => {
-          const bar = document.querySelector('.tab-scroller')!, side = document.querySelector('.margin-sidebar')!.getBoundingClientRect();
-          const k = getComputedStyle(bar, '::before'), box = bar.getBoundingClientRect();
-          return { on: bar.hasAttribute('m-scrolling'), right: Math.round(side.right - box.right), width: box.width, size: parseFloat(k.height),
-            edge: getComputedStyle(document.querySelector('.resizer')!, '::after').opacity, native: getComputedStyle(document.querySelector('.tabs-section')!).scrollbarWidth };
+        const gone = () => page.waitForFunction(() => !document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'));
+        await gone(); // (of the scrolls just before)
+        // (It shows for 0.9 s after a scroll, less than a word to a browser on a busy Mac may take: the page itself notes
+        // each time it came, how it was then, and how faint the edge's bar got meanwhile.)
+        await page.evaluate(() => {
+          const bar = document.querySelector('.tab-scroller')!, seen = (window as any).__knob = { shown: [] as unknown[], edge: 1 };
+          const edge = () => getComputedStyle(document.querySelector('.resizer')!, '::after').opacity;
+          const look = () => { if (bar.hasAttribute('m-scrolling')) { seen.edge = Math.min(seen.edge, parseFloat(edge())); requestAnimationFrame(look); } };
+          new MutationObserver(() => {
+            if (!bar.hasAttribute('m-scrolling')) return;
+            const side = document.querySelector('.margin-sidebar')!.getBoundingClientRect(), box = bar.getBoundingClientRect();
+            seen.shown.push({ right: Math.round(side.right - box.right), width: box.width, size: parseFloat(getComputedStyle(bar, '::before').height),
+              native: getComputedStyle(document.querySelector('.tabs-section')!).scrollbarWidth });
+            look();
+          }).observe(bar, { attributeFilter: ['m-scrolling'] });
         });
+        const shows = (times: number) => page.waitForFunction((n) => (window as any).__knob.shown.length >= n, times);
         const box = (await list.boundingBox())!;
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.wheel(0, 200);
-        await page.waitForFunction(() => document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'));
-        const shown = await knob();
-        assert.deepEqual([shown.on, shown.right, shown.width, shown.native], [true, 3, 4, 'none'], 'Arc\'s knob, 4 pt, 3 pt in; macOS\'s none');
+        await shows(1);
+        const [shown] = await page.evaluate(() => (window as any).__knob.shown as { right: number, width: number, size: number, native: string }[]);
+        assert.deepEqual([shown.right, shown.width, shown.native], [3, 4, 'none'], 'Arc\'s knob, 4 pt, 3 pt in; macOS\'s none');
         assert.ok(shown.size >= 24, 'a knob of its length: ' + shown.size);
+        await gone();
         const edge = (await page.locator('.resizer').boundingBox())!;
         await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+        await page.evaluate(() => { (window as any).__knob.edge = 1; });
         await page.mouse.wheel(0, 120);
-        await page.waitForFunction(() => document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'));
+        await shows(2);
         // (Scrolling over the edge: the knob over it, the edge's bar faded out.)
-        await page.waitForFunction(() => getComputedStyle(document.querySelector('.resizer')!, '::after').opacity === '0');
+        await page.waitForFunction(() => (window as any).__knob.edge === 0);
         await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 6);
-        await page.waitForFunction(() => !document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'));
-
+        await gone();
         await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('.resizer')!, '::after').opacity) - 0.22) < 0.005);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.wheel(0, -120);
-        await page.waitForFunction(() => document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'));
-        await page.waitForFunction(() => !document.querySelector('.tab-scroller')!.hasAttribute('m-scrolling'), null, { timeout: 2000 });
+        await shows(3);
+        await gone();
         await list.evaluate(el => el.scrollTo(0, 0));
       });
       await t.test('the + control toggles and Escape dismisses only the open level', async () => {
