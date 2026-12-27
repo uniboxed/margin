@@ -3344,12 +3344,14 @@ final class HostEngine {
             }
         }
     }
-    // Another app's window over one of these (none said: what's shown).
+    // Another app's window over one of these (none said: what's shown), where Margin is. (One off every display or on another one
+    // counted too, as long as it was in front: at each press in a pane that lies under another the app over it was the front one
+    // again for 0.12 s, all of the one pressed pale and back, 2026-12-26.)
     private func covered(_ windows: Set<Int>? = nil) -> Bool {
         var left = windows ?? Set(visible.keys.compactMap { hosts[$0]?.window })
-        let own = pids.union([self.own])
-        for w in sys.onScreenWindows() ?? [] where w.layer == 0 && !left.isEmpty {
-            if left.remove(w.number) == nil, !own.contains(w.pid), w.alpha > 0, w.bounds.width >= 100, w.bounds.height >= 60 { return true }
+        let list = sys.onScreenWindows() ?? [], own = pids.union([self.own]), base = list.first { $0.number == marginWindow }?.bounds ?? .infinite
+        for w in list where w.layer == 0 && !left.isEmpty {
+            if left.remove(w.number) == nil, !own.contains(w.pid), w.alpha > 0, w.bounds.width >= 100, w.bounds.height >= 60, w.bounds.intersects(base) { return true }
         }
         return false
     }

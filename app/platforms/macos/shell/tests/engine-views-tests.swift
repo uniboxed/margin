@@ -765,6 +765,31 @@ private func underTests() {
         }
         check("under: opened by its arrow\(stage ? ", with Stage Manager" : ""): as before, then all of it", seen.count == 2 && holds.each.count == had + 1 && (holds.each.last ?? 9) < 0.5 && !r.world.frozen && r.keys == "Big", "\(seen) \(holds.each) \(r.order)")
     }
+    // A press given to it with another app's window up there: one that isn't where Margin is changes nothing, one that
+    // is goes behind it all. (Any window counted, one far off the display too: the app over it was the front one again for 0.12 s,
+    // and the whole of the one pressed went pale and back, HostsMachine under Warp, 2026-12-26.)
+    for (what, at, covers) in [("off the display", CGRect(x: -10000, y: -10000, width: 300, height: 200), false),
+                               ("on another display", CGRect(x: 1800, y: 200, width: 600, height: 400), false),
+                               ("over its pane", CGRect(x: side(1, of: 3).minX + 40, y: 300, width: 200, height: 200), true)] {
+        let r = big(CGSize(width: 900, height: 600))
+        r.split(["Notes", "Big", "TextEdit"], focused: "TextEdit")
+        r.pass(2)
+        let its = r.world.start("test.Aside", windows: 0), n = r.world.newWindow(of: its, at, in: FakeHostWorld.marginSpace, quietly: true)
+        r.world.puts(n, over: r.window("TextEdit"))
+        var fronts: [String] = []
+        let before = r.world.onClock, name = { r.world.front == r.pid("Big") ? "Big" : r.world.front == r.pid("TextEdit") ? "TextEdit" : "another" }
+        r.world.onClock = { before?(); if fronts.last != name() { fronts.append(name()) } }
+        let did = r.during {
+            _ = r.world.keysOnly(pid: r.pid("Big"), window: r.window("Big"), from: [])
+            r.run { _ = await r.engine.focus(r.id("Big"), fronted: true) }
+            r.pass(1)
+        }
+        r.world.onClock = before
+        lies("under: pressed with another app's window \(what): the keys", r, "TextEdit", over: "Big", keys: "Big")
+        if covers { check("under: ...that one behind it all", r.world.order().firstIndex(of: n)! > r.world.order().firstIndex(of: r.window("Big"))!, r.order) } else {
+            check("under: ...the front app all along, nothing raised", fronts == ["Big"] && !did.calls.contains { $0.hasPrefix("raise") || $0.hasPrefix("front") }, "\(fronts) \(did.calls)")
+        }
+    }
     // Its keys come and go: nothing is raised for them. Put on top by its app, or by macOS: under again.
     do {
         let r = big(CGSize(width: 900, height: 600))
