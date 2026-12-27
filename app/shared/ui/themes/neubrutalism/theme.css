@@ -15,6 +15,9 @@
   --ground: var(--tint);
   --dots: rgba(29, 27, 22, .13);
 
+  /* A row, and a favorite’s tile (the theme store’s options make them smaller or bigger: ui/theme-options). */
+  --row-h: 30px;
+  --tile-h: 36px;
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
   /* Above the card: as much as shows past its offset shadow at its right and bottom (the frame less the shadow's 4 px:
@@ -282,7 +285,7 @@
 .folders { display: flex; flex-direction: column; gap: 2px; }
 /* A folder: a plain row (chevron, name, count), no card; its tabs under it, a step in. */
 .folder { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
-.folder-head { width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.folder-head { width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--fg); }
 .chev { width: 13px; height: 13px; stroke-width: 2.6; transform: rotate(-90deg); transition: transform .2s var(--ease); }
 .folder.open > .folder-head .chev, .folder-head.nested.open .chev { transform: none; }
 .folder-name { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -291,7 +294,7 @@
 
 /* A tab: a 30 px row on the ground; under the pointer a soft wash; the one shown a card (white, or the space's colour
    in dark), its line and its 2 px shadow, lifted by a pixel. */
-.tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--fg); }
+.tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--fg); }
 /* The chosen tab: a card lifted a pixel, its line an inset ring (a rounded border of 1.5 px is drawn a shade apart once
    repainted). Lifted by an offset: a row's transform is Margin's, for its slides. */
 .tab.on { --ring: inset 0 0 0 1.5px var(--rim); position: relative; left: -1px; top: -1px; background-color: var(--sel-bg); color: var(--sel-fg); box-shadow: var(--ring), 2px 2px 0 var(--drop); }
@@ -333,7 +336,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .dash { flex: 1; border-top: 1.5px dashed color-mix(in srgb, var(--fg) 35%, transparent); }
 .clear { height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
 /* New tab: a row, its + in a small inked box, ⌘T muted at its end; marked as the tab shown while it's on its way. */
-.new-tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--fg); font-size: 13px; font-weight: 600; }
+.new-tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--fg); font-size: 13px; font-weight: 600; }
 .new-tab > .ico { width: 16px; height: 16px; padding: 2px; box-sizing: border-box; border: 1.5px solid var(--rim); border-radius: 5px; background: var(--primary); color: var(--on-primary); stroke-width: 3; }
 .new-tab:hover { transform: none; box-shadow: none; background-color: var(--hover); border-color: transparent; }
 .new-tab:active { transform: scale(.985); }
@@ -534,7 +537,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .chip.m-drop-into { outline: 1.5px dashed var(--fg); outline-offset: 3px; }
 .today-zone.m-drop-into .today { outline: 1.5px dashed var(--fg); outline-offset: 2px; border-radius: 9px; }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--fg); }
-.nb.m-drag-tab .folders:empty { min-height: 30px; border: 1.5px dashed var(--fg); border-radius: 9px; }
+.nb.m-drag-tab .folders:empty { min-height: var(--row-h); border: 1.5px dashed var(--fg); border-radius: 9px; }
 
 /* A name edited in place (Margin's m-rename). */
 .m-renaming { outline: 1.5px solid var(--rim); outline-offset: 2px; border-radius: 4px; background: var(--field); color: var(--ink); min-width: 2ch; text-transform: none; letter-spacing: normal; }
@@ -795,7 +798,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
   position: relative;
   display: grid;
   place-items: center;
-  height: 36px;
+  height: var(--tile-h);
   border-radius: 10px;
   text-decoration: none;
 }
@@ -814,7 +817,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; margin-bottom: -10px; /* (the column's gap after it, taken back) */ }
-.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: 36px; box-sizing: border-box; border: 1.5px dashed var(--fg); border-radius: 10px; background: var(--hover); }
+.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: var(--tile-h); box-sizing: border-box; border: 1.5px dashed var(--fg); border-radius: 10px; background: var(--hover); }
 .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--primary); border-color: var(--rim); }
 
 /* Nested folders: a sub-folder's row sits with its parent's pins; each level deeper, 14 px in. */
@@ -857,7 +860,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
   align-items: center;
   justify-content: flex-start;
   gap: 7px;
-  height: 26px;
+  height: calc(var(--row-h) - 4px);
   padding: 0 7px;
   border-radius: 7px;
   color: var(--fg);

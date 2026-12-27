@@ -17,6 +17,7 @@ import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
+import { chosenFor, tunedCss } from './theme-options.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
 export const BUILTIN_THEMES = PACKAGE_THEMES;
@@ -217,7 +218,8 @@ export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
   template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
   fonts: FontFace[], fontErrors: string[],
-  setSettings(values: Record<string, any> | null | undefined): void,
+  /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
+  setSettings(values: Record<string, any> | null | undefined): boolean,
   unload(): void,
 };
 
@@ -241,7 +243,17 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   sheet.replaceSync(report.css);
   const settingsSheet = new win.CSSStyleSheet();
   const manifest = report.manifest;
-  const setSettings = (saved: Record<string, any> | null | undefined) => settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
+  // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
+  // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
+  let tuned = '{}';
+  const setSettings = (saved: Record<string, any> | null | undefined) => {
+    settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
+    const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
+    if (now === tuned) return false;
+    tuned = now;
+    sheet.replaceSync(tunedCss(report.css, manifest.id, chosen));
+    return true;
+  };
   setSettings(settings);
   // (The checked manifest's fonts: theme-schema.ts.)
   const faces = manifest.fonts.map((f: { family: string, file: string, weight?: string, style?: string, unicodeRange?: string }) => new win.FontFace(f.family, files[f.file].slice().buffer, {

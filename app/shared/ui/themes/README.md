@@ -105,6 +105,14 @@ one invented library. After a change to a built-in's template, styles, fonts or 
 pictures and what they were drawn from; `tests/theme-pictures.test.ts` fails while they're older than the theme. A new
 built-in also needs its tagline and description in its `theme.json` and a place in `ui/theme-store/catalogue.ts`.
 
+## A built-in's options
+
+What a person can change on a theme's page in the store (`ui/theme-options.ts`) changes the numbers in the theme's own
+styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look's `--k-row`, `--k-tile`), `--frame-inset`,
+`font`, `border-radius` and the like. So a built-in keeps those in one place each and sizes a row's parts from them
+(`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
+one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
+
 ## Making and importing a theme
 
 1. **Start from a copy** of `neubrutalism/` (it uses every binding,

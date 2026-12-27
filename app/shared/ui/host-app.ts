@@ -683,7 +683,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.

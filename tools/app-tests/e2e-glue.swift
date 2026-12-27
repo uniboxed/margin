@@ -1640,6 +1640,21 @@ func glueResumeScenario() async {
     _ = library.perform("renameSpace", ["spaceId": shown, "background": NSNull()])
     _ = library.perform("deleteSpace", ["spaceId": night])
     check("a space's appearance: no background, none of its own", await until(3) { c.webView.appearance == nil })
+    // Its theme given a light or dark in the theme store (ui/theme-options.ts): the window in it, unless the space has its own.
+    func scheme(_ value: Any) { _ = h.made.source.perform("updateThemeSettings", ["themeId": "arcadia", "patch": ["marginScheme": value]]) }
+    scheme(other)
+    let themed = await until(3) { c.webView.appearance?.name == otherName }
+    check("a theme's light or dark: the window's web view, and the page, in it", themed, "\(String(describing: c.webView.appearance?.name))")
+    let themedPage = await waitJS(c.webView, pageDark(!systemDark))
+    check("a theme's light or dark: the page in it", themedPage)
+    let system = systemDark ? "dark" : "light", systemName: NSAppearance.Name = systemDark ? .darkAqua : .aqua
+    _ = library.perform("renameSpace", ["spaceId": shown, "background": look(system)])
+    check("a theme's light or dark: a space with its own keeps it", await until(3) { c.webView.appearance?.name == systemName })
+    _ = library.perform("renameSpace", ["spaceId": shown, "background": NSNull()])
+    scheme(NSNull())
+    let unthemed = await until(3) { c.webView.appearance == nil }
+    let unthemedPage = await waitJS(c.webView, pageDark(systemDark))
+    check("a theme's light or dark: put back, the system's again", unthemed && unthemedPage)
   }
 
   // ---- Edit Theme Color's glass (M2.9 step 5): the system's materials on while its panel is open ----

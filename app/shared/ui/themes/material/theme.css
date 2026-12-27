@@ -26,6 +26,9 @@
   /* The sidebarWidth setting (a length), 200–420. */
   --width: var(--m-sidebar-width, 280px);
   --pad: 12px;
+  /* A row, and a favorite’s tile (the theme store’s options make them smaller or bigger: ui/theme-options). */
+  --row-h: 44px;
+  --tile-h: 44px;
   /* The page card: inside the frame, right of the sidebar when it's docked; Material's large corner. */
   --card-left: var(--width);
   --card-inset: 8px;
@@ -1335,7 +1338,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
 .margin-sidebar .clear { top: 3px; right: 8px; height: 19px; padding: 0 10px; border-radius: 10px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 12px; font-weight: 500; }
 /* Rows: full pills, 44 high; the active indicator is the secondary container, its text on it. */
 .margin-sidebar :is(.pins, .tabs) { gap: 2px; }
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { gap: 12px; height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 500; letter-spacing: 0.1px; transition: transform 250ms var(--spring); }
+.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { gap: 12px; height: var(--row-h); padding: 0 16px; border-radius: 22px; font-weight: 500; letter-spacing: 0.1px; transition: transform 250ms var(--spring); }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { transform: scale(0.97); transition: transform 100ms var(--ease); }
 .margin-sidebar :is(.tab, .pin).active { color: var(--on-secondary-container); font-weight: 600; }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
@@ -1347,7 +1350,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
 .margin-sidebar .folder-icon .folder-front { fill: var(--on-surface-variant); fill-opacity: 0.16; }
 .margin-sidebar .m-renaming { height: 32px; line-height: 32px; padding: 0 12px; border-radius: 4px 4px 0 0; background: var(--sc-highest); outline: none; box-shadow: inset 0 -2px 0 var(--primary); }
 /* × on a row: a round icon button over the title's end. */
-.margin-sidebar .icon { top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; }
+.margin-sidebar .icon { top: calc((var(--row-h) - 28px) / 2); right: 8px; width: 28px; height: 28px; border-radius: 50%; }
 .margin-sidebar .icon:hover { background-image: linear-gradient(var(--press), var(--press)); }
 /* A tab loading: Material's circular indicator, in the primary colour. */
 .margin-sidebar .spinner { width: 16px; height: 16px; margin: 1px; border: 2px solid color-mix(in srgb, var(--primary) 22%, transparent); border-top-color: var(--primary); }
@@ -1375,8 +1378,8 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
     linear-gradient(var(--primary), var(--primary)) no-repeat 7.5px 50% / calc(100% - 7.5px) 2px;
 }
 .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { box-shadow: var(--elev-3); }
-.m3.m-drag-tab .margin-sidebar .pins:not(.has) { height: 44px; border-radius: 22px; border-color: var(--outline); }
-.m3.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { line-height: 41px; }
+.m3.m-drag-tab .margin-sidebar .pins:not(.has) { height: var(--row-h); border-radius: 22px; border-color: var(--outline); }
+.m3.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { line-height: calc(var(--row-h) - 3px); }
 .margin-sidebar .tabs.m-drop-into { border-radius: 22px; }
 /* The bottom bar: the spaces as the rail's destinations (the current one on its active indicator). */
 .margin-sidebar .bar { height: 56px; }
@@ -1562,7 +1565,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
   position: relative;
   display: grid;
   place-items: center;
-  height: 44px;
+  height: var(--tile-h);
   border-radius: 16px;
   background: var(--sc-low);
   color: var(--on-surface);
@@ -1588,7 +1591,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.favorites-drop-zone { position: absolute; left: var(--pad); right: var(--pad); top: 2px; height: 44px; box-sizing: border-box; border: 2px dashed var(--outline); border-radius: 16px; background: var(--sc-low); }
+.favorites-drop-zone { position: absolute; left: var(--pad); right: var(--pad); top: 2px; height: var(--tile-h); box-sizing: border-box; border: 2px dashed var(--outline); border-radius: 16px; background: var(--sc-low); }
 .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--primary); background: var(--sc-high); }
 
 /* Nested folders: each level indents by the step a folder's pins have (.pin.nested, 20 px), the rows as they were up to depth 1. */
@@ -1627,7 +1630,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: calc(var(--row-h) - 12px);
   padding: 0 10px;
   border: 0;
   border-radius: 999px;

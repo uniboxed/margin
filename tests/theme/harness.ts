@@ -593,7 +593,7 @@ const withRuntime = Object.assign(T, {
   rtMaterials() { return [...rt.materials]; },
   rtPanel() { return { open: rt.runtime!.panelOpen, rect: rt.runtime!.panelRect() }; },
   // A built-in theme's ground as Margin draws it for a space of another theme sliding in (ui/theme-grounds.ts).
-  themeGround(id: string, color: string | null, appearance: 'light' | 'dark') { return themeGround(id, color, appearance); },
+  themeGround(id: string, color: string | null, appearance: 'light' | 'dark', tint?: 'none' | 'more' | 'most') { return themeGround(id, color, appearance, tint); },
   // Theme variables as the theme's root resolves them, each as a colour (a probe in the root, its colour the variable).
   rtColorsOf(names: string[]) {
     const root = rt.runtime!.view.rootElement();

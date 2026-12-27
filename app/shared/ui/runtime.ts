@@ -16,6 +16,7 @@
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { schemeOf, tintOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
@@ -451,6 +452,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The system's light or dark: as the host says it (Margin.app, whose web view draws in the shown space's own light or
   // dark, which the page's media query then is), else the page's.
   const systemDark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : media('(prefers-color-scheme: dark)'));
+  // The dark a space with none of its own is drawn in: its theme's, where one was given a light or dark (ui/theme-options.ts;
+  // Margin.app's web view is drawn in it too), else the system's.
+  function darkIn(id: string | null | undefined): boolean {
+    const state = host.getState(), features = (host.platform as any)?.features;
+    const raw = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s: any) => s?.id === id) : null;
+    const scheme = raw ? schemeOf(state!.settings, spaceThemeId(raw, state!.settings, features)) : null;
+    return scheme ? scheme === 'dark' : systemDark();
+  }
   // A background drawn ahead of the state (rt.previewBackground): `until` null while held.
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   // Composing a swipe's ground only needs these three values. Building the
@@ -500,7 +509,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const before = background.revision();
     const appearance = background.update({
       spaceId: space?.id ?? '', background: shownBackground,
-      systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
+      systemDark: darkIn(space?.id), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shownBackground?.image ? host.pictureUrl?.(shownBackground.image.id) ?? null : null,
     });
     // The root marked first, before anything here reads the page's layout: a read resolves the theme's styles, and one
@@ -577,7 +586,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!raw) return null;
     const other = spaceThemeId(raw, state?.settings, features);
     if (other === themeInfo.id || !knowsGround(other)) return null;
-    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light');
+    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', tintOf(state?.settings, other));
   }
   // (Worked out once for the slide, again only if the system's light or dark changes meanwhile.)
   function groundFor(b: NonNullable<typeof blending>, dark: boolean) {
@@ -892,7 +901,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     releaseSlide();
     background.holes([]);
     const shown = backgroundShown(space);
-    const dark = systemDark();
+    const dark = darkIn(at.spaceId);
     const own = drawsBackground(shown);
     const ground = own ? null : groundOf(raw, appearanceOf(shown, dark));
     if (!own && !ground) { background.blend(null, 0); return true; }
@@ -910,7 +919,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance)
+      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, tintOf(host.getState()?.settings, themeInfo.id))
       : fallback && checkCssValue(fallback) ? { color: fallback, texture: null, lights: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -958,7 +967,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
     const shown = backgroundShown(space);
-    const dark = systemDark();
+    const dark = darkIn(space.id);
     // (Another theme's ground for a space that draws no background of its own: none, or a light or dark alone (no
     // colour, no picture: Tirth's Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
     const palette = background.blend({
@@ -1005,7 +1014,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (key !== savedKey) {
       savedKey = key;
       settings = resolveSettings(theme.manifest, own);
-      theme.setSettings?.(own);
+      // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
+      if (theme.setSettings?.(own)) behaviors.fit?.check();
     }
   }
 
@@ -1048,7 +1058,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
-    const appearance = drawsBackground(bg) ? appearanceOf(bg, systemDark()) : null;
+    const appearance = drawsBackground(bg) ? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
       theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });
@@ -2441,17 +2451,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
       const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
-      const dark = systemDark(), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
-      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, dark, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
+      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, tint = tintOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
+      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, tint, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
-        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), dark)) : null;
+        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), tint) : null;
         return ground ? { ground } : around ? { ground: { color: around, texture: null, lights: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);
       if (!from) return null;
       const shown = backgroundShown(coming?.space ?? undefined);
-      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, dark) === 'dark') : null;
+      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, darkTo) === 'dark') : null;
       const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackground(shown) ? null : other ? { ground: other, under: true } : own(coming.space);
       return {
         ...topColors(from, to, blendedTo, { ...size, lights }), textures: topTextures(doc, from, to, blendedTo),

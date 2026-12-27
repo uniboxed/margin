@@ -36,6 +36,9 @@
   --width: calc(var(--m-sidebar-width, 260) * 1px);
   /* Arc's (docs/ARC-SIDEBAR.md, measured): the sidebar's rows, pills and bars 8 pt from its edges. */
   --pad: 8px;
+  /* A row (36 pt, Arc’s), and a favorite’s tile (the theme store’s options make them smaller or bigger: ui/theme-options). */
+  --row-h: 36px;
+  --tile-h: 47px;
   /* Where a colour isn't the space's: the system's accent. */
   --accent: #0a84ff;
   --on-accent: #fff;
@@ -639,7 +642,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 36px;
+  height: var(--row-h);
   padding: 0 6px 0 5px;
   border-radius: 11.5px;
   color: var(--muted);
@@ -738,7 +741,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 36px;
+  height: var(--row-h);
   padding: 0 10px;
   border-radius: 11.5px;
   background: var(--row, none);
@@ -849,7 +852,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    in from the fill's right, the title ending before it (an ellipsis there). */
 .margin-sidebar .icon {
   position: absolute;
-  top: 6px;
+  top: calc((var(--row-h) - 24px) / 2);
   right: 6.5px;
   display: grid;
   place-items: center;
@@ -907,11 +910,11 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .drop-hint { display: none; }
 .arcadia.m-drag-tab .margin-sidebar .pins:not(.has) {
   display: block;
-  height: 36px;
+  height: var(--row-h);
   border: 1.5px dashed var(--muted);
   border-radius: 10px;
 }
-.arcadia.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; line-height: 33px; text-align: center; color: var(--muted); font-size: 13px; }
+.arcadia.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; line-height: calc(var(--row-h) - 3px); text-align: center; color: var(--muted); font-size: 13px; }
 
 /* The bottom bar: archive at the left, the spaces in the middle (the
    current one strong, the others faded), "+" at the right, its buttons 32 pt, 8 pt from the sidebar's sides. 48 pt
@@ -1826,7 +1829,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   position: relative;
   display: grid;
   place-items: center;
-  height: 47px;
+  height: var(--tile-h);
   border-radius: 11.5px;
   background: var(--pill);
   color: var(--fg);
@@ -1851,7 +1854,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.favorites-drop-zone { position: absolute; left: 0; right: 0; top: 2px; height: 47px; box-sizing: border-box; border: 2px dashed var(--border); border-radius: 11.5px; background: var(--field); }
+.favorites-drop-zone { position: absolute; left: 0; right: 0; top: 2px; height: var(--tile-h); box-sizing: border-box; border: 2px dashed var(--border); border-radius: 11.5px; background: var(--field); }
 .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--drop); background: var(--field-hover); }
 
 /* Nested folders: each level indents by the step a folder's pins have (.pin.nested, 16 px), the rows as they were up to depth 1. */
@@ -1899,13 +1902,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    lit as a tab's and the pane there once more. A pane's × comes in at its right with the pointer; with ⌥ held (Margin's
    root `m-option`) the one that takes it out of the split comes in its place. */
 .split-row {
-  position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; border-radius: 11.5px;
+  position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: var(--row-h); padding: 4px; border-radius: 11.5px;
   background: var(--row, none); font-size: 13.5px; font-weight: 450; line-height: 19px;
 }
 .split-row:hover { --row: var(--hover); }
 .split-row.active { --row: var(--active); box-shadow: var(--active-shadow); }
 .split-pane-btn {
-  position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 6px;
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; height: calc(var(--row-h) - 8px); padding: 0 6px;
   border-radius: 8px; container-type: inline-size; outline: none;
 }
 .split-pane-btn:hover { background: var(--hover); }
@@ -1917,7 +1920,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .split-pane-btn.asleep .avatar { opacity: 0.45; }
 .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.margin-sidebar .split-pane-btn > .icon { top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 5px; }
+.margin-sidebar .split-pane-btn > .icon { top: calc((var(--row-h) - 28px) / 2); right: 4px; width: 20px; height: 20px; border-radius: 5px; }
 .margin-sidebar .split-pane-btn > .icon .close-icon { width: 9px; height: 9px; }
 .margin-sidebar .split-pane-btn > .apart .close-icon { width: 12px; height: 12px; stroke-width: 1.4; }
 .split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }

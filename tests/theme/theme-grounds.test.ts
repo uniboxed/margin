@@ -17,6 +17,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
+import { themeOptions } from '../../app/shared/ui/theme-options.ts';
 import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
@@ -80,6 +81,22 @@ for (const [name, engine] of ENGINES) {
               assert.equal(lights.length, theme.lights.length, `${at}: its lights ${ours.lights}`);
               for (const [i, v] of theme.lights.entries()) assert.ok(off(await rgba(drawn[v]), await rgba(lights[i])) <= 2, `${at}: light ${v} ${lights[i]}, the theme's ${drawn[v]}`);
             } else assert.equal(ours.lights, null, `${at}: no lights`);
+          }
+        }
+        // More or less of the space's color, as chosen on the theme's page in the theme store (ui/theme-options.ts).
+        for (const tint of (themeOptions(theme.id).find((o) => o.id === 'tint')!.choices!.map((c) => c.value).filter((v) => v !== null) as ('none' | 'more' | 'most')[])) {
+          for (const [scheme, color] of [['light', '#1b2a6b'], ['dark', '#ffd23f']] as const) {
+            await page.emulateMedia({ colorScheme: scheme });
+            await ev(([s, c, id, own]) => {
+              const { host, mock } = (window as any).__rt;
+              mock.state.spaces.find((x: any) => x.id === s).color = c;
+              mock.state.settings = { ...mock.state.settings, themes: { [id]: own } };
+              T.rtChange('setBackground', s, null);
+              return host.getState().settings;
+            }, [front, color, theme.id, { marginTint: tint }] as const);
+            const drawn = (await ev((n) => T.rtColorsOf(n), [theme.ground]))![theme.ground];
+            const ours = (await ev(([id, c, a, t]) => T.themeGround(id, c, a, t), [theme.id, color, scheme, tint] as const))!;
+            assert.ok(off(await rgba(drawn), await rgba(ours.color)) <= 2, `${scheme}, ${color}, ${tint} of it: the ground ${ours.color}, the theme's ${drawn}`);
           }
         }
         await page.emulateMedia({ colorScheme: 'light' });

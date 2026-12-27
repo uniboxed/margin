@@ -23,6 +23,9 @@
   --page-radius: var(--radius);      /* the page card's, the same */
   --pad: 10px;                       /* inside the panel */
   --inner: calc(var(--radius) - var(--pad)); /* rows and inner controls */
+  /* A row, and a favorite’s tile (the theme store’s options make them smaller or bigger: ui/theme-options). */
+  --row-h: 32px;
+  --tile-h: 38px;
   --sidebar: var(--m-sidebar-width, 264px);  /* the sidebarWidth setting (Margin's m-resize) */
   /* The window's edge on the panel's side to the page card: past the panel, or the frame with the sidebar hidden. The
      card's left and right insets from it: the panel on the left (as the template is written), or on the right
@@ -211,14 +214,14 @@
 .tabs::-webkit-scrollbar { display: none; }
 .folders { flex: none; display: flex; flex-direction: column; gap: 1px; }
 .folder { flex: none; display: flex; flex-direction: column; gap: 1px; border-radius: var(--inner); }
-.folder-head { flex: none; width: 100%; height: 32px; justify-content: flex-start; gap: 6px; padding: 0 8px 0 6px; font-weight: 600; }
+.folder-head { flex: none; width: 100%; height: var(--row-h); justify-content: flex-start; gap: 6px; padding: 0 8px 0 6px; font-weight: 600; }
 .chev { width: 13px; height: 13px; color: var(--tertiary); stroke-width: 2.2; transition: transform .16s; }
 .folder.open .chev { transform: rotate(90deg); }
 .folder-ico { width: 16px; height: 16px; color: var(--secondary); }
 .folder-name { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .folder-tabs { display: flex; flex-direction: column; gap: 1px; padding-left: 14px; }
 
-.tab { flex: none; width: 100%; height: 32px; justify-content: flex-start; gap: 8px; padding: 0 6px 0 9px; color: var(--label); }
+.tab { flex: none; width: 100%; height: var(--row-h); justify-content: flex-start; gap: 8px; padding: 0 6px 0 9px; color: var(--label); }
 .tab .title { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab.on { font-weight: 500; }
 .tab.on:hover, .new-tab.on:hover { background: var(--lit-fill); }
@@ -251,7 +254,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .hairline { flex: 1; height: 1px; background: var(--separator); }
 .clear { height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--secondary); }
 .clear:hover { background: var(--hover); color: var(--label); }
-.new-tab { flex: none; width: 100%; height: 32px; justify-content: flex-start; gap: 8px; padding: 0 9px; color: var(--secondary); }
+.new-tab { flex: none; width: 100%; height: var(--row-h); justify-content: flex-start; gap: 8px; padding: 0 9px; color: var(--secondary); }
 .new-tab.on { color: var(--label); }
 .plus { width: 16px; height: 16px; }
 .kbd { font: inherit; font-size: 11px; color: var(--tertiary); }
@@ -478,7 +481,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 .chip.m-drop-into { outline: 2px solid var(--accent); outline-offset: 1px; }
 .today-zone.m-drop-into .today { outline: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; border-radius: var(--inner); }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--accent); }
-.lg.m-drag-tab .folders:empty { min-height: 32px; border: 1.5px dashed var(--separator); border-radius: var(--inner); }
+.lg.m-drag-tab .folders:empty { min-height: var(--row-h); border: 1.5px dashed var(--separator); border-radius: var(--inner); }
 
 /* A name edited in place (Margin's m-rename): a field with the accent's ring. */
 .m-renaming { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 1px; border-radius: 6px; background: var(--field); color: var(--label); min-width: 2ch; cursor: text; }
@@ -782,7 +785,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
   position: relative;
   display: grid;
   place-items: center;
-  height: 38px;
+  height: var(--tile-h);
   border-radius: var(--inner);
   background: var(--control);
   color: var(--label);
@@ -806,7 +809,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; margin-bottom: -8px; /* (the column's gap after it, taken back) */ }
-.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: 38px; box-sizing: border-box; border: 1.5px dashed var(--separator); border-radius: var(--inner); background: var(--control); }
+.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: var(--tile-h); box-sizing: border-box; border: 1.5px dashed var(--separator); border-radius: var(--inner); background: var(--control); }
 .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 
 .folder-head.nested.open .chev { transform: rotate(90deg); }
@@ -845,7 +848,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: calc(var(--row-h) - 4px);
   padding: 0 7px;
   border-radius: calc(var(--inner) - 2px);
   color: var(--label);

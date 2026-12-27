@@ -132,10 +132,30 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   groups and three orders.
 - **A theme's page**: large pictures light and dark, every fact Margin knows, Use in this space, Try It, Use in any or
   every space, Use it for new spaces; for one from outside Update, Share…, Report…, Unlink, Remove….
+- **A theme's options** (`app/shared/ui/theme-options.ts`, decisions/2026-12-27-theme-options.md), on its page, saved as
+  they're changed and drawn at once wherever the theme is in use:
+
+  | Option | Values | Which themes |
+  |---|---|---|
+  | Light or dark | Automatic, Light, Dark | all (Mac) |
+  | Accent color | the theme's own or the space's, eight colors, any other | all |
+  | Space's color in the window | None, Normal, More, Most | all; no None where there's none to begin with |
+  | Font | the theme's own, System, Rounded, Serif, Mono | all |
+  | Text size | Small, Normal, Large, Larger | all, and the ones people add |
+  | Row height | Compact, Normal, Roomy | all but Blocks |
+  | Favorites | Small, Normal, Large | the ten that draw them as tiles |
+  | Corners | Square, Less, Normal, More | all but the seven square ones |
+  | Space around the page | 0 to 28 px | the nine whose page can stand apart |
+  | Shadow around the page | None, Normal, Soft, Deep | all but Pixel, Blocks, Gray |
+  | Sidebar position | as in every theme, Left, Right | all |
+  | Sidebar width | px, the same in every theme | all |
+
+  Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
+  one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
 - **Pictures** of Margin's own themes are drawn from the themes by `scripts/theme-pictures.ts`
   (decisions/2026-12-27-theme-store-pictures.md). Redraw them after changing a theme: `node scripts/theme-pictures.ts`.
   An uploader's picture is never shown. A theme from outside has none yet.
-- **Files**: `entries.ts` the list (no page, no DOM), `page.ts` the page, `acts.ts` what's asked of the app, `style.ts`
+- **Files**: `entries.ts` the list (no page, no DOM), `page.ts` the page, `options.ts` a theme's options on it, `acts.ts` what's asked of the app, `style.ts`
   its look, `catalogue.ts` and `pictures.ts` what's known of Margin's own.
 - **Install** downloads the package and checks its sha256 against the index. The index entries are signed by the
   server (Ed25519; the public key is in Margin, the private key in a Worker secret), so a cache or network in between

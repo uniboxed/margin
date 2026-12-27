@@ -39,6 +39,8 @@ use super::values::Change;
 use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
+use crate::data::themes::BUILTINS;
+use crate::session::app_settings::{SETTINGS, THEME_SETTINGS};
 
 /// What the cleanup of spaces' pictures did ([`Library::prune_pictures`]).
 #[derive(Clone, Debug, PartialEq)]
@@ -277,15 +279,34 @@ impl Library {
     }
 
     /// The appearance of the space a Margin window shows (M2.9 step 3: its web view's, MarginWindowController), the
-    /// space as [`Self::space_theme`] finds it: its background's when that's `light` or `dark`; None (the system's): no
-    /// spaces, no background, or one that follows the system (`auto`).
+    /// space as [`Self::space_theme`] finds it: its background's when that's `light` or `dark`; else the one its theme
+    /// was given in the theme store ([`Self::theme_scheme`]); None (the system's): no spaces, or neither says one.
     pub fn space_appearance(&self, window: i64) -> Option<&'static str> {
-        self.cached(|c| {
+        let (own, theme) = self.cached(|c| {
             let s = &c.state;
             let id = s.windows.get(&window.to_string());
             let space = s.spaces.iter().find(|sp| Some(&sp.id) == id).or_else(|| s.spaces.first())?;
-            space.background.as_ref().map(|b| b.appearance).filter(|a| *a == "light" || *a == "dark")
-        })
+            let own = space.background.as_ref().map(|b| b.appearance).filter(|a| *a == "light" || *a == "dark");
+            Some((own, space.theme.clone()))
+        })?;
+        own.or_else(|| self.theme_scheme(theme.as_deref()))
+    }
+
+    /// A theme's own light or dark (its settings' `marginScheme`, app/shared/ui/theme-options.ts): `theme`'s, or with none
+    /// the one chosen for the profile's, else Arcadia's. Only a built-in theme has one.
+    fn theme_scheme(&self, theme: Option<&str>) -> Option<&'static str> {
+        let themes = self.live(THEME_SETTINGS);
+        if themes.is_empty() {
+            return None;
+        }
+        let settings = self.live(SETTINGS);
+        let chosen = settings.get("theme").and_then(Value::as_str);
+        let id = theme.or(chosen).unwrap_or(BUILTINS[0]);
+        match themes.get(id).filter(|_| BUILTINS.contains(&id))?.get("marginScheme")?.as_str()? {
+            "light" => Some("light"),
+            "dark" => Some("dark"),
+            _ => None,
+        }
     }
 
     /// The cleanup of spaces' pictures as Margin opens (M2.9 step 7, docs/SPACE-BACKGROUNDS.md §7: not as a space

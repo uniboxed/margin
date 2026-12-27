@@ -22,7 +22,7 @@ import gray from '../themes/gray/theme.json' with { type: 'json' };
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../themes/packages.ts';
 import { themeSides, type Side } from '../sidebar-side.ts';
 
-const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number }, settings: Record<string, unknown> }> = {
+const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number, sidebarDefault: number }, settings: Record<string, unknown> }> = {
   arcadia, neubrutalism, pixel, 'liquid-glass': liquidGlass, material, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
 };
 
@@ -49,7 +49,7 @@ const listed = (licence: string, file: RegExp, names: Record<string, string>) =>
 
 export type ThemeFacts = {
   id: string, name: string, tagline: string, description: string, author: string, version: string,
-  group: ThemeGroup, icons: string, letters: string, sides: readonly Side[], widths: readonly [number, number],
+  group: ThemeGroup, icons: string, letters: string, sides: readonly Side[], widths: readonly [number, number], width: number,
 };
 
 /** A built-in theme's facts; null for any other. */
@@ -62,7 +62,7 @@ export function builtinFacts(id: string): ThemeFacts | null {
     group: THEME_GROUPS.find((g) => (g.themes as readonly string[]).includes(id))!.id,
     icons: listed(licence, /icons\/LICENSE-(\w+)\.txt/g, ICON_SETS)[0] ?? 'Drawn for it',
     letters: listed(licence, /fonts\/OFL-(\w+)\.txt/g, FONT_NAMES).join(', ') || 'Your system’s',
-    sides: themeSides(m.layout), widths: [m.layout.sidebarMin, m.layout.sidebarMax],
+    sides: themeSides(m.layout), widths: [m.layout.sidebarMin, m.layout.sidebarMax], width: m.layout.sidebarDefault,
   };
 }
 

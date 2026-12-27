@@ -11,6 +11,7 @@ import { mountStore, openRoots, storePage } from './store-page.ts';
 import { home, mountOverlay, stored } from './overlay-fixture.ts';
 import { themePackage } from '../../scripts/build.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../../app/shared/ui/themes/packages.ts';
+import { resetPatch, themeOptions } from '../../app/shared/ui/theme-options.ts';
 import { elapse, eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 declare const T: Harness;
@@ -31,6 +32,14 @@ const give = (page: Page, themes: Record<string, string | null>) => page.evaluat
   const state = host.getState();
   host.setState({ ...state, spaces: state.spaces.map((s: any) => (s.id in t ? { ...s, theme: t[s.id] ?? undefined } : s)) });
 }, themes);
+/** The library's answer to settings changed: they're these now, over the ones it began with. */
+const save = (page: Page, settings: Record<string, unknown>) => page.evaluate((s) => {
+  const { host } = (window as any).__rt;
+  const state = host.getState();
+  const first = ((window as any).__first ??= state.settings);
+  host.setState({ ...state, settings: { ...first, ...s } });
+  return new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); });
+}, settings);
 const middle = async (page: Page, id: string) => { const r = (await card(page, id).locator('.pic').boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
 
 for (const [engineName, engine] of enginesInScope(ENGINES)) {
@@ -139,6 +148,55 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await page.evaluate(() => T.rtSentClear());
           await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
           assert.equal((await sent(page, 'setSpaceTheme')).filter((p) => p.theme === pick).length, spaces);
+        });
+
+        await t.test('its options: said how many, saved one by one as they change, seen at once, put back', async () => {
+          await page.evaluate(() => { (window as any).__rt.host.platform.features.themeScheme = true; T.rtSentClear(); });
+          await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
+          await card(page, id).locator('.cap').click();
+          const part = store(page).locator('.options'), option = (o: string) => part.locator(`[data-option=${o}]`);
+          const all = await part.locator('.opt').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.option));
+          assert.deepEqual(all, [...themeOptions(id, { scheme: true }).map((o) => o.id), 'side', 'width'], 'every one there is, light and dark among them where the app can');
+          assert.match((await store(page).locator('.facts').textContent())!, new RegExp(`Options${all.length} to change`));
+          assert.match((await part.locator('p').textContent())!, /^For every space that uses .+\. Each change shows at once\.$/);
+          // Each says what's chosen: the theme's own, to begin with. Nothing to reset yet.
+          assert.ok((await part.locator('.seg').evaluateAll((els) => els.map((e) => e.querySelectorAll('[aria-pressed=true]').length))).every((n) => n === 1));
+          assert.equal(await part.getByRole('button', { name: 'Reset Options' }).isVisible(), false);
+          const size = () => page.evaluate(() => { const el = (window as any).__rt.runtime.view.rootElement().querySelector('.tab .title, .tab'); return parseFloat(getComputedStyle(el).fontSize); });
+          const own = await size();
+          await option('text').getByRole('button', { name: 'Larger' }).click();
+          assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginText: 'larger' } });
+          await save(page, { themes: { [id]: { marginText: 'larger' } } });
+          assert.equal(await option('text').getByRole('button', { name: 'Larger' }).getAttribute('aria-pressed'), 'true');
+          assert.ok((await size()) > own, 'its window is drawn with it, the page still open');
+          // An accent, and one from the system's own picker; the page takes it too.
+          await option('accent').getByRole('button', { name: 'Green' }).click();
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#00b894' } }));
+          await option('accent').locator('input[type=color]').fill('#aa3366');
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#aa3366' } }));
+          await save(page, { themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
+          assert.ok(await store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--key').startsWith('light-dark(')));
+          // A slider by the keyboard, and its own Reset. The sidebar's width is every theme's.
+          await option('width').locator('input').focus();
+          await page.keyboard.press('ArrowRight');
+          const [last] = (await sent(page, 'updateSettings')).slice(-1) as { patch: { sharedSidebarWidth: number } }[];
+          assert.ok(last.patch.sharedSidebarWidth > 0, JSON.stringify(last));
+          await save(page, { sharedSidebarWidth: last.patch.sharedSidebarWidth, themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
+          await option('width').getByRole('button', { name: 'Reset Sidebar width' }).click();
+          assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sharedSidebarWidth: null } });
+          await option('side').getByRole('button', { name: 'Right' }).click();
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [id]: 'right' } } }));
+          // All of them put back: every one this theme has, and its side.
+          await save(page, { sidebarSides: { [id]: 'right', luna: 'left' }, themes: { [id]: { marginText: 'larger', sidebarWidth: 240 } } });
+          await part.getByRole('button', { name: 'Reset Options' }).click();
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: resetPatch(id) }));
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { luna: 'left' } } }));
+          await save(page, { themes: {} });
+          assert.equal(await size(), own);
+          // Another theme's, which this space doesn't use: said, and tried from there.
+          await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
+          await card(page, pick).locator('.cap').click();
+          assert.match((await part.locator('p').textContent())!, /Try it in .+ to see each change as you make it\.$/);
         });
 
         await t.test('tried: used for real, with Margin\'s own bar to put the one before back, or keep it', async () => {

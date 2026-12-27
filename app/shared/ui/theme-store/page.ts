@@ -12,9 +12,11 @@ import { panelAt, panelRoot } from '../panel-root.ts';
 import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
+import { pageAccent } from '../theme-options.ts';
 import { themeActs } from './acts.ts';
 import { STORE_STYLE, TRY_STYLE } from './style.ts';
 import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
+import { optionCount, themeOptionsPart, type Child, type Props } from './options.ts';
 import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
 
 /** A picture turns once the pointer is still on it this long, or has been on it, moving, for the longer time: one only
@@ -43,8 +45,6 @@ const keptOf = (host: object): Kept => {
   return windows.get(host)!;
 };
 
-type Child = Node | string | null | undefined | false | readonly Child[];
-type Props = Record<string, string | number | boolean | null | undefined | ((e: any) => void)>;
 type Card = { theme: StoreTheme, el: HTMLElement, pic: HTMLElement, flip: HTMLElement, front: HTMLElement, back: HTMLElement, acts: HTMLElement, cap: HTMLButtonElement, used: HTMLElement };
 
 export function installThemeStore(rt: Rt) {
@@ -95,8 +95,8 @@ export function installThemeStore(rt: Rt) {
   const appearance = (): PictureMode => {
     const own = view.rootElement()?.getAttribute('m-appearance');
     if (own === 'light' || own === 'dark') return own;
-    const dark = typeof rt.host.systemDark === 'boolean' ? rt.host.systemDark : win.matchMedia('(prefers-color-scheme: dark)').matches;
-    return dark ? 'dark' : 'light';
+    // (The page's own, never the system's: a theme given a light or dark is drawn in it, and Margin.app's web view with it.)
+    return win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
   const mode = () => kept.mode ?? appearance();
   const say = (text: string) => { live.textContent = text; };
@@ -133,8 +133,7 @@ export function installThemeStore(rt: Rt) {
   // window's foot in that space until they keep it or put the one from before back.
   let bar: HTMLElement | null = null;
   let barSays = '';
-  function tryIt(t: StoreTheme) {
-    const space = target();
+  function tryIt(t: StoreTheme, space = target()) {
     if (!space || !t.here) return;
     const before = kept.trying?.space === space.id ? kept.trying.before : (space as { theme?: string }).theme ?? null;
     if (!setTheme(space.id, t.id)) return;
@@ -426,11 +425,13 @@ export function installThemeStore(rt: Rt) {
     const lines = h('div', { class: 'lines' });
     const where = h('section', { 'aria-label': 'Where it’s used' });
     const more = h('div', { class: 'acts more' });
+    const shownSpace = () => spaces().find((s) => s.id === rt.vm?.space?.id);
+    const options = t.here ? themeOptionsPart(rt, h, t, { say, tryIt: () => tryIt(t, shownSpace()) }) : null;
     body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.pageTop = body.scrollTop; } }, h('article', { class: 'one', 'aria-label': t.name },
       h('div', { class: 'head' }, h('div', {}, h('h1', { tabindex: -1 }, t.name), t.tagline && h('p', {}, t.tagline)), acts), lines,
       h('div', { class: 'stage' }, h('div', {}, t.pictures ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, 'Margin has no pictures of this theme.')),
         h('aside', {}, facts, more)),
-      h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), t.here && where));
+      h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
     const top = h('header', { class: 'top' }, h('div', { class: 'bar' }, h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), h('span', { class: 'gap' }), doneButton()));
     store.replaceChildren(top, body, live);
     let at = '';
@@ -438,7 +439,8 @@ export function installThemeStore(rt: Rt) {
       const f = features();
       const by = spacesByTheme(rt.state, f);
       const used = by.get(t.id) ?? [];
-      const space = target();
+      const space = target(), front = shownSpace();
+      options?.draw(front && used.some((s) => s.id === front.id) ? null : nameOf(front));
       const mine = !!space && used.some((s) => s.id === space.id);
       const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
       const fresh = newSpaceTheme(rt.state?.settings, f);
@@ -502,6 +504,7 @@ export function installThemeStore(rt: Rt) {
       ['Made by', t.author || 'Not said'], ['Version', t.version || 'Not said'], ['Comes from', FROM_WORDS[t.from]],
       // (The key a theme of the store is signed with: the same for every theme of one author.)
       ...(t.row?.authorKey ? [['Author’s key', t.row.authorKey]] as [string, string][] : []),
+      ...(t.here ? [['Options', `${optionCount(t, features())} to change`]] as [string, string][] : []),
       ...(f ? [['Works in', 'Light and dark'], ['Sidebar', `${sidesWords(f)}, ${f.widths[0]} to ${f.widths[1]} wide`], ['Icons', f.icons], ['Letters', f.letters]] as [string, string][] : []),
       ['Used now in', used.length ? used.map(nameOf).join(', ') : 'No space'],
     ];
@@ -513,6 +516,11 @@ export function installThemeStore(rt: Rt) {
     const list = storeThemes(features());
     const one = kept.open ? list.find((t) => t.id === kept.open) : null;
     if (one) drawTheme(one); else { kept.open = null; drawList(); }
+  }
+  /** The accent chosen for the theme it's drawn in: the page's own too. */
+  function dress() {
+    const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
+    if (key) store.style.setProperty('--key', key); else store.style.removeProperty('--key');
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
@@ -531,6 +539,7 @@ export function installThemeStore(rt: Rt) {
     panelTheme(store, rt.themeInfo.id);
     const own = view.rootElement()?.getAttribute('m-appearance');
     store.style.colorScheme = own === 'light' || own === 'dark' ? own : 'light dark';
+    dress();
     root.append(h('style', {}, STORE_STYLE), store);
     slot.append(mount);
     const focus = kept.focus;
@@ -578,6 +587,7 @@ export function installThemeStore(rt: Rt) {
       if (!slot) { hide(true); if (!vm.launcher?.themes && kept.images.size) kept.images.clear(); return; }
       if (mount && mount.parentNode !== slot) hide(false);
       if (!mount) return show(slot);
+      dress();
       if (madeFor() !== drawnFor) { drawnFor = madeFor(); draw(); } else refresh();
     },
     destroy: () => { hide(false); bar?.remove(); },
