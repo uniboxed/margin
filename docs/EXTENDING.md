@@ -1,0 +1,61 @@
+# Extending Margin
+
+Where a new browser, a new OS, a new browser ability or a new feature goes. Shared code never asks "is this Chrome" or "is this the Mac": it asks one of the lists below. A list that is missing an answer stops the build or fails `tests/one-table.test.ts`, which names the file.
+
+| What differs | Its one list | Who asks it |
+|---|---|---|
+| The browsers: names, engine, app, data folder, how their pages get windows | `app/engines/browsers/src/lib.rs` `ALL` | the core, the connector, the Mac's app (`Browsers.swift`), Windows, the page (its hello's `platform.browsers`) |
+| What a browser lets an extension do | `extension/engines/<engine>/capabilities.ts` | the extension's shared code (`extension/shared/capabilities.ts`) |
+| What an OS's app can do that not every one does | `app/shared/core/src/page/features.rs`, and each app's own list: `app/platforms/macos/ffi/src/features.rs`, `app/platforms/windows/src/features.rs` | the page (`host.platform.features`) |
+| What the core asks of an OS's window engine | `app/shared/core/src/session/engine_op.rs` | each app's engine, which matches the whole list |
+| What the core reads of an OS and tells it | the trait `Ports`, `app/shared/core/src/session/mod.rs` | each app's session |
+| The keys | `Os`, `app/shared/core/src/shortcuts.rs` | the core and Settings |
+
+## Add a browser
+
+**One built on an engine Margin has** (Brave, Vivaldi: Chromium):
+
+1. Its row in `app/engines/browsers/src/lib.rs`. Its `id` is saved in libraries, so it never changes afterwards.
+2. Where its native-messaging host file goes, if it isn't there: `app/engines/chromium/src/lib.rs` `BROWSERS` (Brave and Chromium are).
+3. How its copy of the extension knows itself: `browser` in the engine's `capabilities.ts`, and `BrowserName` in `extension/shared/capabilities.ts`.
+4. The two copies of the list the test compares: `app/platforms/macos/helper/main.swift` and `tests/support/app-platform.ts`.
+5. On the Mac, try what the engine's folder does for every browser of it: how it's started, its settings page, its toolbar (`app/engines/chromium/mac/`).
+
+**One on a new engine**: the same, with `Engine` a value more, and:
+
+1. `extension/engines/<engine>/` (its README lists the files), its build in `scripts/build.ts`.
+2. `app/engines/<engine>/`: a crate for its host files, `mac/` for how it's started and driven (add the folder to `app/platforms/macos/swift-sources.txt`, and the engine to `HostTarget.itemBrowsers` in `Host.swift`).
+
+A second WebKit browser is a new row with `Pages::Windows`, or `Pages::Tabs` if it keeps one window per profile as Safari does. `app/engines/webkit/safari/` is Safari's alone; its own code goes beside it.
+
+## Add an ability to a browser
+
+A field in `Capabilities` (`extension/shared/capabilities.ts`), named for what it does, not for a browser. Every engine's `capabilities.ts` must then give it a value, or `npm run typecheck` fails.
+
+## Add a feature to an OS's app
+
+1. If the page should offer it only where it's there: a line in `app/shared/core/src/page/features.rs`, the same name in `app/shared/ui/platform.ts` `FEATURES`, and the page asks `host.platform.features.<name>`.
+2. Carry it out in the app, then name it in that app's list. An OS that doesn't have it says nothing, and its page doesn't offer it.
+
+What every OS needs decided the same way (a rule, a limit, a saved format) goes in the core, with its tests, never in one app.
+
+## Add an OS
+
+Linux is the likely one; `app/platforms/linux/README.md` has its open question (Wayland).
+
+1. `Os` in `shortcuts.rs`, a value more: the compiler lists each key and name to decide.
+2. `app/platforms/<os>/`, a crate that depends on `margin-core`, and in it:
+   - `Ports`, the `Command`s and every `EngineOp` (Windows: `hosted/ports.rs`, `hosted/win32.rs`, `hosted/engine.rs`). One it can't do yet gets an answer that says so.
+   - `HostAdapter` (`app/shared/core/src/host/driver.rs`): finding, moving, showing and closing other apps' windows. The rules on top (what to close, how long to wait, what to give back after a crash) are the core's.
+   - a window with a web view showing `dist/app`, its messages read by `Page::said` and its first message made by `Page::hello`.
+   - its hot keys, its list of installed apps, its log.
+   - `features.rs`, its own list: start with none and add each as it works.
+3. The browsers it can host: a field beside `mac` and `windows` in the table's rows, and where their host files go (Linux's are in `app/engines/chromium` already; Firefox's is to be added in `app/engines/gecko`).
+4. Its copies of the extension link to the app: `linksApp` in each `capabilities.ts`.
+5. `scripts/merge-gate.mts` and `scripts/quick-test.mts`: which checks a change of its folder runs.
+
+Words that name an OS's own things ("macOS asks you to confirm") are in `extension/shared/notices.ts` and `app/shared/ui/settings-form.ts`.
+
+## What is checked
+
+`tests/one-table.test.ts`, with the unit tests: no browser named in shared code, no OS asked for but where keys and words need it, nothing of one OS in the core, and every copy of a list the same. If it fails, add to the list it names instead of to its exceptions.

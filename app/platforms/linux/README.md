@@ -6,3 +6,5 @@ connector, which already writes the Chromium browsers' host files under `~/.conf
 
 Open question first (DECISIONS.md, the Windows plan): Wayland gives an app no way to place its own windows over
 another app's, which Margin's overlays need; X11 does.
+
+What it takes, step by step: `docs/EXTENDING.md` "Add an OS".

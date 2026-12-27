@@ -28,6 +28,17 @@ Things to revisit. Remove an item once it's done.
 - **Chrome and Edge on the Mac, on the real screen** (decisions/2026-12-23-mac-chromium-popups.md): their pages are popup
   windows now, checked with stand-ins and Playwright's Chrome for Testing only. TESTING.md "Chrome and Edge hosted on the Mac"
   lists what to run: the popup's title bar never seen over the page, a link opening a new window, navigation, keys.
+- **Rules to move to the core** (decisions/2026-12-27-one-list-per-difference.md): they decide the same thing on every OS
+  but live in the Mac's Swift alone. Move each when a second OS needs it, its tests with it, in this order: Smart
+  Intelligence's switches (`ShellBrief.swift` `smartEnabled`; the page has its own copy, `ui/brief-settings.ts`
+  `smartState`), what changed between two excerpts (`ChatComparison.swift`), app activity's limits and expiry
+  (`BriefActivity.swift`: seven days, 128 apps, 32 summaries; keep its file as it is), Ask's conversation
+  (`SmartChat.swift`), an app's learnt least size and its place in a pane (`HostEngine.swift`; Windows has its own in
+  `hosting.rs`, which differs). Leave Spaces, full screen, Stage Manager and handing over the keyboard: only the Mac's.
+- **Windows, found while reading, not fixed** (the same decision): closing the row of an app that runs with no window
+  hosted leaves the app running (`hosted/engine.rs` `EngineOp::Close` finds no window and answers at once; the Mac quits
+  the app), and a split's pane whose app quit isn't drawn as such (`hosted/ports.rs`; its hello always says none). The
+  two fixed there, Close Window and a theme's full-screen button, want a try on the Windows laptop.
 - **A Chrome or Edge the person opened** (decisions/2026-12-18-mac-chromium-hosting.md): its show fails "already open
   outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
   could cover them too: Restart Chrome, Margin starting it again with no window of its own.

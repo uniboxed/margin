@@ -91,7 +91,8 @@ npm run safari    # builds Margin.app with Safari's extension and installs it in
 
 Then turn Margin on in Safari → Settings → Extensions. For Chrome or Edge, load `dist/chromium/` as an unpacked
 extension (`chrome://extensions`, Developer mode). [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the details,
-including a development build without Xcode.
+including a development build without Xcode. Where a new browser, OS or feature goes:
+[docs/EXTENDING.md](docs/EXTENDING.md).
 
 ## How it works
 

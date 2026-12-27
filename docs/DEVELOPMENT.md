@@ -142,7 +142,7 @@ app/                    Margin.app on every OS: shared/ (core/ in Rust, connecto
                         private/, startup/: Swift), windows/ (Rust), linux/ later; engines/ its per-browser side (webkit/safari/: Safari's Swift
                         and extension handler; chromium/ and gecko/: the browsers' host files, Rust, and what Settings says of them, Swift).
 docs/                   PROTOCOL.md (the link's protocol), HANDOFF.md, DATA.md, PRIVATE-APIS.md, windows/.
-Cargo.toml              The Rust workspace (app/shared/core, app/shared/connector, app/platforms/windows, app/engines/chromium, app/engines/gecko).
+Cargo.toml              The Rust workspace (app/shared/core, app/shared/connector, app/platforms/windows, app/engines/browsers, app/engines/chromium, app/engines/gecko).
 dist/webkit/, dist/chromium/, dist/gecko/, dist/app/
                         Builds from `npm run build`, one per engine, each with only its own engine's code (generated,
                         not committed): Safari loads dist/webkit/; Chrome and Edge, dist/chromium/;
