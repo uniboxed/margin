@@ -75,6 +75,17 @@ private func panesActiveRecordTests() {
     check("keys' record: one is read as long as it says, never past a length known",
           longer(press).withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }.count == 0x120 && press.withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }.count == 0xf8)
     check("keys' record: launch check: never the real reader under the tests", HostCalls.recordsProblem(HostFakeResolver()) == "SLEventRecordPointer missing")
+    // (A press with a higher number than the last the window server routed has its app ask for its window in front.)
+    for (type, button) in [(CGEventType.leftMouseDown, CGMouseButton.left), (.leftMouseDragged, .left), (.leftMouseUp, .left), (.rightMouseDown, .right), (.otherMouseDown, .center)] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 606, y: 349), mouseButton: button)!
+        e.setIntegerValueField(.mouseEventNumber, value: 464)
+        e.setIntegerValueField(.mouseEventClickState, value: 2)
+        e.flags = .maskShift
+        let its = PaneActivator.unordered(e)
+        check("keys' record: a mouse event (\(type.rawValue)) given to a window under another: the lowest number, else as it came, its own left as it was",
+              its?.getIntegerValueField(.mouseEventNumber) == -32768 && its?.type == type && its?.location == e.location && its?.getIntegerValueField(.mouseEventClickState) == 2
+                  && its?.getIntegerValueField(.mouseEventButtonNumber) == Int64(button.rawValue) && its?.flags == e.flags && its?.timestamp == e.timestamp && e.getIntegerValueField(.mouseEventNumber) == 464)
+    }
 }
 
 private func panesActiveCallsTests() {

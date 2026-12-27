@@ -56,9 +56,24 @@ nonisolated final class PaneActivator: @unchecked Sendable {
     // A mouse event given to `window`, whose upper left is at `origin`, as its own record: not routed, so nothing is raised.
     func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool {
         let p = event.location
-        guard !refused, let own = calls.record(of: event),
-              let record = PaneRecords.delivered(own, window: window, local: CGPoint(x: p.x - origin.x, y: p.y - origin.y)) else { return false }
-        return send(record, to: pid)
+        guard !refused, let its = Self.unordered(event) else { return false }
+        // (Kept till the record is sent: it points at parts of its event, and freed before, the send crashed.)
+        return withExtendedLifetime(its) {
+            guard let own = calls.record(of: its),
+                  let record = PaneRecords.delivered(own, window: window, local: CGPoint(x: p.x - origin.x, y: p.y - origin.y)) else { return false }
+            return send(record, to: pid)
+        }
+    }
+
+    // Its event number the lowest there is. The window server remembers the number of the last press it routed itself, and AppKit asks for
+    // the window of a press with a higher one to be put in front: to it a press given here, never routed, is always newer, and all of the
+    // window lay over the pane beside it for 0.15 s (27.3, 2026-12-27). None (0) isn't low enough: the numbers are 16 bits and go below
+    // zero after 32767 presses. A press posted by a program has none, so no test showed it.
+    static let lowestNumber = Int64(Int16.min)
+    static func unordered(_ event: CGEvent) -> CGEvent? {
+        let e = event.copy()
+        e?.setIntegerValueField(.mouseEventNumber, value: lowestNumber)
+        return e
     }
 
     // (Nil: not sent, its process gone. A code: refused by the window server: said once, off for the run.)

@@ -37,7 +37,19 @@ func gate(_ next: String) {
 
 // ---- posting: only on its own Chameleon copies or on Margin ----
 let canPost = AXIsProcessTrusted()
-func post(_ make: () -> CGEvent?) { idleAtPost = userIdle(); make()?.post(tap: .cghidEventTap); lastPost = Date() }
+nonisolated(unsafe) private var lastNumber: Int64 = 6000
+func post(_ make: () -> CGEvent?) {
+  idleAtPost = userIdle()
+  let e = make()
+  // (A press's number, as a real mouse's has: one without is treated differently, decisions/2026-12-27-press-under-a-neighbour.md.)
+  if let e, [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(e.type) { lastNumber += 1 }
+  if let e, e.type != .mouseMoved, NSEvent(cgEvent: e)?.type.isMouse == true { e.setIntegerValueField(.mouseEventNumber, value: lastNumber) }
+  e?.post(tap: .cghidEventTap)
+  lastPost = Date()
+}
+private extension NSEvent.EventType {
+  var isMouse: Bool { [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged].contains(self) }
+}
 // Margin's own events (its Dock swipe) count as the Mac's use too: the last one since `t` was Margin's, the person as
 // idle as they were then (`idle`, read at `t`).
 func marginPosted(since t: Date, idle: Double) {
