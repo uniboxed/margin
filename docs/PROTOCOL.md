@@ -224,7 +224,7 @@ The app owns the spaces and their items (its library, `docs/MARGIN-APP.md`) and 
 - `hostMayClose { itemId, neverSleepSites? }`: whether the item's own window may be closed as sleep would let its page
   go (a browser with a window per item, past its cap: background/sleep.ts `mayLose`: the never-sleep list, nothing playing,
   nothing typed and not sent, shown or not). Answered `{ ok, why? }`; nothing is closed.
-- `hostToolbar { itemId, on?, bounds?, background? }` (Chrome's and Edge's copies, asked on the Mac): the browser's own toolbar in the
+- `hostToolbar { itemId, on?, bounds?, background? }` (Chrome's, Edge's and Firefox's copies, asked on the Mac): the browser's own toolbar in the
   item's window for a moment, for a site's settings or an extension's panel. A window's kind is given at its making, so a
   window of the other kind is made around the item's tab (`on`: an ordinary one, else a popup again), its page kept; the
   emptied one closes by itself. At `bounds { left, top, width, height }`, else where the other was. What an extension opened
@@ -232,16 +232,21 @@ The app owns the spaces and their items (its library, `docs/MARGIN-APP.md`) and 
   `background`: never focused. No `on`: only asked how it is. Answered `{ windowId, bounds, page, color?, behind? }`: the item's window from
   then on (`color`: as `hostShow`'s, `behind`: another tab in front there, an extension's own; when only asked), and its page's size there (`{ width, height }`, null of a window just made: an extension's side panel or the
   person's bookmarks bar is what's missing of it); null: no such tab, or the browser refused.
-- `hostHold { windowId, on }` (Safari's, Chrome's and Edge's copies, asked on the Mac): told just before the browser's toolbar
+- `hostOrdinaryWindow { waits? }` (the same copies): whether the browser has an ordinary window, asked before the first `on` of
+  a run where the browser is set to go on where it was: it puts the person's last windows into the first ordinary one made, an
+  extension's too. None: the app has the browser open one itself (its New Window), and `waits: true` answers once they're all
+  there (none come for 0.25 s, 4 s at most). Answered `{ there }`.
+- `hostHold { windowId, on }` (every browser's copies, asked on the Mac): told just before the browser's toolbar
   comes into that window (`on: true`), and just before it goes. The page listens for the change itself, 2.5 s at most, and
   scrolls by as much as its box starts lower, in the same frame, so what's on it stays where it is on the screen
   (`background/hold.ts`). A page with nothing to scroll is made as much longer for as long, if what's on it stays as tall. Answered
   `{ held }`: false for one that can't be, or snaps, one no script may run in, one that didn't answer within 0.15 s, and a
   window that isn't the app's. With no `on`: answered once that window's page is drawn there, 0.2 s at most (`held`: it said so).
-- `hostBrowserPage { itemId, page }` (the same copies): the browser's own page about the item's site (`page: "site"`:
+- `hostBrowserPage { itemId, page }` (Chrome's and Edge's copies): the browser's own page about the item's site (`page: "site"`:
   `chrome://settings/content/siteDetails`, the address read from its tab) or its extensions (`"extensions"`), in a popup
   over the item's window, closed by the copy once another window of the browser's or another app is in front. Answered
-  `{ windowId }`, or null (not a web page, no such tab).
+  `{ windowId }`, or null (not a web page, no such tab). (Its own pages the person opens there, as with ⌘, or ⌘U, the copy puts
+  over the item's window by itself, Firefox's too, and says nothing: `background/hosted.ts` `ownPage`.)
 - `hostWindows {}`: every window of the copy's profile and the addresses of its tabs, `{ windows: [{ windowId, urls }] }` (at most 50 windows, 200 addresses each, each cut at 2048 characters). Safari gives every window a new id when a copy's background starts again; margin-core `session/relearn.rs` asks this at a new link and when a show's window isn't found, and matches its windows by the pages it shows in them (issue #124). Nothing kept.
 - `hostTags { windows: [{ windowId, role, front?, items: [{ itemId, url, pinned? }] }] }`: what each of Margin's windows of the profile holds (`role` `main`, `pane` or `card`, whose one item is `peek-card`; `front` the item it shows), asked by `session/relearn.rs` once a new link's windows are looked for: a copy whose background started again has lost its tags, its windows and its pins (memory only), so a page an item's tab went to was never said. Each window kept as one the app hosts, and each item's tab found again there (`background/hosted.ts` `retag`): a tag still kept is kept; the item it shows, the one untagged tab at its address, else the window's tab in front when no other of its items is at that tab's address; each other item, the one untagged tab at its address; never a guess. A pin's tab and the card's said to their pages again. Answered `{ tags: [{ itemId, tabId, url, title, status }] }`, the app taking each tab id and a page the item it shows went to meanwhile (`session/visits.rs`, as a `visit`). Nothing made, moved or closed.
 - `hostPicture { windowId, itemId }`: a picture of the item's page as that window shows it (`tabs.captureVisibleTab`, JPEG, at most 1600 px wide), for its card in another Margin window, asked just before the Safari window leaves for that one. Only while the item's tagged tab is the one in front there. Answered `{ data }`: a `data:image/jpeg` URL, or null. Never stored or logged on either side; the app keeps it in memory while the card shows and sends it to that window's page alone (`pagePicture`).

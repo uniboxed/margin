@@ -6,13 +6,14 @@
 //   (2026-12-24). In its row's small picture of Margin's Desktop the apps' windows aren't drawn at all.
 // - Two apps side by side with Stage Manager on: one of them is hidden as a swipe to another Desktop begins
 //   (HostEngine `swipeBegan`), its pane still in view while it slides away.
+// - A page or an app in a full screen of its own, a film's, with Margin's Desktop swiped to meanwhile: its place says so.
 //
 // Over everything Margin draws in the holes, under its page; no press ever lands on it. Nothing is drawn and nothing runs
 // while it isn't needed.
 import AppKit
 
 final class PaneFill: NSView {
-    struct Pane { let window: Int, rect: CGRect, radii: [CGFloat], icon: () -> NSImage? } // (from the top left)
+    struct Pane { let window: Int, rect: CGRect, radii: [CGFloat]; var words: String? = nil; let icon: () -> NSImage? } // (from the top left)
     private(set) var panes: [Int: CALayer] = [:]
 
     override init(frame: NSRect) {
@@ -26,7 +27,7 @@ final class PaneFill: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     // `fade`: how long the ones that come and go take.
-    func show(_ its: [Pane], color: CGColor, fade: Double) {
+    func show(_ its: [Pane], color: CGColor, ink: CGColor? = nil, fade: Double) {
         guard !its.isEmpty || !panes.isEmpty else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -49,8 +50,21 @@ final class PaneFill: NSView {
             l.mask = mask
             let side = min(96, (min(frame.width, frame.height) / 3).rounded())
             l.sublayers?.first?.frame = CGRect(x: ((frame.width - side) / 2).rounded(), y: ((frame.height - side) / 2).rounded(), width: side, height: side)
+            write(p.words, in: l, under: (frame.height - side) / 2, ink)
         }
         CATransaction.commit()
+    }
+    private func write(_ words: String?, in l: CALayer, under foot: CGFloat, _ ink: CGColor?) {
+        let old = l.sublayers?.compactMap { $0 as? CATextLayer }.first
+        guard let words else { old?.removeFromSuperlayer(); return }
+        let text = old ?? CATextLayer()
+        if old == nil {
+            (text.font, text.fontSize, text.alignmentMode, text.truncationMode) = (NSFont.systemFont(ofSize: 13), 13, .center, .end)
+            text.contentsScale = window?.backingScaleFactor ?? 2
+            l.addSublayer(text)
+        }
+        (text.string, text.foregroundColor) = (words, ink)
+        text.frame = CGRect(x: 12, y: (foot - 12 - 18).rounded(), width: max(0, l.bounds.width - 24), height: 18)
     }
     private func make(_ p: Pane, _ fade: Double) -> CALayer {
         let l = CALayer(), icon = CALayer()

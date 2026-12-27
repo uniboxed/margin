@@ -230,7 +230,8 @@ extension HostEngine {
         let new = (sys.serverWindows(pid: pid) ?? []).filter { w in
             w.layer == 0 && !there.contains(w.number) && !quickWindows.contains(w.number) && !hosts.values.contains { $0.window == w.number }
         }.map { (number: $0.number, bounds: sys.bounds(window: $0.number) ?? $0.bounds) }.filter { $0.bounds.width >= 200 && $0.bounds.height >= 200 }
-        if let bounds, let w = new.first(where: { near($0.bounds, bounds, 4) }) { return w.number }
+        // (Two there, one of the person's own put in the same place: the one made last.)
+        if let bounds, let w = new.filter({ near($0.bounds, bounds, 4) }).max(by: { $0.number < $1.number }) { return w.number }
         return new.count == 1 && !quickComes ? new[0].number : nil
     }
 
@@ -331,13 +332,13 @@ extension HostEngine {
                             // (Fading as it closes: shut before it's gone, or the toolbar is seen there.)
                             let open = its.flatMap { $0.alpha < alpha - 0.01 ? nil : $0.bounds }
                             alpha = max(alpha, its?.alpha ?? 0)
-                            if run.hung?.rect != open { run.hung = open.map { (window, $0) }; boundsChanged?(window) }
+                            if run.hung?.rect != open { run.hung = open.map { (window, $0) }; hungChanged(window) }
                             if !up, opened || sys.now() - t1 > 1.2 { break }
                             if shown != h.id { break } // (a press in the split's other pane)
                             await sys.sleep(0.03)
                         }
                     }
-                    if run.hung != nil { run.hung = nil; boundsChanged?(window) }
+                    if run.hung != nil { run.hung = nil; hungChanged(window) }
                     if there { await holds(pagesSeen(run), false) }
                     let t2 = sys.now(), (gone, how) = asked ? await sys.hideSafariToolbars(pid: pid) : (true, said)
                     if gone, there {
@@ -388,6 +389,16 @@ extension HostEngine {
     private static let lentTop: CGFloat = 90
     // (That popover without its arrow and the room for its shadow. Chrome's or Edge's: `whileOpen`.)
     var hungOver: HostHung? { lent?.hung ?? safari?.hung.map { HostHung(rect: $0.rect.insetBy(dx: 13, dy: 13), radius: 18) } }
+    // ...as far as it lies past the page it hangs over.
+    var hungPast: [CGRect] {
+        guard let hung = hungOver?.rect, let page = (lent?.hung != nil ? lent.flatMap { hosts[$0.id] } : hosts.values.first { $0.window == safari?.hung?.window })?.rect,
+              !page.insetBy(dx: -1, dy: -1).contains(hung) else { return [] }
+        return [hung]
+    }
+    func hungChanged(_ window: Int) {
+        boundsChanged?(window)
+        saysThrough()
+    }
 
     // New pages given their windows' keys (a new window has them in its address field), then the focused one in front again.
     func focusPages(_ ids: [HostID]) async -> String? {

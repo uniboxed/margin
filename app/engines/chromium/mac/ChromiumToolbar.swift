@@ -11,65 +11,33 @@
 import AppKit
 import ApplicationServices
 
-nonisolated final class ChromiumToolbarAX: @unchecked Sendable {
-    enum Tool: Equatable, Sendable { case inspector, console }
+/// Chrome's and Edge's: a site's settings and the extensions are pages of its own, which its copy opens.
+nonisolated struct ChromiumTools: PageBrowserTools {
+    let browser: ChromiumBrowser
+    private static let ax = ChromiumToolbarAX()
 
-    private let acts = DispatchQueue(label: "margin.host.chromium.acts", qos: .userInteractive)
-
-    private func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
-        var v: AnyObject?
-        return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+    func extensions(copy: String, pid: pid_t) -> [BrowserExtension]? { ChromiumExtensions.enabled(browser, copy: copy) }
+    func press(_ its: BrowserExtension?, of all: [BrowserExtension], pid: pid_t, window: Int) async -> Int? {
+        await Self.ax.open(its?.name, of: all.map(\.name), pid: pid, window: window)
     }
-    private func str(_ e: AXUIElement, _ name: String) -> String { (attr(e, name) as? String) ?? "" }
-    private func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
-    private func role(_ e: AXUIElement) -> String { str(e, kAXRoleAttribute) }
-    private func name(_ e: AXUIElement) -> String { let t = str(e, kAXTitleAttribute); return t.isEmpty ? str(e, kAXDescriptionAttribute) : t }
-    private func press(_ e: AXUIElement) -> Bool { (attr(e, kAXEnabledAttribute) as? Bool) != false && AXUIElementPerformAction(e, kAXPressAction as CFString) == .success }
-    private func windows(_ app: AXUIElement) -> [AXUIElement] { (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] }
-    // The window with the keys, or the main one, when it's `wanted`. (The list of all of them is asked for only when it's
-    // neither: just after a window came or went, the browser waits 0.2 s for the window server before it gives that, 2026-12-26.)
-    private func front(_ app: AXUIElement, _ wanted: (Int) -> Bool) -> AXUIElement? {
-        for name in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
-            guard let v = attr(app, name), CFGetTypeID(v) == AXUIElementGetTypeID(), case let w = v as! AXUIElement, let n = number(w), wanted(n) else { continue }
-            return w
-        }
-        return nil
-    }
-    private func number(_ e: AXUIElement) -> Int? {
-        var n: CGWindowID = 0
-        return windowNumber(e, &n) == .success && n > 0 ? Int(n) : nil
-    }
-    // Its windows on screen, the front one first, as the window server has them: no wait for the browser.
-    private static func onScreen(_ pid: pid_t) -> [(number: Int, bounds: CGRect)] {
-        (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { w in
-            guard (w[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) == pid, let n = w[kCGWindowNumber as String] as? Int,
-                  let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return nil }
-            return (n, b)
+    func opensLast(copy: String) -> Bool { ChromiumExtensions.opensLast(browser, copy: copy) }
+    func newWindow(pid: pid_t, window: Int) async -> Bool { await Self.ax.newWindow(pid: pid, window: window) }
+    func open(_ tool: SafariTool, pid: pid_t, window: Int) async -> Bool? {
+        switch tool {
+        case .inspector: return await Self.ax.open(.inspector, pid: pid, window: window)
+        case .console: return await Self.ax.open(.console, pid: pid, window: window)
+        default: return nil
         }
     }
+}
+
+nonisolated final class ChromiumToolbarAX: BrowserToolbarAX, @unchecked Sendable {
     // A window by what's in the middle of it.
     private func windowSeen(_ app: AXUIElement, _ n: Int, _ at: CGRect) -> AXUIElement? {
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(at.midX), Float(at.midY), &hit) == .success, let hit else { return nil }
         if number(hit) == n, role(hit) == "AXWindow" { return hit }
-        guard let v = attr(hit, kAXWindowAttribute), CFGetTypeID(v) == AXUIElementGetTypeID(), number(v as! AXUIElement) == n else { return nil }
-        return (v as! AXUIElement)
-    }
-    // Everything under it that `keep`s, the nearest first: never into the page (its own tree is large, and is only built when
-    // it's asked for).
-    private func find(under root: AXUIElement, deep: Int, most: Int = 400, _ keep: (AXUIElement, String) -> Bool) -> [AXUIElement] {
-        var level = kids(root), out: [AXUIElement] = [], seen = 0
-        for _ in 0..<deep where !level.isEmpty {
-            var next: [AXUIElement] = []
-            for e in level {
-                seen += 1
-                guard seen <= most else { return out }
-                let r = role(e)
-                if keep(e, r) { out.append(e) } else if r != "AXWebArea" { next += kids(e) }
-            }
-            level = next
-        }
-        return out
+        return element(hit, kAXWindowAttribute).flatMap { number($0) == n ? $0 : nil }
     }
     // Straight down to it, it's in the first of the window's parts: the page's part and the tabs' aren't read on the way.
     // (Read in a window just made, those have the browser stand still 0.4 s for the window server, 2026-12-26.)
@@ -104,63 +72,59 @@ nonisolated final class ChromiumToolbarAX: @unchecked Sendable {
     /// browser's Extensions menu, opened from there (nil: the menu alone; `all`: every one there is). One it can't tell for sure (none of that name, or two): the menu stays, for the person to pick from. The menu's
     /// window (0: none, or not seen); nil: no such button.
     func open(_ its: String?, of all: [String] = [], pid: pid_t, window: Int) async -> Int? {
-        guard !PrivateCalls.inTests, AXIsProcessTrusted() else { return nil }
-        return await withCheckedContinuation { c in
-            acts.async { [self] in
-                let app = AXUIElementCreateApplication(pid), t0 = Date()
-                AXUIElementSetMessagingTimeout(app, 0.35)
-                var buttons: (menu: AXUIElement, pinned: [AXUIElement])?
-                while buttons == nil, Date().timeIntervalSince(t0) < 1 { // (a window just made)
-                    let its = front(app) { $0 == window } ?? (Date().timeIntervalSince(t0) > 0.1 ? windows(app).first { number($0) == window } : nil)
-                    buttons = its.flatMap { extensionsButtons($0) }
-                    if buttons == nil { usleep(15_000) }
-                }
-                if let its, let own = buttons?.pinned.filter({ Self.calls(self.name($0), its, of: all) }), own.count == 1, press(own[0]) { return c.resume(returning: 0) }
-                let there = Set(Self.onScreen(pid).map(\.number))
-                guard let button = buttons?.menu, press(button) else { return c.resume(returning: nil) }
-                let t1 = Date()
-                var menu = 0, again = 2, seen = 0, pressed = t1
-                while Date().timeIntervalSince(t1) < 1 {
-                    let fresh = Self.onScreen(pid).filter { !there.contains($0.number) && $0.bounds.width >= 80 && $0.bounds.height >= 40 }
-                    // (There, and shut before its row was read: the keys went elsewhere just then, right after a window was made.
-                    // The browser takes no press of the button in the 0.1 s after. Or gone before it was even seen: it's there
-                    // within 0.03 s otherwise.)
-                    if fresh.isEmpty, again > 0, menu != 0 || Date().timeIntervalSince(pressed) > 0.2 {
-                        if menu != 0 { usleep(120_000) }
-                        (menu, again) = (0, again - 1)
-                        _ = press(button)
-                        pressed = Date()
-                        continue
-                    }
-                    menu = fresh.first?.number ?? menu
-                    // (The menu itself wanted: once it has stayed.)
-                    guard let its else { seen = fresh.isEmpty ? 0 : seen + 1; if seen > 3 { break }; usleep(20_000); continue }
-                    let new = fresh.first.flatMap { windowSeen(app, $0.number, $0.bounds) }.map { [$0] } ?? (Date().timeIntervalSince(t1) > 0.3 ? windows(app).filter { w in number(w).map { !there.contains($0) } ?? false } : [])
-                    let rows = new.flatMap { find(under: $0, deep: 14) { r, role in role == "AXButton" && Self.calls(self.name(r), its, of: all) } }
-                    if rows.count == 1 { _ = press(rows[0]); break }
-                    if rows.count > 1 { break }
-                    usleep(20_000)
-                }
-                c.resume(returning: menu)
+        await act { [self] in
+            let app = app(pid), t0 = Date()
+            var buttons: (menu: AXUIElement, pinned: [AXUIElement])?
+            while buttons == nil, Date().timeIntervalSince(t0) < 1 { // (a window just made)
+                let its = front(app) { $0 == window } ?? (Date().timeIntervalSince(t0) > 0.1 ? windows(app).first { number($0) == window } : nil)
+                buttons = its.flatMap { extensionsButtons($0) }
+                if buttons == nil { usleep(15_000) }
             }
+            if let its, let own = buttons?.pinned.filter({ Self.calls(self.name($0), its, of: all) }), own.count == 1, press(own[0]) { return 0 }
+            let there = Set(Self.onScreen(pid).map(\.number))
+            guard let button = buttons?.menu, press(button) else { return nil }
+            let t1 = Date()
+            var menu = 0, again = 2, seen = 0, pressed = t1
+            while Date().timeIntervalSince(t1) < 1 {
+                let fresh = Self.onScreen(pid).filter { !there.contains($0.number) && $0.bounds.width >= 80 && $0.bounds.height >= 40 }
+                // (There, and shut before its row was read: the keys went elsewhere just then, right after a window was made.
+                // The browser takes no press of the button in the 0.1 s after. Or gone before it was even seen: it's there
+                // within 0.03 s otherwise.)
+                if fresh.isEmpty, again > 0, menu != 0 || Date().timeIntervalSince(pressed) > 0.2 {
+                    if menu != 0 { usleep(120_000) }
+                    (menu, again) = (0, again - 1)
+                    _ = press(button)
+                    pressed = Date()
+                    continue
+                }
+                menu = fresh.first?.number ?? menu
+                // (The menu itself wanted: once it has stayed.)
+                guard let its else { seen = fresh.isEmpty ? 0 : seen + 1; if seen > 3 { break }; usleep(20_000); continue }
+                let new = fresh.first.flatMap { windowSeen(app, $0.number, $0.bounds) }.map { [$0] } ?? (Date().timeIntervalSince(t1) > 0.3 ? windows(app).filter { w in number(w).map { !there.contains($0) } ?? false } : [])
+                let rows = new.flatMap { find(under: $0, deep: 14) { r, role in role == "AXButton" && Self.calls(self.name(r), its, of: all) } }
+                if rows.count == 1 { _ = press(rows[0]); break }
+                if rows.count > 1 { break }
+                usleep(20_000)
+            }
+            return menu
         }
     }
 
+    /// A new window, by its menu (⌘N).
+    func newWindow(pid: pid_t, window: Int) async -> Bool {
+        await act { [self] in
+            let app = app(pid)
+            ahead(app, window)
+            return menuItem(app, key: "N", []).map(press)
+        } ?? false
+    }
+
     /// The developer tools, by the browser's own menu: found by their keys (⌥⌘I, ⌥⌘J), the same in every language.
-    func open(_ tool: Tool, pid: pid_t) async -> Bool {
-        guard !PrivateCalls.inTests, AXIsProcessTrusted() else { return false }
-        let key = tool == .inspector ? "I" : "J"
-        return await withCheckedContinuation { c in
-            acts.async { [self] in
-                let app = AXUIElementCreateApplication(pid)
-                AXUIElementSetMessagingTimeout(app, 0.35)
-                guard let value = attr(app, kAXMenuBarAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return c.resume(returning: false) }
-                let option = Int(AXMenuItemModifiers.option.rawValue)
-                let item = find(under: value as! AXUIElement, deep: 6, most: 1500) { e, role in
-                    role == "AXMenuItem" && self.str(e, kAXMenuItemCmdCharAttribute) == key && self.attr(e, kAXMenuItemCmdModifiersAttribute) as? Int == option
-                }.first
-                c.resume(returning: item.map(press) ?? false)
-            }
-        }
+    func open(_ tool: Tool, pid: pid_t, window: Int) async -> Bool {
+        await act { [self] in
+            let app = app(pid)
+            ahead(app, window)
+            return menuItem(app, key: tool == .inspector ? "I" : "J", .option).map(press)
+        } ?? false
     }
 }

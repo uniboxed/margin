@@ -19,6 +19,8 @@ A window taken out of its full screen while that isn't shown lands on the Deskto
 - **Back, Forward and Reload named no window** for an item with a window of its own (`navigate.rs`). Chrome and Edge then found the tab by its address; Firefox found none, and Back did nothing. The item's own
   window is named now.
 
+- **Its empty place says so**: its app's icon and "In full screen. Click to show it." (`PaneFill`). Not while the page is still on its way there or back, so the words never come up for a moment as it's left.
+
 ## Left
 
-- Nothing is drawn in the empty place to say the page is in full screen.
+- The note was looked at in Chrome, one page at a time. In Firefox, Edge and a split it's covered by tests only.

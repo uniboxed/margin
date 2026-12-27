@@ -2621,21 +2621,29 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         emptied = windows
         fillPanes()
     }
+    // Those in a full screen of their own, Margin's Desktop shown meanwhile (HostEngine `fulls`): their places say so. (A press
+    // there goes to it: nothing of this view takes one.)
+    private var inFull: Set<Int> = []
+    func full(_ windows: Set<Int>) {
+        guard windows != inFull else { return }
+        inFull = windows
+        fillPanes(fade: windows.isEmpty ? 0 : 0.2)
+    }
     func fillPanes(fade: Double = 0) {
         let all = owner?.overview == true || owner?.isLanding == true
-        guard all || !emptied.isEmpty || !paneFill.panes.isEmpty, options.onDesktop else { return }
+        guard all || !emptied.isEmpty || !inFull.isEmpty || !paneFill.panes.isEmpty, options.onDesktop else { return }
         var its: [PaneFill.Pane] = []
         if ground.isShown, let first = ground.hole {
             for h in [WindowGroundView.Hole(rect: first, radii: ground.radii)] + ground.extras {
                 let middle = CGPoint(x: h.rect.midX + contentFrame.minX, y: h.rect.midY + contentFrame.minY)
-                guard let number = visibleHosts.count > 1 ? paneHoles.first(where: { $0.rect.contains(middle) })?.window : hosted, all || emptied.contains(number) else { continue }
-                its.append(.init(window: number, rect: h.rect, radii: h.radii) { [weak self] in self?.hostedPid(number).flatMap { NSRunningApplication(processIdentifier: $0)?.icon } })
+                guard let number = visibleHosts.count > 1 ? paneHoles.first(where: { $0.rect.contains(middle) })?.window : hosted, all || emptied.contains(number) || inFull.contains(number) else { continue }
+                its.append(.init(window: number, rect: h.rect, radii: h.radii, words: inFull.contains(number) ? "In full screen. Click to show it." : nil) { [weak self] in self?.hostedPid(number).flatMap { NSRunningApplication(processIdentifier: $0)?.icon } })
             }
         }
         // (The base's colour, in the base's light or dark.)
-        var color = NSColor.windowBackgroundColor.cgColor
-        window.effectiveAppearance.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.cgColor }
-        paneFill.show(its, color: color, fade: fade)
+        var color = NSColor.windowBackgroundColor.cgColor, ink = NSColor.secondaryLabelColor.cgColor
+        window.effectiveAppearance.performAsCurrentDrawingAppearance { (color, ink) = (NSColor.windowBackgroundColor.cgColor, NSColor.secondaryLabelColor.cgColor) }
+        paneFill.show(its, color: color, ink: ink, fade: fade)
     }
     // Its Desktop swiped to, and Mission Control opened before that was over: macOS makes Margin the active app in the middle of it,
     // AppKit orders the base in again, and it came over the wallpaper and all the windows in there for half a second, till they jumped
@@ -3782,7 +3790,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     private static let toolbarAX = SafariChromeAX()
-    private static let chromiumAX = ChromiumToolbarAX()
     private var toolInFlight = false
     private var toolHandoff: Int?
 
@@ -3830,7 +3837,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": pasteboard.writeObjects([image])]
         }
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
-        if let its = target.itemPage { return ["ok": true, "result": await chromiumTool(tool, its.browser, profile, item, number, session) { current($0) }] }
+        if let its = target.itemPage { return ["ok": true, "result": await browserTool(tool, its.browser, profile, item, number, session) { current($0) }] }
         // (Safari's windows with no toolbar (SafariBare.swift): which extensions there are is read from its files, never from
         // the hidden toolbar: reading that by Accessibility made Safari save it hidden into the person's own settings, the real
         // Mac 2026-12-20 00:59:10.)
@@ -3859,33 +3866,40 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return ["ok": true, "result": true]
     }
 
-    // The same of a page of Chrome's or Edge's. A site's settings and the extensions' page are the browser's own pages, in a
-    // window of its own over the page (its copy opens them: hosted.ts `browserPage`); which extensions there are is read from
-    // the profile's files; one opens from the browser's toolbar, there for as long as its panel (`overBrowserToolbar`).
-    private func chromiumTool(_ tool: SafariTool, _ browser: String, _ profile: String, _ item: String, _ number: Int, _ session: HostedSession, _ current: @escaping (Int) -> Bool) async -> Any {
-        func read() async -> [ChromiumExtensions.Extension]? {
-            guard let b = ChromiumBrowser.named(browser) else { return nil }
-            return await Task.detached(priority: .userInitiated) { ChromiumExtensions.enabled(b, copy: profile) }.value
-        }
-        // (Firefox's: none yet. Its own pages can't be opened by an add-on, and its toolbar comes only with an ordinary window:
-        // decisions/2026-12-26-firefox-pages.md. The page toolbar shows no button for them, ui/behaviors/toolbar.ts.)
-        guard let pid = hostedPid(number), ChromiumBrowser.named(browser) != nil else { return false }
+    // A browser set to go on where it was puts the person's last windows into the first ordinary one made in a run, which would be
+    // the page's, for its toolbar. Its own New Window before that: they come where they were, and are nothing of Margin's.
+    private func lastWindows(_ its: PageBrowserTools, _ profile: String, _ pid: pid_t, _ number: Int, _ session: HostedSession) async {
+        guard await Task.detached(priority: .userInitiated, operation: { its.opensLast(copy: profile) }).value,
+              let there = await session.links.request(profile: profile, "hostOrdinaryWindow", [:]).result?["there"] as? Bool, !there,
+              await its.newWindow(pid: pid, window: number) else { return }
+        _ = await session.links.request(profile: profile, "hostOrdinaryWindow", ["waits": true])
+        Diagnostics.note("\(profile): its last windows opened again, before a window with its toolbar")
+    }
+
+    // The same of a page of another browser's (PageBrowserTools). Which extensions there are is read from its profile's files; one
+    // opens from the browser's toolbar, there for as long as its panel (`overBrowserToolbar`). A site's settings and the
+    // extensions' page are the browser's own, in a window over the page: its copy opens Chrome's and Edge's (hosted.ts
+    // `browserPage`).
+    private func browserTool(_ tool: SafariTool, _ browser: String, _ profile: String, _ item: String, _ number: Int, _ session: HostedSession, _ current: @escaping (Int) -> Bool) async -> Any {
+        guard let pid = hostedPid(number), let its = PageBrowsers.tools(browser) else { return false }
+        func read() async -> [BrowserExtension]? { await Task.detached(priority: .userInitiated) { its.extensions(copy: profile, pid: pid) }.value }
         switch tool {
-        case .permissions, .settings:
-            let answer = await session.links.request(profile: profile, "hostBrowserPage", ["itemId": item, "page": tool == .settings ? "extensions" : "site"])
-            return answer.error == nil && answer.result?["windowId"] != nil
         case .extensions:
             return await read().map { $0.map { ["id": $0.id, "name": String($0.name.prefix(48))] } as Any } ?? "unread"
         case .button(let id):
             // (One turned off or taken out since: nothing. Not readable: the browser's own menu, to pick from.)
-            let all = await read(), its = all?.first { $0.id == id }
-            guard current(number), all == nil || its != nil else { return false }
-            return await session.engine.overBrowserToolbar(number, waits: its?.waits ?? 1.2) { now in
+            let all = await read(), one = all?.first { $0.id == id }
+            guard current(number), all == nil || one != nil else { return false }
+            await lastWindows(its, profile, pid, number, session)
+            guard current(number) else { return false }
+            return await session.engine.overBrowserToolbar(number, waits: one?.waits ?? 1.2) { now in
                 guard current(now) else { return nil }
-                return await Self.chromiumAX.open(its?.name, of: all?.map(\.name) ?? [], pid: pid, window: now)
+                return await its.press(one, of: all ?? [], pid: pid, window: now)
             } ?? false
-        case .inspector, .console:
-            return await Self.chromiumAX.open(tool == .inspector ? .inspector : .console, pid: pid)
+        case .permissions, .settings, .inspector, .console:
+            if let done = await its.open(tool, pid: pid, window: number) { return done }
+            let answer = await session.links.request(profile: profile, "hostBrowserPage", ["itemId": item, "page": tool == .settings ? "extensions" : "site"])
+            return answer.error == nil && answer.result?["windowId"] != nil
         }
     }
 

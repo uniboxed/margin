@@ -12,4 +12,4 @@ function hostedNavigation<T extends { url?: string }>(request: T): T {
     : request;
 }
 
-export const engine = { onboarding, newTabHint, hostedNavigation, keepForeground };
+export const engine = { onboarding, newTabHint, hostedNavigation, keepForeground, forgetClosedWindow: null };

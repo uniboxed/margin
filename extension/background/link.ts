@@ -166,8 +166,8 @@ export const APP_REQUESTS = new Set([
   'userThemes',
   // Margin.app hosting this profile's window in its page area (background/hosted.ts): an item's tab shown, closed, muted, navigated, promoted from Peek.
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
-  // …Chrome's and Edge's toolbar in an item's window for a moment, and the browser's own page about its site (hosted.ts).
-  'hostToolbar', 'hostBrowserPage',
+  // …the browser's toolbar in an item's window for a moment (not Safari's), and its own page about its site (hosted.ts).
+  'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
   // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
   'hostHold',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),

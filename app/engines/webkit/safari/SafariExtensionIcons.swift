@@ -141,7 +141,7 @@ nonisolated enum SafariExtensionIcons {
     static func answer(_ ids: [String], folders: [URL], app: (String) -> URL?) -> [String: [String: Any]] {
         var out: [String: [String: Any]] = [:]
         for id in ids.prefix(100) where out[id] == nil && id.utf8.count <= 200 {
-            if let icon = ChromiumExtensions.isId(id) ? ChromiumExtensions.icon(id) : icon(id, folders: folders, app: app) { out[id] = ["src": AppIconCache.url(icon.png), "plain": icon.plain] }
+            if let icon = ChromiumExtensions.isId(id) ? ChromiumExtensions.icon(id) : GeckoExtensions.bare(id) != nil ? GeckoExtensions.icon(id) : icon(id, folders: folders, app: app) { out[id] = ["src": AppIconCache.url(icon.png), "plain": icon.plain] }
         }
         return out
     }

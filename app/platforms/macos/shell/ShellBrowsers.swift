@@ -13,6 +13,13 @@ extension DefaultBrowser {
     }
 }
 
+nonisolated enum PageBrowsers {
+    /// What does the page toolbar's buttons for a page of that browser's. Nil: Safari (SafariChrome.swift).
+    static func tools(_ browser: String) -> PageBrowserTools? {
+        ChromiumBrowser.named(browser).map { ChromiumTools(browser: $0) } ?? (browser == GeckoSetup.id ? GeckoTools() : nil)
+    }
+}
+
 extension Shell {
     // Every browser Margin hosts, as Settings › Browser takes them (`browserSetup`): Safari, then Chrome, Edge and Firefox with
     // what their files and Margin's links say.

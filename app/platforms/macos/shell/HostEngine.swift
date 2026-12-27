@@ -656,6 +656,8 @@ final class HostEngine {
         guard let other = besideFilm else { return false }
         return await serial { visible[other.id] != nil ? await bring(other) : false }
     }
+    // (Said once macOS is done sliding to Margin's Desktop and the film still on, and taken back as that's left, or it's out.)
+    private func saysFull(_ on: Bool) { fulls?(on ? Set(visible.keys.compactMap { hosts[$0] }.filter(filmed).map(\.window)) : []) }
     var atFilm: Bool { shown.flatMap { hosts[$0] }.map(filmed) == true } // what's shown is
     // One just started that goes into a full screen a moment after its window was found (`within`).
     // Later than that it's the person's doing, a film's own button: left in it (`inFull`; it was pulled out at once, a page's film
@@ -817,7 +819,7 @@ final class HostEngine {
         if h.inFull || visible[h.id] != nil && opening[h.id] == nil, h.leaves == nil {
             let full = inOwnFull(h)
             if h.inFull, full { return true }
-            h.inFull = false
+            if h.inFull { h.inFull = false; saysFull(true) }
             if full { leavesFull(h); return false }
         }
         if h.isPage, !h.cornersRead, let r = sys.corners(window: h.window) { (h.cornersRead, h.rounded) = (true, r.contains { $0 > 0 }) }
@@ -1604,8 +1606,10 @@ final class HostEngine {
         // one app at a time, and the page before stood in the second one's place for a frame, 4 of 4 (2026-12-23). Not with an
         // app of Stage Manager's among them: it takes up to 0.35 s to come in, `inPlace`.
         // Nor with the person in another app by now. A pick's hold is let go for those two.)
-        // (All of them in view already, on the stage or beside it: none has to come in.)
-        let never = hides && items.contains { visible[$0.host.id] == nil } && items.contains { staged($0.host.pid) } || left(since: from)
+        // (All of them in view already, on the stage or beside it: none has to come in. Nor another page of a browser that's on
+        // it, Firefox: let go for that one, the lower page's own title bar was seen for 70 ms as a split was left, 2026-12-26.)
+        let there = Set(visible.keys.compactMap { hosts[$0]?.pid })
+        let never = hides && items.contains { visible[$0.host.id] == nil && !there.contains($0.host.pid) } && items.contains { staged($0.host.pid) } || left(since: from)
         if never { letGo() }
         let mine = how != .no && (items.count > 1 || room) && sys.frontsAtOnce && !never ? hold() : nil, still = mine != nil
         defer { if let mine { letGo(mine) } }
@@ -1769,6 +1773,8 @@ final class HostEngine {
     // Whether there's another Desktop on either side of Margin's.
     var besides: (left: Bool, right: Bool) { sys.spaces(window: marginWindow)?.first.flatMap { sys.besides(space: $0) } ?? (false, false) }
     var fills: ((Set<Int>) -> Void)?
+    // The windows in a full screen of their own while Margin's Desktop is shown: their places are empty.
+    var fulls: ((Set<Int>) -> Void)?
     var overview: () -> Bool = { false } // Mission Control is open (MarginWindows `isHeld`)
     var landing: () -> Bool = { false } // closed on Margin's Desktop, the windows still on their way back (MarginWindows `isLanding`)
     // All that's shown at its own size and place again, as the window server draws it.
@@ -1918,6 +1924,7 @@ final class HostEngine {
         if here, let f = sys.frontApp(), f != own, !pids.contains(f) { holdsItsStage() }
         if here, let id = pickedAway, let h = hosts[id], visible[id] == nil, isFront(h.pid) { note("\(id): picked on another Desktop"); emit(.broughtForward(id)) }
         if here { pickedAway = nil }
+        if !here { saysFull(false) }
         if !here { for h in visible.keys.compactMap({ hosts[$0] }) where h.leaves == nil && !h.inFull && inOwnFull(h) { h.inFull = true; count("left in a full screen of its own"); note("\(h.id): in a full screen of its own: left in it") } }
         // (Its film left on: macOS raises another window of its app here, over the empty place.)
         if here, !hidden, let h = visible.keys.lazy.compactMap({ self.hosts[$0] }).first(where: filmed) {
@@ -1925,6 +1932,7 @@ final class HostEngine {
                 for wait in [0, 0.1, 0.3] {
                     await sys.sleep(wait)
                     guard filmed(h), !desktopAway, await h.ax.isFullScreen(pid: h.pid, window: h.window) == true, !desktopAway else { continue }
+                    saysFull(true)
                     look()
                     if await !toBeside(), isFront(h.pid) { await keysHome() }
                 }
@@ -2894,6 +2902,7 @@ final class HostEngine {
             // (Margin's own moves, a drag's included, wake nothing: 60 a second, each looked at again for two seconds.)
             guard let h else { return lookSoon() } // (a window of its own, moved out of its page or into it)
             if h.phase == .shown { minds(h, for: 0.3); boundsChanged?(h.window) }
+            if h.inFull, !inOwnFull(h) { saysFull(true) } // (out of it by itself, in its place already)
             guard !following, h.phase == .shown, sys.now() > h.quiet, let b = sys.bounds(window: h.window), !near(b, h.asked ?? .zero) else { return }
             wake()
             if note == .resized || abs(b.width - (h.asked?.width ?? 0)) > 1 { h.sizing = sys.now() + 0.3 }
@@ -3400,7 +3409,7 @@ final class HostEngine {
     private func lets(_ now: [Int: CGRect]) {
         guard now != through else { return }
         through = now
-        letsThrough?(Array(now.values))
+        saysThrough()
         guard !now.isEmpty, !watchingThrough else { return }
         // (Gone, or on its way out: Margin whole again at once, never its bare ground where the popover was.)
         watchingThrough = true
@@ -3421,6 +3430,9 @@ final class HostEngine {
     }
     private var fading: Set<Int> = []
     var letsThrough: (([CGRect]) -> Void)?
+    // (With what hangs from a browser's toolbar, where that reaches past its page: the bar of a split's half below it, and the
+    // gap between the two, went across the panel.)
+    func saysThrough() { letsThrough?(Array(through.values) + hungPast) }
     private(set) var seconds: Set<Int> = [] // the shown apps' second windows, whichever side of the page
     private(set) var small: Set<Int> = [] // their windows too small to be one (Safari's line with a link's address)
     // The session's state changed. A pick over: its item's own windows over its page again (another tab in front in the same

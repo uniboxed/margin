@@ -22,7 +22,7 @@ Each engine's folder has:
 |---|---|---|
 | `webkit/safari/` | `onboarding.ts` (the set-up window's messages to Margin.app), `newtab-hint.ts` (the note when ⌘T no longer reaches Margin). Its manifest: the background as a page, native messaging, its commands | `dist/webkit/` |
 | `chromium/` | none yet (its "Margin full screen", `fullscreen.ts`, went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md). Its manifest: the service worker, `search` (`chrome.search.query`), `nativeMessaging`, and the fixed `key` that gives Margin its extension ID. Edge tells itself apart by its user agent (`capabilities.ts`) | `dist/chromium/` (Chrome, Edge and every other Chromium browser) |
-| `gecko/` | `new-tabs.ts`, `new-tabs-page.ts` (a content script of its own: a page's new tab opened as a popup, as Firefox would put it in an ordinary window). Its manifest: the background as an event page, native messaging, the add-on's id, what data it says it handles, and a policy without `upgrade-insecure-requests` (the link is `ws://127.0.0.1`) | `dist/gecko/` |
+| `gecko/` | `new-tabs.ts`, `new-tabs-page.ts` (a content script of its own: a page's new tab opened as a popup, as Firefox would put it in an ordinary window), `closed-windows.ts` (Margin's windows out of its recently closed ones). Its manifest: the background as an event page, native messaging, `sessions` (for those), the add-on's id, what data it says it handles, and a policy without `upgrade-insecure-requests` (the link is `ws://127.0.0.1`) | `dist/gecko/` |
 
 **Only this folder may ask which engine or browser this is**; shared code asks what the browser can do (`extension/shared/capabilities.ts`).
 

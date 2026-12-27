@@ -108,6 +108,8 @@ api.tabs.onCreated.addListener(owned(async (tab) => {
   void hostedTabs.tabCreated(tab);
   silentPages.made(tab);
   if (!api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.createdTarget(tab, api.windows);
+  // ...or a page of the browser's own, opened from an item's page (⌘,): in a window over it.
+  if (capabilities.ownPagesOver()) void hostedTabs.ownPage(tab, api.windows, true);
   // ...or in a quick window: its page now (background/quick.ts).
   void quickWindows.tabCreated(tab);
   // ⌘T (a new tab showing the new-tab page, in front): handed back to the
@@ -134,6 +136,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
   if (change.url && !api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.targetAddress(tabId, change.url, api.windows);
+  if (change.url && capabilities.ownPagesOver()) void hostedTabs.ownPage(tab, api.windows);
   void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
@@ -274,7 +277,7 @@ async function repairAfterLink() {
 api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && isOwner()) appLink.onStorage(changes); });
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));
-api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
+api.windows?.onRemoved?.addListener((windowId) => { if (hostedTabs.windowRemoved(windowId, api.windows)) void engine.forgetClosedWindow?.(); });
 api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
 api.windows?.onFocusChanged?.addListener((windowId) => hostedTabs.windowFocused(windowId, api.windows));

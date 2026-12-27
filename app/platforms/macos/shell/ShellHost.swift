@@ -106,6 +106,7 @@ extension Shell {
         windows.hasLanded = { [weak engine] in engine?.look() }
         windows.overviewOver = { [weak engine] in engine?.overviewOver() }
         engine.fills = { [weak windows] in for c in windows?.controllers ?? [] { c.empty($0) } }
+        engine.fulls = { [weak windows] in for c in windows?.controllers ?? [] { c.full($0) } }
         engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)
             guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }
             return CGFloat(min(r[2], r[3]))

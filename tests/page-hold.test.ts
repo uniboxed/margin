@@ -169,6 +169,30 @@ test('hold: a page says that it\'s drawn in its new window a few frames on; one 
   } finally { delete g.requestAnimationFrame; }
 });
 
+over('its toolbar gone and its split\'s pane lower than it was: all the way back once it\'s drawn, not only as far as it grew', { high: 335 }, (p) => {
+  const g = globalThis as Record<string, unknown>, frames: (() => void)[] = [];
+  g.requestAnimationFrame = (f: () => void) => frames.push(f);
+  try {
+    p.hold(true);
+    p.size(295);
+    assert.equal(p.at, 340);
+    void drawnInPage(300);
+    for (const f of [...frames.splice(0), ...frames.splice(0)]) f();
+    frames.length = 0;
+    assert.equal(p.at, 340, 'drawn with its toolbar in: held as it is');
+    p.late();
+    p.hold(false);
+    p.size(300);
+    assert.equal(p.at, 335);
+    void drawnInPage(300);
+    while (frames.length) frames.shift()!();
+    assert.equal(p.at, 300);
+    assert.equal(p.listens, 0);
+    p.size(500);
+    assert.equal(p.at, 300, 'over with it');
+  } finally { delete g.requestAnimationFrame; }
+});
+
 const short = { tall: 0, at: 0 };
 over('a short page: made as much taller for as long, and stays', { ...short, mark: () => ({ top: 100, height: 40 }) }, (p) => {
   p.hold(true);

@@ -29,4 +29,4 @@ split. Also Chrome with the sidebar hidden and the toolbar off. The person's own
 ## Left
 
 - The page that moved, the plain strip and Edge's frame: put right the same day, 2026-12-26-page-held-under-a-toolbar.md.
-- Firefox isn't hosted at all yet.
+- Firefox: the same day, 2026-12-26-firefox-site-settings-extensions.md.

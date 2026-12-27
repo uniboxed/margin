@@ -17,6 +17,9 @@ export type Capabilities = {
   sleepTabs: 'close' | 'discard',
   zoomedWheel: boolean,
   sidePanels: boolean,
+  // Where its own pages (settings, a page's source) are tabs, which a popup takes none of: they come in a window over the
+  // item's page (background/hosted.ts `ownPage`).
+  ownPagesOver: () => boolean,
   nativeApp: boolean,
   blockGestures: boolean,
   search: 'app' | 'browser',

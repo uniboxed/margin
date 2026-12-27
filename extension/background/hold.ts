@@ -5,7 +5,8 @@
 // bar that comes in over it; and back as the toolbar goes. A short page, all in view, is made as much taller for as long. One
 // laid out to its window's height moves with its box, and one that snaps.
 // - Told twice, before each change: it listens for the change itself, HOLD_MS at most, then nothing of it runs.
-// - With no `on` it answers once the page is drawn in its window, one just made: the app's cover over it goes then.
+// - With no `on` it answers once the page is drawn in its window, one just made: the app's cover over it goes then. What's
+//   still held as the toolbar has gone goes back then too (a split's pane made lower meanwhile: not as tall as it was).
 // - Nothing in the page is changed but how far it's scrolled (a short one's least height, put back after), and nothing of it
 //   is read.
 
@@ -17,7 +18,7 @@ const DRAWN_MS = 200;
 
 /** Run in the page (the extension's own world). */
 export function holdInPage(on: boolean, ms: number, panels = false): boolean {
-  type Held = { box: Element, by: number, tall: number, at?: [scrolled: number, tall: number], stop?: () => void, shrink?: () => void };
+  type Held = { box: Element, by: number, tall: number, at?: [scrolled: number, tall: number], stop?: () => void, shrink?: () => void, ends?: () => void };
   const world = globalThis as unknown as { marginHold?: Held };
   let its = world.marginHold;
   its?.stop?.();
@@ -119,6 +120,11 @@ export function holdInPage(on: boolean, ms: number, panels = false): boolean {
     if (!on) held.shrink?.();
     if (!on && world.marginHold === held) delete world.marginHold;
   };
+  held.ends = on ? undefined : () => {
+    if (held.by >= 0.5) box.scrollTo({ top: last - held.by, behavior: 'instant' as ScrollBehavior });
+    held.by = 0;
+    stop();
+  };
   addEventListener('resize', resized, true);
   document.addEventListener('scroll', scrolled, { capture: true, passive: true });
   return true;
@@ -128,7 +134,8 @@ export function holdInPage(on: boolean, ms: number, panels = false): boolean {
 export function drawnInPage(ms: number): Promise<boolean> {
   return new Promise((done) => {
     setTimeout(() => done(true), ms);
-    const next = (left: number) => { requestAnimationFrame(() => { if (left > 1) next(left - 1); else done(true); }); };
+    const held = (globalThis as unknown as { marginHold?: { ends?: () => void } }).marginHold;
+    const next = (left: number) => { requestAnimationFrame(() => { if (left === 3) held?.ends?.(); if (left > 1) next(left - 1); else done(true); }); };
     next(4);
   });
 }

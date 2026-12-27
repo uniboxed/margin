@@ -406,8 +406,9 @@ private func ownStates() {
         if beside { r.split(["Mail", "Notes"], focused: "Mail") }
         r.waits(5)
         let at = r.world.bounds(window: n)
-        var veils = 0
+        var veils = 0, said: Set<Int> = []
         r.engine.veilChanged = { if case .up = $0 { veils += 1 } }
+        r.engine.fulls = { said = $0 }
         func goes(_ on: Bool) {
             r.world.applyFullScreen(pid: pid, window: n, on)
             for note in [HostAXNote.moved, .resized] { r.world.note(note, pid, n) }
@@ -424,11 +425,21 @@ private func ownStates() {
         r.world.personSwipes(to: FakeHostWorld.marginSpace)
         let back = r.during { r.waits(5) }
         check("\(what): ...Margin's Desktop swiped to: still in it, nothing asked of it", r.world.wins[n]?.fullScreen == true && r.world.inView(FakeHostWorld.marginWindow) && !back.calls.contains { $0.hasPrefix("frame") || $0.hasPrefix("fullScreen") }, "\(back.calls)")
+        check("\(what): ...its place says so", said == [n], "\(said)")
         hostRun { _ = await r.engine.focus(r.id("Mail")) }
         r.waits(1)
         check("\(what): ...its row picked: at it again", r.world.wins[n]?.fullScreen == true && r.world.front == pid && veils == 0, "\(r.world.front)")
         goes(false)
         r.waits(3)
+        goes(true)
+        r.waits(5)
+        check("\(what): ...no more once Margin's Desktop is left", said.isEmpty, "\(said)")
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.waits(5)
+        let told = said
+        goes(false)
+        r.waits(3)
+        check("\(what): ...over by itself with Margin's Desktop shown: nothing said of it any more", told == [n] && said.isEmpty, "\(told) \(said)")
         check("\(what): ...over: in its place again", r.engine.near(r.world.bounds(window: n), at ?? .zero), "\(r.engine.r(r.world.bounds(window: n)))")
     }
     do {

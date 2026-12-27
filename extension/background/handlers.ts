@@ -502,13 +502,17 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return { ok: await hostedTabs.adopt(message) };
   },
-  // Chrome's and Edge's own toolbar in an item's window for a moment, and the browser's own page about its site: for the
-  // toolbar's two buttons (hosted.ts `toolbar`, `browserPage`).
+  // The browser's own toolbar in an item's window for a moment, whether it has an ordinary window before that, and its own page
+  // about the item's site: for the toolbar's two buttons (hosted.ts `toolbar`, `ordinaryWindow`, `browserPage`).
   async hostToolbar(message: { itemId?: string, on?: boolean, bounds?: unknown, background?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     const out = await hostedTabs.toolbar(message, api.windows as unknown as HostedWindowsApi);
     void appLink.windowsNow?.();
     return out;
+  },
+  async hostOrdinaryWindow(message: { waits?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.ordinaryWindow(message, api.windows as unknown as HostedWindowsApi);
   },
   async hostHold(message: { windowId?: number, on?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

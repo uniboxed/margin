@@ -20,6 +20,7 @@ export const capabilities: Capabilities = {
   // WheelEvent passes the platform's deltas on as they are).
   zoomedWheel: false,
   sidePanels: false,
+  ownPagesOver: () => false,
   // Margin's Mac app (its set-up window) hears from the extension
   // (onboarding.ts, here; native messaging).
   nativeApp: true,

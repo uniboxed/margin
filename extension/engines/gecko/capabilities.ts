@@ -18,6 +18,7 @@ export const capabilities: Capabilities = {
   zoomedWheel: true,
   // (An extension's sidebar is in Firefox's ordinary windows only: a page's window here has none.)
   sidePanels: false,
+  ownPagesOver: linksHere,
   nativeApp: false,
   blockGestures: false,
   // browser.search.query: Firefox's default engine.

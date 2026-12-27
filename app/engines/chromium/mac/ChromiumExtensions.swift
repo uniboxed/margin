@@ -1,5 +1,5 @@
 // The extensions turned on in one of Chrome's or Edge's profiles, for the page toolbar's Extensions panel and its pinned
-// buttons (MarginWindowController `chromiumTool`): read from the profile's own files, never written, as Settings › Browser's
+// buttons (MarginWindowController `browserTool`): read from the profile's own files, never written, as Settings › Browser's
 // checks are (ChromiumSetup.swift). No extension can ask its browser this without a permission to manage the others.
 //
 // - The profile: Margin's copy in it keeps its own id in the extension's storage (`dataMeta:link`), so the profile whose
@@ -11,11 +11,6 @@ import AppKit
 import Foundation
 
 nonisolated enum ChromiumExtensions {
-    struct Extension: Equatable, Sendable {
-        let id: String // `chrome-extension:<its id>`
-        let name: String // as the browser's own menu calls it
-        let waits: Double // how long after a press something of it may take to come up (HostEngine `overBrowserToolbar`)
-    }
     static let prefix = "chrome-extension:"
     static var support: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true) }
 
@@ -27,16 +22,26 @@ nonisolated enum ChromiumExtensions {
 
     /// Those with a button, by name; Margin's own and the browser's built-in ones left out. Nil: the profile isn't known, or
     /// not readable. `copy`: the id Margin's copy in it goes by.
-    static func enabled(_ browser: ChromiumBrowser, copy: String, root: URL = support) -> [Extension]? {
+    static func enabled(_ browser: ChromiumBrowser, copy: String, root: URL = support) -> [BrowserExtension]? {
         guard let dir = profile(browser, copy: copy, root: root), let all = entries(dir) else { return nil }
-        return all.compactMap { id, entry -> Extension? in
+        return all.compactMap { id, entry -> BrowserExtension? in
             guard id != ChromiumSetup.extensionId, isId(prefix + id), ChromiumSetup.enabled(entry), ![5, 10].contains(entry["location"] as? Int ?? 0),
                   let (manifest, folder) = manifest(id, entry, dir) else { return nil }
             let actions = ["action", "browser_action", "page_action"].compactMap { manifest[$0] as? [String: Any] }
             guard !actions.isEmpty, let name = SafariExtensions.name(manifest, in: folder)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
             let popup = actions.contains { ($0["default_popup"] as? String)?.isEmpty == false }
-            return Extension(id: prefix + id, name: name, waits: popup ? 4 : manifest["side_panel"] != nil ? 2 : 1.2)
+            return BrowserExtension(id: prefix + id, name: name, waits: popup ? 4 : manifest["side_panel"] != nil ? 2 : 1.2)
         }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+    }
+
+    /// Whether that profile is set to open the last windows again as the browser starts ("Continue where you left off", alone or
+    /// with pages of its own). In the signed file where the person set it.
+    static func opensLast(_ browser: ChromiumBrowser, copy: String, root: URL = support) -> Bool {
+        guard let dir = profile(browser, copy: copy, root: root) else { return false }
+        return ["Preferences", "Secure Preferences"].contains { file in
+            let its = (ChromiumSetup.json(dir.appendingPathComponent(file))?["session"] as? [String: Any])?["restore_on_startup"] as? Int
+            return its == 1 || its == 6
+        }
     }
 
     /// Its toolbar icon, from whichever profile has it: the same picture in all.

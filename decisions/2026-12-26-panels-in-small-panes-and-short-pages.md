@@ -25,6 +25,9 @@ Chrome makes no window with its toolbar narrower than 500 points, nor than some 
 by itself**, as by its arrow (`paneOpens`), before the toolbar comes, and the split is back at its sizes once the panel's gone. The arrow and the dividers are the person's meanwhile: a pane put back stays
 back. It's the one pane that opens by itself (docs/FLEX-SPLIT.md step 1): nothing else says why a panel would be over the page beside it.
 
+**In height too** (`ItemBrowser.barred`: Chrome and Edge make none lower than 375 points, Firefox 120). In a low pane the browser gave a taller window than asked for, and the page stood 35 points lower while the
+panel was open. The pane is opened to that height before the toolbar comes, and goes back only once the toolbar is out: the other way round the page stayed some 39 points scrolled.
+
 ## A panel that didn't come, in a split
 
 About one press in three in a split opened no panel (18 of 52; none missed on a single page), and its toolbar stayed for some 4 s. The page's last window goes as the panel comes, macOS gives the keys to
@@ -44,4 +47,4 @@ Safari 27.3 with a site's settings: a short page, a long one and a split, 0.0 po
 - The 0.1 to 0.15 s of plain colour is the browser's own change of windows.
 - Edge squeezes a page beside its side panel to some 110 points in a pane of 500: its own least width. The pane's arrow and dividers make it wider.
 - An extension's own panel in Safari goes the same way as a site's settings, not tried by hand.
-- Firefox isn't hosted at all yet.
+- Firefox: the same since 2026-12-26-firefox-site-settings-extensions.md.

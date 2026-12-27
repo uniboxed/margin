@@ -30,6 +30,8 @@ app uses Cloudflare when you choose an online feature.
   Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
   kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
   it; a page's ✕ in the command bar removes it.
+- **Firefox's recently closed windows:** Margin takes its own windows out of that list as they close, so they don't push yours out.
+  It looks through the list for them, on your device, and keeps nothing of it.
 - **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video
   playback and clicks on explicit download links. Margin keeps the source page, without the media or download
   address. A request may have failed or been cancelled. Choosing a folder on your Mac also shows its recent files

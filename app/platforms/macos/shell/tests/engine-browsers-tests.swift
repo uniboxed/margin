@@ -43,6 +43,7 @@ func engineBrowsersTests() {
     smallWindows()
     chromiumPages()
     chromiumToolbar()
+    splitLeft()
     marginQuits()
     foundHere()
 }
@@ -1133,6 +1134,16 @@ private func chromiumPages() {
               && r.fits("Notes", r.panes(2)[0]) && w.bounds(window: n) == CGRect(x: half.minX - 1, y: half.minY - 33, width: half.width + 2, height: half.height + 34),
               "\(r.order), keys \(r.keys), \(r.at("Notes")) \(r.engine.r(w.bounds(window: n)))")
     }
+    // Two new windows in the very same place (Firefox opens the person's last window where the page's is asked for): the one made last.
+    do {
+        let r = HostRig(), c = Chromium(r, "firefox"), w = r.world
+        c.open("mail")
+        r.waits(1)
+        let there = Set(w.windows(of: c.pid)), at = CGRect(x: 300, y: 120, width: 1000, height: 700)
+        let first = w.newWindow(of: c.pid, at), last = w.newWindow(of: c.pid, at)
+        check("Firefox: two new windows in one place: the page's is the one made last", first < last && r.engine.newWindow(c.pid, besides: there, near: at) == last
+              && r.engine.newWindow(c.pid, besides: there, near: nil) == nil && r.engine.newWindow(c.pid, besides: there.union([last]), near: nil) == first, "\(first) \(last)")
+    }
     // A link of its page opened behind it, and one whose page came in a popup of its own (Firefox's).
     for own in [false, true] {
         let browser = own ? "firefox" : "chrome", r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser)
@@ -1179,6 +1190,30 @@ private func chromiumPages() {
         check("Chrome: ...told of its own page alone", r.told.last == "quit \(c.target("mail").id.raw)" && r.engine.isHosted(r.id("page")), "\(r.told)")
         c.open("mail")
         c.shows("Chrome: ...started anew at the next pick", "mail")
+    }
+}
+
+// A split of a browser's pages left for a third page of it: the screen held still from the pick is only let go with that one in
+// front, with Stage Manager on too and the browser an app with a Dock icon (Firefox): it's on the stage already.
+private func splitLeft() {
+    for (browser, stage) in [("chrome", true), ("firefox", false), ("firefox", true)] {
+        let r = HostRig(stageManager: stage), its = Chromium(r, browser), w = r.world, page = HostRig.page, what = "\(browser)'s split left for a page of its own\(stage ? ", with Stage Manager" : "")"
+        for i in ["news", "mail", "maps"] { its.open(i) }
+        if browser == "firefox" { w.apps[its.pid]?.policy = .regular }
+        let a = CGRect(x: page.minX, y: page.minY, width: page.width, height: 400), b = CGRect(x: page.minX, y: a.maxY + 34, width: page.width, height: page.height - 434)
+        r.run {
+            _ = await r.engine.setLayout(main: its.target("news"), mainRect: a, extras: [HostExtra(target: its.target("mail"), role: .pane, rect: b)], focused: its.target("news").id, in: r.placement,
+                                         marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true })
+        }
+        r.waits(2)
+        var first: [Int?] = []
+        w.onReveal = { first.append(w.order().first { $0 != FakeHostWorld.marginPanel }) }
+        let token = r.engine.holdPick(), were = w.freezes
+        its.open("maps")
+        r.run { await r.engine.releasePick(token ?? 0) }
+        r.waits(0.5)
+        check("\(what): held still until it's in front", token != nil && w.freezes == were && first == [its.window("maps")] && !w.frozen, "\(first) \(its.window("maps")) \(r.order)")
+        its.shows("\(what): ...and there", "maps")
     }
 }
 
@@ -1340,6 +1375,32 @@ private func chromiumToolbar() {
         check("\(what): ...and to put it back, the page as wide as it was", asked.first == "mail 500" && asked.count > 1 && asked.dropFirst().allSatisfy { $0 == "back" } && its.barred.isEmpty
               && w.bounds(window: its.window("mail"))?.width == left + 2, "\(asked) \(r.engine.r(w.bounds(window: its.window("mail"))))")
     }
+    // The same in one lower than that (`ItemBrowser.barred`): the page is held by how much lower it gets, too little in a window
+    // its browser made taller than was asked. In Firefox, which makes it as low as any pane: not opened.
+    for (browser, high) in [("chrome", CGFloat(200)), ("chrome", 500), ("firefox", 200)] {
+        let r = HostRig(), its = Chromium(r, browser), w = r.world, page = HostRig.page, what = "A panel in \(browser)'s pane \(Int(high)) high", opens = browser == "chrome" && high < 375
+        its.open("mail")
+        func laid(_ height: CGFloat) async {
+            let a = CGRect(x: page.minX, y: page.minY, width: page.width, height: height), b = CGRect(x: page.minX, y: a.maxY + 8, width: page.width, height: page.height - height - 8)
+            _ = await r.engine.setLayout(main: its.target("mail"), mainRect: a, extras: [HostExtra(target: r.target("Notes"), role: .pane, rect: b)], focused: its.target("mail").id, in: r.placement,
+                                         marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true })
+        }
+        r.run { await laid(high) }
+        r.waits(0.5)
+        var need: CGFloat = -1, panel = 0, made = CGRect.zero
+        r.engine.widens = { needs in
+            guard let n = needs["mail"]?.height else { if opens { Task { await laid(high) } }; return }
+            need = n
+            if n > high { Task { await laid(n) } }
+        }
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in made = w.bounds(window: n) ?? .zero; panel = w.attach(.popover, to: n, CGRect(x: 420, y: 160, width: 200, height: 300)); return 0 } }
+        r.waits(1)
+        check("\(what): \(opens ? "opened first, by just what its window lacks" : "as it is")", opens ? made.height == 375 && need > high : made.height < 375 || high > 375, "\(r.engine.r(made)) \(need)")
+        if !opens { check("\(what): ...no more height asked", need == 0, "\(need)") }
+        w.closeWindow(panel)
+        r.waits(1.5)
+        check("\(what): ...as high as it was after", its.barred.isEmpty && r.engine.hosts[its.target("mail").id]?.rect?.height == high, "\(String(describing: r.engine.hosts[its.target("mail").id]?.rect))")
+    }
     // An extension that opens a page of its own, in front of the item's in its window: into another window at once.
     do {
         let r = HostRig(), its = Chromium(r)
@@ -1394,12 +1455,15 @@ private func chromiumToolbar() {
                                              marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true }) }
         r.waits(1)
         let popup = w.bounds(window: its.window("mail")) ?? .zero
-        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in _ = w.attach(.popover, to: n, CGRect(x: 1200, y: 500, width: 300, height: 300)); return 0 } }
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in _ = w.attach(.popover, to: n, CGRect(x: 1200, y: low ? 600 : 400, width: 300, height: 300)); return 0 } }
         r.waits(1)
         let its88 = w.bounds(window: its.window("mail")) ?? .zero
         check("\(what): \(low ? "as high as its title bar was" : "all of it above its page")", its.barred.count == 1 && its88.maxY == popup.maxY && (low ? its88 == popup : its88.minY == popup.minY - 55 || its88.minY < popup.minY), "\(r.engine.r(popup)) \(r.engine.r(its88))")
+        // (The upper one's panel goes on over the gap and the bar of the pane below, which Margin draws in front.)
+        check("\(what): its panel whole, Margin out of its way where it reaches past its pane", r.margin.through == (low ? [] : [CGRect(x: 1200, y: 400, width: 300, height: 300)]), "\(r.margin.through)")
         r.run { await r.engine.focus(notes.id) }
         r.waits(1)
+        check("\(what): ...Margin whole again after it", r.margin.through.isEmpty, "\(r.margin.through)")
         check("\(what): ...the other pane pressed: closed", its.barred.isEmpty && r.engine.hungOver == nil && r.engine.shown == notes.id, "\(its.barred) \(r.order)")
         check("\(what): ...its page where it was", w.bounds(window: its.window("mail")) == popup, "\(r.engine.r(w.bounds(window: its.window("mail"))))")
     }

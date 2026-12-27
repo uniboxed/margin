@@ -204,7 +204,7 @@ extension HostEngine {
                     lent = Lent(id: h.id)
                     defer { lent = nil }
                     let bar = bars[pid] ?? Bar(), copy = h.copy
-                    let room = await makesRoom(h)
+                    let room = await makesRoom(h, bar)
                     defer { if room { widens?([:]) } }
                     tops(h, bar.top)
                     await holds([h], true)
@@ -227,14 +227,15 @@ extension HostEngine {
                         c.resume(returning: pressed)
                         if let menu { await whileOpen(h, asks, menu: menu, waits: waits) }
                         lent?.opens = false
-                        if lent?.hung != nil { lent?.hung = nil; boundsChanged?(h.window) }
+                        if lent?.hung != nil { lent?.hung = nil; hungChanged(h.window) }
                     } else {
                         uncovers(h)
                         count("no toolbar came")
                         c.resume(returning: nil)
                         if h.copy == copy { return tops(h, popup) }
                     }
-                    if room { widens?([:]) }
+                    // (A pane opened for it goes back once the toolbar is out: its window would lie over the one below meanwhile.)
+                    if room, visible[h.id] == nil { widens?([:]) }
                     await untilShown { hosts[h.id] === h && sys.processRuns(pid: pid) }
                     // (Refused or not answered: its toolbar would stay in it, drawn over.)
                     let t2 = sys.now()
@@ -248,18 +249,23 @@ extension HostEngine {
             }
         }
     }
-    // A split's pane narrower than its browser makes a window with its toolbar: it opens to fit before that comes, or the window
-    // would lie over the pane beside it. (With a side panel in it later, more: known by then, `learnFloor`.)
-    private func makesRoom(_ h: Host) async -> Bool {
-        guard visible.count > 1, !h.card, let item = h.target.itemPage?.item, let was = h.rect else { return false }
-        widens?([item: CGSize(width: Self.barred, height: 0)])
-        guard was.width < Self.barred else { return true }
+    // A split's pane smaller than its browser makes a window with its toolbar: it opens to fit before that comes, or the window
+    // would lie over the pane beside or below it, and the page be held by too little (it's told by how much lower it gets: in a
+    // pane 296 pt high 35 pt too few, 2026-12-26). (With a side panel in it later, more: known by then, `learnFloor`.)
+    private func makesRoom(_ h: Host, _ bar: Bar) async -> Bool {
+        guard visible.count > 1, !h.card, let page = h.target.itemPage, let item = page.item, let was = h.rect, let least = HostTarget.itemBrowser(page.browser)?.barred else { return false }
+        let usual = (h.top, h.frame)
+        (h.top, h.frame) = (bar.top, bar.frame)
+        let lacks = least.height - aim(h).height
+        (h.top, h.frame) = usual
+        let need = CGSize(width: least.width, height: lacks > 0 ? was.height + lacks : 0)
+        widens?([item: need])
+        guard was.width < need.width || was.height < need.height else { return true }
         let t0 = sys.now()
         while h.rect == was, sys.now() - t0 < 0.25 { await sys.sleep(0.008) }
         _ = await serial {}
         return true
     }
-    private static let barred: CGFloat = 500 // (Chromium's own least width of such a window)
     // What's on those pages stays in its place on the screen as their toolbar comes in over them, or goes: their copies tell
     // them before it does (extension/background/hold.ts). One too busy to hear isn't waited for: it moves with its window.
     func holds(_ pages: [Host], _ on: Bool) async {
@@ -293,7 +299,7 @@ extension HostEngine {
                 return HostHung(rect: rect, radius: edge == nil ? 12 : 0)
             }
             alpha = its == nil ? 0 : max(alpha, its!.alpha)
-            if lent?.hung != open { lent?.hung = open; boundsChanged?(h.window) }
+            if lent?.hung != open { lent?.hung = open; hungChanged(h.window) }
             // (A press in the split's other pane, taken for that one: what's open here closes, as at one in its own page.)
             if shown == h.id { mine = true } else if mine, !beside { return }
             // (No panel but a tab of its own, in the page's place: into a window of its own at once, not once a panel has had

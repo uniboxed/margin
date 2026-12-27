@@ -98,6 +98,21 @@ private func chromiumExtensionTests(_ root: URL) {
     check("chromium extensions: one with a panel is waited for longer", two?.map(\.waits) == [2, 1.2, 1.2, 4] && two?.first?.id == "chrome-extension:" + id("f"))
     check("chromium extensions: each one's id is one the toolbar may ask for", two?.allSatisfy { SafariTool.extensionID($0.id) && ChromiumExtensions.isId($0.id) } == true
           && !ChromiumExtensions.isId("chrome-extension:" + id("z")) && !ChromiumExtensions.isId("chrome-extension:abc"))
+    // Set to open the last windows again: in either file, by the copy's own profile.
+    let last = { ChromiumExtensions.opensLast(edge, copy: "copy-two-2", root: root) }
+    check("chromium profile: nothing set: a new tab at its start", !last())
+    func starts(_ how: Int, _ file: String) { write("Profile 1/\(file)", ["session": ["restore_on_startup": how], "extensions": ["settings": [margin: ["location": 4, "path": own]]]]) }
+    let kept = try! Data(contentsOf: data.appendingPathComponent("Profile 1/Secure Preferences"))
+    for (how, opens) in [(1, true), (4, false), (5, false), (6, true)] {
+        starts(how, "Secure Preferences")
+        check("chromium profile: set to \(how) at its start", last() == opens)
+    }
+    write("Profile 1/Secure Preferences", kept)
+    starts(1, "Preferences")
+    check("chromium profile: ...in its other file too", last())
+    check("chromium profile: ...another profile's says nothing, nor a browser never run", !ChromiumExtensions.opensLast(edge, copy: "copy-one-1", root: root)
+          && !ChromiumExtensions.opensLast(ChromiumBrowser.named("chrome")!, copy: "copy-two-2", root: root))
+    write("Profile 1/Preferences", ["extensions": ["settings": [id("b"): entry("Turned off since", ["disable_reasons": [1]])]]])
     check("chromium extensions: a copy no profile has, with Margin on in two: not known, never a guess", names("copy-three") == nil)
     write("Default/Preferences", ["extensions": ["settings": [id("a"): entry("Only here")]]])
     check("chromium extensions: ...on in one alone: that one", names("copy-three")?.count == 4)

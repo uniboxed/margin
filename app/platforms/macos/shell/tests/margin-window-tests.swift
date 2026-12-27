@@ -470,6 +470,12 @@ func marginWindowTests() {
         check("pane fill: ...no press lands on it", fill.hitTest(NSPoint(x: 700, y: 400)) == nil)
         fill.show([pane(8, right)], color: .black, fade: 0)
         check("pane fill: one back: the other's alone", Array(fill.panes.keys) == [8] && !fill.isHidden)
+        let words = { fill.panes[8]?.sublayers?.compactMap { $0 as? CATextLayer }.compactMap { $0.string as? String } }
+        check("pane fill: no words for that", words() == [])
+        fill.show([.init(window: 8, rect: right, radii: [10, 10, 10, 10], words: "In full screen") { nil }], color: .black, ink: .white, fade: 0)
+        check("pane fill: one in a full screen of its own says so, under its icon", words() == ["In full screen"] && fill.panes[8]?.sublayers?.last?.frame.maxY ?? 999 < fill.panes[8]?.sublayers?.first?.frame.minY ?? 0)
+        fill.show([pane(8, right)], color: .black, fade: 0)
+        check("pane fill: ...no more after", words() == [])
         fill.show([], color: .black, fade: 0)
         check("pane fill: none left: hidden, nothing kept", fill.panes.isEmpty && fill.isHidden && fill.layer?.sublayers?.isEmpty != false)
     }

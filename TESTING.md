@@ -183,14 +183,26 @@ decisions/2026-12-26-firefox-pages.md. Set up as in docs/DEVELOPMENT.md "Firefox
 - [ ] Beside another page and beside an app; the sidebar's edge and the split's dragged; every row closed one by one.
 - [ ] With "Open previous windows and tabs" on and some tabs left from Firefox used by itself: after a run of Margin's, Firefox opened
   by hand has them all.
+- [ ] The page toolbar's Site permissions, Manage Extensions, an extension with a panel, and the developer tools
+  (decisions/2026-12-26-firefox-site-settings-extensions.md), as in Chrome's list above, on one page and in both halves of a split.
+- [ ] Close a page's row, then look at Firefox's History, Recently Closed Windows: the page isn't there, the person's own are.
+
+## The browser's own pages, and its last windows (2026-12-26)
+
+decisions/2026-12-26-browsers-own-pages.md, decisions/2026-12-26-browsers-last-windows.md. In Chrome, Edge and Firefox.
+
+- [ ] ⌘, and ⌘U in a page: each opens over the page on Margin's Desktop. Closed, or the page pressed: the page is as it was. Another
+  item picked: it's gone.
+- [ ] The browser set to go on where it was, two windows left from the run before: ⌘, and an extension's panel as the first thing in a
+  run. The person's tabs come in windows of their own, never over the page, and are all there after Margin quits.
 
 ## A page's own full screen on the Mac (2026-12-26)
 
 decisions/2026-12-26-page-full-screen.md. In Chrome, Edge and Firefox, and an app with a full-screen button of its own.
 
 - [ ] A video's full-screen button: it goes to full screen and stays. Esc: back in its place beside the sidebar.
-- [ ] In full screen, swipe to Margin: the video plays on, its place is empty and calm. Its row, and a press on the empty place,
-  each go back to it.
+- [ ] In full screen, swipe to Margin: the video plays on, and its place says "In full screen. Click to show it." Its row, and a press
+  there, each go back to it. Leaving full screen, those words are never seen.
 - [ ] The same in a split: the other half can be used meanwhile, and both are in place after Esc.
 - [ ] In full screen, click Margin in the Dock: Margin's Desktop is shown in the end.
 

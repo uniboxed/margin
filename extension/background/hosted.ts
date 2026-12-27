@@ -19,8 +19,9 @@
 // - `hostClose { itemId }`: the item's tab closed (closed from Margin's sidebar). Answers `{ closed }`.
 // - `hostMayClose { itemId, neverSleepSites? }`: whether the item's own window may be closed as sleep would let its page
 //   go (Margin.app's cap of windows per item). Answers `{ ok, why? }`.
-// - `hostToolbar { itemId, on, bounds? }`, `hostBrowserPage { itemId, page }`: Chrome's and Edge's toolbar in an item's
-//   window for a moment, and the browser's own page about its site (`toolbar`, `browserPage` below).
+// - `hostToolbar { itemId, on, bounds? }`, `hostBrowserPage { itemId, page }`: the toolbar of Chrome, Edge or Firefox in an
+//   item's window for a moment, and Chrome's or Edge's own page about its site (`toolbar`, `browserPage` below).
+//   `hostOrdinaryWindow { waits? }`: whether the browser has an ordinary window yet (`ordinaryWindow`). Answers `{ there }`.
 // - `hostHold { windowId, on }`: what's on that window's page held in its place while its toolbar comes or goes (hold.ts);
 //   no `on`: answered once that page is drawn in it.
 // - `hostPicture { windowId, itemId }`: a picture of the item's page, as that window shows it, for its card in another
@@ -46,7 +47,7 @@ const BACK_UNDER_MS = [120, 120, 160];
 type Bounds = { left: number, top: number, width: number, height: number };
 type Win = { id?: number, type?: string, left?: number, top?: number, width?: number, height?: number };
 /** What of the browser's windows API the toolbar for a moment uses (`toolbar`, `browserPage`). */
-export type HostedWindowsApi = { get(id: number): Promise<Win>, create(props: Record<string, unknown>): Promise<Win | null | undefined>, remove(id: number): Promise<unknown> };
+export type HostedWindowsApi = { get(id: number): Promise<Win>, create(props: Record<string, unknown>): Promise<Win | null | undefined>, remove(id: number): Promise<unknown>, update?(id: number, to: Record<string, unknown>): Promise<unknown>, getAll?(of: Record<string, unknown>): Promise<Win[]> };
 const boundsOf = (v: unknown): Bounds | null => {
   const b = (v ?? {}) as Win;
   const [left, top, width, height] = [b.left, b.top, b.width, b.height].map((n) => (Number.isFinite(n) ? Math.round(n!) : NaN));
@@ -102,9 +103,20 @@ export const PICTURE = { width: 1600, quality: 60, wholeQuality: 80 } as const;
 const WINDOWS_LISTED = 50;
 const TABS_LISTED = 200;
 const URL_LISTED = 2048;
+/** The person's windows of the last time, opened again: how long they may take, and how long after the last one of them they
+ * are all there (`ordinaryWindow`). */
+const LAST_MS = { most: 4000, settled: 250 } as const;
 /** The browser's own pages a site's page asks for (`hostBrowserPage`), and the window they come in, at most. */
 const BROWSER_PAGES = new Set(['site', 'extensions']);
 const BROWSER_PAGE = { width: 860, height: 680, margin: 40 } as const;
+/** ...and those the person opens themselves (⌘, its settings, its extensions, a page's source): never a new tab's, a start's
+ * or a page's error in their place, and how soon after the item's page had the keys (`ownPage`). */
+const OWN_PAGE = /^(?:(?:about|chrome|edge):(?!\/*(?:blank|home|newtab|new-tab-page|welcome|privatebrowsing|sessionrestore|neterror|certerror|tabcrashed|restartrequired|firefoxview|opentabs)\b)|view-source:)/i;
+const OWN_PAGE_MS = 1500;
+/** How long Firefox takes to put a window it opens again on the Desktop it was on, and macOS to be back from there. */
+const RESTORED_MS = { gone: 700, back: 550 } as const;
+const wait = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+const NEW_TAB = /^(?:about|chrome|edge):\/*(?:home|newtab|new-tab-page)\b/i;
 /** A page opened beside an item's while the toolbar was in: how long the app has to take it as an item. */
 const LEFT_OVER_MS = 1500;
 // How long a page's word that its next window is a tab holds (`opensTab`).
@@ -184,8 +196,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     await t().create({ windowId, url: 'about:blank', active: false }).catch(() => null);
     setTimeout(() => { const n = (blanking.get(windowId) ?? 1) - 1; if (n > 0) blanking.set(windowId, n); else blanking.delete(windowId); }, 1000);
   }
-  // The browser's own page over an item's (`browserPage`): one at a time.
-  let pageWindow: number | null = null;
+  // The browser's own page over an item's (`browserPage`, `ownPage`): one at a time. One the person opened stays while another
+  // app is in front.
+  let pageWindow: number | null = null, pageStays = false, pageAt = 0, pageOver: number | null = null, pageGone: number | null = null;
+  // The tabs just made, the window with the keys, and the item's that had them before it.
+  const born = new Map<number, number>();
+  let ordinary = false; // an ordinary window has been there in this run
+  let restoring = false; // the person's windows of the last time opened again, by a window made for an item (`toolbar`)
+  let keysIn: number | null = null, before: { windowId: number, at: number } | null = null;
   // What an extension opened in an item's window while its toolbar was in: not the item's, so a window of its own. A web
   // page's first left to the app, which takes it as a new item (`createdTarget`).
   async function sortOut(windowId: number, wins: HostedWindowsApi, at: Bounds | null, web: boolean) {
@@ -198,11 +216,25 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     }
     return left.length > 0;
   }
+  // (Not waited for: Firefox never answers one that closes at once, handoff.ts `closesWindow`.)
+  function pageGoes(wins: { remove(id: number): Promise<unknown> }) {
+    const its = pageGone = pageWindow;
+    pageWindow = null;
+    if (its != null) void wins.remove(its).catch(() => {});
+  }
+  const heard = async (yes: () => boolean, ms: number) => { for (const until = Date.now() + ms; !yes() && Date.now() < until;) await wait(30); };
+  // The item's window in front, and macOS on its Desktop again: where another of the browser's had the keys on its own Desktop,
+  // macOS went there with it, and a window is made on the Desktop that's shown.
+  async function backTo(windowId: number, wins: HostedWindowsApi) {
+    void wins.update?.(windowId, { focused: true }).catch(() => {});
+    await wait(RESTORED_MS.back);
+  }
   const inside = (b: Bounds): Bounds => {
     const width = Math.max(320, Math.min(BROWSER_PAGE.width, b.width - 2 * BROWSER_PAGE.margin)), height = Math.max(240, Math.min(BROWSER_PAGE.height, b.height - 2 * BROWSER_PAGE.margin));
     return { left: Math.round(b.left + (b.width - width) / 2), top: Math.round(b.top + (b.height - height) / 2), width, height };
   };
   const tagged = (tabId: number) => [...byItem.values()].includes(tabId);
+  const hosts = (windowId: number) => made.has(windowId) || shownIn.has(windowId) || cards.has(windowId);
   // Margin's history (margin-core session/visits.rs and library/history.rs, whose rules decide what's kept): a page
   // loaded in a tab of an item Margin.app hosts, said to it as `visit { itemId, tabId, url, title, load }`, from the tab
   // changes heard here already (no watcher of its own): a load done (`complete`, at the address it ended on: a
@@ -406,7 +438,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
       return { win, ...(title ? { title } : {}), ...(its?.id != null ? { there: true } : {}) };
     },
-    /** Chrome's and Edge's toolbar in an item's window for a moment (`hostToolbar`, the Mac's): its page has a popup, which
+    /** The browser's toolbar in an item's window for a moment (`hostToolbar`, the Mac's): its page has a popup, which
      * has none, and a window's kind is given at its making, so a window of the other kind is made around its tab (its page
      * kept, nothing loaded again) and the emptied one goes by itself. `on` false: a popup again. That way already, or no
      * `on` (only asked how it is): as it is. With its page's size (`page`): what's beside it (an extension's side panel) and
@@ -422,8 +454,22 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const page = tab.width! > 0 && tab.height! > 0 ? { width: tab.width!, height: tab.height! } : null;
       if (typeof on !== 'boolean' || (was.type === 'normal') === on) return { windowId: from, bounds: boundsOf(was), page, ...(colors.has(tab.id) ? { color: colors.get(tab.id)! } : {}), ...(tab.active === false ? { behind: true } : {}) };
       const at = boundsOf(bounds) ?? boundsOf(was);
-      const win = await wins.create({ type: on ? 'normal' : 'popup', tabId: tab.id, focused: background !== true, ...at })
+      const make = () => wins.create({ type: on ? 'normal' : 'popup', tabId: tab.id, focused: background !== true, ...at })
         .catch((e: unknown) => { appLog(`an item's window with${on ? '' : 'out'} the toolbar not made: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
+      restoring = on === true;
+      let win = await make();
+      // (Firefox puts the windows and tabs of the person's last time into a run's first ordinary window, where it's set to
+      // open them again or it crashed: that window is theirs, and the item's is the next.)
+      if (on && win?.id != null && (await tabs().query({ windowId: win.id }).catch(() => [] as Tab[])).some((t) => t.id !== tab.id)) {
+        const theirs = win.id;
+        appLog(`window ${theirs} has the person's tabs of the last time: left to them`);
+        win = await make();
+        await heard(() => keysIn === theirs, RESTORED_MS.gone);
+        if (win?.id != null && background !== true) await backTo(win.id, wins); // (before anything is pressed)
+        born.clear();
+      }
+      if (on) ordinary = true;
+      restoring = false;
       if (win?.id == null) return null;
       shownIn.add(win.id);
       made.add(win.id);
@@ -440,6 +486,19 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const its = (await tabs().query({ windowId }).catch(() => [] as Tab[])).filter((t) => t.id != null && tagged(t.id)), tab = its.find((t) => t.active) ?? its[0];
       return { held: tab?.id != null && await hold(tab.id, on) };
     },
+    /** Whether an ordinary window of the browser's is there (`hostOrdinaryWindow`, asked before the first `toolbar`). Without one,
+     * a browser set to open the person's last windows again puts them into the next one made. `waits`: those being opened now,
+     * answered once they're all there. */
+    async ordinaryWindow({ waits }: { waits?: unknown }, wins: HostedWindowsApi): Promise<{ there: boolean }> {
+      const count = async () => (await wins.getAll?.({ windowTypes: ['normal'] }).catch(() => []))?.length ?? 0;
+      let now = await count();
+      for (let since = Date.now(), until = since + (waits === true ? LAST_MS.most : 0); Date.now() < until && !(now && Date.now() - since >= LAST_MS.settled);) {
+        await wait(50);
+        const n = await count();
+        if (n !== now) [now, since] = [n, Date.now()];
+      }
+      return { there: now > 0 };
+    },
     /** The browser's own page about an item's site (what it may do there), or its extensions' page (`hostBrowserPage`): in a
      * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own. */
     async browserPage({ itemId, page }: { itemId?: unknown, page?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number } | null> {
@@ -451,22 +510,67 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       try { origin = new URL(tab.url ?? '').origin; } catch { /* no page */ }
       if (page === 'site' && !/^https?:/.test(origin)) return null;
       const at = boundsOf(await wins.get(tab.windowId).catch(() => null));
-      const before = pageWindow;
-      pageWindow = null;
-      if (before != null) await wins.remove(before).catch(() => {});
+      pageGoes(wins);
       const url = page === 'site' ? `chrome://settings/content/siteDetails?site=${encodeURIComponent(origin)}` : 'chrome://extensions/';
       const win = await wins.create({ type: 'popup', url, focused: true, ...(at ? inside(at) : {}) })
         .catch((e: unknown) => { appLog(`the browser's own page not opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
       if (win?.id == null) return null;
-      pageWindow = win.id;
+      [pageWindow, pageStays, pageOver] = [win.id, false, tab.windowId];
       return { windowId: win.id };
     },
+    /** A page of the browser's own the person opened from an item's page (⌘, the menus): no popup takes a new tab, so the
+     * browser puts it in an ordinary window, one made for it or the person's. In a window over the item's instead, as the
+     * ones above. Asked as a tab is made (`fresh`) and as it has its address. Whether it was. */
+    async ownPage(tab: Tab, wins: HostedWindowsApi, fresh = false): Promise<boolean> {
+      const now = Date.now();
+      if (tab.id == null) return false;
+      if (fresh) { for (const [t, at] of born) if (now - at > OWN_PAGE_MS) born.delete(t); born.set(tab.id, now); }
+      const at = born.get(tab.id), its = tab.windowId;
+      if (at == null || !OWN_PAGE.test(String(tab.pendingUrl || tab.url || ''))) return false;
+      if (now - at > OWN_PAGE_MS || its == null || hosts(its) || its === pageWindow || tagged(tab.id)) return false;
+      const from = keysIn != null && shownIn.has(keysIn) ? keysIn : before && now - before.at < OWN_PAGE_MS ? before.windowId : null;
+      if (from == null || !shownIn.has(from)) return false;
+      const over = boundsOf(await wins.get(from).catch(() => null));
+      const all = await tabs().query({ windowId: its }).catch(() => [] as Tab[]);
+      // (The one opened is in front in its window. The others made with it are the person's of the last time, `toolbar`, which
+      // are theirs too as this one goes.)
+      if (restoring || !born.has(tab.id) || !all.some((t) => t.id === tab.id && t.active)) return false;
+      // (A window made for it closes once the new one is in front, with what else a new window has: nothing, or its first pages,
+      // as old as this one. Closed by the move, it would give the keys to whichever page of the browser's is next. A run's first
+      // ordinary window may have the person's own tabs in it, whose addresses aren't known yet: closed only with nothing or a
+      // new tab's page beside this one.)
+      const rest = all.filter((t) => t.id !== tab.id), first = !ordinary;
+      const mine = rest.every((t) => now - (born.get(t.id!) ?? 0) < OWN_PAGE_MS) && (!first || rest.length < 2 && rest.every((t) => NEW_TAB.test(String(t.pendingUrl || t.url || ''))));
+      ordinary = true;
+      born.clear();
+      pageGoes(wins);
+      // (In a window of the person's: it may be on another Desktop, or, of the last time, about to be put there.)
+      if (!mine) {
+        if (first) {
+          void wins.update?.(from, { focused: true }).catch(() => {});
+          await heard(() => keysIn === from, RESTORED_MS.gone / 2);
+          await heard(() => keysIn === its, RESTORED_MS.gone);
+        }
+        await backTo(from, wins);
+      }
+      if (!rest.length) rest.push(...[await tabs().create({ windowId: its, url: 'about:blank', active: false }).catch(() => null)].filter((t) => t != null));
+      const win = await wins.create({ type: 'popup', tabId: tab.id, focused: true, ...(over ? inside(over) : {}) })
+        .catch((e: unknown) => { appLog(`the browser's own page left where it opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
+      if (win?.id == null) return false;
+      [pageWindow, pageStays, pageAt, pageOver] = [win.id, true, Date.now(), from];
+      const left = mine ? await tabs().query({ windowId: its }).catch(() => [] as Tab[]) : [];
+      if (left.length && left.every((t) => rest.some((r) => r.id === t.id))) void wins.remove(its).catch(() => {});
+      return true;
+    },
     /** Another window in front (`windows.onFocusChanged`): the browser's own page over an item's goes. */
-    windowFocused(windowId: number, wins: { remove(id: number): Promise<unknown> }) {
-      const its = pageWindow;
-      if (its == null || windowId === its) return;
-      pageWindow = null;
-      void wins.remove(its).catch(() => {});
+    windowFocused(windowId: number, wins: { remove(id: number): Promise<unknown>, update?(id: number, to: Record<string, unknown>): Promise<unknown> }) {
+      if (keysIn != null && keysIn !== windowId && shownIn.has(keysIn)) before = { windowId: keysIn, at: Date.now() };
+      keysIn = windowId;
+      if (pageWindow == null || windowId === pageWindow || pageStays && windowId < 0) return;
+      // (The person's window it opened in, on another Desktop, still has the keys coming as macOS goes there; and Chrome gives them
+      // to the item's as the window it opened in closes: back to the page.)
+      if (pageStays && Date.now() - pageAt < (hosts(windowId) ? OWN_PAGE_MS / 2 : OWN_PAGE_MS)) return void wins.update?.(pageWindow, { focused: true }).catch(() => {});
+      pageGoes(wins);
     },
     async createdTarget(tab: Tab & { openerTabId?: number }, windows: { get(id: number): Promise<{ type?: string }> }) {
       const url = tab.pendingUrl || tab.url;
@@ -623,7 +727,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (madeAt.size > WINDOWS_LISTED) madeAt.delete(madeAt.keys().next().value!);
     },
     /** Whether the app hosts `windowId`: made for it, or an item (or the card) shown in it. */
-    isHosted: (windowId: number) => made.has(windowId) || shownIn.has(windowId) || cards.has(windowId),
+    isHosted: hosts,
     /** Whether `windowId` is the card's window (the preview card's, Margin.app's `hostShow` with `role: 'card'`). */
     isCard: (windowId: number) => cards.has(windowId),
     /** Whether a tab shows a pin's or favorite's item in Margin.app (auto-preview). */
@@ -1098,10 +1202,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     /** Whether a tab is an item's (not the card's) in a window the app hosts: what Margin draws, never the person's own. */
     hostedItemTab,
     /** A window closed: not the card's any more. */
-    windowRemoved(windowId: number) {
+    windowRemoved(windowId: number, wins?: { remove(id: number): Promise<unknown> }): boolean {
+      const its = made.has(windowId) || cards.has(windowId) || pageWindow === windowId || pageGone === windowId;
       if (pageWindow === windowId) pageWindow = null;
+      // (Left there as the browser quits, it would be among the windows it opens again.)
+      else if (wins && pageOver === windowId) pageGoes(wins);
       cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); frontIn.delete(windowId);
       for (const [item, p] of placed) if (p.windowId === windowId) placed.delete(item);
+      return its;
     },
     /** A tab attached to a window (tabs.onAttached: a move, this copy's or not): where it is now, for an item's next show. */
     tabAttached(tabId: number, windowId: number) {
