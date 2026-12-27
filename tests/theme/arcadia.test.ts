@@ -19,6 +19,7 @@ import { lookOf, appearanceOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
 import type { SpaceBackground } from '../../types/margin';
 import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
+import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { clipPathBox, hitRects } from '../../app/shared/ui/host-app.ts';
 import { switchEasing } from '../../extension/shared/space-swipe.ts';
@@ -838,7 +839,7 @@ for (const [name, engine] of ENGINES) {
         });
         const f = await form();
         assert.deepEqual(f.select, [
-          ['arcadia', ['Arcadia', 'Neubrutalism', 'Pixel', 'Liquid Glass', 'Material']],
+          ['arcadia', PACKAGE_THEMES.map((id) => PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES])],
           ['left', ['Left', 'Right']],
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
           ['auto', ['Automatic: a click', 'A click', 'Off']],
