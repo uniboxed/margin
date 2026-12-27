@@ -3,10 +3,12 @@
 // to the app:
 // - asked of the app (webkit.messageHandlers.margin, a promise of the reply): `hello` (the theme's package, its
 //   settings, Margin's profiles' names), and said: `ready`, `perform` (the bar's buttons, `quickBar.*`), `size` (the
-//   room it needs: its menu open), `buttons` (where its buttons are: a press anywhere else drags the window), `log`;
+//   room it needs: its menu open), `keys` (its menu's field wants them, or lets go), `buttons` (where its buttons are,
+//   and whether one is its field: a press anywhere else drags the window, one on the field once it moves), `log`;
 // - told by the app (`marginQuickBar.receive(json)`): `quickBar` (the core's bar; null: gone), `quickBarRoom` (the
 //   toolbar's height it covers and the window's corner radius), `quickBarFocus` (its window has the keys or not),
-//   `quickBarHover` (the pointer's place on it; none: it left), `pressOutside` (its menu closes).
+//   `quickBarHover` (the pointer's place on it; none: it left), `quickBarDragged` (the press on it is a drag of the window),
+//   `pressOutside` (its menu closes).
 import { createQuickBar, type ProfileNames, type QuickBar } from '../ui/quick-bar.ts';
 import { loadTheme } from '../ui/theme-loader.ts';
 
@@ -36,9 +38,10 @@ let lastButtons = '';
 
 // Where its buttons are, said when it changes (the app drags the window from anywhere else on the bar).
 function sayButtons() {
-  const rects = [...document.querySelectorAll('m-quick-bar button')].map((b) => {
+  const field = bar?.view.actionElements('quickBar.copy') ?? [];
+  const rects = [...document.querySelectorAll('m-quick-bar :is(button, [role="menu"])')].map((b) => {
     const r = b.getBoundingClientRect();
-    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), field.includes(b) ? 1 : 0];
   }).filter((r) => r[2] > 0 && r[3] > 0);
   const text = JSON.stringify(rects);
   if (text === lastButtons) return;
@@ -60,6 +63,7 @@ function receive(json: string) {
     }
     case 'quickBarFocus': bar.focus(msg.on === true); break;
     case 'quickBarHover': bar.hoverAt(msg.x, msg.y); return;
+    case 'quickBarDragged': bar.dragged(); return;
     case 'pressOutside': bar.pressOutside(); break;
     default: return;
   }
@@ -82,7 +86,9 @@ void (async () => {
     doc: document,
     theme,
     perform: (name, arg) => { void post('perform', { name, arg: arg ?? {} }); },
-    resize: (height) => { void post('size', { height }); },
+    resize: (height) => { void post('size', { height }); requestAnimationFrame(sayButtons); },
+    keys: (on) => { void post('keys', { on }); },
+    pictureUrl: (id) => (/^[0-9a-f]{64}$/.test(id) ? `margin-app://app/background/${id}` : null),
   });
   bar.instantHighlights(said?.instantHighlights === true);
   bar.names((said?.profiles ?? null) as ProfileNames);

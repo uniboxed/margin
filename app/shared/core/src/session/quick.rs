@@ -134,18 +134,22 @@ impl Core {
 
     /// What Margin's bar over a quick window shows and does (Little Arc's bar, measured 2026-12-05): its window's
     /// buttons (close, minimize, zoom), a field with its profile and its page's host (a press copies its link), and
-    /// Open in ⟨space⟩ (⌘O) with a menu of the other spaces. `profile` is the browser profile's id (the platform's
-    /// page names it, as Margin's own pages do: `profileNames`).
+    /// Open in ⟨space⟩ (⌘O) with a menu of the other spaces, in that space's own look, as Arc's (its colour, its icon and
+    /// its background). `profile` is the browser profile's id (the platform's page names it, as Margin's own pages do:
+    /// `profileNames`).
     pub(crate) fn quick_bar(&self, q: &Quick) -> Value {
         let host = self.ports.url_host(&q.url).unwrap_or_default();
         let space = q.space.clone().or_else(|| self.ports.window(None).and_then(|w| self.space_of_window(w)));
-        let spaces: Vec<Value> = self
-            .spaces()
+        let text = |v: &Map<String, Value>, k: &str| {
+            v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>()
+        };
+        let (its, others): (Vec<_>, Vec<_>) = self.spaces().into_iter().partition(|(id, _)| Some(id) == space.as_ref());
+        let its = its.into_iter().next().map(|(_, v)| v).unwrap_or_default();
+        let spaces: Vec<Value> = others
             .into_iter()
-            .filter(|(id, _)| Some(id) != space.as_ref())
             .map(|(id, v)| {
-                let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>();
-                json!({ "id": id, "name": if text("name").is_empty() { id.clone() } else { text("name") }, "emoji": text("emoji"), "color": text("color") })
+                let name = text(&v, "name");
+                json!({ "id": id, "name": if name.is_empty() { id.clone() } else { name }, "emoji": text(&v, "emoji"), "color": text(&v, "color") })
             })
             .collect();
         json!({
@@ -157,6 +161,9 @@ impl Core {
             "title": q.title,
             "space": space,
             "spaceName": space.as_deref().map(|s| self.space_name(s)),
+            "emoji": text(&its, "emoji"),
+            "color": text(&its, "color"),
+            "background": its.get("background").cloned().unwrap_or(Value::Null),
             "spaces": spaces,
             "key": QUICK_OPEN_KEY,
             "actions": QUICK_BAR_ACTIONS,

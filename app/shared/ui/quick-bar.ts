@@ -10,18 +10,31 @@
 //   theme's root's (each part's own root carries the theme's root class).
 // - **Its buttons** (`m-action`): `quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (its window's own buttons,
 //   Little Arc's traffic lights), `quickBar.copy` (its field: the link copied, "Copied" for a moment, as Arc's),
-//   `quickBar.open` (Open in ⟨space⟩, ⌘O), `quickBar.menu` (the other spaces) and `quickBar.openIn` (one of them).
+//   `quickBar.open` (Open in ⟨space⟩, ⌘O), `quickBar.menu` (the spaces) and `quickBar.openIn` (one of them).
+// - **Its space's own look** (Little Arc's): `--space-color`, `quickBar.color`, and, in a part with an element marked
+//   `m-ground="space"` (the bar), the space's background drawn there (ui/background.ts `cards`), the part's root told as
+//   the theme's is in Margin's window (`m-background`, `m-appearance`, `--m-fg` and the rest).
+// - **Its menu typed in** (Arc's "Search Spaces…"): a part with `<input m-input="quick-space">` has the keys while its menu
+//   is open (`keys`: the panel key then, and only then): what's typed picks among `quickBar.choices` (its own space
+//   first), ↑ ↓ and the pointer move the one chosen, Return opens it there, Esc closes. Without it the menu is the
+//   pointer's (`quickBar.spaces`: the others).
 // - **Hover**: `[m-hover]` on what's under the pointer as the app says it (`hover`; ui/hover-marks.ts): the bar's panel
-//   is never key, and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
+//   is hardly ever key, and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
 import { View } from './render.ts';
 import { hoverMarks } from './hover-marks.ts';
 import { prepareControlRules } from './control-rules.ts';
 import { DEFAULT_BROWSER } from './platform.ts';
+import { createBackground } from './background.ts';
+import { appearanceOf } from './background-look.ts';
+import { markCopied } from './copied-mark.ts';
+import { backgroundOf, drawsBackground } from '../../../extension/shared/space-background.ts';
 
 export type QuickBarSpace = { id: string, name: string, emoji?: string, color?: string };
 export type QuickBar = {
   quickId: string, browser?: string, profile?: string | null, host?: string, url?: string, title?: string,
   space?: string | null, spaceName?: string | null, spaces?: QuickBarSpace[], key?: string, actions?: string[],
+  /** Its space's own: its icon, its colour, its background as saved. */
+  emoji?: string, color?: string, background?: unknown,
 };
 export type ProfileNames = { names?: Record<string, Record<string, unknown>>, fallback?: Record<string, unknown> } | null;
 
@@ -29,7 +42,8 @@ export type ProfileNames = { names?: Record<string, Record<string, unknown>>, fa
 export const QUICK_BAR_HEIGHT = 47;
 /** How long "Copied" shows after a press on its field. */
 export const COPIED_MS = 1200;
-/** The menu of the other spaces, at most this many rows (each 30 pt), and its room under the bar. */
+/** The menu of the spaces, at most this many rows (each 30 pt), and its room under the bar; a theme's own as its root's
+ *  `--quick-rows` and `--quick-row` say, with `--quick-menu` more for what isn't rows (its search field, its shadow). */
 export const MENU_ROWS = 12;
 export const MENU_ROW = 30;
 
@@ -42,32 +56,52 @@ export function profileName(bar: QuickBar, known: ProfileNames) {
 }
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** The menu's spaces for what's typed: its own first, then the others; those that start so before those that have it. */
+export function quickChoices(bar: QuickBar, query: string) {
+  const all = [
+    ...(typeof bar.space === 'string' && bar.space ? [{ id: bar.space, name: bar.spaceName ?? '', emoji: bar.emoji, color: bar.color }] : []),
+    ...(Array.isArray(bar.spaces) ? bar.spaces : []),
+  ].slice(0, 50).filter((s) => s && typeof s.id === 'string');
+  const wanted = query.trim().toLocaleLowerCase();
+  const rows = all.map((s) => ({ id: s.id, name: text(s.name, 80) || s.id, emoji: text(s.emoji, 8), color: HEX.test(text(s.color, 32)) ? text(s.color, 32) : '' }))
+    .map((s) => ({ s, at: wanted ? s.name.toLocaleLowerCase().indexOf(wanted) : 0 })).filter((r) => r.at >= 0);
+  return [...rows.filter((r) => r.at === 0), ...rows.filter((r) => r.at > 0)].map((r) => r.s);
+}
 
 /** The view model the theme's part draws (`quickBar`), null while there's none. */
-export function quickBarModel(bar: QuickBar | null, { profiles = null, menuOpen = false, copied = false, focused = true }: { profiles?: ProfileNames, menuOpen?: boolean, copied?: boolean, focused?: boolean } = {}) {
+export function quickBarModel(bar: QuickBar | null, { profiles = null, menuOpen = false, copied = false, focused = true, query = '', chosen = 0 }: { profiles?: ProfileNames, menuOpen?: boolean, copied?: boolean, focused?: boolean, query?: string, chosen?: number } = {}) {
   if (!bar || typeof bar.quickId !== 'string') return null;
   const spaces = (Array.isArray(bar.spaces) ? bar.spaces : []).slice(0, 50).filter((s) => s && typeof s.id === 'string')
     .map((s) => ({ id: s.id, name: text(s.name, 80) || s.id, emoji: text(s.emoji, 8), color: text(s.color, 32) }));
   const spaceName = text(bar.spaceName, 80);
   const profile = profileName(bar, profiles);
   const host = text(bar.host, 253);
+  const choices = quickChoices(bar, query).map((s, i) => ({ ...s, iconless: !s.emoji.trim(), chosen: i === chosen }));
   return {
     id: bar.quickId,
     profile,
     host,
     // (The field: "Profile · host", or "Copied" for a moment after a press: Arc's.)
     field: copied ? 'Copied' : [profile, host].filter(Boolean).join(' · ') || text(bar.title, 120),
+    // (The same in two parts: its profile apart, and what the field is of.)
+    where: copied ? 'Copied' : host || text(bar.title, 120),
     copied,
     title: text(bar.title, 300),
     url: text(bar.url, 8192),
     openIn: spaceName ? `Open in ${spaceName}` : 'Open in Margin',
+    spaceName: spaceName || 'Margin',
+    color: HEX.test(text(bar.color, 32)) ? text(bar.color, 32) : '',
     key: text(bar.key, 8) || '⌘O',
     spaces,
     hasSpaces: spaces.length > 0,
+    choices,
+    hasChoices: choices.length > 0,
     menuOpen: menuOpen && spaces.length > 0,
     focused,
     blurred: !focused,
-    labels: { close: 'Close', minimize: 'Minimize', zoom: 'Full Screen', copy: 'Copy Link', menu: 'Open in Another Space' },
+    labels: { close: 'Close', minimize: 'Minimize', zoom: 'Full Screen', copy: 'Copy Link', menu: 'Open in Another Space', openIn: 'Open in', search: 'Search Spaces…', none: 'No Spaces' },
   };
 }
 
@@ -95,7 +129,6 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;h
 m-quick-bar{display:block;position:fixed;inset:0;font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color-scheme:light dark;-webkit-user-select:none;user-select:none;cursor:default}
 m-quick-bar:empty{display:none}
 m-quick-bar>*{height:100%}
-m-quick-bar .quick-bar{box-sizing:border-box;height:var(--qb-height,47px)}
 .qb-root{display:flex;flex-direction:column;height:100%}
 .qb-bar{flex:none;box-sizing:border-box;height:var(--qb-height,47px);display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;background:Canvas;color:CanvasText;border-radius:var(--qb-radius,16px) var(--qb-radius,16px) 0 0;border-bottom:1px solid color-mix(in srgb,CanvasText 10%,transparent)}
 .qb-lights{display:flex;gap:8px;margin-right:6px}
@@ -143,14 +176,20 @@ type Env = {
   perform: (name: string, arg?: unknown) => void,
   /** The room the bar asks for: its menu open (its height), or the bar alone. */
   resize?: (height: number) => void,
+  /** The keys for its menu's field, and given back as it closes. */
+  keys?: (on: boolean) => void,
+  /** Where a space's picture is served, by its id. */
+  pictureUrl?: (id: string) => string | null,
   now?: () => number,
   setTimer?: (fn: () => void, ms: number) => unknown,
 };
 
+const GROUND_VARS = ['--m-bg', '--m-fg', '--m-fg-2', '--m-accent', '--m-hover', '--m-selected'];
 const ACTIONS = new Set(['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn']);
 
 /** The bar: drawn by the theme's part (or Margin's own), told its bar, its profiles' names and where the pointer is. */
-export function createQuickBar({ doc, theme = null, perform, resize = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms) }: Env) {
+export function createQuickBar({ doc, theme = null, perform, resize = () => {}, keys = () => {}, pictureUrl = () => null, setTimer = (fn, ms) => setTimeout(fn, ms) }: Env) {
+  const win = doc.defaultView!;
   const own = doc.createElement('style');
   own.textContent = STYLE;
   doc.head.append(own);
@@ -162,34 +201,110 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
   let bar: QuickBar | null = null;
   let profiles: ProfileNames = null;
   let menuOpen = false;
+  let query = '';
+  let chosen = 0;
+  let hasKeys = false;
+  let moved = false; // (the press on it moved its window: its release is no click)
   let copied = false;
   let copiedRun = 0;
   let focused = true;
   let height = QUICK_BAR_HEIGHT;
   const view = new View(doc, holder.content, {
     sheets: theme?.sheets ?? [],
-    onAction: (name, arg) => press(name, arg),
+    onAction: (name, arg, { element }) => {
+      if (moved) return;
+      if (name === 'quickBar.copy' && bar) markCopied(element);
+      press(name, arg);
+    },
+    onInput: (name, value) => {
+      if (name !== 'quick-space' || !menuOpen) return;
+      query = value.slice(0, 80);
+      chosen = 0;
+      draw();
+    },
   });
-  // This page never takes the keys. Ignore the :hover left by the last click.
+  // This page hardly ever has the keys. Ignore the :hover left by the last click.
   if (part) for (const sheet of theme?.sheets ?? []) prepareControlRules(sheet.cssRules);
   const hover = hoverMarks(doc);
+  const model = () => quickBarModel(bar, { profiles, menuOpen, copied, focused, query, chosen });
   const draw = () => {
-    view.update({ quickBar: quickBarModel(bar, { profiles, menuOpen, copied, focused }) });
+    view.update({ quickBar: model() });
     doc.documentElement.style.setProperty('--qb-height', `${height}px`);
+    ground();
     if (hover.marked().length) hover.refresh();
   };
-  const room = () => resize(menuOpen ? height + 8 + Math.min(MENU_ROWS, bar?.spaces?.length ?? 0) * MENU_ROW + 8 : height);
+  // Its space's background, where the part has a place for it, its root told as the theme's is in Margin's window.
+  const media = (q: string) => win.matchMedia?.(q);
+  const dark = media('(prefers-color-scheme: dark)'), contrast = media('(prefers-contrast: more)');
+  const grounds = createBackground({ doc, container: doc, onChange: () => draw() });
+  const rootOf = () => (view.rootElement()?.firstElementChild ?? null) as HTMLElement | null; // (the part's own, in <m-quick-bar>)
+  function ground() {
+    const root = rootOf();
+    const el = view.marked('m-ground', 'space')[0] as HTMLElement | undefined;
+    const background = backgroundOf(bar?.background);
+    const drawn = !!el && drawsBackground(background);
+    const opts = { systemDark: !!dark?.matches, moreContrast: !!contrast?.matches };
+    grounds.cards(drawn ? [{ el, background, picture: background.image ? pictureUrl(background.image.id) : null }] : [], opts);
+    if (!root || !el) return;
+    root.toggleAttribute('m-background', drawn);
+    if (background) root.setAttribute('m-appearance', appearanceOf(background, opts.systemDark));
+    else root.removeAttribute('m-appearance');
+    for (const k of GROUND_VARS) {
+      if (drawn) root.style.setProperty(k, el.style.getPropertyValue(k));
+      else root.style.removeProperty(k);
+    }
+  }
+  for (const q of [dark, contrast]) q?.addEventListener?.('change', draw);
+  win.addEventListener('resize', () => { if (bar) ground(); });
+  // The room asked for: every space's row (typing hides some; the room stays).
+  function room() {
+    const root = rootOf();
+    if (!menuOpen || !bar || !root) return resize(height);
+    const own = win.getComputedStyle(root);
+    const px = (name: string, or: number) => { const v = parseFloat(own.getPropertyValue(name)); return Number.isFinite(v) && v >= 0 ? v : or; };
+    const rows = view.input('quick-space') ? quickChoices(bar, '').length : bar.spaces?.length ?? 0;
+    resize(height + 8 + Math.min(px('--quick-rows', MENU_ROWS), rows) * px('--quick-row', MENU_ROW) + px('--quick-menu', 8));
+  }
+  // Its menu open or closed: drawn, its room asked for, and the keys taken for its field, or given back.
+  function menu(open: boolean) {
+    menuOpen = open;
+    query = '';
+    chosen = 0;
+    draw();
+    room();
+    const field = open ? view.input('quick-space') : null;
+    if (field) field.value = '';
+    if (!!field !== hasKeys) { hasKeys = !!field; keys(hasKeys); }
+    field?.focus({ preventScroll: true });
+  }
+  function choose(to: number) {
+    const n = bar ? quickChoices(bar, query).length : 0;
+    if (!n) return;
+    chosen = (to + n) % n;
+    draw();
+    view.actionElements('quickBar.openIn')[chosen]?.scrollIntoView({ block: 'nearest' });
+  }
+  function typed(e: KeyboardEvent) {
+    if (!menuOpen || !hasKeys || e.isComposing) return;
+    if (e.key === 'Escape') menu(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') choose(chosen + (e.key === 'ArrowDown' ? 1 : -1));
+    else if (e.key === 'Enter') { const to = bar && quickChoices(bar, query)[chosen]; if (to) press('quickBar.openIn', to.id); }
+    else return;
+    e.preventDefault();
+  }
+  doc.addEventListener('keydown', typed);
+  doc.addEventListener('mousedown', () => { moved = false; }, true);
   function press(name: string, arg?: unknown) {
     if (!ACTIONS.has(name) || !bar) return;
-    if (name === 'quickBar.menu') { menuOpen = !menuOpen; room(); return draw(); }
-    if (menuOpen) { menuOpen = false; room(); }
+    if (name === 'quickBar.menu') return menu(!menuOpen);
+    if (menuOpen) menu(false);
     if (name === 'quickBar.copy') {
       copied = true;
       const run = ++copiedRun;
       setTimer(() => { if (run === copiedRun) { copied = false; draw(); } }, COPIED_MS);
     }
     if (name === 'quickBar.openIn') {
-      if (typeof arg !== 'string' || !bar.spaces?.some((s) => s.id === arg)) return draw();
+      if (typeof arg !== 'string' || !quickChoices(bar, '').some((s) => s.id === arg)) return draw();
       perform('quickBar.open', { spaceId: arg });
       return draw();
     }
@@ -203,10 +318,11 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     /** The core's bar for it (null: gone). */
     show(next: QuickBar | null) {
       if (!next || next.quickId !== bar?.quickId) hover.at();
-      if (next && bar && next.quickId !== bar.quickId) { menuOpen = false; copied = false; }
+      const other = next?.quickId !== bar?.quickId;
       bar = next;
-      if (!bar && menuOpen) { menuOpen = false; room(); }
-      draw();
+      if (other) copied = false;
+      if (other && menuOpen) menu(false);
+      else draw();
     },
     /** Margin's profiles' names (the field's profile). */
     names(next: ProfileNames) { profiles = next; draw(); },
@@ -214,16 +330,24 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     height(h: number) { if (Number.isFinite(h) && h > 0) { height = Math.max(20, Math.min(200, h)); draw(); } },
     /** Whether its window has the keys (its lights coloured, as a key window's are). */
     focus(on: boolean) { if (!on) hover.at(); focused = on; draw(); },
+    /** The press on it turned into a drag of its window (the app's: its field is most of the bar). */
+    dragged() { moved = true; },
     /** A press outside the bar (its menu closes). */
-    pressOutside() { hover.at(); if (menuOpen) { menuOpen = false; room(); draw(); } },
+    pressOutside() { hover.at(); if (menuOpen) menu(false); },
     /** The pointer at that place on the bar (points, top left), none: it left. `[m-hover]` on what's under it and its
      *  ancestors (ui/hover-marks.ts). */
-    hoverAt(x?: unknown, y?: unknown) { if (bar) hover.at(x, y); },
+    hoverAt(x?: unknown, y?: unknown) {
+      if (!bar) return;
+      hover.at(x, y);
+      if (!hasKeys) return;
+      const row = view.actionElements('quickBar.openIn').findIndex((el) => hover.marked().includes(el));
+      if (row >= 0 && row !== chosen) { chosen = row; draw(); }
+    },
     /** Whether a point of the bar is one of its buttons (a press there is the page's; elsewhere it drags the window). */
     buttonAt(x: number, y: number) { return !!doc.elementFromPoint(x, y)?.closest?.('button'); },
     press,
     /** For the tests. */
-    get model() { return quickBarModel(bar, { profiles, menuOpen, copied, focused }); },
+    get model() { return model(); },
     view,
   };
 }

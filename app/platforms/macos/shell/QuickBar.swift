@@ -4,7 +4,8 @@
 // theme's (app/shared/host/quick-bar.ts, app/shared/ui/quick-bar.ts).
 //
 // - **The panel**: borderless, non-activating (a press on it never activates Margin nor takes the keys from the page),
-//   never key, at the normal window level (other apps' windows cover it with its window: an ordinary window), out of
+//   key only while its menu is typed in (`keys`: Arc's "Search Spaces…"; Margin isn't made the active app for it, and the
+//   keys go back to the window as it closes), at the normal window level (other apps' windows cover it with its window: an ordinary window), out of
 //   Mission Control and the window cycle (`transient`: Mission Control shows the Safari window alone), laid over the
 //   quick window's toolbar (its title bar and toolbar, its window buttons included: as tall as Safari draws them, read
 //   by Accessibility, `chrome`), ordered just above that window.
@@ -171,8 +172,11 @@ final class QuickBarPanel: NSPanel {
         isMovable = false
     }
 
-    override var canBecomeKey: Bool { false }
+    var allowKey = false // (its menu's field: `QuickBarController.keys`)
+    var lostKey: (() -> Void)?
+    override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
+    override func resignKey() { super.resignKey(); lostKey?() }
 }
 
 // The follower's state, shared between its queue and the main thread.
@@ -206,8 +210,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private var ax: AXUIElement?
     private var chrome = QuickBarMath.defaultChrome
     private var room: CGFloat?
-    private var buttons: [CGRect] = []
-    private var drag: (start: CGPoint, origin: CGPoint)?
+    private var buttons: [(rect: CGRect, drags: Bool)] = [] // (`drags`: its field, which most of the bar is)
+    private var drag: (start: CGPoint, origin: CGPoint, moving: Bool)?
     private let follow = QuickBarFollow()
     private var timer: DispatchSourceTimer?
     private static let queue = DispatchQueue(label: "margin.quick-bar.follow", qos: .userInteractive)
@@ -244,6 +248,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             self?.tell(#"{"type":"quickBarHover","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
         }
         webView.onPress = { [weak self] phase, at, local in self?.pressed(phase, at: at, local: local) }
+        webView.takesEditKeys = { [weak panel] in panel?.allowKey == true }
+        panel.lostKey = { [weak self] in self?.pressedElsewhere() }
         pages.bridge.register(webView, self)
         panel.contentView = webView
         self.panel = panel
@@ -295,10 +301,12 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             let h = (body["height"] as? NSNumber).map { CGFloat(truncating: $0) }
             room = h.flatMap { $0.isFinite && $0 > chrome ? min($0, 600) : nil }
             layOut()
+        case "keys":
+            keys(body["on"] as? Bool == true)
         case "buttons":
             buttons = (body["rects"] as? [[Any]] ?? []).compactMap { r in
-                guard r.count == 4, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]) else { return nil }
-                return CGRect(x: x, y: y, width: w, height: h)
+                guard r.count == 5, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]), let drags = num(r[4]) else { return nil }
+                return (CGRect(x: x, y: y, width: w, height: h), drags != 0)
             }
         case "log":
             if let text = body["text"] as? String { Diagnostics.note("quick bar's page: \(text.prefix(300))") }
@@ -306,6 +314,23 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             break
         }
     }
+
+    // Its menu's field: the panel key while the menu is open, then the keys back to its window (Margin never the app in front).
+    var typing: Bool { panel?.allowKey == true }
+    private func keys(_ on: Bool) {
+        guard let panel, panel.allowKey != on else { return }
+        panel.allowKey = on
+        guard !harness else { return }
+        if on {
+            if let webView { panel.makeFirstResponder(webView) }
+            panel.makeKey()
+        } else if panel.isKeyWindow {
+            panel.resignKey()
+            MarginWindowController.activate(pid)
+        }
+    }
+    // A press in another window, or the keys gone to one: its menu closes.
+    func pressedElsewhere() { if room != nil || typing { tell(#"{"type":"pressOutside"}"#) } }
 
     private func tellRoom() {
         tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(sky?.cornerRadii(of: window)?.first ?? QuickBarMath.defaultRadius))}"#)
@@ -326,15 +351,20 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     // A press on the bar: one of its buttons is the page's; anywhere else it drags the window (Accessibility), the
-    // follower bringing the bar along.
+    // follower bringing the bar along. On its field, most of the bar, it does once it has moved: no press then.
+    nonisolated static let slop: CGFloat = 4
     private func pressed(_ phase: String, at: CGPoint, local: CGPoint) {
         switch phase {
         case "began":
-            if !buttons.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(local) }) {
-                tell(#"{"type":"pressOutside"}"#)
-                drag = (at, follow.with { $0.base.origin })
-            } else { drag = nil }
+            let on = buttons.first { $0.rect.insetBy(dx: -2, dy: -2).contains(local) }
+            if on == nil { tell(#"{"type":"pressOutside"}"#) }
+            drag = on == nil || on?.drags == true ? (at, follow.with { $0.base.origin }, on == nil) : nil
         case "moved":
+            if let d = drag, !d.moving {
+                guard hypot(at.x - d.start.x, at.y - d.start.y) > Self.slop else { return }
+                drag = (at, d.origin, true)
+                tell(#"{"type":"quickBarDragged"}"#)
+            }
             guard let drag, let ax else { return }
             _ = QuickBarAX.move(ax, to: CGPoint(x: drag.origin.x + at.x - drag.start.x, y: drag.origin.y + at.y - drag.start.y))
         default:
@@ -608,6 +638,7 @@ final class QuickBars {
     }
 
     var windows: Set<Int> { Set(bars.values.map(\.window)) }
+    var typing: Bool { bars.values.contains(where: \.typing) } // (in one's menu)
 
     // The core's `quickBar { quickId, bar }` (bar null: gone).
     func push(_ json: String) {
@@ -754,7 +785,7 @@ final class QuickBars {
             })
         }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.changed() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.pressedElsewhere(); self?.changed() } }
         }
     }
 
@@ -764,6 +795,8 @@ final class QuickBars {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
+
+    private func pressedElsewhere() { for bar in bars.values { bar.pressedElsewhere() } }
 
     private func changed() {
         for bar in bars.values {

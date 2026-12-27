@@ -221,12 +221,21 @@ A link from another app while you're elsewhere opens in a quick window (Little A
 bar laid over its toolbar, in a panel of its own (docs/LINK-ROUTING.md). The theme draws that bar in its guarded
 `quick-bar` part, alone in the panel's page: give the part's root your theme's root class (its variables), and draw the
 bar as tall as `--qb-height` (the toolbar it covers) with its top corners at `--qb-radius`. `quickBar` has `field` (the
-profile and the host, or "Copied"), `openIn` ("Open in ⟨space⟩"), `key` (⌘O), `spaces` (the other spaces: `id`,
-`name`, `emoji`, `color`), `hasSpaces`, `menuOpen`, `blurred` (its window hasn't the keys) and `labels`. Its buttons:
+profile and the host, or "Copied"; the two apart as `profile` and `where`), `openIn` ("Open in ⟨space⟩"; the space alone
+`spaceName`), `color` (that space's, for `--space-color`), `key` (⌘O), `spaces` (the other spaces: `id`, `name`, `emoji`,
+`color`), `hasSpaces`, `menuOpen`, `blurred` (its window hasn't the keys) and `labels`. Its buttons:
 `quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (the window's own buttons; give them the class `quick-light` and
 `quick-close`, `quick-minimize`, `quick-zoom` for macOS's look), `quickBar.copy` (the field), `quickBar.open`,
-`quickBar.menu` and `quickBar.openIn` (a space's id). Its panel is never key, so hover is `[m-hover]`, never `:hover`.
-The built-in themes draw it in their preview card bar's look (`.preview-bar`, `.preview-btn`, `.preview-host`).
+`quickBar.menu` and `quickBar.openIn` (a space's id). Hover is `[m-hover]`, never `:hover` (its panel is hardly ever key).
+- **The space's background**: an element marked `m-ground="space"` (the bar) has it drawn on it, as the Library's cards, and
+  your part's root gets `m-background`, `m-appearance` and `--m-fg` and the rest, as your theme's root does in the window.
+- **A menu to type in**: with `<input m-input="quick-space">` in it the menu has the keys while it's open. Draw
+  `quickBar.choices` then, not `spaces`: every space that matches, the one it opens in first (`id`, `name`, `emoji`,
+  `iconless`, `color`, `chosen`: the one Return takes), `hasChoices`, and `labels.search` and `labels.none`.
+- **The menu's room**: 12 rows of 30 pt and 8 more, or as your root says: `--quick-rows`, `--quick-row`, `--quick-menu`.
+
+Arcadia draws Little Arc's; the four themes with a layout of their own, their preview card bar's look (`.preview-bar`,
+`.preview-btn`, `.preview-host`).
 
 ### The preview card and Quick Tab (the `preview` part)
 

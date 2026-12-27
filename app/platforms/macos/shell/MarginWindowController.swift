@@ -3132,7 +3132,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // in Margin's UI ended, an item shown, a menu item of Margin's ran, its picker or the quit prompt closed. Said the
     // first time and every 200th; each hand-back's app kept for the tests (`handBacks`).
     var hostedPid: (Int) -> pid_t? = { MarginWindowController.ownerPid($0) }
-    var handBack: (pid_t) -> Void = { pid in
+    var handBack: (pid_t) -> Void = { MarginWindowController.activate($0) }
+    static func activate(_ pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return }
         NSApp.yieldActivation(to: app)
         app.activate(from: NSRunningApplication.current, options: [])
@@ -4551,7 +4552,7 @@ final class MarginWindows {
         // it there again), and one still not in full screen, its toggle ignored while Margin wasn't active, asked again.
         activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.quickBars.typing else { return } // (a quick window's menu typed in: where the person is)
                 if self.isHeld {
                     self.active = true
                     for c in self.controllers { c.clears(true) }

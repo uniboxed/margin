@@ -2,7 +2,8 @@
 // window") in all five built-in themes and Margin's own (a theme with no `quick-bar` part), in real engines
 // (Playwright's WebKit and Chromium, headless, every network request refused), drawn from the core's bar as its panel's
 // page gets it: the window's three buttons, the field with the profile and the host ("Copied" for a moment after a
-// press), Open in ⟨space⟩ with its key, the menu of the other spaces and its rows; each button saying its `quickBar.*`;
+// press), Open in ⟨space⟩ with its key, the menu of the other spaces and its rows (Arcadia's: every space, its own first,
+// typed in: the keys asked for while it's open); its space's colour and background; each button saying its `quickBar.*`;
 // the bar as tall as the toolbar it covers; hover as the app says it (`[m-hover]`); light and dark. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,6 +46,8 @@ for (const [name, engine] of ENGINES) {
           await page.addScriptTag({ content: bundle });
           const pkg = themeForPage(dir);
           if (id === 'default') pkg.html = pkg.html.replace(/<template m-part="quick-bar">[\s\S]*?<\/template>/, '');
+          // (Arcadia's menu, and its looks', has Arc's search field: every space, the one it opens in first.)
+          const searches = pkg.html.includes('m-input="quick-space"');
           const loaded = await page.evaluate(async (p) => {
             const w = window as any;
             const files = Object.fromEntries(Object.entries(p.files as Record<string, string>).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]));
@@ -57,6 +60,7 @@ for (const [name, engine] of ENGINES) {
               theme: { template: theme.template, sheets: [theme.sheet, theme.settingsSheet] },
               perform: (n: string, a: unknown) => w.performed.push([n, a ?? null]),
               resize: (h: number) => w.sizes.push(h),
+              keys: (on: boolean) => (w.keys ??= []).push(on),
               setTimer: (fn: () => void, ms: number) => { w.copiedTimer = { fn, ms }; },
             });
             return { ok: true, removed: (theme.report?.removed ?? []).filter((r: any) => String(r.where ?? r.at ?? '').includes('quick') || String(r.what ?? '').includes('quick')) };
@@ -84,12 +88,12 @@ for (const [name, engine] of ENGINES) {
           const bar = id === 'default' ? '.qb-bar' : '.quick-bar';
           const sel = id === 'default'
             ? { close: '.qb-close', min: '.qb-min', zoom: '.qb-zoom', field: '.qb-field', open: '.qb-open', more: '.qb-more', item: '.qb-menu-item' }
-            : { close: '.quick-close', min: '.quick-minimize', zoom: '.quick-zoom', field: '.quick-field', open: '.quick-open', more: '.quick-more', item: '.quick-menu-item' };
+            : { close: '.quick-close', min: '.quick-minimize', zoom: '.quick-zoom', field: '.quick-field', open: '.quick-open', more: '.quick-bar .quick-more', item: '.quick-menu-item' };
           const read = await ev(({ s, root: r, bar: b }) => {
             const q = (x: string) => document.querySelector(`m-quick-bar ${x}`) as HTMLElement | null;
             const box = (x: string) => { const el = q(x); const rc = el?.getBoundingClientRect(); return rc ? { x: rc.x, y: rc.y, w: rc.width, h: rc.height } : null; };
             return {
-              root: !!q(r), bar: box(b), close: box(s.close), min: box(s.min), zoom: box(s.zoom), field: q(s.field)?.textContent?.trim(), open: q(s.open)?.textContent?.replace(/\s+/g, ' ').trim(),
+              root: !!q(r), bar: box(b), close: box(s.close), min: box(s.min), zoom: box(s.zoom), field: q(s.field)?.textContent?.replace(/\s+/g, ' ').trim(), open: q(s.open)?.textContent?.replace(/\s+/g, ' ').trim(),
               more: !!q(s.more), labels: [s.close, s.min, s.zoom].map((x) => q(x)?.getAttribute('aria-label')),
               barColor: getComputedStyle(q(b)!).backgroundColor, fieldColor: getComputedStyle(q(s.field)!).color,
             };
@@ -99,7 +103,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(Math.round(read.bar!.y), 0);
           for (const b of [read.close, read.min, read.zoom]) assert.ok(b && b.w >= 10 && b.w <= 16 && b.x < 100, `the window's buttons at its left: ${JSON.stringify(b)}`);
           assert.deepEqual(read.labels, ['Close', 'Minimize', 'Full Screen']);
-          assert.equal(read.field, 'Work Profile · news.example', 'its profile and host');
+          // (Arcadia's: its profile a pill of its own, the host in the middle.)
+          const said = searches ? 'Work Profilenews.example' : 'Work Profile · news.example';
+          assert.equal(read.field, said, 'its profile and host');
           assert.equal(read.open, 'Open in Home ⌘O');
           assert.ok(read.more, 'the other spaces\' menu');
           assert.notEqual(read.barColor, 'rgba(0, 0, 0, 0)', 'a bar of its own, never see-through over the toolbar');
@@ -109,19 +115,75 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual(await ev(() => (window as any).performed), [['quickBar.close', null], ['quickBar.minimize', null], ['quickBar.zoom', null], ['quickBar.open', null]]);
           // Its field: the link copied, "Copied" until its moment is over.
           await click(sel.field);
-          assert.equal(await ev((s) => document.querySelector(`m-quick-bar ${s}`)?.textContent?.trim(), sel.field), 'Copied');
+          const field = () => ev((s) => document.querySelector(`m-quick-bar ${s}`)?.textContent?.replace(/\s+/g, ' ').trim(), sel.field);
+          assert.equal(await field(), searches ? 'Work ProfileCopied' : 'Copied');
           assert.deepEqual((await ev(() => (window as any).performed)).at(-1), ['quickBar.copy', null]);
           await ev(() => { (window as any).copiedTimer.fn(); });
-          assert.equal(await ev((s) => document.querySelector(`m-quick-bar ${s}`)?.textContent?.trim(), sel.field), 'Work Profile · news.example');
+          assert.equal(await field(), said);
+          // A press on it that moved its window is no click; the next one is.
+          const copies = () => ev(() => (window as any).performed.filter((p: any) => p[0] === 'quickBar.copy').length);
+          const before = await copies();
+          const at = (await page.locator(`m-quick-bar ${sel.field}`).boundingBox())!;
+          await page.mouse.move(at.x + 40, at.y + at.height / 2);
+          await page.mouse.down();
+          await ev(() => (window as any).bar.dragged());
+          await page.mouse.up();
+          assert.equal(await copies(), before, 'dragged by its field: nothing copied');
+          await click(sel.field);
+          assert.equal(await copies(), before + 1);
+          await ev(() => { (window as any).copiedTimer.fn(); });
           // The menu of the other spaces: room asked for it, a row each, one picked: Open in that space, the menu gone.
           await click(sel.more);
-          assert.deepEqual(await ev((s) => [...document.querySelectorAll(`m-quick-bar ${s}`)].map((e) => e.textContent!.trim()), sel.item), ['💼 Work', 'Play']);
+          assert.deepEqual(await ev((s) => [...document.querySelectorAll(`m-quick-bar ${s}`)].map((e) => e.textContent!.trim()), sel.item), searches ? ['Home', '💼Work', 'Play'] : ['💼 Work', 'Play']);
+          assert.deepEqual(await ev(() => (window as any).keys ?? []), searches ? [true] : [], 'the keys asked for its field alone');
           assert.ok((await ev(() => (window as any).sizes)).at(-1) > 52, 'room for the menu asked');
-          await page.setViewportSize({ width: 1185, height: 160 });
-          await page.click(`m-quick-bar ${sel.item}:nth-of-type(2)`);
+          await page.setViewportSize({ width: 1185, height: searches ? 260 : 160 });
+          if (searches) {
+            // Typed in: those that match, the first chosen; the arrows move it round; Esc closes, the keys given back.
+            const rows = () => ev((s) => [...document.querySelectorAll(`m-quick-bar ${s}`)].map((e) => `${e.querySelector('.quick-label')!.textContent}${e.classList.contains('chosen') ? '*' : ''}`), sel.item);
+            assert.deepEqual(await rows(), ['Home*', 'Work', 'Play']);
+            await page.keyboard.type('o');
+            assert.deepEqual(await rows(), ['Home*', 'Work'], 'any part of a name');
+            await page.keyboard.press('ArrowDown');
+            assert.deepEqual(await rows(), ['Home', 'Work*']);
+            await page.keyboard.press('ArrowDown');
+            assert.deepEqual(await rows(), ['Home*', 'Work']);
+            await page.keyboard.type('zz');
+            assert.equal(await ev(() => document.querySelector('m-quick-bar .quick-none')?.textContent), 'No Spaces');
+            await page.keyboard.press('Enter');
+            assert.equal((await ev(() => (window as any).performed)).at(-1)[0], 'quickBar.copy', 'none to open it in: nothing');
+            await page.keyboard.press('Escape');
+            assert.deepEqual([(await rows()).length, await ev(() => (window as any).keys)], [0, [true, false]]);
+            // Return opens it in the one chosen.
+            await click(sel.more);
+            assert.deepEqual(await rows(), ['Home*', 'Work', 'Play'], 'nothing typed left');
+            await page.keyboard.type('w');
+            await page.keyboard.press('Enter');
+            assert.deepEqual((await ev(() => (window as any).performed)).at(-1), ['quickBar.open', { spaceId: 'work' }]);
+            await click(sel.more);
+            const play = (await page.locator(`m-quick-bar ${sel.item}`).nth(2).boundingBox())!;
+            await ev(({ x, y }) => (window as any).bar.hoverAt(x, y), { x: play.x + 60, y: play.y + play.height / 2 });
+            assert.deepEqual(await rows(), ['Home', 'Work', 'Play*'], 'the pointer chooses too');
+          }
+          await page.click(`m-quick-bar ${sel.item}:nth-of-type(${searches ? 3 : 2})`);
           assert.deepEqual((await ev(() => (window as any).performed)).at(-1), ['quickBar.open', { spaceId: 'play' }]);
           assert.equal(await ev((s) => document.querySelectorAll(`m-quick-bar ${s}`).length, sel.item), 0, 'the menu closed');
           assert.equal((await ev(() => (window as any).sizes)).at(-1), 52, 'back to the bar alone');
+          // Its space's own look: its colour, and its background drawn on the bar in its light or dark.
+          if (searches) {
+            const look = () => ev(() => {
+              const root = document.querySelector('m-quick-bar .quick-bar-root') as HTMLElement, el = root.querySelector('.quick-bar')!;
+              return [root.style.getPropertyValue('--space-color'), root.hasAttribute('m-background'), root.getAttribute('m-appearance'), !!root.style.getPropertyValue('--m-fg'), el.querySelectorAll('margin-background').length];
+            });
+            assert.deepEqual(await look(), ['', false, null, false, 0], 'a space with no colour: the theme\'s own');
+            for (const appearance of ['light', 'dark']) {
+              await ev((b) => (window as any).bar.show(b), { ...BAR, color: '#fdcb6e', background: { colors: ['#fdcb6e'], intensity: 0.5, appearance } });
+              assert.deepEqual(await look(), ['#fdcb6e', true, appearance, true, 1]);
+              assert.equal(await ev(() => getComputedStyle(document.querySelector('m-quick-bar .quick-bar-root')!).colorScheme), appearance);
+            }
+            await ev((b) => (window as any).bar.show(b), BAR);
+            assert.deepEqual(await look(), ['', false, null, false, 0], 'gone with it');
+          }
           // Hover as the app says it: the button under the pointer marked, none once it left.
           const c = read.close!;
           await ev(({ x, y }) => (window as any).bar.hoverAt(x, y), { x: c.x + c.w / 2, y: c.y + c.h / 2 });

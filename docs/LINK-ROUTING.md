@@ -154,8 +154,10 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   height read by Accessibility: 52 pt on Safari 27.2; 32 once Margin has taken the toolbars out of Safari's windows, all at
   once: read again then) in a panel of Margin's (QuickBar.swift), drawn by the theme's
   `quick-bar` part (themes/README.md; Margin's own when a theme has none): its window's three buttons, a field with
-  the profile and the page's host (a press copies the link: "Copied" for a moment), **Open in ⟨space⟩ ⌘O** and a menu
-  of the other spaces. What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its
+  the profile and the page's host (a press copies the link: "Copied" for a moment; a drag of it moves the window, as the
+  rest of the bar does), **Open in ⟨space⟩ ⌘O** and a menu of the other spaces. In Arcadia it's Little Arc's as measured
+  (decisions/2026-12-27-little-margins-bar.md): in that space's own colour or background, and the menu, every space, typed
+  in: the bar's panel is key while it's open, Margin never the app in front, and Safari has the keys back after. What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its
   presses `quick.open`, `quick.close`, `quick.copy`); minimize and zoom press Safari's own window buttons (Accessibility).
   Zoom is Safari's own full screen: the bar hides there and the window is Safari's until it's back. ⌘O is Margin's only
   while a quick window has the keys (core shortcuts.rs `guards_quick_keys`: Safari's own Open File… everywhere else);

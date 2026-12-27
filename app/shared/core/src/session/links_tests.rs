@@ -470,6 +470,13 @@ fn a_quick_windows_bar_says_its_profile_host_space_and_the_other_spaces_and_foll
     let others: Vec<&str> = bar["spaces"].as_array().unwrap().iter().filter_map(|v| v["id"].as_str()).collect();
     assert_eq!(others, vec!["work"], "Open in's menu: the other spaces, never its own");
     assert_eq!(bar["spaces"][0]["name"], json!("Work"));
+    assert_eq!(bar["background"], Value::Null, "a space with no background");
+    // Its space's own look goes with it (Little Arc's bar is in its space's colours).
+    lib.put(
+        "spaces",
+        "home",
+        json!({ "name": "Home", "emoji": "🏡", "color": "#fdcb6e", "order": 1, "browser": "safari", "profile": null, "background": { "colors": ["#fdcb6e"] } }),
+    );
     // Its page navigates: its bar told again with the new address.
     let page =
         json!({ "type": "quickPage", "quickId": "quick-1", "url": "https://docs.example.org/next", "title": "Next" });
@@ -479,6 +486,10 @@ fn a_quick_windows_bar_says_its_profile_host_space_and_the_other_spaces_and_foll
     assert_eq!(
         (last["bar"]["url"].clone(), last["bar"]["title"].clone()),
         (json!("https://docs.example.org/next"), json!("Next"))
+    );
+    assert_eq!(
+        (last["bar"]["emoji"].clone(), last["bar"]["color"].clone(), last["bar"]["background"].clone()),
+        (json!("🏡"), json!("#fdcb6e"), json!({ "colors": ["#fdcb6e"] }))
     );
     // Closed by the person (Safari's ⌘W): its bar gone.
     let closed = json!({ "type": "quickClosed", "quickId": "quick-1" });

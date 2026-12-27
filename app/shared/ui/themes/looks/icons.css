@@ -19,7 +19,7 @@
 .look .mini-btn:not(.muted) .k-off, .look .mini-btn.muted .k-i:not(.k-off) { display: none; }
 
 /* Copied: the link goes, a check comes in its place, and they change back. */
-.arcadia.look .margin-sidebar .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
+.arcadia.look :is(.margin-sidebar, .quick-copy) .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
 .look m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .look m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {

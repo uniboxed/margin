@@ -263,7 +263,10 @@
 .look .mini-card { box-shadow: var(--k-player); }
 .look .mini-player:not(:hover, :has(:focus-visible))::after { content: ""; position: absolute; inset: 0; border-radius: var(--k-r-card); box-shadow: var(--k-player); pointer-events: none; }
 .look .preview-card, .look .preview-dim { border-radius: var(--k-r-card); }
-.look :is(.preview-btn, .preview-tools .preview-round, .preview-field, .quick-option) { border-radius: var(--k-r-field); }
+.look :is(.preview-btn, .preview-tools .preview-round, .preview-field, .quick-option, .quick-field, .quick-go) { border-radius: var(--k-r-field); }
+.look :is(.quick-field, .quick-go) { box-shadow: 0 0 0 1px var(--k-line); }
+.look .quick-menu-item.chosen { color: var(--k-select-fg); }
+.arcadia.look .quick-bar-menu { border-radius: var(--k-r-card); background: var(--panel); }
 
 /* The command bar. */
 .arcadia.look, .arcadia.look .palette {

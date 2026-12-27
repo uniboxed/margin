@@ -74,6 +74,13 @@ func quickBarTests() {
     // its window is read gone, its number out of the host's quick set (Tirth's Mac, 2026-12-05 17:20).)
     let placed = bars.place("quick-2", window: 4242, pid: getpid(), frame: asked)
     check("quick bar: over its window: that number the quick set, told", bars.windows == [4242] && windows.last == [4242], "\(windows)")
+    // (Its menu typed in: its panel may be key then, and only then, whatever a press on it asks.)
+    let panel = placed.panel!
+    check("quick bar: never key by itself", !panel.canBecomeKey && !bars.typing)
+    placed.pageSaid("keys", ["on": true])
+    check("quick bar: key while its menu is typed in", panel.canBecomeKey && bars.typing && !panel.canBecomeMain)
+    placed.pageSaid("keys", ["on": false])
+    check("quick bar: its menu closed: never key again", !panel.canBecomeKey && !bars.typing)
     placed.windowGone()
     check("quick bar: its window closed: the bar dropped, its number out of the quick set, told", bars.bars.isEmpty && bars.windows.isEmpty && windows.last == [], "\(windows)")
     placed.windowGone()
