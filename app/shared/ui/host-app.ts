@@ -438,13 +438,20 @@ export function cornerFill(el: Element | null | undefined, { getStyle = (e: Elem
  * Where the theme draws the window's buttons (`<m-window-controls>`, the first one with a box) and
  * where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own
  * window, whose traffic lights go there and which moves by those regions. null / []: none drawn.
- * [x, y, width, height] each, to the half pixel.
+ * [x, y, width, height] each, to the half pixel; a drag region only as much as its row shows of it (in a sidebar too
+ * narrow for its top row, Arcadia's wraps out of it, over the address: a press there would move the window).
  * */
 export function chromeRects(root: Element | null): { controls: number[] | null, drags: number[][] } {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2) / 2) : null; };
   if (!root) return { controls: null, drags: [] };
   const controls = [...root.querySelectorAll('m-window-controls')].map(box).find((r) => r) ?? null;
-  const drags = [...root.querySelectorAll('m-drag-region')].map(box).filter((r): r is number[] => !!r).slice(0, 32);
+  const drags = [...root.querySelectorAll('m-drag-region')].map((el) => {
+    const r = box(el), row = el.parentElement;
+    if (!r || !row || getComputedStyle(row).overflow === 'visible') return r;
+    const by = row.getBoundingClientRect(), left = Math.max(r[0], by.left), top = Math.max(r[1], by.top);
+    const width = Math.min(r[0] + r[2], by.right) - left, height = Math.min(r[1] + r[3], by.bottom) - top;
+    return width > 0 && height > 0 ? [left, top, width, height] : null;
+  }).filter((r): r is number[] => !!r).slice(0, 32);
   return { controls, drags };
 }
 
