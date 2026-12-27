@@ -1,10 +1,11 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 // A confirmation is modal only while its card is on screen. Give it a safe
 // focus target even when every offered action would delete something.
 export function installPrompts(rt: Rt) {
-  if (rt.themeInfo.id !== 'arcadia') return {};
+  if (!arcadiaBuilt(rt.themeInfo.id)) return {};
   const { container, view } = rt;
   let card: HTMLElement | null = null;
   let previous: HTMLElement | null = null;

@@ -8,7 +8,7 @@ import { createRuntime } from '../../app/shared/ui/runtime.ts';
 import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
-import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
+import { chromeRects, cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
 import { MockState } from './view-model.ts';
 import { auditDom } from './audit.ts';
@@ -1471,6 +1471,8 @@ const withRuntime = Object.assign(T, {
   // An empty point of the sidebar, by the rule; what's at a point as the dev hook's old selector saw it (an independent
   // look: inside a control or one of Margin's slots); the palette closed; the centre of every element a selector finds,
   // and the gaps between the first ones side by side (a bar's).
+  /** Where Margin.app moves its window by a drag, as its page tells it: [x, y, width, height] each. */
+  rtDrags() { return chromeRects(rt.runtime!.view.rootElement()).drags; },
   rtEmptySpot() { return rt.runtime!.emptySpot(); },
   rtBusyAt(x: number, y: number) {
     const el = rt.target.elementFromPoint(x, y);

@@ -1,0 +1,8 @@
+Icons, from Phosphor Icons 2.1.1, its duotone style, the second tone in the
+space's colour, fetched once on 2026-12-26 (npm package @phosphor-icons/core).
+Margin never fetches them at run time: icons.svg holds the ones it draws,
+their paths joined and rounded.
+
+https://github.com/phosphor-icons/core
+
+Licence (MIT): LICENSE-Phosphor.txt

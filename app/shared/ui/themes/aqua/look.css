@@ -1,0 +1,109 @@
+/* Aqua: the Mac of 2001 on Arcadia's window (looks/base.css, looks/bar.css): pinstripes, gel buttons, a white list striped
+   in blue. The gel, the selection and the stripes are the look's own; the space's colour is in the ground and what floats. */
+.arcadia.aqua {
+  --space-default: #3875d7;
+  --k-font: "Lucida Grande", "Lucida Sans Unicode", "Lucida Sans", Verdana, system-ui, sans-serif;
+  --k-tint: 5%;
+  --k-base-light: #efeff1;
+  --k-base-dark: #2a2b2f;
+  --k-fg: light-dark(#111, #f0f0f2);
+  --k-muted: light-dark(#55565b, #b0b1b8);
+  --k-hover: light-dark(rgb(56 117 215 / 12%), rgb(120 165 240 / 16%));
+  --k-active: light-dark(#3875d7, #2f66c0);
+  --k-active-fg: #fff;
+  --k-behind: light-dark(#cfe0fa, #33466a);
+  --k-line: light-dark(#b9babf, #17181a);
+  --list: light-dark(#fff, #1d1e21);
+  --band: light-dark(#edf3fe, #24272d);
+  --edge: light-dark(#9b9b9f, #101113);
+  --k-field: light-dark(#fff, #1d1e21);
+  --k-field-hover: light-dark(#fff, #232428);
+  --k-surface: light-dark(#fafafa, #2f3034);
+  --k-page: light-dark(#fff, #1d1e21);
+  --k-shadow: 0 8px 22px rgb(0 0 0 / 30%);
+  --gel: linear-gradient(light-dark(#fff, #77797f), light-dark(#e4e5e8, #54565b) 48%, light-dark(#cfd1d6, #3d3f44) 50%, light-dark(#f7f8fa, #66686e));
+  --gel-edge: light-dark(#7f8186, #121315);
+  --blue-gel: radial-gradient(90% 55% at 50% 108%, #b9f0ff, transparent), linear-gradient(#8db9ee, #4a8de2 47%, #2a71d4 50%, #6db7f5);
+  --head: linear-gradient(light-dark(#fdfdfd, #4b4d52), light-dark(#e8e9eb, #3b3d41) 48%, light-dark(#d9dbde, #303236) 50%, light-dark(#f1f2f4, #3e4044));
+  --stripes: repeating-linear-gradient(light-dark(rgb(255 255 255 / 42%), rgb(255 255 255 / 3%)) 0 2px, light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 9%)) 2px 4px);
+  --k-row: 29px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-folder: light-dark(#3f86d6, #74aeee);
+  --k-mark: 18px;
+  --k-mark-s: 14px;
+  --k-r-field: 14px;
+  --k-r-card: 8px;
+  --k-size: 13px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 9px;
+  --k-sound: 1;
+  --k-fav-end: 0px;
+  --frame-radius: 0px;
+  --pad: 12px;
+  --k-pad: 12px;
+  --k-bar: 66px;
+  --k-page-top: 12px;
+  --k-inset: 12px;
+  --k-btn: 40px;
+  --k-address-h: 28px;
+  --k-end: 118px;
+  --k-address: calc(100vw - var(--k-start) - var(--k-end) - 74px);
+  --k-new: flex;
+  --k-new-row: none;
+}
+.arcadia.aqua[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-end) - var(--k-last) - 74px); }
+.arcadia.aqua .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--stripes); pointer-events: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { box-shadow: 0 1px 0 var(--edge); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::before { content: ""; position: absolute; z-index: -1; inset: 0; opacity: var(--k-ground); background: var(--stripes); pointer-events: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-top: 78px; }
+.aqua .card-edge { box-shadow: 0 0 0 1px var(--edge); }
+/* Gel. */
+.aqua .margin-sidebar .top .nav { width: 32px; height: 32px; border: 1px solid var(--gel-edge); border-radius: 50%; background: var(--gel); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); color: var(--k-fg); }
+.aqua .margin-sidebar .top .spacer + .nav { border-color: #17459c; background: var(--blue-gel); color: #00143a; }
+.aqua .margin-sidebar .top .nav svg { scale: 0.86; }
+.aqua .margin-sidebar .top .nav::before { inset: 1px 5px auto; height: 44%; border-radius: 50%; background: linear-gradient(light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 30%)), light-dark(rgb(255 255 255 / 20%), rgb(255 255 255 / 4%))); transform: none; }
+.aqua .margin-sidebar .top .spacer + .nav::before { background: linear-gradient(rgb(255 255 255 / 88%), rgb(255 255 255 / 20%)); }
+.aqua .margin-sidebar .top .nav:active { filter: brightness(0.86); }
+.aqua .margin-sidebar .top .look-new { height: 27px; margin-right: 14px; padding: 0 16px; border: 1px solid #17459c; border-radius: 14px; background: var(--blue-gel); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); color: #00143a; font-size: 13px; position: relative; }
+.aqua .margin-sidebar .top .look-new::before { content: ""; position: absolute; inset: 1px 5px auto; height: 42%; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 86%), rgb(255 255 255 / 24%)); }
+.aqua .margin-sidebar .top .look-new > * { position: relative; }
+.aqua .margin-sidebar .top .look-new:active { filter: brightness(0.86); }
+.aqua .top .look-new .plus-icon { display: none; }
+.aqua .margin-sidebar .address { padding-left: 13px; border: 1px solid var(--gel-edge); border-top-color: light-dark(#5f5f63, #000); box-shadow: inset 0 2px 3px rgb(0 0 0 / 18%); font-size: 13px; }
+/* The list: one white box from the favorites to the last tab. */
+.aqua .margin-sidebar .favorites { border: 1px solid var(--edge); border-bottom: 0; background: var(--list); }
+.aqua .margin-sidebar .space-pane { margin-bottom: 10px; border: 1px solid var(--edge); background: var(--list); box-shadow: inset 0 1px 3px rgb(0 0 0 / 12%); }
+.aqua .margin-sidebar .favorites .look-head { display: block; grid-column: 1 / -1; }
+.aqua .margin-sidebar :is(.favorites .look-head, .space-title, .today-split) { height: 22px; padding: 0 9px; border-radius: 0; background: var(--head); box-shadow: inset 0 -1px 0 var(--k-line); color: var(--k-fg); font-size: 12px; font-weight: 400; line-height: 20px; }
+.aqua .margin-sidebar .space-title { padding: 0 4px 0 9px; }
+.aqua .margin-sidebar .space-title:hover { background: var(--head); }
+.aqua .margin-sidebar .space-title .emoji { display: none; }
+.aqua .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; }
+.aqua .margin-sidebar .today-split { box-shadow: inset 0 1px 0 var(--k-line), inset 0 -1px 0 var(--k-line); }
+.aqua .margin-sidebar .today-split .look-head { display: block; }
+.aqua .margin-sidebar .today-split .rule { visibility: hidden; }
+.aqua .margin-sidebar .tabs-section { margin: 0; padding: 0 0 60px; }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile) { font-size: 13px; }
+.aqua .margin-sidebar :is(.pins, .tabs) > :nth-child(even):not(:hover, .active, .behind, [m-selected], .m-drop-into) { --row: var(--band); }
+.aqua.look-rows .margin-sidebar .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile:nth-of-type(even):not(:hover, .active) { background: var(--band); }
+.aqua .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) { padding-bottom: 6px; }
+.aqua .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { margin: 0 3px; border-radius: 6px; }
+.aqua .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: 0; padding-left: calc(9px + min(var(--depth, 0) * 16px, 40%)); }
+.aqua .margin-sidebar .folder > .folder-toggle > .title { font-weight: 700; }
+.aqua .margin-sidebar .tab-scroller { right: 2px; width: 7px; }
+.aqua .margin-sidebar .tab-scroller::before { width: 7px; border-radius: 4px; background: var(--blue-gel); }
+.aqua .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
+.aqua .margin-sidebar .new-tab-row { color: var(--k-fg); }
+/* The player: an LCD. */
+.aqua .margin-sidebar .mini-player { --k-player: inset 0 0 0 1px #8d907f, inset 0 2px 4px rgb(0 0 0 / 24%); margin-bottom: 8px; }
+.aqua .margin-sidebar .mini-card { background: linear-gradient(#eef0dc, #d9dcc0); color: #2b2d20; }
+/* The spaces: a gel switch. */
+.aqua .margin-sidebar .bar { height: 40px; margin-bottom: 6px; box-shadow: none; }
+.aqua .margin-sidebar .spaces { justify-content: stretch; height: 28px; border: 1px solid var(--gel-edge); border-radius: 14px; background: var(--gel); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); overflow: hidden; }
+.aqua .margin-sidebar .spaces .chip { max-width: none; height: 26px; margin: 0; color: var(--k-fg); }
+.aqua .margin-sidebar .spaces .chip + .chip { box-shadow: -1px 0 0 var(--gel-edge); }
+.aqua .margin-sidebar .spaces .chip .chip-face::before { inset: 0 !important; border-radius: 0 !important; }
+.aqua .margin-sidebar .spaces .chip.active { color: #00143a; }
+.aqua .margin-sidebar .spaces .chip.active .chip-face::before { background: linear-gradient(#a9cbf3, #5f9ce8 47%, #3f82dd 50%, #8fcbf8); }

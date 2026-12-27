@@ -1,0 +1,126 @@
+/* Luna: Windows XP's look on Arcadia's window (looks/base.css, looks/bar.css): a blue title bar with the page's title, a
+   toolbar, blue panels of tabs down the side, a taskbar with a green New Tab. Its blues are its own; the space's colour is
+   in the toolbar and what floats. */
+.arcadia.luna {
+  --space-default: #316ac5;
+  --k-font: Tahoma, Verdana, system-ui, sans-serif;
+  --caption-font: "Trebuchet MS", Tahoma, system-ui, sans-serif;
+  --k-tint: 5%;
+  --k-base-light: #efecdc;
+  --k-base-dark: #27282d;
+  --k-fg: light-dark(#0b1526, #f0f1f5);
+  --k-muted: light-dark(#5a5847, #b5b6bf);
+  --k-hover: light-dark(rgb(49 106 197 / 13%), rgb(120 160 240 / 18%));
+  --k-active: light-dark(#316ac5, #3a6fc8);
+  --k-active-fg: #fff;
+  --k-behind: light-dark(#b7c8ef, #3a4a75);
+  --k-line: light-dark(#aca899, #45464f);
+  --k-field: light-dark(#fff, #1b1c20);
+  --k-field-hover: light-dark(#fff, #212227);
+  --k-surface: light-dark(#fbfaf4, #2f3037);
+  --k-page: light-dark(#fff, #1c1d21);
+  --k-shadow: 2px 2px 6px rgb(0 0 0 / 34%);
+  --link: light-dark(#1c3f94, #c9d8ff);
+  --body: light-dark(#d9e2f8, #262c42);
+  --panel-edge: light-dark(#fff, #4a5682);
+  --head-1: light-dark(#fff, #3b4468);
+  --head-2: light-dark(#c6d3f7, #2f3757);
+  --head-fg: light-dark(#215dc6, #cfdcff);
+  --k-row: 27px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-mark: 19px;
+  --k-mark-s: 14px;
+  --k-folder: light-dark(#dc9a12, #f3bf45);
+  --k-r-field: 0px;
+  --k-r-card: 3px;
+  --k-size: 13px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 10px;
+  --k-sound: 1;
+  --k-fav-end: 5px;
+  --frame-radius: 0px;
+  --pad: 11px;
+  --k-caption: 32px;
+  --k-bar: 44px;
+  --k-foot: 38px;
+  --k-pad: 6px;
+  --k-btn: 38px;
+  --k-lead: 0px;
+  --k-address-h: 25px;
+  --k-address: calc(100vw - var(--k-start) - 90px);
+  --k-new-row: none;
+  --k-title-bar: block;
+  --k-drag: block;
+  --k-drag-h: var(--k-caption);
+  --k-drag-x: 76px;
+  --k-drag-w: calc(100vw - 76px);
+}
+.arcadia.luna[data-mode="windowed"] { --k-lead: 0px; }
+.arcadia.luna[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 90px); }
+.arcadia.luna .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(light-dark(#7ba2e7, #39456e), light-dark(#6375d6, #262d4b)); pointer-events: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar::before { inset: 76px 0 38px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]):not([m-background]) .margin-sidebar { --ink: #fff; --icon: #fff; --muted: rgb(255 255 255 / 84%); color: #fff; }
+.luna .card-edge { box-shadow: none; }
+/* The title bar and the toolbar. */
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top {
+  background: linear-gradient(light-dark(#fff, #3a3b42), light-dark(#fff, #3a3b42)) no-repeat 0 32px / 100% 1px, linear-gradient(light-dark(#0997ff, #3c5690), light-dark(#0053ee, #22396f) 9%, light-dark(#0050ee, #21386d) 24%, light-dark(#06f, #2b478a) 60%, light-dark(#0057f3, #243d78) 88%, light-dark(#003dd7, #182b57)) no-repeat 0 0 / 100% 32px;
+  box-shadow: 0 1px 0 var(--k-line);
+}
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
+.luna .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 12px; color: #fff; font: 700 14.5px/31px var(--caption-font); text-shadow: 1px 1px 1px #0f1089; }
+.arcadia.luna[data-mode="windowed"] .look-caption { padding-left: 80px; }
+.luna .margin-sidebar .top .nav { width: 30px; height: 30px; border-radius: 50%; }
+.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) { border: 1px solid #fff; background: radial-gradient(circle at 35% 25%, #b6e8a5, #46b035 55%, #2c8a20); box-shadow: 0 0 0 1px #2c7a24; color: #fff; }
+.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) svg { opacity: 1; scale: 0.86; }
+.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):hover { filter: brightness(1.1); }
+.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav)::before { background: none; }
+.luna .margin-sidebar .address { padding-left: 8px; border: 1px solid light-dark(#7f9db9, #52617c); font-size: 13px; }
+.luna .margin-sidebar .address-tool { height: 23px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-tools { top: 1px; }
+/* Panels: a head and its rows. */
+.luna .margin-sidebar .favorites { margin-top: 11px; border: 1px solid var(--panel-edge); border-top: 0; border-radius: 5px 5px 0 0; background: var(--body); }
+.luna .margin-sidebar .favorites .look-head { display: flex; grid-column: 1 / -1; margin: 0 -1px 5px; }
+.luna .margin-sidebar :is(.favorites .look-head, .space-title, .today-split) { align-items: center; height: 26px; padding: 0 6px 0 11px; border-radius: 5px 5px 0 0; background: linear-gradient(90deg, var(--head-1) 20%, var(--head-2)); color: var(--head-fg); font-size: 13px; font-weight: 700; }
+.luna .margin-sidebar .favorites .look-head { background: linear-gradient(90deg, light-dark(#225aca, #2d4a90), light-dark(#3f7be6, #3f62b4)); color: #fff; }
+.luna .margin-sidebar .space-title { flex: none; margin-top: 11px; }
+.luna .margin-sidebar .space-title:hover { background: linear-gradient(90deg, var(--head-1) 20%, var(--head-2)); }
+.luna .margin-sidebar .space-title .emoji { width: 20px; height: 20px; margin-left: -4px; font-size: 13px; line-height: 20px; }
+.luna .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; border-radius: 10px; color: var(--head-fg); }
+.luna .margin-sidebar .tabs-section { padding-top: 0; }
+.luna .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 5px 0; border: 1px solid var(--panel-edge); border-top: 0; background: var(--body); }
+.luna .margin-sidebar .today-split { margin-top: 11px; }
+.luna .margin-sidebar .today-split .look-head { display: block; }
+.luna .margin-sidebar .today-split .rule { visibility: hidden; }
+.luna .margin-sidebar .today-split .clear { margin: 0; color: var(--head-fg); }
+.luna .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile, .split-row):not(.active) { color: var(--link); }
+.luna .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: 0; padding-left: calc(10px + min(var(--depth, 0) * 16px, 40%)); }
+.luna .margin-sidebar .folder > .folder-toggle > .title { font-weight: 700; }
+.luna .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) { padding: 0 6px 8px; }
+.luna .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .look-head { margin: 0 -7px 3px; }
+.luna .margin-sidebar .mini-player { --k-player: inset 0 0 0 1px light-dark(#0c59b9, #16294a); margin-bottom: 9px; }
+.luna .margin-sidebar .mini-card { background: linear-gradient(light-dark(#18b5f2, #2b4f86), light-dark(#139beb, #23416f)); color: #fff; }
+/* The taskbar. */
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {
+  --fg: #fff; --ink: #fff; --hover: rgb(255 255 255 / 18%);
+  grid-template-columns: 138px 36px minmax(0, 1fr) 36px; column-gap: 6px; padding: 0 8px 0 0; color: #fff;
+  background: linear-gradient(light-dark(#3168d5, #3b5288), light-dark(#4993e6, #50699f) 4%, light-dark(#2562d6, #2a4277) 12%, light-dark(#245edb, #283f73) 80%, light-dark(#1941a5, #17274b)); box-shadow: none;
+}
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar .look-new {
+  display: flex; justify-content: flex-start; gap: 8px; height: 38px; padding: 0 0 1px 14px; border-radius: 0 12px 12px 0; color: #fff; font: italic 700 18px/1 var(--caption-font); text-shadow: 1px 1px 2px rgb(0 0 0 / 60%); text-transform: lowercase;
+  background: linear-gradient(#5eac56, #3c873c 12%, #3f9a3c 45%, #3a8f38 80%, #2a6b2a); box-shadow: inset 0 3px 5px rgb(255 255 255 / 35%), 2px 0 4px rgb(0 0 0 / 40%);
+}
+.arcadia.luna .margin-sidebar .bar .look-new:hover { filter: brightness(1.08); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) { justify-content: flex-start; gap: 4px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 0 1 170px; height: 29px; margin: 0; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 13px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0; border-radius: 3px; background: linear-gradient(light-dark(#5e9ff7, #5a74ad), light-dark(#3c81f3, #44609c) 20%, light-dark(#3a7df0, #425d97) 80%, light-dark(#3370e0, #385086)); box-shadow: inset 1px 1px 1px rgb(255 255 255 / 35%); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%); }
+
+/* Its icons in colour, where they lie on a plain ground: the menus, the command bar's answers, Settings. */
+.arcadia.luna :is(.menu-icon, .category-icon) .k-gold { color: light-dark(#d48a06, #f3bf45); }
+.arcadia.luna :is(.menu-icon, .category-icon) .k-red { color: light-dark(#d0331f, #ff8a78); }
+.arcadia.luna :is(.menu-icon, .category-icon) .k-blue { color: light-dark(#1f6fd6, #7db8ff); }
+.arcadia.luna :is(.menu-icon, .category-icon) .k-green { color: light-dark(#2f9a2b, #7ed67a); }
+.arcadia.luna :is(.menu-icon, .category-icon) .k-violet { color: light-dark(#7a4bc9, #c3a2ff); }

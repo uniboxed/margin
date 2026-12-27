@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { plan, type Plan } from '../scripts/ci-plan.mts';
-import { themesInScope } from './theme/package.ts';
+import { ARCADIA, themeDir, themesInScope } from './theme/package.ts';
+import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { enginesInScope } from './theme/engines.ts';
 
 const THEME_TESTS = readdirSync(new URL('./theme/', import.meta.url)).filter((n) => n.endsWith('.test.ts')).sort().map((n) => `tests/theme/${n}`);
@@ -72,6 +73,18 @@ test('a theme\'s folder: its own tests, and its entries in the tests that loop o
   assert.equal(both.themes.scope, 'reference,pixel');
 });
 
+test('a look on Arcadia\'s window: the looks\' own test, and the look in the tests that loop over the themes; what the looks share: two of them', () => {
+  const p = plan(['app/shared/ui/themes/luna/look.css', 'app/shared/ui/themes/luna/icons/icons.svg']);
+  assert.deepEqual(p.themes.files, [...LOOPED, 'tests/theme/looks.test.ts'].sort());
+  assert.equal(p.themes.scope, 'luna');
+  const shared = plan(['app/shared/ui/themes/looks/base.css']);
+  assert.deepEqual(shared.themes.files, [...LOOPED, 'tests/theme/looks.test.ts'].sort());
+  assert.equal(shared.themes.scope, 'fluent,dots');
+  const arcadia = plan(['app/shared/ui/themes/arcadia/theme.css']);
+  assert.deepEqual(arcadia.themes.files, [...LOOPED, 'tests/theme/arcadia.test.ts', 'tests/theme/looks.test.ts'].sort(), 'Arcadia\'s own changed: the looks are drawn on it');
+  assert.equal(arcadia.themes.scope, 'arcadia');
+});
+
 test('a theme test file itself: that file, in every theme it has (and no end-to-end tests)', () => {
   const own = plan(['tests/theme/neubrutalism.test.ts']);
   assert.deepEqual(own.themes.files, ['tests/theme/neubrutalism.test.ts']);
@@ -129,6 +142,9 @@ test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a
   assert.deepEqual(themesInScope(two, undefined, 'arcadia'), [], 'a file without the theme runs none');
   const pkgs = [{ id: 'arcadia' }, { id: null }];
   assert.deepEqual(themesInScope(pkgs, (p) => p.id, 'pixel'), [{ id: null }], 'a package with no id (MARGIN_THEMES) is always kept');
+  // A look on Arcadia's window: in Arcadia's row, its own id and folder in place of Arcadia's; none unless it's named.
+  assert.deepEqual(themesInScope([['arcadia', ARCADIA, 1], ['pixel', 'p', 3]] as const, undefined, 'luna'), [['luna', themeDir('luna'), 1]]);
+  assert.equal(themesInScope([['arcadia', ARCADIA]] as const, undefined, 'looks').length, Object.keys(ARCADIA_LOOKS).length);
   assert.throws(() => themesInScope(three, undefined, 'arcadai'), /isn't a built-in theme/);
 });
 

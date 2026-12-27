@@ -1,0 +1,7 @@
+Icons, from Fluent UI System Icons 1.1.348, its filled style, fetched once on
+2026-12-26 (npm package @fluentui/svg-icons). Margin never fetches them at run
+time: icons.svg holds the ones it draws, their paths joined and rounded.
+
+https://github.com/microsoft/fluentui-system-icons
+
+Licence (MIT): LICENSE-FluentIcons.txt

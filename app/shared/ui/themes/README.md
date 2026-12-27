@@ -10,7 +10,8 @@ svg icons where Margin's words are guarded) and `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3 on Arcadia's template: every
 colour role worked out from the space's colour, at Material's tones with
-relative `oklch()` colours). Read them next to this guide. The plan behind it is `PLAN.md`
+relative `oklch()` colours). Thirteen more are looks on Arcadia's own window, a
+style sheet each ("Margin's looks" below). Read them next to this guide. The plan behind it is `PLAN.md`
 §3 and §4.
 
 ## The files
@@ -50,6 +51,48 @@ my-theme/
   comes from and its widths.
 - `systemMaterials` (true or absent): the theme draws with macOS's own
   materials ("The system's materials" below).
+
+## Margin's looks (built-ins on Arcadia's window)
+
+Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna and Gray are Arcadia's window with
+other colours, type, corners, icons and, for most, a bar across the window. They're built-ins only: an imported theme is
+always a whole package. The build puts each one's package together (`scripts/build.ts` `builtinThemeHtml`,
+`builtinThemeCss`), so it has all of Arcadia (the Library, Create a Space, its motion, every setting) and every later fix
+of it, and it ships as any other package: the same checks, the same caps.
+
+```text
+looks/base.css     every look's rules: the --k-* tokens handed to Arcadia's own
+looks/icons.css    the looks' icons, their sizes and strokes
+looks/bar.css      the bar across the window (only for the ones with `bar`)
+looks/parts.html   what they add to Arcadia's template, hidden unless a look shows it
+<id>/theme.json    its manifest, as any theme's
+<id>/look.css      its own tokens and rules, last
+<id>/icons/        icons.svg (its whole set), SOURCES.txt, the licences
+<id>/look.html     only to replace a part of parts.html (Metro, One UI, shadcn)
+<id>/fonts/        its fonts and their licences
+```
+
+- **What a look has** is in `packages.ts` `ARCADIA_LOOKS`, each a class on its window (`look-bar`): `bar`, `title` (the
+  space's name over the favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on
+  cards of its own, whatever the space's background), `sites` (a tab marked by its site: `sameSite`).
+- **Its tokens** are set on `.arcadia.<id>`, light and dark in one place (`light-dark()`): the ground (`--k-base-light`,
+  `--k-base-dark`, `--k-tint` of the space's colour), words, fills, fields, surfaces, rows, corners. base.css hands them on
+  wherever Arcadia sets its own (a space sliding in, a space's background, more contrast, menus, the command bar, Settings),
+  so a look works with every setting. A rule of its own is for what no token says.
+- **As quick as Arcadia** (`tests/theme/bench-motion.ts`, Safari's engine first): no `letter-spacing` on the lists' words, and
+  no `:has()` on the sidebar that counts rows; each made a space's switch about twice as long. Counts come from the view model
+  (`space.crowd`).
+- **The bar** is Arcadia's top row and address laid over the window while the sidebar is docked. Hidden, out over the page,
+  or with Margin's toolbar over the page on, there is none and they're back in the sidebar. The sidebar's button is at the
+  window's corner in all of them. A title bar is `--k-caption`, a taskbar `--k-foot`.
+- **Its icons are its own:** `icons.svg` has one `<g id="name">` a line, the same names in every look. The build puts them
+  where Arcadia's template says `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar
+  (`ui/look-marks.ts`). Never Arcadia's, another look's, or a system's own symbols.
+- **Its ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
+- **Arcadia's template and rules are theirs too:** a changed class or part there reaches all thirteen.
+  `tests/looks.test.ts` holds each one's package, icons, fonts and ground; `tests/theme/looks.test.ts` its window (both
+  sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
+  (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
 
 ## Making and importing a theme
 
@@ -566,6 +609,9 @@ host. Immutable: rows that didn't change are the same objects.
   `color`; an app item's, in Margin.app: the installed app's icon, its name's
   letter when it has none), `active`, `behind`, `away`, `audible`, `muted`, `asleep`, `loading`, `hasCustomTitle`; pins also
   `open`, `tabId`, `folderId`, `nested`, `depth`, `drifted`, `rootUrl`.
+- `sameSite` (a tab row's): the tab row above it is of the same site (Crowd draws a site's colour once, down the run).
+- `space.crowd`: how full the space's list is, 0 to 3 (past 16, 23 and 30 rows, or 13, 19 and 27 pins), for a theme that
+  draws a long list's rows thinner (Crowd).
 - `away` (with `active`): the row is this window's chosen tab, shown live in another window of the profile (two
   windows on one space list the same tabs, and the tab follows the window in front: docs/BROWSER-WINDOWS.md §9). Keep it
   highlighted, faded: Arcadia and Pixel fade the row, Neubrutalism fades the chosen tab's card. Margin draws the

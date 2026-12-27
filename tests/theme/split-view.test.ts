@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -54,8 +55,11 @@ for (const [name, engine] of ENGINES) {
         // one below (Tirth, 2026-12-06: new tabs were drawn under his splits).
         await ev((t) => T.rtSplit(t), tabs.slice(1, 3));
         await frames(page);
-        const listed = (await ev(() => T.rtListOrder())).filter((k) => k === String(tabs[0]) || k.startsWith('split:') || tabs.slice(1).map(String).includes(k));
-        assert.deepEqual(listed, [String(tabs[0]), 'split:spv-1'], `the newer tab above the split, its panes no rows of their own: ${listed}`);
+        // (Once its rows have moved to their places, where the list's own top is in view.)
+        await eventually(async () => {
+          const listed = (await ev(() => T.rtListOrder())).filter((k) => k === String(tabs[0]) || k.startsWith('split:') || tabs.slice(1).map(String).includes(k));
+          assert.deepEqual(listed, [String(tabs[0]), 'split:spv-1'], `the newer tab above the split, its panes no rows of their own: ${listed}`);
+        });
         // Its swap control in its row (Material's sat at the sidebar's top, 2026-12-06: the row ×'s absolute place).
         assert.equal(await ev(() => T.rtSwapInRow()), true, 'the swap control inside its split row');
         const split = await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
@@ -76,7 +80,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(p.dividers[0].cursor, 'col-resize');
         const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
         assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's own colour; nothing
           // outside it but the card's shadow every pane has.
           assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);

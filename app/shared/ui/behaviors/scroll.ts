@@ -9,6 +9,7 @@
 // A space switched to starts from its top.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 const SAVE_MS = 150;
 
@@ -44,7 +45,7 @@ export function installScroll(rt: Rt) {
     if (up.hidden !== hideUp) up.hidden = hideUp;
     if (down.hidden !== hideDown) down.hidden = hideDown;
   }
-  const size = rt.themeInfo.id === 'arcadia' && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
+  const size = arcadiaBuilt(rt.themeInfo.id) && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
   function jump(e: MouseEvent) {
     const row = shownRow();
     if (!e.isTrusted || !watched || !row) return;

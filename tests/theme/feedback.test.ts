@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -51,13 +52,16 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.ok((await ev(() => T.rtCount('.busy'))) > 0, 'rows marked');
           if (sel.loadingRoot) assert.ok((await ev((r) => T.rtClasses(r), sel.root))!.includes('loading'));
-          if (id === 'arcadia') {
+          if (arcadiaBuilt(id)) {
             // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
             assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
-            assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
+            // (Metro's rows are words alone.)
+            if ((id as string) !== 'metro') assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
             // One with no icon yet: Arc's placeholder, a still square in the space's colour, no letter.
             assert.ok((await ev(() => T.rtCount('.busy .avatar.letter'))) > 0, 'a loading row with no icon in the fixture');
-            assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'width')), await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], ['14px', 'rgba(0, 0, 0, 0)', 'none']);
+            // (A look's icons can be bigger than Arcadia's 16 px: the square a pixel in from an icon's edge.)
+            const square = `${(parseFloat(String(await ev(() => T.rtVars(['--k-icon'])?.['--k-icon'] ?? ''))) || 16) - 2}px`;
+            assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'width')), await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], [square, 'rgba(0, 0, 0, 0)', 'none']);
             assert.notEqual(await ev(() => T.rtComputed('.busy .avatar.letter', 'background-color')), 'rgba(0, 0, 0, 0)', 'tinted');
           }
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');

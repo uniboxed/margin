@@ -9,10 +9,12 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
+import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../../app/shared/ui/themes/packages.ts';
 declare const T: Harness;
 const script = harnessScript();
 const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
-const NAMES = ['Arcadia', 'Neubrutalism', 'Pixel', 'Liquid Glass', 'Material'];
+const NAMES = PACKAGE_THEMES.map((id) => PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES]);
+const CHECKED = (chosen: string) => PACKAGE_THEMES.map((id) => String(id === chosen));
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
@@ -33,16 +35,16 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         // The editor: every theme, the space's own (none: the profile's, Arcadia) chosen.
         await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
         assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), NAMES);
-        assert.deepEqual(await page.evaluate(() => [0, 1, 2, 3, 4].map((n) => T.rtAttr('.theme-choice', 'aria-checked', n))), ['true', 'false', 'false', 'false', 'false']);
+        assert.deepEqual(await page.evaluate((all) => all.map((_, n) => T.rtAttr('.theme-choice', 'aria-checked', n)), NAMES), CHECKED('arcadia'));
         assert.equal(await page.evaluate(() => T.rtAttr('.theme-choices', 'aria-label')), 'Space theme');
         // Laid out inside the editor (wrapping, never past its edge).
         const box = (await page.evaluate(() => T.rtRect('.theme-choices')))!;
-        const last = (await page.evaluate(() => T.rtRect('.theme-choice', 4)))!;
+        const last = (await page.evaluate((n) => T.rtRect('.theme-choice', n), NAMES.length - 1))!;
         assert.ok(box.width > 0 && last.right <= box.right + 1 && last.left >= box.left - 1, `the row fits: ${JSON.stringify({ box, last })}`);
         // A real click on Pixel: picked; Save sends it with the rest.
         const pixel = (await page.evaluate(() => T.rtRect('.theme-choice', 2)))!;
         await page.mouse.click(pixel.x, pixel.y); // (its middle)
-        assert.deepEqual(await page.evaluate(() => [0, 1, 2, 3, 4].map((n) => T.rtAttr('.theme-choice', 'aria-checked', n))), ['false', 'false', 'true', 'false', 'false']);
+        assert.deepEqual(await page.evaluate((all) => all.map((_, n) => T.rtAttr('.theme-choice', 'aria-checked', n)), NAMES), CHECKED('pixel'));
         await page.evaluate(() => T.rtDispatch('editor.save'));
         const saved = (await page.evaluate(() => T.rtSent().filter(([k]) => k === 'renameSpace').at(-1)))!;
         assert.equal(saved[1].spaceId, 'work');
@@ -52,7 +54,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         // A space's menu: its Theme items, the one it's drawn with checked; one run asks for it.
         await page.evaluate(() => T.rtSetUi({ menu: { kind: 'space', id: 'work', x: 40, y: 80 } } as any));
         const labels = (await page.evaluate(() => T.rtVmFull().menu)) ?? [];
-        assert.deepEqual(labels.filter((l: string) => l.startsWith('Theme:')), ['Theme: Arcadia ✓', 'Theme: Neubrutalism', 'Theme: Pixel', 'Theme: Liquid Glass', 'Theme: Material'], JSON.stringify(labels));
+        assert.deepEqual(labels.filter((l: string) => l.startsWith('Theme:')), NAMES.map((n) => `Theme: ${n}${n === 'Arcadia' ? ' ✓' : ''}`), JSON.stringify(labels));
         // (Its items: Edit Space… i0, Rename Space i1, Remove Icon i2, Edit Theme Color… i3, then the themes from i4:
         // Pixel is i6.)
         assert.equal(labels[7], 'Theme: Pixel');

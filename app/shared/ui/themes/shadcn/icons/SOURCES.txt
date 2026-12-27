@@ -1,0 +1,7 @@
+Icons, from Lucide 1.96.0, fetched once on 2026-12-26 (npm package
+lucide-static). Margin never fetches them at run time: icons.svg holds the
+ones it draws, their paths joined and rounded.
+
+https://github.com/lucide-icons/lucide
+
+Licence (ISC (some icons MIT, from Feather)): LICENSE-Lucide.txt

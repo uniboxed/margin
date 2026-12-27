@@ -75,6 +75,7 @@ import { letGoWords, type ViewModel } from '../view-model.ts';
 import { maxPanes, paneLeast, splitWith, type PaneLeast } from '../picks.ts';
 import { appIcon, type InstalledApp } from '../../../../extension/shared/apps.ts';
 import { checkIconUrl } from '../sanitize.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 /** No least size known (a state from before the core said it): panes laid out from nothing up. */
 const NO_LEAST: PaneLeast = Object.freeze({ width: 0, height: 0 });
@@ -126,7 +127,7 @@ export function developerSite(url: string | null | undefined, sites: unknown): b
  *  the focused page is a developer site's), else by the same rule (the theme's id, a developer site's). */
 export function pageBarHeight(mark: string | null, themeId: string | null | undefined, developer: boolean): number {
   if (mark !== null) return mark === 'compact' ? PAGE_BAR.compact : PAGE_BAR.full;
-  return themeId === 'arcadia' && !developer ? PAGE_BAR.compact : PAGE_BAR.full;
+  return arcadiaBuilt(themeId) && !developer ? PAGE_BAR.compact : PAGE_BAR.full;
 }
 const STEP = 0.02;
 const BIG_STEP = 0.1;

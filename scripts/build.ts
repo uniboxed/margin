@@ -5,11 +5,15 @@
 // Each build takes only its own engine's code: shared code reaches it as `#engine` and `#engine/capabilities`
 // (package.json "imports"), which the build resolves by its engine's condition (CONDITIONS); unbuilt (unit
 // tests), they pick either engine's by the extension's URL. Usage: node scripts/build.ts
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSync, transformSync } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
+import { commandGlyphs, menuGlyphs, toolGlyphs } from '../app/shared/ui/compact-glyphs.ts';
+import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
+import { markName } from '../app/shared/ui/look-marks.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const root = new URL('../', import.meta.url);
 const SOURCE = new URL('extension/', root);
@@ -70,7 +74,13 @@ export function buildTo(outDir: string | URL, { profile, manifest = profile }: {
   // The built-in themes' files, at themes/<id>/ as before they moved to app/shared/ui/themes/ (2026-11-22): the
   // background still reads the active one from its own URL (background/theme-package.ts) until step 4 removes it.
   cpSync(fileURLToPath(THEMES), `${out}/themes`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
-  for (const id of BUILTIN_THEMES) writeFileSync(`${out}/themes/${id}/theme.css`, builtinThemeCss(id));
+  for (const id of BUILTIN_THEMES) {
+    writeFileSync(`${out}/themes/${id}/theme.css`, builtinThemeCss(id));
+    if (!isLook(id)) continue;
+    writeFileSync(`${out}/themes/${id}/theme.html`, builtinThemeHtml(id));
+    for (const file of ['look.css', 'look.html', 'icons/icons.svg']) rmSync(`${out}/themes/${id}/${file}`, { force: true });
+  }
+  rmSync(`${out}/themes/looks`, { recursive: true });
   const built = manifestFor(manifest);
   bundle(out, built, profile);
   dropSources(out);
@@ -152,7 +162,7 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
 // Every built-in theme's package, for Margin.app to hand its window when that theme is chosen (ShellThemes.swift
 // BuiltinThemes): the window's page has only Arcadia of its own (FALLBACK_FILE), and the others came only from a
 // browser's copy, so choosing one in Margin's own Settings changed nothing (2026-11-19).
-export const BUILTIN_THEMES = ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material'];
+export const BUILTIN_THEMES = PACKAGE_THEMES;
 export const builtinThemeFile = (id: string) => `theme.${id}.json`;
 // Margin's quit prompt's page (app/shared/ui/quit-prompt.ts), for the window of its own the app shows it in.
 export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
@@ -216,14 +226,75 @@ export function themePackage(id: string) {
   const raw = JSON.parse(manifest);
   const named: string[] = [...(raw.fonts ?? []).map((f: { file: string }) => f.file), ...(raw.images ?? [])];
   const files = Object.fromEntries(named.map((p) => [p, readFileSync(new URL(p, dir)).toString('base64')]));
-  return { id, manifest, html: readFileSync(new URL('theme.html', dir), 'utf8'), css: builtinThemeCss(id), files };
+  return { id, manifest, html: builtinThemeHtml(id), css: builtinThemeCss(id), files };
+}
+// A look on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS) is put together here, once, for every place that
+// ships it: Arcadia's template with the look's classes on its roots (the window's, and Margin's bar over a quick
+// window's), and Arcadia's rules with the looks' shared ones and its own after them. Any other theme: its own files.
+const isLook = (id: string) => Object.hasOwn(ARCADIA_LOOKS, id);
+const themeText = (path: string) => readFileSync(new URL(path, THEMES), 'utf8');
+export function builtinThemeHtml(id: string) {
+  if (!isLook(id)) return themeText(`${id}/theme.html`);
+  const { sites, ...has } = ARCADIA_LOOKS[id];
+  const classes = ['look', ...Object.keys(has).map((k) => `look-${k}`), id].join(' ');
+  const parts = { ...lookParts('looks/parts.html'), ...(existsSync(new URL(`${id}/look.html`, THEMES)) ? lookParts(`${id}/look.html`) : {}) };
+  const placed = new Set<string>();
+  // (Crowd's rows: which ones follow a tab of the same site, and the site's colour; and how full its list is. An element's
+  // own attributes, so not parts.)
+  const row = '<a class="tab" data-tab-id="{{t.id}}"';
+  let html = themeText('arcadia/theme.html');
+  const pane = '<div class="space-pane"';
+  // (The colour on the title only: a variable of its own on every row has Safari's engine work out all its parts again.)
+  const title = '<span class="title" m-rename="tab"';
+  if (sites) for (const [at, more] of [[row, 'm-class:same-site="{{t.sameSite}}"'], [title, 'm-style:--site="{{t.color}}"'], [pane, 'm-attr:data-crowd="{{space.crowd}}"']]) {
+    if (!html.includes(at)) throw new Error(`Arcadia's template has no ${at}`);
+    html = html.replace(at, `${at} ${more}`);
+  }
+  html = html.replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return parts[name] ?? ''; })
+    .replaceAll(/class="arcadia(?=[ "])/g, `class="arcadia ${classes}`);
+  html = withIcons(id, html);
+  for (const name of Object.keys(parts)) if (!placed.has(name)) throw new Error(`${id}: Arcadia's template has no place for the look's part ${name}`);
+  return html;
+}
+// A look's parts, by the place each goes: `<!-- part: name -->`, then its HTML up to the next.
+const lookParts = (path: string) => Object.fromEntries(themeText(path).split('<!-- part: ').slice(1).map((s) => {
+  const end = s.indexOf(' -->');
+  return [s.slice(0, end), s.slice(end + 4).trim()];
+}));
+// A look's own icons (its icons/icons.svg: one `<g id="name">` a line) in place of Arcadia's, where the template says
+// `icon: <name>` before one (`a+b`: both, the second for when the first's thing is off, base.css), each keeping its place's
+// classes; and the ones Margin draws itself (its menus, bars and panels: ui/look-marks.ts), at `look: marks`.
+const LOOK_MARKS = [...new Set([
+  ...Object.keys(toolGlyphs).map((n) => markName('tool', n)), ...Object.keys(menuGlyphs).map((n) => markName('menu', n)),
+  ...Object.keys(commandGlyphs).map((n) => markName('command', n)), ...Object.keys(BOARD_ICONS).map((n) => markName('panel', n)),
+  'route', 'check', 'chevron-down', 'bulb', 'controls', 'power', 'zap', 'code', // the Library's and the Boost editor's
+])];
+function withIcons(id: string, html: string) {
+  const text = themeText(`${id}/icons/icons.svg`);
+  const box = /<svg [^>]*viewBox="([^"]+)"/.exec(text)?.[1];
+  const icons = new Map([...text.matchAll(/^<g id="([\w-]+)"([^>]*)>(.*)<\/g>$/gm)].map(([, name, rest, inner]) => [name, { tone: /class="([^"]*)"/.exec(rest)?.[1].replace(/^/, ' ') ?? '', inner }]));
+  const icon = (name: string) => {
+    const found = icons.get(name);
+    if (!box || !found) throw new Error(`${id}: its icons.svg has no ${name}`);
+    return found;
+  };
+  const marks = LOOK_MARKS.map((name) => `<g class="mark-${name}${icon(name).tone}">${icon(name).inner}</g>`).join('');
+  return html.replace(/<!-- icon: ([\w+-]+) -->\s*<svg\b([^>]*)>[\s\S]*?<\/svg>/g, (_, names: string, attrs: string) => names.split('+').map((name, i) => {
+    const own = (/\bclass="([^"]*)"/.exec(attrs)?.[1] ?? '').replace('copy-check', 'k-copied');
+    return `<svg class="${`${own} k-i${i ? ' k-off' : ''}`.trim()}" viewBox="${box}" aria-hidden="true">${icon(name).inner}</svg>`;
+  }).join('')).replace('<!-- marks -->', () => `<svg class="look-marks" viewBox="${box}">${marks}</svg>`);
+}
+// Its style sheet as written, before it's minified.
+export function builtinThemeSource(id: string) {
+  if (!isLook(id)) return themeText(`${id}/theme.css`);
+  return ['arcadia/theme.css', 'looks/base.css', 'looks/icons.css', ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(themeText).join('\n');
 }
 // A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and
 // arcadia.js), minified: its comments and the whitespace between tokens taken out, so a theme keeps room under the
 // sanitizer's 256 KB (ui/sanitize.ts LIMITS.cssBytes: Arcadia's readable source came within 31 bytes of it,
 // 2026-12-01). The source stays as written, comments and all.
 export function builtinThemeCss(id: string) {
-  return minifyThemeCss(readFileSync(new URL(`${id}/theme.css`, THEMES), 'utf8'));
+  return minifyThemeCss(builtinThemeSource(id));
 }
 // esbuild's CSS printer with whitespace minifying only: comments and the whitespace no token needs dropped, and
 // attribute selectors' quotes where the value is a plain name ([a="b"] as [a=b]); nothing else rewritten (no

@@ -1,0 +1,76 @@
+/* Crowd: for many tabs at once, on Arcadia's window (looks/base.css). Thin rows, thinner the more there are; tabs of one
+   site next to each other share its icon and a line in its colour (.same-site, and --site on a title: scripts/build.ts). */
+.arcadia.crowd {
+  --space-default: #4b7bec;
+  --k-font: "Instrument Sans", system-ui, sans-serif;
+  --k-tint: 5%;
+  --k-base-light: #f2f3f5;
+  --k-base-dark: #1b1d21;
+  --k-fg: light-dark(#1d2026, #eceef2);
+  --k-muted: light-dark(#5c626d, #a7adb8);
+  --k-hover: light-dark(rgb(20 30 50 / 7%), rgb(255 255 255 / 8%));
+  --k-active: light-dark(rgb(20 30 50 / 12%), rgb(255 255 255 / 14%));
+  --k-line: light-dark(#d5d8de, #363a42);
+  --k-field: light-dark(#fff, #26292f);
+  --k-field-hover: light-dark(#fff, #2d3138);
+  --k-surface: light-dark(#fff, #26292f);
+  --k-row: 25px;
+  --k-gap: 0px;
+  --k-r: 4px;
+  --k-mark-s: 12px;
+  --k-r-field: 8px;
+  --k-r-card: 10px;
+  --k-size: 12.8px;
+  --k-weight: 500;
+  --k-active-weight: 650;
+  --k-icon: 14px;
+  --k-icon-gap: 6px;
+  --k-row-pad: 3px;
+  --k-tile: 30px;
+  --k-tile-gap: 4px;
+  --k-sound: 1;
+  --pad: 6px;
+}
+.arcadia.crowd { --frame-inset: 0px; --frame-radius: 0px; }
+.crowd .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+.crowd .loader { top: 3px; }
+/* Thinner as the list grows (counted by the view model, space.crowd: a :has() that counts rows styles the whole sidebar
+   again at every tab opened, twice the time of a space's switch in Safari's engine). */
+.crowd .space-pane[data-crowd="1"] { --k-row: 22px; }
+.crowd .space-pane[data-crowd="2"] { --k-row: 19.5px; }
+.crowd .space-pane[data-crowd="3"] { --k-row: 17.5px; --k-size: 12.4px; }
+.crowd .margin-sidebar .top { height: 28px; margin: 5px -2px 4px 0; column-gap: 0; }
+.crowd .margin-sidebar .top .nav { width: 28px; }
+.crowd .margin-sidebar .top .spacer { height: 28px; }
+.crowd .margin-sidebar :is(.keep-open, .bar-button) { height: 28px; }
+.crowd .margin-sidebar .address-bar { height: 29px; margin-bottom: 6px; }
+.crowd .margin-sidebar .address { padding: 0 10px; box-shadow: 0 0 0 1px var(--k-line); font-size: 12.8px; font-weight: 500; }
+.crowd .margin-sidebar .address-tools { top: 0.5px; }
+.crowd .margin-sidebar .space-title { height: 25px; padding: 0 2px; color: var(--fg); font-weight: 650; }
+.crowd .margin-sidebar .space-title .emoji { width: 20px; height: 20px; font-size: 12px; line-height: 20px; }
+.crowd .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; }
+.crowd .margin-sidebar .tabs-section { padding-top: 2px; }
+.crowd .margin-sidebar .today-split { height: 13px; padding: 0 3px; }
+.crowd .margin-sidebar .today-split .clear { height: 15px; margin: 0; }
+.crowd .margin-sidebar .icon { width: 17px; height: 17px; top: calc((var(--k-row) - 17px) / 2); right: 2px; border-radius: 4px; }
+.crowd .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 22px; }
+.crowd .margin-sidebar .row-sound { height: 17px; scale: 0.85; }
+/* Today's tabs: behind their site's line, its icon once. */
+.crowd .margin-sidebar .tab { padding-right: 0; }
+.crowd .margin-sidebar .tab > .title { height: 100%; padding-left: 7px; border-left: 2px solid var(--site, var(--k-line)); line-height: var(--k-row); }
+.crowd .margin-sidebar .tab.same-site:not(.m-drag-ghost) > .avatar { visibility: hidden; }
+.crowd .margin-sidebar .tab:not(.same-site):not(:nth-child(2)) { margin-top: 3px; }
+/* The tab in front: filled with its site's colour from its title on, under its sound button and its close button too. */
+.crowd .margin-sidebar .tab.active { --row: none; color: #fff; box-shadow: none; }
+.crowd .margin-sidebar .tab.active > .title { --under: 0px; margin-right: calc(-1 * var(--under)); padding-right: var(--under); border-radius: 0 var(--k-r) var(--k-r) 0; background: var(--site, var(--accent)); }
+.crowd .margin-sidebar .tab.active > .row-sound + .title { --under: 23.5px; }
+.crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { --under: 22px; }
+.crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound + .title { --under: 45.5px; }
+.crowd .margin-sidebar .tab.active :is(.icon, .row-sound) { color: #fff; }
+.crowd .margin-sidebar .tab.child-tab > .title { padding-left: calc(7px + min(var(--tab-depth, 1) * 8px, 40%)); }
+.crowd .margin-sidebar .new-tab-row .plus { width: 14px; }
+.crowd .margin-sidebar .bar { height: 38px; }
+.crowd .margin-sidebar .release-slot { margin-bottom: 4px; }
+
+/* Its icons' second colour: the accent, lightly. */
+.arcadia.crowd .k-2 { fill: var(--accent); opacity: 0.35; }

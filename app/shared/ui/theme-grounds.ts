@@ -49,6 +49,10 @@ function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> 
 }
 
 type Draw = (space: Rgb, appearance: Appearance) => { ground: Rgb, texture: string | null, lights: string | null };
+/** A look's: its default colour, and `tint` of the space's colour over its own light or dark. */
+const look = (space: string, tint: number, light: string, dark: string, inDark = tint): { space: string, draw: Draw } => ({
+  space, draw: (s, a) => ({ ground: a === 'dark' ? mix(s, inDark, hex(dark)) : mix(s, tint, hex(light)), texture: null, lights: null }),
+});
 // Each theme's: its default colour (a space with none of its own), and its ground from the space's colour.
 const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   // --frame: color-mix(in srgb, var(--space-color) 30%, var(--base)); --base #f0f0f0, #2a2a2a in dark.
@@ -85,6 +89,20 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   },
   // --sc: color-mix(in srgb, var(--space-color) 9%, #f3eff6); 8% over #1f1e24 in dark.
   material: { space: '#6750a4', draw: (s, a) => ({ ground: mix(s, a === 'dark' ? 0.08 : 0.09, hex(a === 'dark' ? '#1f1e24' : '#f3eff6')), texture: null, lights: null }) },
+  // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
+  blocks: look('#1746a8', 0, '#ffffff', '#0c0c0e'),
+  crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
+  fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
+  adwaita: look('#3584e4', 0.03, '#ebebed', '#2c2c30'),
+  carbon: look('#0f62fe', 0.02, '#ffffff', '#161616'),
+  shadcn: look('#171717', 0.02, '#fafafa', '#0f0f10'),
+  'one-ui': look('#0381fe', 0.04, '#f1f2f6', '#0b0b0d'),
+  dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),
+  metro: look('#3e8bff', 0, '#ffffff', '#000000'),
+  aqua: look('#3875d7', 0.05, '#efeff1', '#2a2b2f'),
+  aero: look('#4a9bd6', 0.4, '#e2f0fa', '#0b141d', 0.3),
+  luna: look('#316ac5', 0.05, '#efecdc', '#27282d'),
+  gray: look('#000080', 0, '#c0c0c0', '#333336'),
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

@@ -1,0 +1,80 @@
+/* Dots: black and white with one red dot, on Arcadia's window (looks/base.css): names in a dot matrix (Doto), round
+   favorites, cards of tabs. The dot is the look's own; the space's colour is in what floats. */
+.arcadia.dots {
+  --space-default: #d71921;
+  --k-font: Geist, Inter, system-ui, sans-serif;
+  --matrix: Doto, Geist, ui-monospace, monospace;
+  --k-tint: 2%;
+  --k-base-light: #e9e9eb;
+  --k-base-dark: #000000;
+  --k-fg: light-dark(#0b0b0c, #ededee);
+  --k-muted: light-dark(#5d5d62, #a9a9ae);
+  --k-hover: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 8%));
+  --k-active: light-dark(rgb(0 0 0 / 0%), rgb(255 255 255 / 0%));
+  --k-line: light-dark(#d3d3d7, #2c2c2f);
+  --card: light-dark(#fbfbfc, #1b1b1d);
+  --k-field: light-dark(#fbfbfc, #1b1b1d);
+  --k-field-hover: light-dark(#fff, #262629);
+  --k-surface: light-dark(#fff, #1b1b1d);
+  --k-page: light-dark(#f6f6f7, #0c0c0d);
+  --k-row: 34px;
+  --k-gap: 0px;
+  --k-r: 16px;
+  --k-mark: 18px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 18px;
+  --k-r-field: 17px;
+  --k-r-card: 20px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
+  --k-icon-gap: 12px;
+  --k-row-pad: 12px;
+  --k-sound: 1;
+  --pad: 10px;
+  --frame-inset: 10px;
+  --frame-radius: 20px;
+  --float-radius: 20px;
+  --k-tile: 54px;
+  --k-fav-end: 0px;
+  --k-fav-gap: 6px;
+  --k-title-room: 58px;
+}
+.dots .margin-sidebar .top { margin-top: 10px; }
+.dots .margin-sidebar .address { padding-left: 15px; }
+.dots .margin-sidebar .address-tool { border-radius: 14px; }
+.dots .margin-sidebar .space-title { align-items: flex-end; gap: 6px; padding: 0 8px 10px; border-radius: 0; color: var(--k-title-fg, var(--fg)); font: 900 36px/1.1 var(--matrix); letter-spacing: -0.02em; -webkit-text-stroke: 0.7px; }
+.dots .margin-sidebar .space-title:hover { background: none; }
+.dots .margin-sidebar .space-title .emoji { display: none; }
+.dots .margin-sidebar .space-title > .look-count { display: block; color: inherit; font: 900 24px/1.2 var(--matrix); opacity: 0.72; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .look-count { display: none; }
+.dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { flex: none; order: 2; width: 24px; height: 30px; margin: 0 -2px; border-radius: 12px; }
+.dots .margin-sidebar .favorite-tile { border-radius: 27px; background: var(--card); }
+.dots .margin-sidebar .favorite-tile:hover { background: var(--k-field-hover); }
+.dots .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: none; }
+.dots .margin-sidebar .favorite-tile.active { background: var(--k-fg); }
+.dots .margin-sidebar .tabs-section { padding-top: 0; }
+.dots .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 6px 4px; border-radius: 20px; background: var(--card); }
+.dots .margin-sidebar .today-split { height: 24px; padding: 0 12px; }
+.dots .margin-sidebar .today-split .rule { visibility: hidden; }
+.dots .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--k-fg)); font: 900 16px/1 var(--matrix); -webkit-text-stroke: 0.4px; }
+/* The tab in front: the red dot. */
+.arcadia.look.dots:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not(.m-drag-ghost, :hover, :focus-visible)::after { inset: calc(50% - 4.5px) 13px auto auto; width: 9px; height: 9px; border-radius: 50%; background: #d71921; }
+.dots .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible) { padding-right: 28px; }
+.dots .margin-sidebar .icon { right: 6px; border-radius: 12px; }
+.dots .margin-sidebar .mini-player { margin: 8px 0 6px; }
+/* The foot: a pill, and New… round beside it. */
+.dots .margin-sidebar .bar { grid-template-columns: 44px minmax(0, 1fr) 54px; height: 54px; margin: 0 0 10px; padding: 0 0 0 5px; box-shadow: none; --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); color: var(--k-fg); }
+.dots .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0 60px 0 0; border-radius: 27px; background: var(--card); }
+.dots .margin-sidebar .bar .bar-button { width: 44px; height: 44px; border-radius: 22px; }
+.dots .margin-sidebar .bar .add { width: 54px; height: 54px; border-radius: 27px; background: light-dark(#0b0b0c, #f2f2f2); color: light-dark(#fff, #000); }
+.dots .margin-sidebar .bar .add .plus-icon { opacity: 1; }
+.dots .margin-sidebar .spaces { height: 44px; padding-right: 12px; }
+.dots .margin-sidebar .spaces .chip { height: 44px; margin: 0; }
+.dots .margin-sidebar .spaces .chip.active .chip-face::before { background: none; }
+.dots .margin-sidebar .spaces .chip .chip-face::before { border-radius: 22px; }
+.dots .palette .query { font-weight: 500; }
+.dots .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+
+/* Its icons are dots, a third as much ink as a line: shown nearly whole where a line's would be faded. */
+.arcadia.dots .margin-sidebar :is(.keep-open, .bar-button:not(.loading)) > svg.k-i:not(.nav-stop), .arcadia.dots .margin-sidebar .address-tool .addr-link { opacity: 0.88; }

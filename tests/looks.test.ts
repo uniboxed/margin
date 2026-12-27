@@ -1,0 +1,75 @@
+// The looks on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS) as they're put together (scripts/build.ts): each
+// with every icon of its own, none of Arcadia's and none of another look's; its fonts, its licences and its settings
+// its own; its sheets with nothing the sanitizer takes out. In a browser: tests/theme/looks.test.ts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { ARCADIA_LOOKS, PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
+import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
+import { themeGround } from '../app/shared/ui/theme-grounds.ts';
+import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
+
+const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
+const LOOKS = Object.keys(ARCADIA_LOOKS);
+const text = (path: string) => readFileSync(new URL(path, THEMES), 'utf8');
+const icons = (id: string) => new Map([...text(`${id}/icons/icons.svg`).matchAll(/^<g id="([\w-]+)"[^>]*>(.*)<\/g>$/gm)].map(([, name, inner]) => [name, inner]));
+const svgs = (html: string) => [...html.matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/g)].map(([, attrs, inner]) => ({ attrs, inner: inner.replace(/\s+/g, ' ').trim() }));
+
+test('every icon of a look is its own: none of Arcadia\'s left, none another look\'s', () => {
+  // (What isn't an icon: the ring a pull to refresh fills.)
+  const arcadia = new Set(svgs(text('arcadia/theme.html')).map((s) => s.inner));
+  const names = [...icons(LOOKS[0]).keys()].sort();
+  const drawnBy = new Map<string, string>();
+  for (const id of LOOKS) {
+    const own = icons(id);
+    assert.deepEqual([...own.keys()].sort(), names, `${id}: the same icons as the others, by name`);
+    const left = svgs(builtinThemeHtml(id)).filter((s) => !/\bk-i\b|\blook-marks\b/.test(s.attrs) && !s.inner.includes('pull-ring'));
+    assert.deepEqual(left, [], `${id}: every icon in its window from its own set`);
+    for (const [name, inner] of own) {
+      assert.ok(!arcadia.has(inner), `${id}: ${name} is Arcadia's`);
+      assert.ok(!drawnBy.has(inner), `${id}: ${name} is ${drawnBy.get(inner)}`);
+    }
+    for (const [name, inner] of own) drawnBy.set(inner, `${id}'s ${name}`);
+  }
+});
+
+test('a look is put together whole: its parts and icons all placed, its classes on the window, its sheets accepted', () => {
+  for (const id of LOOKS) {
+    const html = builtinThemeHtml(id);
+    assert.doesNotMatch(html, /<!-- (look|icon|marks)\b/, `${id}: nothing left to fill in`);
+    const flags = Object.keys(ARCADIA_LOOKS[id]).filter((f) => f !== 'sites').map((f) => `look-${f}`);
+    assert.ok(html.includes(`class="arcadia ${['look', ...flags, id].join(' ')}`), `${id}: its classes on its root`);
+    const css = sanitizeCss(builtinThemeCss(id), { files: [] });
+    assert.deepEqual(css.errors, [], `${id}: its sheet accepted`);
+    assert.ok(builtinThemeSource(id).startsWith(text('arcadia/theme.css')), `${id}: Arcadia's rules first`);
+    // Its own rules are its own: each under its class, so nothing of one look reaches another.
+    for (const [, selector] of text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+      if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
+      assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}: ${selector.trim()}`);
+    }
+  }
+});
+
+test('a look has its own fonts and says where they and its icons come from', () => {
+  for (const id of LOOKS) {
+    const manifest = JSON.parse(text(`${id}/theme.json`));
+    assert.equal(manifest.id, id);
+    assert.equal(manifest.name, PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES]);
+    for (const dir of ['icons', ...(existsSync(new URL(`${id}/fonts/`, THEMES)) ? ['fonts'] : [])]) {
+      const files = readdirSync(new URL(`${id}/${dir}/`, THEMES));
+      assert.ok(files.includes('SOURCES.txt'), `${id}/${dir}: where they come from`);
+      const licences = files.filter((f) => /^(LICENSE|OFL)/.test(f));
+      assert.ok(licences.length > 0, `${id}/${dir}: their licence`);
+    }
+    // (Selawik's … draws a single dot: the next font's is used, as Metro, Fluent and Aero say.)
+    for (const font of [manifest.fonts ?? []].flat()) if (/selawik/i.test(JSON.stringify(font))) assert.match(font.unicodeRange ?? '', /-2025, ?U\+2027/, `${id}: Selawik without its …`);
+  }
+});
+
+test('the ground Margin draws under a look follows the space\'s colour, light and dark', () => {
+  for (const id of LOOKS) {
+    for (const scheme of ['light', 'dark'] as const) assert.ok(themeGround(id, null, scheme), `${id}, ${scheme}: a ground`);
+    assert.notEqual(themeGround(id, null, 'light')!.color, themeGround(id, null, 'dark')!.color, `${id}: light and dark`);
+  }
+  assert.deepEqual(PACKAGE_THEMES.filter((id) => !themeGround(id, null, 'light')), [], 'every built-in theme has one');
+});

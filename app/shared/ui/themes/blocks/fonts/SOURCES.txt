@@ -1,0 +1,12 @@
+Bundled fonts, fetched once from Google Fonts on 2026-12-26 (the CSS API
+with a Safari user agent, which serves woff2 per subset). Margin never fetches
+them at run time: the runtime makes FontFace objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap
+
+familjen-grotesk-latin-ext.woff2   https://fonts.gstatic.com/s/familjengrotesk/v11/Qw3GZR9ZHiDnImG6-NEMQ41wby8WbHQEj7E49PCrfQ.woff2
+familjen-grotesk-latin.woff2       https://fonts.gstatic.com/s/familjengrotesk/v11/Qw3GZR9ZHiDnImG6-NEMQ41wby8WbHoEj7E49PA.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-FamiljenGrotesk.txt            https://raw.githubusercontent.com/google/fonts/main/ofl/familjengrotesk/OFL.txt
+Copyright 2021 The Familjen Grotesk Project Authors (https://github.com/Familjen-Sthlm/Familjen-Grotesk)

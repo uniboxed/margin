@@ -24,7 +24,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, appendFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { PACKAGE_THEMES, arcadiaBuilt } from '../app/shared/ui/themes/packages.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -101,6 +101,10 @@ export type Plan = {
   browsers_linux: { include: BrowserJob[] },
 };
 
+// The looks on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS): the test of them all, and two that stand for them.
+const LOOKS_TEST = 'tests/theme/looks.test.ts';
+const LOOKS_SAMPLE = ['fluent', 'dots'];
+
 export function plan(files: string[], { everything = false, root = ROOT } = {}): Plan {
   const all = everything || files.some((f) => ALL.test(f));
   const reaches = (re: RegExp) => all || files.some((f) => re.test(f));
@@ -127,8 +131,11 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   let themes: Plan['themes'];
   if (all) themes = { files: themeTests, scope: '', shards: THEME_SHARDS, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
   else {
-    const inTheme = (f: string) => PACKAGE_THEMES.some((id) => f.startsWith(`app/shared/ui/themes/${id}/`));
-    const changedThemes = PACKAGE_THEMES.filter((id) => files.some((f) => f.startsWith(`app/shared/ui/themes/${id}/`)));
+    const inFolder = (id: string) => files.some((f) => f.startsWith(`app/shared/ui/themes/${id}/`));
+    const inTheme = (f: string) => ['looks', ...PACKAGE_THEMES].some((id) => f.startsWith(`app/shared/ui/themes/${id}/`));
+    // (What the looks on Arcadia's window share (themes/looks/) changed: held up by two of them, one with a bar across
+    // the window and one without, and all of them in their own test.)
+    const changedThemes = PACKAGE_THEMES.filter((id) => inFolder(id) || (inFolder('looks') && LOOKS_SAMPLE.includes(id)));
     const changedTests = files.filter((f) => themeTests.includes(f));
     const reach = themeSuiteReach(root);
     const runtime = files.filter((f) => !inTheme(f) && !themeTests.includes(f) && (reach.has(f)
@@ -138,6 +145,8 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
     const picked = new Set<string>();
     if (runtime.length) for (const f of agnostic) picked.add(f);
     for (const id of changedThemes) { if (own.has(id)) picked.add(own.get(id)!); for (const f of looped) picked.add(f); }
+    // (A look is Arcadia's window with its own rules over it: Arcadia's changed, each is checked too.)
+    if (changedThemes.some((id) => arcadiaBuilt(id)) && themeTests.includes(LOOKS_TEST)) picked.add(LOOKS_TEST);
     for (const f of changedTests) picked.add(f);
     // A looped test changed itself: in every theme. Else the reference theme (if the runtime changed) and the themes changed.
     const scope = changedTests.some((f) => looped.includes(f)) ? '' : [runtime.length ? 'reference' : null, ...changedThemes].filter(Boolean).join(',');

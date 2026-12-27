@@ -10,6 +10,7 @@
 import { format } from '../../../extension/shared/shortcuts.ts';
 import { currentShortcuts } from './settings-form.ts';
 import { commandGlyphs } from './compact-glyphs.ts';
+import { markImage, type LookMarks } from './look-marks.ts';
 
 // Each icon's drawing on a 24-point grid (paths and shapes, stroked; `F` a filled shape).
 const ICONS: Record<string, string> = {
@@ -61,18 +62,18 @@ const FALLBACK = '<rect x="5" y="5" width="14" height="14" rx="3"/>';
 // (Base64: Margin's view takes only base64 `data:` images, ui/sanitize.ts checkIconUrl. The drawings are ASCII.)
 const made = new Map<string, string>();
 /** A command's icon as a `data:` image, 24 points: black lines on nothing, or white ones (`light`: for a theme that
- *  draws it on a dark ground without a CSS filter). */
-export function commandIcon(name: string, light = false, compact = false): string {
+ *  draws it on a dark ground without a CSS filter). `marks`: the look's own drawings, where it has them. */
+export function commandIcon(name: string, light = false, compact = false, marks: LookMarks | null = null): string {
   const key = Object.hasOwn(ICONS, name) ? name : '';
   const ink = light ? '#fff' : '#000';
   const glyph = compact && Object.hasOwn(commandGlyphs, key) ? commandGlyphs[key] : null;
-  const cacheKey = `${glyph ? 'compact:' : ''}${key}|${ink}`;
+  const cacheKey = `${glyph ? marks?.id ?? 'compact' : ''}:${key}|${ink}`;
   let url = made.get(cacheKey);
   if (!url) {
     const drawing = glyph
       ? `<path d="${glyph.d}" ${glyph.weight ? `stroke-width="${glyph.weight}"` : `stroke="none" fill="${ink}" fill-rule="evenodd"`}/>`
       : (key ? ICONS[key] : FALLBACK).replaceAll('fill="#000"', `fill="${ink}"`);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`;
+    const svg = (glyph && markImage(marks, 'command', key, ink)) || `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`;
     url = `data:image/svg+xml;base64,${btoa(svg)}`;
     made.set(cacheKey, url);
   }

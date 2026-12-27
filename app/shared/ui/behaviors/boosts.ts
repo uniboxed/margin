@@ -1,9 +1,11 @@
 import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
 import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { menuGlyphs } from '../compact-glyphs.ts';
-import { PANEL_STYLE } from '../easel-style.ts';
+import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
+import { drawMark } from '../look-marks.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
@@ -116,13 +118,13 @@ export function installBoosts(rt: Rt) {
       elem.textContent = text;
       return elem;
     };
-    const compact = rt.themeInfo.id === 'arcadia';
+    const compact = arcadiaBuilt(rt.themeInfo.id);
     const host = el('div');
     host.setAttribute('data-boosts', '');
     const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
-    dialog.dataset.theme = rt.themeInfo.id;
+    panelTheme(dialog, rt.themeInfo.id);
     dialog.classList.toggle('right', rt.vm?.window.side !== 'right');
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bac7fd');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
@@ -246,7 +248,9 @@ export function installBoosts(rt: Rt) {
     tools.append(copy, publish);
     body.append(tools);
     if (compact && sites.value) {
-      const glyph = (d: string, solid = false) => {
+      const glyph = (d: string, solid = false, mark = '') => {
+        const own = drawMark(doc, rt.themeInfo.marks, 'panel', mark);
+        if (own) return own;
         const ns = 'http://www.w3.org/2000/svg';
         const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
         svg.setAttribute('viewBox', '0 0 24 24');
@@ -260,19 +264,19 @@ export function installBoosts(rt: Rt) {
         svg.append(path);
         return svg;
       };
-      const named = (b: HTMLButtonElement, label: string, d: string) => {
+      const named = (b: HTMLButtonElement, label: string, d: string, mark: string) => {
         b.setAttribute('aria-label', label);
         rt.view.help(b, label);
-        b.replaceChildren(glyph(d));
+        b.replaceChildren(glyph(d, false, mark));
       };
       const dismissButton = el('button');
       dismissButton.className = 'dismiss';
-      named(dismissButton, 'Close without saving', menuGlyphs.close.d);
+      named(dismissButton, 'Close without saving', menuGlyphs.close.d, 'close');
       dismissButton.onclick = () => cancel.click();
       const reset = header.querySelector<HTMLButtonElement>('.reset')!;
-      named(reset, 'Reset style', menuGlyphs.reset.d);
+      named(reset, 'Reset style', menuGlyphs.reset.d, 'reset');
       browse.className = 'browse';
-      named(browse, 'Boost Gallery', 'm4 8 8 8 8-8');
+      named(browse, 'Boost Gallery', 'm4 8 8 8 8-8', 'chevron-down');
       browse.prepend('My Boost');
       header.prepend(dismissButton);
       header.append(reset);
@@ -282,16 +286,16 @@ export function installBoosts(rt: Rt) {
       siteRow.firstChild!.remove();
       const tray = el('div');
       tray.className = 'tray';
-      function tile(field: HTMLSelectElement, d: string) {
+      function tile(field: HTMLSelectElement, d: string, mark: string) {
         const row = field.parentElement!;
         row.className = 'well';
         row.firstChild!.remove();
-        row.prepend(glyph(d));
+        row.prepend(glyph(d, false, mark));
         tray.append(row);
       }
       const preview = el('button');
       preview.className = 'well';
-      named(preview, 'Preview text', 'M9 17c0-5-3.5-5-3.5-10a6.5 6.5 0 0 1 13 0C18.5 12 15 12 15 17ZM10 20h4m-3 3h2');
+      named(preview, 'Preview text', 'M9 17c0-5-3.5-5-3.5-10a6.5 6.5 0 0 1 13 0C18.5 12 15 12 15 17ZM10 20h4m-3 3h2', 'bulb');
       preview.onclick = () => {
         const on = sample.classList.toggle('previewing');
         preview.classList.toggle('on', on);
@@ -299,10 +303,10 @@ export function installBoosts(rt: Rt) {
       };
       preview.setAttribute('aria-pressed', 'false');
       tray.append(preview);
-      tile(tone, 'M2 6h12m5 0h3M2 12h4m5 0h11M2 18h10m5 0h5M14 4h5v4h-5ZM6 10h5v4H6Zm6 6h5v4h-5Z');
+      tile(tone, 'M2 6h12m5 0h3M2 12h4m5 0h11M2 18h10m5 0h5M14 4h5v4h-5ZM6 10h5v4H6Zm6 6h5v4h-5Z', 'controls');
       const power = el('button');
       power.className = 'well';
-      named(power, 'Disable Boost', 'M5 5l14 14M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0Z');
+      named(power, 'Disable Boost', 'M5 5l14 14M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0Z', 'power');
       power.onclick = () => enabled.click();
       enabled.parentElement!.hidden = true;
       tray.append(power);
@@ -316,18 +320,18 @@ export function installBoosts(rt: Rt) {
       sizeLabel.className = 'well';
       const sizeText = el('span');
       sizeLabel.prepend(sizeText);
-      const missing = (title: string, d: string, solid = false) => {
+      const missing = (title: string, d: string, mark = '', solid = false) => {
         const button = el('button', title);
         button.className = 'well';
         button.disabled = true;
         button.setAttribute('aria-description', 'Unavailable');
         rt.view.help(button, 'Unavailable');
-        if (d) button.append(glyph(d, solid));
+        if (d) button.append(glyph(d, solid, mark));
         return button;
       };
       sizeRow.append(sizeLabel, missing('Case', ''));
-      const zap = missing('Zap', 'M13 1h8l-7 9h6L6 23l4-10H4Z', true);
-      const editor = missing('Code', 'M9 2c-5 0-2 7-4 9l-2 1 2 1c2 2-1 9 4 9M15 2c5 0 2 7 4 9l2 1-2 1c-2 2 1 9-4 9');
+      const zap = missing('Zap', 'M13 1h8l-7 9h6L6 23l4-10H4Z', 'zap', true);
+      const editor = missing('Code', 'M9 2c-5 0-2 7-4 9l-2 1 2 1c2 2-1 9 4 9M15 2c5 0 2 7 4 9l2 1-2 1c-2 2 1 9-4 9', 'code');
       const fontRow = font.parentElement!;
       fontRow.className = 'field';
       fontRow.firstChild!.remove();

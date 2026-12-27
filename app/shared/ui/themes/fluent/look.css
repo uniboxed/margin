@@ -1,0 +1,62 @@
+/* Fluent: Windows 11's look on Arcadia's window (looks/base.css, looks/bar.css). The space's colour is its accent. */
+.arcadia.fluent {
+  --space-default: #0067c0;
+  --k-font: Selawik, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --k-tint: 8%;
+  --k-base-light: #f1f3f8;
+  --k-base-dark: #1f2126;
+  --k-fg: light-dark(#1b1b1b, #fff);
+  --k-muted: light-dark(#5a5a5a, #c9c9c9);
+  --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-active: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%));
+  --k-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
+  --k-field: light-dark(rgb(255 255 255 / 74%), rgb(255 255 255 / 7%));
+  --k-field-hover: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 10%));
+  --k-surface: light-dark(#fbfbfb, #2c2c2c);
+  --k-page: light-dark(#f7f7f9, #1c1c1f);
+  --k-shadow: 0 8px 16px rgb(0 0 0 / 14%);
+  --k-r: 4px;
+  --k-mark: 19px;
+  --k-mark-s: 15px;
+  --k-r-field: 4px;
+  --k-r-card: 8px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
+  --k-icon: 18px;
+  --k-icon-gap: 13px;
+  --k-row-pad: 11px;
+  --k-sound: 1;
+  --pad: 6px;
+  --frame-radius: 8px;
+  --k-corners: 8px 0 0;
+  --k-bar: 50px;
+  --k-btn: 38px;
+  --k-end: 46px;
+  --k-address: min(520px, 100vw - var(--k-start) - var(--k-end) - 90px);
+  --k-address-x: max(var(--k-start), calc(50vw - var(--k-address) / 2));
+  --k-new: flex;
+  --k-new-row: none;
+  --k-drag: block;
+}
+.arcadia.fluent[data-side="right"] { --k-corners: 0 8px 0 0; --k-end: 84px; }
+.arcadia.fluent { --mica-x: 0%; }
+.arcadia.fluent[data-side="right"] { --mica-x: 100%; }
+/* Mica: a wash of the space's colour from the side, a warmer one from the foot. */
+.arcadia.fluent .margin-sidebar::before {
+  content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(farthest-side at var(--mica-x) 30%, color-mix(in srgb, var(--space-color) 13%, transparent), transparent), radial-gradient(farthest-side at var(--mica-x) 100%, light-dark(rgb(232 120 200 / 13%), rgb(190 90 220 / 14%)), transparent);
+}
+.fluent .margin-sidebar .address { border: 1px solid var(--k-line); border-bottom-color: light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 54%)); }
+.fluent .margin-sidebar .look-new { width: 38px; height: 36px; padding: 0; border-radius: 4px; }
+.fluent .margin-sidebar .look-new:hover { background: var(--k-hover); }
+.fluent .look-new .look-word { display: none; }
+.fluent .margin-sidebar .favorites { margin: 2px 0; border-bottom: 1px solid var(--k-line); }
+.fluent .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not([m-selected]) { --row: linear-gradient(var(--accent), var(--accent)) no-repeat 0 50% / 3px 16px, var(--active); }
+.fluent.look-rows .favorite-tile.active { background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 50% / 3px 16px, var(--active); }
+.fluent .margin-sidebar .space-title { padding-left: 7px; color: var(--fg); font-weight: 600; font-size: 14px; }
+.fluent .margin-sidebar .folder > .folder-toggle > .title { font-weight: 400; }
+.fluent .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+.fluent .margin-sidebar .today-split { height: 38px; padding: 6px 11px 0; }
+.fluent .margin-sidebar .today-split .look-head { display: block; font-size: 14px; font-weight: 600; }
+.fluent .margin-sidebar .today-split .rule { visibility: hidden; }

@@ -1,11 +1,12 @@
 // Reads a theme package from disk (Node), for the unit tests and for handing
 // to a browser page as base64.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
-import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
-import { builtinThemeCss } from '../../scripts/build.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../../scripts/build.ts';
 
 export const NEO = fileURLToPath(new URL('../../app/shared/ui/themes/neubrutalism/', import.meta.url));
 export const ARCADIA = fileURLToPath(new URL('../../app/shared/ui/themes/arcadia/', import.meta.url));
@@ -22,16 +23,24 @@ export const REFERENCE_THEME = 'arcadia';
  * Else built-in ids, comma-separated; `reference` stands for Arcadia, or the file's first theme where it has no
  * Arcadia (behaviors.test.ts: the two themes that share the sidebar's classes). An entry with no id (a package named
  * in MARGIN_THEMES, security.test.ts) is always kept. (Not MARGIN_THEMES: that one adds packages to the security suite.)
+ * A look on Arcadia's window (ARCADIA_LOOKS) named there runs in Arcadia's place in each of these files, held to what
+ * Arcadia is (`looks`: every one of them); unnamed, it's checked by looks.test.ts alone, or each file would run 13 more.
  */
 export function themesInScope<T>(themes: readonly T[], idOf: (t: T) => string | null = (t) => (t as any)[0], env: string = process.env.MARGIN_TEST_THEMES ?? ''): T[] {
-  const want = env.split(',').map((s) => s.trim()).filter(Boolean);
+  const want = env.split(',').map((s) => s.trim()).filter(Boolean).flatMap((w) => (w === 'looks' ? Object.keys(ARCADIA_LOOKS) : [w]));
   if (!want.length || want.includes('all')) return [...themes];
   for (const w of want) if (w !== 'reference' && !PACKAGE_THEMES.includes(w)) throw new Error(`MARGIN_TEST_THEMES: ${w} isn't a built-in theme (${PACKAGE_THEMES.join(', ')}, reference or all)`);
   const ids = themes.map(idOf).filter((id): id is string => id != null);
   const keep = new Set(want.filter((w) => w !== 'reference'));
   if (want.includes('reference') && ids.length) keep.add(ids.includes(REFERENCE_THEME) ? REFERENCE_THEME : ids[0]);
-  return themes.filter((t) => { const id = idOf(t); return id == null || keep.has(id); });
+  const model = themes.find((t) => idOf(t) === REFERENCE_THEME);
+  const looks = Array.isArray(model) ? want.filter((w) => Object.hasOwn(ARCADIA_LOOKS, w) && !ids.includes(w))
+    .map((id) => (model as unknown[]).map((v) => (v === REFERENCE_THEME ? id : v === ARCADIA ? themeDir(id) : v)) as T) : [];
+  return [...themes.filter((t) => { const id = idOf(t); return id == null || keep.has(id); }), ...looks];
 }
+
+/** A built-in theme's folder. */
+export const themeDir = (id: string) => fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url));
 
 const PACKAGE_FILES = new Set(['theme.json', 'theme.html', 'theme.css']);
 // A package's own files: the three, and what's under fonts/ and images/.
@@ -49,12 +58,32 @@ export function readTheme(dir = NEO): { manifest: string, html: string, css: str
   };
   walk('');
   const text = (f: string) => readFileSync(join(dir, f), 'utf8');
-  return { manifest: text('theme.json'), html: text('theme.html'), css: text('theme.css'), files };
+  // (A look on Arcadia's window is put together as it's built: scripts/build.ts.)
+  const builtin = BUILTIN_DIRS.get(resolve(dir));
+  return { manifest: text('theme.json'), html: builtin ? builtinThemeHtml(builtin) : text('theme.html'), css: builtin ? builtinThemeSource(builtin) : text('theme.css'), files };
+}
+
+const folders = new Map<string, string>();
+/** A built-in theme's folder as a package anyone could pack: its own; a look on Arcadia's window put together in a new one. */
+export function themeFolder(id: string) {
+  if (!Object.hasOwn(ARCADIA_LOOKS, id)) return themeDir(id);
+  let dir = folders.get(id);
+  if (!dir) {
+    dir = mkdtempSync(join(tmpdir(), `margin-${id}-`));
+    folders.set(id, dir);
+    const t = readTheme(themeDir(id));
+    for (const [path, body] of Object.entries({ 'theme.json': t.manifest, 'theme.html': t.html, 'theme.css': t.css, ...t.files })) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), body);
+    }
+    process.on('exit', () => rmSync(dir!, { recursive: true, force: true }));
+  }
+  return dir;
 }
 
 // The same, with the files as base64 strings (for page.evaluate), and a built-in theme's theme.css as Margin ships it
 // (minified: scripts/build.ts builtinThemeCss), so the browser tests draw what Margin's window draws.
-const BUILTIN_DIRS = new Map(PACKAGE_THEMES.map((id) => [resolve(fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url))), id]));
+const BUILTIN_DIRS = new Map(PACKAGE_THEMES.map((id) => [resolve(themeDir(id)), id]));
 export function themeForPage(dir = NEO) {
   const t = readTheme(dir);
   const builtin = BUILTIN_DIRS.get(resolve(dir));

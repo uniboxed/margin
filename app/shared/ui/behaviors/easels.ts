@@ -2,9 +2,11 @@
 import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
-import { EASEL_STYLE, BOARD_ICONS } from '../easel-style.ts';
+import { EASEL_STYLE, BOARD_ICONS, panelTheme } from '../easel-style.ts';
 
 import { easelLink, extent, picture, renderBoard, shape, PAPER, PEN, type Card, type Drawing, type Point, type Tool } from '../easel-art.ts';
+import { drawMark } from '../look-marks.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 type Board = Drawing & { id: string, revision: number };
 type Summary = Omit<Board, 'cards'> & { count: number, updated: number };
@@ -46,6 +48,8 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
     return n;
   };
   const icon = (name: string) => {
+    const own = drawMark(doc, rt.themeInfo.marks, 'panel', name);
+    if (own) return own;
     const svg = doc.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
@@ -70,7 +74,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const style = el('style', '', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
-  dialog.dataset.theme = rt.themeInfo.id;
+  panelTheme(dialog, rt.themeInfo.id);
   dialog.style.setProperty('--tint', rt.vm?.space.color || '#b9bdfe');
   const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
   if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
@@ -478,7 +482,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
     more.open = false;
     const back = button('Easels', () => void browse(), 'easel', true);
     header.replaceChildren(back, title, status, recover, discard, undo, redo);
-    if (rt.themeInfo.id === 'arcadia') {
+    if (arcadiaBuilt(rt.themeInfo.id)) {
       actionsMenu.replaceChildren(output, remove);
       header.append(share, more, close);
     } else header.append(output, share, remove, close);

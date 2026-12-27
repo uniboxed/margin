@@ -407,7 +407,8 @@ func marginWindowTests() {
 
         // The built-in packages Margin carries (dist/app, as the app's Resources/app has them).
         let builtins = BuiltinThemes(root: testAppRoot)
-        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material"] {
+        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material", "blocks", "crowd", "fluent", "adwaita", "carbon",
+                   "shadcn", "one-ui", "dots", "metro", "aqua", "aero", "luna", "gray"] {
             let json = builtins.message(id)
             let o = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }
             check("built-in themes: \(id)'s package, in the theme message's shape", o?["id"] as? String == id && o?["html"] is String && o?["css"] is String && o?["manifest"] is String)

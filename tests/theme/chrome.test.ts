@@ -4,13 +4,12 @@
 // hiding what's under it and taking the pointer.
 
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { buildSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { ARCADIA_LOOKS, arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 
@@ -280,7 +279,7 @@ for (const [name, engine] of ENGINES) {
 
         // The theme's own look, light and dark: styled by its CSS, nearly opaque (a see-through bar would show the band under
         // it), its words readable on it.
-        assert.ok(readFileSync(join(dir, 'theme.css'), 'utf8').includes('m-chrome-bar'), `${id} styles m-chrome-bar`);
+        assert.ok(themeForPage(dir).css.includes('m-chrome-bar'), `${id} styles m-chrome-bar`);
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
           await frames(page);
@@ -339,12 +338,19 @@ for (const [name, engine] of ENGINES) {
         assert.ok(left && left.x < 320);
         const checkToggle = async (expected: NonNullable<typeof left>) => {
           assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
-          assert.deepEqual(await toggle.boundingBox(), expected, 'the same corner and hit target');
+          const now = (await toggle.boundingBox())!;
+          // (A look with a bar across the window has none under the page toolbar: its toggle in the same corner of what's left.)
+          if (ARCADIA_LOOKS[id]?.bar) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= 10 && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
+          else assert.deepEqual(now, expected, 'the same corner and hit target');
           assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
         };
         const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
         const before = await layout();
+        // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
+        const plainTop = ARCADIA_LOOKS[id]?.bar ? 8 : before.top;
         const corners = await page.evaluate(() => T.rtRadii()!);
+        // (The page's bottom corners with the toolbar on: a look with a bar has them as with none.)
+        const below = () => (ARCADIA_LOOKS[id]?.bar ? Array(2).fill(Math.max(...corners)) : corners.slice(2));
         const outer = () => page.locator('m-page').evaluate(el => getComputedStyle(el).borderRadius);
         const frameCorners = await outer();
         assert.equal(await bar.count(), 0, 'localhost has to be opted in too');
@@ -352,7 +358,7 @@ for (const [name, engine] of ENGINES) {
         const click = (label: string) => panel.getByRole('button', { name: label, exact: true }).click();
         await page.locator('m-site-tools [data-tool=controls]').click();
         const dev = panel.getByRole('button', { name: 'Developer Mode', exact: true });
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           assert.equal(await dev.getAttribute('aria-pressed'), 'false');
           assert.equal(await panel.locator('.site-actions button').count(), 4);
           assert.equal(await panel.locator('footer span').textContent(), 'HTTP · localhost:3000');
@@ -395,11 +401,12 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         await checkToggle(left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
-        assert.equal((await layout()).top, before.top + 40);
-        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join below Developer Mode');
-        assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
+        assert.equal((await layout()).top, plainTop + 40);
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join below Developer Mode');
+        // (Its bar gone, the page of a look that rounds only the corners under it has all four round.)
+        if (!ARCADIA_LOOKS[id]?.bar) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           assert.deepEqual(await bar.locator('button:disabled:visible').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))),
             ['Network Inspector', 'Inspect Element']);
           await page.setViewportSize({ width: 640, height: 800 });
@@ -440,7 +447,7 @@ for (const [name, engine] of ENGINES) {
         await page.keyboard.press('Escape');
         assert.equal(await panel.count(), 0);
         await bar.locator('[data-tool=controls]').click();
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           assert.equal(await dev.getAttribute('aria-pressed'), 'true');
           assert.equal(await dev.locator('small').innerText(), 'On');
           assert.equal(await dev.locator('svg').evaluate(el => getComputedStyle(el).opacity), '1');
@@ -466,7 +473,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
         const full = 'https://www.docs.example.org:8443/www.path?q=www.test#here';
         const address = bar.locator('.m-tool-url');
-        assert.equal(await address.textContent(), id === 'arcadia' ? 'docs.example.org:8443' : 'https://docs.example.org:8443/www.path?q=www.test#here');
+        assert.equal(await address.textContent(), arcadiaBuilt(id) ? 'docs.example.org:8443' : 'https://docs.example.org:8443/www.path?q=www.test#here');
         assert.equal(await address.getAttribute('data-help'), full);
         assert.equal(await address.getAttribute('title'), null, 'one tooltip source on the app toolbar');
         await address.hover();
@@ -504,7 +511,7 @@ for (const [name, engine] of ENGINES) {
               hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
-          if (id === 'arcadia') assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
+          if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
           assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
           if (content) {
             const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
@@ -552,7 +559,11 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
         assert.equal(await bar.count(), 0);
-        assert.ok(near(await page.locator('.settings-page').evaluate(el => el.getBoundingClientRect().top), before.top));
+        // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
+        const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
+          [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
+        const top0 = sidebarIn ? before.top : plainTop;
+        assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });
           T.rtSetUi({ settingsPage: false });
@@ -565,7 +576,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const split = await page.evaluate(() => T.rtSplitTree());
         assert.equal(split.panes.length, 2);
-        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join above both panes');
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join above both panes');
         const top = (await layout()).top;
         assert.ok(split.panes.every((p) => p.top >= top - 1), 'split panes start below the toolbar');
         await page.evaluate(() => {

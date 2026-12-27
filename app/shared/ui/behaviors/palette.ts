@@ -19,6 +19,7 @@ import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
 import { ACTIONS_SCOPE, isLocalAddress } from '../../../../extension/shared/search.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 export function installPalette(rt: Rt) {
   const { view, container } = rt;
@@ -43,7 +44,7 @@ export function installPalette(rt: Rt) {
   }
 
   function fitResults(vm: ViewModel) {
-    if (!list || rt.themeInfo.id !== 'arcadia') return;
+    if (!list || !arcadiaBuilt(rt.themeInfo.id)) return;
     const { rows, query, site } = vm.palette;
     const count = Math.min(5, rows.length); // the visible rows in this theme
     const mayGrow = !site && query.trim() && !isLocalAddress(query) && rows.some(r => r.isSearch)

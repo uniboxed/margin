@@ -1,0 +1,9 @@
+Icons, from Carbon Icons 11.94.0, fetched once on 2026-12-26 (npm package
+@carbon/icons). Margin never fetches them at run time: icons.svg holds the
+ones it draws, their paths joined and rounded.
+
+https://github.com/carbon-design-system/carbon
+
+Drawn for Margin instead: folder-open, tabs, window, layout, split, space-new.
+
+Licence (Apache License 2.0): LICENSE-CarbonIcons.txt

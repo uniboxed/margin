@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import * as shortcuts from '../extension/shared/shortcuts.ts';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const root = new URL('../extension/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8'));
@@ -53,7 +53,9 @@ test('every file the manifest and new tab reference exists', () => {
     manifest.chrome_url_overrides.newtab,
   ];
   // Each built-in theme's package (read by the background and the new-tab page).
-  for (const f of PACKAGE_THEMES.flatMap((id) => ['theme.json', 'theme.html', 'theme.css'].map((f) => `themes/${id}/${f}`))) assert.ok(exists(f, ui), f);
+  // (A look on Arcadia's window: its own parts, put together with Arcadia's as it's built, scripts/build.ts.)
+  const parts = (id: string) => (Object.hasOwn(ARCADIA_LOOKS, id) ? ['theme.json', 'look.css', 'icons/icons.svg'] : ['theme.json', 'theme.html', 'theme.css']);
+  for (const f of PACKAGE_THEMES.flatMap((id) => parts(id).map((f) => `themes/${id}/${f}`))) assert.ok(exists(f, ui), f);
   const html = readFileSync(new URL('newtab/newtab.html', root), 'utf8');
   for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) files.push(new URL(ref, new URL('newtab/', root)).pathname.split('/extension/')[1]);
   for (const f of files) assert.ok(exists(f), f);

@@ -2,12 +2,13 @@ import { commandKeys } from '../command-view.ts';
 import { hoverSelector } from '../hover-marks.ts';
 import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 // One owner for both the label over a space and the floating control hint.
 // Crossing an icon or keycap inside that control keeps the original dwell.
 export function installHints(rt: Rt) {
   const { view, doc } = rt;
-  const compact = rt.themeInfo.id === 'arcadia';
+  const compact = arcadiaBuilt(rt.themeInfo.id);
   if (!compact && !view.options.controlHints) return {};
   const selector = compact ? '[data-help], .spaces[m-crowded] button.chip' : '[data-help]';
   const hover = hoverSelector(rt.host.windowHover);

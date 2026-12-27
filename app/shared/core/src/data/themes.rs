@@ -48,7 +48,27 @@ pub const MAX_PACKAGE_FILES: usize = 64;
 /// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`), and an earlier name of one that saved settings
 /// still mean it by (Neubrutalism's until 2026-11-10: the extension's state/model.ts OLD_NAMES): an imported theme
 /// takes neither.
-pub const BUILTINS: [&str; 6] = ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material", "neo-brutalism"];
+pub const BUILTINS: [&str; 19] = [
+    "arcadia",
+    "neubrutalism",
+    "pixel",
+    "liquid-glass",
+    "material",
+    "blocks",
+    "crowd",
+    "fluent",
+    "adwaita",
+    "carbon",
+    "shadcn",
+    "one-ui",
+    "dots",
+    "metro",
+    "aqua",
+    "aero",
+    "luna",
+    "gray",
+    "neo-brutalism",
+];
 /// A built-in's earlier name, as saved settings may still say it, and the built-in it means now.
 pub const ALIASES: [(&str, &str); 1] = [("neo-brutalism", "neubrutalism")];
 
@@ -829,7 +849,7 @@ mod tests {
     fn every_built_in_and_its_earlier_name_refused() {
         let tmp = temp();
         let mut store = ThemeStore::new(tmp.path());
-        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material", "neo-brutalism"] {
+        for id in BUILTINS {
             assert!(
                 store.save(&value(id, "A", "1", None), 1.0).is_err_and(|e| e.to_string().contains("built-in")),
                 "{id}"

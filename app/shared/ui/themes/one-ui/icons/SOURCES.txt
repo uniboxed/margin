@@ -1,0 +1,8 @@
+Icons, from Material Symbols (0.51.0), its rounded, filled style, fetched once
+on 2026-12-26 (npm package @material-symbols/svg-400). Margin never fetches
+them at run time: icons.svg holds the ones it draws, their paths joined and
+rounded.
+
+https://github.com/google/material-design-icons
+
+Licence (Apache License 2.0): LICENSE-MaterialSymbols.txt

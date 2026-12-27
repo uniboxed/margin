@@ -1,0 +1,9 @@
+Icons, from Ionicons 8.1.1, its sharp style, fetched once on 2026-12-26 (npm
+package ionicons). Margin never fetches them at run time: icons.svg holds the
+ones it draws, their paths joined and rounded.
+
+https://github.com/ionic-team/ionicons
+
+Drawn for Margin instead: sidebar, layout, split, detach, pip, plus, minus.
+
+Licence (MIT): LICENSE-Ionicons.txt

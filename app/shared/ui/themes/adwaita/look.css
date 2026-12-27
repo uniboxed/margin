@@ -1,0 +1,78 @@
+/* Adwaita: GNOME's look on Arcadia's window (looks/base.css, looks/bar.css): a grey sidebar with its own header, a white
+   header bar over the page. The space's colour is its accent. */
+.arcadia.adwaita {
+  --space-default: #3584e4;
+  --k-font: Inter, "Adwaita Sans", Cantarell, system-ui, sans-serif;
+  --k-tint: 3%;
+  --k-base-light: #ebebed;
+  --k-base-dark: #2c2c30;
+  --k-fg: light-dark(rgb(0 0 6 / 82%), #fff);
+  --k-muted: light-dark(rgb(0 0 6 / 62%), rgb(255 255 255 / 66%));
+  --k-hover: light-dark(rgb(0 0 6 / 6%), rgb(255 255 255 / 7%));
+  --k-active: light-dark(rgb(0 0 6 / 11%), rgb(255 255 255 / 12%));
+  --k-line: light-dark(rgb(0 0 6 / 9%), rgb(0 0 6 / 36%));
+  --k-field: light-dark(rgb(0 0 6 / 6%), rgb(255 255 255 / 9%));
+  --k-field-hover: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 13%));
+  --k-surface: light-dark(#fff, #36363a);
+  --k-surface-line: light-dark(rgb(0 0 6 / 10%), rgb(255 255 255 / 10%));
+  --k-page: light-dark(#fafafb, #222226);
+  --k-row: 35px;
+  --k-r: 9px;
+  --k-mark: 16px;
+  --k-mark-s: 13px;
+  --k-r-field: 9px;
+  --k-r-card: 12px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-icon: 17px;
+  --k-icon-gap: 12px;
+  --k-sound: 1;
+  --pad: 6px;
+  --frame-radius: 0px;
+  --header: light-dark(#fff, #2e2e32);
+  --k-bar: 47px;
+  --k-pad: 6px;
+  --k-btn: 36px;
+  --k-address-h: 34px;
+  --k-first: var(--width);
+  --k-end: 118px;
+  --k-start: calc(var(--width) + 118px);
+  --k-address: min(470px, 100vw - var(--k-start) - var(--k-end) - 64px);
+  --k-address-x: max(var(--k-start), calc((100vw + var(--width) - var(--k-address)) / 2));
+  --k-new: flex;
+  --k-new-row: none;
+  --k-drag: block;
+  --k-title-up: 41px;
+  --k-title-h: 35px;
+}
+.arcadia.adwaita[data-side="right"] {
+  --k-last: var(--width);
+  --k-start: calc(var(--k-pad) + var(--k-lead) + 118px);
+  --k-address-x: max(var(--k-start), calc((100vw - var(--width) - var(--k-address)) / 2));
+}
+.adwaita .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* The header bar: over the page's part only. */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--width); right: 0; border-left: 1px solid var(--k-line); border-bottom: 1px solid var(--k-line); background: var(--header); pointer-events: none;
+}
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: 0; right: var(--width); border-width: 0 1px 1px 0; }
+.adwaita .margin-sidebar .address .host { flex: 0 1 auto; margin: 0 auto; padding: 0 30px; }
+.adwaita .margin-sidebar .top .look-new { height: 34px; padding: 0 14px 0 12px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 13.5px; font-weight: 700; }
+.adwaita .margin-sidebar .top .look-new:hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
+.adwaita .margin-sidebar .space-title { color: var(--fg); font-size: 14px; font-weight: 700; text-align: center; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: calc(36px + var(--k-lead)); right: 0; padding: 0 5px; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 36px; }
+.adwaita .margin-sidebar .space-title .title { flex: 0 1 auto; margin: 0 auto; }
+.adwaita .margin-sidebar .space-title .emoji { display: none; }
+.adwaita .margin-sidebar .folder > .folder-toggle > .title { font-weight: 500; }
+.adwaita .margin-sidebar .today-split { height: 38px; padding: 8px 10px 0; }
+.adwaita .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 13px; font-weight: 700; }
+.adwaita .margin-sidebar .today-split .rule { visibility: hidden; }
+/* The spaces: a switch. */
+.adwaita .margin-sidebar .bar { height: 50px; box-shadow: none; }
+.adwaita .margin-sidebar .spaces { justify-content: stretch; height: 36px; padding: 3px; border-radius: 9px; background: var(--k-hover); }
+.adwaita .margin-sidebar .spaces .chip { max-width: none; height: 30px; margin-left: 0; color: var(--muted); font-weight: 500; }
+.adwaita .margin-sidebar .spaces .chip .chip-face::before { inset: 0 !important; border-radius: 7px; }
+.adwaita .margin-sidebar .spaces .chip.active { color: var(--fg); }
+.adwaita .margin-sidebar .spaces .chip.active .chip-face::before { background: light-dark(#fff, rgb(255 255 255 / 18%)); box-shadow: 0 1px 3px rgb(0 0 6 / 18%); }

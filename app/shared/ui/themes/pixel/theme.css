@@ -126,16 +126,12 @@
   pointer-events: none;
   background-image: radial-gradient(var(--dots) 1px, transparent 1px);
   background-size: 16px 16px;
-  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, calc(var(--page-left) - var(--card-overhang)) calc(var(--frame-top) - 2px);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
-  -webkit-mask-composite: xor;
-  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
-  mask-repeat: no-repeat;
-  mask-position: 0 0, calc(var(--page-left) - var(--card-overhang)) calc(var(--frame-top) - 2px);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
-  mask-composite: exclude;
+  /* (A path, not a mask: Safari's engine draws a mask again each frame of a space's slide, twice the drawing.) */
+  --cut-left: calc(var(--page-left) - var(--card-overhang));
+  --cut-top: calc(var(--frame-top) - 2px);
+  --cut-right: calc(100% - var(--page-right) - var(--card-overhang) + 6px);
+  --cut-bottom: calc(100% - var(--frame) + 4px);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--cut-left) var(--cut-top), var(--cut-left) var(--cut-bottom), var(--cut-right) var(--cut-bottom), var(--cut-right) var(--cut-top), var(--cut-left) var(--cut-top));
 }
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-left: var(--gutter); }
 /* Windowed: the window's rounded corners and its controls at the top left; the card keeps the whole gutter above it. */
@@ -575,8 +571,8 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .picker :is(.picker-look, .picker-px, .picker-swatch, .picker-block, .picker-amount, .picker-all, .picker-done, .picker-rule):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 
 /* Context menus (Margin's <m-menu>, the "menu" part): a notched panel with a hard shadow, the ▶ before the item pointed at. */
-.menu { min-width: 210px; max-width: 300px; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 1px; background: var(--panel); font-family: 'Pixelify Sans', ui-monospace, monospace; font-size: 14px; color: var(--panel-ink); }
-.menu-item { position: relative; display: flex; justify-content: flex-start; gap: 8px; height: 28px; padding: 0 10px 0 16px; white-space: nowrap; }
+.menu { min-width: 210px; max-width: 300px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 1px; background: var(--panel); font-family: 'Pixelify Sans', ui-monospace, monospace; font-size: 14px; color: var(--panel-ink); }
+.menu-item { flex: none; position: relative; display: flex; justify-content: flex-start; gap: 8px; height: 28px; padding: 0 10px 0 16px; white-space: nowrap; }
 .menu-item .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-item .pix { position: absolute; left: 6px; top: 50%; width: 4px; height: 7px; margin-top: -3.5px; color: var(--accent); opacity: 0; transform: translateX(-3px); }
 .menu-item:focus { background: var(--on); box-shadow: var(--on-edge); clip-path: var(--notch); outline: none; }
@@ -585,7 +581,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .menu-item.danger { color: var(--red); }
 .menu-item.danger:focus, .menu-item.confirming { background: var(--red); color: var(--on-red); box-shadow: none; clip-path: var(--notch); }
 .menu-item.danger:focus .pix, .menu-item.confirming .pix { color: var(--on-red); opacity: 1; transform: none; }
-.menu-sep { height: 2px; margin: 4px 6px; background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 6px); }
+.menu-sep { flex: none; height: 2px; margin: 4px 6px; background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 6px); }
 
 /* The space editor (Margin's <m-editor>, the "space-editor" part) */
 .editor-layer { position: absolute; inset: 0; z-index: 12; }

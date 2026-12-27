@@ -2,9 +2,39 @@
 // theme.json, theme.html, theme.css: ui/theme-loader.ts loads them). Plain
 // data, so the background can check a package theme's id without loading the
 // UI code. Arcadia (the default) first.
-export const PACKAGE_THEMES = Object.freeze(['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material']);
+//
+// The looks: themes drawn on Arcadia's own window, not packages of their own. Such a theme's folder holds a style sheet
+// (look.css) laid over Arcadia's, with its theme.json and fonts; its package is put together as it's built
+// (scripts/build.ts: Arcadia's template, Arcadia's rules, then looks/base.css, looks/bar.css for the ones that keep a bar
+// across the window, and the look's own). So each has all of Arcadia: the Library, Create a Space, its motion, every
+// setting and every later fix. What a look can have, each a class on its window (looks/base.css, looks/bar.css):
+// `bar`: a bar across the window; `title`: the space's name over the favorites; `rows`: favorites as rows with their
+// names, up to six; `names`: spaces' names at the bottom; `cards`: rows on cards of the look's own colour, whatever the
+// space's background; `sites`: its tabs marked by their sites.
+export interface Look { bar?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
+export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
+  blocks: { bar: true, cards: true },
+  crowd: { sites: true },
+  fluent: { bar: true, rows: true },
+  adwaita: { bar: true, title: true, rows: true, names: true },
+  carbon: { bar: true, title: true, rows: true, names: true },
+  shadcn: { bar: true, title: true, rows: true, names: true },
+  'one-ui': { title: true, names: true, cards: true },
+  dots: { title: true, cards: true },
+  metro: { title: true },
+  aqua: { bar: true, rows: true, names: true, cards: true },
+  aero: { bar: true, names: true, cards: true },
+  luna: { bar: true, rows: true, names: true, cards: true },
+  gray: { bar: true, rows: true, names: true, cards: true },
+});
+export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material', ...Object.keys(ARCADIA_LOOKS)]);
+/** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
+ *  (its compact menus, bar over the page, Library panels) it draws for these too. */
+export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && Object.hasOwn(ARCADIA_LOOKS, id));
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts).
-export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', neubrutalism: 'Neubrutalism', pixel: 'Pixel', 'liquid-glass': 'Liquid Glass', material: 'Material' });
+export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', neubrutalism: 'Neubrutalism', pixel: 'Pixel', 'liquid-glass': 'Liquid Glass', material: 'Material',
+  blocks: 'Blocks', crowd: 'Crowd', fluent: 'Fluent', adwaita: 'Adwaita', carbon: 'Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
+  dots: 'Dots', metro: 'Metro', aqua: 'Aqua', aero: 'Aero', luna: 'Luna', gray: 'Gray' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';

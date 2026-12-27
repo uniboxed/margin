@@ -1,0 +1,91 @@
+/* Carbon: IBM's look on Arcadia's window (looks/base.css, looks/bar.css): square, thin lines, a header of cells, New Tab a
+   block across the sidebar's top. The space's colour is its accent. */
+.arcadia.carbon {
+  --space-default: #0f62fe;
+  --k-font: "IBM Plex Sans", system-ui, sans-serif;
+  --k-tint: 2%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #161616;
+  --k-fg: light-dark(#161616, #f4f4f4);
+  --k-muted: light-dark(#525252, #c6c6c6);
+  --k-hover: light-dark(rgb(141 141 141 / 12%), rgb(141 141 141 / 16%));
+  --k-press: light-dark(rgb(141 141 141 / 30%), rgb(141 141 141 / 34%));
+  --k-active: light-dark(rgb(141 141 141 / 20%), rgb(141 141 141 / 24%));
+  --k-line: light-dark(#e0e0e0, #393939);
+  --k-field: light-dark(#f4f4f4, #262626);
+  --k-field-hover: light-dark(#e8e8e8, #333);
+  --k-surface: light-dark(#fff, #262626);
+  --k-surface-fg: light-dark(#161616, #f4f4f4);
+  --k-surface-muted: light-dark(#525252, #c6c6c6);
+  --k-page: light-dark(#f4f4f4, #161616);
+  --k-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  --k-row: 32px;
+  --k-gap: 0px;
+  --k-r: 0px;
+  --k-mark: 18px;
+  --k-mark-s: 15px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
+  --k-icon-gap: 14px;
+  --k-row-pad: 16px;
+  --k-sound: 1;
+  --pad: 0px;
+  --frame-radius: 0px;
+  --float-inset: 6px;
+  --k-bar: 48px;
+  --k-btn: 48px;
+  --k-pad: 0px;
+  --k-first: var(--width);
+  --k-start: calc(var(--width) + 144px);
+  --k-address-h: 47px;
+  --k-address: calc(100vw - var(--k-start) - 90px);
+  --k-new: flex;
+  --k-new-row: none;
+  --k-title-up: 104px;
+  --k-fav-end: 8px;
+  --k-fav-gap: 8px;
+  --k-title-h: 48px;
+}
+.arcadia.carbon[data-side="right"] { --k-last: var(--width); --k-start: calc(var(--k-lead) + 144px); --k-address: calc(100vw - var(--k-start) - var(--width) - 90px); --k-end: 0px; }
+.carbon .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not([m-selected]), .carbon.look-rows .favorite-tile.active { box-shadow: inset 4px 0 0 var(--accent); }
+.carbon .margin-sidebar .favorites { border-bottom: 1px solid var(--k-line); }
+.carbon .margin-sidebar .space-title { padding: 0 8px 0 16px; border-radius: 0; color: var(--fg); font-size: 14px; font-weight: 600; }
+.carbon .margin-sidebar .space-title .emoji { display: none; }
+.carbon .margin-sidebar .space-title:hover { background: none; }
+.carbon .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
+.carbon .margin-sidebar .today-split { height: 38px; margin-top: 8px; padding: 0 16px; border-top: 1px solid var(--k-line); }
+.carbon .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 12px; letter-spacing: 0.32px; }
+.carbon .margin-sidebar .today-split .rule { visibility: hidden; }
+.carbon .margin-sidebar .mini-player { --k-player: inset 0 1px 0 var(--k-line); margin: 0 0 1px; }
+
+.carbon .margin-sidebar .bar { height: 56px; padding: 0 8px; }
+/* The spaces: a switch in a line. */
+.carbon .margin-sidebar .spaces:not([m-crowded]) { justify-content: stretch; height: 40px; border: 1px solid var(--k-fg); border-radius: 4px; overflow: hidden; }
+.carbon .margin-sidebar .spaces:not([m-crowded]) .chip { max-width: none; height: 38px; margin: 0; }
+.carbon .margin-sidebar .spaces:not([m-crowded]) .chip + .chip { box-shadow: -1px 0 0 var(--k-line); }
+.carbon .margin-sidebar .spaces .chip-face::before { inset: 0 !important; border-radius: 0 !important; transition: none; } /* (its fill goes with the names: no fade as they turn to icons) */
+.carbon .margin-sidebar .spaces:not([m-crowded]) .chip.active { color: light-dark(#fff, #161616); font-weight: 600; }
+.carbon .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: var(--k-fg); }
+.carbon .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* The header: a cell each. */
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-top: 104px; box-shadow: 1px 0 0 var(--k-line); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { box-shadow: 0 1px 0 var(--k-line); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { width: 48px; height: 48px; border-radius: 0; box-shadow: -1px 0 0 var(--k-line); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { width: 40px; height: 40px; margin: 0 4px 0 calc(var(--k-lead) + 4px); }
+.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { margin: 0 4px; }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { top: 0; box-shadow: -1px 0 0 var(--k-line); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 16px; background: none; font-size: 14px; }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address:hover { background: var(--k-hover); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new {
+  position: absolute; grid-area: auto; top: 48px; left: 0; width: var(--width); height: 48px; margin: 0; padding: 0 16px; flex-direction: row-reverse; justify-content: space-between; border-radius: 0; background: var(--accent); color: var(--on-accent); font-size: 14px;
+}
+.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { left: auto; right: 0; }
+.arcadia.carbon .margin-sidebar .top .look-new:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { right: 0; left: calc(48px + var(--k-lead)); padding-left: 0; }
+.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { right: 48px; left: 0; padding-left: 16px; }
+.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: 48px; }
+.arcadia.carbon:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
+.arcadia.carbon.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { visibility: hidden; }

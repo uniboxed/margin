@@ -96,9 +96,13 @@ for (const [engineName, engine] of ENGINES) {
             }, [title, inPalette] as const);
             const inRow = await cut(false);
             assert.ok(inRow, 'its row draws the whole title');
-            assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);
-            assert.equal(inRow.overflow, 'ellipsis');
-            assert.equal(inRow.lines, 1, 'on one line');
+            // (Blocks' newest tabs are blocks: their names on up to three lines.)
+            if ((id as string) === 'blocks') assert.ok(inRow.lines <= 3, `on three lines at most (${inRow.lines})`);
+            else {
+              assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);
+              assert.equal(inRow.overflow, 'ellipsis');
+              assert.equal(inRow.lines, 1, 'on one line');
+            }
             assert.ok(inRow.right <= inRow.rowRight + 0.5, 'kept inside the row');
             assert.equal(inRow.name, title, 'the row says the whole title (its tooltip, or its accessible name)');
             await open();

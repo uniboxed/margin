@@ -16,11 +16,12 @@
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
+import type { LookMarks } from './look-marks.ts';
 import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import { View, type Layout, type ViewOptions } from './render.ts';
@@ -108,7 +109,7 @@ type Ui = UiState & { palette: NonNullable<UiState['palette']> } & Record<string
 type HostState = ReturnType<Host['getState']>;
 // What each behavior is given (ui/behaviors/): the runtime's parts, and what it does for them (createRuntime).
 export type Rt = {
-  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> }>,
+  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, name: string, settings: Record<string, any>, layout?: Record<string, any>, marks?: LookMarks | null }>,
   view: View, doc: Document, win: Window & typeof globalThis, container: ShadowRoot | Document,
   /** Margin's pixels per page pixel. */
   scale: () => number,
@@ -328,7 +329,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onRun: stays && onSwitchRun ? (run) => { if (!destroyed) onSwitchRun(run); } : null,
   });
 
-  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {} });
+  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
@@ -2009,7 +2010,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'library.section': {
-        if ((arg === 'media' || arg === 'downloads') && (!rt.ui.library?.open || rt.themeInfo.id !== 'arcadia')) return behaviors.activity.open(arg === 'downloads');
+        if ((arg === 'media' || arg === 'downloads') && (!rt.ui.library?.open || !arcadiaBuilt(rt.themeInfo.id))) return behaviors.activity.open(arg === 'downloads');
         // (Into Spaces or out of it with the Library open: the panel and the page slide there, from where they're drawn,
         // started before the section changes: behaviors/swipe.ts slideWide.)
         const lib = rt.ui.library;
