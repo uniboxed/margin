@@ -28,7 +28,7 @@ empty profile; the add-on needs Firefox 140 or later.
 
 ## Left
 
-- **An ordinary Firefox keeps only add-ons signed by Mozilla**, which needs a Mozilla account. Until then: Firefox Developer Edition or Nightly with `xpinstall.signatures.required` off, or for one run `about:debugging`.
+- **An ordinary Firefox keeps only add-ons signed by Mozilla**: signed the same day, 2026-12-26-firefox-add-on-signed.md.
 - The page toolbar's site settings and extension buttons, and the developer tools: put right the same day, 2026-12-26-firefox-site-settings-extensions.md.
 - "Open Link in New Tab" in Firefox's own menu still makes an ordinary window, under Margin's.
 - Firefox's own settings (⌘,) and its other pages: over the item's page since the same day, 2026-12-26-browsers-own-pages.md.

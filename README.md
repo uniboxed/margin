@@ -75,8 +75,8 @@ macOS 27 on; before that there's only the window itself.
 `chrome://extensions` (or `edge://extensions`), turn on Developer mode, and choose **Load unpacked** with the unzipped
 folder. Margin is in review for the Chrome Web Store, which will replace these steps.
 
-**Firefox on the Mac** works with Firefox Developer Edition for now, from source: Firefox itself keeps only add-ons signed by
-Mozilla, and Margin's isn't yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+**Firefox on the Mac** works from source for now. Firefox keeps only add-ons signed by Mozilla, and no release has Margin's
+signed one yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
 **Windows:** the release has an early preview (x64 and Arm), not yet tried on a real Windows PC.
 

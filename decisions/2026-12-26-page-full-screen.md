@@ -23,4 +23,4 @@ A window taken out of its full screen while that isn't shown lands on the Deskto
 
 ## Left
 
-- The note was looked at in Chrome, one page at a time. In Firefox, Edge and a split it's covered by tests only.
+- The note was looked at in Chrome and in Firefox, there in a split too. In Edge it's covered by tests only.

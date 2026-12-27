@@ -19,9 +19,9 @@ words "Access recently closed tabs". Only windows of Margin's with one page or n
 
 ## Tried
 
-Firefox Developer Edition 163, an empty profile and a small extension with a panel, macOS 27.3: one page and both halves of a split, a pane of 30 %, Margin's toolbar on and off.
+Firefox Developer Edition 163, an empty profile and a small extension with a panel, macOS 27.3: one page and both halves of a split, a pane of 30 %, Margin's toolbar on and off. In Firefox 162.0.2 uBlock Origin and
+Bitwarden: their icons and panels.
 
 ## Left
 
-- The icons of add-ons people really have weren't looked at, only the test one's.
 - **Firefox's icon stays in the Dock** while its pages are open. Firefox puts itself there with its first window, whatever it was started as, and has no setting for it.

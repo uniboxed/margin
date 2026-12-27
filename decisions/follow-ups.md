@@ -71,7 +71,8 @@ Things to revisit. Remove an item once it's done.
   press on it copies the link. It could drag too, once moved a few points.
 - **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
   (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.
-- **Firefox (decisions/2026-12-26-firefox-pages.md):** "Open Link in New Tab" of its own menu, whose ordinary window stays under
+- **Firefox (decisions/2026-12-26-firefox-pages.md, 2026-12-26-firefox-add-on-signed.md):** the signed add-on in a release, and one
+  that updates by itself; "Open Link in New Tab" of its own menu, whose ordinary window stays under
   Margin's; Windows and Linux.
 - **A new person's first look at Margin.app is an empty dark window** (seen 2026-12-26): its sidebar starts hidden, as SPEC.md says for a
   new space, so the first space's naming card isn't seen. To decide: the sidebar shown at the very first start.
