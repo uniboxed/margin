@@ -45,6 +45,10 @@ APP_ID="$APP_ID" perl -0pi -e '
     my $b = $1;
     if ($b =~ /PRODUCT_BUNDLE_IDENTIFIER"?(?: = |: ")\Q$ENV{APP_ID}\E[;"]/) {
       $b =~ s/(ENABLE_APP_SANDBOX"?(?: = |: "))YES/${1}NO/;
+      # Calendar (the Brief, when asked): the hardened runtime refuses it, without asking, to an app whose signature
+      # does not name it.
+      $b =~ s/(\n([\t ]*)("?)ENABLE_APP_SANDBOX\3( = |: ")NO("?)([;,]))/$1\n$2$3ENABLE_RESOURCE_ACCESS_CALENDARS$3$4YES$5$6/
+        unless $b =~ /ENABLE_RESOURCE_ACCESS_CALENDARS/;
       # No Dock icon at launch (an agent app): started by the extension handler
       # for a link, it never flashes one; AppDelegate.swift gives it one while
       # the set-up window is open.
@@ -61,6 +65,7 @@ APP_ID="$APP_ID" perl -0pi -e '
 count() { grep -Ec "$1" "$PROJECT" || true; }
 [ "$(count 'ENABLE_APP_SANDBOX"?( = |: ")NO')" = $EACH ] && [ "$(count 'ENABLE_APP_SANDBOX"?( = |: ")YES')" = $EACH ] \
   && [ "$(count 'ENABLE_USER_SELECTED_FILES')" = $EACH ] && [ "$(count 'ENABLE_OUTGOING_NETWORK_CONNECTIONS')" = 0 ] \
+  && [ "$(count 'ENABLE_RESOURCE_ACCESS_CALENDARS"?( = |: ")YES')" = $EACH ] \
   && [ "$(count 'ServiceManagement"?,')" = $EACH ] && [ "$(count 'INFOPLIST_KEY_LSUIElement"?( = |: ")YES')" = $EACH ] \
   || { echo "make-xcode.sh: the app's sandbox settings didn't come out as expected (has the converter's project changed?)" >&2; exit 1; }
 
