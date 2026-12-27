@@ -76,8 +76,13 @@ A temporary extension can't link to Margin.app (the link needs the packaged exte
 
 ## Firefox (macOS)
 
-`npm run build` makes `dist/gecko/`. Everyday Firefox keeps only add-ons Mozilla has signed; until Margin's is, it's tried in
-Firefox Developer Edition or Nightly. Margin starts the one its add-on is on in, looked up as Margin starts:
+`npm run build` makes `dist/gecko/`. Everyday Firefox keeps only add-ons Mozilla has signed. `scripts/sign-firefox.sh` has them
+sign what's committed (unlisted: not in their store), with the two keys of
+[addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/), each in a file of its own; the add-on comes to
+`dist/signed/`, and Firefox installs it by **Install Add-on From File…** as below. `--dry` does all but the sending.
+
+An unsigned one is tried in Firefox Developer Edition or Nightly. Margin starts the one its add-on is on in, looked up as Margin
+starts:
 
 1. `(cd dist/gecko && zip -qr ../margin-firefox.xpi .)`
 2. In `about:config` set `xpinstall.signatures.required` to `false`.
