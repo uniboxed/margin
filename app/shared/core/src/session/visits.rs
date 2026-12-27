@@ -6,9 +6,9 @@
 //!
 //! Recorded only when:
 //! - "Keep history" is on (`keepHistory`, on unless set false: Settings › Browsing);
-//! - the tab is an item open in Margin for that copy's profile: the item the copy names (its tag), else, for Safari
-//!   (its tags are lost when the copy starts again), the item whose tab it is (`hostShow`'s answer); none: the
-//!   person's own tab, never recorded; for Chrome and Edge, the item the copy names is that copy's when its target is
+//! - the tab is an item open in Margin for that copy's profile: the item the copy names (its tag; said before its show is
+//!   answered: once it is, route.rs `early_visit`), else, for Safari (its tags are lost when the copy starts again), the
+//!   item whose tab it is (`hostShow`'s answer); none: the person's own tab, never recorded; for Chrome and Edge, the item the copy names is that copy's when its target is
 //!   that browser and profile, even before its show is answered (a page can finish loading first);
 //! - for Safari, it's in one of the windows Margin hosts for that profile (its own windows are the person's);
 //! - the item is a web item (never an app's, never one of Margin's own pages);
@@ -74,7 +74,12 @@ impl Core {
                 self.read(|s| s.safari_tabs.iter().filter(|(_, t)| **t == tab).map(|(i, _)| i.clone()).collect());
             item = tabs.into_iter().find(|i| of_profile(i));
         }
-        let Some(item) = item else { return };
+        let Some(item) = item else {
+            if browsers::tabbed(browser) {
+                self.early_visit(browser, profile, window, msg);
+            }
+            return;
+        };
         if browsers::tabbed(browser) {
             let hosted = self.read(|s| s.safari_windows.iter().any(|((p, _), id)| p == profile && Some(*id) == window));
             if !hosted {

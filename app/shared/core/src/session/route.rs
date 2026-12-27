@@ -8,19 +8,26 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use super::target::Target;
 use super::{Core, Field, object, push, swift_int};
 use crate::browsers;
 use crate::json::{self, Object};
 use crate::library::object::SITE_ICON;
 
-/// A page's word of itself (its toolbar colour, where it can go) said before its tab was known as its item's: the newest
-/// of each kind, kept until its copy's answer names the item's tab (`tab_known`).
+/// A page's word of itself (its toolbar colour, where it can go, that it loaded and its title) said before its tab was known
+/// as its item's: the newest of each kind, kept until its copy's answer names the item's tab (`tab_known`).
 pub(super) struct EarlyWord {
     pub(super) item: String,
+    browser: String,
     profile: String,
     window: i64,
     tab: i64,
     msg: Object,
+}
+impl EarlyWord {
+    fn is(&self, item: &str, kind: &str) -> bool {
+        self.item == item && json::string(self.msg.get("type")) == Some(kind)
+    }
 }
 const EARLY_WORDS: usize = 32;
 
@@ -188,18 +195,14 @@ impl Core {
             {
                 return;
             }
-            let mut early = self.early_words.borrow_mut();
-            early.retain(|e| e.item != item || json::string(e.msg.get("type")) != Some(kind));
+            self.early_words.borrow_mut().retain(|e| !e.is(item, kind));
             let known = ours
                 && self.read(|s| {
                     s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))
                         && s.safari_tabs.get(item) == Some(&tab)
                 });
             if !known {
-                if early.len() >= EARLY_WORDS {
-                    early.remove(0);
-                }
-                early.push(EarlyWord { item: item.into(), profile: profile.into(), window, tab, msg: msg.clone() });
+                self.keep_early(item, "", profile, window, tab, msg.clone());
                 return;
             }
             Some(item)
@@ -273,6 +276,39 @@ impl Core {
         self.ports.push(target, &text);
     }
 
+    fn keep_early(&self, item: &str, browser: &str, profile: &str, window: i64, tab: i64, msg: Object) {
+        let mut early = self.early_words.borrow_mut();
+        if early.len() >= EARLY_WORDS {
+            early.remove(0);
+        }
+        early.push(EarlyWord { item: item.into(), browser: browser.into(), profile: profile.into(), window, tab, msg });
+    }
+
+    /// A Safari page loaded, or its title, before its item is open (its show not answered yet: the first page after a start,
+    /// 2026-12-27): said once its tab is known. A title that follows its load keeps it one.
+    pub(super) fn early_visit(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
+        let (Some(item), Some(tab), Some(window)) =
+            (json::string(msg.get("itemId")), swift_int(msg.get("tabId")), window)
+        else {
+            return;
+        };
+        let of_profile = matches!(self.target_of(item), Some(Target::Web { browser: b, profile: p }) if b == browser && p.as_deref().is_none_or(|p| p == profile));
+        if !of_profile || self.open_item(item).is_some() || msg.contains_key("activity") {
+            return;
+        }
+        let mut msg = msg.clone();
+        let mut early = self.early_words.borrow_mut();
+        let same = |e: &EarlyWord| {
+            e.tab == tab && e.msg.get("url") == msg.get("url") && e.msg.get("load") == Some(&json!(true))
+        };
+        if early.iter().any(|e| e.is(item, "visit") && same(e)) {
+            msg.insert("load".into(), json!(true));
+        }
+        early.retain(|e| !e.is(item, "visit"));
+        drop(early);
+        self.keep_early(item, browser, profile, window, tab, msg);
+    }
+
     /// An item's tab as its copy answered it (every one kept is kept here), and what its page said before that: a page
     /// speaks as it starts, often before its show's answer has had its turn, or before its window is found again after
     /// its copy's background started again. Another tab's words are dropped.
@@ -288,7 +324,11 @@ impl Core {
             its
         };
         for e in said.into_iter().filter(|e| e.tab == tab) {
-            self.copy_push(&e.profile, Some(e.window), &e.msg);
+            if e.is(item, "visit") {
+                self.visit(&e.browser, &e.profile, Some(e.window), &e.msg);
+            } else {
+                self.copy_push(&e.profile, Some(e.window), &e.msg);
+            }
         }
     }
 

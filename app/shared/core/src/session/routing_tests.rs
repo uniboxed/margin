@@ -846,6 +846,30 @@ fn a_hosted_items_row_follows_its_pages_title_unless_the_person_renamed_it() {
     *world.settings.borrow_mut() = json!({ "keepHistory": false });
     visit(90, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Later", "load": false }));
     assert_eq!(field("t-a", "title"), Some(json!("Later")));
+    // Loaded before its show was answered (the first page after a start): once its tab is known, its load and the title that
+    // came after; another tab's never.
+    item(
+        &lib,
+        "t-f",
+        json!({ "url": "https://f.example", "title": "https://f.example", "spaceId": "sp", "target": web }),
+    );
+    let first = |tab: i64, title: &str, load: bool| {
+        visit(90, json!({ "itemId": "t-f", "tabId": tab, "url": "https://f.example/", "title": title, "load": load }));
+    };
+    first(3, "", true);
+    first(3, "F", false);
+    assert_eq!(field("t-f", "title"), Some(json!("https://f.example")));
+    *world.settings.borrow_mut() = Value::Null;
+    let before = lib.lib.history_counts().0;
+    set(&s, json!({ "open": { "put": [["t-f", "safari:s-default", "s-default"]] } }));
+    s.core().tab_known("t-f", 3);
+    assert_eq!(field("t-f", "title"), Some(json!("F")));
+    assert_eq!(lib.lib.history_counts().0, before + 1);
+    set(&s, json!({ "open": { "del": ["t-f"] } }));
+    first(4, "Another tab's", true);
+    set(&s, json!({ "open": { "put": [["t-f", "safari:s-default", "s-default"]] } }));
+    s.core().tab_known("t-f", 5);
+    assert_eq!(field("t-f", "title"), Some(json!("F")));
     // The person's own window: nothing.
     visit(55, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/other", "title": "Theirs" }));
     assert_eq!(field("t-a", "title"), Some(json!("Later")));
