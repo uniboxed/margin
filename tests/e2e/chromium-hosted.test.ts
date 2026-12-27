@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -70,7 +70,9 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     buildTo(ext, { profile: 'chrome', manifest: 'chrome' });
     const cargo = process.env.CARGO ?? (existsSync(join(homedir(), '.cargo/bin/cargo')) ? join(homedir(), '.cargo/bin/cargo') : 'cargo');
     execFileSync(cargo, ['build', '-q', '--release', '-p', 'margin-connector', '--manifest-path', join(ROOT, 'Cargo.toml')], { stdio: 'ignore' });
-    const binary = join(ROOT, 'target/release/margin-connector');
+    // (A copy outside the checkout: run by Chrome from the Documents folder, macOS asks the person and it waits.)
+    const binary = join(root, 'margin-connector');
+    copyFileSync(join(ROOT, 'target/release/margin-connector'), binary);
     const socketPath = join(root, 'r.sock');
     relay = await relaySocket(socketPath, app);
     const userData = join(root, 'profile');
