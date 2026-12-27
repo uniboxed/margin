@@ -4,7 +4,8 @@
   "name": "Aqua",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "The Mac of 2001: pinstripes, gel buttons, a white list with blue stripes.",
+  "tagline": "Pinstripes and buttons like gel",
+  "description": "The Mac of 2001: pinstripes, gel buttons and a white list with blue stripes.",
   "licence": "Icons: MIT, see icons/LICENSE-Phosphor.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

@@ -181,9 +181,12 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
             task.didReceive(data)
             return task.didFinish()
         }
+        // The theme store's pictures (dist/app/pictures/): by plain name in that one folder, each read as it's shown.
+        let picture = url.path.hasPrefix("/pictures/")
         let name = url.path.split(separator: "/").last.map(String.init) ?? ""
-        let file = root.appendingPathComponent(name)
-        guard url.host == "app", url.path == "/" + name, !name.hasPrefix("."), let type = Self.types[file.pathExtension],
+        let file = (picture ? root.appendingPathComponent("pictures", isDirectory: true) : root).appendingPathComponent(name)
+        guard url.host == "app", url.path == (picture ? "/pictures/" : "/") + name, !name.hasPrefix("."),
+              let type = picture ? (file.pathExtension == "webp" ? "image/webp" : nil) : Self.types[file.pathExtension],
               task.request.httpMethod == nil || task.request.httpMethod == "GET", let data = try? Data(contentsOf: file) else {
             task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
             return task.didFinish()

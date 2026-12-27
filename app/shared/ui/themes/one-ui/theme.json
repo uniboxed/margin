@@ -4,7 +4,8 @@
   "name": "One UI",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "The look of Samsung's phones: a big title, soft white cards of tabs, and everything you tap low down.",
+  "tagline": "Big title up top, cards below",
+  "description": "The look of Samsung's phones: a big title, soft white cards of tabs, and everything you press low down.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Figtree.txt. Icons: Apache License 2.0, see icons/LICENSE-MaterialSymbols.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

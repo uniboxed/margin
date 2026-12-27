@@ -4,7 +4,8 @@
   "name": "Material",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Material 3, the look of recent Pixel phones: dynamic colour from each space's colour, a navigation drawer with pill rows, a search bar, New Tab as an extended FAB, rounded cards and dialogs, M3 switches, and the Expressive shape-morphing loader.",
+  "tagline": "Pill rows in your space's own palette",
+  "description": "Material 3, the look of recent Pixel phones. Every shade is worked out from your space's color, rows are pills, and New Tab is one big button.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-GoogleSansFlex.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

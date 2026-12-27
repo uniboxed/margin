@@ -13,7 +13,7 @@ import { pageTranslation } from '../app/shared/ui/host.ts';
 import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
 import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../scripts/build.ts';
+import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
@@ -1123,7 +1123,8 @@ test('dist/app is up to date with app/shared/host and extension/ (run `npm run b
   const tmp = mkdtempSync(join(tmpdir(), 'margin-app-test-'));
   try {
     buildApp(tmp);
-    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES, PICTURES_DIR].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app', PICTURES_DIR)).sort(), readdirSync(join(tmp, PICTURES_DIR)).sort(), 'the theme store’s pictures');
     for (const f of APP_FILES) assert.ok(readFileSync(join(tmp, f)).equals(readFileSync(join(root, 'dist/app', f))), `dist/app/${f} is stale`);
     const js = readFileSync(join(tmp, 'overlay.js'), 'utf8');
     assert.ok(js.includes('name:"safari"') && !js.includes('name:"chrome"'), 'Safari\'s profile, only');

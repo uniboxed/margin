@@ -4,7 +4,8 @@
   "name": "Luna",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Windows XP's look: a blue title bar and taskbar, green New Tab, folding blue panels of tabs.",
+  "tagline": "Blue title bar, green button, 2001",
+  "description": "Windows XP's look: a blue title bar and taskbar, a green New Tab and folding blue panels of tabs.",
   "licence": "Icons: Apache License 2.0 (Pictogrammers), see icons/LICENSE-MaterialDesignIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

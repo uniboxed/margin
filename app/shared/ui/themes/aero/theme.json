@@ -4,7 +4,8 @@
   "name": "Aero",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Windows 7's look: glass in the space's colour, shiny buttons, soft blue selections.",
+  "tagline": "Shiny glass over a bright desktop",
+  "description": "Windows 7's look: glass in your space's color, shiny buttons and soft blue selections.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: MIT, see icons/LICENSE-FluentIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

@@ -4,7 +4,8 @@
   "name": "Arcadia",
   "version": "3.0.0",
   "author": "Margin",
-  "description": "A sidebar window in each space's colour: the page as a rounded card, an address pill, pins, folders and tabs, a floating command bar.",
+  "tagline": "One color, one card, everything else quiet",
+  "description": "A window in your space's color, with the page on it as one rounded card. Pins, folders and today's tabs run down the sidebar, and the command bar floats over everything.",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {
     "sidebarWidth": { "type": "number", "default": 260, "min": 160, "max": 500, "step": 10, "label": "Sidebar width" }

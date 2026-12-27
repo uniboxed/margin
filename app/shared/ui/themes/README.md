@@ -30,6 +30,7 @@ my-theme/
 ```json
 {
   "format": 2, "id": "my-theme", "name": "My theme", "version": "1.0.0", "author": "Me",
+  "tagline": "Paper, ink and one red line", "description": "Rows like a ruled page, the one in front underlined in red.",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [{ "family": "Space Grotesk", "file": "fonts/space-grotesk.woff2", "weight": "300 700" }],
   "images": ["images/grain.png"],
@@ -41,6 +42,8 @@ my-theme/
 
 - A bad `id`, `name`, `version` or `format` refuses the theme; a bad font,
   image or setting, or an unknown field, is removed and reported.
+- `tagline` (up to 60 characters) is the line under its name in the theme store, `description` (up to 280) what its
+  card says on its back. Both, like every word of a theme's own, are drawn as plain text.
 - Fonts are loaded from their bytes (no `@font-face`, no URL); use the
   family name in CSS.
 - Settings (`color`, `length`, `number`, `choice`, `toggle`) become CSS
@@ -93,6 +96,14 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
   `tests/looks.test.ts` holds each one's package, icons, fonts and ground; `tests/theme/looks.test.ts` its window (both
   sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
   (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
+
+## A built-in's pictures
+
+The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
+one invented library. After a change to a built-in's template, styles, fonts or settings, draw its pictures again:
+`node scripts/theme-pictures.ts --only <id>` (all of them, with no `--only`, takes about ten seconds). It writes the
+pictures and what they were drawn from; `tests/theme-pictures.test.ts` fails while they're older than the theme. A new
+built-in also needs its tagline and description in its `theme.json` and a place in `ui/theme-store/catalogue.ts`.
 
 ## Making and importing a theme
 

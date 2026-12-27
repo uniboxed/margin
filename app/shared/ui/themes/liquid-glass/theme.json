@@ -4,7 +4,8 @@
   "name": "Liquid Glass",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "macOS's Liquid Glass: the sidebar as one floating glass panel, glass capsules and a glass command bar over a soft ground in the space's color. The system's real glass in Margin.app on macOS 26 and later, translucent fills everywhere else.",
+  "tagline": "Clear panels over your color",
+  "description": "The sidebar is one floating sheet of glass over your space's color, with glass buttons and a glass command bar. In Margin's own window on macOS 26 and later it's the system's own glass.",
   "modes": ["fullscreen", "windowed", "inpage"],
   "systemMaterials": true,
   "settings": {

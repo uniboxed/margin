@@ -4,7 +4,8 @@
   "name": "Fluent",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Windows 11's look: a soft wash of the space's colour, a bar across the window with the address in its middle, and a small mark beside the tab in front.",
+  "tagline": "Soft layers and a thin accent line",
+  "description": "Windows 11's look: a soft wash of your space's color, the address in the middle of a bar across the window, and a small mark beside the tab in front.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: MIT, see icons/LICENSE-FluentIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
