@@ -692,14 +692,22 @@ func glueScenario() async {
     check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
           panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.source.title == "Calculator" && panel?.chat.attachment == "")
     check("...and View › Ask Smart Intelligence is there for it", c.owner?.canAsk?(c) == true)
+    shell.chatPanel?.close()
+    let asks = Combo.parse("Ctrl+Meta+KeyI")!
+    let heldForApp = await until(3) { keys.held.values.contains(asks) }
+    keys.press("Ctrl+Meta+KeyI")
+    check("...and with the app in front, its menu bar up, ⌃⌘I opens it", heldForApp && shell.chatPanel?.source.title == "Calculator", "\(world.front ?? 0) \(keys.held.values)")
     _ = made.source.perform("updateSettings", ["patch": ["smartAsk": false]])
     let shut = await until(3) { shell.chatPanel == nil }
     shell.showChat(c, tab: nil)
     check("Ask switched off closes the conversation, opens none and turns the View menu's item off",
           shut && shell.chatPanel == nil && c.owner?.canAsk?(c) == false)
+    check("...and its key is the app's", !keys.held.values.contains(asks), "\(keys.held.values)")
     _ = made.source.perform("updateSettings", ["patch": ["smartAsk": true]])
     shell.showChat(c, tab: nil)
     check("...and on again it opens as before", shell.chatPanel?.source.title == "Calculator")
+    let heldAgain = await until(3) { keys.held.values.contains(asks) }
+    check("...its key too", heldAgain, "\(keys.held.values)")
     shell.chatPanel?.close()
     check("the conversation closes with no retained panel", shell.chatPanel == nil)
     let apps = shell.briefSettings.activity.snapshot(space: first)["apps"] as? [JSONObject] ?? []

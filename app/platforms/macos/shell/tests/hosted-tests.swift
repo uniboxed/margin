@@ -2253,7 +2253,7 @@ func hostedKeysFromSettingsTests() {
     _ = source.perform("updateSettings", ["patch": ["sidebarShortcut": "Alt+KeyS",
         "shortcuts": ["nextTab": "Alt+Meta+ArrowDown", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft"],
         "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN",
-                    "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft"]]])
+                    "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft", "askIntelligence": "Ctrl+Meta+KeyI"]]])
     check("keys from settings: Reset: the defaults held again, the changed ones let go",
           shell.hostedKeyBindings == ShortcutSet.bindings && held() == Set(ShortcutSet.bindings.keys) && !held().contains(combo("Ctrl+Alt+KeyN")), "\(held())")
 

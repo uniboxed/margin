@@ -40,7 +40,8 @@
       "move-pane-left": "Ctrl+Alt+Shift+ArrowLeft",
       "move-pane-right": "Ctrl+Alt+Shift+ArrowRight",
       "move-pane-up": "Ctrl+Alt+Shift+ArrowUp",
-      "move-pane-down": "Ctrl+Alt+Shift+ArrowDown"
+      "move-pane-down": "Ctrl+Alt+Shift+ArrowDown",
+      "ask-intelligence": "Ctrl+Meta+KeyI"
     },
     "readAsDefault": {}
   },

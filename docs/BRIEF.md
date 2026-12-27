@@ -207,18 +207,22 @@ The category (`isBrief`) opens with its **switches**: a master, **Smart Intellig
 on, so what the app does by default stays on until the person turns it off. The master off leaves only itself and
 switches all of it off; a feature off hides its rows here and, in the app, refuses that feature at its entry point — the
 Mac reads the same keys (`Shell.smartEnabled`, used in `ShellBrief.swift`, `BriefMorning.swift` and `SmartChat.swift`), so
-a change takes effect at once and in every window. The core stays unaware of them (`session/app_settings.rs`): the app,
+a change takes effect at once and in every window. Morning updates write the local Brief, so they stop with it, and their
+switch goes from the category until it's on again. Switching off isn't clearing: summaries and app names already kept stay
+until they're cleared, or for their seven days, but are neither shown nor used while off. The core stays unaware of them (`session/app_settings.rs`): the app,
 not the core's rules, enforces the person's choice. Below the switches, with the master on: **AI** (backend per tier,
 model, "Test"), the **Ask** help, and **Local Brief**; **Open Brief** leads to the per-space page with saved summaries,
-app activity, Calendar and morning updates, each drawn only while its switch is on. Everything runs on this Mac. Margin's
+app activity, Calendar and morning updates, each drawn only while its switch is on; left open with the master off, it says
+so. **Ask Smart Intelligence…** goes from a row's menu, and is greyed in View, while Ask or the master is off. Margin's
 words, guarded like the rest of Settings.
 
 ### Asking about the current app or tab
 
-On a Mac with Apple Intelligence available on macOS 26 or later, right-click the active tab in the
-sidebar and choose **Ask Smart Intelligence…**. When Margin's menu bar is active, **View › Ask Smart
-Intelligence…** (⌃⌘I) opens the same panel. It starts with the app name or page title. The AI provider
-choices below apply to provider tests. This chat always runs on the Mac.
+On a Mac with Apple Intelligence available on macOS 26 or later, press ⌃⌘I with the app or page shown, in a split
+too, or right-click its tab, pin or favorite in the sidebar and choose **Ask Smart Intelligence…**. The key is one of
+Margin's own (`ask-intelligence`): changed or turned off in Settings › Keyboard, and the front app's again while Ask or
+the master is off. **View › Ask Smart Intelligence…** opens the same panel when Margin's own menu bar is up. It starts
+with the app name or page title. The AI provider choices below apply to provider tests. This chat always runs on the Mac.
 
 Select a passage and choose **Attach selection**, or use **Attach page excerpt** on a website.
 In a native app, **Attach editor excerpt** requests the first 1,800 characters of a focused text

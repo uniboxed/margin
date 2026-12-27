@@ -95,10 +95,12 @@ pub enum AppCommand {
     MovePaneRight,
     MovePaneUp,
     MovePaneDown,
+    /// Ask Smart Intelligence about what's shown (docs/BRIEF.md): the Mac's, and only while Ask is on (the shell's).
+    AskIntelligence,
 }
 
 impl AppCommand {
-    pub const ALL: [AppCommand; 39] = [
+    pub const ALL: [AppCommand; 40] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -138,6 +140,7 @@ impl AppCommand {
         AppCommand::MovePaneRight,
         AppCommand::MovePaneUp,
         AppCommand::MovePaneDown,
+        AppCommand::AskIntelligence,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -182,6 +185,7 @@ impl AppCommand {
             AppCommand::MovePaneRight => "move-pane-right",
             AppCommand::MovePaneUp => "move-pane-up",
             AppCommand::MovePaneDown => "move-pane-down",
+            AppCommand::AskIntelligence => "ask-intelligence",
         }
     }
 
@@ -488,6 +492,7 @@ pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::MovePaneRight) => "Ctrl+Alt+Shift+ArrowRight",
         (Os::MacOs, C::MovePaneUp) => "Ctrl+Alt+Shift+ArrowUp",
         (Os::MacOs, C::MovePaneDown) => "Ctrl+Alt+Shift+ArrowDown",
+        (Os::MacOs, C::AskIntelligence) => "Ctrl+Meta+KeyI",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -610,13 +615,14 @@ enum AppKeyField {
 
 /// Margin.app's own keys' fields (`settings.appKeys`: extension/shared/app-keys.ts `APP_KEYS`, `COMMANDS`): a field's
 /// id, its command's name (a numbered one's prefix, its digit after; an arrow one's, its arrow's end after), its kind.
-const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 10] = [
+const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 11] = [
     ("focusAddress", "focus-address", AppKeyField::One),
     ("copyUrl", "copy-url", AppKeyField::One),
     ("togglePin", "toggle-pin", AppKeyField::One),
     ("reopenArchived", "reopen-archived", AppKeyField::One),
     ("littleArc", "little-arc", AppKeyField::One),
     ("addSplit", "add-split", AppKeyField::One),
+    ("askIntelligence", "ask-intelligence", AppKeyField::One),
     ("spaceDigits", "space-", AppKeyField::Digits),
     ("itemDigits", "item-", AppKeyField::Digits),
     ("paneFocus", "focus-pane-", AppKeyField::Arrows),
@@ -1444,7 +1450,7 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 39);
+        assert_eq!(AppCommand::ALL.len(), 40);
         assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
         assert!(
             !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
@@ -1492,9 +1498,9 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), 39, "every command a key by default on the Mac");
+        assert_eq!(mac.len(), 40, "every command a key by default on the Mac");
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
-        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 39);
+        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 40);
         // The Mac app's own, exactly.
         for (command, text) in [
             (AppCommand::CopyUrl, "Shift+Meta+KeyC"),
@@ -1511,6 +1517,7 @@ mod tests {
             (AppCommand::FocusPaneDown, "Ctrl+Alt+ArrowDown"),
             (AppCommand::MovePaneRight, "Ctrl+Alt+Shift+ArrowRight"),
             (AppCommand::MovePaneUp, "Ctrl+Alt+Shift+ArrowUp"),
+            (AppCommand::AskIntelligence, "Ctrl+Meta+KeyI"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
@@ -1749,6 +1756,11 @@ mod tests {
         assert_eq!(native.get(&c("Ctrl+Digit4")), None, "past the window's spaces");
         assert_eq!(native.get(&c("Ctrl+Shift+Equal")), Some(&AppCommand::AddSplit));
         assert_eq!(native.get(&c("Alt+Meta+KeyN")), Some(&AppCommand::LittleArc));
+        assert_eq!(
+            native.get(&c("Ctrl+Meta+KeyI")),
+            Some(&AppCommand::AskIntelligence),
+            "about the app as about a page"
+        );
         let chrome = held(&all, false, true, Some(3), Some(5));
         assert_eq!(chrome.get(&c("Meta+KeyD")), Some(&AppCommand::TogglePin));
         assert_eq!(chrome.get(&c("Meta+KeyL")), Some(&AppCommand::FocusAddress));

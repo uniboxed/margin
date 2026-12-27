@@ -56,6 +56,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   reopenArchived: 'Reopen the last archived tab',
   littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
   addSplit: 'Add a split view',
+  askIntelligence: 'Ask Smart Intelligence',
   spaceDigits: 'Go to space 1–9',
   itemDigits: 'Go to favorite, pin or tab 1–9',
   paneFocus: 'Go to the pane beside, in a split view',
@@ -379,7 +380,9 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     const recording = ui.recording === id;
     list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : shortcuts.format(keys[id]), recording, placeholder: 'Press keys…' }));
   }
-  const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id));
+  // (Ask's only where its switch is on: ui/brief-settings.ts.)
+  const smart = smartState(s), asks = !!f.briefAi && smart.on && smart.ask;
+  const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id) && (id !== 'askIntelligence' || asks));
   if (appIds.length) list.push(field({ id: 'appShortcuts', kind: 'group', label: 'Margin.app' }));
   for (const id of appIds) {
     const recording = ui.recording === id;

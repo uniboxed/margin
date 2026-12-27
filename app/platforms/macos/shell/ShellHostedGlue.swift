@@ -529,8 +529,11 @@ extension Shell {
         // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
         let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
         let counts = target?.rowCounts
-        shortcuts.rebind(ShortcutSet.held(hostedKeyBindings, marginInFront: apps.frontPid == own, browser: browser,
-                                          spaces: counts?.spaces, items: counts?.items))
+        var keys = ShortcutSet.held(hostedKeyBindings, marginInFront: apps.frontPid == own, browser: browser,
+                                    spaces: counts?.spaces, items: counts?.items)
+        // (Ask off, or all of Smart Intelligence: its key is the front app's.)
+        if !smartEnabled("smartAsk") { keys = keys.filter { $0.value != .askIntelligence } }
+        shortcuts.rebind(keys)
     }
 
     // Margin's settings changed (a key changed in its Settings, Reset, the set's own settings): held at once while the
@@ -548,6 +551,10 @@ extension Shell {
         // (Each press said, never a held key's repeats: whether a key reached Margin at all is then in its log, 2026-11-19:
         // ⌥⌘↓ after Journal's Touch ID prompt did nothing and the log couldn't say whether Margin heard it.)
         if !isRepeat { Diagnostics.note("Margin's key: \(command.rawValue), the front app \(apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier } ?? "unread")") }
+        if command == .askIntelligence {
+            if let w = hosted?.keysWindow().flatMap({ id in windows.controllers.first { $0.id == id } }) { showChat(w, tab: nil) }
+            return
+        }
         // (Which window, what its page is told, and when not at all, is the core's: core/session/app_keys.rs.)
         guard let r = hosted?.runKey(command.rawValue, isRepeat: isRepeat) else { return }
         if r["refused"] != nil { return }

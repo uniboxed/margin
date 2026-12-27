@@ -553,7 +553,7 @@ mod tests {
             assert_eq!(take(margin_keys_describe(124, 0x1100, &mut len), len), json!("⌃⌘ArrowRight"));
             assert_eq!(take(margin_keys_describe(200, 0x100, &mut len), len), json!("⌘#200"));
             let defaults = take(margin_keys_bindings(std::ptr::null(), 0, &mut len), len);
-            assert_eq!(defaults.as_array().map(Vec::len), Some(39));
+            assert_eq!(defaults.as_array().map(Vec::len), Some(40));
             let mine = r#"{"shortcuts":{"nextTab":"Ctrl+Alt+KeyN"},"appKeys":{"togglePin":""},"theme":"pixel"}"#;
             let from_settings = take(margin_keys_settings_bindings(mine.as_ptr(), mine.len(), &mut len), len);
             let named = |b: &Value, name: &str| -> Vec<(u64, u64)> {
@@ -566,7 +566,7 @@ mod tests {
             };
             assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
             assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
-            assert_eq!(from_settings.as_array().map(Vec::len), Some(38));
+            assert_eq!(from_settings.as_array().map(Vec::len), Some(39));
             let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
             assert_eq!(none, defaults, "no settings: the defaults");
             let d = defaults.to_string();
@@ -582,14 +582,14 @@ mod tests {
             let notes = "com.apple.Notes";
             assert!(!margin_keys_is_browser_app(notes.as_ptr(), notes.len(), linked.as_ptr(), linked.len()));
             let c = take(margin_keys_constants(&mut len), len);
-            assert_eq!(c["commands"].as_array().map(Vec::len), Some(39));
+            assert_eq!(c["commands"].as_array().map(Vec::len), Some(40));
             assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
             assert_eq!(c["quit"][1]["keepWindows"], json!(true));
 
             let keys = margin_keys_new(std::ptr::null_mut(), reg, unreg);
             let taken = take(margin_keys_set_active(keys, true, &mut len), len);
             assert_eq!(taken["taken"], json!([]));
-            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), 39);
+            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), 40);
             let state = take(margin_keys_state(keys, &mut len), len);
             let palette = state["bindings"]
                 .as_array()

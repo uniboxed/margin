@@ -265,6 +265,11 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   const shown = byId(settingsFields({ appKeys: off }, SAFARI));
   assert.equal(shown.togglePin.value, '');
   assert.equal(shown.togglePin.placeholder, 'Off');
+  // Ask Smart Intelligence's (docs/BRIEF.md): where Margin has it, and while it's on.
+  const smart = { ...SAFARI, briefAi: {} };
+  assert.equal(byId(settingsFields({}, smart)).askIntelligence.value, '⌃⌘I');
+  for (const [settings, platform] of [[{}, SAFARI], [{ smartAsk: false }, smart], [{ smartIntelligence: false }, smart]] as const)
+    assert.equal(settingsFields(settings, platform).some((x) => x.id === 'askIntelligence'), false, 'no key for what isn\'t there');
   // Taken: a numbered key's nine combinations count.
   assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {}, MAC_KEYS)!, /already used for “Go to favorite, pin or tab 1–9”/);
   assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}, MAC_KEYS), null, 'its own');
