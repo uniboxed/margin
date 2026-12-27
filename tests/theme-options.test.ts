@@ -3,9 +3,12 @@
 // tests/theme/theme-options.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenFor, heldColor, optionKey, pageAccent, resetPatch, schemeOf, themeOptions, tintOf, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
+import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { contrast, hexToRgb, oklchOf } from '../app/shared/ui/color.ts';
+import { ownOptions, painted, paintText } from '../app/shared/ui/theme-own-options.ts';
+import { themeGround } from '../app/shared/ui/theme-grounds.ts';
+import { panelScheme } from '../app/shared/ui/easel-style.ts';
 import { optionCount } from '../app/shared/ui/theme-store/options.ts';
 import { storeThemes } from '../app/shared/ui/theme-store/entries.ts';
 
@@ -67,7 +70,7 @@ test('light or dark, and how much of a space\'s color, by the theme', () => {
   const settings = { themes: { luna: { marginScheme: 'dark', marginTint: 'most' }, mine: { marginScheme: 'dark' }, gray: { marginScheme: 'dim' } } };
   assert.deepEqual(['luna', 'mine', 'gray', 'arcadia', null].map((id) => schemeOf(settings, id)), ['dark', null, null, null, null]);
   assert.equal(schemeOf(null, 'luna'), null);
-  assert.deepEqual([tintOf(settings, 'luna'), tintOf(settings, 'arcadia'), tintOf(null, 'luna')], ['most', undefined, undefined]);
+  assert.deepEqual([chosenOf(settings, 'luna').tint, chosenOf(settings, 'arcadia').tint, chosenOf(null, 'luna').tint], ['most', undefined, undefined]);
   assert.deepEqual([tintShare(0.3, 'none'), tintShare(0.3, undefined)], [0, 0.3]);
   assert.ok(tintShare(0.3, 'more') > 0.3 && tintShare(0.3, 'most') > tintShare(0.3, 'more'));
   // More of a color never takes a light ground dark, or a dark one light.
@@ -85,4 +88,60 @@ test('the accent on Margin\'s own page is read on its light and its dark', () =>
     assert.ok(contrast(light, hexToRgb('#f7f7f9')!) >= 4.5 && contrast(dark, hexToRgb('#23232a')!) >= 4.5, accent);
   }
   assert.equal(pageAccent('arcadia', { marginAccent: 'space' }, '#e84393'), pageAccent('arcadia', { marginAccent: '#e84393' }, null));
+});
+
+test('a color scheme: every way a color is written, painted; words on it as easy to read; the same one on what Margin draws', () => {
+  const paint = painted('luna', { palette: 'olive' })!;
+  assert.equal(painted('luna', {}), null);
+  assert.equal(painted('arcadia', { palette: 'olive' }), null, 'a scheme it doesn\'t have');
+  assert.equal(painted('luna', { palette: 'toString' }), null);
+  const [l, , h] = oklchOf(hexToRgb('#0053ee')!), [l2, , h2] = oklchOf(hexToRgb(paint('#0053ee'))!);
+  assert.ok(Math.abs(l - l2) < 0.02 && Math.abs(h - h2) > 90, 'as light, another hue');
+  assert.equal(paint('#ffffff'), '#ffffff');
+  const css = paintText('linear-gradient(#0053ee 9%, #06f, #0053ee80), rgb(0 83 238 / 13%), rgba(0, 83, 238, .5), #fff', paint), to = paint('#0053ee'), c = hexToRgb(to)!, n = [c.r, c.g, c.b].map((x) => Math.round(x * 255));
+  assert.equal(css, `linear-gradient(${to} 9%, ${paint('#0066ff')}, ${to}80), rgb(${n.join(' ')} / 13%), rgba(${n.join(', ')}, .5), #fff`);
+  for (const id of PACKAGE_THEMES) for (const x of ownOptions(id).find((o) => o.id === 'palette')?.choices ?? []) {
+    if (!x.paint) continue;
+    const p = painted(id, { palette: x.value! })!;
+    for (const a of themeGround(id, null, 'light') ? ['light', 'dark'] as const : []) {
+      const before = themeGround(id, '#2a9d8f', a)!, after = themeGround(id, '#2a9d8f', a, { palette: x.value! })!;
+      assert.ok(Math.abs(oklchOf(hexToRgb(before.color)!)[0] - oklchOf(hexToRgb(after.color)!)[0]) < 0.12, `${id} ${x.value} ${a}: as light or dark as it was`);
+      assert.match(p(before.color), /^#[0-9a-f]{6}$/);
+    }
+  }
+});
+
+test('one theme\'s own options: each named, none twice, none of the shared ones\', and the person\'s own accent over a scheme', () => {
+  for (const id of PACKAGE_THEMES) {
+    const list = ownOptions(id);
+    assert.ok(list.length >= 1, `${id} has one of its own`);
+    for (const o of list) {
+      assert.equal(new Set(o.choices.map((c) => c.value)).size, o.choices.length);
+      assert.ok(o.name.length <= 28 && o.choices.every((c) => c.name.length <= 24), `${id}: ${o.name}`);
+      assert.doesNotMatch(o.name + o.choices.map((c) => c.name).join(), /[a-z]'/, 'curly apostrophes');
+      for (const c of o.choices) if (c.value !== null) assert.deepEqual(chosenFor(id, { [optionKey(o.id)]: c.value }), { [o.id]: c.value });
+    }
+  }
+  assert.deepEqual(ownOptions('mine'), []);
+  assert.deepEqual(chosenFor('luna', { marginPalette: 'graphite' }), {}, 'another theme\'s');
+  assert.deepEqual(chosenFor('dots', { marginDot: '#00AA88' }), { dot: '#00aa88' });
+  const css = '.arcadia.luna{--k-active:light-dark(#316ac5,#3a6fc8);--k-accent:#0a64d8;}';
+  assert.match(tunedCss(css, 'luna', { palette: 'olive', accent: '#3366ff' }), /--k-accent:#3366ff/);
+  assert.doesNotMatch(tunedCss(css, 'luna', { palette: 'olive' }), /316ac5/);
+});
+
+test('Margin\'s own page and panels in a theme\'s color scheme: none chosen, their rules alone; else its colors, all of them read', () => {
+  const at = (id: string, palette?: string) => panelScheme(id, { themes: { [id]: palette ? { marginPalette: palette } : {} } });
+  assert.deepEqual([at('luna'), at('arcadia', 'olive'), at('material', 'vibrant'), panelScheme('luna', null)], [{}, {}, {}, {}]);
+  const two = (v: string) => { const [, a, b] = /light-dark\((#\w+),(#\w+)\)/.exec(v)!; return [a, b].map((x) => hexToRgb(x.length === 4 ? x.replace(/\w/g, '$&$&') : x)!); };
+  for (const id of PACKAGE_THEMES) for (const c of ownOptions(id).find((o) => o.id === 'palette')?.choices ?? []) {
+    if (!c.paint) continue;
+    const p = at(id, c.value!), [paper, ink, surface, key] = [p['--paper'], p['--ink'], p['--surface'], p['--key']].map((v) => two(v!));
+    for (const [i, mode] of ['light', 'dark'].entries()) {
+      for (const on of [paper[i], surface[i]]) {
+        assert.ok(contrast(ink[i], on) >= 7, `${id} ${c.value} ${mode}: words ${contrast(ink[i], on)}`);
+        assert.ok(contrast(key[i], on) >= 4.5, `${id} ${c.value} ${mode}: the key color ${contrast(key[i], on)}`);
+      }
+    }
+  }
 });

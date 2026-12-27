@@ -132,6 +132,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .opt .what{display:grid}.opt small{font-size:12px;line-height:1.35;color:var(--soft)}
 .how{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
 .how .seg{flex-wrap:wrap}
+.seg .chips{display:inline-flex;margin-right:7px;vertical-align:-1px}.chips .ink{width:11px;height:11px}.chips .ink+.ink{margin-left:-3px}
 .how input[type=range]{width:min(230px,100%);height:22px;accent-color:var(--key)}
 .how output{min-width:48px;font-variant-numeric:tabular-nums}
 .undo{color:var(--soft);text-decoration:underline;text-underline-offset:2px;border-radius:4px;min-height:24px}.undo:hover{color:var(--ink)}

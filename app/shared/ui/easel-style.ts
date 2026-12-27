@@ -1,11 +1,23 @@
 // The board is an app-owned panel like the space colour picker. Only its visual tokens vary by theme.
 import { arcadiaBuilt } from './themes/packages.ts';
+import { chosenOf } from './theme-options.ts';
+import { painted, paintText } from './theme-own-options.ts';
 
 /** Marks a panel with the theme it's drawn in: a look on Arcadia's window is laid out as Arcadia's, in the look's own
- *  colours and corners (`data-look`, below). */
-export function panelTheme(dialog: HTMLElement, id: string) {
+ *  colours and corners (`data-look`, below); in the color scheme chosen for the theme (`settings.themes`). */
+export function panelTheme(dialog: HTMLElement, id: string, settings?: unknown) {
   dialog.dataset.theme = arcadiaBuilt(id) ? 'arcadia' : id;
   if (dialog.dataset.theme !== id) dialog.dataset.look = id;
+  const colors = panelScheme(id, settings);
+  for (const name of SCHEMED) if (colors[name]) dialog.style.setProperty(name, colors[name]); else dialog.style.removeProperty(name);
+}
+const SCHEMED = ['--paper', '--ink', '--surface', '--key', '--edge'] as const;
+/** The panel's colors in the scheme chosen for theme `id`: none with none chosen (the rules below are its own). */
+export function panelScheme(id: string, settings: unknown): Partial<Record<(typeof SCHEMED)[number], string>> {
+  const paint = painted(id, chosenOf(settings, id));
+  if (!paint) return {};
+  const own = `;${BASE};${THEME_PANELS[arcadiaBuilt(id) ? 'arcadia' : id] ?? ''};${LOOK_PANELS[id] ?? ''}`;
+  return Object.fromEntries(SCHEMED.map((name) => [name, own.slice(own.lastIndexOf(`;${name}:`) + name.length + 2).split(';')[0]]).filter(([, v]) => /#|rgb/.test(v)).map(([name, v]) => [name, paintText(v, paint)]));
 }
 
 /** Each look's own: its paper, ink, surface and key colour, corners, edges, shadow and type (its look.css's). */

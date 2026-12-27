@@ -150,6 +150,29 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Sidebar position | as in every theme, Left, Right | all |
   | Sidebar width | px, the same in every theme | all |
 
+  And each theme's own (`app/shared/ui/theme-own-options.ts`):
+
+  | Theme | Its own |
+  |---|---|
+  | Arcadia | Selected tab: White, In the space's color |
+  | Neubrutalism | Pattern: Dots, Grid, None |
+  | Pixel | Palette: Arcade, Handheld, Berry, Ink. Pattern |
+  | Liquid Glass | Panels: Glass, Solid. Colored light behind them |
+  | Material | Color style: Tonal, Vibrant, Expressive, Neutral |
+  | Blocks | Colors: Primary, Secondary, Faded |
+  | Crowd | Each site's color. Thinner rows as tabs add up |
+  | Fluent | Selected tab. Color wash: Off, Normal, Strong |
+  | Adwaita | Header bar. New Tab button. Selected tab |
+  | Carbon | Shade: White and black, Two grays. Selected tab |
+  | shadcn | Base color: Neutral, Stone, Slate, Moss. Selected tab |
+  | One UI | Space's name: Large, Small. Selected tab |
+  | Dots | The dot, any color. Names in dots or plain letters. Space's name |
+  | Metro | Tiles in many colors or the accent. Space's name |
+  | Aqua | Appearance: Blue, Graphite. Pinstripes |
+  | Aero | Light across the glass |
+  | Luna | Color scheme: Blue, Olive, Silver |
+  | Gray | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
+
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
 - **Pictures** of Margin's own themes are drawn from the themes by `scripts/theme-pictures.ts`

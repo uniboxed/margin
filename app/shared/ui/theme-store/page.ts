@@ -519,8 +519,9 @@ export function installThemeStore(rt: Rt) {
   }
   /** The accent chosen for the theme it's drawn in: the page's own too. */
   function dress() {
+    panelTheme(store, rt.themeInfo.id, rt.state?.settings);
     const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
-    if (key) store.style.setProperty('--key', key); else store.style.removeProperty('--key');
+    if (key) store.style.setProperty('--key', key); // (else the theme's, or its scheme's: `panelTheme`)
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
@@ -536,7 +537,6 @@ export function installThemeStore(rt: Rt) {
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
     store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
-    panelTheme(store, rt.themeInfo.id);
     const own = view.rootElement()?.getAttribute('m-appearance');
     store.style.colorScheme = own === 'light' || own === 'dark' ? own : 'light dark';
     dress();

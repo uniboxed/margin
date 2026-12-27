@@ -16,7 +16,7 @@
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
-import { schemeOf, tintOf } from './theme-options.ts';
+import { chosenOf, schemeOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
@@ -586,7 +586,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!raw) return null;
     const other = spaceThemeId(raw, state?.settings, features);
     if (other === themeInfo.id || !knowsGround(other)) return null;
-    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', tintOf(state?.settings, other));
+    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
   }
   // (Worked out once for the slide, again only if the system's light or dark changes meanwhile.)
   function groundFor(b: NonNullable<typeof blending>, dark: boolean) {
@@ -919,7 +919,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, tintOf(host.getState()?.settings, themeInfo.id))
+      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo.id))
       : fallback && checkCssValue(fallback) ? { color: fallback, texture: null, lights: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -2451,11 +2451,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
       const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
-      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, tint = tintOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
-      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, tint, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
+      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, chosen = chosenOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
+      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
-        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), tint) : null;
+        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
         return ground ? { ground } : around ? { ground: { color: around, texture: null, lights: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);

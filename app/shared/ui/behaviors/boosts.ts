@@ -124,7 +124,7 @@ export function installBoosts(rt: Rt) {
     const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
-    panelTheme(dialog, rt.themeInfo.id);
+    panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
     dialog.classList.toggle('right', rt.vm?.window.side !== 'right');
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bac7fd');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');

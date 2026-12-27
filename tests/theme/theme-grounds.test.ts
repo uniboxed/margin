@@ -17,7 +17,8 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
-import { themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { optionKey, themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
 import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
@@ -95,8 +96,31 @@ for (const [name, engine] of ENGINES) {
               return host.getState().settings;
             }, [front, color, theme.id, { marginTint: tint }] as const);
             const drawn = (await ev((n) => T.rtColorsOf(n), [theme.ground]))![theme.ground];
-            const ours = (await ev(([id, c, a, t]) => T.themeGround(id, c, a, t), [theme.id, color, scheme, tint] as const))!;
+            const ours = (await ev(([id, c, a, t]) => T.themeGround(id, c, a, { tint: t }), [theme.id, color, scheme, tint] as const))!;
             assert.ok(off(await rgba(drawn), await rgba(ours.color)) <= 2, `${scheme}, ${color}, ${tint} of it: the ground ${ours.color}, the theme's ${drawn}`);
+          }
+        }
+        // Its color schemes and patterns, and its lights off: what's drawn under it is the same.
+        const own = ownOptions(theme.id).filter((o) => ['palette', 'pattern', 'lights'].includes(o.id)).flatMap((o) => o.choices.filter((c) => c.value !== null).map((c) => ({ [o.id]: c.value! })));
+        for (const chosen of own) {
+          for (const [scheme, color] of [['light', ''], ['dark', '#ffd23f']] as const) {
+            await page.emulateMedia({ colorScheme: scheme });
+            await ev(([s, c, id, set]) => {
+              const { mock } = (window as any).__rt;
+              mock.state.spaces.find((x: any) => x.id === s).color = c;
+              mock.state.settings = { ...mock.state.settings, themes: { [id]: set } };
+              T.rtChange('setBackground', s, null);
+            }, [front, color, theme.id, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [optionKey(k as 'palette'), v]))] as const);
+            const at = `${scheme}, ${color || 'its default color'}, ${JSON.stringify(chosen)}`;
+            const drawn = (await ev((n) => T.rtColorsOf(n), [theme.ground, ...(theme.dots ? [theme.dots] : []), ...(theme.lights ?? [])]))!;
+            const ours = (await ev(([id, c, a, set]) => T.themeGround(id, c || null, a, set), [theme.id, color, scheme, chosen] as const))!;
+            assert.ok(off(await rgba(drawn[theme.ground]), await rgba(ours.color)) <= 2, `${at}: the ground ${ours.color}, the theme's ${drawn[theme.ground]}`);
+            if (theme.dots) {
+              if (chosen.pattern === 'none') assert.equal(ours.texture, null, at);
+              else assert.ok(off(await rgba(drawn[theme.dots]), await rgba(ours.texture!.match(COLOR_IN)![0])) <= 2, `${at}: the pattern ${ours.texture}, the theme's ${drawn[theme.dots]}`);
+              assert.equal((ours.texture ?? '').startsWith('linear-gradient'), chosen.pattern === 'grid', at);
+            }
+            if (theme.lights) assert.equal(ours.lights === null, chosen.lights === 'off', at);
           }
         }
         await page.emulateMedia({ colorScheme: 'light' });

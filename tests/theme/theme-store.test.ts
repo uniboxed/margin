@@ -11,7 +11,8 @@ import { mountStore, openRoots, storePage } from './store-page.ts';
 import { home, mountOverlay, stored } from './overlay-fixture.ts';
 import { themePackage } from '../../scripts/build.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../../app/shared/ui/themes/packages.ts';
-import { resetPatch, themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { optionKey, resetPatch, themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
 import { elapse, eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 declare const T: Harness;
@@ -176,6 +177,16 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#aa3366' } }));
           await save(page, { themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
           assert.ok(await store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--key').startsWith('light-dark(')));
+          // One of its own: a color scheme takes Margin's page along, till it's put back.
+          const mine = ownOptions(id)[0], other = mine.choices.find((c) => c.value !== null)!, paper = () => store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--paper'));
+          await option(mine.id).getByRole('button', { name: other.name, exact: true }).click();
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { [optionKey(mine.id)]: other.value } }));
+          assert.equal(await paper(), '');
+          await save(page, { themes: { [id]: { [optionKey(mine.id)]: other.value } } });
+          assert.equal(await option(mine.id).getByRole('button', { name: other.name, exact: true }).getAttribute('aria-pressed'), 'true');
+          assert.equal((await paper()).startsWith('light-dark('), !!other.paint);
+          await save(page, { themes: {} });
+          assert.equal(await paper(), '');
           // A slider by the keyboard, and its own Reset. The sidebar's width is every theme's.
           await option('width').locator('input').focus();
           await page.keyboard.press('ArrowRight');

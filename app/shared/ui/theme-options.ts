@@ -6,13 +6,15 @@
 // Drawn by changing the theme's own numbers: its style sheet is read once more with the chosen ones put in place of its
 // own (`tunedCss`), so a theme needs no rules for any of this, nothing is worked out as it draws, and a theme with nothing
 // chosen is exactly the sheet it was. Only a built-in theme's numbers are known well enough for all of them (`offered`);
-// another's type sizes can be changed, whatever it is. tests/theme/theme-options.test.ts draws each choice in each theme.
+// another's type sizes can be changed, whatever it is. What one theme alone has (its color schemes, its pattern):
+// ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
 import { PACKAGE_THEMES, arcadiaBuilt } from './themes/packages.ts';
+import { ownCss, ownOptions, painted, type OwnChosen, type OwnId } from './theme-own-options.ts';
 
-export type OptionId = 'scheme' | 'accent' | 'tint' | 'font' | 'text' | 'rows' | 'tiles' | 'corners' | 'gap' | 'shadow';
+export type OptionId = 'scheme' | 'accent' | 'tint' | 'font' | 'text' | 'rows' | 'tiles' | 'corners' | 'gap' | 'shadow' | OwnId;
 /** What was chosen: only what isn't the theme's own. */
-export interface Chosen {
+export interface Chosen extends OwnChosen {
   scheme?: 'light' | 'dark',
   accent?: string, // 'space', or `#rrggbb`
   tint?: 'none' | 'more' | 'most',
@@ -27,7 +29,7 @@ export interface Chosen {
 /** An option as the theme's page offers it. `value: null`: the theme's own, which is what nothing chosen is. */
 export interface ThemeOption {
   id: OptionId, key: string, name: string, kind: 'choice' | 'accent' | 'px',
-  choices?: { value: string | null, name: string }[],
+  choices?: { value: string | null, name: string, /** The scheme's colors, shown beside its name. */ colors?: string[] }[],
   min?: number, max?: number, own?: number,
   help?: string,
 }
@@ -85,6 +87,12 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
   const known = PACKAGE_THEMES.includes(id);
   if (known) {
     if (scheme) add('scheme', 'Light or dark', 'choice', { choices: pick('Automatic', ['light', 'Light'], ['dark', 'Dark'])([]), help: 'A space with a light or dark of its own keeps it.' });
+    for (const o of ownOptions(id)) {
+      add(o.id, o.name, o.kind ?? 'choice', { ...(o.help && { help: o.help }), choices: o.choices.map(({ value, name }) => {
+        const paint = value === null ? null : painted(id, { palette: value });
+        return { value, name, ...(o.sample && { colors: o.sample.map((c) => paint?.(c) ?? c) }) };
+      }) });
+    }
     add('accent', 'Accent color', 'accent', { help: 'On buttons, switches and what’s chosen.', choices: OWN_ACCENT.has(id) ? [{ value: null, name: 'Theme’s own' }, { value: 'space', name: 'The space’s color' }] : [{ value: null, name: 'The space’s color' }] });
     add('tint', 'Space’s color in the window', 'choice', { choices: pick('Normal', ['more', 'More'], ['most', 'Most'])(PLAIN_GROUND.has(id) ? [] : [['none', 'None']]) });
     add('font', 'Font', 'choice', { choices: pick('Theme’s own', ...([['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']] as [string, string][]).filter(([f]) => f !== 'system' || !['arcadia', 'liquid-glass'].includes(id)))([]) });
@@ -127,8 +135,8 @@ export function schemeOf(settings: unknown, id: string | null | undefined): 'lig
   return v === 'light' || v === 'dark' ? v : null;
 }
 
-/** How much of a space's color was chosen for theme `id` (`settings.themes`). */
-export const tintOf = (settings: unknown, id: string): Chosen['tint'] => chosenFor(id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[id]).tint;
+/** What was chosen for theme `id` (`settings.themes`). */
+export const chosenOf = (settings: unknown, id: string): Chosen => chosenFor(id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[id]);
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */
@@ -221,7 +229,6 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       const strong = own ? under(own, 0.5) : 'color-mix(in srgb, var(--space-color) 78%, #000)';
       if (id === 'blocks') on(['--blue'], () => strong);
       if (id === 'luna') on(['--k-active'], () => strong);
-      if (id === 'dots') on(['background'], (v) => (v.trim() === '#d71921' ? own ?? v : v));
     } else if (id === 'arcadia' || id === 'liquid-glass') {
       const space = id === 'arcadia' ? 'var(--space-shown)' : 'var(--space)';
       on(['--accent'], () => own ?? space);
@@ -245,8 +252,10 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     const over = /(var\(--[\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi;
     const mixed = (names: string[], n: (own: string) => string) => on(names, (v) => v.replace(over, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${n(own)}%, ${plain}`));
     // A plain ground with some of it mixed in, and the one a space sliding in brings.
-    const plain = (hexes: RegExp, names: string[]) => {
-      for (const [n, s] of [...names.map((x) => [x, 'var(--space)']), ['--ground-to', 'var(--space-to)']]) on([n], (v) => (hexes.test(v) ? `color-mix(in srgb, ${held(s, t, isDark(v.trim()))} ${share('0')}%, ${v.trim()})` : v));
+    const paint = painted(id, c) ?? ((hex: string) => hex);
+    const plain = (hexes: string[], names: string[]) => {
+      const mine = new Set(hexes.map(paint));
+      for (const [n, s] of [...names.map((x) => [x, 'var(--space)']), ['--ground-to', 'var(--space-to)']]) on([n], (v) => (mine.has(v.trim()) ? `color-mix(in srgb, ${held(s, t, isDark(v.trim()))} ${share('0')}%, ${v.trim()})` : v));
     };
     if (id === 'arcadia') {
       // (Its light and its dark are one color, `--base`: the space's, as each takes it, stands beside it.)
@@ -263,14 +272,15 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     else if (id === 'neubrutalism') {
       const [l, most] = SOFT[t];
       on(['--tint', '--ground-to'], (v) => v.replace(/ 0?\.9 min\(c, 0?\.1\) h/, ` ${l} min(c, ${most}) h`));
-      if (t !== 'none') plain(/^\s*#16151a\s*$/i, ['--ground']);
-    } else if (id === 'pixel') plain(/^\s*#(f3eee2|1d1b36)\s*$/i, ['--ground', '--paper']);
+      if (t !== 'none') plain(['#16151a'], ['--ground']);
+    } else if (id === 'pixel') plain(['#f3eee2', '#1d1b36'], ['--ground', '--paper']);
   }
   return out;
 }
 
 /** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. */
-export function tunedCss(css: string, id: string, chosen: Chosen): string {
+export function tunedCss(sheet: string, id: string, chosen: Chosen): string {
+  const css = ownCss(sheet, id, chosen); // (first: a color the person picked isn't painted over)
   const by = changes(id, chosen);
   const text = by.size ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => {
     const own = by.get(name);

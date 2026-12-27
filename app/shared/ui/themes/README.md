@@ -113,6 +113,11 @@ styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look'
 (`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
 one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
 
+What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
+function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
+(`ui/theme-grounds.ts`) and on Margin's own panels in it: so a built-in writes its colors out (`#rrggbb`, `rgb()`), not as
+words. Every built-in has at least one option of its own.
+
 ## Making and importing a theme
 
 1. **Start from a copy** of `neubrutalism/` (it uses every binding,

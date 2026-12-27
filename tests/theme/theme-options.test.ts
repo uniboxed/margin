@@ -1,5 +1,5 @@
 // What a person can change about each built-in theme (docs/THEME-STORE.md §4; ui/theme-options.ts), drawn in both engines:
-// every value of every option changes what its theme draws, by as much as it says; the biggest type fits the lowest rows;
+// every value of every option, a theme's own ones too (ui/theme-own-options.ts), changes what its theme draws, by as much as it says; the biggest type fits the lowest rows;
 // what's written stays as easy to read, whatever the accent and however much of a space's color; and with all of it put
 // back the theme is drawn exactly as it was. What's kept, and of what: tests/theme-options.test.ts.
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { optionKey, themeOptions, type OptionId } from '../../app/shared/ui/theme-options.ts';
+import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
 import { sampleState } from '../../scripts/theme-pictures/sample.ts';
 import { scaled } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
@@ -18,6 +19,8 @@ const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
 const script = harnessScript();
 const EVERY = PACKAGE_THEMES.map((id) => [id] as const);
 type Values = Partial<Record<OptionId, string | number>>;
+/** One theme's own, which are drawn in what floats too (ui/theme-own-options.ts). */
+const COLORED = ['palette', 'front', 'tilecolor', 'glass', 'sites', 'button', 'header'];
 type Drawn = {
   /** Everything drawn: where, how big, in what color, type and corners. */
   all: string,
@@ -141,12 +144,21 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         const own = await still(page);
         ok(own.rows.length >= 3 && own.page.right >= 0, `its window is drawn: ${own.rows.length} rows`);
         const options = themeOptions(id);
+        // (Crowd's rows get thinner from the seventeenth tab on: enough of them to see.)
+        const many = (on: boolean) => page.evaluate((x) => {
+          const { host } = (window as any).__rt, s = host.getState(), tabs = { ...s.tabs }, tabSpace = { ...s.tabSpace };
+          for (let id = 900; id < 924; id++) if (x) { tabs[id] = { ...tabs[101], id, index: id }; tabSpace[id] = 'home'; } else { delete tabs[id]; delete tabSpace[id]; }
+          host.setState({ ...s, tabs, tabSpace });
+        }, on);
         for (const o of options) {
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
+          if (o.id === 'thinner') await many(true);
+          const before = o.id === 'thinner' ? (await give(page, id, {}), await drawn(page)) : own;
           for (const value of values) {
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
-            if (value !== o.own) ok(it.all !== own.all, `${at}: nothing changed`);
+            if (value !== o.own) ok(it.all !== before.all, `${at}: nothing changed`);
+            if (o.id === 'thinner') ok(it.rows[0].height > before.rows[0].height * 1.2, `${at}: a row of many ${before.rows[0].height} → ${it.rows[0].height}`);
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
               const k = { small: 0.92, large: 1.1, larger: 1.2 }[value as 'small'];
@@ -165,6 +177,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
           }
+          if (o.id === 'thinner') await many(false);
         }
         // The accent: seen in the command bar or on a main button, if not on the window itself.
         const seen: Record<string, string[]> = {};
@@ -185,7 +198,8 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         }
         // All put back: as it was, to the last number.
         await windowOf(page, id);
-        await give(page, id, { text: 'larger', gap: 20, tint: 'most', accent: '#d63031', corners: 'less', shadow: 'soft', rows: 'roomy' });
+        const mine = options.filter((o) => o.id !== 'scheme' && ownOptions(id).some((x) => x.id === o.id)), last = Object.fromEntries(mine.map((o) => [o.id, o.choices!.filter((c) => c.value !== null).at(-1)!.value!])) as Values;
+        await give(page, id, { text: 'larger', gap: 20, tint: 'most', accent: '#d63031', corners: 'less', shadow: 'soft', rows: 'roomy', ...last });
         await give(page, id, {});
         const back = await still(page);
         if (back.all !== own.all) { const a = own.all.split('\n'), b = back.all.split('\n'), i = a.findIndex((x, n) => x !== b[n]); wrong.push(`put back, it isn't as it was: ${a[i]} → ${b[i]}`); }
@@ -196,9 +210,10 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             await give(page, id, {}, color);
             const before: Record<string, Record<string, number>> = {};
             for (const what of ['palette', 'prompt', null] as const) { await showing(page, what); before[String(what)] = await contrasts(page); }
-            for (const values of [{ tint: 'most' }, { accent: '#fdcb6e' }, { accent: '#6c5ce7', tint: 'more' }] as Values[]) {
+            const ours = mine.filter((o) => COLORED.includes(o.id)).flatMap((o) => o.choices!.filter((c) => c.value !== null).map((c) => ({ [o.id]: c.value }) as Values));
+            for (const values of [{ tint: 'most' }, { accent: '#fdcb6e' }, { accent: '#6c5ce7', tint: 'more' }, ...ours, ...(last.palette ? [{ ...last, tint: 'most' as const }] : [])] as Values[]) {
               await give(page, id, values, color);
-              for (const what of values.accent ? ['palette', 'prompt', null] as const : [null]) {
+              for (const what of values.accent || (values.palette && !values.tint) ? ['palette', 'prompt', null] as const : [null]) {
                 await showing(page, what);
                 const it = await contrasts(page);
                 for (const [words, ratio] of Object.entries(it)) {

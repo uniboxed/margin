@@ -56,9 +56,10 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
     mark,
   });
   /** One of a few, all of them seen. */
-  function choices(id: string, name: string, help: string | null | undefined, list: readonly { value: unknown, name: string }[], now: () => unknown, set: (value: any) => void, dress?: (el: HTMLElement, value: any) => void): Row {
+  function choices(id: string, name: string, help: string | null | undefined, list: readonly { value: unknown, name: string, colors?: string[] }[], now: () => unknown, set: (value: any) => void, dress?: (el: HTMLElement, value: any) => void): Row {
     const all = list.map((c) => {
       const el = h('button', { 'data-key': `opt:${id}:${c.value ?? ''}`, click: () => { if (now() !== c.value) set(c.value); } }, c.name);
+      if (c.colors) el.prepend(h('span', { class: 'chips', 'aria-hidden': 'true' }, c.colors.map(color)));
       dress?.(el, c.value);
       return { el, value: c.value };
     });
@@ -85,12 +86,12 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
     });
   }
   const color = (value: string) => { const dot = h('i', { class: 'ink' }); dot.style.setProperty('--c', value); return dot; };
-  /** The accent: the theme's own or the space's, Margin's eight colors, or any other. */
+  /** A color, such as the accent: the theme's own or the space's, Margin's eight colors, or any other. */
   function accent(o: ThemeOption): Row {
-    const now = () => chosen().accent ?? null;
-    const words = o.choices!.map((c) => ({ value: c.value, el: h('button', { 'data-key': `opt:accent:${c.value ?? ''}`, click: () => save({ [o.key]: c.value }) }, c.name) }));
-    const dots = SPACE_COLORS.map((c, i) => ({ value: c, el: h('button', { class: 'sw', 'data-key': `opt:accent:${c}`, 'aria-label': COLOR_NAMES[i] ?? c, title: COLOR_NAMES[i], click: () => save({ [o.key]: c }) }, color(c)) }));
-    const any = h('input', { type: 'color', tabindex: 0, 'data-key': 'opt:accent:any', 'aria-label': 'Another color', title: 'Another color', input: () => save({ [o.key]: any.value }) });
+    const now = () => chosen()[o.id] ?? null;
+    const words = o.choices!.map((c) => ({ value: c.value, el: h('button', { 'data-key': `opt:${o.id}:${c.value ?? ''}`, click: () => save({ [o.key]: c.value }) }, c.name) }));
+    const dots = SPACE_COLORS.map((c, i) => ({ value: c, el: h('button', { class: 'sw', 'data-key': `opt:${o.id}:${c}`, 'aria-label': COLOR_NAMES[i] ?? c, title: COLOR_NAMES[i], click: () => save({ [o.key]: c }) }, color(c)) }));
+    const any = h('input', { type: 'color', tabindex: 0, 'data-key': `opt:${o.id}:any`, 'aria-label': 'Another color', title: 'Another color', input: () => save({ [o.key]: any.value }) });
     const mark = h('i', { class: 'ink' });
     const other = h('span', { class: 'any' }, mark, h('span', { 'aria-hidden': 'true' }, 'Other…'), any);
     return row(o.id, o.name, o.help, [h('div', { class: 'seg' }, words.map((x) => x.el)), h('div', { class: 'dots' }, dots.map((x) => x.el), other)], () => {
