@@ -10,7 +10,7 @@ func briefScenario() async {
   options.harness = true
   options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
   options.dataRoot = root.appendingPathComponent("data")
-  options.hostSystem = GlueHostWorld()
+  options.hostSystem = FakeHostWorld()
   options.appCatalog.folders = []
   options.appCatalog.spotlight = false
   options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
@@ -320,11 +320,13 @@ func briefScenario() async {
   shell.briefSettings.morning.tick(shell)
   check("brief: an eligible morning produces the local recap", await waitJS(web, "return document.body.innerText.includes('Last automatic update') && document.body.innerText.includes('2 recent pages')"))
   setting("smartLocal", false)
-  check("brief: morning updates stop with the local Brief they write", !shell.briefSettings.morning.waits && !shell.smartEnabled("smartMorning")
-        && (await waitJS(web, "return !document.body.innerText.includes('Morning updates') && !document.body.innerText.includes('2 recent pages')")))
+  let gone = await waitJS(web, "return !document.body.innerText.includes('Morning updates') && !document.body.innerText.includes('2 recent pages')")
+  let shown = await js(web, "return document.body.innerText") as? String ?? ""
+  check("brief: morning updates stop with the local Brief they write", gone && !shell.briefSettings.morning.waits && !shell.smartEnabled("smartMorning"),
+        "gone \(gone) waits \(shell.briefSettings.morning.waits) on \(shell.smartEnabled("smartMorning")) \(shown)")
   setting("smartLocal", true)
-  check("brief: ...and go on by themselves with it, the page asking for nothing", shell.briefSettings.morning.waits
-        && (await waitJS(web, "return !!\(control("Turn off morning updates"))")))
+  let there = await waitJS(web, "return !!\(control("Turn off morning updates"))")
+  check("brief: ...and go on by themselves with it, the page asking for nothing", there && shell.briefSettings.morning.waits)
   shell.briefSettings.morning.tick(shell)
   check("brief: ...the next one written", await waitJS(web, "return document.body.innerText.includes('Last automatic update')"))
   await click(control("Turn off morning updates"), 16)

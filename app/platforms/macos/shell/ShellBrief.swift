@@ -250,6 +250,13 @@ extension Shell {
         return s[feature] as? Bool != false
     }
 
+    // Margin's settings changed (Settings' own writes: the library's observers aren't told of them): a conversation goes
+    // with Ask, and the morning's timer follows its switch.
+    func smartSettingsChanged() {
+        chatPanel?.checkSource()
+        briefSettings.morning.settingsChanged(self)
+    }
+
     // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
     // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {

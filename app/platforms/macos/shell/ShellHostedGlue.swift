@@ -263,7 +263,10 @@ extension Shell {
             Diagnostics.note("quit: asking before ⌘Q was off in the app's defaults: Settings › Apps says so now")
         }
         // (A key changed in Margin's Settings held at once: the keys come from these settings.)
-        profiles.onKeys = { [weak self] in self?.hostedKeysChanged() }
+        profiles.onKeys = { [weak self] in
+            self?.hostedKeysChanged()
+            self?.smartSettingsChanged()
+        }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
         if !options.harness { profiles.defaultBrowser = .system }
         // (Settings › Browser: the browser web pages open in, and what each needs, read from their files: ShellBrowsers.swift.)
@@ -377,7 +380,6 @@ extension Shell {
             if collections.contains("spaces") {
                 self.briefSettings.activity.forgetMissingSpaces(Set(self.library.spaces().map(\.id)))
             }
-            if collections.contains("settings") { self.briefSettings.morning.settingsChanged(self) }
         }
         session.window = { [weak windows] id in
             guard let windows else { return nil }

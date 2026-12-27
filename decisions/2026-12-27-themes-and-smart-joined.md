@@ -12,7 +12,8 @@ Arcadia's branch and gone through. Local only, not pushed.
   (`Shell.smartEnabled`) and on the page, and its switch only shows while Local Brief is on.
 - **App activity off leaves app names out at once**, also those already noted: of the Brief page, and of the Brief a
   chat attaches. What was noted stays until it's cleared or runs out, as before.
-- **A switch works at once.** Morning's timer follows its switch and Local Brief's without a page opened or a start.
+- **A switch works at once.** Morning's timer follows its switch and Local Brief's without a page opened or a start, and a
+  conversation goes with Ask. (Told by the settings' own word, `onKeys`: the library's observers don't hear of settings.)
 - **"Ask Smart Intelligence…" shows only where it works**: neither in the page's menu nor alive in the menu bar while Ask
   or all of it is off.
 - **⌃⌘I works while an app is shown.** It was only the View menu's shortcut, and with an app or a page shown the menu
@@ -26,6 +27,14 @@ Arcadia's branch and gone through. Local only, not pushed.
 - **"Everything runs on this Mac" is gone from Settings.** The Test button does ask the provider a person chose (a made-up
   question). It now says that pages, text and events stay on this Mac.
 - **A provider that stops with `schema_enforcement_failed`** is told apart as an answer in the wrong shape.
+
+## Found on the way, older than both branches
+
+- **Chrome's and Edge's site settings and extensions page closed right after opening.** The browser says the new window's
+  tab before it answers with the window, so since the Firefox work (`faf9ceb8`) Margin took it for a page the person had
+  opened, made room for that one, and closed its own. It now waits to know its own window first.
+- **The app's end-to-end checks didn't build after the merge** (the Brief's used a stand-in that has another name since the
+  windowed hosting), so the Brief's scenario hadn't run with it. It does now.
 
 ## Looked at
 
