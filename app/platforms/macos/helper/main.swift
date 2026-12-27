@@ -17,9 +17,11 @@ func log(_ line: String) {
     FileHandle.standardError.write(Data("margin-helper: \(line)\n".utf8))
 }
 
-// The browsers Margin works in (AppDelegate.swift `browsers`: the same list).
+// The browsers Margin works in, every edition of each: app/engines/browsers' Mac bundle ids (this program is without the
+// core; tests/one-table.test.ts checks the two agree).
 let browsers: Set<String> = ProcessInfo.processInfo.environment["MARGIN_HELPER_BROWSERS"].map { Set($0.split(separator: ",").map(String.init)) }
-    ?? ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "com.microsoft.edgemac"]
+    ?? ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "com.microsoft.edgemac",
+        "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
 
 guard CommandLine.arguments.count == 1 else { exit(2) }
 
