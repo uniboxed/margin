@@ -1,0 +1,96 @@
+/* Aero: Windows 7's look on Arcadia's window (looks/base.css, looks/bar.css): glass in the space's colour, light falling
+   across it, glossy buttons, soft blue selections. */
+.arcadia.aero {
+  --space-default: #4a9bd6;
+  --k-font: Selawik, "Segoe UI", system-ui, sans-serif;
+  --k-tint: 40%;
+  --k-tint-dark: 30%;
+  --k-base-light: #e2f0fa;
+  --k-base-dark: #0b141d;
+  --k-own: 45%;
+  --k-accent: #2f7fd0;
+  --k-fg: light-dark(#0b1a2b, #f2f8ff);
+  --k-muted: light-dark(rgb(11 26 43 / 72%), rgb(235 245 255 / 74%));
+  --k-hover: light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 13%));
+  --k-active: light-dark(#cfe6fc, #2f5f92);
+  --k-active-fg: light-dark(#0b1a2b, #fff);
+  --k-behind: light-dark(#e6f1fb, #274a6e);
+  --glass-edge: light-dark(rgb(71 105 140 / 62%), rgb(0 0 0 / 60%));
+  --k-line: light-dark(rgb(71 105 140 / 40%), rgb(255 255 255 / 16%));
+  --k-field: light-dark(rgb(255 255 255 / 82%), rgb(8 18 30 / 55%));
+  --k-field-hover: light-dark(#fff, rgb(8 18 30 / 70%));
+  --k-surface: light-dark(#f7fafd, #1b2733);
+  --k-page: light-dark(#f4f9fd, #121b25);
+  --k-shadow: 0 6px 18px rgb(0 0 0 / 34%);
+  --glass: linear-gradient(light-dark(rgb(255 255 255 / 84%), rgb(255 255 255 / 30%)), light-dark(rgb(255 255 255 / 44%), rgb(255 255 255 / 14%)) 48%, light-dark(rgb(255 255 255 / 20%), rgb(255 255 255 / 5%)) 50%, light-dark(rgb(255 255 255 / 48%), rgb(255 255 255 / 13%)));
+  --box: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
+  --glow: light-dark(rgb(255 255 255 / 58%), rgb(255 255 255 / 12%));
+  --k-row: 31px;
+  --k-gap: 1px;
+  --k-r: 3px;
+  --k-mark: 18px;
+  --k-mark-s: 15px;
+  --k-folder: light-dark(#d79a1c, #f0be55);
+  --k-r-field: 3px;
+  --k-r-card: 6px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row-pad: 9px;
+  --k-tile: 44px;
+  --k-tile-gap: 4px;
+  --k-sound: 1;
+  --frame-radius: 2px;
+  --pad: 8px;
+  --k-bar: 56px;
+  --k-pad: 8px;
+  --k-page-top: 2px;
+  --k-inset: 8px;
+  --k-btn: 40px;
+  --k-end: 116px;
+  --k-address-h: 31px;
+  --k-address: calc(100vw - var(--k-start) - var(--k-end) - 74px);
+  --k-new: flex;
+  --k-new-row: none;
+}
+.arcadia.aero[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-end) - var(--k-last) - 74px); }
+/* Light on the glass: the same light over the bar and the sidebar. */
+.arcadia.aero .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 12%, var(--glow) 12.2%, transparent 20%, transparent 34%, var(--glow) 34.2%, transparent 40%) 0 0 / 100vw 100vh, radial-gradient(120% 45% at 20% 104%, light-dark(rgb(190 232 120 / 70%), rgb(90 160 60 / 30%)), transparent) 0 100% / 100% 100%; }
+.arcadia.aero:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--width); right: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 12%, var(--glow) 12.2%, transparent 20%, transparent 34%, var(--glow) 34.2%, transparent 40%) calc(-1 * var(--width)) 0 / 100vw 100vh; }
+.aero .card-edge { box-shadow: 0 0 0 1px light-dark(#2f4d6b, #000), 0 0 0 2px var(--glow); }
+/* Orbs. */
+.aero .margin-sidebar .top .nav { width: 29px; height: 29px; border: 1px solid #1d3f68; border-radius: 50%; background: radial-gradient(70% 45% at 50% 100%, #7fe3ff, transparent), linear-gradient(#a9cdf0, #3f7fc4 48%, #13519c 50%, #2f8bd8); box-shadow: 0 0 0 1px rgb(255 255 255 / 50%), inset 0 1px 1px rgb(255 255 255 / 70%); color: #fff; }
+.aero .margin-sidebar .top .spacer + .nav { width: 36px; height: 36px; }
+.aero .margin-sidebar .top .nav svg { opacity: 1 !important; scale: 0.88; }
+.aero .margin-sidebar .top .nav:not(.loading) > .nav-stop, .aero .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0 !important; }
+.aero .margin-sidebar .top .nav:hover { filter: brightness(1.12); }
+.aero .margin-sidebar .top .nav:active { filter: brightness(0.9); }
+.aero .margin-sidebar .top .nav::before { background: none; }
+.aero .margin-sidebar .address { padding-left: 11px; border: 1px solid var(--glass-edge); box-shadow: 0 0 0 1px var(--glow); font-size: 14px; }
+.aero .margin-sidebar .top .look-new { height: 31px; padding: 0 12px; border: 1px solid var(--glass-edge); border-radius: 4px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glow); font-size: 14px; }
+.aero .margin-sidebar .top .look-new:hover { background: linear-gradient(light-dark(#f7fcff, #4b7fae), light-dark(#d8eefd, #31618f) 48%, light-dark(#bfe3fb, #234d78) 50%, light-dark(#dff3ff, #3c709f)); }
+/* Boxes of glass. */
+.aero .margin-sidebar .favorites { margin-top: 2px; padding: 4px; margin-bottom: 4px; }
+.aero .margin-sidebar :is(.favorites, .pins.has.expanded, .tabs) { border: 1px solid var(--glass-edge); border-radius: 6px; background: var(--box); box-shadow: inset 0 0 0 1px var(--glow); }
+.aero .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 4px; }
+.aero .margin-sidebar .favorite-tile { border: 1px solid var(--glass-edge); border-radius: 4px; background: var(--glass); }
+.aero .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px var(--glow); }
+.aero .margin-sidebar .tabs-section { padding-top: 2px; }
+.aero .margin-sidebar .space-title { height: 30px; padding: 0 4px; color: var(--k-title-fg, var(--fg)); font-size: 14px; font-weight: 600; }
+.aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) { border: 1px solid transparent; padding: 0 8px; }
+.aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active) { border-color: light-dark(#a9cdee, rgb(255 255 255 / 22%)); }
+.aero .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not([m-selected]) { --row: linear-gradient(light-dark(#f4faff, #4f86bb), light-dark(#d2e8fd, #35679a) 48%, light-dark(#b3d8fb, #23507f) 50%, light-dark(#cfe8fe, #3d74a8)); border-color: light-dark(#5a94d1, #0c2034); box-shadow: inset 0 0 0 1px var(--glow); }
+.aero .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
+.aero .margin-sidebar .today-split { height: 24px; padding: 0 4px; color: var(--k-title-fg, var(--fg)); }
+.aero .margin-sidebar .today-split .rule { visibility: hidden; }
+.aero .margin-sidebar .mini-player { --k-player: inset 0 0 0 1px var(--glass-edge); margin-bottom: 4px; }
+.aero .margin-sidebar .mini-card { background: light-dark(#eaf4fc, #213344); }
+.aero .margin-sidebar .bar { height: 44px; box-shadow: none; }
+.aero .margin-sidebar .spaces { justify-content: stretch; gap: 4px; }
+.aero .margin-sidebar .spaces .chip { max-width: none; height: 31px; margin: 0; font-size: 13.5px !important; }
+.aero .margin-sidebar .spaces .chip .chip-face::before { inset: 0 !important; border: 1px solid var(--glass-edge); border-radius: 4px !important; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glow); }
+.aero .margin-sidebar .spaces .chip.active .chip-face::before { background: linear-gradient(light-dark(#fff, #4f86bb), light-dark(#d2e8fd, #35679a) 48%, light-dark(#a6d2fb, #23507f) 50%, light-dark(#d5ecff, #3d74a8)); }
+.aero .margin-sidebar .spaces[m-crowded] { gap: 0; }
+.aero .margin-sidebar .spaces[m-crowded] .chip-face::before { visibility: hidden; }

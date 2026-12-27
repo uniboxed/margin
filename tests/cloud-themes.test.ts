@@ -17,6 +17,8 @@ import { checkUpload, compareVersions } from '../cloud/themes/src/package.ts';
 import { cleanAuthor, INDEX_CONTEXT, HIDE_AFTER } from '../cloud/themes/src/store.ts';
 import { makeSecret } from '../cloud/themes/scripts/make-keys.ts';
 import { packTheme, zipFiles } from '../scripts/pack-theme.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { themeFolder } from './theme/package.ts';
 import { fakeEnv, MapStorage, type FakeEnv } from './cloud-themes/fakes.ts';
 
 const BASE = 'https://themes.example';
@@ -337,8 +339,8 @@ test('uploads: the cheap check refuses what Margin wouldn\'t use, before anythin
 });
 
 test('the cheap check: every built-in, packed as Margin packs it and given an id of its own, passes; a theme in one folder too', async () => {
-  for (const id of ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material']) {
-    const packed = packTheme(fileURLToPath(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url)));
+  for (const id of PACKAGE_THEMES) {
+    const packed = packTheme(themeFolder(id));
     const checked = await checkUpload(packed.bytes);
     // A built-in's own id is refused, as checkImport refuses it; the rest of it passes.
     assert.equal(checked.ok, false);

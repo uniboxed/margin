@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Locator } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { ARCADIA, GLASS, MATERIAL, NEO, PIXEL, harnessScript, themeForPage, themesInScope } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -32,7 +33,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          const fill = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+          // (Metro's and Gray's rows have no fill: Metro's words change colour, Gray's name is underlined.)
+          const fill = () => row.evaluate((el, words) => {
+            const name = words && el.querySelector('.title');
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
+          }, ['metro', 'gray'].includes(id));
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);
             const durations = s.transitionDuration.split(',').map(parseFloat);
@@ -61,7 +66,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await page.mouse.move(1000, 500);
           const plain = await fills();
           await menu.nth(1).hover({ timeout: 4000 });
-          if (id === 'arcadia') {
+          if (arcadiaBuilt(id)) {
             assert.equal(await focused(), -1, 'pure pointer movement leaves focus on the menu');
             assert.notEqual((await fills())[1], plain[1]);
           } else assert.equal(await focused(), 1);
@@ -69,7 +74,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await focused(), -1);
           assert.deepEqual(await fills(), plain, 'leaving the menu clears the highlight');
           await menu.first().hover({ timeout: 4000 });
-          if (id === 'arcadia') assert.notEqual((await fills())[0], plain[0]);
+          if (arcadiaBuilt(id)) assert.notEqual((await fills())[0], plain[0]);
           else assert.equal(await focused(), 0);
           await page.keyboard.press('ArrowDown');
           assert.equal(await focused(), 1);
@@ -110,9 +115,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           const box = bar.getBoundingClientRect();
-          const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom);
+          const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
           return {
-            labels: visible.map((b) => b.label),
+            labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
             hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest('.top, .toolbar') === bar),
             fits: visible.every((b, i) => b.left >= (i ? visible[i - 1].right : box.left) && b.right <= box.right),
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),

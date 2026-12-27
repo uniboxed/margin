@@ -5,12 +5,10 @@
 // The browser tests draw the minified one (tests/theme/package.ts themeForPage); the source stays as written.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { sanitizeCss, tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
-import { builtinThemeCss, minifyThemeCss, sameStyleSheet } from '../scripts/build.ts';
+import { builtinThemeCss, builtinThemeSource as source, minifyThemeCss, sameStyleSheet } from '../scripts/build.ts';
 
-const source = (id: string) => readFileSync(new URL(`../app/shared/ui/themes/${id}/theme.css`, import.meta.url), 'utf8');
 const name = (t: Token) => `${t.t}:${JSON.stringify(t.v)}${t.unit ?? ''}${t.type ?? ''}`;
 // Whitespace no token needs: beside these tokens, or a media query's `and`/`or` after a `)` (its `(` keeps its space).
 const PUNCT = new Set([',', ':', ';', '{', '}']);

@@ -18,6 +18,7 @@ import type { ViewModel } from '../view-model.ts';
 import { drawMenuIcons } from './menu-glyphs.ts';
 import { menuItems } from './menu-items.ts';
 import type { MenuTarget } from './menu-items.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 // What a row's action says it is (for rows with no m-drag).
 const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space' };
@@ -31,7 +32,7 @@ export function installMenus(rt: Rt) {
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
   const open = () => !!rt.ui.menu;
-  const compact = rt.themeInfo.id === 'arcadia';
+  const compact = arcadiaBuilt(rt.themeInfo.id);
   const hover = hoverSelector(rt.host.windowHover);
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
   function stopHover() {
@@ -61,7 +62,7 @@ export function installMenus(rt: Rt) {
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
   const lookOf = (kind: string) => {
-    if (kind !== 'add') return rt.themeInfo.id === 'arcadia' && ['tab', 'pin', 'space'].includes(kind) ? 'compact' : null;
+    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'space'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
@@ -261,7 +262,7 @@ export function installMenus(rt: Rt) {
       const creation = compact && vm.menu.kind === 'add';
       if (compact) {
         s.toggleAttribute('m-creation', creation);
-        drawMenuIcons(s);
+        drawMenuIcons(s, rt.themeInfo.marks);
         let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
           if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');

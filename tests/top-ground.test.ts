@@ -10,6 +10,7 @@ import { SAMPLES, layerAt, lookOf } from '../app/shared/ui/background-look.ts';
 import { pictureTop } from '../app/shared/ui/background.ts';
 import { groundAround, topColors, topTextures, type Ground } from '../app/shared/ui/top-ground.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { backgroundOf } from '../extension/state/model.ts';
 import type { SpaceBackground } from '../types/margin.d.ts';
 
@@ -102,7 +103,7 @@ test('Liquid Glass\'s lights go on over the sidebar and end where the page card 
 test('the ground\'s texture goes on above the window: every theme\'s own, a space\'s as strong as in the window; one two spaces share is drawn once as they slide', () => {
   const { doc, canvases } = page();
   const said = (now: Ground, next: Ground | null = null, p = 0) => topTextures(doc, now, next, p).map(({ url, ...t }) => { assert.match(url, /^data:image\//); return t; });
-  for (const id of ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material']) for (const appearance of ['light', 'dark'] as const) {
+  for (const id of PACKAGE_THEMES) for (const appearance of ['light', 'dark'] as const) {
     const g = theme(id, appearance) as { ground: { texture: string | null } };
     assert.equal(said(g as Ground).length, g.ground.texture ? 1 : 0, `${id} in ${appearance}: ${g.ground.texture}`);
   }

@@ -1,0 +1,87 @@
+/* shadcn: today's web apps' look on Arcadia's window (looks/base.css, looks/bar.css): near white, thin lines, small type,
+   the page in a card with the bar in its top. The space's colour is its accent, spare: its badge and marks. */
+.arcadia.shadcn {
+  --space-default: #171717;
+  --k-font: Geist, Inter, system-ui, sans-serif;
+  --k-tint: 2%;
+  --k-base-light: #fafafa;
+  --k-base-dark: #0f0f10;
+  --k-fg: light-dark(#0a0a0a, #fafafa);
+  --k-muted: light-dark(#6b6b6b, #a3a3a3);
+  --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 6%));
+  --k-active: light-dark(#ececec, #27272a);
+  --k-line: light-dark(#e5e5e5, #29292c);
+  --k-field: light-dark(#fff, #18181b);
+  --k-field-hover: light-dark(#f5f5f5, #1f1f23);
+  --k-surface: light-dark(#fff, #18181b);
+  --k-surface-muted: light-dark(#6b6b6b, #a3a3a3);
+  --k-select: light-dark(#f2f2f2, #27272a);
+  --k-page: light-dark(#fff, #0a0a0a);
+  --k-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+  --k-row: 32px;
+  --k-gap: 1px;
+  --k-r: 8px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-r-field: 8px;
+  --k-r-card: 10px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-row-pad: 9px;
+  --k-sound: 1;
+  --header: light-dark(#fff, #0a0a0a);
+  --frame-radius: 12px;
+  --k-corners: 0 0 12px 12px;
+  --k-inset: 8px;
+  --k-bar: 48px;
+  --k-caption: 8px;
+  --k-btn: 34px;
+  --k-first: calc(var(--width) + 8px);
+  --k-start: calc(var(--width) + 122px);
+  --k-end: 120px; /* the New Tab button, the page card's edge */
+  --k-address: calc(100vw - var(--k-start) - 210px);
+  --k-new: flex;
+  --k-new-row: none;
+  --k-title-up: 48px;
+  --k-title-h: 48px;
+}
+.arcadia.shadcn[data-side="right"] {
+  --k-last: var(--width);
+  --k-start: calc(16px + var(--k-lead) + 3 * var(--k-btn) + 10px);
+  --k-address: calc(100vw - var(--k-start) - var(--width) - 210px);
+}
+.shadcn .card-edge { box-shadow: 0 0 0 1px var(--k-line), 0 1px 3px rgb(0 0 0 / 10%); }
+/* The bar: the page card's top. */
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
+  content: ""; position: absolute; z-index: -1; top: 8px; bottom: 0; left: var(--width); right: 8px; border-radius: 12px 12px 0 0; background: var(--header); box-shadow: 0 0 0 1px var(--k-line); pointer-events: none;
+}
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: 8px; right: var(--width); }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 10px; background: none; font-size: 14px; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address:hover { background: var(--k-hover); }
+.shadcn .margin-sidebar .top .look-new { height: 32px; margin-right: 16px; padding: 0 12px 0 10px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--header); font-size: 13.5px; font-weight: 500; }
+.shadcn .margin-sidebar .top .look-new:hover { background: var(--k-hover); }
+/* The space: its badge, name and how many tabs it has open. */
+.shadcn .margin-sidebar .space-title { display: grid; height: 48px; grid-template: 1fr 1fr / 32px minmax(0, 1fr) 24px; gap: 0 9px; padding: 7px 8px; color: var(--fg); font-size: 14px; font-weight: 600; line-height: 17px; }
+.shadcn .margin-sidebar .space-title > :is(.emoji, .title-chevron) { grid-area: 1 / 1 / 3 / 2; place-self: center; }
+.shadcn .margin-sidebar .space-title > .title { grid-area: 1 / 2; align-self: end; }
+.shadcn .margin-sidebar .space-title > .look-count { display: block; grid-area: 2 / 2; font-size: 12px; }
+.shadcn .margin-sidebar .space-title > .title-more { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: calc(38px + var(--k-lead)); }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 38px; }
+.shadcn .margin-sidebar .space-title .emoji { width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--space-color) 14%, var(--k-field)); box-shadow: inset 0 0 0 1px var(--k-line); font-size: 15px; line-height: 32px; }
+/* (Beside the window's buttons there's room for the words alone.) */
+.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { grid-template-columns: 0 minmax(0, 1fr) 24px; }
+.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title > :is(.emoji, .title-chevron) { display: none; }
+.shadcn .margin-sidebar .folder > .folder-toggle > .title { font-weight: 500; }
+/* A folder's pins behind a line. */
+.shadcn .margin-sidebar .pins .pin.nested { box-shadow: -8px 0 0 -7px var(--k-line); }
+.shadcn .margin-sidebar .today-split { height: 38px; padding: 8px 9px 0; }
+.shadcn .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+.shadcn .margin-sidebar .today-split .rule { visibility: hidden; }
+.shadcn .margin-sidebar .bar { box-shadow: none; }
+.shadcn .margin-sidebar .spaces .chip { color: var(--muted); font-weight: 500; }
+.shadcn .margin-sidebar .spaces .chip.active { color: var(--fg); }
+.shadcn .margin-sidebar .spaces .chip.active .chip-face::before { background: var(--k-active); }
+.shadcn .palette .result[aria-selected="true"] { --pick-ink: var(--k-surface-fg); background: var(--k-select); }
+.shadcn .palette [aria-selected="true"] .go-button { color: var(--k-surface); }

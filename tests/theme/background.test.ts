@@ -19,6 +19,7 @@ import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import type { SpaceBackground } from '../../types/margin';
 import { scaled, until } from '../support/wait.ts';
@@ -53,6 +54,7 @@ for (const [engineName, engine] of ENGINES) {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir, fonts, onGround, peekCard, floatGround] of THEMES) {
+        const isLook = Object.hasOwn(ARCADIA_LOOKS, id);
         await t.test(id, async (tt) => {
           const context = await browser.newContext({ viewport: { width: W, height: H } });
           const page = await context.newPage();
@@ -108,8 +110,9 @@ for (const [engineName, engine] of ENGINES) {
             const bad: unknown[] = [];
             for (let y = l.top + r; y < H - l.bottom - r; y += 23) for (let x = l.left + r; x < W - l.right - r; x += 23) if (!close(px(x, y), PAGE, 0)) bad.push([x, y, px(x, y)]);
             assert.deepEqual(bad.slice(0, 5), [], 'the page shows through its whole box');
-            // The window's corner farthest from the sidebar: the ground there (no texture: amount 0).
-            const at = [W - 2, H - 2];
+            // The window's corner farthest from the sidebar: the ground there (no texture: amount 0). (A look on Arcadia's
+            // window has its own frame there, or the page to its edge: the sidebar's edge, beside its rows.)
+            const at = isLook ? [2, H - 260] : [W - 2, H - 2];
             const ground = await ev(([x, y]) => T.rtBackgroundAt(x, y), at);
             assert.ok(ground && close(px(at[0], at[1]), (ground.match(/\d+/g) ?? []).map(Number)), `the ground at ${at}: ${px(at[0], at[1])} vs ${ground}`);
           });
@@ -152,7 +155,12 @@ for (const [engineName, engine] of ENGINES) {
             const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
             if (id === 'pixel') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
             else if (id === 'neubrutalism') assert.deepEqual(fills, [grounds[0], grounds[1], 'rgb(29, 27, 22)', grounds[3]], 'the ink shadow at the bottom right, Margin\'s ground elsewhere');
-            else assert.deepEqual(fills, grounds);
+            else if (isLook) {
+              // (Square corners, all or some: those points are inside the card, as Pixel's.)
+              const radii = (await ev(() => T.rtRadii()))!;
+              assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? f : null)), grounds.map((g, i) => (radii[i] > 0 ? g : null)));
+              assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? null : f)), plain.map((p, i) => (radii[i] > 0 ? null : p)));
+            } else assert.deepEqual(fills, grounds);
           });
 
           await tt.test('its appearance: its own, or the system\'s (automatic)', async () => {

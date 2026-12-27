@@ -1,0 +1,10 @@
+Icons, from Pixelarticons 2.4.2, with a colour inside, fetched once on
+2026-12-26 (npm package pixelarticons). Margin never fetches them at run time:
+icons.svg holds the ones it draws, their paths joined and rounded.
+
+https://github.com/halfmage/pixelarticons
+
+Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
+unpin, layout, split, detach, star-off.
+
+Licence (MIT): LICENSE-Pixelarticons.txt

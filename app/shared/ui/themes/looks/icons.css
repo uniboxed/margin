@@ -1,0 +1,59 @@
+/* A look's own icons (its icons/icons.svg, put in Arcadia's places by scripts/build.ts withIcons; the ones Margin draws itself:
+   ui/look-marks.ts). Each is square with its set's own margins round it, where Arcadia's are cut to their shapes, so their
+   sizes are here: the look's `--k-mark` for the window's buttons, `--k-mark-s` for the ones in rows. A shape carries its
+   own paint; `.k-2` is an icon's second colour, `.k-off` the one for when its thing is off. */
+.arcadia.look { --k-mark: 18px; --k-mark-s: 14px; }
+.arcadia.look svg.k-i { fill: none; stroke: currentColor; stroke-width: 0; stroke-linecap: butt; overflow: visible; }
+.arcadia.look .margin-sidebar svg.k-i { width: var(--k-mark); height: var(--k-mark); translate: none; }
+.arcadia.look .margin-sidebar svg.k-i:is(.title-chevron-icon, .clear-icon, .close-icon, .ns-plus, .ns-chevron, .ns-row-icon),
+.arcadia.look .margin-sidebar :is(.ns-info, .split-row, .scroll-jump, .mini-dismiss, .row-sound) svg.k-i { width: var(--k-mark-s); height: var(--k-mark-s); }
+.arcadia.look .margin-sidebar .look-new svg.k-i { width: 15px; height: 15px; opacity: 1; }
+.arcadia.look .margin-sidebar .space-title .title-more svg.k-i { width: 16px; height: 16px; }
+.arcadia.look .margin-sidebar .title-chevron svg.k-i { width: 13px; height: 13px; }
+.arcadia.look .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; }
+.arcadia.look .margin-sidebar .bar .archive-icon.k-i { opacity: 0.75; transition: opacity 150ms ease-out, transform 300ms cubic-bezier(.2, .85, .32, 1.35); }
+.arcadia.look .margin-sidebar .bar-button.archive:is(:hover, :focus-visible) .archive-icon { transform: translateY(-1.5px) rotate(-4deg); opacity: 1; }
+.arcadia.look .margin-sidebar .bar-button.archive:active .archive-icon { transform: scale(0.9); }
+.arcadia.look .margin-sidebar .bar-button .nav-reload { transform-origin: 50% 50%; }
+.arcadia.look .mini-btn svg.k-i, .arcadia.look .mini-volume svg.k-i { width: 18px; height: 18px; }
+.look .mini-btn:not(.muted) .k-off, .look .mini-btn.muted .k-i:not(.k-off) { display: none; }
+
+/* Copied: the link goes, a check comes in its place, and they change back. */
+.arcadia.look .margin-sidebar .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
+.look m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.look m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .look [m-copied] svg.k-i > g:first-child:not(:only-child) { animation: copy-out 110ms ease-in forwards, copy-in 60ms ease-out 1250ms forwards, copy-spring 600ms ease-out 1250ms forwards; }
+  .look [m-copied] :is(.k-copied, svg.k-i > g:nth-child(2)) { animation: look-check 1310ms ease-out; }
+}
+@keyframes look-check { 0%, 8% { opacity: 0; transform: scale(0.5); } 20% { opacity: 1; transform: none; } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.6); } }
+
+/* A folder: one icon shut, one open, the change a short fade. An emoji of its own sits on the front. */
+.arcadia.look .folder-icon { width: var(--k-icon, 16px); height: var(--k-icon, 16px); margin: 0; color: var(--k-folder, currentColor); }
+.arcadia.look .folder-icon i, .arcadia.look .margin-sidebar .folder.open .folder-icon i { position: static; transform: none; }
+.arcadia.look .folder-icon i::after { content: none; }
+.arcadia.look .folder-icon svg.k-i, .arcadia.look .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: calc((var(--k-icon, 16px) - var(--k-mark)) / 2); width: var(--k-mark); height: var(--k-mark); }
+.arcadia.look .fold-front svg.k-i, .arcadia.look .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.look .folder.open .fold-front svg.k-i { opacity: 1; }
+.arcadia.look .folder-mark { inset: 20% 0 0; width: auto; height: auto; place-items: center; font: 8px/9px var(--k-font); color: var(--k-folder-mark, currentColor); }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.look .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 160ms ease; }
+}
+
+/* The menus, the bar over the page, the command bar, the Library, Settings and the small windows. */
+.arcadia.look .tab-menu .menu-icon svg.k-i { width: var(--k-mark-menu, 17px); height: var(--k-mark-menu, 17px); }
+.arcadia.look m-menu[m-creation] .menu-icon svg.k-i { width: 22px; height: 22px; }
+.arcadia.look m-page-toolbar button svg.k-i { width: var(--k-mark); height: var(--k-mark); }
+.arcadia.look .palette :is(.search-icon, .search-glyph:not(.web-glyph) svg).k-i { width: 16px; height: 16px; }
+.arcadia.look .palette .web-glyph svg.k-i { width: 18px; height: 18px; }
+.arcadia.look .palette .arrow-icon.k-i { width: 16px; height: 16px; }
+.arcadia.look .palette .cmd-chip-folder.k-i { width: 14px; height: 14px; }
+.arcadia.look .palette .row-x svg.k-i { width: 12px; height: 12px; }
+.arcadia.look .category-icon svg.k-i { width: 18px; height: 18px; }
+.arcadia.look .preview-btn svg.k-i { width: 16px; height: 16px; }
+.arcadia.look .lib-section .li { width: 26px; height: 26px; }
+.arcadia.look .lib-empty .li { width: 62px; height: 62px; }
+.arcadia.look :is(.lib-bottom, .lib-search) svg.k-i { width: 17px; height: 17px; }
+.arcadia.look :is(.lib-filter, .lib-tool, .lc-edit, .lc-foot) svg.k-i { width: 15px; height: 15px; }
+.arcadia.look .release-controls svg.k-i { width: 13px; height: 13px; }
+@media (max-height: 630px) { .arcadia.look .lib-rail .li { width: 20px; height: 20px; } }

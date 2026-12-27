@@ -57,16 +57,21 @@ for (const [name, engine] of ENGINES) {
             sub: pick(T.rtFolderParts('work-sub')), subPin: inSub.length ? pick(T.rtRowParts(inSub[0])) : null,
           };
         });
-        const base = BASE[id];
+        // (A look on Arcadia's window has no numbers of its own above: its own flat ones, and the step its folders' pins
+        // have; Aqua's and Luna's rows are all as wide as the list, their icons and names set in.)
+        const flat = await measure();
+        const base = BASE[id] ?? { ...flat, step: flat.folderPin!.title - flat.loosePin!.title };
+        const rows = flat.folderPin!.row === flat.loosePin!.row ? 0 : base.step;
         const check = (m: Awaited<ReturnType<typeof measure>>, when: string) => {
           for (const k of ['loosePin', 'folder', 'folderPin'] as const) {
             for (const part of ['row', 'icon', 'title'] as const) {
               // (Pixel's folder glyph: a quarter pixel apart between the engines, as on the base tree.)
-              near(m[k]![part], base[k][part] - (id === 'pixel' && k === 'folder' && part === 'icon' && name === 'chromium' ? 0.25 : 0), `${when}: ${k} ${part}`);
+              near(m[k]![part], base[k]![part] - (id === 'pixel' && k === 'folder' && part === 'icon' && name === 'chromium' ? 0.25 : 0), `${when}: ${k} ${part}`);
             }
           }
         };
-        check(await measure(), 'flat');
+        check(flat, 'flat');
+        assert.ok(base.step >= 8, `a folder's pins set in: ${base.step}`);
         // A sub-folder in Q4, with Q4's last two pins.
         await ev(() => T.rtChange('nestFolder', 'work-f0', 'work-sub', 'Sub', 2));
         await page.waitForTimeout(50);
@@ -74,8 +79,8 @@ for (const [name, engine] of ENGINES) {
         check(m, 'nested');
         assert.ok(m.sub && m.subPin, 'the sub-folder and its pins drawn');
         near(m.sub!.row, m.folderPin!.row, 'the sub-folder row lines up with its parent\'s pins');
-        near(m.subPin!.row, m.folderPin!.row + base.step, 'a sub-folder\'s pin row: one step further');
-        near(m.subPin!.icon, m.folderPin!.icon + base.step, 'a sub-folder\'s pin icon: one step further');
+        near(m.subPin!.row, m.folderPin!.row + rows, 'a sub-folder\'s pin row: one step further');
+        if ((id as string) !== 'metro') near(m.subPin!.icon, m.folderPin!.icon + base.step, 'a sub-folder\'s pin icon: one step further'); // (Metro's rows are words alone)
         near(m.subPin!.title, m.folderPin!.title + base.step, 'a sub-folder\'s pin title: one step further');
         assert.deepEqual(errors, []);
       } finally {

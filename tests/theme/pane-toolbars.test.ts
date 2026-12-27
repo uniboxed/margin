@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { until } from '../support/wait.ts';
 import { frames } from '../support/frames.ts';
@@ -213,8 +214,8 @@ for (const [name, engine] of ENGINES) {
         // A value the cards hang on changed with no render (a space's slide, the system's appearance): the cards
         // restyled at once, and back.
         const red = 'rgb(255, 0, 0)';
-        const shadowVar = id === 'arcadia' ? '--pane-shadow' : '--accent';
-        await ev(({ n, v }) => T.rtRootStyle(n, v), { n: shadowVar, v: id === 'arcadia' ? `0 0 0 3px ${red}` : red });
+        const shadowVar = arcadiaBuilt(id) ? '--pane-shadow' : '--accent';
+        await ev(({ n, v }) => T.rtRootStyle(n, v), { n: shadowVar, v: arcadiaBuilt(id) ? `0 0 0 3px ${red}` : red });
         await frames(page);
         let restyled = await cards();
         assert.ok(restyled.some((c) => c.card?.shadow.includes(red)), `the cards restyled with no render: ${JSON.stringify(restyled)}`);

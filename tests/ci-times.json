@@ -33,6 +33,7 @@
   "tests/theme/intents.test.ts": 99,
   "tests/theme/keep-fullscreen.test.ts": 4,
   "tests/theme/liquid-glass.test.ts": 37,
+  "tests/theme/looks.test.ts": 35,
   "tests/theme/material.test.ts": 18,
   "tests/theme/mini-player.test.ts": 21,
   "tests/theme/nested-indent.test.ts": 14,

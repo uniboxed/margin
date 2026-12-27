@@ -16,7 +16,9 @@ import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
 import { createOwnWarnings, warningColor } from '../own-warnings.ts';
 import { drawGlyph, toolGlyphs } from '../compact-glyphs.ts';
+import { drawMark } from '../look-marks.ts';
 import { markCopied } from '../copied-mark.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -350,7 +352,7 @@ export function installToolbar(rt: Rt) {
     historyTab = web ? { id: tab.id, url: tab.url, loading } : null;
     const paneId = vm.split && vm.split.panes.length > 1 ? vm.split.panes.find((p) => p.active)?.tabId ?? null : null;
     const addsSplit = host.platform.features?.newSplit === true && paneId == null && !!tab && (!vm.localAddress || vm.localAddress.startsWith('app://'));
-    const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
+    const compact = arcadiaBuilt(next?.theme.id ?? rt.themeInfo.id);
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     lastSpace = shown.index;
@@ -383,7 +385,14 @@ export function installToolbar(rt: Rt) {
     root.removeAttribute('m-site-tools');
     if (!web && !persistent) return;
 
+    const marks = next ? next.theme.marks : rt.themeInfo.marks;
     const iconOnly = (icon: ToolIcon) => {
+      const own = drawMark(doc, marks, 'tool', icon);
+      if (own) {
+        // (Its checkmark in the link's place once it's copied.)
+        if (icon === 'copy') own.append(...drawMark(doc, marks, 'tool', 'check')?.childNodes ?? []);
+        return own;
+      }
       const ns = 'http://www.w3.org/2000/svg';
       const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
       svg.setAttribute('viewBox', '0 0 24 24');
@@ -936,13 +945,17 @@ export function installToolbar(rt: Rt) {
       b.setAttribute('aria-label', label);
       view.help(b, label);
       if (icon) {
-        const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('aria-hidden', 'true');
-        const outline = !compact && paths[icon];
-        if (outline) path.setAttribute('d', outline);
-        else drawGlyph(path, toolGlyphs[icon]);
-        svg.append(path);
+        const own = drawMark(doc, rt.themeInfo.marks, 'tool', icon);
+        const svg = own ?? doc.createElementNS(ns, 'svg');
+        if (!own) {
+          const path = doc.createElementNS(ns, 'path');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('aria-hidden', 'true');
+          const outline = !compact && paths[icon];
+          if (outline) path.setAttribute('d', outline);
+          else drawGlyph(path, toolGlyphs[icon]);
+          svg.append(path);
+        }
         b.append(svg);
         b.dataset.tool = icon;
       }

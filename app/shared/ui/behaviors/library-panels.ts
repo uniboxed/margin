@@ -6,6 +6,8 @@ import type { ViewModel } from '../view-model.ts';
 import { normalizePattern } from '../../../../extension/shared/air-traffic.ts';
 import { boosts } from '../../../../extension/shared/boosts.ts';
 import { installActivity } from './activity.ts';
+import { drawMark } from '../look-marks.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 
 const style = `
 :host{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 9px;gap:9px;
@@ -72,7 +74,7 @@ export function installLibraryPanels(rt: Rt) {
   }
   function afterRender(vm: ViewModel) {
     const { open, section } = vm.library;
-    if (!open || rt.themeInfo.id !== 'arcadia' || section === 'archive' || section === 'spaces') {
+    if (!open || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
       if (host) destroy();
       return;
     }
@@ -115,6 +117,8 @@ export function installLibraryPanels(rt: Rt) {
       return b;
     };
     const icon = () => {
+      const own = drawMark(doc, rt.themeInfo.marks, 'panel', section);
+      if (own) return own;
       const ns = 'http://www.w3.org/2000/svg';
       const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
       svg.setAttribute('viewBox', '0 0 24 24');

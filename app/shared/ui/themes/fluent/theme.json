@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "fluent",
+  "name": "Fluent",
+  "version": "0.1.0",
+  "author": "Margin",
+  "description": "Windows 11's look: a soft wash of the space's colour, a bar across the window with the address in its middle, and a small mark beside the tab in front.",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: MIT, see icons/LICENSE-FluentIcons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "fonts": [
+    { "family": "Selawik", "file": "fonts/selawik-regular.woff2", "weight": "400", "unicodeRange": "U+0000-2025, U+2027-FFFD" },
+    { "family": "Selawik", "file": "fonts/selawik-semibold.woff2", "weight": "600", "unicodeRange": "U+0000-2025, U+2027-FFFD" }
+  ],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 252, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 252 }
+}

@@ -9,6 +9,7 @@ import { settingsFields, saveThemeField, removePrompt, userThemeList, themeText,
 import { PREVIEW_MS } from '../app/shared/ui/theme-preview.ts';
 import { readFileSync } from 'node:fs';
 import { themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const LIST = [{ id: 'mine', name: 'Mine', version: '1.2.0', author: 'Me', bytes: 9 }, { id: 'arcadia', name: 'Fake Arcadia' }, { id: '../x', name: 'Bad' }, { id: 'rtl', name: 'Safe‮txt.exe', version: '1.0.0', author: 'A​B' }];
 const THEME = {
@@ -25,7 +26,7 @@ const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [
 
 test('the theme choice lists the built-ins, then the imported themes by name (only valid ids, never a built-in\'s twice)', () => {
   const f = byId(settingsFields({ theme: 'mine' }, { userThemes: LIST }));
-  assert.deepEqual(f.theme.options.map((o) => o.id), ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material', 'mine', 'rtl'].filter((id) => id !== 'pixel' || f.theme.options.some((o) => o.id === 'pixel')));
+  assert.deepEqual(f.theme.options.map((o) => o.id), [...PACKAGE_THEMES, 'mine', 'rtl'].filter((id) => id !== 'pixel' || f.theme.options.some((o) => o.id === 'pixel')));
   assert.equal(f.theme.value, 'mine');
   assert.equal(f.theme.options.find((o) => o.id === 'rtl')!.label, 'Safetxt.exe', 'bidi controls out');
   assert.equal(byId(settingsFields({ theme: 'gone' }, { userThemes: LIST })).theme.value, 'arcadia', 'an id no longer listed: Arcadia');

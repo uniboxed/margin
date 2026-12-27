@@ -1,4 +1,30 @@
 // The board is an app-owned panel like the space colour picker. Only its visual tokens vary by theme.
+import { arcadiaBuilt } from './themes/packages.ts';
+
+/** Marks a panel with the theme it's drawn in: a look on Arcadia's window is laid out as Arcadia's, in the look's own
+ *  colours and corners (`data-look`, below). */
+export function panelTheme(dialog: HTMLElement, id: string) {
+  dialog.dataset.theme = arcadiaBuilt(id) ? 'arcadia' : id;
+  if (dialog.dataset.theme !== id) dialog.dataset.look = id;
+}
+
+/** Each look's own: its paper, ink, surface and key colour, corners, edges, shadow and type (its look.css's). */
+const LOOK_PANELS: Readonly<Record<string, string>> = {
+  blocks: "--paper:light-dark(#fff,#141416);--ink:light-dark(#0c0c0e,#fff);--surface:light-dark(#fff,#1b1b1f);--key:light-dark(#1746a8,#8fb0ff);--r:0px;--edge:2px solid light-dark(#0c0c0e,#5a5a60);--lift:none;font-family:'Familjen Grotesk',system-ui,sans-serif",
+  crowd: "--paper:light-dark(#f2f3f5,#1b1d21);--surface:light-dark(#fff,#26292f);--r:10px;font-family:'Instrument Sans',system-ui,sans-serif",
+  fluent: "--paper:light-dark(#f7f7f9,#1c1c1f);--ink:light-dark(#1b1b1b,#fff);--surface:light-dark(#fbfbfb,#2c2c2c);--key:light-dark(#005fb8,#60cdff);--r:8px;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
+  adwaita: "--paper:light-dark(#fafafb,#222226);--ink:light-dark(#333338,#fff);--surface:light-dark(#fff,#36363a);--key:light-dark(#0461be,#81d0ff);--r:12px;font-family:Inter,'Adwaita Sans',system-ui,sans-serif",
+  carbon: "--paper:light-dark(#f4f4f4,#161616);--ink:light-dark(#161616,#f4f4f4);--surface:light-dark(#fff,#262626);--key:light-dark(#0f62fe,#78a9ff);--r:0px;--lift:none;font-family:'IBM Plex Sans',system-ui,sans-serif",
+  shadcn: "--paper:light-dark(#fff,#0a0a0a);--ink:light-dark(#0a0a0a,#fafafa);--surface:light-dark(#fff,#18181b);--key:light-dark(#171717,#e5e5e5);--r:10px;--lift:0 1px 2px #0000000d;font-family:Geist,Inter,system-ui,sans-serif",
+  'one-ui': "--paper:light-dark(#f1f2f6,#0b0b0d);--ink:light-dark(#111114,#fafafa);--surface:light-dark(#fff,#202126);--key:light-dark(#0b57d0,#8ab4ff);--r:22px;--edge:1px solid transparent;--lift:none;font-family:Figtree,system-ui,sans-serif",
+  dots: "--paper:light-dark(#f6f6f7,#0c0c0d);--ink:light-dark(#0b0b0c,#fff);--surface:light-dark(#fff,#1b1b1d);--key:light-dark(#d71921,#ff6b70);--r:20px;--edge:1px solid transparent;--lift:none;font-family:Geist,Inter,system-ui,sans-serif",
+  metro: "--paper:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--surface:light-dark(#f2f2f2,#1f1f1f);--key:light-dark(#0050ef,#6f9dff);--r:0px;--lift:none;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
+  aqua: "--paper:light-dark(#efeff1,#2a2b2f);--ink:light-dark(#111,#fff);--surface:light-dark(#fff,#1d1e21);--key:light-dark(#0a5fd0,#7db6ff);--r:8px;font-family:'Lucida Grande','Lucida Sans Unicode',Verdana,system-ui,sans-serif",
+  aero: "--paper:light-dark(#f4f9fd,#121b25);--ink:light-dark(#0f2740,#f2f8fd);--surface:light-dark(#fff,#1b2733);--key:light-dark(#1f66ad,#86c3ff);--r:6px;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
+  luna: "--paper:light-dark(#fbfaf4,#1c1d21);--ink:light-dark(#101010,#f4f4f6);--surface:light-dark(#fff,#2f3037);--key:light-dark(#0a3fb5,#8db0ff);--r:3px;font-family:Tahoma,Verdana,system-ui,sans-serif",
+  gray: "--paper:light-dark(#c8c8c8,#37373b);--ink:light-dark(#000,#ececee);--surface:light-dark(#fff,#1d1d1f);--key:light-dark(#000080,#a9b4ff);--r:0px;--edge:1px solid light-dark(#6a6a6a,#111);--lift:none;font-family:Tahoma,Verdana,system-ui,sans-serif",
+};
+
 export const PANEL_STYLE = `
 dialog{--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);
  --surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;
@@ -31,6 +57,12 @@ button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--key);outline-offset:-2px}
 button.primary{background:var(--ink);color:var(--paper);font-weight:650}
 button.danger{color:light-dark(#ba2432,#ffa6ad)}
+${Object.entries(LOOK_PANELS).map(([id, own]) => `dialog[data-look=${id}]{${own}}`).join('\n')}
+dialog[data-look] header{background:var(--paper)}
+dialog[data-look].editor main{border-radius:var(--r);background:var(--paper)}
+dialog[data-look].editor header{background:var(--surface)}
+dialog[data-look].editor :is(article,.well,.samples,.samples button){border-radius:var(--r)}
+dialog[data-look=gray] main{box-shadow:inset 1px 1px 0 light-dark(#fff,#6a6a70),0 24px 80px #0004}
 `;
 
 export const EASEL_STYLE = PANEL_STYLE + `

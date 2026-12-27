@@ -5,6 +5,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
@@ -113,7 +114,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         };
         const boost = page.locator('[data-boosts]');
         await openBoost();
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           assert.equal(await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth), 184);
           for (const name of ['Case', 'Zap', 'Code']) {
             const button = boost.getByRole('button', { name, exact: true });
@@ -218,7 +219,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.getByLabel('Preview link').isDisabled(), true);
         await field.fill('https://example.org/notes');
         for (const format of ['html', 'png']) {
-          if (id === 'arcadia') await panel.getByLabel('Easel actions').click();
+          if (arcadiaBuilt(id)) await panel.getByLabel('Easel actions').click();
           await panel.getByLabel('Export Easel').selectOption(format);
           await page.waitForFunction(key => !!(window as any)[key], format);
         }
@@ -247,7 +248,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate(() => T.rtDispatch('preview.close'));
         await page.evaluate(() => T.rtDispatch('easel.open'));
         await click('Field notes');
-        if (id === 'arcadia') await panel.getByLabel('Easel actions').click();
+        if (arcadiaBuilt(id)) await panel.getByLabel('Easel actions').click();
         await click('Delete');
         await click('Delete Easel?');
         await panel.getByText('Create an Easel', { exact: false }).waitFor();
@@ -301,7 +302,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const doc = (window as any).server.document;
           return [doc.title, doc.cards[0].text];
         }), ['From another window', 'Two']);
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           const join = async () => {
             await page.evaluate(() => T.rtDispatch('easel.open'));
             await click('Join');

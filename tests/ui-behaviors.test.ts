@@ -11,6 +11,7 @@ import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem } from '../app/sh
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 
 const state = smallState();
 const vm = (ui: UiState = {}) => buildViewModel({ state, ui: { windowId: W, ...ui } });
@@ -169,16 +170,16 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   // Its theme (2026-11-20, a theme per space; Margin.app's window: `spaceThemes`): every built-in one, the one it's
   // drawn with checked (none of its own: the profile's, Arcadia here).
   const on = { spaceThemes: true };
-  const themes = ['Theme: Arcadia ✓', 'Theme: Neubrutalism', 'Theme: Pixel', 'Theme: Liquid Glass', 'Theme: Material'];
+  const names = Object.values(PACKAGE_THEME_NAMES).map((n) => `Theme: ${n}`), themes = names.map((n, i) => (i ? n : `${n} ✓`));
   const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: on });
   assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', ...themes, '—', 'New Space', '—', 'Delete Space']);
   assert.deepEqual(t.find((i) => i.label === 'Theme: Pixel'), { id: 'i6', label: 'Theme: Pixel', separator: false, danger: false, confirm: false, action: 'space.setTheme', arg: { space: 'work', theme: 'pixel' } });
-  assert.equal(t.at(-1)!.id, 'i10');
+  assert.equal(t.at(-1)!.id, `i${names.length + 5}`);
   // Its own theme checked; an imported one (Margin.app's) offered too; one removed since: drawn with the profile's.
   const themed = { ...state, spaces: state.spaces.map((sp) => (sp.id === 'work' ? { ...sp, theme: 'my-theme' } : sp)), settings: { ...state.settings, theme: 'pixel' } };
   const features = { ...on, userThemes: [{ id: 'my-theme', name: 'Mine' }] };
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features })).filter((l) => l.startsWith('Theme:')),
-    ['Theme: Arcadia', 'Theme: Neubrutalism', 'Theme: Pixel', 'Theme: Liquid Glass', 'Theme: Material', 'Theme: Mine ✓']);
+    [...names, 'Theme: Mine ✓']);
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features: on })).filter((l) => l.endsWith('✓')), ['Theme: Pixel ✓'], 'its theme gone: the profile\'s');
   assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
@@ -201,7 +202,7 @@ test('view model: a menu shows its labels, not what they run; a confirming item 
   const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i5' } }).menu!;
   assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
-  assert.deepEqual(themed.items.map((i) => i.label).filter((l) => l.startsWith('Theme:')).length, 5, 'Margin.app\'s window: its themes');
+  assert.deepEqual(themed.items.map((i) => i.label).filter((l) => l.startsWith('Theme:')).length, Object.keys(PACKAGE_THEME_NAMES).length, 'Margin.app\'s window: its themes');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');
 });
 
@@ -223,7 +224,7 @@ test('view model: the space editor\'s themes: the space\'s own, else the profile
     platform: { features: { spaceThemes: true, userThemes: [{ id: 'my-theme', name: 'Mine' }] } },
   }).editor!;
   const picked = (e: any) => e.themes.filter((t: any) => t.selected).map((t: any) => t.id);
-  assert.deepEqual(at('pixel').themes.map((t: any) => [t.id, t.name]), [['arcadia', 'Arcadia'], ['neubrutalism', 'Neubrutalism'], ['pixel', 'Pixel'], ['liquid-glass', 'Liquid Glass'], ['material', 'Material'], ['my-theme', 'Mine']]);
+  assert.deepEqual(at('pixel').themes.map((t: any) => [t.id, t.name]), [...Object.entries(PACKAGE_THEME_NAMES), ['my-theme', 'Mine']]);
   assert.deepEqual([picked(at('pixel')), at('pixel').theme], [['pixel'], 'pixel'], 'its own');
   assert.deepEqual(picked(at(undefined, {}, { theme: 'material' })), ['material'], 'none of its own: the profile\'s');
   assert.deepEqual(picked(at('gone', {}, { theme: 'material' })), ['material'], 'its own removed since: the profile\'s');

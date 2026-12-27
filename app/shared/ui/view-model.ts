@@ -37,6 +37,8 @@ import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, settingsFields } from './
 import { backgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
 import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
+import type { LookMarks } from './look-marks.ts';
+import { arcadiaBuilt } from './themes/packages.ts';
 
 /** The view model's version: a theme reads what this version documents. */
 export const VM_VERSION = 1;
@@ -115,7 +117,7 @@ export type UiState = {
   sidebarDocked?: boolean,
   pageLoading?: boolean,
   gesture?: { kind: 'pull' | 'swipe', state: 'pulling' | 'armed' | 'done' | 'leaving', progress?: number, direction?: number } | null,
-  theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null,
+  theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any>, marks?: LookMarks | null } | null,
   /**
    * Another space shown than the theme drawn is for, its own theme on its way (a space switch's, drawn once it's read:
    * ui/runtime.ts). Build the destination form only in its own theme. The renderer can keep an already
@@ -150,6 +152,8 @@ export type Face = { title: string, url: string, host: string, icon: string | nu
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
   depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
+  /** The row above it in the list as drawn is a tab of the same site (Crowd draws such a run as one). */
+  sameSite?: boolean,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
   open: boolean, notOpen: boolean, hasCustomTitle: boolean,
@@ -209,6 +213,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Crowd's rows are thinner by it). */
+  crowd: number,
   newTab: { active: boolean },
   /** Its background as stored (extension/state/model.ts backgroundOf), null for none: Margin draws it under the theme (ui/background.ts). */
   background: SpaceBackground | null,
@@ -665,11 +671,11 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
-      library: libraryView(ui.library, [], Date.now(), [], ui.theme?.id === 'arcadia'), newSpace: null,
+      library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
     };
   }
 
@@ -814,6 +820,11 @@ function fresh(input: ViewModelInput): ViewModel {
   // The list as drawn (Arc's): today's tabs newest first with each split one row in its newest pane's place, so a tab
   // opened after a split is above it (shared/view.ts withSplits: the order ⌘⌥↓ goes in too).
   const listRows: (TabRow | SplitRow)[] = V.withSplits(rawToday, (t) => String(t.id), splits, (sp) => membersOf.get(sp.id) ?? []);
+  for (const [i, row] of listRows.entries()) {
+    const above = listRows[i - 1];
+    if (row.kind === 'tab' && above?.kind === 'tab' && row.host && row.host === above.host) row.sameSite = true;
+  }
+  const past = (n: number, ...steps: number[]) => steps.filter((s) => n > s).length;
   const favItems = (view.favorites ?? []).map((f: any) => favoriteRow(state, f));
   const favorites: FavoritesView = { items: favItems, hasItems: favItems.length > 0, columns: favoriteColumns(favItems.length) };
 
@@ -868,6 +879,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
     newTab: { active: !!view.newTab.active },
     background: (chip ? state.spaces[chip.index]?.background : null) ?? null,
@@ -931,7 +943,7 @@ function fresh(input: ViewModelInput): ViewModel {
       const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-        const icon = ui.theme?.id === 'arcadia' ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+        const icon = arcadiaBuilt(ui.theme?.id) ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
         return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
       });
       const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
@@ -1039,7 +1051,7 @@ function fresh(input: ViewModelInput): ViewModel {
   }
   const eligible = backgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
   const mediaDeck: MediaView[] = [];
-  const limit = ui.theme?.id === 'arcadia' ? 4 : 1;
+  const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {
     const title = String(pickedMedia.title || 'Media').slice(0, 140);
     if (ui.hiddenMedia?.some(m => m.id === pickedMedia.id && m.title === title)) continue;
@@ -1152,7 +1164,7 @@ function fresh(input: ViewModelInput): ViewModel {
     settingsTab,
     settings,
     platform,
-    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : [], ui.theme?.id === 'arcadia'),
+    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : [], arcadiaBuilt(ui.theme?.id)),
     newSpace,
   };
 }
@@ -1471,7 +1483,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
   let completion = '';
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
-    const compact = ui.theme?.id === 'arcadia';
+    const compact = arcadiaBuilt(ui.theme?.id);
     const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
     const choose = items[0]?.requiresChoice && paletteUi.selected == null;
     const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
@@ -1482,7 +1494,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
       const isCommand = item.kind === 'command';
       const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
       const glyph = isCommand ? String(item.icon ?? '') : '';
-      const icon = isCommand ? commandIcon(glyph, false, compact) : item.favIconUrl;
+      const icon = isCommand ? commandIcon(glyph, false, compact, ui.theme?.marks) : item.favIconUrl;
       const keys = isCommand && typeof item.keys === 'string' ? item.keys : '';
       return {
         id: item.id,
@@ -1507,7 +1519,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         section: item.section ?? '',
         sectionStart: !!item.sectionStart,
         isCommand, glyph, parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
-        iconLight: isCommand ? commandIcon(glyph, true, compact) : null,
+        iconLight: isCommand ? commandIcon(glyph, true, compact, ui.theme?.marks) : null,
         keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };

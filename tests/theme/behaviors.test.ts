@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL, NEO, PIXEL, GLASS } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { SLOW, eventually, scaled } from '../support/wait.ts';
 
@@ -635,19 +636,19 @@ for (const [name, engine] of ENGINES) {
           assert.equal(result.last, 40, label);
           assert.deepEqual(result.resizing, [true, false], label);
           assert.equal(result.dirty, false, label);
-          if (id === 'arcadia' || id === 'material') {
+          if (arcadiaBuilt(id) || id === 'material') {
             for (const [, inset, edge] of [...result.before, result.back]) {
               assert.ok(inset, label);
               assert.equal(inset, edge, label);
             }
           }
         }
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           // A theme can bind the setting anywhere in its template. A live drag must
           // still run that binding, even when the theme also marks direct boxes.
           const pkg = themeForPage(dir);
-          pkg.html = pkg.html.replace('class="arcadia"', 'class="arcadia" m-attr:data-width="{{settings.sidebarWidth}}"');
-          assert.ok(await page.evaluate(async (p) => (await T.loadBuiltin(p, 'arcadia')).ok, pkg));
+          pkg.html = pkg.html.replace(/class="arcadia(?=[ "])/, 'm-attr:data-width="{{settings.sidebarWidth}}" $&');
+          assert.ok(await page.evaluate(async ([p, id]) => (await T.loadBuiltin(p, id)).ok, [pkg, id] as const));
           const bound = await page.evaluate(() => {
             T.mountRuntime({ hosted: true, container: 'document' });
             const handle = document.querySelector('[m-resize="sidebar"]')!;
@@ -658,7 +659,7 @@ for (const [name, engine] of ENGINES) {
             fire('lostpointercapture', 290);
             return [width, T.rtResizing().at(-1)?.[0]];
           });
-          assert.deepEqual(bound, ['290', false]);
+          assert.deepEqual(bound, [String(JSON.parse(pkg.manifest).settings.sidebarWidth.default + 30), false]);
         }
         await page.close();
       }

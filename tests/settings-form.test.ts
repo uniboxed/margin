@@ -13,6 +13,7 @@ import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 import { wrap } from './theme/payloads.ts';
 
 // The core's shortcut defaults for the Mac, as its hello says them (tests/fixtures/shortcut-defaults.json; Windows':
@@ -35,7 +36,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
     'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
   ]);
   const f = byId(fields);
-  assert.deepEqual(f.theme.options.map((o) => [o.id, o.label, o.selected]), [['arcadia', 'Arcadia', true], ['neubrutalism', 'Neubrutalism', false], ['pixel', 'Pixel', false], ['liquid-glass', 'Liquid Glass', false], ['material', 'Material', false]]);
+  assert.deepEqual(f.theme.options.map((o) => [o.id, o.label, o.selected]), Object.entries(PACKAGE_THEME_NAMES).map(([id, name], i) => [id, name, i === 0]));
   assert.equal(f.neverSleepSites.value, 'mail.example.com');
   assert.equal(f.archiveAfterHours.value, '12');
   assert.equal(f.engine.label, 'Searches use Google.', 'over a browser with no engine stored: Safari’s default');

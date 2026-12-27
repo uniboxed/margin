@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIST, TARGETS, buildTo, manifestFor } from '../scripts/build.ts';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { LIMITS, sanitizeCss } from '../app/shared/ui/sanitize.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -76,12 +76,14 @@ test('each build loads one bundled script per context', () => {
 // theme can't silently reach it (Arcadia's theme.css came within 31 bytes of 256 KB, and over it with CRLF on
 // GitHub's Windows runner, 2026-12-01). And still accepted as it is, minified (scripts/build.ts minifyThemeCss).
 const HEADROOM = 0.1;
-const fits = (where: string, kind: 'css' | 'html', text: string) => {
+// (A look on Arcadia's window ships Arcadia's rules with its own after them: 5%, so Arcadia has that much to grow by.)
+const LOOK_HEADROOM = 0.05;
+const fits = (where: string, kind: 'css' | 'html', text: string, headroom: number) => {
   const limit = kind === 'css' ? LIMITS.cssBytes : LIMITS.htmlBytes;
   const room = 1 - text.replace(/\r\n/g, '\n').length / limit;
-  assert.ok(room >= HEADROOM, `${where}: ${text.length} of ${limit} (${(room * 100).toFixed(1)}% free, under ${HEADROOM * 100}%)`);
+  assert.ok(room >= headroom, `${where}: ${text.length} of ${limit} (${(room * 100).toFixed(1)}% free, under ${headroom * 100}%)`);
 };
-test('every built-in theme in dist/ is under the sanitizer\'s limits with at least 10% to spare, and accepted', () => {
+test('every built-in theme in dist/ is under the sanitizer\'s limits with room to spare, and accepted', () => {
   for (const id of PACKAGE_THEMES) {
     const packages: [string, { html: string, css: string }][] = TARGETS.map((target) => {
       const dir = join(root, 'dist', DIST[target], 'themes', id);
@@ -89,8 +91,9 @@ test('every built-in theme in dist/ is under the sanitizer\'s limits with at lea
     });
     packages.push([`dist/app/theme.${id}.json`, JSON.parse(readFileSync(join(root, 'dist', 'app', `theme.${id}.json`), 'utf8'))]);
     for (const [where, pkg] of packages) {
-      fits(`${where} theme.css`, 'css', pkg.css);
-      fits(`${where} theme.html`, 'html', pkg.html);
+      const headroom = Object.hasOwn(ARCADIA_LOOKS, id) ? LOOK_HEADROOM : HEADROOM;
+      fits(`${where} theme.css`, 'css', pkg.css, headroom);
+      fits(`${where} theme.html`, 'html', pkg.html, headroom);
       const css = sanitizeCss(pkg.css, { files: [] });
       assert.deepEqual(css.errors, [], `${where}: its theme.css accepted`);
     }

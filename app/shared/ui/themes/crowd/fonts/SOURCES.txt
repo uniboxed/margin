@@ -1,0 +1,12 @@
+Bundled fonts, fetched once from Google Fonts on 2026-12-26 (the CSS API
+with a Safari user agent, which serves woff2 per subset). Margin never fetches
+them at run time: the runtime makes FontFace objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap
+
+instrument-sans-latin-ext.woff2   https://fonts.gstatic.com/s/instrumentsans/v4/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0She1ZuWi3hKpA.woff2
+instrument-sans-latin.woff2       https://fonts.gstatic.com/s/instrumentsans/v4/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1ZuWi3g.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-InstrumentSans.txt            https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentsans/OFL.txt
+Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)

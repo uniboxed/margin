@@ -1,7 +1,7 @@
 // History stays in the app. A theme can open the panel but never receives a file name, path or history result.
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
-import { PANEL_STYLE } from '../easel-style.ts';
+import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { easelLink } from '../easel-art.ts';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
@@ -76,7 +76,7 @@ export function installActivity(rt: Rt) {
     const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Media and downloads');
-    dialog.dataset.theme = rt.themeInfo.id;
+    panelTheme(dialog, rt.themeInfo.id);
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bcc2fc');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;

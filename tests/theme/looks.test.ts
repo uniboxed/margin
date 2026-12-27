@@ -1,0 +1,90 @@
+// The looks on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS), each one, in real engines (Playwright's WebKit
+// and Chromium, headless, every network request refused): what a look can get wrong that Arcadia can't. It loads with
+// nothing taken out and all its fonts; the sidebar's button is in the window's corner, windowed or full screen, on
+// either side; every button of its top can be pressed, none of them where a drag moves the window; the page starts
+// under its bar, and with the sidebar hidden or Margin's toolbar on it's where a page is without one; the space's name
+// clears the address, with favorites and with none; all of it from the narrowest sidebar the look allows to the widest.
+// A look is held to the rest of what Arcadia is by the theme tests that take each theme in turn, when it's named
+// (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { harnessScript, themeDir, themeForPage } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
+import type { Harness } from './harness.ts';
+
+declare const T: Harness;
+
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
+const script = harnessScript();
+const W = 1280, H = 800;
+
+for (const [name, engine] of ENGINES) {
+  test(`the looks on Arcadia's window in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    t.after(() => browser.close());
+    for (const [id, look] of Object.entries(ARCADIA_LOOKS)) await t.test(id, async () => {
+      const page = await browser.newPage({ viewport: { width: W, height: H } });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: script });
+      const pkg = themeForPage(themeDir(id));
+      const width = JSON.parse(pkg.manifest).settings.sidebarWidth as { min: number, max: number, default: number };
+      const loaded = await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [pkg, id] as const);
+      assert.deepEqual([loaded.ok, loaded.fontErrors], [true, []], 'loaded, nothing taken out, every font');
+
+      const read = () => page.evaluate(async () => {
+        await T.rtFrames(2);
+        const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
+        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
+        const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
+        const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
+        // (In a sidebar too narrow for them all, the last buttons of its top row wrap out of it, as Arcadia's.)
+        const row = top.getBoundingClientRect();
+        const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
+          const b = box(el);
+          return b && (!top.contains(el) || (b.top + b.bottom) / 2 < row.bottom) ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
+        });
+        return { pressed, toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
+      });
+      const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+
+      for (const side of ['left', 'right'] as const) for (const mode of ['fullscreen', 'windowed'] as const) for (const [size, wide] of [['usual', width.default], ['narrowest', width.min], ['widest', width.max]] as const) {
+        const at = `${side}, ${mode}, the ${size} sidebar`;
+        await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
+        const now = await read();
+        assert.ok(Math.abs(now.side!.right - now.side!.left - wide) <= 1, `${at}: as wide as asked`);
+        for (const p of now.pressed) {
+          assert.equal(p.dragged, false, `${at}: ${p.what} where a drag moves the window`);
+          assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
+        }
+        for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
+        // (Beside the window's buttons, or under them where the look has a title bar.)
+        const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
+        assert.ok(corner >= 0 && corner <= (side === 'left' && mode === 'windowed' ? 87 : 20) && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify(now.toggle)}`);
+        assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
+        if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
+      }
+
+      // The bar gone: the sidebar hidden (the page to the window's edges), then Margin's toolbar over the page.
+      if (look.bar) {
+        await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
+        await read();
+        const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+        assert.ok(hidden[0] <= 8 && hidden[1] <= 8 && hidden[2] >= W - 16 && hidden[3] >= H - 16, `hidden: no bar, the page all of the window (${hidden})`);
+        await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
+        const peek = await read();
+        assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
+        await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
+        const barred = await read();
+        const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
+        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  });
+}

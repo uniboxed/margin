@@ -1,0 +1,17 @@
+Bundled fonts, fetched once from Google Fonts on 2026-12-26 (the CSS API
+with a Safari user agent, which serves woff2 per subset). Margin never fetches
+them at run time: the runtime makes FontFace objects from these bytes.
+
+CSS: https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap
+     https://fonts.googleapis.com/css2?family=Doto:wght@900&display=swap
+
+geist-latin-ext.woff2   https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwSGFWNOITddY4.woff2
+geist-latin.woff2       https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFWNOITd.woff2
+doto-latin-ext.woff2    https://fonts.gstatic.com/s/doto/v3/t5tJIRMbNJ6TQG7Il_EKPqP9zTnvqqGNcuvLMt1JIphFkeWuxk-TnLx5gssJ20o.woff2
+doto-latin.woff2        https://fonts.gstatic.com/s/doto/v3/t5tJIRMbNJ6TQG7Il_EKPqP9zTnvqqGNcuvLMt1JIphFkeWuyE-TnLx5gssJ.woff2
+
+Licence (SIL Open Font License 1.1), from the google/fonts repository:
+OFL-Geist.txt           https://raw.githubusercontent.com/google/fonts/main/ofl/geist/OFL.txt
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+OFL-Doto.txt            https://raw.githubusercontent.com/google/fonts/main/ofl/doto/OFL.txt
+Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)

@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 import { eventually } from '../support/wait.ts';
@@ -26,7 +27,8 @@ for (const [name, engine] of ENGINES) {
     test(`${id}: a split's tree (a pane beside a column of two) in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
-        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const height = ARCADIA_LOOKS[id]?.bar ? 900 : 800; // (a look with a bar across the window leaves its panes less of it)
+        const context = await browser.newContext({ viewport: { width: 1280, height } });
         const page = await context.newPage();
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));
@@ -35,7 +37,7 @@ for (const [name, engine] of ENGINES) {
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac' } }));
+        await ev((h) => T.mountRuntime({ width: 1280, height: h, mode: 'fullscreen', closed: false, appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac' } }), height);
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
         const [a, b, c] = tabs.map(String);
         const tree = { axis: 'horizontal', kids: [a, { axis: 'vertical', kids: [b, c], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] };

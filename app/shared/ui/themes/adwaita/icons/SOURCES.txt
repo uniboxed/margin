@@ -1,0 +1,10 @@
+Icons, from GNOME Icon Development Kit, fetched once on 2026-12-26 (the
+repository, 2026-12-26). Margin never fetches them at run time: icons.svg
+holds the ones it draws, their paths joined and rounded.
+
+https://gitlab.gnome.org/Teams/Design/icon-development-kit
+
+Drawn for Margin instead: layout, split, detach, close-pane, move, restore,
+undo, redo, pip, open, box, oval, window, top.
+
+Licence (CC0 1.0): LICENSE-GnomeIcons.txt

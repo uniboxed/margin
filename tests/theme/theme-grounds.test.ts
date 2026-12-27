@@ -14,7 +14,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { harnessScript, themeDir, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -31,6 +32,10 @@ const THEMES = [
   { id: 'liquid-glass', dir: GLASS, ground: '--ground', dots: null, lights: ['--glow-a', '--glow-b', '--glow-c'], grip: '.space-name' },
   { id: 'material', dir: MATERIAL, ground: '--sc', dots: null, lights: null, grip: '.space-title .title' },
 ] as const;
+// The looks on Arcadia's window: each its own colours, drawn as Arcadia's are. (Slid to and from Arcadia alone, not from
+// each to each: 78 slides.)
+const LOOKS = Object.keys(ARCADIA_LOOKS).map((id) => ({ id, dir: themeDir(id), ground: '--frame', dots: null, lights: null, grip: '.margin-sidebar' }));
+const EVERY = [...THEMES, ...LOOKS];
 // No colour of its own (the theme's default), a calm one, a bright one far from the defaults.
 const COLORS = ['', '#2a9d8f', '#e63946'];
 const COLOR_IN = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|#[0-9a-f]{3,8}\b/gi;
@@ -51,7 +56,7 @@ for (const [name, engine] of ENGINES) {
       return [...g.getImageData(0, 0, 1, 1).data];
     }, css);
     const off = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-    for (const theme of THEMES) {
+    for (const theme of EVERY) {
       await t.test(theme.id, async () => {
         await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(theme.dir), theme.id] as const);
         await ev(() => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen' }));
@@ -85,11 +90,11 @@ for (const [name, engine] of ENGINES) {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
       const blend = () => ev(() => Number((window as any).__rt.runtime.view.rootElement().style.getPropertyValue('--m-space-blend') || '0'));
       const ALONE = [null, { colors: [], intensity: 0.5, texture: 'grain', amount: 0, appearance: 'light' as const }, { colors: [], intensity: 0.5, appearance: 'dark' as const }];
-      for (const from of THEMES) {
+      for (const from of EVERY) {
         await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(from.dir), from.id] as const);
-        for (const to of THEMES) {
-          if (to.id === from.id) continue;
-          for (const bg of ALONE) {
+        for (const to of EVERY) {
+          if (to.id === from.id || ((LOOKS.some((l) => l.id === from.id || l.id === to.id)) && from.id !== 'arcadia' && to.id !== 'arcadia')) continue;
+          for (const bg of LOOKS.some((l) => l.id === from.id) ? [null] : ALONE) { // (from a look: once, its ground under the swipe is Arcadia's own way)
             const at = `${from.id} → ${to.id}, ${bg ? `${bg.appearance} alone` : 'no background'}`;
             // (Drawn anew each time, the theme drawn the one set: the spaces with none of their own are its. The next
             // space of the other theme, with the background asked for.)
@@ -123,7 +128,7 @@ for (const [name, engine] of ENGINES) {
         { colors: ['#00976c'], intensity: 0.5, texture: 'denim', amount: 0.25, appearance: 'light' },
         { colors: ['#3a2f6b'], intensity: 0.5, texture: 'grain', amount: 0.3, appearance: 'dark' },
       ];
-      for (const theme of THEMES) {
+      for (const theme of EVERY) {
         for (const bg of BACKGROUNDS) {
           const started = await ev(async ([p, id, b]) => {
             await T.loadBuiltin(p, id);

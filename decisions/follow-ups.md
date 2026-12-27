@@ -71,3 +71,7 @@ Things to revisit. Remove an item once it's done.
   press on it copies the link. It could drag too, once moved a few points.
 - **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
   (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.
+- **A double-click on the sidebar's empty part with a menu open elsewhere** closes the menu and opens the command bar (seen 2026-12-26,
+  Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
+- **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
+  before a release.

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -46,7 +47,7 @@ for (const [name, engine] of ENGINES) {
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg)]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           assert.equal(await page.locator('.mini-title').isVisible(), false);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
@@ -90,7 +91,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'paused over 30 s ago: gone');
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg), source(bg + 1000, { artwork: 'https://evil.example/a.jpg' })]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1);
-        if (id === 'arcadia') {
+        if (arcadiaBuilt(id)) {
           await page.locator('.mini-player').hover();
           const cards = page.locator('.mini-card');
           assert.equal(await cards.count(), 2);

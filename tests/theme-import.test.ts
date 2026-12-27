@@ -15,7 +15,7 @@ import type { ThemePackage } from '../app/shared/ui/theme-loader.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { LIMITS } from '../app/shared/ui/sanitize.ts';
 import { packTheme, zipFiles, folderFiles } from '../scripts/pack-theme.ts';
-import { readTheme } from './theme/package.ts';
+import { readTheme, themeFolder } from './theme/package.ts';
 import { minifyThemeCss } from '../scripts/build.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -242,7 +242,8 @@ test('readThemeFile: what Margin.app hands over, folder or zip, as base64; its e
 
 for (const id of PACKAGE_THEMES) {
   test(`round trip: ${id} through npm run theme:pack and the reader is the same package (its theme.css minified)`, async () => {
-    const { bytes, left } = packTheme(join(THEMES, id));
+    const folder = themeFolder(id);
+    const { bytes, left } = packTheme(folder);
     assert.ok(left.every((f) => /^theme\.ts$/.test(f)), left.join());
     const r = (await packageFromZip(bytes)) as Read;
     assert.equal(r.ok, true, JSON.stringify(r.errors));
@@ -252,6 +253,6 @@ for (const id of PACKAGE_THEMES) {
     assert.equal(r.pkg.css, minifyThemeCss(disk.css), 'its theme.css packed minified, as Margin ships it');
     for (const [path, b] of Object.entries(disk.files)) assert.deepEqual(Buffer.from(r.pkg.files[path]), b, path);
     assert.match(checkImport(r.pkg).errors.join(), /built-in theme's/, 'and importing it as is is refused: its id is taken');
-    assert.deepEqual(packTheme(join(THEMES, id)).bytes, bytes, 'the same folder makes the same file');
+    assert.deepEqual(packTheme(folder).bytes, bytes, 'the same folder makes the same file');
   });
 }

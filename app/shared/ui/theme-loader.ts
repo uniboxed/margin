@@ -15,6 +15,7 @@
 import { checkCssValue, sanitizeCss, sanitizeTemplate } from './sanitize.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
+import { takeMarks, type LookMarks } from './look-marks.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
@@ -214,7 +215,7 @@ function base64(bytes: Uint8Array<ArrayBufferLike>) {
  */
 export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
-  template: DocumentFragment, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
+  template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
   fonts: FontFace[], fontErrors: string[],
   setSettings(values: Record<string, any> | null | undefined): void,
   unload(): void,
@@ -258,6 +259,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     manifest,
     report,
     template,
+    marks: takeMarks(manifest.id, template),
     sheet,
     settingsSheet,
     fonts,
