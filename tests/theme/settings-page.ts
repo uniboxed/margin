@@ -87,7 +87,10 @@ export async function settingsPageChecks(page: Page) {
   await page.click('.settings-category[data-category="brief"]');
   assert.deepEqual(await text('.pane-title'), ['Smart Intelligence']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
+  assert.deepEqual(await text('.settings-form .setting-group'), ['Features', 'Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
+  // Its switches, all on to begin with: the whole of it, then each part (docs/BRIEF.md §7).
+  assert.equal(await count('.settings-form input.toggle'), 6, 'the whole of it, Ask, Local Brief, Morning updates, App activity, Calendar');
+  assert.equal(await count('.settings-form input.toggle:checked'), 6, 'all on');
   await page.locator('.settings-form button').filter({ hasText: 'Create a local Brief' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.digest');
   const sourceId = 'b-' + 'a'.repeat(64);

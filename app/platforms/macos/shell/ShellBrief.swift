@@ -241,11 +241,12 @@ extension Shell {
     // The on/off switches the person sets in Settings › Smart Intelligence (app/shared/ui/brief-settings.ts, the same
     // keys): a missing key is on, so a feature keeps working until it's turned off. The master, `smartIntelligence`, off
     // switches every feature off here, whatever the per-feature keys say. Read from the kept settings each time, so a
-    // change takes effect at once and in every window.
+    // change takes effect at once and in every window. Morning updates write the local Brief: off with it.
     func smartEnabled(_ feature: String? = nil) -> Bool {
         let s = library.settings()
         if s["smartIntelligence"] as? Bool == false { return false }
         guard let feature else { return true }
+        if feature == "smartMorning", s["smartLocal"] as? Bool == false { return false }
         return s[feature] as? Bool != false
     }
 

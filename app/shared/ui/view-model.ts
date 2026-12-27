@@ -1034,9 +1034,9 @@ function fresh(input: ViewModelInput): ViewModel {
   const activeBundleId = current ? appOfItem(current) : null;
   const bundle = loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : ui.settingsPage && ui.launcherPage ? 'margin://settings' : launcher ? 'margin://newtab'
+    : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : launcher ? 'margin://newtab'
     : bundle ? appAddress((state as { apps?: InstalledApp[] }).apps, bundle)
-    : /^margin:\/\/settings\/?$/i.test(tab?.url ?? '') ? 'margin://settings' : '';
+    : /^margin:\/\/(settings|brief)\/?$/i.exec(tab?.url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
   for (const t of Object.values(state.tabs)) {

@@ -7,7 +7,10 @@ import { briefActivity, briefArg, calendarReply, previewReply, briefFields, brie
 import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
+import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
+import { iconFor } from '../extension/shared/view.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { plainState } from './ui/plain-state.ts';
 import { tick } from './support/wait.ts';
 
 // As ShellBrief.swift says it (margin-ffi's brief_ai.rs `backends`, `settings`).
@@ -58,6 +61,7 @@ test('Settings › Smart Intelligence: a feature switched off drops its rows, in
   const noLocal = fieldsOf(st, {}, { smartLocal: false });
   assert.ok(has(noLocal, 'briefPreviewGroup') && has(noLocal, 'briefOpen'));
   assert.ok(!has(noLocal, 'briefDigest') && !has(noLocal, 'briefPreview'));
+  assert.ok(!has(noLocal, 'smartMorning') && has(noLocal, 'smartApps'), 'morning updates write the local Brief: off with it');
   assert.ok(has(noLocal, 'briefAiGroup'), 'AI providers still configurable');
   // The Brief page: each feature drops when switched off; the master off empties it; it shows no switches of its own.
   const at = 1790000000000;
@@ -70,7 +74,8 @@ test('Settings › Smart Intelligence: a feature switched off drops its rows, in
   assert.ok(!has(pageFields({ smartApps: false }), 'briefActivityGroup'));
   assert.ok(!has(pageFields({ smartCalendar: false }), 'briefCalendarGroup'));
   assert.ok(!has(pageFields({ smartMorning: false }), 'briefScheduleGroup'));
-  assert.deepEqual(pageFields({ smartIntelligence: false }), []);
+  assert.ok(!has(pageFields({ smartLocal: false }), 'briefScheduleGroup'), 'none without the local Brief they write');
+  assert.deepEqual(ids(pageFields({ smartIntelligence: false })), ['smartOff'], 'the page left open says why it\'s empty');
 });
 
 test('Settings › Smart Intelligence: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
@@ -162,6 +167,27 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
+});
+
+test('Ask in the active row\'s menu: with Smart Intelligence and Ask on only', () => {
+  const s = plainState({ tabs: [{ id: 2, index: 0, url: 'https://example.com', title: 'Example', active: true }] });
+  const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 2 } });
+  const asks = (settings: Record<string, unknown>, features: Record<string, unknown> | null = { briefAi: {} }) =>
+    menuItems({ kind: 'tab', id: 2 }, { state: { ...s, settings: { ...s.settings, ...settings } }, space: vm.space, features }).some((i) => i.action === 'tab.ask');
+  assert.ok(asks({}));
+  assert.ok(!asks({ smartAsk: false }) && !asks({ smartIntelligence: false }) && asks({ smartLocal: false }));
+  assert.ok(!asks({}, null), 'Margin.app on the Mac only');
+});
+
+test('the Brief page: its own address and icon, never offered from another space', () => {
+  const s = smallState();
+  const address = (ui: UiState) => buildViewModel({ state: s, ui: { windowId: W, launcherPage: true, appWindow: true, ...ui }, platform: { browser: 'safari', os: 'mac', features: { briefAi: {} } } }).localAddress;
+  assert.equal(address({ briefPage: true }), 'margin://brief');
+  assert.equal(address({ settingsPage: true }), 'margin://settings');
+  assert.equal(address({}), 'margin://newtab');
+  const icon = iconFor(plainState({}), { url: 'margin://brief' });
+  assert.match(icon, /^data:image\/svg\+xml;base64,/);
+  assert.notEqual(icon, iconFor(plainState({}), { url: 'margin://settings' }));
 });
 
 test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, checked; what the app says kept', async () => {

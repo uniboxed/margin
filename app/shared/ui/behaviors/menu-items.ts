@@ -13,6 +13,7 @@ import { FAVORITES_CAP, MAX_FOLDER_DEPTH, favoriteScopeOf, folderDepth } from '.
 import { normalizeUrl } from '../../../../extension/shared/view.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
+import { smartState } from '../brief-settings.ts';
 
 // Margin.app's key for a new split (Settings' `appKeys.addSplit`, ⌃⇧= by default), '' when it's off.
 const splitKeys = (settings: unknown) => formatAppKey('addSplit', appKeysFor(settings).addSplit);
@@ -109,6 +110,15 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   const scope = favoriteScopeOf(state as State, space?.id ?? null);
   const scopeFavs = (state.favorites ?? []).filter((f) => (f.scope || 'global') === scope);
   const canAddFav = (url: string) => !!url && scopeFavs.length < FAVORITES_CAP && !scopeFavs.some((f) => normalizeUrl(f.url) === normalizeUrl(url));
+  // Ask Smart Intelligence, about the page or app that's shown (the Mac app's, while Ask is on: docs/BRIEF.md): the active
+  // row's menu, an open tab's, a pin's or a favorite's.
+  const smart = smartState(state.settings);
+  const ask = (row: { active: boolean; away: boolean } | null | undefined, tabId: number | null | undefined, url: string) => {
+    const live = tabId != null ? state.tabs?.[tabId] : null;
+    if (!features?.briefAi || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
+    item('Ask Smart Intelligence…', 'tab.ask', tabId);
+    separator();
+  };
   switch (target.kind) {
     case 'favorite': {
       const fav = (state.favorites ?? []).find((f) => f.id === target.id);
@@ -116,6 +126,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const shown = favorites?.items?.find((f) => f.id === fav.id) ?? null;
       const isWeb = /^https?:\/\//i.test(fav.url ?? '');
       const liveTab = shown?.tabId != null ? state.tabs?.[shown.tabId] : null;
+      ask(shown, shown?.tabId, fav.url ?? '');
       if (shown?.drifted) item('Reset to Favorite URL', 'favorite.reset', fav.id);
       item('Remove from Favorites', 'favorite.remove', fav.id);
       item('Rename Favorite', 'favorite.rename', fav.id);
@@ -163,6 +174,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const shown = shownPins.find((p) => p.id === pin.id);
       const isWeb = /^https?:\/\//i.test(pin.url ?? '');
       const liveTab = shown?.tabId != null ? state.tabs?.[shown.tabId] : null;
+      ask(shown, shown?.tabId, pin.url ?? '');
       if (shown?.drifted) item('Reset to Pinned URL', 'pin.reset', pin.id);
       if (shown?.drifted) item('Separate From Pinned Tab', 'pin.separate', pin.id);
       item('Unpin', 'tab.unpin', pin.id);
@@ -190,10 +202,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (!kept && !live) return [];
       const url = (live?.url ?? kept?.url ?? '');
       const isWeb = /^https?:\/\//i.test(url);
-      if (features?.briefAi && live?.active && !/^margin:/i.test(url) && space?.today.some((t) => t.id === tabId && t.active && !t.away)) {
-        item('Ask Smart Intelligence…', 'tab.ask', tabId);
-        separator();
-      }
+      if (live) ask(space?.today.find((t) => t.id === tabId), tabId as number, url);
       item('Pin Tab', 'tab.pin', tabId);
       if (canAddFav(url)) item('Add to Favorites', 'favorite.add', tabId);
       // Split View (docs/PEEK-SPLIT.md §4): a pane's own items; any other row (not one of Margin's own pages) is added to

@@ -525,10 +525,11 @@ extension Shell {
         // Attach-the-Brief in chat reuses the local Brief, so it follows the Local Brief switch (left nil when off).
         if smartEnabled("smartLocal") {
             model.brief = { [weak self] in
-                guard let self, self.briefSpace(source.window) == source.space else { return "" }
+                guard let self, self.smartEnabled("smartLocal"), self.briefSpace(source.window) == source.space else { return "" }
                 let digest = self.library.briefPreview(window: source.window, space: source.space,
                                                        at: self.library.now(), digest: true, onDevice: false)
-                return self.briefSettings.activity.passage(space: source.space, digest: digest)
+                return self.briefSettings.activity.passage(space: source.space, digest: digest,
+                                                           showsApps: self.smartEnabled("smartApps"))
             }
         }
         model.sample = { [weak self] mode, expected in

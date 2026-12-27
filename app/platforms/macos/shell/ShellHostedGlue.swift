@@ -359,6 +359,7 @@ extension Shell {
         }
         windows.switching = { [weak self] in self?.host?.switching ?? false }
         windows.onIntelligence = { [weak self] controller, tab in self?.showChat(controller, tab: tab) }
+        windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
         windows.onClosed = { [weak self, weak session] id, quitting in
             if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
             session?.windowClosed(id, quitting: quitting)
@@ -376,6 +377,7 @@ extension Shell {
             if collections.contains("spaces") {
                 self.briefSettings.activity.forgetMissingSpaces(Set(self.library.spaces().map(\.id)))
             }
+            if collections.contains("settings") { self.briefSettings.morning.settingsChanged(self) }
         }
         session.window = { [weak windows] id in
             guard let windows else { return nil }

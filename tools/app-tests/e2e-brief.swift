@@ -278,6 +278,21 @@ func briefScenario() async {
   check("brief: chat passage combines approved summaries, shown apps and recent pages from this space",
         passage.contains(sample) && passage.contains("Example Editor") && passage.contains("Recent page") &&
         !passage.contains("Other space only") && !passage.contains("test.example") && !passage.contains("example.test"))
+  // The switches (Settings › Smart Intelligence), each kept as Settings keeps it.
+  func setting(_ key: String, _ on: Bool) { _ = made.source.perform("updateSettings", ["patch": [key: on]]) }
+  setting("smartApps", false)
+  check("brief: App activity switched off takes its names out of the page and of a chat’s attachment",
+        await waitJS(web, "return !document.body.innerText.includes('Example Editor') && document.body.innerText.includes('The fruit stall opens')")
+        && !activity.passage(space: space, digest: digestData, showsApps: shell.smartEnabled("smartApps")).contains("Example Editor"))
+  setting("smartApps", true)
+  check("brief: ...and on again they're back", await waitJS(web, "return document.body.innerText.includes('Example Editor')"))
+  setting("smartIntelligence", false)
+  shell.briefAsked("brief.ai.set", ["tier": "small", "backend": "codex"], window: c.id)
+  check("brief: the master switch off leaves a line on the open page and asks for nothing",
+        await waitJS(web, "return document.body.innerText.includes('Smart Intelligence is off') && !document.body.innerText.includes('The fruit stall opens') && !\(control("Show calendar"))")
+        && (BriefAI(root: root).call(["type": "settings"])["small"] as? JSONObject)?["backend"] as? String == "local" && calls == 5)
+  setting("smartIntelligence", true)
+  check("brief: ...and on again the page is as it was", await waitJS(web, "return document.body.innerText.includes('The fruit stall opens') && !!\(control("Show calendar"))"))
   await click(control("Remember for 7 days"), 23)
   check("brief: the current space can opt into persistence",
         await waitJS(web, "return !!\(control("Keep only until quit"))") && FileManager.default.fileExists(atPath: archive.path))
@@ -304,6 +319,14 @@ func briefScenario() async {
   shell.briefSettings.morning.battery = { nil }
   shell.briefSettings.morning.tick(shell)
   check("brief: an eligible morning produces the local recap", await waitJS(web, "return document.body.innerText.includes('Last automatic update') && document.body.innerText.includes('2 recent pages')"))
+  setting("smartLocal", false)
+  check("brief: morning updates stop with the local Brief they write", !shell.briefSettings.morning.waits && !shell.smartEnabled("smartMorning")
+        && (await waitJS(web, "return !document.body.innerText.includes('Morning updates') && !document.body.innerText.includes('2 recent pages')")))
+  setting("smartLocal", true)
+  check("brief: ...and go on by themselves with it, the page asking for nothing", shell.briefSettings.morning.waits
+        && (await waitJS(web, "return !!\(control("Turn off morning updates"))")))
+  shell.briefSettings.morning.tick(shell)
+  check("brief: ...the next one written", await waitJS(web, "return document.body.innerText.includes('Last automatic update')"))
   await click(control("Turn off morning updates"), 16)
   check("brief: disabling automatic runs clears the cached result", await waitJS(web, "return !!\(control("Enable morning updates")) && !document.body.innerText.includes('2 recent pages')") && calendarReads == 2)
 }

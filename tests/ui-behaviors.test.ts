@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dropAction, dropTarget, levelIds, stays, type Drag, type Over, type Target } from '../app/shared/ui/behaviors/drop-rules.ts';
-import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem } from '../app/shared/ui/behaviors/menu-items.ts';
+import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem, type MenuTarget } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
 import { smallState, W } from './ui/fixtures.ts';
@@ -149,6 +149,31 @@ test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
   assert.equal(ask(14, true)?.arg, 14);
   assert.equal(ask(12, true), undefined);
   assert.equal(ask(14, false), undefined);
+});
+
+test('the shown pin or favorite offers Ask Smart Intelligence as a tab does, and none of them while Ask is off', () => {
+  const state = smallState();
+  Object.assign(state, { favorites: [{ id: 'fa', url: 'https://mail.example/', rootUrl: 'https://mail.example/', title: 'Mail', scope: 'global' }] });
+  const at = (shown: number, settings: Record<string, unknown> = {}) => {
+    for (const t of Object.values(state.tabs)) t.active = t.id === shown;
+    Object.assign(state.settings, { smartIntelligence: true, smartAsk: true }, settings);
+    const { space, favorites } = buildViewModel({ state, ui: { windowId: W }, platform: { browser: 'safari', os: 'mac', features: { briefAi: {} } } });
+    return (target: MenuTarget) => menuItems(target, { state, space, favorites, features: { briefAi: {} } })[0];
+  };
+  const pinTab = space.pinnedFlat.find((p) => !p.isFolder && p.id === 'pa');
+  assert.ok(pinTab && !pinTab.isFolder && pinTab.tabId != null, 'the fixture: its page is open');
+  assert.deepEqual([at(pinTab.tabId!)(pin('pa')).action, at(pinTab.tabId!)(pin('pa')).arg], ['tab.ask', pinTab.tabId]);
+  assert.equal(at(14)(pin('pa')).label, 'Unpin', 'open, not the one shown');
+  assert.equal(at(pinTab.tabId!)(pin('pd')).label, 'Unpin', 'not open');
+  const fav = buildViewModel({ state, ui: { windowId: W } }).favorites.items.find((f) => f.id === 'fa')!;
+  assert.ok(fav.tabId != null, 'the favorite\'s page is open');
+  const favorite: MenuTarget = { kind: 'favorite', id: 'fa' };
+  assert.deepEqual([at(fav.tabId!)(favorite).action, at(fav.tabId!)(favorite).arg], ['tab.ask', fav.tabId]);
+  assert.notEqual(at(pinTab.tabId!)(favorite).action, 'tab.ask');
+  for (const off of [{ smartAsk: false }, { smartIntelligence: false }]) {
+    assert.notEqual(at(pinTab.tabId!, off)(pin('pa')).action, 'tab.ask');
+    assert.notEqual(at(fav.tabId!, off)(favorite).action, 'tab.ask');
+  }
 });
 
 test('nested rows: an existing tab can join an active app, its ancestors cannot, and a child can leave', () => {

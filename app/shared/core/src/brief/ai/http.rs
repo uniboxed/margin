@@ -163,6 +163,13 @@ pub fn answer_text(b: Backend, status: u16, body: &[u8]) -> Result<Text, AiError
             match json::string(v.get("stop_reason")) {
                 Some("refusal") => return Err(refused()),
                 Some("max_tokens") => return Err(too_long()),
+                // (The newest models: the answer never matched the schema; asking again can work.)
+                Some("schema_enforcement_failed") => {
+                    return Err(AiError::new(
+                        Trouble::Shape,
+                        format!("{label} couldn't answer in the shape asked for."),
+                    ));
+                }
                 _ => {}
             }
             texts(v.get("content"), |c| json::string(c.get("type")) == Some("text"), "text")

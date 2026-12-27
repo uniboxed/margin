@@ -151,8 +151,9 @@ function pageOf(url: string | undefined) {
 // The person's things the palette can offer for this window (Margin's own actions are the core's commands:
 // `commandItems`). `ctx`: { windowId, tabId }.
 // Margin's Settings: its own tab in Margin.app's window (margin://settings), the new tab page's #settings over a browser.
+// Its Brief (margin://brief) too: each space has its own.
 function isSettingsPage(url: string | undefined) {
-  return !!url && (/^margin:\/\/settings\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
+  return !!url && (/^margin:\/\/(settings|brief)\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
 }
 
 function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; }): Ranked[] {

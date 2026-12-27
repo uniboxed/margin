@@ -128,6 +128,8 @@ fn refusals_and_cut_offs() {
     for (b, v) in long {
         assert_eq!(answer_text(b, 200, &body(v)).unwrap_err().trouble, Trouble::TooLong, "{b:?}");
     }
+    let off = json!({ "stop_reason": "schema_enforcement_failed", "content": [{ "type": "text", "text": "{" }] });
+    assert_eq!(answer_text(Backend::Anthropic, 200, &body(off)).unwrap_err().trouble, Trouble::Shape);
     let empty = answer_text(Backend::Anthropic, 200, &body(json!({ "stop_reason": "end_turn", "content": [] })));
     assert_eq!(empty.unwrap_err().trouble, Trouble::NotJson);
     assert_eq!(answer_text(Backend::Anthropic, 200, b"<html>").unwrap_err().trouble, Trouble::Other);

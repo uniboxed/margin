@@ -80,7 +80,3 @@ Things to revisit. Remove an item once it's done.
   Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
   before a release.
-- **Smart Intelligence's switches: two small ends** (decisions/2026-12-26-smart-intelligence-switches.md). A Swift unit
-  test for the gates is still to write (it needs a `library.settings()` stand-in; the switches themselves are covered by
-  tests/brief-settings.test.ts). And turning `smartMorning` back on while no Brief page is open re-arms the morning timer
-  only at the next open or launch — the `BriefMorning.tick` guard already blocks any run while off, so this is cosmetic.

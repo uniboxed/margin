@@ -40,11 +40,12 @@ const SMART_SET = new Set<string>([...SMART_TOGGLES, 'smartFeaturesGroup', 'smar
 
 export type SmartState = { on: boolean, ask: boolean, local: boolean, morning: boolean, apps: boolean, calendar: boolean };
 
-/** The switches as the kept settings hold them: a missing one is on (the app's default). */
+/** The switches as the kept settings hold them: a missing one is on (the app's default). Morning updates write the local
+ *  Brief, so they're off with it (Shell.smartEnabled says the same). */
 export function smartState(settings: unknown): SmartState {
   const s = settings && typeof settings === 'object' ? settings as Record<string, unknown> : {};
   const on = (key: string) => s[key] !== false;
-  return { on: on(SMART_ON), ask: on(SMART_ASK), local: on(SMART_LOCAL), morning: on(SMART_MORNING), apps: on(SMART_APPS), calendar: on(SMART_CALENDAR) };
+  return { on: on(SMART_ON), ask: on(SMART_ASK), local: on(SMART_LOCAL), morning: on(SMART_MORNING) && on(SMART_LOCAL), apps: on(SMART_APPS), calendar: on(SMART_CALENDAR) };
 }
 
 /** Whether a Settings field is Settings › Smart Intelligence's. */
@@ -203,17 +204,17 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
   const head: any[] = [];
   if (!page) {
     head.push(make({ id: SMART_ON, kind: 'toggle', label: 'Smart Intelligence', checked: smart.on,
-      help: 'Ask about a tab or app, review your Brief and choose AI providers. Everything runs on this Mac. Turn this off to switch all of it off.' }));
-    if (!smart.on) return [...head, make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on to use Ask, your Brief, morning updates and Calendar — all on this Mac.' })];
+      help: 'Ask about a tab or app, review your Brief, and choose and test AI providers. Your pages, text and events stay on this Mac. Turn this off to switch all of it off.' }));
+    if (!smart.on) return [...head, make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on to use Ask, your Brief, morning updates and Calendar.' })];
     head.push(
       make({ id: 'smartFeaturesGroup', kind: 'group', label: 'Features' }),
       make({ id: SMART_ASK, kind: 'toggle', label: 'Ask', checked: smart.ask, help: 'Right-click a tab or app to ask about it. Chat stays on this Mac.' }),
-      make({ id: SMART_LOCAL, kind: 'toggle', label: 'Local Brief', checked: smart.local, help: 'Group recent tabs and write a cited Brief of your activity, on this Mac.' }),
-      make({ id: SMART_MORNING, kind: 'toggle', label: 'Morning updates', checked: smart.morning, help: 'Prepare your Brief automatically each morning, for one space you choose.' }),
+      make({ id: SMART_LOCAL, kind: 'toggle', label: 'Local Brief', checked: smart.local, help: 'Group recent tabs and write a cited Brief of your activity, on this Mac. Morning updates need it.' }),
+      ...(smart.local ? [make({ id: SMART_MORNING, kind: 'toggle', label: 'Morning updates', checked: smart.morning, help: 'Prepare your Brief automatically each morning, for one space you choose.' })] : []),
       make({ id: SMART_APPS, kind: 'toggle', label: 'App activity', checked: smart.apps, help: 'Include the names of apps shown in a space, and when, in your Brief. No window contents are read.' }),
       make({ id: SMART_CALENDAR, kind: 'toggle', label: 'Calendar', checked: smart.calendar, help: 'Show today’s and tomorrow’s events in your Brief. Titles and times stay on this Mac.' }),
     );
-  } else if (!smart.on) return [];
+  } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on in Settings › Smart Intelligence to use your Brief.' })];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = [

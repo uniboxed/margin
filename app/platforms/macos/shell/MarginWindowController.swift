@@ -4380,6 +4380,7 @@ final class MarginWindows {
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
     var onIntelligence: ((MarginWindowController, Int?) -> Void)?
+    var canAsk: ((MarginWindowController) -> Bool)? // whether there's something in it to ask about, with Ask switched on (the View menu's item)
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).
@@ -4514,7 +4515,11 @@ final class MarginWindows {
         if options.onDesktop, !options.harness { desktop = DesktopLook() }
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
-        menuTarget.enabled = { [weak self] action in action == .newWindow || self?.front != nil }
+        menuTarget.enabled = { [weak self] action in
+            guard action != .newWindow else { return true }
+            guard let self, let front = self.front else { return false }
+            return action != .intelligence || self.canAsk?(front) == true
+        }
         pointer.onMove = { [weak self] at, held in
             guard self?.isHeld != true else { return } // (over Mission Control's row and pictures, not Margin's own)
             for c in self?.controllers ?? [] { c.pointerMoved(at, buttonsDown: held) }

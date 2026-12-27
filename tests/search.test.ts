@@ -167,6 +167,8 @@ test('Settings open in another space: not offered, the command opening this spac
   assert.equal(rows[0].id, 'cmd:settings');
   const kept = withCommands({ ...paletteState(), keptTabs: { k1: { id: 'k1', url: 'margin://settings', title: 'Settings', spaceId: 'work', lastActive: 9 } } } as any);
   assert.ok(!rankPalette(kept, 'settings', ctx).some((r) => r.id === 'tab:k1'), 'nor one kept there, not open');
+  const brief = withCommands(paletteState({ tabs: [tab(22, 3, 'Brief', 'margin://brief', 'work'), tab(23, 3, 'Brief', 'margin://brief', 'personal')] }));
+  assert.deepEqual(rankPalette(brief, 'brief', ctx).map((r) => r.id).filter((id) => id.startsWith('tab:')), ['tab:23'], 'a space\'s Brief: its own only');
   const here = withCommands(paletteState({ tabs: [tab(21, 3, 'Settings', 'margin://settings', 'personal')] }));
   assert.ok(rankPalette(here, 'settings', ctx).some((r) => r.id === 'tab:21'), 'this space\'s own Settings tab: offered');
 });

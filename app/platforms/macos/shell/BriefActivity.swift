@@ -170,9 +170,10 @@ final class BriefActivity {
         if remembered.contains(space) || evicted.map(remembered.contains) == true { persist() }
     }
 
-    func snapshot(space: String) -> JSONObject {
+    // `showsApps`: App activity's switch. Off, the names kept earlier are left out until it's on again or they expire.
+    func snapshot(space: String, showsApps: Bool = true) -> JSONObject {
         if !remembered.isEmpty && prune() { persist() }
-        let recent: [JSONObject] = apps.lazy.filter { $0.space == space }.prefix(8).map {
+        let recent: [JSONObject] = !showsApps ? [] : apps.lazy.filter { $0.space == space }.prefix(8).map {
             ["name": $0.name, "at": $0.at]
         }
         let saved: [JSONObject] = summaries.lazy.filter { $0.space == space }.prefix(8).map {
@@ -184,8 +185,8 @@ final class BriefActivity {
 
     // Build a reviewable chat attachment on demand, using only the fields already shown
     // in Brief. Never copy browser source identifiers, links, calendar data or bundle ids.
-    func passage(space: String, digest: JSONObject) -> String {
-        let activity = snapshot(space: space)
+    func passage(space: String, digest: JSONObject, showsApps: Bool = true) -> String {
+        let activity = snapshot(space: space, showsApps: showsApps)
         let pages = (digest["groups"] as? [JSONObject] ?? []).flatMap { $0["tabs"] as? [JSONObject] ?? [] }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -214,8 +215,8 @@ final class BriefActivity {
     // Coalesce host events outside the session's core callback. No polling, background
     // Accessibility reads, or model requests. Ignore transient switches and failed shows.
     func changed(_ shell: Shell) {
+        guard !enabled.isEmpty, pending == nil else { return } // (first: the switch is read from the kept settings)
         guard shell.smartEnabled("smartApps") else { return } // App activity off (or Smart Intelligence off): record nothing new.
-        guard !enabled.isEmpty, pending == nil else { return }
         pending = Task { [weak self, weak shell] in
             guard !Task.isCancelled, let self else { return }
             pending = nil

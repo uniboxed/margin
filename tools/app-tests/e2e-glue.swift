@@ -691,7 +691,16 @@ func glueScenario() async {
     let panel = shell.chatPanel
     check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
           panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.source.title == "Calculator" && panel?.chat.attachment == "")
-    panel?.close()
+    check("...and View › Ask Smart Intelligence is there for it", c.owner?.canAsk?(c) == true)
+    _ = made.source.perform("updateSettings", ["patch": ["smartAsk": false]])
+    let shut = await until(3) { shell.chatPanel == nil }
+    shell.showChat(c, tab: nil)
+    check("Ask switched off closes the conversation, opens none and turns the View menu's item off",
+          shut && shell.chatPanel == nil && c.owner?.canAsk?(c) == false)
+    _ = made.source.perform("updateSettings", ["patch": ["smartAsk": true]])
+    shell.showChat(c, tab: nil)
+    check("...and on again it opens as before", shell.chatPanel?.source.title == "Calculator")
+    shell.chatPanel?.close()
     check("the conversation closes with no retained panel", shell.chatPanel == nil)
     let apps = shell.briefSettings.activity.snapshot(space: first)["apps"] as? [JSONObject] ?? []
     check("the hosted Calculator appears once in this space’s recap", apps.count == 1 && apps.first?["name"] as? String == "Calculator", "\(apps)")

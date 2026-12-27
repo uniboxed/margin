@@ -14,6 +14,7 @@ final class BriefMorning {
     private var running = false
     private var generation = 0
     private var pages: [Int: (request: Int, space: String)] = [:]
+    var waits: Bool { timer != nil } // its timer is on
     var battery: () -> Double? = { charge() }
 
     private static func charge() -> Double? {
@@ -55,6 +56,13 @@ final class BriefMorning {
         timer.tolerance = 30
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    // The kept settings changed: the timer follows its switch at once, and an open Brief page what's shown of it.
+    func settingsChanged(_ shell: Shell) {
+        guard space != nil || !pages.isEmpty else { return }
+        if (timer != nil) != (space != nil && shell.smartEnabled("smartMorning")) { schedule(shell) }
+        publish(shell)
     }
 
     func show(_ shell: Shell, window: Int, request: Int, current: String, enable: Bool?) {
@@ -122,7 +130,7 @@ final class BriefMorning {
                     message["changed"] = true
                 }
             }
-            message["activity"] = shell.briefSettings.activity.snapshot(space: current)
+            message["activity"] = shell.briefSettings.activity.snapshot(space: current, showsApps: shell.smartEnabled("smartApps"))
             if let json = jsonString(message) { controller.push(json, kept: false, kind: "briefPage") }
         }
     }
