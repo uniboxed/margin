@@ -71,3 +71,7 @@ Things to revisit. Remove an item once it's done.
   press on it copies the link. It could drag too, once moved a few points.
 - **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
   (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.
+- **Leaving a split for one page:** the lower page's own title bar is seen for about 0.07 s, Margin's toolbar over it gone first (every
+  browser's pages). **A page in full screen (decisions/2026-12-26-page-full-screen.md):** a small card in its empty place, to go back to it.
+- **Firefox (decisions/2026-12-26-firefox-pages.md):** the add-on signed by Mozilla; site settings, extension buttons and developer
+  tools for its pages; its page's windows left out of "Recently Closed Windows"; "Open Link in New Tab" of its own menu, whose ordinary window stays under Margin's; Windows and Linux.

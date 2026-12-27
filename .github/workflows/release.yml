@@ -5,7 +5,7 @@
 #   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for Chrome and Edge)
 #   Margin-<version>-windows-x64.zip     margin.exe and margin-connector.exe (Windows, compile-checked so far)
 #   Margin-<version>-windows-arm64.zip   the same for Windows on Arm
-#   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip
+#   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
 #                                        the extension builds, for loading by hand while developing
 #
 # Margin.app is signed with a Developer ID and notarized when these secrets are set (Settings → Secrets and
@@ -67,6 +67,7 @@ jobs:
           mkdir -p out
           (cd dist/webkit && zip -qr "../../out/margin-$v-safari-extension.zip" .)
           (cd dist/chromium && zip -qr "../../out/margin-$v-chromium-extension.zip" .)
+          (cd dist/gecko && zip -qr "../../out/margin-$v-firefox-extension.xpi" .)
       - uses: actions/upload-artifact@v7
         with:
           name: extension

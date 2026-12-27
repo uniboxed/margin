@@ -287,6 +287,7 @@ final class StubLaunchEngine: HostedEngine {
     var mayCloseRestored: () -> Bool = { true }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool { safariPid == pid && mayCloseRestored() }
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "stub") }
+    func openBehind(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int) async -> (HostID?, why: String) { (nil, "stub") }
     func show(_ id: HostID) async -> HostResult { .failed(.margin, "stub") }
     func close(_ id: HostID) async {}
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { false }
@@ -340,7 +341,7 @@ final class HostedRig {
         session.safariActive = { w.front.flatMap { w.apps[$0]?.bundle } == FakeHostWorld.safari }
         engine.requestSafariWindow = { await session.requestSafariWindow($0) }
         engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
-        engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1) }
+        engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1, background: $2) }
         engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
         engine.safariCopyWindows = { links.copyWindows(of: $0) }
         engine.safariCopyLink = { links.linkEpoch(of: $0) }
@@ -619,9 +620,10 @@ func preparedBrowserTests(_ library: Library) {
         let lines = prepare(r, "brave")
         check("prepared: an unsupported default browser (brave): Safari, said once",
               lines.filter { $0.contains("isn't supported yet: Safari") }.count == 1, "\(lines.filter { $0.contains("browser") })")
-        check("prepared: the setting's table: Safari, Chrome and Edge, by their bundles",
+        check("prepared: the setting's table: Safari, Chrome, Edge and Firefox, by their bundles",
               DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier
-              && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac"))
+              && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac")
+              && DefaultBrowser.resolve("firefox") == ("firefox", "org.mozilla.firefox"))
         hostRun { await r.engine.quitAll() }
     }
     do {

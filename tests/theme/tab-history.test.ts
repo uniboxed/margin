@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { chromium, webkit } from 'playwright';
 import { buildSync } from 'esbuild';
 import { absent, enginesInScope } from './engines.ts';
+import { untilOr } from '../support/wait.ts';
 import { createTabHistories } from '../../extension/background/tab-history.ts';
 
 const watcher = buildSync({ entryPoints: ['extension/content/tab-history.ts'], bundle: true, write: false, format: 'iife', globalName: 'th' }).outputFiles[0].text;
@@ -33,7 +34,7 @@ for (const [name, engine] of ENGINES) {
       const [page] = await Promise.all([context.waitForEvent('page'), opener.evaluate((u) => { window.open(u, '_blank', 'noopener'); }, a + '/one')]);
       await opener.close();
       const is = async (want: string) => {
-        for (let i = 0; i < 100 && now !== want; i++) await new Promise((r) => { setTimeout(r, 20); });
+        await untilOr(() => now === want, { timeout: 2000 });
         assert.equal(now, want);
       };
       const go = (url: string) => page.evaluate((u) => { setTimeout(() => { location.href = u; }); }, url);

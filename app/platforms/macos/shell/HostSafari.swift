@@ -612,7 +612,7 @@ extension HostEngine {
     }
     // A browser's window on its way: one being made, one opened only to wake a profile, one let go.
     func passing(_ w: ServerWindow) -> Bool {
-        if browserAsks[w.pid]?.held == true || leaving.contains(where: { $0.window == w.number }) { return true }
+        if browserAsks[w.pid]?.held == true || startWindows[w.pid]?.contains(w.number) == true || leaving.contains(where: { $0.window == w.number }) { return true }
         guard let run = safari, w.pid == run.app.pid else { return false }
         return run.asks.held || woken?.windows.contains { $0.number == w.number } == true
     }
@@ -622,7 +622,7 @@ extension HostEngine {
     // Safari on, for a profile's link or the launch's preparation. The person's own, open already: that one.
     func start(bundleId: String) async -> HostApp? {
         guard !quitting else { return nil }
-        if HostTarget.isChromium(bundle: bundleId) { if case .on(let app) = await browserOn(bundleId) { return app }; return nil }
+        if HostTarget.isItemBrowser(bundle: bundleId) { if case .on(let app) = await browserOn(bundleId) { return app }; return nil }
         guard bundleId == options.safariBundle else { return nil }
         if case .on(let run) = await safariOn() { return run.app }
         return runningSafari

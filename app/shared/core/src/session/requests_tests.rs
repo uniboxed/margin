@@ -1951,6 +1951,48 @@ fn show_item(s: &Session, world: &World, item: &str, answer: &mut dyn FnMut(&Com
 }
 
 #[test]
+fn back_for_an_item_with_a_window_of_its_own_names_that_window() {
+    let (s, world, _) = item_windows_world(2);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    show_item(&s, &world, "w2", &mut engine);
+    let out = s.input(&json!({ "type": "navigate", "kind": "goBack", "window": 1 }));
+    let made = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostShow" => json!({ "result": { "tabId": 501, "created": false } }),
+        c => engine(c),
+    });
+    let asked: Vec<_> = made
+        .iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind, payload, .. } => Some((kind.as_str(), Value::Object(payload.clone()))),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("hostShow", json!({ "windowId": 92, "itemId": "w2", "url": "https://2.example/" })),
+            ("goBack", json!({ "tabId": 501 }))
+        ],
+        "never -1: Firefox finds no tab in no window"
+    );
+}
+
+#[test]
+fn an_items_row_goes_back_to_its_page_in_a_full_screen_of_its_own() {
+    let (s, world, _) = item_windows_world(1);
+    let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
+    show_item(&s, &world, "w1", &mut engine);
+    let opens =
+        |made: &[Command]| made.iter().filter(|c| matches!(c, Command::Engine { op, .. } if op == "open")).count();
+    let again = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(opens(&again), 0, "shown already: nothing opened");
+    world.not_alone.borrow_mut().push("edge:p-e1@w1".into());
+    let back = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(opens(&back), 1, "the engine asked for it again: it goes to the page's full screen");
+}
+
+#[test]
 fn an_items_window_made_again_with_its_browsers_toolbar_is_the_items_from_then_on() {
     let (s, world, _) = item_windows_world(1);
     let mut engine = item_engine(&s, |_| json!({ "result": { "ok": true } }));
@@ -2503,6 +2545,25 @@ fn an_items_window_asked_in_the_background_is_made_without_the_keys() {
         c => usual(c),
     });
     assert_eq!(asked.borrow()[0]["background"], json!(true));
+}
+
+// A window made as its page opened it (Firefox's): its item's, told on as open before it was asked for.
+#[test]
+fn an_items_window_its_page_opened_is_told_as_there() {
+    for there in [true, false] {
+        let (s, world, _) = item_windows_world(1);
+        s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+        s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+        let call = json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main", "item": "w1" } });
+        let seen = pump(&s, &world, s.input(&call), &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "newWindow" => {
+                json!({ "result": { "windowId": 90, "state": "normal", "type": "popup", "there": there } })
+            }
+            c => usual(c),
+        });
+        let Some(Command::Reply { value, .. }) = seen.last() else { panic!("answered") };
+        assert_eq!(value.get("there").cloned(), there.then(|| json!(true)));
+    }
 }
 
 #[test]

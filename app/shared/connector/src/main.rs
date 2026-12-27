@@ -1,11 +1,12 @@
-//! Margin's connector (docs/PROTOCOL.md "Transport (Chrome and Edge, on the Mac)"): the program Chrome, Edge and
-//! the other Chromium browsers start for Margin's extension through native messaging, one per native port and
+//! Margin's connector (docs/PROTOCOL.md "Transport (Chrome, Edge and Firefox, on the Mac)"): the program Chrome,
+//! Edge, the other Chromium browsers and Firefox start for Margin's extension through native messaging, one per native port and
 //! one per one-off message. It passes the browser's messages to the running Margin app (Margin.app's
 //! RelayLink.swift) and the app's back, as Safari's extension handler does for Safari: the link itself is then
 //! the copy's WebSocket to the app. The same program on every OS; what differs (how it reaches the app, which
 //! browser started it, how it starts the app, where host files go) is in unix.rs and windows.rs.
 //!
 //!   margin-connector chrome-extension://<id>/      started by the browser (stdio: its framing)
+//!   margin-connector <host file> margin@…          started by Firefox (the same framing)
 //!   margin-connector --install [--support <dir>]   writes the browsers' host files (the app runs it at launch)
 //!
 //! For the tests: MARGIN_CONNECTOR_SOCKET (another socket), MARGIN_CONNECTOR_NO_LAUNCH (never start the app),

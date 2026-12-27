@@ -28,6 +28,7 @@ final class HostEngine {
         var quitWait = HostCore.wait("quitWait", 6.0)
         var lookEvery = 0.05
         var launchWait = HostCore.wait("launchWait", 10.0)
+        var startWindowWait = 30.0 // the window a browser starts with, open for its copy to link: no longer
         var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there
         var frontWait = 1.5 // a window asked to the front is there by then
         var nextWindowWait = 3.0 // a window gone while its app starts (a splash): its next one by then
@@ -39,7 +40,6 @@ final class HostEngine {
         // (The last: System Settings' "Tint window background with wallpaper color" off, for that app alone. On Margin's Desktop the
         // wallpaper is behind nothing, and every sidebar was in its orange, 2026-12-24.)
         var appArguments = ["-NSDisableAutomaticTermination", "YES", "-NSAutomaticWindowAnimationsEnabled", "NO", "-AppleReduceDesktopTinting", "YES"]
-        var chromiumArguments = ["--no-startup-window"]
         // (A browser's windows drawn with square corners, for this run of it alone, so that nothing of a page has to lie out of
         // sight under Margin's panel: AppKit's own radius of a titled window, an undocumented default. 0 is taken as none
         // given. Chromium reads a word without a dash as an address, and with no window at its start opens none. Where macOS
@@ -58,6 +58,7 @@ final class HostEngine {
         let byMargin: Bool // started by this Margin (quit with it); else the person's own, given back as it was
         let ax: HostAX
         var window: Int
+        var inFull = false // left in a full screen of its own, a film's (`leavesFull`)
         var leaves: Task<Void, Never>? // watched for a full screen of its own, just started, and taken out of it (`leavesFull`)
         var resizable: Bool
         var phase: Phase = .parked
@@ -141,7 +142,7 @@ final class HostEngine {
         return 17
     }
     static let hideFromDockKey = "hideAppsFromDock"
-    static func browserName(_ browser: String) -> String { browser == "edge" ? "Edge" : browser == "chrome" ? "Chrome" : browser }
+    static func browserName(_ browser: String) -> String { HostTarget.itemBrowser(browser)?.name ?? browser }
 
     var options: Options
     let sys: HostSystem
@@ -181,6 +182,7 @@ final class HostEngine {
     var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
     var outsideFronted: pid_t? // the last of them that came in front
     var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
+    var comesHomeWith: (() -> Void)? // Margin's own shown, where it wouldn't either
     var goesHomeWith: (() -> Void)? // the person's Desktop shown, where macOS didn't go to it by itself
     // Safari (HostSafari.swift): the one Margin started, its start under way, its windows still to be closed by their
     // copies, and the ones opened only to wake a profile.
@@ -189,7 +191,7 @@ final class HostEngine {
     var leaving: [Leaving] = []
     var woken: Woken?
     var ahead: Task<Void, Never>?, aheadAfter = -10.0 // (one that failed: not again before then)
-    // Chrome and Edge (HostBrowser.swift): a start under way, and one new window of each at a time.
+    // Chrome, Edge and Firefox (HostBrowser.swift): a start under way, and one new window of each at a time.
     var browserStarts: [String: Task<BrowserStart, Never>] = [:]
     var browserAsks: [pid_t: Turns] = [:]
     var bars: [pid_t: Bar] = [:] // what's round a page of that browser's then, as last read
@@ -244,7 +246,9 @@ final class HostEngine {
     var roams = false // Safari is on no Desktop in particular
     var requestSafariWindow: ((String?) async -> HostSafariWindow?)?
     var requestRoleWindow: ((String?, SafariRole) async -> HostSafariWindow?)?
-    var requestBrowserWindow: ((String?, String?) async -> HostSafariWindow?)?
+    var requestBrowserWindow: ((String?, String?, Bool) async -> HostSafariWindow?)?
+    var browserLinked: ((String) -> Bool)? // a copy of Margin in that browser is linked
+    var startWindows: [pid_t: Set<Int>] = [:] // those a browser started with (`ItemBrowser.startsWithWindow`), until they're closed
     var closeSafariWindow: ((String?, Int) async -> Bool)?
     // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
     var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
@@ -424,7 +428,7 @@ final class HostEngine {
             // ⌘ alone, a shortcut's of Margin's, means nothing to them.)
             await letsGo(id, bundle) { $0 != "command" }
             guard !quitting, opening[id]?.closes != true else { return .failed(given.step, given.why) }
-            let arguments = HostTarget.isChromium(bundle: bundle) ? [] : options.appArguments // (they read those as addresses to open)
+            let arguments = HostTarget.itemBrowser(bundle: bundle)?.readsWords == true ? [] : options.appArguments // (they read those as addresses to open)
             let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: false) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: false)
             guard asked else { return .failed(.launch, "couldn't be started") }
             var found: HostApp?
@@ -637,8 +641,27 @@ final class HostEngine {
         guard let id, let o = opening[id] else { return nil }
         return { o.closes ? nil : o.picks > 0 }
     }
-    // One just started that goes into a full screen a moment after its window was found (later than that it's the person's
-    // doing, a film's own button: left alone).
+    // Its window in a full screen of its own (not Margin's, when that's in one itself), by the window server.
+    private func inOwnFull(_ h: Host) -> Bool {
+        guard let its = sys.spaces(window: h.window)?.first, sys.spaceType(its) == ManagedSpace.fullScreenType else { return false }
+        return sys.spaces(window: marginWindow)?.contains(its) != true
+    }
+    private func filmed(_ h: Host) -> Bool { h.inFull && inOwnFull(h) }
+    // The other half of a split whose one is at its film: that one has the keys on Margin's Desktop.
+    private var besideFilm: Host? {
+        guard visible.count > 1, case let its = visible.keys.compactMap({ hosts[$0] }), its.contains(where: filmed) else { return nil }
+        return its.filter { !filmed($0) }.max { visible[$0.id]?.z ?? 0 < visible[$1.id]?.z ?? 0 }
+    }
+    private func toBeside() async -> Bool {
+        guard let other = besideFilm else { return false }
+        return await serial { visible[other.id] != nil ? await bring(other) : false }
+    }
+    var atFilm: Bool { shown.flatMap { hosts[$0] }.map(filmed) == true } // what's shown is
+    // One just started that goes into a full screen a moment after its window was found (`within`).
+    // Later than that it's the person's doing, a film's own button: left in it (`inFull`; it was pulled out at once, a page's film
+    // too, 2026-12-26) till it's out by itself, and in its place then. Margin's Desktop swiped to meanwhile: the film goes on,
+    // its place empty, and its row goes back to it. (Taken out from there, macOS put its window on the Desktop before Margin's
+    // and went to that.)
     private func leavesFull(_ h: Host, within seconds: Double? = nil) {
         guard h.leaves == nil else { return }
         h.leaves = Task {
@@ -648,10 +671,17 @@ final class HostEngine {
                 guard sys.now() - t0 < seconds, hosts[h.id] === h, !quitting else { return }
                 await sys.sleep(0.05)
             }
-            guard hosts[h.id] === h, await outOfFullScreen(h.pid, h.window, h.ax, asked: { [self] in
+            // (macOS slides to it for 0.7 s, and shows Margin's Desktop a while before one that's left is out: that one says so already.)
+            while seconds == nil, inOwnFull(h), sys.now() - t0 < 1.2 {
+                guard !desktopAway else { h.inFull = true; return }
+                await sys.sleep(0.05)
+            }
+            let itself = seconds == nil && !inOwnFull(h)
+            guard hosts[h.id] === h, !quitting else { return }
+            if !itself { guard await outOfFullScreen(h.pid, h.window, h.ax, asked: { [self] in
                 guard hosts[h.id] === h else { return nil }
                 return visible[h.id] != nil || held || (opening[h.id]?.picks ?? 0) > 0
-            }) else { return unveil() }
+            }) else { return unveil() } }
             if seconds != nil, case .app(let bundle) = h.target { wentFull?(bundle, true) }
             await serial {
                 guard hosts[h.id] === h else { return }
@@ -784,6 +814,12 @@ final class HostEngine {
         // (While the Dock still keeps its strip, macOS cuts every window to the height above it.)
         let t0 = sys.now()
         while clear?() == false, sys.now() - t0 < 0.7 { await sys.sleep(0.008) }
+        if h.inFull || visible[h.id] != nil && opening[h.id] == nil, h.leaves == nil {
+            let full = inOwnFull(h)
+            if h.inFull, full { return true }
+            h.inFull = false
+            if full { leavesFull(h); return false }
+        }
         if h.isPage, !h.cornersRead, let r = sys.corners(window: h.window) { (h.cornersRead, h.rounded) = (true, r.contains { $0 > 0 }) }
         let want = aim(h), last = h.kept
         guard want.width > 40, want.height > 40 else { return false }
@@ -1117,13 +1153,14 @@ final class HostEngine {
         return its.contains { sys.bounds(window: $0).map { CGRect(x: $0.minX, y: $0.minY, width: 90, height: 40).contains(p) } ?? false }
     }
     // (`wanted`: no longer waited for once it says no. An app that hangs held the next pick for all of `frontWait`.)
-    private func bring(_ h: Host, within: Double? = nil, wanted: (@MainActor () -> Bool)? = nil) async -> Bool {
+    private func bring(_ h: Host, within: Double? = nil, goes: Bool = false, wanted: (@MainActor () -> Bool)? = nil) async -> Bool {
         let pid = h.pid, window = h.window, ax = h.ax, t0 = sys.now()
         // (Margin hidden: its own activation, as the app shown went first, asked for that one back, and it stood on the
         // Desktop by itself with the keys, 2026-12-23.)
         guard !hidden else { return true }
-        if visible[h.id] != nil, case let its = visible.keys.compactMap({ hosts[$0] }), case let pairs = pairs(its), !pairs.isEmpty { return await pile(its, pairs, focused: h, wanted: wanted) }
-        if order().first == window, isFront(pid), !covered([window]) {
+        if !goes, filmed(h) { return true }
+        if visible[h.id] != nil, case let its = visible.keys.compactMap({ hosts[$0] }).filter({ $0 === h || !filmed($0) }), case let pairs = pairs(its), !pairs.isEmpty { return await pile(its, pairs, focused: h, wanted: wanted) }
+        if order().first == window, isFront(pid), !covered([window]), !filmed(h) || desktopAway {
             Task { await sys.sleep(0.03); await rekey(pid) }
             return true
         }
@@ -1177,6 +1214,10 @@ final class HostEngine {
     private var absent: Set<HostID> = []
     private func bring(_ items: [Item], focused: HostID, wanted: (@MainActor () -> Bool)? = nil) async -> Bool {
         absent = []
+        // (One of them at its film: that alone when it's the one picked, else the others.)
+        if let film = items.first(where: { filmed($0.host) }), items.count > 1 {
+            return await bring(film.host.id == focused ? [film] : items.filter { !filmed($0.host) }, focused: focused, wanted: wanted)
+        }
         if case let its = items.map(\.host), case let pairs = pairs(its), !pairs.isEmpty { return await pile(its, pairs, focused: its.first { $0.id == focused }!, wanted: wanted) }
         let list = items.filter { $0.host.id != focused }.sorted { $0.z < $1.z }.map(\.host), last = items.first { $0.host.id == focused }!.host
         if !list.isEmpty {
@@ -1219,7 +1260,7 @@ final class HostEngine {
             letGo() // (the screen: not held any longer for it)
             count("a split raised one by one")
         }
-        for h in list + [last] { if await !bring(h, within: h === last ? nil : 0.8, wanted: wanted) { absent.insert(h.id) } }
+        for h in list + [last] { if await !bring(h, within: h === last ? nil : 0.8, goes: h === last, wanted: wanted) { absent.insert(h.id) } }
         return absent.isEmpty
     }
 
@@ -1413,7 +1454,7 @@ final class HostEngine {
         }
         (mends.tries, mends.last) = (mends.tries + 1, sys.now())
         count("a split's windows piled again")
-        raiseShown()
+        if besideFilm != nil { Task { _ = await toBeside() } } else { raiseShown() }
         lookSoon()
     }
 
@@ -1877,6 +1918,18 @@ final class HostEngine {
         if here, let f = sys.frontApp(), f != own, !pids.contains(f) { holdsItsStage() }
         if here, let id = pickedAway, let h = hosts[id], visible[id] == nil, isFront(h.pid) { note("\(id): picked on another Desktop"); emit(.broughtForward(id)) }
         if here { pickedAway = nil }
+        if !here { for h in visible.keys.compactMap({ hosts[$0] }) where h.leaves == nil && !h.inFull && inOwnFull(h) { h.inFull = true; count("left in a full screen of its own"); note("\(h.id): in a full screen of its own: left in it") } }
+        // (Its film left on: macOS raises another window of its app here, over the empty place.)
+        if here, !hidden, let h = visible.keys.lazy.compactMap({ self.hosts[$0] }).first(where: filmed) {
+            Task {
+                for wait in [0, 0.1, 0.3] {
+                    await sys.sleep(wait)
+                    guard filmed(h), !desktopAway, await h.ax.isFullScreen(pid: h.pid, window: h.window) == true, !desktopAway else { continue }
+                    look()
+                    if await !toBeside(), isFront(h.pid) { await keysHome() }
+                }
+            }
+        }
         if here, !hidden { Task { await straighten() }; Task { for wait in [0.03, 0.1, 0.3] { await sys.sleep(wait); await keysToUnder() } } }
         if !here, !hidden, !quitting { topIsMain() }
     }
@@ -2133,6 +2186,20 @@ final class HostEngine {
         }
     }
 
+    // A page a page of its opened behind itself (⌘ or the middle button on a link): its window made and put in its place out of
+    // sight, what's shown and its keys as they were.
+    func openBehind(_ target: HostTarget, in p: HostPlacement, marginWindow w: Int) async -> (HostID?, why: String) {
+        guard !quitting else { return (nil, "Margin is quitting") }
+        if marginWindow == 0 { (placement, marginWindow) = (p, w) }
+        let o = ready(target, rect: nil, takeOutside: false, ahead: true)
+        while o.outcome == nil { await sys.sleep(0.02) }
+        switch o.outcome {
+        case .ready(let h): return (h.id, "")
+        case .failed(_, let why): return (nil, why)
+        case nil: return (nil, "")
+        }
+    }
+
     func setLayout(main: HostTarget, mainRect: CGRect? = nil, extras: [HostExtra], focused: HostID? = nil, in p: HostPlacement, marginWindow w: Int, marginSpace: UInt64,
                    wanted: (@MainActor () -> Bool)? = nil) async -> [HostID: HostResult] {
         let t0 = sys.now(), from = inFront, held = holds
@@ -2288,7 +2355,7 @@ final class HostEngine {
         guard visible[id] != nil, let h = hosts[id] else { return false }
         // (A window of its own pressed: in front by that, its page not over it.)
         let own = pressedOwn.host == id && sys.now() - pressedOwn.at < 0.5
-        if !fronted, !own { guard await serial({ await bring(h) }) else { return false } }
+        if !fronted && !own || filmed(h) { guard await serial({ await bring(h, goes: true) }) else { return false } }
         guard visible[id] != nil else { return false }
         shown = id
         say()
@@ -2299,7 +2366,7 @@ final class HostEngine {
     func raiseShown(besides front: Int? = nil, anyway: Bool = false) {
         guard !quitting, !hidden, lent?.opens != true, !switching || anyway else { return } // (a switch under way raises its own)
         if front == nil, backToTurned() { return }
-        let its = visible.keys.compactMap { hosts[$0] }, pairs = pairs(its), over = ownOver()
+        let its = visible.keys.compactMap { hosts[$0] }.filter { !filmed($0) }, pairs = pairs(its), over = ownOver()
         // (Some of them under others, one of these the front app: raised one by one they'd go under that one's.)
         if !pairs.isEmpty, let f = sys.frontApp(), f != own, let h = its.first(where: { $0.id == shown && $0.pid == f }) ?? its.first(where: { $0.pid == f }) {
             returning = Task {
@@ -2327,6 +2394,18 @@ final class HostEngine {
     func comeBack() { comeBack(looked: false) }
     private func comeBack(looked: Bool) {
         guard !quitting, !hidden, !switching, let id = shown, let h = hosts[id], !backToTurned() else { return }
+        // (In a full screen of its own: Margin's Desktop. Raised, it went back to its film, 2026-12-26.)
+        if visible.keys.contains(where: { hosts[$0].map(filmed) == true }) {
+            raiseShown()
+            // (macOS goes there by itself, most times.)
+            guard desktopAway else { return }
+            Task {
+                let t0 = sys.now()
+                while desktopAway, !elsewhere, sys.now() - t0 < 0.9 { await sys.sleep(0.05) }
+                if desktopAway, isFront(self.own), atFilm, !hidden, !quitting { comesHomeWith?() }
+            }
+            return
+        }
         // (Not in view: hidden just now by its own menu, and Margin in front only for that. Its own word comes first, `hid`.)
         if !looked, sys.orderedIn(window: h.window) == false { Task { await sys.sleep(0.05); comeBack(looked: true) }; return }
         // (There already: a click on the Dock's icon says so twice, as Margin becomes active and up to 0.3 s after.)
@@ -2381,6 +2460,13 @@ final class HostEngine {
     }
     func activateShown(at point: CGPoint? = nil) async {
         guard !quitting, !hidden, let id = shown, let h = hosts[id], !left(since: nil) else { return } // (another app in front by now: it keeps the keys)
+        // (At its film: a press on its empty place goes there.)
+        if filmed(h) {
+            if let point, (visible[id]?.rect ?? placement.page).contains(point) {
+                _ = await serial { visible[id] != nil ? await bring(h, goes: true) : true }
+            } else { _ = await toBeside() }
+            return
+        }
         if let point, sys.bounds(window: h.window)?.contains(point) == true || ownAt(point) != nil { return } // (the press itself does it)
         if backToTurned() { return }
         let over = ownOver() // (a window of its own over it: that one has the keys)
@@ -3352,8 +3438,14 @@ final class HostEngine {
         guard !hidden else { return }
         let list = sys.onScreenWindows()
         if let list { sortWindows(list) }
-        let seen = visible.keys.compactMap { hosts[$0] }
-        guard !seen.isEmpty else { (seconds, small) = ([], []); letThrough([]); return letInFront(nil) }
+        let seen = visible.keys.compactMap { hosts[$0] }.filter { !inOwnFull($0) } // (on its way there it was raised over Margin's, again and again)
+        guard !seen.isEmpty else {
+            // (Its place empty, what's shown at its film: another page of its browser's over that.)
+            if atFilm, !following, !switching, let list, let base = list.firstIndex(where: { $0.number == marginWindow }), case let held = Set(heldWindows), list[..<base].contains(where: { held.contains($0.number) }) { restack?() }
+            (seconds, small) = ([], [])
+            letThrough([])
+            return letInFront(nil)
+        }
         guard let list else { return }
         // (Another Desktop shown, or another app's full screen: none of it is there to look at. The windows gone from view
         // were taken for minimized ones, and Margin came back by itself each time it was left.)
@@ -3489,7 +3581,7 @@ final class HostEngine {
     // Apps Margin started that run on with their last window closed (Music, as it plays).
     private var windowless: [HostApp] {
         launched.values.filter { a in
-            a.bundleId != options.safariBundle && !HostTarget.isChromium(bundle: a.bundleId) && closing[a.bundleId] == nil && sys.processRuns(pid: a.pid) && !hosts.values.contains { $0.pid == a.pid }
+            a.bundleId != options.safariBundle && !HostTarget.isItemBrowser(bundle: a.bundleId) && closing[a.bundleId] == nil && sys.processRuns(pid: a.pid) && !hosts.values.contains { $0.pid == a.pid }
         }
     }
     func quitAll(keeping: Set<pid_t> = [], alsoQuitting: [HostApp] = []) async {
@@ -3524,7 +3616,7 @@ final class HostEngine {
         func asks(_ a: HostApp) async -> Bool { await asking(a) == true }
         let t0 = sys.now(), ends = mine.map { a in
             Task {
-                if HostTarget.isChromium(bundle: a.bundleId) { await pages.value } // (else it opens them again at its next start)
+                if HostTarget.isItemBrowser(bundle: a.bundleId) { await pages.value } // (else it opens them again at its next start)
                 return (a, await quits(a.pid, within: 3) { await asks(a) })
             }
         }
@@ -3612,7 +3704,7 @@ final class HostEngine {
         guard !seconds.isEmpty, let w = sys.onScreenWindows()?.first(where: { $0.isWindow && $0.pid != own && $0.bounds.contains(p) }) else { return nil }
         return seconds.contains(w.number) ? w : nil
     }
-    func showsAlone(_ id: HostID) -> Bool { !visible.contains { $0.key != id || $0.value.rect != nil } }
+    func showsAlone(_ id: HostID) -> Bool { !visible.contains { $0.key != id || $0.value.rect != nil } && hosts[id].map(filmed) != true } // (at its film: its row goes there)
     func minimum(of id: HostID) -> CGSize? { hosts[id]?.floor }
     // (None where a window can lie under another's: its pane then goes as small as any, and the arrow that opens it to fit its
     // app is its minimum's.)

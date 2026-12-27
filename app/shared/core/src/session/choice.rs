@@ -15,10 +15,14 @@ pub fn resolve(profile: Option<&str>, linked: &[&str]) -> String {
     linked.iter().min().map_or_else(|| DEFAULT_PROFILE.to_owned(), |p| (*p).to_owned())
 }
 
-/// The browsers Margin hosts on the Mac by the setting's value: Safari, and Chrome and Edge, whose web items each have
-/// a window of their own (decisions/2026-12-18-mac-chromium-hosting.md).
-pub const SUPPORTED_BROWSERS: &[(&str, &str)] =
-    &[("safari", "com.apple.Safari"), ("chrome", "com.google.Chrome"), ("edge", "com.microsoft.edgemac")];
+/// The browsers Margin hosts on the Mac by the setting's value: Safari, and Chrome, Edge and Firefox, whose web items
+/// each have a window of their own (decisions/2026-12-18-mac-chromium-hosting.md, 2026-12-26-firefox-pages.md).
+pub const SUPPORTED_BROWSERS: &[(&str, &str)] = &[
+    ("safari", "com.apple.Safari"),
+    ("chrome", "com.google.Chrome"),
+    ("edge", "com.microsoft.edgemac"),
+    ("firefox", "org.mozilla.firefox"),
+];
 
 /// A hosted browser's bundle id on the Mac, by its name (`chrome`); none: not one Margin hosts.
 pub fn browser_bundle(name: &str) -> Option<&'static str> {
@@ -56,6 +60,7 @@ mod tests {
             (Some("safari\n"), ("safari", "com.apple.Safari", false)),
             (Some("chrome"), ("chrome", "com.google.Chrome", true)),
             (Some(" Edge"), ("edge", "com.microsoft.edgemac", true)),
+            (Some("Firefox"), ("firefox", "org.mozilla.firefox", true)),
             (Some("brave"), ("safari", "com.apple.Safari", false)),
             (Some(""), ("safari", "com.apple.Safari", false)),
             (Some("\u{200b}safari"), ("safari", "com.apple.Safari", true)),
@@ -71,6 +76,7 @@ mod tests {
         assert_eq!(browser_bundle("safari"), Some("com.apple.Safari"));
         assert_eq!(browser_bundle("chrome"), Some("com.google.Chrome"));
         assert_eq!(browser_bundle("edge"), Some("com.microsoft.edgemac"));
+        assert_eq!(browser_bundle("firefox"), Some("org.mozilla.firefox"));
         assert_eq!(browser_bundle("brave"), None);
     }
 

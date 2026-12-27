@@ -1,6 +1,6 @@
 [package]
 name = "margin-connector"
-description = "Margin's connector: the program Chrome, Edge and the other Chromium browsers start to reach Margin's app"
+description = "Margin's connector: the program Chrome, Edge, the other Chromium browsers and Firefox start to reach Margin's app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,7 @@ serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+margin-gecko = { path = "../../engines/gecko" }
 
 [target.'cfg(windows)'.dependencies]
 margin-windows = { path = "../../platforms/windows" }

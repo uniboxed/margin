@@ -44,6 +44,20 @@ export async function windowCall<T>(what: string, message: { windowId: number, n
   }
 }
 
+// A window closed: answered once it's gone, by the browser's answer or its word that it went. (Firefox begins to wait for
+// that word only after it has closed the window, so one that goes at once is answered at the next window's closing, 99 s
+// later on the real screen: its ext-windows.js `remove`, 162 and 163, 2026-12-26.)
+export async function closesWindow(id: number): Promise<void> {
+  let heard = (_id: number) => {};
+  const gone = new Promise<void>((done) => { heard = (w) => { if (w === id) done(); }; });
+  api.windows.onRemoved?.addListener(heard);
+  try {
+    await Promise.race([api.windows.remove(id), gone]);
+  } finally {
+    api.windows.onRemoved?.removeListener?.(heard);
+  }
+}
+
 // setWindowState: the window to full screen or back to normal, focused only if asked. Then Safari's word on it every
 // TIMING.pollMs until the state lands (a full-screen change animates), TIMING.landMs at most, and the
 // window list sent at once so the app hears it without the list's 1 s wait. With `land: false` (Margin.app hosting

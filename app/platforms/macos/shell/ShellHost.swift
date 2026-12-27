@@ -158,6 +158,7 @@ extension Shell {
         engine.veilNears = { [weak windows] in windows?.veilNears() }
         engine.veilChanged = { [weak windows] v in windows?.veil(v) }
         engine.homeDesktop = { [weak windows] in windows?.own?.homeNow ?? 0 }
+        engine.comesHomeWith = { [weak windows] in _ = windows?.own?.show(own: true) }
         engine.goesHomeWith = { [weak windows] in _ = windows?.own?.show(own: false) }
         windows.onAppStarts = { [weak engine] in engine?.outsideStarts($0) }
         desktop?.stays = { [weak engine] in engine?.onSpace(here: $0) }
@@ -174,6 +175,7 @@ extension Shell {
         desktop?.keysBack = { [weak windows] in windows?.front?.returnKeys() }
         desktop?.displaysChanged = { [weak engine] in engine?.displaysChanged() }
         desktop?.raiseShown = { [weak engine] in engine?.raiseShown() }
+        desktop?.atFilm = { [weak engine] in engine?.atFilm == true }
         desktop?.comeBack = { [weak engine] in engine?.comeBack() }
         windows.hideHeld = { [weak engine] in await engine?.hideAll() }
         windows.showHeld = { [weak engine] in await engine?.showAll() }

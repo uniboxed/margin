@@ -1,16 +1,17 @@
-// A Chrome or Edge page: each web item's is a window of its own, a popup its browser's copy makes round the item's tab
-// (margin-core `item_popups`, as on Windows): a title bar, no tabs and no address field (read on macOS 27.3, 2026-12-23), so
-// it lies over the page area as a page of Safari's does, its title bar under Margin's toolbar.
+// A page of Chrome's, Edge's or Firefox's: each web item's is a window of its own, a popup its browser's copy makes round
+// the item's tab (margin-core `item_popups`, as on Windows): a title bar, no tabs and no address field (read on macOS 27.3,
+// 2026-12-23), so it lies over the page area as a page of Safari's does, its title bar under Margin's toolbar.
 //
-// - The browser is a run of Margin's own, started with no window and no Dock icon. The person's own, open already, is left
-//   alone. It runs on when its last page closes, and quits with Margin.
+// - The browser is a run of Margin's own, started with no window and no Dock icon (Firefox: with an empty
+//   one, closed again, and its icon). The person's own, open already, is left alone. It runs on when its last page closes,
+//   and quits with Margin.
 // - A window is asked of its copy, one at a time: it's the one that wasn't there before.
 
 import AppKit
 
 extension HostEngine {
     enum BrowserStart { case on(HostApp), failed(HostStep, String) }
-    // What's above the page in a popup of Chromium's: its title bar alone, its buttons in the middle of it (else as high as
+    // What's above the page in such a popup: its title bar alone, its buttons in the middle of it (else as high as
     // macOS makes one for Margin).
     private func titleBar(_ ax: HostAX, _ pid: pid_t, _ window: Int) async -> CGFloat {
         let button = await ax.titleButtons(pid: pid, window: window)?.first
@@ -39,8 +40,13 @@ extension HostEngine {
         }
         guard !quitting else { return .failed(given.step, given.why) }
         let t1 = sys.now()
-        let arguments = options.chromiumArguments + options.squareArguments
-        let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: false) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: false)
+        guard let its = HostTarget.itemBrowser(bundle: bundle) else { return .failed(.launch, "not a browser Margin hosts") }
+        // (Those with no word an address is read from take an app's too: its windows in place at once, not grown and faded in.)
+        let arguments = its.arguments + (its.readsWords ? [] : options.appArguments) + options.squareArguments
+        // (One that starts with a window starts hidden. Firefox: with a Dock icon always, as it takes one with the first window
+        // it shows, its nsCocoaWindow::Show, and started without it came to the front by that, over Margin, 2026-12-26.)
+        let hidden = its.startsWithWindow
+        let asked = hidesFromDock() && !hidden ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: hidden) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: hidden)
         guard asked else { return .failed(.launch, "couldn't be started") }
         var found: HostApp?
         while found == nil, sys.now() - t1 < options.launchWait { // (Margin quitting too: it's quit with the rest)
@@ -51,14 +57,50 @@ extension HostEngine {
         launched[app.pid] = app
         saveMarker()
         staysHere(app)
-        note("\(bundle) started in \(ms(t1)) ms, with no window")
+        note("\(bundle) started in \(ms(t1)) ms\(its.startsWithWindow ? "" : ", with no window")")
+        if its.startsWithWindow { Task { await dropsStart(app, its) } }
         return .on(app)
+    }
+    // The empty window it started with, hidden with its browser: unhidden once it's there (the browser's extensions don't
+    // run before; an unhidden app's windows come in under the front one's) and put under Margin, closed once its copy has
+    // linked (or none has in all that time). It's no page's: no page's window is asked for before it's known.
+    private func dropsStart(_ app: HostApp, _ its: HostTarget.ItemBrowser) async {
+        let pid = app.pid, t0 = sys.now()
+        startWindows[pid] = []
+        defer { startWindows[pid] = nil }
+        func lives() -> Bool { sys.processRuns(pid: pid) && !quitting }
+        var linked = false
+        while lives(), !linked, sys.now() - t0 < options.startWindowWait {
+            if startWindows[pid]?.isEmpty == true {
+                let there = (sys.serverWindows(pid: pid) ?? []).filter { $0.layer == 0 && $0.bounds.width >= 200 && $0.bounds.height >= 100 }.map(\.number)
+                if !there.isEmpty {
+                    await untilShown(lives) // (Margin hidden, the browser with it)
+                    guard lives() else { return }
+                    _ = sys.unhide(pid: pid)
+                    startWindows[pid] = Set(there)
+                    restack?()
+                    if !visible.isEmpty { raiseShown(anyway: true) }
+                }
+            }
+            linked = startWindows[pid]?.isEmpty == false && browserLinked?(its.id) == true
+            if !linked { await sys.sleep(options.every) }
+        }
+        let ax = sys.accessibility()
+        for n in startWindows[pid] ?? [] where lives() {
+            let t = sys.now()
+            while lives(), sys.bounds(window: n) != nil, sys.now() - t < 3 {
+                _ = await ax.close(pid: pid, window: n)
+                let asked = sys.now()
+                while sys.bounds(window: n) != nil, sys.now() - asked < 0.5 { await sys.sleep(options.every) }
+            }
+            note("\(its.name): the window it started with \(sys.bounds(window: n) == nil ? "closed" : "still open") \(ms(t0)) ms after its start\(linked ? "" : ", no copy linked")")
+        }
     }
 
     // Its window: the browser on, a window asked of its copy (linked by the session before) and found. Given up for another
     // pick before it's asked for, never after: it's kept for the next pick of it.
     func openBrowser(_ target: HostTarget, rect: CGRect?, for o: Opening) async -> Outcome {
-        guard let its = target.chromium, let profile = target.copyWindow?.profile else { return .failed(.window, "not a browser's page") }
+        guard let its = target.itemPage, let profile = target.copyWindow?.profile else { return .failed(.window, "not a browser's page") }
         let id = target.id, t0 = sys.now(), name = Self.browserName(its.browser)
         func givenUp() -> Bool { quitting || !o.ahead && (o.picks == 0 || o.wanted?() == false) }
         let app: HostApp
@@ -75,6 +117,8 @@ extension HostEngine {
             starting[pid] = id
             defer { if starting[pid] == id { starting[pid] = nil } }
             if first { onEveryStage(pid) }
+            let t1 = sys.now()
+            while startWindows[pid]?.isEmpty == true, sys.now() - t1 < options.windowWait { await sys.sleep(options.every) }
             // (A hidden app's new window is never drawn.)
             asleep.remove(pid)
             if sys.isHidden(pid: pid) == true {
@@ -83,14 +127,13 @@ extension HostEngine {
                 while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
             }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
-            let t1 = sys.now()
-            guard let made = await requestBrowserWindow?(profile, its.item) else {
+            guard let made = await requestBrowserWindow?(profile, its.item, o.ahead && o.picks == 0) else {
                 return givenUp() ? .failed(given.step, given.why) : .failed(.window, "\(name)'s extension wasn't asked for a window (no link)")
             }
             var number: Int?
             let t2 = sys.now() // (the ask can wait for a link that went down)
             while number == nil, sys.now() - t2 < options.windowWait, sys.processRuns(pid: pid), !quitting {
-                number = newWindow(pid, besides: there, near: made.bounds)
+                number = newWindow(pid, besides: made.there ? startWindows[pid] ?? [] : there, near: made.bounds)
                 if number == nil { await sys.sleep(options.every) }
             }
             guard let number else {
@@ -208,7 +251,7 @@ extension HostEngine {
     // A split's pane narrower than its browser makes a window with its toolbar: it opens to fit before that comes, or the window
     // would lie over the pane beside it. (With a side panel in it later, more: known by then, `learnFloor`.)
     private func makesRoom(_ h: Host) async -> Bool {
-        guard visible.count > 1, !h.card, let item = h.target.chromium?.item, let was = h.rect else { return false }
+        guard visible.count > 1, !h.card, let item = h.target.itemPage?.item, let was = h.rect else { return false }
         widens?([item: CGSize(width: Self.barred, height: 0)])
         guard was.width < Self.barred else { return true }
         let t0 = sys.now()
@@ -267,7 +310,7 @@ extension HostEngine {
         }
     }
     private func toolbarNow(_ h: Host) async -> HostToolbarWindow? {
-        guard let item = h.target.chromium?.item else { return nil }
+        guard let item = h.target.itemPage?.item else { return nil }
         return await itemToolbar?(h.target.copyWindow?.profile, item, nil, nil, false)
     }
     private func isBeside(_ now: HostToolbarWindow?) -> Bool {
@@ -299,7 +342,7 @@ extension HostEngine {
     }
     // The other kind of window round its page, in its last one's place. (`top`: what's above its page there, known from then on.)
     private func remade(_ h: Host, toolbar on: Bool, top: CGFloat? = nil, frame: CGFloat = 0) async -> Bool {
-        guard let item = h.target.chromium?.item else { return false }
+        guard let item = h.target.itemPage?.item else { return false }
         let pid = h.pid, old = h.window, was = (h.top, h.frame), profile = h.target.copyWindow?.profile, there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
         // (Its browser takes the old window away 30 to 60 ms from now, the new one is there 30 ms after that, and its page drawn
         // in it a frame or two later: its own plain colour over it meanwhile, as a tab that's coming to the front has.)

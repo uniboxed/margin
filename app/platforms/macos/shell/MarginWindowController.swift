@@ -1765,10 +1765,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             guard mine == settling, !isClosed, owner?.hidden != true, inView else { return }
             let right = stand(), away = owner?.desktop?.away == true
             // (Nothing of another app over the one shown either: its own raise is on its way until then.)
-            let apps = visibleHosts.count > 1 ? Set(visibleHosts.map(\.window)) : hosted.map { [$0] } ?? []
-            firm = right && (away || letIn != nil || owner?.over(self) != nil || nothingOver(apps)) ? firm + 1 : 0
+            // (One at its film, a full screen of its own, isn't there to be over.)
+            let film = owner?.desktop?.atFilm() == true && visibleHosts.count < 2
+            let apps = film ? [] : visibleHosts.count > 1 ? Set(visibleHosts.map(\.window)) : hosted.map { [$0] } ?? []
+            firm = right && (away || film || letIn != nil || owner?.over(self) != nil || nothingOver(apps)) ? firm + 1 : 0
             guard firm < 3, Date().timeIntervalSince(from) < 0.6 else {
-                if !away { tellOrder(after: 0.08); tellOrder(after: 0.4) }
+                if !away, !film { tellOrder(after: 0.08); tellOrder(after: 0.4) }
                 if firm < 3 {
                     let l = Self.serverOrder(), i = l.firstIndex(of: window.windowNumber), h = hosted.flatMap { l.firstIndex(of: $0) }
                     Diagnostics.warn("Margin's window \(id): not settled: the base at \(i ?? -1), the app shown at \(h ?? -1), on this Space \(isSeen), active \(NSApp.isActive), away \(owner?.desktop?.away == true)")
@@ -3121,7 +3123,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if let pid = hostedPid(hosted) {
             handBacks.append(pid)
             if handBacks.count > 50 { handBacks.removeFirst(handBacks.count - 50) }
-            if !options.harness { handBack(pid) }
+            if !options.harness, owner?.desktop?.atFilm() != true { handBack(pid) } // (at its film: not there)
         }
         owner?.onFieldClosed?(self)
     }
@@ -3815,7 +3817,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         toolInFlight = true
         defer { toolInFlight = false }
         if action == "screenshot" {
-            guard let window = target.chromium == nil ? session.safariWindows[SafariKey(profile, open.host.safariRole)] : session.engine.copyWindow(of: number),
+            guard let window = target.itemPage == nil ? session.safariWindows[SafariKey(profile, open.host.safariRole)] : session.engine.copyWindow(of: number),
                   let tabId = session.safariTabs[item] else { return unavailable }
             let answer = await session.links.request(profile: profile, "hostPicture", [
                 "windowId": window, "itemId": item, "tabId": tabId, "url": url, "screenshot": true
@@ -3828,7 +3830,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": pasteboard.writeObjects([image])]
         }
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
-        if let its = target.chromium { return ["ok": true, "result": await chromiumTool(tool, its.browser, profile, item, number, session) { current($0) }] }
+        if let its = target.itemPage { return ["ok": true, "result": await chromiumTool(tool, its.browser, profile, item, number, session) { current($0) }] }
         // (Safari's windows with no toolbar (SafariBare.swift): which extensions there are is read from its files, never from
         // the hidden toolbar: reading that by Accessibility made Safari save it hidden into the person's own settings, the real
         // Mac 2026-12-20 00:59:10.)
@@ -3865,7 +3867,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             guard let b = ChromiumBrowser.named(browser) else { return nil }
             return await Task.detached(priority: .userInitiated) { ChromiumExtensions.enabled(b, copy: profile) }.value
         }
-        guard let pid = hostedPid(number) else { return false }
+        // (Firefox's: none yet. Its own pages can't be opened by an add-on, and its toolbar comes only with an ordinary window:
+        // decisions/2026-12-26-firefox-pages.md. The page toolbar shows no button for them, ui/behaviors/toolbar.ts.)
+        guard let pid = hostedPid(number), ChromiumBrowser.named(browser) != nil else { return false }
         switch tool {
         case .permissions, .settings:
             let answer = await session.links.request(profile: profile, "hostBrowserPage", ["itemId": item, "page": tool == .settings ? "extensions" : "site"])

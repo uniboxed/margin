@@ -30,8 +30,10 @@ impl Facts {
             .or(option_env!("MARGIN_APP_VERSION").map(String::from))
             .unwrap_or_default();
         let (browser, pid) = os::browser_and_pid();
-        let browser =
-            std::env::var("MARGIN_CONNECTOR_BROWSER").ok().filter(|b| b == "chrome" || b == "edge").unwrap_or(browser);
+        let browser = std::env::var("MARGIN_CONNECTOR_BROWSER")
+            .ok()
+            .filter(|b| matches!(b.as_str(), "chrome" | "edge" | "firefox"))
+            .unwrap_or(browser);
         let socket = std::env::var("MARGIN_CONNECTOR_SOCKET").unwrap_or_else(|_| os::socket_path());
         Facts { version, browser, pid, socket }
     }

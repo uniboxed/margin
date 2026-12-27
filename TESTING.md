@@ -170,6 +170,30 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
   halves of a split: the other half pressed closes the panel and has the keys.
 - [ ] The same with Edge, and back to Safari: a Safari item still opens as it did (Safari's behaviour unchanged).
 
+## Firefox hosted on the Mac (2026-12-26)
+
+decisions/2026-12-26-firefox-pages.md. Set up as in docs/DEVELOPMENT.md "Firefox (macOS)", with a profile of its own.
+
+- [ ] Choose Firefox, open an address: its page is in place, no Firefox window is seen before or beside it, and Firefox never comes
+  to the front over Margin. Its icon is in the Dock while its pages are open.
+- [ ] In a page: a link with `target=_blank`, `window.open`, ⌘-click and the middle button. Each is a new item under its page's
+  with the page's title, the last two behind, and no ordinary Firefox window is ever seen.
+- [ ] A sign-in window (`window.open` with a size) stays its own over the page, goes with it as another item is picked, and comes back.
+- [ ] Typing, a menu of choices, an alert, a file dialog, a video in full screen and back.
+- [ ] Beside another page and beside an app; the sidebar's edge and the split's dragged; every row closed one by one.
+- [ ] With "Open previous windows and tabs" on and some tabs left from Firefox used by itself: after a run of Margin's, Firefox opened
+  by hand has them all.
+
+## A page's own full screen on the Mac (2026-12-26)
+
+decisions/2026-12-26-page-full-screen.md. In Chrome, Edge and Firefox, and an app with a full-screen button of its own.
+
+- [ ] A video's full-screen button: it goes to full screen and stays. Esc: back in its place beside the sidebar.
+- [ ] In full screen, swipe to Margin: the video plays on, its place is empty and calm. Its row, and a press on the empty place,
+  each go back to it.
+- [ ] The same in a split: the other half can be used meanwhile, and both are in place after Esc.
+- [ ] In full screen, click Margin in the Dock: Margin's Desktop is shown in the end.
+
 ## Safari launch and theme switching (2026-12-15)
 
 - [ ] With Safari closed, resume a web item. Compare Margin's opening, Safari launch, extension connection, first

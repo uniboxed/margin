@@ -463,6 +463,12 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.match(f['browserNeed:chrome:linked'].label, /isn’t linked/);
   assert.equal(f['browserFix:chrome:quit'].label, 'Quit Chrome');
   assert.equal(f['browserFix:chrome:register'].label, 'Register Margin.app with Chrome');
+  // Firefox's is added from a file.
+  const fox = { chosen: 'safari', browsers: [{ id: 'firefox', name: 'Firefox', installed: true, running: false, outside: false, linked: false, extension: 'missing', hostFile: 'ok', fromFile: true }] };
+  assert.match(byId(fieldsIn(settingsFields({ browserSetup: fox }, mac), 'browser'))['browserNeed:firefox:extension'].label, /Install Add-on From File/);
+  // Linked: it's added, though none of its usual profiles say so (one kept in a folder of its own).
+  const own = { ...fox, browsers: [{ ...fox.browsers[0], running: true, linked: true }] };
+  assert.match(byId(fieldsIn(settingsFields({ browserSetup: own }, mac), 'browser'))['browserNeed:firefox:extension'].label, /^✓ Margin is added to Firefox/);
   // Everything met: no buttons, every row a check.
   const ready = { chosen: 'chrome', browsers: [{ ...SETUP.browsers[1], outside: false, linked: true, extension: 'on', profiles: 1, hostFile: 'ok' }] };
   const done = fieldsIn(settingsFields({ browserSetup: ready }, mac), 'browser');

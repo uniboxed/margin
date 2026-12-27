@@ -107,6 +107,8 @@ const BROWSER_PAGES = new Set(['site', 'extensions']);
 const BROWSER_PAGE = { width: 860, height: 680, margin: 40 } as const;
 /** A page opened beside an item's while the toolbar was in: how long the app has to take it as an item. */
 const LEFT_OVER_MS = 1500;
+// How long a page's word that its next window is a tab holds (`opensTab`).
+const OPENING_MS = 2000;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -135,6 +137,11 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   const byItem = new Map<string, number>();
   // Browsers without onCreatedNavigationTarget may supply only an opener until the first URL change.
   const pendingTargets = new Map<number, number>();
+  // The tabs whose next window is to be a new tab, by their page's word (`opensTab`), and when it was said.
+  const opening = new Map<number, { active: boolean, at: number }>();
+  // ...and the tabs that came so in a popup of their own, which has an address bar (Firefox's, for any window a page
+  // opens): one without made around each at once, in its place, their item's window then (`popupFor`).
+  const inPopup = new Map<number, Promise<{ id?: number } | null>>();
   // Safari says no opener for a page's new tab (no `openerTabId`, no onCreatedNavigationTarget): the tab Margin last
   // showed in each of its windows (a show's, a retag's), taken as the opener of a page's new tab there; and the windows
   // a show is under way in, whose new tabs are the show's own, never a page's.
@@ -204,6 +211,12 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // Never a private window's tab, a tab that isn't an item's (the person's own), one outside the windows the app hosts,
   // or the preview card's. Only web pages: the app takes no other, so none is sent.
   const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
+  const adopted = new Set<number>(); // the tabs a page opened, an item's since: in no window of the app's yet
+  // One such whose page had loaded before it was the item's (a quick one's): its load is said once it's in one (one opened behind is shown
+  // only when it's picked).
+  function loadedBefore(tabId: number, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
+    if (adopted.delete(tabId) && tab.status === 'complete' && !visits.has(tabId)) visit(tabId, { status: 'complete' }, tab);
+  }
   // Autoplay can be reported before the initial load finishes. Retain only the matching pending page.
   type Activity = 'audio' | 'video' | 'download';
   const pendingActivity = new Map<number, { item: string, url: string, kinds: Set<Activity> }>();
@@ -367,12 +380,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      * reload), a blank left in a Margin window it would empty; an item with no tab: at its address, that tab tagged as
      * the item's. With its tab's title once its page is drawn (the app finds the window by it and its bounds: its
      * title is the page's, never Margin's mark). Null: no address it may open, or the browser refused. */
-    async popupFor<W extends { id?: number, tabs?: (Tab & { title?: string, status?: string })[] }>(itemId: string, url: string, create: (props: Record<string, unknown>) => Promise<W | null>): Promise<{ win: W, title?: string } | null> {
+    async popupFor<W extends { id?: number, tabs?: (Tab & { title?: string, status?: string })[] }>(itemId: string, url: string, create: (props: Record<string, unknown>) => Promise<W | null>): Promise<{ win: W, title?: string, there?: boolean } | null> {
       const tab = await own(itemId, null);
       let win: W | null;
+      // (Made already, as its page opened it: that one, never another around it.)
+      const its = tab?.id != null ? await inPopup.get(tab.id) as W | null | undefined : null;
+      if (tab?.id != null) inPopup.delete(tab.id);
       // (Refused: said in the copy's log, the caller makes a window as before.)
       const refused = (e: unknown) => { appLog(`an item's popup not made: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; };
-      if (tab?.id != null && tab.windowId != null) {
+      if (its?.id != null) win = its;
+      else if (tab?.id != null && tab.windowId != null) {
         if (shownIn.has(tab.windowId)) await leaveBlank(tab.windowId);
         win = await create({ type: 'popup', tabId: tab.id, focused: true }).catch(refused);
       } else {
@@ -384,9 +401,10 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (win?.id == null) return null;
       shownIn.add(win.id);
       popups.add(win.id);
+      if (tab?.id != null && adopted.has(tab.id)) await tabs().get(tab.id).then((t) => loadedBefore(tab.id!, t), () => {});
       const first = win.tabs?.[0];
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
-      return title ? { win, title } : { win };
+      return { win, ...(title ? { title } : {}), ...(its?.id != null ? { there: true } : {}) };
     },
     /** Chrome's and Edge's toolbar in an item's window for a moment (`hostToolbar`, the Mac's): its page has a popup, which
      * has none, and a window's kind is given at its making, so a window of the other kind is made around its tab (its page
@@ -466,13 +484,15 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       pendingTargets.delete(tabId);
       return this.navigationTarget({ sourceTabId, tabId, url }, windows);
     },
-    forgetTarget(tabId: number) { pendingTargets.delete(tabId); targets.delete(tabId); },
+    /** A page of an item's said the window it opens next is a tab (Firefox's: engines/gecko/new-tabs.ts), in front or not. */
+    opensTab(tabId: number, active: boolean) { if (tagged(tabId)) opening.set(tabId, { active, at: Date.now() }); },
+    forgetTarget(tabId: number) { pendingTargets.delete(tabId); targets.delete(tabId); opening.delete(tabId); adopted.delete(tabId); inPopup.delete(tabId); },
     /** A new tab a page opened (`webNavigation.onCreatedNavigationTarget`: a `target=_blank` link, `window.open`, a
      * middle or Ctrl click): said to the app (`hostTabOpened`, for the source's window) when its source is a Margin
      * item's tab in a window the app hosts, with the new tab's window's type (a page's own sized window is a `popup`:
      * the app leaves it as the browser's) and whether it's in front. The app makes it an item (margin-core
      * session/tab_opened.rs) and takes the tab as its own (`adopt`). Whether it was said. */
-    async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string }, windows: { get(id: number): Promise<{ type?: string }> }): Promise<boolean> {
+    async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string }, windows: { get(id: number): Promise<{ type?: string }>, create?(p: Record<string, unknown>): Promise<{ id?: number } | null | undefined> }): Promise<boolean> {
       if (d.sourceTabId == null || d.tabId == null) return false;
       const opener = [...byItem.entries()].find(([, t]) => t === d.sourceTabId)?.[0];
       if (!opener || opener === CARD_ITEM || tagged(d.tabId)) return false;
@@ -483,13 +503,18 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const w = await windows.get(tab.windowId).catch(() => null);
       const url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
       if (!w || targets.has(d.tabId) || tagged(d.tabId)) return false;
-      const popup = w.type === 'popup';
+      const said = opening.get(d.sourceTabId);
+      opening.delete(d.sourceTabId);
+      const asTab = said && Date.now() - said.at < OPENING_MS ? said : null;
+      const popup = w.type === 'popup' && !asTab;
       if (!popup) targets.set(d.tabId, { source: d.sourceTabId, from: tab.windowId, to: source.windowId });
       // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
       const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
-      const bounds = popup && b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
+      const all = b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
+      const bounds = popup ? all : null;
+      if (asTab && w.type === 'popup' && windows.create) inPopup.set(d.tabId, windows.create({ type: 'popup', tabId: d.tabId, ...all }).then((n) => n ?? null, () => null));
       const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
-      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
       return true;
     },
     /** The app's new item's tab (`hostAdoptTab`): tagged as that item's, so its window is made around it and it's shown
@@ -512,6 +537,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         }
       }
       byItem.set(itemId, tabId as number);
+      adopted.add(tabId as number);
       return true;
     },
     /** A popup's tabs back in a normal window as Margin quits (never closed with their pages): into one of the
@@ -672,6 +698,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (front?.id === known && front.windowId === win) {
           shownIn.add(win);
           sound(known, front);
+          loadedBefore(known, front);
           return { tabId: known, created: false };
         }
         placed.delete(itemId);
@@ -722,6 +749,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (tab?.id == null) throw new Error('no tab');
       byItem.set(itemId, tab.id);
       sound(tab.id, { ...tab, windowId: tab.windowId ?? win });
+      loadedBefore(tab.id, { ...tab, windowId: tab.windowId ?? win });
       // (One made or sent there is in front already, and so is its own tab Safari has in front of this window.)
       if (!created && !(tab === found && found?.active === true)) await tabsNow().update(tab.id, { active: true });
       if ((tab.windowId ?? win) === win) placed.set(itemId, { tabId: tab.id, windowId: win });
@@ -1058,7 +1086,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (change?.status === 'loading') pendingActivity.delete(tabId);
       visit(tabId, change ?? {}, tab);
       if (change && ('audible' in change || 'mutedInfo' in change)) sound(tabId, tab);
-      // (Its page's icon as the browser has it, Chrome's and Edge's: for the app's site icons, background/site-icons.ts.)
+      // (Its page's icon as the browser has it, not Safari's: for the app's site icons, background/site-icons.ts.)
       const favIconUrl = (change as { favIconUrl?: unknown } | undefined)?.favIconUrl;
       if (typeof favIconUrl === 'string' && favIconUrl && tab?.windowId != null && hostedItemTab(tabId, tab.windowId) && tab.incognito !== true) {
         let origin = '';

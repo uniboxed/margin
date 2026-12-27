@@ -400,6 +400,37 @@ private func ownStates() {
         r.waits(3)
         r.shows("its own state: made full screen while shown: out of it, over the page again", "Mail")
     }
+    // A film's own button, in a page or an app, long after it came: left in it, back in its place once it's out.
+    for beside in [false, true] {
+        let r = HostRig("Notes", "Mail"), n = r.window("Mail"), pid = r.pid("Mail"), what = "its own state: into a full screen by its own button\(beside ? ", beside another" : "")"
+        if beside { r.split(["Mail", "Notes"], focused: "Mail") }
+        r.waits(5)
+        let at = r.world.bounds(window: n)
+        var veils = 0
+        r.engine.veilChanged = { if case .up = $0 { veils += 1 } }
+        func goes(_ on: Bool) {
+            r.world.applyFullScreen(pid: pid, window: n, on)
+            for note in [HostAXNote.moved, .resized] { r.world.note(note, pid, n) }
+        }
+        let did = r.during { goes(true); r.waits(20) }
+        check("\(what): left in it", r.world.wins[n]?.fullScreen == true && !r.world.inView(FakeHostWorld.marginWindow), "\(did.calls)")
+        check("\(what): ...nothing raised or placed meanwhile", !did.calls.contains { $0.hasPrefix("frame") || $0.hasPrefix("raise") || $0.hasPrefix("fullScreen") }, "\(did.calls)")
+        goes(false)
+        r.waits(3)
+        check("\(what): over: in its place", r.engine.near(r.world.bounds(window: n), at ?? .zero) && r.world.inView(FakeHostWorld.marginWindow) && r.engine.shown == r.id("Mail") && veils == 0, "\(r.engine.r(r.world.bounds(window: n))) \(veils)")
+        // Margin's Desktop swiped to with the film still on: it goes on there, and its row goes back to it.
+        goes(true)
+        r.waits(5)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        let back = r.during { r.waits(5) }
+        check("\(what): ...Margin's Desktop swiped to: still in it, nothing asked of it", r.world.wins[n]?.fullScreen == true && r.world.inView(FakeHostWorld.marginWindow) && !back.calls.contains { $0.hasPrefix("frame") || $0.hasPrefix("fullScreen") }, "\(back.calls)")
+        hostRun { _ = await r.engine.focus(r.id("Mail")) }
+        r.waits(1)
+        check("\(what): ...its row picked: at it again", r.world.wins[n]?.fullScreen == true && r.world.front == pid && veils == 0, "\(r.world.front)")
+        goes(false)
+        r.waits(3)
+        check("\(what): ...over: in its place again", r.engine.near(r.world.bounds(window: n), at ?? .zero), "\(r.engine.r(r.world.bounds(window: n)))")
+    }
     do {
         let r = HostRig("Notes", "Mail")
         r.world.personMinimizes(r.window("Mail"))

@@ -150,7 +150,7 @@ private func hostSafariRunTests() {
 func hostLayoutTests() {
     check("host ids: an app by its bundle id, Safari's default profile by name, another profile never", HostTarget.app("com.apple.Notes").id.description == "app:com.apple.Notes" && HostTarget.safariWindow(nil).id.description == "safari:default"
           && !HostTarget.safariWindow("Personal").id.description.contains("Personal") && HostTarget.safariWindow("A").id != HostTarget.safariWindow("B").id)
-    for browser in ["chrome", "edge"] {
+    for browser in ["chrome", "edge", "firefox"] {
         let id = HostTarget.browserWindow(browser, "p-c1", "w1").id
         check("host ids: \(browser)'s as the core's (`<browser>:<profile>@<item>`), logged with its profile hashed", id.raw == "\(browser):p-c1@w1" && !id.description.contains("p-c1") && id.description.hasPrefix("\(browser):p") && id.description.hasSuffix("@w1"), id.description)
     }

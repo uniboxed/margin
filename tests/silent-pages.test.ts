@@ -2,6 +2,7 @@
 // from outside), and its own warnings (app/shared/ui/own-warnings.ts: asked of Margin.app while a page loads).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapse } from './support/wait.ts';
 import { createSilentPages } from '../extension/background/silent-pages.ts';
 import { createOwnWarnings, warningColor } from '../app/shared/ui/own-warnings.ts';
 
@@ -99,7 +100,7 @@ test('no picture, or nothing to read in it: no colour said, asked for once more'
   }
 });
 
-const ms = (n: number) => new Promise((r) => { setTimeout(r, n); });
+const ms = (n: number) => elapse(n, 'several of its 5 ms looks');
 test('Safari\'s own warning: asked for while a page loads, and until it has gone', async () => {
   let warns = false, asked = 0;
   const changes: number[] = [];

@@ -16,7 +16,7 @@ use crate::geometry::Rect;
 use crate::json::{self, Object};
 
 /// The browsers a web item can be hosted in.
-pub const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
+pub const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 /// The preview card's item (hosted.ts `CARD_ITEM`): its page in the card's window only.
 pub const CARD_ITEM: &str = "peek-card";
 /// The mini player's buttons (hosted.ts `MEDIA_COMMANDS`).
@@ -480,7 +480,8 @@ mod tests {
         assert_eq!(host_id("safari", "s-abc", Role::Main).as_deref(), Some("safari:s-abc"));
         assert_eq!(host_id("chrome", "p-x1", Role::Card).as_deref(), Some("chrome:p-x1#card"));
         assert_eq!(host_id("edge", "p-y", Role::Pane(3)).as_deref(), Some("edge:p-y#pane3"));
-        assert_eq!(host_id("firefox", "p", Role::Main), None);
+        assert_eq!(host_id("firefox", "p@i", Role::Main).as_deref(), Some("firefox:p@i"));
+        assert_eq!(host_id("vivaldi", "p", Role::Main), None);
         assert_eq!(host_id("chrome", "", Role::Main), None);
         assert_eq!(host_id("chrome", "p", Role::Pane(4)), None);
         for role in [Role::Main, Role::Card, Role::Pane(1), Role::Pane(2), Role::Pane(3)] {

@@ -1,12 +1,12 @@
 // Settings › Browser on the Mac (decisions/2026-12-18-browser-settings.md): the browser web pages open in (Safari,
-// Chrome or Edge: `MarginDefaultBrowser`, every space's new tabs), what each needs to work in Margin as read now
-// (Chrome's and Edge's: app/engines/chromium/mac/ChromiumSetup.swift), and the fixes its buttons ask for. The form and its
+// Chrome, Edge or Firefox: `MarginDefaultBrowser`, every space's new tabs), what each needs to work in Margin as read now
+// (app/engines/chromium/mac/ChromiumSetup.swift, app/engines/gecko/mac/GeckoSetup.swift), and the fixes its buttons ask for. The form and its
 // words are the page's (app/shared/ui/settings-form.ts `BROWSER_NEEDS`); this reads and does.
 
 import AppKit
 
 extension DefaultBrowser {
-    // The browser chosen now (its name: `safari`, `chrome`, `edge`), as the setting resolves, never said in the log.
+    // The browser chosen now (its name: `safari`, `chrome`, `edge`, `firefox`), as the setting resolves, never said in the log.
     static var chosen: String {
         let v = UserDefaults.standard.string(forKey: key)
         return SessionRules.call(["rule": "defaultBrowser", "setting": v ?? NSNull()])["name"] as? String ?? "safari"
@@ -14,20 +14,22 @@ extension DefaultBrowser {
 }
 
 extension Shell {
-    // Every browser Margin hosts, as Settings › Browser takes them (`browserSetup`): Safari, then Chrome and Edge with
+    // Every browser Margin hosts, as Settings › Browser takes them (`browserSetup`): Safari, then Chrome, Edge and Firefox with
     // what their files and Margin's links say.
     func browserSetup() -> JSONObject {
         var list: [JSONObject] = [["id": "safari", "name": "Safari", "short": "Safari", "installed": true]]
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        for b in ChromiumBrowser.all {
-            let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b.bundle) != nil
-            let running = !NSRunningApplication.runningApplications(withBundleIdentifier: b.bundle).isEmpty
+        func add(_ id: String, _ name: String, _ short: String, _ bundle: String, _ read: (URL) -> ChromiumSetup.Files) {
+            let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
+            let running = !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty
             // (Open outside Margin: running, and not the instance Margin started.)
-            let ours = host?.launchedPid(bundleId: b.bundle) != nil
-            let linked = links.values.contains { $0.connection.isUp && $0.connection.hello.browser == b.id }
-            let files = installed ? root.map { ChromiumSetup.read(b, root: $0, connector: Connector.url) } : nil
-            list.append(ChromiumSetup.facts(b, installed: installed, running: running, outside: running && !ours, linked: linked, files: files))
+            let ours = host?.launchedPid(bundleId: bundle) != nil
+            let linked = links.values.contains { $0.connection.isUp && $0.connection.hello.browser == id }
+            list.append(ChromiumSetup.facts(id: id, name: name, short: short, installed: installed, running: running, outside: running && !ours, linked: linked, files: installed ? root.map(read) : nil))
         }
+        for b in ChromiumBrowser.all { add(b.id, b.name, b.short, b.bundle) { ChromiumSetup.read(b, root: $0, connector: Connector.url) } }
+        add(GeckoSetup.id, GeckoSetup.name, GeckoSetup.name, GeckoSetup.bundle) { GeckoSetup.read(root: $0, connector: Connector.url) }
+        if list[list.count - 1]["installed"] as? Bool == true { list[list.count - 1]["fromFile"] = true }
         return ["chosen": DefaultBrowser.chosen, "browsers": list]
     }
 
@@ -54,23 +56,24 @@ extension Shell {
     // page opened (in the browser, as the person would: it runs outside Margin then), or a browser open outside Margin
     // asked to quit (as its own Quit would; a question it asks is the person's). The rows are read again after.
     func browserFix(_ browser: String, _ action: String) {
-        guard let b = ChromiumBrowser.named(browser) else { return }
+        guard let (short, bundle, extensions) = ChromiumBrowser.named(browser).map({ ($0.short, $0.bundle, $0.extensionsPage) })
+            ?? (browser == GeckoSetup.id ? (GeckoSetup.name, GeckoSetup.bundle, GeckoSetup.addonsPage) : nil) else { return }
         switch action {
         case "register":
             Connector.installHostFiles()
         case "extensions":
-            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b.bundle), let page = URL(string: b.extensionsPage) else { return }
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let page = URL(string: extensions) else { return }
             NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         case "quit":
             // (Only an instance Margin didn't start: Margin's own is quit with Margin, or as its last window closes.)
-            let ours = host?.launchedPid(bundleId: b.bundle)
-            for app in NSRunningApplication.runningApplications(withBundleIdentifier: b.bundle) where app.processIdentifier != ours {
+            let ours = host?.launchedPid(bundleId: bundle)
+            for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundle) where app.processIdentifier != ours {
                 app.terminate()
             }
         default:
             return
         }
-        Diagnostics.note("browser: \(b.short): \(action) asked from Settings")
+        Diagnostics.note("browser: \(short): \(action) asked from Settings")
         for delay in [1.0, 3.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.hostedSettings?.readBrowserSetup() }
         }

@@ -33,6 +33,7 @@ export const capabilities: Capabilities = {
   // from a page, and the socket guard (background/link.ts).
   socketInWorker: false,
   socketGuard: true,
+  listensForStart: false,
   // WebKit gives the focused page every ⌘ key before the menu, so Margin's page listener takes the manifest
   // commands' keys too (shared/shortcuts.ts commandKeys).
   pageCommandKeys: true,

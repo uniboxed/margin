@@ -53,7 +53,7 @@ every change. [Writing a theme](app/shared/ui/themes/README.md) explains the fil
 |---|---|---|---|
 | Safari | ✓ | — | — |
 | Chrome, Edge and other Chromium browsers | ✓ | in progress | coming soon |
-| Firefox | coming soon | coming soon | coming soon |
+| Firefox | in progress | coming soon | coming soon |
 
 Safari only runs on Apple's systems, so there's no Safari to work with on Windows or Linux (— in the table).
 
@@ -74,6 +74,9 @@ macOS 27 on; before that there's only the window itself.
 **Chrome or Edge on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
 `chrome://extensions` (or `edge://extensions`), turn on Developer mode, and choose **Load unpacked** with the unzipped
 folder. Margin is in review for the Chrome Web Store, which will replace these steps.
+
+**Firefox on the Mac** works with Firefox Developer Edition for now, from source: Firefox itself keeps only add-ons signed by
+Mozilla, and Margin's isn't yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
 **Windows:** the release has an early preview (x64 and Arm), not yet tried on a real Windows PC.
 

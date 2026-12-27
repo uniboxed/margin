@@ -11,7 +11,7 @@
 //   profile's copy (`newWindow`, asked by the engine once the copy has linked) and shown by the engine; the item is a
 //   tab of it (the copy's `hostShow { windowId, itemId, url }`: its tab used again, or made, and brought to the
 //   front). Two web items of one profile: a tab switch only, the engine isn't asked. Closed: `hostClose { itemId }`.
-//   In Chrome or Edge: a popup window per item, made by its browser's copy (`itemWindowType`).
+//   In Chrome, Edge or Firefox: a popup window per item, made by its browser's copy (`itemWindowType`).
 // - Margin's window while hosting: over the whole display (MarginWindowController `onDesktop`), its page drawing its own
 //   layout with the sidebar docked (`setHosting`), the engine given the page area from that layout (its placement). The
 //   hosted window shows through its page area, a hole while the page card is `shown` (`setHosted`, from the engine's
@@ -50,6 +50,8 @@ protocol HostedEngine: AnyObject {
     // `.failed(.superseded, …)`, for the item picked since). `asksFirst`: a window of the person's own isn't taken, the
     // open fails `.outside` instead (margin-core host/acquire.rs `asks_first`; the card's Open in Margin opens without).
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult
+    // Its window made ready out of sight, what's shown and its keys left as they are; nil: not, and why.
+    func openBehind(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int) async -> (HostID?, why: String)
     func show(_ id: HostID) async -> HostResult
     func close(_ id: HostID) async
     // A row's close: answered once the host is out of sight and the engine's queue let go (an app's: the rest of its
@@ -286,7 +288,7 @@ extension HostEngine: HostedEngine {}
 
 // The browser web items open in (UserDefaults `MarginDefaultBrowser`, decided by Tirth 2026-11-16, default "safari";
 // Settings › Browser sets it), by the setting's value: the core's table (session/choice.rs `default_browser`): Safari,
-// Chrome or Edge. An unsupported value: Safari, said.
+// Chrome, Edge or Firefox. An unsupported value: Safari, said.
 enum DefaultBrowser {
     static let key = "MarginDefaultBrowser"
     static func resolve(_ value: String?) -> (name: String, bundleId: String) {
@@ -514,8 +516,8 @@ final class HostedSession {
         // (decisions/2026-12-18-mac-chromium-hosting.md) Chrome's and Edge's web items hosted too, each in a window of its
         // own (margin-core `Options::browsers`, `item_windows`), in the browser's first copy linked when their space
         // names no profile (`any_browser_profile`); a browser Margin starts for them: its copy waited for this long.
-        var browsers = ["safari", "chrome", "edge"]
-        var itemWindows = ["chrome", "edge"]
+        var browsers = ["safari", "chrome", "edge", "firefox"]
+        var itemWindows = HostTarget.itemBrowsers.map(\.id)
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
         var readyAhead = false // Safari's windows made before their pages are asked for (HostSafari.swift `makeAhead`)
@@ -780,6 +782,13 @@ final class HostedSession {
                 }
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
                 let number = held(wid)?.number ?? -1, asksFirst = args["asksFirst"] as? Bool == true
+                if args["parked"] as? Bool == true {
+                    startNow {
+                        let (host, why) = await self.engine.openBehind(target, in: placement, marginWindow: number)
+                        self.drive(self.core.answer(id, host.map { ["parked": $0.raw] } ?? ["why": why]))
+                    }
+                    return
+                }
                 startNow {
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
@@ -891,7 +900,7 @@ final class HostedSession {
         case "waker":
             let args = c["args"] as? JSONObject ?? [:], profile = args["profile"] as? String ?? ""
             switch c["name"] as? String {
-            case "ensureLinked" where (args["browser"] as? String).map { HostTarget.chromiumBundles[$0] != nil } == true:
+            case "ensureLinked" where (args["browser"] as? String).map { HostTarget.itemBrowser($0) != nil } == true:
                 // (Chrome's or Edge's copy: its browser started if it isn't running, its copy waited for.)
                 let browser = args["browser"] as? String ?? ""
                 startNow {
@@ -1150,7 +1159,7 @@ final class HostedSession {
         case "app": return (o["bundle"] as? String).map { .app($0) }
         case "safari": return (o["role"] as? String).flatMap(SafariRole.init(name:)).map { .safariWindow(o["profile"] as? String, $0) }
         // (Chrome's or Edge's: its item's own window, `chrome:<profile>@<item>`; none: the profile's.)
-        case let b? where HostTarget.chromiumBundles[b] != nil:
+        case let b? where HostTarget.itemBrowser(b) != nil:
             guard let p = o["profile"] as? String, !p.isEmpty else { return nil }
             return .browserWindow(b, p, o["item"] as? String)
         default: return nil
@@ -1625,11 +1634,11 @@ final class HostedSession {
         return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]))
     }
 
-    // A Chrome or Edge window for a web item, made by its copy (the core's `requestWindow` with the item: its own window,
+    // A Chrome, Edge or Firefox window for a web item, made by its copy (the core's `requestWindow` with the item: its own window,
     // `Options::item_windows`).
-    func requestBrowserWindow(_ profile: String?, item: String?) async -> HostSafariWindow? {
-        guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": "main", "item": item ?? NSNull()]) as? JSONObject, let id = int(made["id"]) else { return nil }
-        return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]))
+    func requestBrowserWindow(_ profile: String?, item: String?, background: Bool = false) async -> HostSafariWindow? {
+        guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": "main", "item": item ?? NSNull(), "background": background]) as? JSONObject, let id = int(made["id"]) else { return nil }
+        return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]), there: made["there"] as? Bool == true)
     }
 
     // Its browser's toolbar in that window for a moment, or out of it again (the core's `itemToolbar`): the item's window from
@@ -1672,7 +1681,7 @@ final class HostedSession {
         }
         if let p = linkedNow() { return ["linked": true, "profile": p] }
         let name = HostEngine.browserName(browser)
-        guard let bundle = HostTarget.chromiumBundles[browser] else { return ["linked": false, "why": "start"] }
+        guard let bundle = HostTarget.itemBrowser(browser)?.bundle else { return ["linked": false, "why": "start"] }
         if engine.appRuns(bundleId: bundle) == true, engine.launchedPid(bundleId: bundle) == nil {
             note("\(name) runs, opened outside Margin, with no copy of Margin linked\(profile.isEmpty ? "" : " for that profile"): not started again")
             return ["linked": false, "why": "start"]

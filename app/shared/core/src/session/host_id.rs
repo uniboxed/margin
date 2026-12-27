@@ -42,9 +42,9 @@ fn suffix(role: Role) -> String {
 
 /// How the log says a host: an app's id as it is, a Safari window's `safari:default` (no profile) or
 /// `safari:p<number>` (the djb2 hash of its profile's UTF-8, modulo 10000: never a profile's name), its role's
-/// suffix after it. Chrome's and Edge's (`chrome:`, `edge:`) the same way.
+/// suffix after it. Chrome's, Edge's and Firefox's (`chrome:` …) the same way.
 pub fn logged(raw: &str) -> String {
-    for (prefix, name) in [(SAFARI, "safari"), ("chrome:", "chrome"), ("edge:", "edge")] {
+    for (prefix, name) in [(SAFARI, "safari"), ("chrome:", "chrome"), ("edge:", "edge"), ("firefox:", "firefox")] {
         if !raw.starts_with(prefix) {
             continue;
         }

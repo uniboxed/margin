@@ -106,8 +106,11 @@ const PANE_TOOLS_MIN = 28;
 type Pin = { id: string, name: string, profile?: string };
 type ExtIcon = { src: string, plain: boolean };
 // The browser a page is in: Safari's controls, or those Chrome's and Edge's pages have on the Mac (docs/PROTOCOL.md
-// `hostToolbar`, `hostBrowserPage`).
-const BROWSER_NAMES: Record<string, string> = { safari: 'Safari', chrome: 'Chrome', edge: 'Edge' };
+// `hostToolbar`, `hostBrowserPage`). `own`: its settings for a site, its extensions and its developer tools open from
+// here. Not Firefox's: an add-on can't open them.
+const BROWSERS: Record<string, { name: string, own: boolean }> = {
+  safari: { name: 'Safari', own: true }, chrome: { name: 'Chrome', own: true }, edge: { name: 'Edge', own: true }, firefox: { name: 'Firefox', own: false },
+};
 // (Safari opens these only from its toolbar, which Margin brings in for a moment: not one started before Margin could.)
 const TOOLBAR_LATER = 'Quit and reopen Margin once to use this.';
 function validPin(p: any): p is Pin {
@@ -354,7 +357,7 @@ export function installToolbar(rt: Rt) {
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     lastSpace = shown.index;
-    const browser = tab ? browserOf(tab.id) : 'safari', safari = browser === 'safari', its = BROWSER_NAMES[browser] ?? 'your browser';
+    const browser = tab ? browserOf(tab.id) : 'safari', safari = browser === 'safari', its = BROWSERS[browser]?.name ?? 'your browser', own = BROWSERS[browser]?.own !== false;
     // (A pin belongs to its profile. Chrome's and Edge's by their browser too: with none chosen, each has one of its own.)
     const profile = safari ? space?.profile || host.platform.features?.profileNames?.fallback?.safari || ''
       : `${browser}:${(space?.browser || 'safari') === browser ? space?.profile || '' : ''}`;
@@ -607,7 +610,7 @@ export function installToolbar(rt: Rt) {
         // Saved, profile-scoped pins appear immediately. Only the management
         // view asks the browser to enumerate its toolbar.
         const manager = () => { close(); tools(where, true); };
-        heading('Extensions', 'Manage', manager);
+        if (own) heading('Extensions', 'Manage', manager);
         const tiles = doc.createElement('section');
         tiles.className = 'site-tiles';
         for (const p of pins.slice(0, 7)) {
@@ -622,8 +625,8 @@ export function installToolbar(rt: Rt) {
         const manage = button('Extensions…', 'add', manager, pins.length ? '' : 'Manage Extensions');
         if (!pins.length) manage.className = 'site-manage';
         tiles.append(manage);
-        popup.append(tiles);
-        heading('Settings', 'More', () => void perform('permissions'));
+        if (own) popup.append(tiles);
+        heading('Settings', own ? 'More' : undefined, () => void perform('permissions'));
         function setting(label: string, icon: ToolIcon, title: string, detail: string, run: () => void) {
           const b = button(label, icon, run, title);
           b.className = 'site-setting';
@@ -634,11 +637,11 @@ export function installToolbar(rt: Rt) {
           popup.append(b);
           return b;
         }
-        setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
+        if (own) setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
         setting('Developer Mode', 'developer', 'Developer Mode', dev ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(dev));
         const auto = setting('Automatic Picture-In-Picture', 'permissions', 'Automatic Picture-In-Picture', 'Unavailable', () => {});
         auto.disabled = true;
-        if (dev && !visible('[data-tool=inspector]')) {
+        if (dev && own && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
         }
@@ -676,8 +679,10 @@ export function installToolbar(rt: Rt) {
         if (cameraHere) row('Copy URL', 'copy', copy);
         row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
         row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
-        row('Manage Extensions…', 'add', manager);
-        row('Site Permissions…', 'permissions', () => void perform('permissions'));
+        if (own) {
+          row('Manage Extensions…', 'add', manager);
+          row('Site Permissions…', 'permissions', () => void perform('permissions'));
+        }
         if (!dev) row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
         const additional = [...popup.querySelectorAll<HTMLButtonElement>('footer ~ button')];
         for (const item of additional) item.hidden = true;
@@ -685,9 +690,9 @@ export function installToolbar(rt: Rt) {
         heading(url.host);
         const more = () => popup.append(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
-        row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
+        if (own) row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(dev));
-        if (dev && !visible('[data-tool=inspector]')) {
+        if (dev && own && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
         }
@@ -696,7 +701,7 @@ export function installToolbar(rt: Rt) {
           row('Copy URL', 'copy', copy);
           row('Copy screenshot', 'camera', camera);
         }
-        if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
+        if (own && !visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         if (!dev) {
           more();
           row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
@@ -806,17 +811,17 @@ export function installToolbar(rt: Rt) {
       return showBar(false, nav, [link, address], [...pinned, siteButton, ...ends]);
     }
     const actions = [link];
-    if (dev) actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')));
+    if (dev && own) actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')));
     const screenshot = button('Copy screenshot', 'camera', camera);
     if (compact) actions.push(screenshot);
-    if (dev) actions.push(button('JavaScript Console', 'console', () => void perform('console')));
+    if (dev && own) actions.push(button('JavaScript Console', 'console', () => void perform('console')));
     if (compact && dev) actions.push(placeholder('Network Inspector', 'network'), placeholder('Inspect Element', 'element'));
     if (!compact) actions.push(screenshot);
     const extensions = button('Extensions', 'extensions', (b) => tools(b, true));
     extensions.setAttribute('aria-haspopup', 'dialog');
     extensions.setAttribute('aria-expanded', 'false');
-    if (compact) actions.push(extensions, ...pinned, siteButton, ...ends);
-    else actions.push(...pinned, extensions);
+    if (own) actions.push(...(compact ? [extensions, ...pinned] : [...pinned, extensions]));
+    if (compact) actions.push(siteButton, ...ends);
     showBar(dev, compact ? [] : [...navigation(), siteButton], [address], actions);
   }
   // A pane's Split View Options, under its button.

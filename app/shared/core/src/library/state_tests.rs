@@ -40,7 +40,7 @@ fn targets_as_library_ts_checks_them() {
     }
     assert_eq!(target_of(Some(&json!({ "kind": "app", "bundleId": 5 }))), None);
     assert_eq!(
-        target_of(Some(&json!({ "kind": "web", "browser": "firefox", "profile": "" }))),
+        target_of(Some(&json!({ "kind": "web", "browser": "vivaldi", "profile": "" }))),
         Some(LibTarget::safari()),
         "another browser: Safari; an empty profile: none"
     );
@@ -79,7 +79,7 @@ fn spaces_read_cut_and_ordered() {
     let s = state(json!({ "spaces": {
         "c": { "name": "C", "order": 1 },
         "b": { "name": "B", "order": 1, "browser": "chrome", "profile": "Work", "theme": "pixel" },
-        "a": { "name": "a😀".repeat(101), "emoji": "a😀😀😀😀😀😀😀😀", "color": 5, "order": "0", "browser": "firefox", "profile": "", "theme": "Pixel" },
+        "a": { "name": "a😀".repeat(101), "emoji": "a😀😀😀😀😀😀😀😀", "color": 5, "order": "0", "browser": "vivaldi", "profile": "", "theme": "Pixel" },
         "x": 5,
     } }));
     assert_eq!(ids(&s.spaces, |x| &x.id), ["a", "b", "c"], "order (not a number: 0), then the ids");

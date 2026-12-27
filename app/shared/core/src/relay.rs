@@ -193,7 +193,7 @@ impl RelayHub {
     fn said(&mut self, conn: ConnId, message: &Object, now: Secs, out: &mut Vec<RelayOut>) {
         let Some(relay) = self.relays.get_mut(&conn) else { return };
         let Some(hello) = relay.hello.clone() else {
-            let browser = json::string(message.get("browser")).filter(|b| matches!(*b, "chrome" | "edge"));
+            let browser = json::string(message.get("browser")).filter(|b| matches!(*b, "chrome" | "edge" | "firefox"));
             let (Some("relay"), Some(browser)) = (json::string(message.get("k")), browser) else {
                 warn(out, "relay: its first word wasn't its hello: closed".into());
                 return self.close(conn, out);
@@ -437,8 +437,8 @@ mod tests {
         let out = hub.on_bytes(1, &line(json!({"msg":{"type":"ping"}})), 1.0);
         assert!(ended(&out, 1) && logged(&out, "relay: its first word wasn't its hello: closed"));
         hub.on_open(2);
-        let out = hub.on_bytes(2, &line(json!({"k":"relay","browser":"firefox"})), 1.0);
-        assert!(ended(&out, 2), "not chrome or edge");
+        let out = hub.on_bytes(2, &line(json!({"k":"relay","browser":"vivaldi"})), 1.0);
+        assert!(ended(&out, 2), "not one it has a connector for");
         relay(&mut hub, 3, "edge", 1, false);
         let out = hub.on_bytes(3, b"{not json\n", 1.0);
         assert!(ended(&out, 3) && logged(&out, "relay: not a JSON line: closed"));

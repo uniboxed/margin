@@ -979,16 +979,29 @@ private func smallWindows() {
 // A page of theirs for each web item: a popup window its browser's copy makes (mail, news, …).
 private final class Chromium {
     let r: HostRig, copy: FakeSafariCopy, bundle: String, browser: String
-    var items: [String?] = []
+    var items: [String?] = [], behinds: [Bool] = [], own: [String: Int] = [:], links = true
     init(_ r: HostRig, _ browser: String = "chrome") {
-        (self.r, self.browser, bundle) = (r, browser, browser == "edge" ? "com.microsoft.edgemac" : "com.google.Chrome")
+        (self.r, self.browser, bundle) = (r, browser, HostTarget.itemBrowser(browser)!.bundle)
         let w = r.world, bundle = bundle
         w.installed.insert(bundle)
-        w.windowless.insert(bundle)
+        if browser != "firefox" { w.windowless.insert(bundle) } // (it opens one of its own at its start)
         copy = FakeSafariCopy(w, pid: { let p = w.pid(bundle); return p == 0 ? nil : p })
         copy.nextId = 31
         let safaris = r.engine.closeSafariWindow
-        r.engine.requestBrowserWindow = { [weak self] profile, item in self?.items.append(item); return await self?.copy.request(profile) }
+        r.engine.requestBrowserWindow = { [weak self] profile, item, behind in
+            self?.items.append(item)
+            self?.behinds.append(behind)
+            // (Its page opened it in a popup already, over its own window.)
+            if let self, let n = self.own.removeValue(forKey: item ?? "") {
+                let id = self.copy.nextId
+                self.copy.nextId += 1
+                self.copy.windowOf[id] = n
+                return HostSafariWindow(id: id, bounds: w.bounds(window: n), there: true)
+            }
+            return await self?.copy.request(profile)
+        }
+        // (Firefox's extensions don't run while it's hidden.)
+        r.engine.browserLinked = { [weak self] in $0 == browser && self?.links == true && (browser != "firefox" || w.calls.contains { $0.hasPrefix("show ") }) }
         r.engine.itemToolbar = { [weak self] _, item, on, at, background in await self?.toolbar(item, on, at, background) }
         r.engine.closeSafariWindow = { [weak self] profile, id in profile == self?.profile ? await self?.copy.close(id) == true : await safaris?(profile, id) == true }
     }
@@ -1046,13 +1059,14 @@ private final class Chromium {
 }
 
 private func chromiumPages() {
-    for browser in ["chrome", "edge"] {
+    for browser in ["chrome", "edge", "firefox"] {
         let r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser)
         let got = c.open("mail")
         c.shows("\(name): a page opened: over the page area, its title bar above it", "mail")
         check("\(name): ...told as shown", got == .shown(c.target("mail").id, placed: true) && r.loading.last == "", "\(got) \(r.loading)")
-        check("\(name): ...started with no window and no Dock icon", w.lastArguments == ["--no-startup-window", "-NSConvolutionOverride1", "0.01"] && w.policy(pid: c.pid) == .accessory && w.windows(of: c.pid).count == 1,
-              "\(w.lastArguments)")
+        r.waits(1)
+        check("\(name): ...started with no window left but the page's, \(browser == "firefox" ? "its Dock icon its own doing" : "and no Dock icon")", w.lastArguments == (browser == "firefox" ? ["-private-window"] + r.engine.options.appArguments : ["--no-startup-window"]) + ["-NSConvolutionOverride1", "0.01"]
+              && w.policy(pid: c.pid) == (browser == "firefox" ? .regular : .accessory) && w.windows(of: c.pid) == [c.window("mail")] && r.engine.startWindows.isEmpty, "\(w.lastArguments) \(w.windows(of: c.pid))")
         // A macOS that doesn't take the square corners: as an app's of its own, its round ones under Margin's panel.
         do {
             let r = HostRig(), c = Chromium(r, browser), page = HostRig.page
@@ -1083,6 +1097,33 @@ private func chromiumPages() {
         let close = w.calls.lastIndex(of: "copy close 33") ?? .max, quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1
         check("Chrome: Margin quits: its page closed first (it would open it again), then it quits", close < quit && !w.processRuns(pid: pid), "\(w.calls.suffix(6))")
     }
+    // The window Firefox starts with: under what's shown, never a page's, closed once its copy has linked, else at the end.
+    do {
+        let r = HostRig(), c = Chromium(r, "firefox"), w = r.world
+        r.engine.options.startWindowWait = 5
+        r.open("Notes")
+        c.links = false
+        r.run { _ = await r.engine.start(bundleId: c.bundle) }
+        r.pass(1)
+        let first = w.windows(of: c.pid)
+        check("Firefox: started hidden, and shown once its window is there", r.times("show \(c.pid)") == 1 && w.isHidden(pid: c.pid) == false, "\(w.calls)")
+        check("Firefox: started for its copy: its own window under what's shown", first.count == 1 && Array(w.order().dropFirst().prefix(2)) == [r.window("Notes"), FakeHostWorld.marginWindow] && r.engine.hosts.count == 1, "\(r.order)")
+        c.links = true
+        r.waits(1)
+        check("Firefox: ...closed as its copy links, the app shown left with the keys", w.windows(of: c.pid).isEmpty && w.processRuns(pid: c.pid) && w.keys == r.window("Notes"), "\(r.order), keys \(r.keys)")
+        c.open("mail")
+        c.shows("Firefox: ...then a page", "mail")
+        r.quit()
+        check("Firefox: ...and it quits with Margin", !w.processRuns(pid: c.pid))
+    }
+    do {
+        let r = HostRig(), c = Chromium(r, "firefox"), w = r.world
+        r.engine.options.startWindowWait = 2
+        c.links = false
+        r.run { _ = await r.engine.start(bundleId: c.bundle) }
+        r.waits(4)
+        check("Firefox: Margin's add-on not in it: its window closed all the same", w.windows(of: c.pid).isEmpty && r.engine.startWindows.isEmpty, "\(r.order)")
+    }
     // Beside an app: each in its half, the page's title bar above it, both in front of Margin.
     do {
         let r = HostRig(), c = Chromium(r), w = r.world, half = r.panes(2)[1]
@@ -1092,9 +1133,26 @@ private func chromiumPages() {
               && r.fits("Notes", r.panes(2)[0]) && w.bounds(window: n) == CGRect(x: half.minX - 1, y: half.minY - 33, width: half.width + 2, height: half.height + 34),
               "\(r.order), keys \(r.keys), \(r.at("Notes")) \(r.engine.r(w.bounds(window: n)))")
     }
+    // A link of its page opened behind it, and one whose page came in a popup of its own (Firefox's).
+    for own in [false, true] {
+        let browser = own ? "firefox" : "chrome", r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser)
+        c.open("mail")
+        r.waits(1)
+        let shown = c.window("mail"), told = r.told.count
+        if own { c.own["news"] = w.newWindow(of: c.pid, w.bounds(window: shown)) }
+        let its = c.own["news"], made = w.windows(of: c.pid).count
+        let id = r.run { await r.engine.openBehind(c.target("news"), in: r.placement, marginWindow: FakeHostWorld.marginWindow) }
+        r.waits(1)
+        check("\(name): a link opened behind its page: ready out of sight\(own ? ", the window it came in" : ""), asked for without the keys",
+              id?.0 == c.target("news").id && c.behinds == [false, true] && (its == nil || its == c.window("news")) && w.windows(of: c.pid).count == made + (own ? 0 : 1), "\(String(describing: id)) \(c.behinds) \(w.windows(of: c.pid))")
+        check("\(name): ...the page shown as it was, with its keys", r.engine.shown == c.target("mail").id && r.told.dropFirst(told) == ["opened \(c.target("news").id.raw)"] && w.keys == shown
+              && Array(w.order().dropFirst().prefix(2)) == [shown, FakeHostWorld.marginWindow], "\(r.order), keys \(r.keys) \(r.told)")
+        c.open("news")
+        c.shows("\(name): ...picked: shown at once", "news")
+    }
     // What can go wrong, said by its name.
     let cases: [(what: String, breaks: (Chromium) -> Void, step: HostStep, why: String)] = [
-        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
+        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
         ("it makes no window", { $0.copy.makesWindow = false; $0.r.engine.options.windowWait = 2 }, .window, "no new Chrome window within 2 s"),
         ("the person's own is open", { $0.r.world.start($0.bundle) }, .outside, "com.google.Chrome is already open outside Margin. Its windows were left in place."),
     ]

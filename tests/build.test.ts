@@ -43,8 +43,8 @@ test('each build loads one bundled script per context', () => {
     assert.deepEqual(manifest.content_scripts[0].js, ['content/content.bundle.js'], target);
     // background/tabs.ts injectIntoOpenTabs finds the sidebar's entry this way.
     assert.deepEqual(manifest.content_scripts.find((c: ContentScript) => c.world !== 'MAIN').js, ['content/content.bundle.js'], target);
-    // Safari's background is a page (the link to Margin.app: background/link.ts), Chrome's a worker.
-    if (target === 'safari') assert.deepEqual(manifest.background, { scripts: ['background.bundle.js'] }, target); // non-persistent: Manifest V3's default (WebKit), and Safari's converter warns on the key
+    // Safari's background is a page (the link to Margin.app: background/link.ts), and Firefox's; Chrome's a worker.
+    if (target !== 'chrome') assert.deepEqual(manifest.background, { scripts: ['background.bundle.js'] }, target); // non-persistent: Manifest V3's default (WebKit), and Safari's converter warns on the key
     else assert.deepEqual(manifest.background, { service_worker: 'background.bundle.js' }, target);
     const background = readFileSync(join(dir, 'background.bundle.js'), 'utf8');
     assert.doesNotMatch(background, /importScripts\(/, `${target}: nothing left to import`);
@@ -101,7 +101,7 @@ test('every built-in theme in dist/ is under the sanitizer\'s limits with at lea
 });
 
 test('each build has its own engine\'s profile and modules, and none of the other\'s', () => {
-  assert.deepEqual(DIST, { safari: 'webkit', chrome: 'chromium' }, 'named by engine');
+  assert.deepEqual(DIST, { safari: 'webkit', chrome: 'chromium', firefox: 'gecko' }, 'named by engine');
   // A function only one engine's module has: [the engine whose build has it, its name].
   const only = [['safari', 'newTabPageSeen'], ['safari', 'reportEvent'], ['safari', 'hostedNavigation'], ['neither', 'followFullscreen'], ['neither', 'toggleMarginFullscreen']];
   for (const target of TARGETS) {
@@ -186,6 +186,22 @@ test('the `search` permission (chrome.search) is Chrome-only; Safari has no sear
   assert.deepEqual(manifestFor('chrome').permissions.filter((p: string) => p !== 'search').sort(), manifestFor('safari').permissions.filter((p: string) => p !== 'offscreen').sort(), 'otherwise the same list');
   assert.equal(CAPABILITIES.chrome.search, 'browser');
   assert.equal(CAPABILITIES.safari.search, 'app');
+});
+
+test('Firefox\'s build: its id the one Margin.app\'s host file names, its new-tab script, no new-tab page, and what it says it reads', () => {
+  const manifest = manifestFor('firefox'), dir = join(root, 'dist', DIST.firefox);
+  const { id } = manifest.browser_specific_settings.gecko;
+  assert.ok(readFileSync(new URL('../app/engines/gecko/src/lib.rs', import.meta.url), 'utf8').includes(`"${id}"`), 'the connector\'s');
+  assert.ok(readFileSync(new URL('../app/engines/gecko/mac/GeckoSetup.swift', import.meta.url), 'utf8').includes(`"${id}"`), 'Settings\' check\'s');
+  for (const p of ['nativeMessaging', 'search']) assert.ok(manifest.permissions.includes(p), p);
+  assert.equal(manifest.chrome_url_overrides, undefined);
+  assert.equal(manifest.key, undefined);
+  // (Mozilla's word for what goes to another program on the same computer too.)
+  assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, { required: ['browsingActivity', 'websiteContent'] });
+  const built = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  assert.deepEqual(built.content_scripts.map((c: ContentScript) => c.js), [['content/content.bundle.js'], ['content/new-tabs-page.bundle.js']]);
+  assert.ok(statSync(join(dir, 'content/new-tabs-page.bundle.js')).size > 0);
+  for (const target of ['safari', 'chrome'] as const) assert.ok(!existsSync(join(root, 'dist', DIST[target], 'content/new-tabs-page.bundle.js')), target);
 });
 
 test('Chrome\'s build: a fixed key, whose id is the one Margin.app\'s host files name (app/engines/chromium/src/lib.rs, the connector\'s)', () => {

@@ -387,8 +387,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 }
 
 // ---- Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md) ----------------------------
-// The browser Margin opens web pages in (Safari, Chrome or Edge), and for each one what it needs to work in Margin, as
-// Margin.app read it (`settings.browserSetup`, never kept: app/engines/chromium/mac/ChromiumSetup.swift): each need a
+// The browser Margin opens web pages in (Safari, Chrome, Edge or Firefox), and for each one what it needs to work in Margin, as
+// Margin.app read it (`settings.browserSetup`, never kept: app/engines/<engine>/mac/): each need a
 // row saying whether it's met and, when it isn't and Margin can help, a button that does (`browser.fix`). The needs are
 // one table for every browser (BROWSER_NEEDS); a browser that doesn't have one (Safari: no host file, no toolbar setting
 // Margin reads) leaves it out of what it says.
@@ -399,6 +399,8 @@ export type BrowserFacts = {
   running?: boolean, outside?: boolean, linked?: boolean,
   extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
   hostFile?: 'ok' | 'missing' | 'other',
+  /** Margin is added to it from a file (Firefox's .xpi), not from a folder. */
+  fromFile?: boolean,
 };
 export const BROWSER_CHOICE = 'webBrowser';
 export const BROWSER_GROUP = 'browserGroup:';
@@ -430,10 +432,12 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
     fix: { action: 'register', label: 'Register Margin.app with {short}' },
   },
   {
-    id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on',
+    // (Linked: added and on, whatever its profiles' files say, as with a profile kept in a folder of its own.)
+    id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on' || b.linked === true,
     okText: 'Margin is added to {short} and turned on.',
     notText: (b) => b.extension === 'off' ? 'Margin is added to {short} but turned off. Turn it on in {short}’s Extensions page.'
       : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Check that Margin is added and turned on there.'
+      : b.fromFile ? 'Margin isn’t added to {short} yet. In {short}’s Extensions page, open the gear menu, choose Install Add-on From File, and pick the release’s firefox-extension file.'
       : 'Margin isn’t added to {short} yet. In {short}’s Extensions page, turn on Developer mode, choose Load unpacked, and pick the release’s chromium-extension folder.',
     fix: { action: 'extensions', label: 'Open {short}’s Extensions page' },
   },
@@ -465,7 +469,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !BROWSER_IDS.test(b.id) || out.some((o) => o.id === b.id)) continue;
     const facts: BrowserFacts = { id: b.id, name: typeof b.name === 'string' ? b.name : b.id, installed: b.installed === true };
     if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    for (const k of ['running', 'outside', 'linked', 'fromFile'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
     const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
     if (ext) facts.extension = ext;
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;

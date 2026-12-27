@@ -44,7 +44,10 @@ async function shrinkIcon(bytes: Uint8Array<ArrayBuffer>, type: string) {
 }
 
 async function fetchIcon(href: string) {
-  if (/^data:image\//i.test(href)) return href.length <= I.MAX_STORED * 1.4 ? href : null;
+  // (Firefox gives every icon as one, as big as the site made it: a bigger one is shrunk as a fetched one is.)
+  const given = /^data:image\//i.test(href);
+  if (given && href.length <= I.MAX_STORED * 1.4) return href;
+  if (given && href.length > I.MAX_DOWNLOAD * 1.4) return null;
   const res = await fetch(href, { credentials: 'omit', signal: AbortSignal.timeout?.(6000) });
   if (!res.ok || Number(res.headers.get('content-length')) > I.MAX_DOWNLOAD) return null;
   const bytes = new Uint8Array(await res.arrayBuffer());
@@ -70,7 +73,7 @@ export async function iconData(origin: string, href: string) {
 // A hosted page's site icon, said to Margin.app (`hostIcon { origin, data, href }`: margin-core session/route.rs
 // `site_icon`, which keeps it in the library's `siteIcons` by its rules): for a page in a window the app hosts only
 // (the caller's check: hosted.ts `hostedItemTab`), once per site and link a week (this worker's memory: a restart says
-// it again, which the app takes as no change). Fetched each time it's said (Safari's `pageIcon`, Chrome's and Edge's
+// it again, which the app takes as no change). Fetched each time it's said (Safari's `pageIcon`, the others'
 // `favIconUrl`), never kept here.
 const iconSaid = new Map<string, { href: string, at: number }>(); // origin → the link said, and when
 export async function sayIcon(origin: string, href: string, windowId: number, push: (windowId: number, msg: Record<string, unknown>) => unknown) {

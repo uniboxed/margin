@@ -295,7 +295,7 @@ pub struct Hello {
     pub epoch: String,
     /// The browser profile this copy runs in (one link per profile).
     pub profile: String,
-    /// "safari", "chrome" or "edge".
+    /// "safari", "chrome", "edge" or "firefox".
     pub browser: String,
     /// The extension's version.
     pub ext: Option<String>,
@@ -357,7 +357,7 @@ pub fn is_profile_id(s: &str) -> bool {
 }
 
 /// The browsers a hello may name.
-pub const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
+pub const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 
 /// `LinkMessage.Change`: a stored key in a delta: its new value, or gone.
 #[derive(Clone, Debug, PartialEq)]

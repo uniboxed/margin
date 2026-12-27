@@ -1,11 +1,12 @@
 # The extension's engines
 
-What differs per browser on the extension's side, by engine: WebKit (Safari), Chromium (Chrome, Edge and the rest), and later Gecko. The rest of `extension/` is what every browser shares. Margin.app's side of each engine is in `app/engines/`.
+What differs per browser on the extension's side, by engine: WebKit (Safari), Chromium (Chrome, Edge and the rest) and Gecko (Firefox). The rest of `extension/` is what every browser shares. Margin.app's side of each engine is in `app/engines/`.
 
 ```text
 extension/engines/
   webkit/safari/        Safari (WebKit's only browser, so its code is Safari's)
   chromium/             every Chromium browser; one browser's own differences later in chromium/<browser>/
+  gecko/                Firefox
 ```
 
 Each engine's folder has:
@@ -21,9 +22,10 @@ Each engine's folder has:
 |---|---|---|
 | `webkit/safari/` | `onboarding.ts` (the set-up window's messages to Margin.app), `newtab-hint.ts` (the note when ⌘T no longer reaches Margin). Its manifest: the background as a page, native messaging, its commands | `dist/webkit/` |
 | `chromium/` | none yet (its "Margin full screen", `fullscreen.ts`, went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md). Its manifest: the service worker, `search` (`chrome.search.query`), `nativeMessaging`, and the fixed `key` that gives Margin its extension ID. Edge tells itself apart by its user agent (`capabilities.ts`) | `dist/chromium/` (Chrome, Edge and every other Chromium browser) |
+| `gecko/` | `new-tabs.ts`, `new-tabs-page.ts` (a content script of its own: a page's new tab opened as a popup, as Firefox would put it in an ordinary window). Its manifest: the background as an event page, native messaging, the add-on's id, what data it says it handles, and a policy without `upgrade-insecure-requests` (the link is `ws://127.0.0.1`) | `dist/gecko/` |
 
 **Only this folder may ask which engine or browser this is**; shared code asks what the browser can do (`extension/shared/capabilities.ts`).
 
-**Each build takes only its own engine.** Shared code reaches an engine's modules as `engine` from `#engine` (`engine.fullscreen`, null in other builds) and its capabilities as `#engine/capabilities`. The root `package.json` `"imports"` maps both: `scripts/build.ts` builds each engine with its condition (`margin-webkit`, `margin-chromium`), so the other engine's code isn't in its bundles, and it never copies this folder into a build; unbuilt (unit tests in Node, `tsc`), `default` resolves them to `extension/shared/any-engine*.ts`, which pick either engine's by the extension's URL. A new module of one engine: put it in its folder and add it to its `engine.ts`, with `null` for it in every other engine's.
+**Each build takes only its own engine.** Shared code reaches an engine's modules as `engine` from `#engine` (`engine.fullscreen`, null in other builds) and its capabilities as `#engine/capabilities`. The root `package.json` `"imports"` maps both: `scripts/build.ts` builds each engine with its condition (`margin-webkit`, `margin-chromium`, `margin-gecko`), so the other engine's code isn't in its bundles, and it never copies this folder into a build; unbuilt (unit tests in Node, `tsc`), `default` resolves them to `extension/shared/any-engine*.ts`, which pick either engine's by the extension's URL. A new module of one engine: put it in its folder and add it to its `engine.ts`, with `null` for it in every other engine's.
 
-Don't edit `dist/` by hand: change `extension/`, then run `npm run build`. Load `dist/webkit/` in Safari and `dist/chromium/` in Chrome or Edge.
+Don't edit `dist/` by hand: change `extension/`, then run `npm run build`. Load `dist/webkit/` in Safari and `dist/chromium/` in Chrome or Edge; Firefox: docs/DEVELOPMENT.md "Firefox".

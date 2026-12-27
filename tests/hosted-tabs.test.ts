@@ -855,6 +855,64 @@ test('navigationTarget: a new tab from a hosted item\'s page said to the app wit
   assert.equal(await h.adopt({ tabId: 100, itemId: 't-cccc' }), false, 'another item\'s tab');
   assert.equal(await h.adopt({ tabId: 404, itemId: 't-dddd' }), false, 'gone');
 });
+
+// A quick page has loaded before it's the item's: that's said once it's in its window, shown or not (one opened behind).
+test('a page a page opened, loaded before it was an item\'s: its load said once', async () => {
+  for (const windowed of [true, false]) {
+    const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+    const pushed: unknown[] = [];
+    const h = createHostedTabs(() => withMove(f), async (d) => d, (w, msg) => pushed.push([w, msg]));
+    await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+    f.tabs.set(300, { id: 300, windowId: 70, url: 'https://new.example/', active: true, title: 'New', status: 'complete' } as never);
+    await h.navigationTarget({ sourceTabId: 100, tabId: 300, url: 'https://new.example/' }, { async get(id) { return { id, type: 'normal' } as never; } });
+    assert.equal(await h.adopt({ tabId: 300, itemId: 't-bbbb' }), true);
+    pushed.length = 0;
+    const said = [[80, { type: 'visit', itemId: 't-bbbb', tabId: 300, url: 'https://new.example/', title: 'New', load: true }]];
+    const move = async () => { f.tabs.get(300)!.windowId = 80; return { id: 80, type: 'popup' }; };
+    if (windowed) {
+      await h.popupFor('t-bbbb', 'https://new.example/', move);
+      assert.deepEqual(pushed, said);
+    } else { h.madeForApp(80); await move(); }
+    for (let i = 0; i < 2; i++) await h.show({ windowId: 80, itemId: 't-bbbb', url: 'https://new.example/' });
+    assert.deepEqual(pushed, said, windowed ? 'not again as it\'s shown' : 'as it\'s shown');
+  }
+});
+
+test('opensTab: a popup its page said is a tab (Firefox\'s) is said as one, once, in front or not', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const pushed: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (_w, msg) => pushed.push(msg));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  const windows = { async get(id: number) { return { id, type: 'popup', left: 0, top: 0, width: 500, height: 400 }; } };
+  const opens = async (id: number, says?: boolean) => {
+    f.tabs.set(id, { id, windowId: id, url: '', active: true });
+    if (says != null) h.opensTab(100, says);
+    await h.navigationTarget({ sourceTabId: 100, tabId: id, url: 'https://new.example/' }, windows);
+    const { windowType, active, bounds } = pushed.at(-1)!;
+    return [windowType, active, bounds === undefined];
+  };
+  assert.deepEqual(await opens(300, true), ['normal', true, true]);
+  assert.deepEqual(await opens(301), ['popup', true, false], 'the next one: a window as any');
+  assert.deepEqual(await opens(302, false), ['normal', false, true], 'behind: not to be shown');
+  h.opensTab(100, true);
+  h.forgetTarget(100);
+  assert.deepEqual(await opens(303), ['popup', true, false], 'its tab gone meanwhile');
+  // A popup a page opens has an address bar: one without made at once in its place, the item's when it's asked for; one
+  // that couldn't be: made then.
+  const made: unknown[] = [];
+  const make = async (p: Record<string, unknown>) => { made.push(p); f.tabs.get(p.tabId as number)!.windowId = 80; return { id: 80, type: 'popup' }; };
+  for (const [id, item, there] of [[310, 't-bbbb', true], [311, 't-cccc', false]] as const) {
+    made.length = 0;
+    f.tabs.set(id, { id, windowId: id, url: '', active: true });
+    h.opensTab(100, true);
+    await h.navigationTarget({ sourceTabId: 100, tabId: id, url: 'https://new.example/' }, { ...windows, create: there ? make : async () => { throw new Error('no'); } });
+    assert.equal(await h.adopt({ tabId: id, itemId: item }), true);
+    const got = await h.popupFor(item, 'https://new.example/', make as never);
+    assert.deepEqual([got?.win.id, got?.there === true], [80, there]);
+    assert.deepEqual(made, [there ? { type: 'popup', tabId: id, left: 0, top: 0, width: 500, height: 400 } : { type: 'popup', tabId: id, focused: true }]);
+  }
+});
+
 test('activity reports only the hosted page, and ignores private tabs and other windows', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const said: Record<string, unknown>[] = [];
@@ -1098,7 +1156,7 @@ test('a tab sent on from under Safari\'s own warning: sent again once the warnin
     await h.show({ windowId: 9, itemId: 't-aaaa', url: under });
     await h.navigate({ itemId: 't-aaaa', url: wanted });
     Object.assign(f.tabs.get(1)!, after);
-    await new Promise((r) => { setTimeout(r, 520); });
+    await elapse(520, 'past the time a page still loading has');
     assert.equal(f.calls.filter((c) => c.includes(wanted)).length, times, what);
   }
 });

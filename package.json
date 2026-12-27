@@ -6,11 +6,13 @@
     "#engine": {
       "margin-webkit": "./extension/engines/webkit/safari/engine.ts",
       "margin-chromium": "./extension/engines/chromium/engine.ts",
+      "margin-gecko": "./extension/engines/gecko/engine.ts",
       "default": "./extension/shared/any-engine.ts"
     },
     "#engine/capabilities": {
       "margin-webkit": "./extension/engines/webkit/safari/capabilities.ts",
       "margin-chromium": "./extension/engines/chromium/capabilities.ts",
+      "margin-gecko": "./extension/engines/gecko/capabilities.ts",
       "default": "./extension/shared/any-engine-capabilities.ts"
     }
   },

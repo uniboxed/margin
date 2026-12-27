@@ -8,6 +8,7 @@ import { buildSync } from 'esbuild';
 import { absent, enginesInScope } from './engines.ts';
 import { ARCADIA, harnessScript, themeForPage } from './package.ts';
 import { mountOverlay } from './overlay-fixture.ts';
+import { elapse } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -94,7 +95,7 @@ for (const [name, engine] of ENGINES) {
       const kept = await page.locator('m-page-toolbar').elementHandle();
       await say(1000, false, false);
       assert.deepEqual(await look(), [off, off, lit]);
-      await page.waitForTimeout(250);
+      await elapse(250, 'its fade');
       const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('m-page-toolbar [data-tool=back]')!).opacity);
       assert.equal(opacity, '0.38');
       await page.mouse.click(...await page.locator('m-page-toolbar [data-tool=back]').evaluate((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] as [number, number]; }));
@@ -309,7 +310,7 @@ for (const [name, engine] of ENGINES) {
         const [there, stop] = [...document.querySelectorAll('m-page-toolbar [data-tool=reload] svg')].map((el) => Number(getComputedStyle(el).opacity));
         return there === 0 && stop > 0.9;
       });
-      await page.waitForTimeout(200);
+      await elapse(200, 'the fade between them');
       assert.deepEqual(await drawn(), [false, true]);
       assert.equal(await reload.getAttribute('aria-label'), 'Stop');
       await reload.click();

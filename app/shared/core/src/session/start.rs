@@ -787,7 +787,8 @@ mod tests {
         );
         let web = |browser: &str| Target::Web { browser: browser.into(), profile: Some("p".into()) };
         assert_eq!(loader_app(&web("chrome")), Some("com.google.Chrome"));
-        assert_eq!(loader_app(&web("firefox")), Some("com.apple.Safari"), "one Margin doesn't host");
+        assert_eq!(loader_app(&web("firefox")), Some("org.mozilla.firefox"));
+        assert_eq!(loader_app(&web("vivaldi")), Some("com.apple.Safari"), "one Margin doesn't host");
         assert_eq!(loader_app(&Target::Margin { page: "settings".into() }), None);
     }
 

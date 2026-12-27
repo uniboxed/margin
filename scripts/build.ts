@@ -1,7 +1,7 @@
 // Builds ready-to-load extensions, one per engine, from the one shared source:
 //   extension/ (shared) + its engine's own code (extension/engines/<engine>/: its capabilities, its modules)
 //   and manifest changes (MANIFESTS) → dist/<engine>/ (DIST: dist/webkit/ for Safari, dist/chromium/ for
-//   Chrome, Edge and the other Chromium browsers), and dist/app/ (Margin.app's host page).
+//   Chrome, Edge and the other Chromium browsers, dist/gecko/ for Firefox), and dist/app/ (Margin.app's host page).
 // Each build takes only its own engine's code: shared code reaches it as `#engine` and `#engine/capabilities`
 // (package.json "imports"), which the build resolves by its engine's condition (CONDITIONS); unbuilt (unit
 // tests), they pick either engine's by the extension's URL. Usage: node scripts/build.ts
@@ -17,10 +17,10 @@ const SOURCE = new URL('extension/', root);
 const THEMES = new URL('app/shared/ui/themes/', root);
 // The builds by their name (shared/capabilities.ts Capabilities.name: what saved data and the link call them), each
 // one's dist/ folder by its engine, and the package.json "imports" condition that gives `#engine` its engine's code.
-export type Target = 'chrome' | 'safari';
-export const TARGETS: Target[] = ['chrome', 'safari'];
-export const DIST: Record<Target, string> = { safari: 'webkit', chrome: 'chromium' };
-export const CONDITIONS: Record<Target, string> = { safari: 'margin-webkit', chrome: 'margin-chromium' };
+export type Target = 'chrome' | 'safari' | 'firefox';
+export const TARGETS: Target[] = ['chrome', 'safari', 'firefox'];
+export const DIST: Record<Target, string> = { safari: 'webkit', chrome: 'chromium', firefox: 'gecko' };
+export const CONDITIONS: Record<Target, string> = { safari: 'margin-webkit', chrome: 'margin-chromium', firefox: 'margin-gecko' };
 // How esbuild reads Margin's TypeScript (the bundles are built from copies outside the repo's tsconfig.json too):
 // every import kept as written (a module's side effects stay, as in JavaScript), class fields as JavaScript's.
 const TSCONFIG = { compilerOptions: { verbatimModuleSyntax: true, useDefineForClassFields: true } };
@@ -44,13 +44,15 @@ function dropSources(dir: string) {
 export const MANIFESTS: Record<Target, string> = {
   safari: 'extension/engines/webkit/safari/manifest.json',
   chrome: 'extension/engines/chromium/manifest.json',
+  firefox: 'extension/engines/gecko/manifest.json',
 };
-// Overrides replace top-level keys, except `add_permissions`, which is
-// appended to the shared `permissions` (so the list lives in one place).
+// Overrides replace top-level keys (null: the key left out), except `add_permissions` and `add_content_scripts`, which
+// are appended to the shared `permissions` and `content_scripts` (so each list lives in one place).
 export function manifestFor(target: Target) {
   const base = JSON.parse(readFileSync(new URL('manifest.json', SOURCE), 'utf8'));
-  const { add_permissions: addPermissions = [], ...overrides } = JSON.parse(readFileSync(new URL(MANIFESTS[target], root), 'utf8'));
-  const manifest = { ...base, ...overrides };
+  const { add_permissions: addPermissions = [], add_content_scripts: addScripts = [], ...overrides } = JSON.parse(readFileSync(new URL(MANIFESTS[target], root), 'utf8'));
+  const manifest = Object.fromEntries(Object.entries({ ...base, ...overrides }).filter(([, v]) => v !== null)) as Record<string, any> & { commands: Record<string, any> };
+  if (addScripts.length) manifest.content_scripts = [...manifest.content_scripts, ...addScripts];
   if (addPermissions.length) manifest.permissions = [...new Set([...(manifest.permissions ?? []), ...addPermissions])];
   return manifest;
 }
@@ -111,11 +113,17 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
   });
 
   // Margin's content script (its core on web pages, with the UI runtime).
-  const [sidebar] = manifest.content_scripts;
+  const [sidebar, ...more] = manifest.content_scripts;
   write(BUNDLES.content, sidebar.js);
   sidebar.js = [BUNDLES.content];
+  // An engine's own ones, a bundle each, by their entry's name.
+  for (const script of more) {
+    const file = `content/${script.js[0].split('/').pop().replace(/\.ts$/, '')}.bundle.js`;
+    write(file, script.js);
+    script.js = [file];
+  }
 
-  // Chrome's background is a service worker; Safari's a page (`scripts`,
+  // Chrome's background is a service worker; Firefox's a page, and Safari's (`scripts`,
   // non-persistent, Manifest V3's default, so no `persistent` key: the converter
   // warns on it; extension/engines/webkit/safari/manifest.json), since WebKit hangs a
   // service worker that opens a WebSocket, and the link to Margin.app is one

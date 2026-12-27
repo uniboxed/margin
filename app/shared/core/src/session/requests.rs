@@ -918,7 +918,11 @@ impl Core {
         let (name, app) = (browser_name(browser), self.browser_app_of(p));
         let label = self.title_of(item).unwrap_or_else(|| name.into());
         let there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
-        let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || self.has_layout(w);
+        // (`shows_alone`: not while its page is in a full screen of its own. Its row goes back to that.)
+        let comes = self.ports.engine_shown().as_deref() != Some(id)
+            || self.hosting() != Some(w)
+            || self.has_layout(w)
+            || !self.ports.shows_alone(id);
         let pace = if there { Pace::Quick } else { Pace::Usual };
         if comes {
             // (Its own window there already: moved in alone, a quiet loader meanwhile: quiet_loader.rs.)

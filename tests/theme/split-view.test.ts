@@ -12,7 +12,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
-import { eventually } from '../support/wait.ts';
+import { elapse, eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -206,7 +206,7 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.down();
         await page.mouse.move(target - 40, p.dividers[0].y, { steps: 4 });
         await frames(page);
-        for (let i = 1; i <= 30; i++) { await page.mouse.move(target - 40 + i, p.dividers[0].y); await page.waitForTimeout(16); }
+        for (let i = 1; i <= 30; i++) { await page.mouse.move(target - 40 + i, p.dividers[0].y); await elapse(16, 'a frame a move'); }
         await page.mouse.up();
         await frames(page);
         let haptics = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'haptic.alignment').length;

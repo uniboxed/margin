@@ -1151,9 +1151,9 @@ final class RealHostSystem: HostSystem {
             || ["Contents/MacOS/XUL", "Contents/runtime", "Contents/jre", "Contents/Resources/app.asar"].contains { FileManager.default.fileExists(atPath: path + "/" + $0) }
     }
 
-    // (Chrome's and Edge's own: their command line, `--no-startup-window`, HostEngine `chromiumArguments`.)
+    // (Chrome's, Edge's and Firefox's own: their command line, Host.swift `ItemBrowser`.)
     private func launchArguments(_ arguments: [String], for bundleId: String, at url: URL) -> [String] {
-        bundleId == safariIdentifier || HostTarget.isChromium(bundle: bundleId) || Self.acceptsDefaults(url) ? arguments : []
+        bundleId == safariIdentifier || HostTarget.isItemBrowser(bundle: bundleId) || Self.acceptsDefaults(url) ? arguments : []
     }
 
     // Since 27.3 we cannot move an individually hidden launch out of its Space.

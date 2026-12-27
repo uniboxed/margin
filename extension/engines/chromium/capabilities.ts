@@ -32,6 +32,7 @@ export const capabilities: Capabilities = {
   // Chrome's service worker opens WebSockets fine: no socket guard.
   socketInWorker: true,
   socketGuard: false,
+  listensForStart: false,
   // Chrome matches its commands before the page.
   pageCommandKeys: false,
   navigationId: 'chrome',

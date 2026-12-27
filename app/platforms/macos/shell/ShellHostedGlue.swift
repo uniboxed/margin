@@ -98,6 +98,7 @@ final class ShellHostedLinks: HostedLinks {
 // No engine (its private calls didn't pass): every show fails, said once by the session's log.
 final class NoHostEngine: HostedEngine {
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "the host engine is off (its calls didn't pass their check)") }
+    func openBehind(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int) async -> (HostID?, why: String) { (nil, "the host engine is off") }
     func show(_ id: HostID) async -> HostResult { .failed(.margin, "the host engine is off") }
     func close(_ id: HostID) async {}
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { false }
@@ -123,6 +124,7 @@ final class LateHostEngine: HostedEngine {
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult {
         await engine.open(app: target, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, asksFirst: asksFirst, takeOutside: takeOutside, wanted: wanted)
     }
+    func openBehind(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int) async -> (HostID?, why: String) { await engine.openBehind(target, in: placement, marginWindow: marginWindow) }
     func show(_ id: HostID) async -> HostResult { await engine.show(id) }
     func close(_ id: HostID) async { await engine.close(id) }
     func closeOutOfSight(_ id: HostID) async { await engine.closeOutOfSight(id) }
@@ -196,7 +198,8 @@ extension Shell {
         session.onChange = { [weak host] in changed?(); host?.itemsChanged() }
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
-        host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
+        host.requestBrowserWindow = { [weak session] profile, item, behind in await session?.requestBrowserWindow(profile, item: item, background: behind) }
+        host.browserLinked = { [weak session] in session?.links.browserProfiles($0).isEmpty == false }
         host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
         host.holdPage = { [weak session] in await session?.holdPage($0, $1, on: $2) ?? false }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
@@ -475,7 +478,7 @@ extension Shell {
             switch h.target {
             case .app(let bundle): bundles.insert(bundle)
             case .safariWindow: bundles.insert(host?.options.safariBundle ?? safariIdentifier)
-            case .browserWindow: if let b = h.target.chromium?.bundle { bundles.insert(b) }
+            case .browserWindow: if let b = h.target.itemPage?.bundle { bundles.insert(b) }
             }
         }
         if host?.pids.contains(pid) == true, !hostedPids.contains(pid) { bundles = [] } // (`besidePid`)

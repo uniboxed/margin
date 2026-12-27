@@ -55,6 +55,9 @@ api.runtime.onInstalled.addListener(owned((details) => {
 // A browser starting a fresh session (where there's no storage.session to tell it: below): its open pages repaired.
 if (!api.storage.session) {
   api.runtime.onStartup.addListener(owned(repairAfterLink));
+} else if (capabilities.listensForStart) {
+  // (Firefox starts an add-on's background as it starts only for one that listens for that: engines/gecko.)
+  api.runtime.onStartup.addListener(() => {});
 }
 
 // This copy's start, once per background start: whether it owns the state, which it then marks as this copy's

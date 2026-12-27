@@ -293,8 +293,8 @@ final class SocketLink {
     weak var delegate: ExtensionLinkDelegate?
     private(set) var port: UInt16?
     let timing: Timing
-    // The Origins a copy may open the socket from (a Safari extension's; Chrome's and Edge's, through their relay).
-    var allowedOrigins = ["safari-web-extension://", "chrome-extension://"] {
+    // The Origins a copy may open the socket from (a Safari extension's; Chrome's, Edge's and Firefox's, through their relay).
+    var allowedOrigins = ["safari-web-extension://", "chrome-extension://", "moz-extension://"] {
         didSet { perform(call(["type": "origins", "origins": allowedOrigins])) }
     }
     // Chrome's and Edge's relays (RelayLink.swift): started and stopped with the link. None in the tests that make

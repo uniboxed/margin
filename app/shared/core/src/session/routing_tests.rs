@@ -339,7 +339,7 @@ fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_li
     lib.put("imports", "done", json!({ "at": 1, "sets": ["chrome:p-c"] }));
     assert!(linked(Some("chrome"), "p-c").is_empty());
     // A browser that isn't one: nothing asked.
-    assert!(linked(Some("firefox"), "p-f").is_empty());
+    assert!(linked(Some("vivaldi"), "p-f").is_empty());
 }
 
 #[test]
@@ -842,6 +842,18 @@ fn a_hosted_items_row_follows_its_pages_title_unless_the_person_renamed_it() {
     from("edge", "p-other", "Other's");
     from("chrome", "p-e", "Chrome's");
     assert_eq!(field("t-e", "title"), Some(json!("https://e.example/")));
+    from("edge", "p-e", "E's page");
+    assert_eq!(field("t-e", "title"), Some(json!("E's page")));
+    // Naming no profile (what Margin gives one of its own making): the copy's it opens in, its browser's first linked.
+    let bare = json!({ "kind": "web", "browser": "edge" });
+    item(&lib, "t-e", json!({ "url": "https://e.example/", "title": "e.example", "spaceId": "sp", "target": bare }));
+    *world.profiles.borrow_mut() = vec!["p-e".into(), "p-other".into()];
+    from("edge", "p-e", "Not where a profile has to be named");
+    assert_eq!(field("t-e", "title"), Some(json!("e.example")));
+    s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+    from("edge", "p-other", "Other's");
+    from("chrome", "p-e", "Chrome's");
+    assert_eq!(field("t-e", "title"), Some(json!("e.example")));
     from("edge", "p-e", "E's page");
     assert_eq!(field("t-e", "title"), Some(json!("E's page")));
 }

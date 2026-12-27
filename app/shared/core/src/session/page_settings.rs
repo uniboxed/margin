@@ -35,8 +35,7 @@ impl Core {
             return;
         }
         *self.page_settings.borrow_mut() = Some(now.clone());
-        let mut profiles: Vec<String> =
-            ["safari", "chrome", "edge"].iter().flat_map(|b| self.ports.profiles(b)).collect();
+        let mut profiles: Vec<String> = crate::protocol::BROWSERS.iter().flat_map(|b| self.ports.profiles(b)).collect();
         profiles.sort();
         profiles.dedup();
         for p in profiles {

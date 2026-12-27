@@ -57,7 +57,7 @@ func chromiumSetupTests() {
     check("chromium setup: installed: every fact for the form",
           some["outside"] as? Bool == true && some["hostFile"] as? String == "ok" && some["extension"] as? String == "on" && some["profiles"] as? Int == 2)
     check("chromium setup: the table: Chrome and Edge, their bundles as the core's",
-          ChromiumBrowser.all.map(\.id) == ["chrome", "edge"] && ChromiumBrowser.all.allSatisfy { HostTarget.chromiumBundles[$0.id] == $0.bundle })
+          ChromiumBrowser.all.map(\.id) == ["chrome", "edge"] && ChromiumBrowser.all.allSatisfy { HostTarget.itemBrowser($0.id)?.bundle == $0.bundle })
 
     chromiumExtensionTests(root.appendingPathComponent("two", isDirectory: true))
 }

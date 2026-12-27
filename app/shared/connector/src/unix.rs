@@ -32,7 +32,16 @@ pub fn browser_and_pid() -> (String, u32) {
     // Its program's own name only (Microsoft Edge, msedge), never a folder above it.
     let path = process_path(parent).unwrap_or_default();
     let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    (if name.contains("edge") { "edge" } else { "chrome" }.to_string(), parent)
+    (browser_of(&name).to_owned(), parent)
+}
+
+/// The browser a program is, by its own name, lowercased.
+fn browser_of(program: &str) -> &'static str {
+    match program {
+        n if n.contains("edge") => "edge",
+        n if n.contains("firefox") => "firefox",
+        _ => "chrome",
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -66,7 +75,7 @@ pub fn launch_app() -> bool {
         .is_ok()
 }
 
-/// The host files, one in each installed Chromium browser's folder: under ~/Library/Application Support on the
+/// The host files, one in each installed Chromium browser's folder (and Firefox's, on the Mac): under ~/Library/Application Support on the
 /// Mac, ~/.config on Linux (`support`: another root, for the tests).
 pub fn install(connector: &Path, support: Option<&Path>) -> Result<Vec<String>, String> {
     let linux = !cfg!(target_os = "macos");
@@ -78,7 +87,44 @@ pub fn install(connector: &Path, support: Option<&Path>) -> Result<Vec<String>, 
         }
     });
     let files = margin_chromium::host_files(&root, linux);
-    let written =
+    let mut written =
         margin_chromium::write_host_files(&files, &margin_chromium::manifest(connector)).map_err(|e| e.to_string())?;
+    if !linux {
+        let name = margin_chromium::HOST_NAME;
+        let firefox = margin_gecko::host_files(&root, name);
+        written.extend(
+            margin_chromium::write_host_files(&firefox, &margin_gecko::manifest(name, connector))
+                .map_err(|e| e.to_string())?,
+        );
+    }
     Ok(written.iter().map(|p| p.to_string_lossy().into_owned()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_browser_by_its_program() {
+        for (program, browser) in
+            [("google chrome", "chrome"), ("microsoft edge", "edge"), ("msedge", "edge"), ("firefox", "firefox")]
+        {
+            assert_eq!(browser_of(program), browser);
+        }
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn firefoxs_host_file_beside_the_chromium_browsers() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("Google/Chrome")).unwrap();
+        std::fs::create_dir_all(root.path().join("Firefox")).unwrap();
+        let connector = Path::new("/x/margin-connector");
+        let written = install(connector, Some(root.path())).unwrap();
+        assert_eq!(written.len(), 2, "{written:?}");
+        let firefox =
+            std::fs::read_to_string(root.path().join("Mozilla/NativeMessagingHosts/com.unibox.margin.json")).unwrap();
+        assert!(firefox.contains("allowed_extensions") && !firefox.contains("allowed_origins"));
+        assert!(install(connector, Some(root.path())).unwrap().is_empty(), "the same again: nothing written");
+    }
 }

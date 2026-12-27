@@ -47,11 +47,13 @@ nonisolated enum ChromiumSetup {
     // Its host file: ok (names a connector that exists, this build's when it has one, and allows Margin's extension),
     // other (another connector that exists: another copy of Margin.app), missing (none, unreadable, or naming none).
     static func hostFile(data: URL, connector: URL?) -> String {
-        let file = data.appendingPathComponent("NativeMessagingHosts/\(hostName).json")
+        hostFile(data.appendingPathComponent("NativeMessagingHosts/\(hostName).json"), allowed: ("allowed_origins", "chrome-extension://\(extensionId)/"), connector: connector)
+    }
+    // (`allowed`: the file's list of who may start it, and Margin's extension as that browser names it.)
+    static func hostFile(_ file: URL, allowed: (list: String, its: String), connector: URL?) -> String {
         guard let o = json(file), o["name"] as? String == hostName, let path = o["path"] as? String,
               FileManager.default.isExecutableFile(atPath: path) else { return "missing" }
-        let origins = o["allowed_origins"] as? [String] ?? []
-        guard origins.contains("chrome-extension://\(extensionId)/") else { return "missing" }
+        guard (o[allowed.list] as? [String] ?? []).contains(allowed.its) else { return "missing" }
         if let connector, URL(fileURLWithPath: path).resolvingSymlinksInPath().path != connector.resolvingSymlinksInPath().path { return "other" }
         return "ok"
     }
@@ -103,7 +105,10 @@ nonisolated enum ChromiumSetup {
 
     // One browser as Settings › Browser takes it (settings-form.ts `BrowserFacts`).
     static func facts(_ b: ChromiumBrowser, installed: Bool, running: Bool, outside: Bool, linked: Bool, files: Files?) -> [String: Any] {
-        var out: [String: Any] = ["id": b.id, "name": b.name, "short": b.short, "installed": installed]
+        facts(id: b.id, name: b.name, short: b.short, installed: installed, running: running, outside: outside, linked: linked, files: files)
+    }
+    static func facts(id: String, name: String, short: String, installed: Bool, running: Bool, outside: Bool, linked: Bool, files: Files?) -> [String: Any] {
+        var out: [String: Any] = ["id": id, "name": name, "short": short, "installed": installed]
         guard installed else { return out }
         out["running"] = running
         out["outside"] = outside

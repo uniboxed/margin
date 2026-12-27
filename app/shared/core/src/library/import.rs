@@ -20,7 +20,7 @@ use crate::data::profiles::BrowserProfiles;
 use crate::data::store::DataStore;
 
 /// The browsers a set can be of (LT:39 `BROWSERS`).
-const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
+const BROWSERS: [&str; 4] = ["safari", "chrome", "edge", "firefox"];
 /// The library's collections (LT:24 `COLLECTIONS`), in its order.
 pub const COLLECTIONS: [&str; 10] =
     ["spaces", "pins", "favorites", "airTraffic", "splits", "folders", "tabs", "archive", "windows", "imports"];

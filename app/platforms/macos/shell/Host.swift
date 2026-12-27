@@ -26,11 +26,27 @@ nonisolated enum HostTarget: Hashable, Sendable {
         }
     }
 
-    // The Chromium browsers Margin hosts on the Mac, by name: their bundle ids (margin-core session/choice.rs).
-    static let chromiumBundles = ["chrome": "com.google.Chrome", "edge": "com.microsoft.edgemac"]
-    static func isChromium(bundle: String) -> Bool { chromiumBundles.values.contains(bundle) }
+    // The browsers whose web items each have a window of their own (margin-core session/choice.rs), and how each is started
+    // for them: with no Dock icon and no window of the person's.
+    struct ItemBrowser: Sendable, Equatable {
+        let id: String, name: String, bundle: String
+        let arguments: [String]
+        var readsWords = false // a word without a dash is an address to open
+        // Its extensions run only once it has had a window: it starts with an empty one, closed once its copy has linked.
+        var startsWithWindow = false
+    }
+    // (Firefox's: a private one. An ordinary first window brings back the windows of the person's last run, where they chose
+    // that, and those would be Margin's then: decisions/2026-12-26-firefox-pages.md.)
+    static let itemBrowsers = [
+        ItemBrowser(id: "chrome", name: "Chrome", bundle: "com.google.Chrome", arguments: ["--no-startup-window"], readsWords: true),
+        ItemBrowser(id: "edge", name: "Edge", bundle: "com.microsoft.edgemac", arguments: ["--no-startup-window"], readsWords: true),
+        ItemBrowser(id: "firefox", name: "Firefox", bundle: GeckoSetup.bundle, arguments: ["-private-window"], startsWithWindow: true),
+    ]
+    static func itemBrowser(_ id: String) -> ItemBrowser? { itemBrowsers.first { $0.id == id } }
+    static func itemBrowser(bundle: String) -> ItemBrowser? { itemBrowsers.first { $0.bundle == bundle } }
+    static func isItemBrowser(bundle: String) -> Bool { itemBrowser(bundle: bundle) != nil }
 
-    // A window a browser's copy made for Margin (Safari's or Chrome's/Edge's): the copy's profile and the window's role.
+    // A window a browser's copy made for Margin (Safari's or another browser's): the copy's profile and the window's role.
     var copyWindow: (profile: String?, role: SafariRole)? {
         switch self {
         case .app: return nil
@@ -38,10 +54,10 @@ nonisolated enum HostTarget: Hashable, Sendable {
         case .browserWindow(_, let p, _): return (p, .main)
         }
     }
-    // Chrome's or Edge's: its browser's name, its bundle id and the item it's for.
-    var chromium: (browser: String, bundle: String, item: String?)? {
+    // Chrome's, Edge's or Firefox's: its browser's name, its bundle id and the item it's for.
+    var itemPage: (browser: String, bundle: String, item: String?)? {
         guard case .browserWindow(let b, _, let item) = self else { return nil }
-        return (b, Self.chromiumBundles[b] ?? b, item)
+        return (b, Self.itemBrowser(b)?.bundle ?? b, item)
     }
 }
 
@@ -72,7 +88,7 @@ nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible 
     let raw: String
     var description: String {
         // (Chrome's and Edge's: the profile hashed as Safari's, the item, a library id, as it is.)
-        if let colon = raw.firstIndex(of: ":"), case let browser = raw[..<colon], HostTarget.chromiumBundles[String(browser)] != nil {
+        if let colon = raw.firstIndex(of: ":"), case let browser = raw[..<colon], HostTarget.itemBrowser(String(browser)) != nil {
             let rest = raw[raw.index(after: colon)...]
             let at = rest.firstIndex(of: "@") ?? rest.endIndex
             let profile = rest[..<at]
@@ -198,6 +214,7 @@ nonisolated struct HostWindow: Equatable, Sendable {
 nonisolated struct HostSafariWindow: Equatable, Sendable {
     let id: Int
     let bounds: CGRect?
+    var there = false // open before it was asked for: made as its page opened it
 }
 
 // A Chrome or Edge item's window with its browser's toolbar, or without it again (`itemToolbar`): its copy's id of it, where

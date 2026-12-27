@@ -55,10 +55,13 @@ impl Core {
     pub(crate) fn visit(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
         let of_profile = |item: &str| self.open_item(item).is_some_and(|o| o.profile.as_deref() == Some(profile));
         // (Chrome's and Edge's: the item the copy names, its own window's, may be a show not answered yet, its page
-        // loaded first: that copy's item all the same when it's that browser's and profile's.)
+        // loaded first: that copy's item all the same when it's that browser's and profile's, the one it names or, naming
+        // none, the one it opens in.)
         let its_own = |item: &str| {
+            let Some(Target::Web { browser: b, profile: named }) = self.target_of(item) else { return false };
             browser != "safari"
-                && matches!(self.target_of(item), Some(Target::Web { browser: b, profile: Some(p) }) if b == browser && p == profile)
+                && b == browser
+                && self.browser_profile_now(item, browser, named).as_deref() == Some(profile)
         };
         let tab = swift_int(msg.get("tabId"));
         let mut item = json::string(msg.get("itemId")).filter(|i| of_profile(i) || its_own(i)).map(str::to_string);

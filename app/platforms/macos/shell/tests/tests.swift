@@ -96,6 +96,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     safariProfilesTests() // safari-profiles-tests.swift
     extensionIconTests() // extension-icon-tests.swift: a Safari extension's icon from its app
     safariBareTests() // safari-bare-tests.swift: Safari's launch arguments for no toolbar
+    geckoSetupTests() // app/engines/gecko/mac/tests/gecko-setup-tests.swift: ...and of Firefox's
     chromiumSetupTests() // app/engines/chromium/mac/tests/chromium-setup-tests.swift: Settings › Browser's reads of Chrome's and Edge's files
     oneMargin()
     quitBeat()

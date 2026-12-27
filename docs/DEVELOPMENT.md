@@ -74,6 +74,17 @@ A temporary extension can't link to Margin.app (the link needs the packaged exte
 
 **Don't run both copies.** If the Xcode-built Margin app is also installed, turn that one off in Safari → Settings → Extensions. Two copies keep separate spaces, pins, and archives, and fight over the new-tab page.
 
+## Firefox (macOS)
+
+`npm run build` makes `dist/gecko/`. Everyday Firefox keeps only add-ons Mozilla has signed; until Margin's is, it's tried in
+Firefox Developer Edition or Nightly. Margin starts the one its add-on is on in, looked up as Margin starts:
+
+1. `(cd dist/gecko && zip -qr ../margin-firefox.xpi .)`
+2. In `about:config` set `xpinstall.signatures.required` to `false`.
+3. `about:addons`, the gear, **Install Add-on From File…**, the `.xpi`.
+
+`about:debugging` can load `dist/gecko/` into everyday Firefox, until it quits; Margin starts a Firefox of its own, without it.
+
 ## Building for Safari (local, macOS)
 
 `npm run safari` (above) is the way: it makes the Xcode project when it's missing or out of date, builds, signs and installs. What it runs, for doing it by hand: the Xcode project is generated locally and not committed (`xcode/` is git-ignored). From the repo root, after `npm run build`:
@@ -119,17 +130,18 @@ extension/              The extension's shared source, as ES modules (browsers l
   ui/                   The UI runtime (view model, renderer, sanitizer, actions, behaviors), run by Margin.app's
                         overlay page (ui/host-app.ts) and by the browser tests (ui/host.ts).
   themes/<id>/          Theme packages (theme.json, theme.html, theme.css, fonts), first-paint.css: see themes/README.md.
-  engines/              What differs per browser (engines/README.md): webkit/safari/ and chromium/, each its manifest,
-                        capabilities (what the browser can do) and own modules; gecko/ later. Each build takes only its own.
+  engines/              What differs per browser (engines/README.md): webkit/safari/, chromium/ and gecko/ (Firefox), each its
+                        manifest, capabilities (what the browser can do) and own modules. Each build takes only its own.
 app/                    Margin.app on every OS: shared/ (core/ in Rust, connector/ for Chrome and Edge in Rust,
                         host/ the page drawn over each browser window); platforms/ each OS's own code: macos/ (shell/,
                         private/, startup/: Swift), windows/ (Rust), linux/ later; engines/ its per-browser side (webkit/safari/: Safari's Swift
-                        and extension handler; chromium/: the browsers' host files, Rust).
+                        and extension handler; chromium/ and gecko/: the browsers' host files, Rust, and what Settings says of them, Swift).
 docs/                   PROTOCOL.md (the link's protocol), HANDOFF.md, DATA.md, PRIVATE-APIS.md, windows/.
-Cargo.toml              The Rust workspace (app/shared/core, app/shared/connector, app/platforms/windows, app/engines/chromium).
-dist/webkit/, dist/chromium/, dist/app/
+Cargo.toml              The Rust workspace (app/shared/core, app/shared/connector, app/platforms/windows, app/engines/chromium, app/engines/gecko).
+dist/webkit/, dist/chromium/, dist/gecko/, dist/app/
                         Builds from `npm run build`, one per engine, each with only its own engine's code (generated,
-                        not committed): Safari loads dist/webkit/; Chrome and Edge, dist/chromium/
+                        not committed): Safari loads dist/webkit/; Chrome and Edge, dist/chromium/;
+                        Firefox, dist/gecko/ zipped as an .xpi
 scripts/                build.ts, safari.sh (install), make-xcode.sh, rust-test.sh, margin-log.sh (`npm run log:app`)
 tests/                  *.test.js unit tests; theme/ browser tests of the runtime and themes (Playwright);
                         e2e/ the real extension linked to a stand-in Margin.app, the real overlay, a local test site

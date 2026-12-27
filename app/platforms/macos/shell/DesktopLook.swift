@@ -26,6 +26,7 @@ final class DesktopLook {
         heldFront() && (ownMenus && lifted || ProcessInfo.processInfo.systemUptime - menusAt < 1 || CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate))
     }
     var turnOn: ([Int]) -> Void = { _ in } // macOS's ⌘` came to the end of the windows here (their order before it): on to the first again
+    var atFilm: () -> Bool = { false } // what's shown is in a full screen of its own: its keys are there (HostEngine `leavesFull`)
     var takeFront: () -> Void = {} // Margin the front app, no window raised
     var keysBack: () -> Void = {} // to the app shown, unless something of Margin's wants them
 

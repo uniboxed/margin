@@ -14,7 +14,7 @@ import { MOUSE_WHEEL } from '../shared/stored.ts';
 const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openedByMargin } from './tabs.ts';
 import { mayLose } from './sleep.ts';
-import { setWindowState, windowCall } from './handoff.ts';
+import { closesWindow, setWindowState, windowCall } from './handoff.ts';
 import { iconInflight, iconUrlAllowed, sayIcon } from './site-icons.ts';
 import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules, or null where a feature belongs to another engine.
@@ -190,7 +190,7 @@ export const silentPages = createSilentPages<NonNullable<BrowserMessageSender['t
 export const quickWindows = createQuickWindows({
   focusWindow: (id) => api.windows.update(id, { focused: true }),
   createWindow: (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]) as Promise<{ id?: number, tabs?: { id?: number }[] } | null>,
-  removeWindow: (id) => api.windows.remove(id),
+  removeWindow: closesWindow,
   getTab: (id) => api.tabs.get(id),
   queryTabs: (q) => api.tabs.query(q),
   moveTab: api.tabs.move ? (id, p) => api.tabs.move(id, p) as Promise<{ id?: number } | null> : undefined,
@@ -289,7 +289,7 @@ export const handlers = {
   // with `?mark=`, so its title carries the mark until its first item is shown there (Windows finds the window by it).
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
   // around its tab (hosted.ts `popupFor`), answered with its type and its tab's title (the app finds it by them and its
-  // bounds); the browser refusing: a window as below.
+  // bounds); the browser refusing: a window as below. `there` in the answer: made already, as its page opened it.
   async newWindow(message: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
     const { fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background } =
       sender?.app && engine.hostedNavigation ? engine.hostedNavigation(message) : message;
@@ -305,11 +305,13 @@ export const handlers = {
     markMarginOpening();
     let win;
     let popupTitle: string | undefined;
+    let there = false;
     if (sender?.app && windowType === 'popup' && typeof itemId === 'string' && itemId.length <= 80) {
       // (`background`: a new tab opened in the background, its window parked by the app: never the keys.)
       const made = await hostedTabs.popupFor(itemId, typeof url === 'string' ? url : '', (p) => api.windows.create({ ...p, focused: background !== true } as Parameters<typeof api.windows.create>[0]));
       if (made) {
         win = made.win;
+        there = made.there === true;
         popupTitle = made.title;
       }
     }
@@ -338,7 +340,7 @@ export const handlers = {
     const bounds = [win.left, win.top, win.width, win.height].every(Number.isFinite) && win.width! > 0 && win.height! > 0 // (finite: there)
       ? { left: win.left, top: win.top, width: win.width, height: win.height } : null;
     const popup = (win as { type?: string }).type === 'popup' ? { type: 'popup', ...(popupTitle ? { title: popupTitle } : {}) } : {};
-    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}), ...popup };
+    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}), ...popup, ...(there ? { there } : {}) };
   },
   // Margin.app bringing a window it hosts in front of its app's others (HostedSession.safariFocus): a card's or pane's
   // window Safari made a moment ago, which Accessibility can't raise yet (docs/PEEK-SPLIT.md, the real screen
@@ -361,7 +363,7 @@ export const handlers = {
         const out = await hostedTabs.popupOut(message.windowId, api.windows as unknown as Parameters<typeof hostedTabs.popupOut>[1]);
         if (out !== 'not a popup') return null;
       }
-      await api.windows.remove(message.windowId);
+      await closesWindow(message.windowId);
       return null;
     });
   },
@@ -602,6 +604,16 @@ export const handlers = {
     const win = sender?.tab?.windowId;
     if (sender?.app || win == null || (key !== 'close' && key !== 'expand') || !hostedTabs.isCard(win)) return false;
     return appLink.push(win, { type: 'cardKey', key });
+  },
+  // Firefox's pages (engines/gecko/new-tabs.ts): whether Margin hosts this page's window, and the window it opens next a tab.
+  async hostedPage(_message: object, sender: BrowserMessageSender) {
+    const id = sender?.tab?.windowId;
+    return Number.isInteger(id) && hostedTabs.isHosted(id as number);
+  },
+  async opensTab({ active }: { active?: boolean }, sender: BrowserMessageSender) {
+    if (sender?.app || !Number.isInteger(sender?.tab?.id)) return false;
+    hostedTabs.opensTab(sender.tab!.id as number, active !== false);
+    return true;
   },
   // A page's background colour (content/page-color.ts), kept for its tab when it's one of Margin.app's items' and given
   // to the app with the tab's next show (background/hosted.ts `pageColor`, `hostShow`'s `color`). True: kept.

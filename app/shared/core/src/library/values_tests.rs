@@ -114,7 +114,7 @@ fn made() -> LibState {
                 title: s("F"),
                 custom_title: None,
                 pos: Some(f64::INFINITY),
-                target: Some(LibTarget::web("firefox", Some(""))),
+                target: Some(LibTarget::web("vivaldi", Some(""))),
             }),
             Rc::new(Favorite {
                 id: s("f2"),

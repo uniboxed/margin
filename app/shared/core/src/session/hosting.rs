@@ -30,7 +30,7 @@ pub enum HostTarget {
     App(String),
     Safari(String, Role),
     Browser(String, String, Role),
-    /// A Chrome or Edge web item's own window (its browser, profile and item: `Options::item_windows`).
+    /// A Chrome, Edge or Firefox web item's own window (its browser, profile and item: `Options::item_windows`).
     BrowserItem(String, String, String),
 }
 
@@ -64,6 +64,7 @@ pub fn browser_name(browser: &str) -> &'static str {
     match browser {
         "chrome" => "Chrome",
         "edge" => "Edge",
+        "firefox" => "Firefox",
         _ => "Safari",
     }
 }
@@ -389,7 +390,7 @@ impl Core {
         }
     }
 
-    /// The copy a Chrome or Edge web item with no profile opens in (`Options::any_browser_profile`): its browser's first
+    /// The copy a Chrome, Edge or Firefox web item with no profile opens in (`Options::any_browser_profile`): its browser's first
     /// copy linked (by its id's bytes), else the one the waker's start links (`ensureLinked { profile: "", browser }`,
     /// its answer's `profile`). None: the person told why, as `browser_linked` tells it.
     pub(crate) async fn any_browser_profile(&self, browser: &str, space: Option<&str>) -> Option<String> {
@@ -407,7 +408,7 @@ impl Core {
         None
     }
 
-    /// The profile a Chrome or Edge web item opens in as far as it's known now: the one it names, else (where any does,
+    /// The profile a Chrome, Edge or Firefox web item opens in as far as it's known now: the one it names, else (where any does,
     /// `Options::any_browser_profile`) the one its own window is in, else its browser's first copy linked (as
     /// `any_browser_profile` takes it). None: not known until its browser is linked.
     pub(crate) fn browser_profile_now(&self, item: &str, browser: &str, profile: Option<String>) -> Option<String> {
@@ -423,7 +424,7 @@ impl Core {
             .or_else(|| linked.into_iter().min())
     }
 
-    /// The Chrome and Edge items among `items` whose browser isn't linked and couldn't be (started for them first, once
+    /// The Chrome, Edge and Firefox items among `items` whose browser isn't linked and couldn't be (started for them first, once
     /// for all of a browser's; the person told why): where any profile does (`Options::any_browser_profile`), a split's
     /// panes ask before their windows, as one page's show does. Elsewhere none.
     pub(crate) async fn unlinked_browser_items(&self, items: &[String]) -> Vec<String> {
@@ -678,7 +679,8 @@ impl Core {
             .and_then(Value::as_str)
             .filter(|t| made_popup && !t.is_empty())
             .map(|t| t.chars().take(512).collect());
-        Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title })
+        let there = result.and_then(|r| r.get("there")).and_then(Value::as_bool) == Some(true);
+        Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title, there })
     }
 
     /// The browser's own toolbar in a Chrome or Edge item's window for a moment, or out of it again (`hostToolbar`): its
@@ -1006,6 +1008,9 @@ impl Core {
                             if let Some(t) = made.title {
                                 v["title"] = json!(t);
                             }
+                            if made.there {
+                                v["there"] = json!(true);
+                            }
                             v
                         }
                         None => Value::Null,
@@ -1106,6 +1111,8 @@ pub(crate) struct MadeWindow {
     pub mark: Option<String>,
     pub popup: bool,
     pub title: Option<String>,
+    /// Open before it was asked for: made as its page opened it.
+    pub there: bool,
 }
 
 #[cfg(test)]

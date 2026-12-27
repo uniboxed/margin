@@ -15,8 +15,8 @@ fn object(v: serde_json::Value) -> Object {
 }
 
 impl Core {
-    /// What's read at once (the window, its item shown, where its page is), then in the session's queue its window
-    /// (-1: none) and address at its turn.
+    /// What's read at once (the window, its item shown, where its page is), then in the session's queue its window (its
+    /// own, for a browser with a window per item: `Options::item_windows`; -1: none) and address at its turn.
     pub(crate) fn navigate(&self, kind: &str, window: Option<i64>) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(item) = self.shown_in(w) else { return };
@@ -25,7 +25,8 @@ impl Core {
         let role = host_id::safari_role(&o.host);
         let (Some(c), kind) = (self.rc(), kind.to_string()) else { return };
         self.exec.enqueue(async move {
-            let window_id = c.safari_window(&p, role).unwrap_or(-1);
+            let own = c.read(|s| s.item_windows.get(&item).filter(|(q, _)| *q == p).map(|(_, id)| *id));
+            let window_id = own.or_else(|| c.safari_window(&p, role)).unwrap_or(-1);
             let url = c.item_url(&item).unwrap_or_else(|| "about:blank".into());
             let shown =
                 c.ask_aside(&p, "hostShow", object(json!({ "windowId": window_id, "itemId": item, "url": url }))).await;
