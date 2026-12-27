@@ -524,10 +524,10 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 
 /* Pressed, dragged, dropped (Margin's m-drag and m-drop). */
 .row.m-pressed { transform: scale(.985); }
-.row.m-dragging:not(.m-drag-ghost) { opacity: .35; }
+:is(.row, .split-row).m-dragging:not(.m-drag-ghost) { opacity: .35; }
 .m-drag-ghost { opacity: .95; background: var(--paper); color: var(--ink); border: 1.5px solid var(--rim); border-radius: 9px; box-shadow: 3px 3px 0 var(--drop); }
-.m-drop-before { box-shadow: inset 0 2px 0 var(--fg); }
-.m-drop-after { box-shadow: inset 0 -2px 0 var(--fg); }
+.m-drop-before, .split-row.m-drop-before.m-drop-before { box-shadow: inset 0 2px 0 var(--fg); }
+.m-drop-after, .split-row.m-drop-after.m-drop-after { box-shadow: inset 0 -2px 0 var(--fg); }
 .tab.on.m-drop-before { box-shadow: var(--ring), inset 0 3px 0 var(--sel-fg), 2px 2px 0 var(--drop); }
 .tab.on.m-drop-after { box-shadow: var(--ring), inset 0 -3px 0 var(--sel-fg), 2px 2px 0 var(--drop); }
 .folder-head.m-drop-into, .folder.m-drop-into > .folder-head { background-color: var(--primary); color: var(--on-primary); border-color: var(--rim); }

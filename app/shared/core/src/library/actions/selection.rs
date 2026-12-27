@@ -84,11 +84,9 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
             };
             let anchor = if dest == space {
                 let Some(k) = cx.str("nextTo").and_then(|id| s.kept.get(id)) else { return refuse("no such tab") };
-                if *k.space_id != *space
-                    || items.contains(&*k.id)
-                    || bound_elsewhere(s, k, space, None, None)
-                    || splits::split_for_item(s, &k.id).is_some()
-                {
+                // (Beside a split: its one row, whichever pane is named.)
+                let k = row_items(s, k).first().copied().unwrap_or(k);
+                if *k.space_id != *space || items.contains(&*k.id) || bound_elsewhere(s, k, space, None, None) {
                     return refuse("invalid drop");
                 }
                 let side = match cx.str("side") {
@@ -96,7 +94,7 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
                     Some("after") => Side::After,
                     _ => return refuse("invalid side"),
                 };
-                Some((k.as_ref(), side))
+                Some((k, side))
             } else {
                 None
             };

@@ -331,6 +331,22 @@ dropped); Arc's catalogue images played only as references. Nothing of Arc's goe
 - **Not done**: Arc's speaker (a tab playing sound: none on the real Mac at the time), the `+` menu's pictures, the
   pinned tab's "back to its URL" icon, Tidy.
 
+## The split's row (2026-12-27, `feat/arcadia-details`)
+
+Tirth: the split in the sidebar didn't look or work as Arc's. Measured in a picture of Arc's window at 2x (a split of two beside a
+179 pt sidebar), what it does from Arc's help pages and its menus.
+
+- **One row**, 36 tall, a tab row's place and corner. **In front**: the tab's pill, in it a box for each pane, all alike: 28 tall, 4 in
+  and 4 apart, corner 8, black at 7%; the icon 6 in, then the name. Which pane has the keys is the ring's to say, on the page.
+- **Not in front**: nothing behind it, a short line between the panes, the icon and name where a tab's are.
+- **The pointer on a part**: that part a little darker, a × at its right. The parts never change their width for it; only the name is
+  cut sooner. With no room for a name (four panes in a slim sidebar) the icon alone, the × in its place.
+- **Press** a part: the split, that pane with the keys. **⌥-click**: every pane a tab of its own again. **⌥ held**: the × becomes the
+  one that takes that pane out.
+- **Right-click** a part: that tab's menu, *Separate from Split View* and, from three panes, *Separate All Tabs* in it.
+- **Dragged** by any part it moves as one row: among the tabs, or onto another space's icon.
+- **Not done**: a split among the pinned tabs or in a folder (`decisions/follow-ups.md`).
+
 ## The page toolbar (2026-12-25, `feat/windowed-trial`)
 
 Tirth: the toolbar didn't look exactly like Arc's. From a picture of Arc 1.170 with two panes (1.08 pt a pixel) and numbers others measured

@@ -399,7 +399,7 @@ const BINDABLE = (name: string, element: string) => /^aria-[a-z]+$/.test(name) |
 // (ui/behaviors/ implements them; they stay on the element, so a theme's CSS
 // can select them).
 const BEHAVIORS: Record<string, string[]> = {
-  'm-drag': ['tab', 'pin', 'folder', 'space', 'favorite'],
+  'm-drag': ['tab', 'split', 'pin', 'folder', 'space', 'favorite'],
   'm-drop': ['folder', 'space', 'tabs', 'pins', 'favorites'],
   'm-resize': ['sidebar'],
   'm-resize-box': ['width', 'inset'],

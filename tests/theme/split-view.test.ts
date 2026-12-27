@@ -60,8 +60,9 @@ for (const [name, engine] of ENGINES) {
           const listed = (await ev(() => T.rtListOrder())).filter((k) => k === String(tabs[0]) || k.startsWith('split:') || tabs.slice(1).map(String).includes(k));
           assert.deepEqual(listed, [String(tabs[0]), 'split:spv-1'], `the newer tab above the split, its panes no rows of their own: ${listed}`);
         });
-        // Its swap control in its row (Material's sat at the sidebar's top, 2026-12-06: the row ×'s absolute place).
-        assert.equal(await ev(() => T.rtSwapInRow()), true, 'the swap control inside its split row');
+        // Its controls in its row (Material's swap sat at the sidebar's top, 2026-12-06: the row ×'s absolute place).
+        const drawn = (await ev(() => T.rtSplitParts()))!;
+        assert.ok(drawn.parts.length === 2 && drawn.controls.length > 0 && [...drawn.parts, ...drawn.controls].every((c) => !c.shown || c.inside), `its parts and their controls inside its row: ${JSON.stringify(drawn)}`);
         const split = await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
         assert.ok(split, 'the front tab is a pane: the view model has the split');
         await frames(page);
@@ -81,11 +82,11 @@ for (const [name, engine] of ENGINES) {
         const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
         assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
         if (arcadiaBuilt(id)) {
-          // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's own colour; nothing
+          // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
+          // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
           assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
           assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
-          assert.ok(!!p.spaceColor && p.panes[0].inner.includes(p.spaceColor), `in the space's colour (${p.spaceColor}): ${p.panes[0].inner}`);
         }
         // Each pane a card of its own (2026-11-27): its edge on every side (the card's, where the card has one), the
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its

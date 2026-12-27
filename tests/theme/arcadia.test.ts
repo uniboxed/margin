@@ -1537,16 +1537,16 @@ for (const [engineName, engine] of ENGINES) {
         near(d.chips.find((c) => !c.active)!.width, 19.1, 'at 260: 19 pt each, as Arc\'s');
         const look = (i: number) => ev((n) => { const c = document.querySelectorAll('.spaces .chip')[n]; const face = c.querySelector('.chip-face')!; return { icon: getComputedStyle(c.querySelector('.chip-icon')!).opacity, dot: getComputedStyle(face, '::after').opacity, dotSize: getComputedStyle(face, '::after').width }; }, i);
         const frontIndex = d.chips.findIndex((c) => c.active), dotIndex = d.chips.findIndex((c) => !c.active);
-        assert.deepEqual([await look(frontIndex), await look(dotIndex)], [{ icon: '1', dot: '0', dotSize: '4px' }, { icon: '0', dot: '1', dotSize: '4px' }], 'the front one\'s icon, the others\' 4 pt dots');
+        assert.deepEqual([await look(frontIndex), await look(dotIndex)], [{ icon: '1', dot: '0', dotSize: '5px' }, { icon: '0', dot: '1', dotSize: '5px' }], 'the front one\'s icon, the others\' 5 pt dots');
         const dot = (await rect('.spaces .chip', dotIndex))!;
         await page.mouse.move(dot.x, dot.y);
         await page.waitForTimeout(60);
         const swapped = await ev(() => [...document.querySelectorAll('.spaces .chip')].map((c) => Math.round(c.getBoundingClientRect().width * 10) / 10));
         assert.equal(swapped[dotIndex], 24, 'the dot under the pointer: its icon in a 24 pt slot');
         assert.ok(swapped[frontIndex] < 24, 'and the front one\'s gives way');
-        assert.deepEqual([await look(dotIndex), await look(frontIndex)], [{ icon: '1', dot: '0', dotSize: '4px' }, { icon: '0', dot: '1', dotSize: '4px' }], 'icon and dot swapped');
+        assert.deepEqual([await look(dotIndex), await look(frontIndex)], [{ icon: '1', dot: '0', dotSize: '5px' }, { icon: '0', dot: '1', dotSize: '5px' }], 'icon and dot swapped');
         await away();
-        assert.deepEqual(await look(frontIndex), { icon: '1', dot: '0', dotSize: '4px' }, 'back once the pointer leaves');
+        assert.deepEqual(await look(frontIndex), { icon: '1', dot: '0', dotSize: '5px' }, 'back once the pointer leaves');
         // Arc's tooltip over a dot: after 470 ms (its declared delay; the real wait read against it is a motion check), at
         // once; its name; none over the icons (roomy).
         // (Above the dots: Arc's tooltip's bottom 3 pt over them, which start 8 pt into the bar.)
@@ -1927,19 +1927,15 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.unmountRuntime());
       });
 
-      // The copy's light and dark (Arcadia's .m-swipe-ghost rules) are the root's own, value for value.
-      await t.test('the copy of a space sliding in: the same light and dark as the root\'s own', () => {
-        const css = readFileSync(new URL('../../app/shared/ui/themes/arcadia/theme.css', import.meta.url), 'utf8');
-        const decls = (block: string) => new Map([...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, ' ')]));
-        const block = (start: string) => { const i = css.indexOf(start); assert.ok(i >= 0, start); const open = css.indexOf('{', i); return css.slice(open + 1, css.indexOf('}', open)); };
-        const light = decls(block('.arcadia {\n  /* The colour of a space'));
-        const dark = decls(block('@media (prefers-color-scheme: dark) {\n  .arcadia {'));
-        const ghostLight = decls(block('.arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost,'));
-        const ghostDark = decls(block('.arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost,'));
-        assert.ok(ghostLight.size >= 15 && ghostDark.size >= 15, `${ghostLight.size} ${ghostDark.size}`);
-        for (const [k, v] of ghostLight) assert.equal(v, light.get(k), `light ${k}`);
-        for (const [k, v] of ghostDark) assert.equal(v, dark.get(k), `dark ${k}`);
-        for (const k of dark.keys()) if (!k.startsWith('--panel') && k !== '--danger' && k !== '--base') assert.ok(ghostDark.has(k), `the copy's dark has ${k}`);
+      // One list of colours, each both ways (`light-dark()`), said of the root and of the copy alike: a space's own light
+      // or dark holds where the window keeps the system's too.
+      await t.test('the words and fills, light and dark: one list, the sliding copy\'s the root\'s own', () => {
+        const css = readFileSync(new URL('../../app/shared/ui/themes/arcadia/theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const lists = [...css.matchAll(/([^{}]*\.m-swipe-ghost[^{}]*)\{([^{}]*--fg:\s*light-dark[^{}]*)\}/g)];
+        assert.equal(lists.length, 1);
+        assert.match(lists[0][1].trim(), /^\.arcadia, /, 'the root in the same rule');
+        const both = [...lists[0][2].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)];
+        assert.ok(both.length >= 25 && both.every(([, , v]) => v.includes('light-dark(')), both.map(([, k]) => k).join(' '));
       });
 
       await t.test('a folder folded and unfolded: Arc\'s curves, its pins out from under it (not faded)', async (st) => {
@@ -3017,7 +3013,8 @@ for (const [name, engine] of ENGINES) {
       const tabs = (await ev(() => T.rtTodayIds(4))) as number[];
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
-        // Not in front (another tab is): nothing behind it, a tab row's size and type, its line.
+        // Not in front (another tab is): nothing behind it, a tab row's size and type, its line; its first icon in from
+        // the row's edge as Arc's (the part's 4 pt and 6 more; a tab's icon 10 pt, the same place).
         await ev(({ t, f }) => T.rtSplit(t, { front: f }), { t: tabs.slice(0, 2), f: tabs[2] });
         await page.mouse.move(1000, 400);
         await frames(page);
@@ -3038,7 +3035,8 @@ for (const [name, engine] of ENGINES) {
         const tabOn = (await ev(() => T.rtSplitRow())).activeTab;
         assert.ok(on.active && on.row && tabOn, `${scheme}: in front: ${JSON.stringify([on, tabOn])}`);
         assert.equal(on.row!.background, tabOn!.background, `${scheme}: the pill a tab in front has`);
-        assert.ok(on.paneFront && !isClear(on.paneFront.background), `${scheme}: its pane in front marked: ${JSON.stringify(on.paneFront)}`);
+        // Each pane a box of its own on it, 28 pt, both alike (the pane in front is the ring's to say: Arc's).
+        assert.ok(on.parts.length === 2 && on.parts.every((p) => !isClear(p.background) && nearPx(p.height, 28) && p.radius === '8px') && on.parts[0].background === on.parts[1].background, `${scheme}: a box for each pane: ${JSON.stringify(on.parts)}`);
       }
       assert.deepEqual(errors, []);
     } finally {

@@ -468,7 +468,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 
 /* Pressed, dragged, dropped (Margin's m-drag and m-drop). */
 .row.m-pressed { transform: scale(.985); }
-.row.m-dragging:not(.m-drag-ghost) { opacity: .35; }
+:is(.row, .split-row).m-dragging:not(.m-drag-ghost) { opacity: .35; }
 .m-drag-ghost { opacity: .97; border-radius: var(--inner); background: var(--pop-fill); box-shadow: var(--pop-edge), 0 8px 24px light-dark(rgba(0, 0, 0, .2), rgba(0, 0, 0, .5)); color: var(--label); }
 /* Where it lands: a line in the accent between two rows. */
 .m-drop-before::before, .m-drop-after::before { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
@@ -830,6 +830,7 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 .pin.muted .fav, .tab.muted .fav, .favorite-tile.muted .fav { opacity: 0.6; }
 
 .split-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;

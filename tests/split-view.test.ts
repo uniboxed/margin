@@ -37,6 +37,10 @@ test('split view, UI: split.resize, split.addPane, split.remove are checked and 
   // The split's own actions and a pane's Break Out.
   for (const name of ['split.open', 'split.swap', 'split.toggleAxis']) assert.equal(checkAction(name, 'sp', ctx).ok, true, name);
   assert.equal(checkAction('split.breakOut', 1, ctx).ok, true);
+  assert.equal(checkAction('split.separate', 1, ctx).ok, true);
+  assert.equal(checkAction('split.separate', 'sp', ctx).ok, false, 'a pane named, not the split');
+  // (The whole split separated, that pane shown: breakOutSplit's own message, `all`.)
+  assert.deepEqual(requestFor('split.separate', 2, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'breakOutSplit', payload: { tabId: 2, all: true, windowId: 1 } });
   assert.deepEqual(requestFor('split.swap', 'sp', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'swapSplit', payload: { splitId: 'sp', windowId: 1 } });
   // (A node's ratios by its path from the root, docs/FLEX-SPLIT.md step 3: [] the root.)
   assert.equal(checkAction('split.resize', { split: 'sp', ratios: [0.3, 0.7], path: [] }, ctx).ok, true);
@@ -52,14 +56,17 @@ test('split view, UI: split.resize, split.addPane, split.remove are checked and 
   assert.deepEqual(requestFor('split.remove', 2, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'removeFromSplit', payload: { tabId: 2, windowId: 1 } });
 });
 
-test('split view, UI: a pane\'s menu has Remove, Break Out, Swap, Stacked; another row Add to Split View', () => {
+test('split view, UI: a pane\'s menu has Separate, Swap, Stacked, and Separate All from three panes; another row Add to Split View', () => {
   const s = splitState();
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
   const pane = menuItems({ kind: 'tab', id: 2 }, { state: s, space: vm.space }).map((i) => [i.label, i.action]);
-  for (const want of [['Remove from Split View', 'split.remove'], ['Break Out of Split View', 'split.breakOut'], ['Swap Panes', 'split.swap'], ['Stacked', 'split.toggleAxis']]) {
+  for (const want of [['Separate from Split View', 'split.breakOut'], ['Swap Panes', 'split.swap'], ['Stacked', 'split.toggleAxis']]) {
     assert.ok(pane.some(([l, a]) => l === want[0] && a === want[1]), `${want[0]}: ${JSON.stringify(pane)}`);
   }
-  assert.equal(pane.some(([, a]) => a === 'split.add'), false);
+  for (const none of ['split.add', 'split.separate']) assert.equal(pane.some(([, a]) => a === none), false, `${none}: two panes, one way apart`);
+  const three = splitState({ panes: ['t-1', 't-2', 't-3'], ratios: [0.4, 0.3, 0.3] });
+  assert.ok(menuItems({ kind: 'tab', id: 2 }, { state: three, space: buildViewModel({ state: three, ui: { windowId: 1, tabId: 1 } }).space })
+    .some((i) => i.label === 'Separate All Tabs' && i.action === 'split.separate' && i.arg === 2));
   const other = menuItems({ kind: 'tab', id: 3 }, { state: s, space: vm.space }).map((i) => [i.label, i.action]);
   assert.ok(other.some(([l, a]) => l === 'Add to Split View' && a === 'split.add'));
   const stacked = splitState({ axis: 'vertical' });

@@ -46,8 +46,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   const item = (label: string, action: string, arg?: unknown, extra = {}) => list.push({ id: `i${n++}`, label, separator: false, danger: false, confirm: false, action, ...(arg === undefined ? {} : { arg }), ...extra });
   const separator = () => { if (list.length && !list.at(-1)!.separator) list.push({ id: `s${s++}`, label: '', separator: true, danger: false, confirm: false, action: null }); };
   const splitItems = (split: NonNullable<State['splits']>[number], tabId: unknown) => {
-    item('Remove from Split View', 'split.remove', tabId);
-    item('Break Out of Split View', 'split.breakOut', tabId);
+    item('Separate from Split View', 'split.breakOut', tabId);
+    if (split.panes.length > 2) item('Separate All Tabs', 'split.separate', tabId);
     item('Swap Panes', 'split.swap', split.id);
     item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id);
     // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one.)

@@ -44,7 +44,8 @@ export function installMenus(rt: Rt) {
   // the space's own name (m-rename="space").
   function subjectAt(target: EventTarget | null) {
     const drag = view.behaviorAt(target, 'm-drag');
-    if (drag) {
+    // (A split's row has no menu of its own: the part under the pointer, its tab's.)
+    if (drag && drag.value !== 'split') {
       const item = view.subjectOf(drag.el);
       if (item?.id != null) return { kind: drag.value, id: item.id };
     }

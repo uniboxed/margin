@@ -137,7 +137,7 @@
           <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
           <m-for each="space.rows" as="t">
             <m-if test="t.isSplit">
-              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}">
+              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}" m-drag="split">
                 <m-for each="t.panes" as="pane">
                   <button class="split-pane-btn" m-class:active="{{pane.active}}" title="{{pane.title}}" m-action="split.focus" m-arg="{{pane.tabId}}">
                     <m-if test="pane.icon">

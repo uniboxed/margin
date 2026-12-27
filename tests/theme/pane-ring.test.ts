@@ -29,6 +29,8 @@ const lum = ([r, g, b]: number[]) => {
   return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b);
 };
 const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const hue = ([r, g, b]: number[]) => (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI + 360) % 360;
+const nearHue = (a: number[], b: number[]) => { const d = Math.abs(hue(a) - hue(b)); return Math.min(d, 360 - d) <= 25; };
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -93,10 +95,14 @@ for (const [name, engine] of ENGINES) {
           assert.ok(look.others.every((s) => s !== look.shadow), `${scheme}: the ring on the focused pane only: ${look.others}`);
           assert.ok(Math.max(...look.rings.map((r) => r.spread)) >= 2, `${scheme}: the ring at least 2 px wide: ${look.shadow}`);
           if (look.inside) {
-            // (Arc's: inset over the app's edge, in the space's own colour.)
+            // (Arc's: inset over the app's edge, in the space's shade, its hue's: dark in light, light in dark, so it's
+            // seen on the page beside it, 3:1 at least on a white one and on a dark one. The space's own colour isn't: a
+            // yellow one's ring was lost on a white page.)
             assert.ok(/inset/.test(look.shadow), `${scheme}: drawn inside the pane: ${look.shadow}`);
             assert.ok(look.others.every((s) => s === 'none'), `${scheme}: none inside the other panes: ${look.others}`);
-            assert.ok(!!look.space && look.rings.every((r) => String(r.color) === String(look.space)), `${scheme}: in the space's colour ${look.space}: ${look.shadow}`);
+            const on = scheme === 'light' ? [255, 255, 255] : [28, 28, 30];
+            assert.ok(look.rings.every((r) => r.color![3] === 255 && ratio(r.color!, on) >= 3), `${scheme}: seen on a page: ${JSON.stringify(look.rings)}`);
+            assert.ok(!!look.space && look.rings.every((r) => nearHue(r.color!, look.space!)), `${scheme}: the space's hue ${look.space}: ${JSON.stringify(look.rings)}`);
             continue;
           }
           const gap = look.gap!;

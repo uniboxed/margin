@@ -40,6 +40,8 @@ export function installScroll(rt: Rt) {
     if (!watched || !up || !down) return;
     const row = watched.clientHeight < 76 ? null : shownRow();
     const r = row?.getBoundingClientRect(), box = watched.getBoundingClientRect();
+    // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's.)
+    view.rootElement()?.toggleAttribute('m-list-more', (watched.lastElementChild?.getBoundingClientRect().bottom ?? 0) > box.bottom + 1);
     const hideUp = !r || r.bottom > box.top + 1;
     const hideDown = !r || r.top < box.bottom - 1;
     if (up.hidden !== hideUp) up.hidden = hideUp;

@@ -600,7 +600,7 @@ host. Immutable: rows that didn't change are the same objects.
   so a tab opened after a split is above it; `isSplit` tells them apart. Draw this list, not `splits` then `today`),
   `newTab.active`, `background` (the space's background as stored, null for none: Margin draws it, "A space's
   background" below).
-- `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`), `hasItems`, `columns` (1–4).
+- `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
 - `media` (the background mini player: null unless a tab not in front of this window is playing, or paused within the last 30 s; hosted Mac apps later): `title`, `subtitle`, `artwork` (a data URL, or null), `icon`, `letter`, `color`, `playing`, `paused`, `muted`, `canPrev`, `canNext`.
 - `toast` (null unless showing; guarded): `id`, `text`.
 - `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `copyUrl`, `close`, `back`, `forward`, `search`).
@@ -749,8 +749,10 @@ else is ignored and logged.
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the
   split of the item in front, or split with it), `split.open` (a split's id: shown), `split.remove` (a pane out, the rest
-  shown), `split.breakOut` (a pane out, shown alone), `split.closePane` (its tab closed: the split goes on), `split.swap`
-  and `split.toggleAxis` (a split's id). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
+  shown), `split.breakOut` (a pane out, shown alone), `split.separate` (a pane's tab: every pane a tab of its own again,
+  that one shown), `split.closePane` (its tab closed: the split goes on), `split.swap` and `split.toggleAxis` (a split's id).
+  An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option` (Arcadia:
+  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
   `today.clear`.
@@ -801,7 +803,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size) |
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
-| `m-drag` | `tab`, `pin`, `folder`, `space` | the row can be dragged |
+| `m-drag` | `tab`, `split`, `pin`, `folder`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |
 | `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
 | `m-rename` | `space`, `folder`, `tab` | double-click edits the name in place |
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window |
@@ -853,12 +855,13 @@ attribute's only value: nothing can be made empty.
 Classes and variables Margin sets for you to style:
 
 - `m-pressed` (a row while pressed), `m-renaming` (a name being edited);
-- `m-dragging` (the row, and the root), `m-drag-tab|pin|folder|space` (the
+- `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after`, `m-drop-into`, `m-drop-end` (where it lands), `m-landing`
   (the original stays in the hit test at zero opacity as its copy
   glides in, so keep the row and its pointer events enabled);
 - `m-resizing` (the handle, and the root);
+- `m-list-more` (the root: tab rows go on under the bottom bar. Arcadia draws the bar's edge then, as Arc);
 - `m-crowded` (an `m-fit` bar while its items don't fit at their roomy size);
 - `m-row-ghost` (with `--m-rows-feel: arc`: a closed row's copy fading where it was, inert, none of its ids; a
   test that counts your rows skips it);

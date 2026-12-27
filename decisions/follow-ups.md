@@ -91,3 +91,5 @@ Things to revisit. Remove an item once it's done.
   Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
   before a release.
+- **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
+  fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.

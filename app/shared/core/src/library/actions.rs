@@ -1076,16 +1076,41 @@ fn remove_item(s: &LibState, cx: &mut Cx) -> Done {
     done(kept::forget_kept(s, cx.arg("tabId")))
 }
 
-/// LT:483 `moveTabToSpace`: the item into another space.
-fn move_tab_to_space(s: &LibState, cx: &mut Cx) -> Done {
-    let space_id = given_space(s, cx.get("spaceId"));
-    let (Some(_), Some(space_id), Some(tab_id)) = (item_of(s, cx.get("tabId")), space_id, cx.get("tabId")) else {
-        return refuse("no such item or space");
-    };
-    done(kept::move_tab(s, &js::to_string(tab_id), space_id))
+/// The items a drag of `k`'s row moves: a split is one row in the list (its panes, newest first), any other item itself.
+fn row_items<'s>(s: &'s LibState, k: &'s Item) -> Vec<&'s Item> {
+    let Some(group) = splits::split_for_item(s, &k.id) else { return vec![k] };
+    let mut panes: Vec<&Item> = group.panes.iter().filter_map(|p| s.kept.get(p)).map(|p| &**p).collect();
+    panes.sort_by(|a, b| js::num_cmp(kept::place_of(b), kept::place_of(a)));
+    panes
 }
 
-/// LT:488 `moveTab`: dragged in the list beside another item (`before`: above); whether its place changed.
+/// LT:483 `moveTabToSpace`: the item into another space; one in a split with its whole split, as its row is dragged there
+/// (left behind, its split held a pane of another space, drawn in both).
+fn move_tab_to_space(s: &LibState, cx: &mut Cx) -> Done {
+    let space_id = given_space(s, cx.get("spaceId"));
+    let (Some(k), Some(space_id), Some(tab_id)) = (item_of(s, cx.get("tabId")), space_id, cx.get("tabId")) else {
+        return refuse("no such item or space");
+    };
+    let rows = row_items(s, k);
+    if rows.len() < 2 || *k.space_id == *space_id {
+        return done(kept::move_tab(s, &js::to_string(tab_id), space_id));
+    }
+    let moving = rows.iter().map(|k| &*k.id).collect();
+    let mut next = kept::move_block(s, &rows, &moving, space_id, None);
+    next.splits = Rc::new(
+        s.splits
+            .iter()
+            .map(|g| match g.panes.iter().any(|p| moving.contains(&**p)) {
+                true => Rc::new(Split { space_id: space_id.into(), folder_id: None, ..(**g).clone() }),
+                false => g.clone(),
+            })
+            .collect(),
+    );
+    done(next)
+}
+
+/// LT:488 `moveTab`: dragged in the list beside another item (`before`: above); whether its place changed. A split is one
+/// row there, in its newest pane's place: dragged, its panes go together; dropped beside, that place counts.
 fn move_tab(s: &LibState, cx: &mut Cx) -> Done {
     let k = item_of(s, cx.get("tabId"));
     let side = match cx.str("side") {
@@ -1098,8 +1123,19 @@ fn move_tab(s: &LibState, cx: &mut Cx) -> Done {
         let Some(next) = kept::under(s, &k.id, next_to) else { return refuse("invalid opener") };
         return Ok((next, Value::Bool(true)));
     }
-    let next = kept::place_kept(s, &k.id, next_to, side, &k.space_id);
-    let moved = next.kept.get(&k.id).is_none_or(|n| n.order != k.order);
+    let beside = s.kept.get(next_to).and_then(|n| row_items(s, n).first().copied());
+    let rows = row_items(s, k);
+    let next = match beside {
+        Some(beside) if rows.len() > 1 => {
+            let moving: std::collections::HashSet<&str> = rows.iter().map(|r| &*r.id).collect();
+            if moving.contains(&*beside.id) || *beside.space_id != *k.space_id {
+                return Ok((s.clone(), Value::Bool(false)));
+            }
+            kept::move_block(s, &rows, &moving, &k.space_id, Some((beside, side)))
+        }
+        _ => kept::place_kept(s, &k.id, beside.map_or(next_to, |b| &b.id), side, &k.space_id),
+    };
+    let moved = rows.iter().any(|r| next.kept.get(&r.id).is_none_or(|n| n.order != r.order));
     Ok((next, Value::Bool(moved)))
 }
 
@@ -1622,11 +1658,19 @@ fn open_split(s: &LibState, cx: &mut Cx) -> Done {
     Ok((next, json!({ "splitId": &*group.id })))
 }
 
-/// LT:726 `breakOutSplit`: the item out of its split, shown alone.
+/// LT:726 `breakOutSplit`: the item out of its split, shown alone. `all` (Arc's Separate All Tabs): every pane out, the
+/// split gone.
 fn break_out_split(s: &LibState, cx: &mut Cx) -> Done {
     let group = splits::split_for_value(s, cx.get("tabId"));
     let (Some(group), Some(k)) = (group, item_of(s, cx.get("tabId"))) else { return done(s.clone()) };
-    let next = used(&splits::remove_from_split(s, &group.id, &k.id), &k.id, cx.win().as_deref(), cx.now);
+    let left = if cx.get("all") == Some(&Value::Bool(true)) {
+        let mut left = s.clone();
+        left.splits = Rc::new(s.splits.iter().filter(|g| *g.id != *group.id).cloned().collect());
+        left
+    } else {
+        splits::remove_from_split(s, &group.id, &k.id)
+    };
+    let next = used(&left, &k.id, cx.win().as_deref(), cx.now);
     cx.push(item_request("activateTab", cx.window_id(), k));
     done(next)
 }

@@ -1090,7 +1090,7 @@ const withRuntime = Object.assign(T, {
     return rt.runtime!.vm!.split ? { id: rt.runtime!.vm!.split.id, panes: rt.runtime!.vm!.split.panes.map((p) => p.id) } : null;
   },
   // The sidebar's first split row and its first tab row as drawn (Arc's split row, 2026-11-29): each one's box and
-  // look, the line between the split's panes (its second pane's ::before), the pane in front's look.
+  // look, the line between the split's panes (its second pane's ::before), each pane's part.
   rtSplitRow() {
     const look = (el: Element | null) => {
       if (!el) return null;
@@ -1110,7 +1110,7 @@ const withRuntime = Object.assign(T, {
       line: line && second ? { content: line.content, width: line.width, height: second.getBoundingClientRect().height - (parseFloat(line.top) || 0) - (parseFloat(line.bottom) || 0), background: line.backgroundColor } : null,
       iconLeft: firstIcon && row ? firstIcon.left - row.getBoundingClientRect().left : null,
       tabIconLeft: tabIcon && tab ? tabIcon.left - tab.getBoundingClientRect().left : null,
-      paneFront: look(row?.querySelector('.split-pane-btn.active') ?? null),
+      parts: [...(row?.querySelectorAll('.split-pane-btn') ?? [])].map((el) => look(el)!),
     };
   },
   // A split's tree as drawn (docs/FLEX-SPLIT.md step 3): its groups (each node below the root), dividers and panes, each
@@ -1450,16 +1450,32 @@ const withRuntime = Object.assign(T, {
   },
   rtText(selector: string) { return [...rt.target.querySelectorAll(selector)].map((e) => e.textContent!.trim()); },
   rtTodayIds(n = 3) { return rt.runtime!.vm!.space.today.slice(0, n).map((t) => t.id); },
-  // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
-  // as `split:<id>` (its swap control's), by where each is on the screen.
-  // Whether the first split row's swap control is drawn inside the row's box.
-  rtSwapInRow() {
-    const row = rt.target.querySelector('[data-split-id]');
-    const swap = row?.querySelector('.split-swap');
-    if (!row || !swap) return null;
-    const r = row.getBoundingClientRect(), b = swap.getBoundingClientRect();
-    return b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && b.left >= r.left - 1 && b.right <= r.right + 1;
+  // The first split row as drawn (scrolled to the middle of its list first): its box and marks, and each of its controls (its parts, `split.focus`, and what's in
+  // them or beside them: a ×, a swap) with its box, whether it's shown and whether it's inside the row.
+  rtSplitParts() {
+    const row = [...rt.target.querySelectorAll('[data-split-id]')].find((el) => !el.classList.contains('m-drag-ghost'));
+    if (!row) return null;
+    row.scrollIntoView({ block: 'center' });
+    const r = row.getBoundingClientRect();
+    const controls = [...row.querySelectorAll('a, button')].map((el) => {
+      const a = rt.runtime!.view.actionOf(el), b = el.getBoundingClientRect(), s = getComputedStyle(el), title = el.querySelector('.title')?.getBoundingClientRect();
+      return {
+        action: a?.name ?? null, arg: a?.arg as number | string, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, width: b.width, title: title ? title.left : null,
+        shown: b.width > 0 && s.visibility === 'visible' && Number(s.opacity) > 0,
+        inside: b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && b.left >= r.left - 1 && b.right <= r.right + 1,
+      };
+    });
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, height: r.height, classes: [...row.classList], parts: controls.filter((c) => c.action === 'split.focus'), controls: controls.filter((c) => c.action !== 'split.focus') };
   },
+  // Another space than the one shown: its id, and where its button in the bottom bar is.
+  rtOtherChip() {
+    const spaceId = rt.runtime!.vm!.spaces.find((s) => !s.active)!.id;
+    const el = [...rt.target.querySelectorAll('[m-drop], a, button')].find((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
+    const b = el?.getBoundingClientRect();
+    return b ? { id: spaceId, x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
+  },
+  // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
+  // as `split:<id>`, by where each is on the screen.
   rtListOrder() {
     const view = rt.runtime!.view;
     const rows: { key: string, top: number }[] = [];
@@ -1468,7 +1484,8 @@ const withRuntime = Object.assign(T, {
       const a = view.actionOf(el);
       const top = el.getBoundingClientRect().top;
       if (a?.name === 'tab.activate') rows.push({ key: String(a.arg), top });
-      else if (a?.name === 'split.swap') rows.push({ key: `split:${a.arg}`, top: (el.closest('[data-split-id]') ?? el).getBoundingClientRect().top });
+      const split = el.getAttribute('data-split-id');
+      if (split) rows.push({ key: `split:${split}`, top });
     }
     return rows.sort((x, y) => x.top - y.top).map((r) => r.key);
   },

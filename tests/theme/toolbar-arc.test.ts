@@ -273,7 +273,7 @@ for (const [name, engine] of ENGINES) {
       // The options, for that pane: the focus left where it is.
       await page.locator('m-page-toolbar[m-face] [data-tool=panes]').click();
       const items = page.locator('m-menu .menu-item');
-      assert.deepEqual((await items.allInnerTexts()).map((t) => t.trim()), ['Remove from Split View', 'Break Out of Split View', 'Swap Panes', 'Stacked', 'Close Split Pane']);
+      assert.deepEqual((await items.allInnerTexts()).map((t) => t.trim()), ['Separate from Split View', 'Swap Panes', 'Stacked', 'Close Split Pane']);
       await page.keyboard.press('Escape');
       // A long name is cut at its start: its end says whose it is.
       const cut = await page.locator('m-page-toolbar .m-tool-url').evaluateAll((all) => all.map((el) => {

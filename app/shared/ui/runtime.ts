@@ -101,7 +101,7 @@ const NEW_TAB_HOLD_MS = 1500;
 const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
 // Rows a ⌃-click opens the menu on rather than runs (the Mac's right-click).
-const ROW_ACTIONS = new Set(['tab.activate', 'pin.open', 'favorite.open', 'folder.toggle']);
+const ROW_ACTIONS = new Set(['tab.activate', 'split.focus', 'pin.open', 'favorite.open', 'folder.toggle']);
 
 // The UI's own state (always with a palette: closed, or as it's open).
 type Ui = UiState & { palette: NonNullable<UiState['palette']> } & Record<string, any>;
@@ -2106,6 +2106,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const event = info?.event;
     // A drifted pin's way back with ⌘: its page out of the pin as a tab of today's (Arc's Separate From Pinned Tab).
     if (name === 'pin.reset' && (event as MouseEvent)?.metaKey) name = 'pin.separate';
+    // A split's part with ⌥: the whole split separated, its panes tabs of their own again (Arc's).
+    if (name === 'split.focus' && (event as MouseEvent)?.altKey) name = 'split.separate';
     if (behaviors.rename?.editingContains(event?.target)) return;
     if ((event as MouseEvent)?.ctrlKey && (!host.appWindow || host.platform.os === 'mac') && ROW_ACTIONS.has(name)) return;
     if (behaviors.drag?.justDropped()) return;
@@ -2246,17 +2248,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const list = Object.values(behaviors);
 
   // ⌘ held: the theme's root marked `m-command` (Arc's "Separate From Pinned Tab" over a drifted pin's icon in place of
-  // "Back to Pinned URL"; a ⌘-click there separates it: themeClick). From the keys while the window has them, and from
-  // each pointer move's own modifiers (a sidebar over another app's window gets no keys).
-  let commandHeld = false;
-  const holdCommand = (on: boolean) => {
-    if (on === commandHeld || destroyed) return;
-    commandHeld = on;
-    view.rootElement()?.toggleAttribute('m-command', on);
+  // "Back to Pinned URL"; a ⌘-click there separates it: themeClick); ⌥, `m-option` (a split's part offers to leave the
+  // split in place of closing). From the keys while the window has them, and from each pointer move's own modifiers (a
+  // sidebar over another app's window gets no keys).
+  const holding = { 'm-command': false, 'm-option': false };
+  const hold = (e: { metaKey: boolean, altKey: boolean }) => {
+    for (const [name, on] of [['m-command', e.metaKey], ['m-option', e.altKey]] as const) {
+      if (on === holding[name] || destroyed) continue;
+      holding[name] = on;
+      view.rootElement()?.toggleAttribute(name, on);
+    }
   };
-  for (const type of ['keydown', 'keyup']) rt.listen(win, type, (e: KeyboardEvent) => holdCommand(e.metaKey), true);
-  for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, (e: PointerEvent) => holdCommand(e.metaKey), true);
-  rt.listen(win, 'blur', () => holdCommand(false));
+  for (const type of ['keydown', 'keyup']) rt.listen(win, type, hold, true);
+  for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, hold, true);
+  rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));
 
   // Keystrokes in Margin's UI stay away from the page's own shortcuts.
   const stopKeys = (e: Event) => { if (view.owns(e.target)) e.stopPropagation(); };

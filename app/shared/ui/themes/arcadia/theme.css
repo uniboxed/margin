@@ -24,7 +24,7 @@
      the corners Margin.app draws over a hosted window are the sidebar's. While
      a space slides in, the ground mixed toward the one coming in, as it's drawn
      in its own light or dark (--frame-to). */
-  --base: #f0f0f0;
+  --base: light-dark(#f0f0f0, #2a2a2a);
   --base-to: var(--base);
   --frame-own: color-mix(in srgb, var(--space-color) 30%, var(--base));
   --frame-to: color-mix(in srgb, var(--space-to) 30%, var(--base-to));
@@ -36,46 +36,10 @@
   --width: calc(var(--m-sidebar-width, 260) * 1px);
   /* Arc's (docs/ARC-SIDEBAR.md, measured): the sidebar's rows, pills and bars 8 pt from its edges. */
   --pad: 8px;
-  /* Dark on the light ground. The fills are the ground with white in it,
-     more or less (what a translucent white over it comes to, as one colour:
-     a row's × stands on the same): a faint one under the pointer, a
-     near-white pill for the tab shown. */
-  /* Arc's words: the space's colour at 13.5% of its brightness (Cra's reading of Arc, docs/arc-reverse-engineering.md
-     there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
-  --fg: color-mix(in srgb, var(--space-shown) 13.5%, #000);
-  --muted: rgba(0, 0, 0, 0.5);
-  --ink: #000;
-  --icon: rgba(0, 0, 0, 0.6);
-  /* Arc's, measured: a row under the pointer, and the address pill, darken what's under them by 5% (black at 5%,
-     every channel × 0.95); the tab shown is the ground with about 78% white in it, a crisp shadow under it and a
-     brighter top edge; the Today line a hairline of black at 15%, the bottom bar's edge 1 pt of black at 5%. */
-  --hover: rgba(0, 0, 0, 0.05);
-  --pill: rgba(0, 0, 0, 0.05);
-  --pill-hover: rgba(0, 0, 0, 0.09);
-  --address-fg: rgba(0, 0, 0, 0.87);
-  --rule: rgba(0, 0, 0, 0.15);
-  --bar-rule: rgba(0, 0, 0, 0.05);
-  --press: rgba(0, 0, 0, 0.07);
-  --field: color-mix(in srgb, #fff 40%, var(--frame));
-  --field-hover: color-mix(in srgb, #fff 55%, var(--frame));
-  --input: rgba(255, 255, 255, 0.65);
-  --active: color-mix(in srgb, #fff 78%, var(--frame));
-  --active-shadow: 0 1px 1.6px rgba(0, 0, 0, 0.16), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
-  --behind: color-mix(in srgb, #fff 50%, var(--frame));
-  --border: rgba(0, 0, 0, 0.1);
-  --cover: color-mix(in srgb, var(--frame) 55%, #fff);
-  /* The floating panels (menus, the command bar): plain and opaque. */
-  --panel: #f6f6f7;
-  --panel-fg: #1c1c1e;
-  --panel-muted: rgba(0, 0, 0, 0.5);
-  --panel-line: rgba(0, 0, 0, 0.1);
-  --panel-hover: rgba(0, 0, 0, 0.05);
-  --panel-edge: rgba(0, 0, 0, 0.16);
   /* Where a colour isn't the space's: the system's accent. */
   --accent: #0a84ff;
   --on-accent: #fff;
   --drop: var(--accent);
-  --danger: #d70015;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
   /* Where the page card is: inside the frame, right of the sidebar when it's docked; its corner Arc's, 6 pt (measured:
@@ -116,100 +80,70 @@
 @supports (color: AccentColor) {
   .arcadia { --accent: AccentColor; }
 }
-@media (prefers-color-scheme: dark) {
-  .arcadia {
-    --base: #2a2a2a;
-    --fg: rgba(255, 255, 255, 0.92);
-    --muted: rgba(255, 255, 255, 0.6);
-    --ink: #fff;
-    --icon: rgba(255, 255, 255, 0.55);
-    /* Arc's dark (measured in a dark space: a row's hover lightens by white at 10%, every channel); the address pill as
-       its hover, as in light. */
-    --hover: rgba(255, 255, 255, 0.1);
-    --pill: rgba(255, 255, 255, 0.1);
-    --pill-hover: rgba(255, 255, 255, 0.145);
-    --address-fg: rgba(255, 255, 255, 0.65);
-    --rule: var(--border);
-    --bar-rule: var(--border);
-    --press: rgba(255, 255, 255, 0.12);
-    --field: color-mix(in srgb, #fff 9%, var(--frame));
-    --field-hover: color-mix(in srgb, #fff 13%, var(--frame));
-    --input: rgba(0, 0, 0, 0.22);
-    --active: color-mix(in srgb, #fff 13%, var(--frame));
-    --active-shadow: none;
-    --behind: color-mix(in srgb, #fff 10%, var(--frame));
-    --border: rgba(255, 255, 255, 0.12);
-    --cover: color-mix(in srgb, var(--frame) 80%, #000);
-    --panel: #2a2a2e;
-    --panel-fg: #f2f1f4;
-    --panel-muted: rgba(255, 255, 255, 0.55);
-    --panel-line: rgba(255, 255, 255, 0.1);
-    --panel-hover: rgba(255, 255, 255, 0.07);
-    --panel-edge: rgba(255, 255, 255, 0.14);
-    --danger: #ff453a;
-  }
+/* Light or dark: the space's own (`m-appearance`, its background's), else the system's; the copy of a space sliding in,
+   and past halfway (m-space-blend-past) the rest of the sidebar, that space's. Every colour below is one `light-dark()`,
+   so it follows in Margin.app, whose window takes the space's light or dark, and in the browsers and on Windows, whose
+   window keeps the system's. */
+.arcadia[m-appearance="light"], .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { color-scheme: light; }
+.arcadia[m-appearance="dark"], .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { color-scheme: dark; }
+/* The words and the fills. (The sliding copy says them again: what's mixed from the ground is mixed from its own.) */
+.arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
+  /* Arc's words: the space's colour at 13.5% of its brightness (Cra's reading of Arc, docs/arc-reverse-engineering.md
+     there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
+  --fg: light-dark(color-mix(in srgb, var(--space-shown) 13.5%, #000), rgba(255, 255, 255, 0.92));
+  --muted: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.6));
+  /* Fainter: "New Tab" (Arc's window in Zapier's review, measured: black at 31% beside its + at 50%; here 40%, so it
+     reads on a dark tint too), a space's dot. */
+  --faint: light-dark(rgba(0, 0, 0, 0.4), rgba(255, 255, 255, 0.5));
+  --ink: light-dark(#000, #fff);
+  --icon: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.55));
+  /* Arc's, measured: a row under the pointer, the address pill and a favorite's tile darken what's under them by 5%
+     (black at 5%, every channel × 0.95; in dark, white at 10%); the tab shown is the ground with about 78% white in it,
+     a crisp shadow under it and a brighter top edge; the Today line a hairline of black at 15%, the bottom bar's edge
+     1 pt of black at 5%. The fills made with white are one colour each (a row's × stands on the same). */
+  --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
+  --pill: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
+  --pill-hover: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.145));
+  --address-fg: light-dark(rgba(0, 0, 0, 0.87), rgba(255, 255, 255, 0.65));
+  --rule: light-dark(rgba(0, 0, 0, 0.15), rgba(255, 255, 255, 0.12));
+  --bar-rule: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.12));
+  --press: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.12));
+  --field: light-dark(color-mix(in srgb, #fff 40%, var(--frame)), color-mix(in srgb, #fff 9%, var(--frame)));
+  --field-hover: light-dark(color-mix(in srgb, #fff 55%, var(--frame)), color-mix(in srgb, #fff 13%, var(--frame)));
+  --input: light-dark(rgba(255, 255, 255, 0.65), rgba(0, 0, 0, 0.22));
+  --active: light-dark(color-mix(in srgb, #fff 78%, var(--frame)), color-mix(in srgb, #fff 13%, var(--frame)));
+  --active-shadow: 0 1px 1.6px light-dark(rgba(0, 0, 0, 0.16), transparent), inset 0 1px 1.5px light-dark(rgba(255, 255, 255, 0.5), transparent);
+  --behind: light-dark(color-mix(in srgb, #fff 50%, var(--frame)), color-mix(in srgb, #fff 10%, var(--frame)));
+  --border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
+  --cover: light-dark(color-mix(in srgb, var(--frame) 55%, #fff), color-mix(in srgb, var(--frame) 80%, #000));
+  /* The floating panels (menus, the command bar): plain and opaque. */
+  --panel: light-dark(#f6f6f7, #2a2a2e);
+  --panel-fg: light-dark(#1c1c1e, #f2f1f4);
+  --panel-muted: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.55));
+  --panel-line: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --panel-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
+  --panel-edge: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14));
+  --danger: light-dark(#d70015, #ff453a);
 }
 @media (prefers-contrast: more) {
-  .arcadia { --muted: rgba(0, 0, 0, 0.74); --border: rgba(0, 0, 0, 0.42); --hover: color-mix(in srgb, #fff 55%, var(--frame)); --active: #fff; --active-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); --panel-muted: rgba(0, 0, 0, 0.72); --panel-edge: rgba(0, 0, 0, 0.5); }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  .arcadia { --muted: rgba(255, 255, 255, 0.8); --border: rgba(255, 255, 255, 0.45); --hover: color-mix(in srgb, #fff 14%, var(--frame)); --active: color-mix(in srgb, #fff 26%, var(--frame)); --active-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); --panel-muted: rgba(255, 255, 255, 0.78); --panel-edge: rgba(255, 255, 255, 0.5); }
+  .arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
+    --muted: light-dark(rgba(0, 0, 0, 0.74), rgba(255, 255, 255, 0.8));
+    --faint: var(--muted);
+    --border: light-dark(rgba(0, 0, 0, 0.42), rgba(255, 255, 255, 0.45));
+    --hover: light-dark(color-mix(in srgb, #fff 55%, var(--frame)), color-mix(in srgb, #fff 14%, var(--frame)));
+    --active: light-dark(#fff, color-mix(in srgb, #fff 26%, var(--frame)));
+    --active-shadow: 0 0 0 1px light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.7));
+    --panel-muted: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.78));
+    --panel-edge: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.5));
+  }
 }
 /* A space sliding in (the themes README, "A space sliding in"): the ground mixed toward its own as it's drawn in its
    light or dark, whichever this window's is now. */
 .arcadia[m-space-blend-appearance="light"] { --base-to: #f0f0f0; }
 .arcadia[m-space-blend-appearance="dark"] { --base-to: #2a2a2a; }
 /* Its copy beside this one (Margin's .m-swipe-ghost) in its own colour, light or dark and ground, as it'll be drawn
-   once it lands: its text never dark on the dark ground it slides onto. Past halfway (m-space-blend-past) the rest of
-   the sidebar, what doesn't slide, takes them too. (The same values as the root's above, light and dark:
-   tests/theme/arcadia.test.ts holds them to those.) */
+   once it lands: its text never dark on the dark ground it slides onto. */
 .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { --space-color: var(--space-to); --space-shown: var(--space-to); --frame: var(--frame-to); color: var(--fg); }
-.arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar {
-  --fg: color-mix(in srgb, var(--space-shown) 13.5%, #000);
-  --muted: rgba(0, 0, 0, 0.5);
-  --ink: #000;
-  --icon: rgba(0, 0, 0, 0.6);
-  --hover: rgba(0, 0, 0, 0.05);
-  --pill: rgba(0, 0, 0, 0.05);
-  --pill-hover: rgba(0, 0, 0, 0.09);
-  --address-fg: rgba(0, 0, 0, 0.87);
-  --rule: rgba(0, 0, 0, 0.15);
-  --bar-rule: rgba(0, 0, 0, 0.05);
-  --press: rgba(0, 0, 0, 0.07);
-  --field: color-mix(in srgb, #fff 40%, var(--frame));
-  --field-hover: color-mix(in srgb, #fff 55%, var(--frame));
-  --input: rgba(255, 255, 255, 0.65);
-  --active: color-mix(in srgb, #fff 78%, var(--frame));
-  --active-shadow: 0 1px 1.6px rgba(0, 0, 0, 0.16), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
-  --behind: color-mix(in srgb, #fff 50%, var(--frame));
-  --border: rgba(0, 0, 0, 0.1);
-  --cover: color-mix(in srgb, var(--frame) 55%, #fff);
-}
-.arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {
-  --fg: rgba(255, 255, 255, 0.92);
-  --muted: rgba(255, 255, 255, 0.6);
-  --ink: #fff;
-  --icon: rgba(255, 255, 255, 0.55);
-  --hover: rgba(255, 255, 255, 0.1);
-  --pill: rgba(255, 255, 255, 0.1);
-  --pill-hover: rgba(255, 255, 255, 0.145);
-  --address-fg: rgba(255, 255, 255, 0.65);
-  --rule: var(--border);
-  --bar-rule: var(--border);
-  --press: rgba(255, 255, 255, 0.12);
-  --field: color-mix(in srgb, #fff 9%, var(--frame));
-  --field-hover: color-mix(in srgb, #fff 13%, var(--frame));
-  --input: rgba(0, 0, 0, 0.22);
-  --active: color-mix(in srgb, #fff 13%, var(--frame));
-  --active-shadow: none;
-  --behind: color-mix(in srgb, #fff 10%, var(--frame));
-  --border: rgba(255, 255, 255, 0.12);
-  --cover: color-mix(in srgb, var(--frame) 80%, #000);
-}
-@media (prefers-contrast: more) {
-  .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { --muted: rgba(0, 0, 0, 0.74); --border: rgba(0, 0, 0, 0.42); --hover: color-mix(in srgb, #fff 55%, var(--frame)); --active: #fff; --active-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
-  .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { --muted: rgba(255, 255, 255, 0.8); --border: rgba(255, 255, 255, 0.45); --hover: color-mix(in srgb, #fff 14%, var(--frame)); --active: color-mix(in srgb, #fff 26%, var(--frame)); --active-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
-}
 /* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
    m-background while one shows, m-appearance its light or dark). The ground gives way to it: the frame's spread and
    the docked sidebar are clear. The frame's colour is the background as one colour (--m-bg), for what lies over the
@@ -231,21 +165,10 @@
   --ink: var(--m-fg);
   --muted: var(--m-fg-2);
   --icon: var(--m-fg-2);
-  --hover: var(--m-hover);
   --active: var(--m-selected);
-  --field: rgba(255, 255, 255, 0.4);
-  --field-hover: rgba(255, 255, 255, 0.55);
-  --behind: rgba(255, 255, 255, 0.5);
-}
-.arcadia[m-background]:not([m-appearance="dark"]):not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar { --hover: rgba(0, 0, 0, 0.05); --pill: rgba(0, 0, 0, 0.05); --pill-hover: rgba(0, 0, 0, 0.09); --address-fg: rgba(0, 0, 0, 0.87); }
-.arcadia[m-background][m-appearance="dark"]:not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar {
-  --hover: rgba(255, 255, 255, 0.1);
-  --pill: rgba(255, 255, 255, 0.1);
-  --pill-hover: rgba(255, 255, 255, 0.145);
-  --address-fg: rgba(255, 255, 255, 0.65);
-  --field: rgba(255, 255, 255, 0.09);
-  --field-hover: rgba(255, 255, 255, 0.13);
-  --behind: rgba(255, 255, 255, 0.1);
+  --field: light-dark(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.09));
+  --field-hover: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.13));
+  --behind: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1));
 }
 .arcadia *, .arcadia *::before, .arcadia *::after { box-sizing: border-box; }
 .arcadia img { -webkit-user-drag: none; }
@@ -705,7 +628,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .address .hint { color: var(--muted); font-weight: 400; opacity: 1; }
 
 /* The space's name: its icon and name, muted. Arc's (measured): a 36 pt row,
-   the icon in a 26 pt box 5 pt in, the name 2 pt after it (13 px, 500).
+   the icon in a 26 pt box 5 pt in, the name 2 pt after it (13 px, semibold as
+   Arc's window in Zapier's review).
    Under the pointer a pill, a chevron in the icon's place and the space's
    menu (•••) at the right; with its pins folded the chevron stays. The icon's ink
    as Arc's: 16.5 × 17 pt (14 px). */
@@ -720,7 +644,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   border-radius: 11.5px;
   color: var(--muted);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .margin-sidebar .space-title .emoji { flex: none; width: 26px; height: 26px; font-size: 14px; line-height: 26px; text-align: center; color: initial; }
 .margin-sidebar .space-title .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -889,8 +813,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   cursor: auto;
 }
 
-/* "+ New Tab", the first row of the tab list, muted. */
-.margin-sidebar .new-tab-row { color: var(--muted); }
+/* "+ New Tab", the first row of the tab list: its words fainter than its + (Arc's). */
+.margin-sidebar .new-tab-row { color: var(--faint); }
 .margin-sidebar .new-tab-row.active { color: var(--fg); }
 .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
 .margin-sidebar .new-tab-row .plus-icon { width: 11.813px; height: 11.813px; stroke-width: 1.563; }
@@ -950,7 +874,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    the rows (2 px, an 8 px ring 8 px in from the row's edge, out to the
    sidebar's edge); a folder it goes into; the tabs while a pin dropped
    there unpins. An empty pinned area shows where a tab can go. */
-.m-drag-ghost.tab, .m-drag-ghost.pin, .m-drag-ghost.folder {
+.m-drag-ghost:is(.tab, .pin, .folder, .split-row) {
   opacity: 0.92;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.12);
   transition: none;
@@ -990,8 +914,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; line-height: 33px; text-align: center; color: var(--muted); font-size: 13px; }
 
 /* The bottom bar: archive at the left, the spaces in the middle (the
-   current one strong, the others faded), "+" at the right, under a 1 pt edge
-   across the sidebar, its buttons 32 pt, 8 pt from the sidebar's sides. 48 pt
+   current one strong, the others faded), "+" at the right, its buttons 32 pt, 8 pt from the sidebar's sides. 48 pt
    tall, not Arc's 50: its buttons 8 pt from the window's bottom, level with
    the page card's bottom as the top row is with its top
    (decisions/2026-12-18-bottom-bar-even-frame.md). */
@@ -1004,8 +927,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   height: 48px;
   margin: 0 calc(-1 * var(--pad));
   padding: 0 var(--pad);
-  box-shadow: 0 -1px 0 var(--bar-rule);
 }
+/* (Arc's edge: only while the list goes on under the bar.) */
+.arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .margin-sidebar .bar .archive { justify-self: start; }
 .margin-sidebar .bar .add { justify-self: end; }
 /* Arc's (measured 2026-11-27): its Library button (below) at the left, a 14 pt "+" (2 pt strokes) at the right, both dark. */
@@ -1017,12 +941,12 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    - every space's icon while each slot can be at least 24 pt (n × 22 + 2 ≤ room: these rules, with Margin's m-fit
      saying when they overflow); else (m-crowded) the space in front's icon in a 24 pt slot and the others as dots
      sharing the rest;
-   - the icons 12 px (their ink as Arc's, 14 × 15 pt); the others' greyed and faded, in colour under the pointer on a 28 pt rounded square; a dot 4 pt,
-     the ink at 26%;
+   - the icons 12 px (their ink as Arc's, 14 × 15 pt); the others' greyed and faded, in colour under the pointer on a 28 pt rounded square; a dot 5 pt,
+     the ink at 45% (Arc's 4 pt at 26% is hard to find on a strong colour), a space with no icon in front the ink's own;
    - crowded, a dot under the pointer grows into its icon as the front one's shrinks to a dot (230 ms, in and out;
      the slots swap at once, only the icon and the dot move: the compositor's). */
 .margin-sidebar .bar { position: relative; }
-.margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 30%, transparent); display: flex; align-items: center; justify-content: center; min-width: 0; height: 34px; }
+.margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 45%, transparent); display: flex; align-items: center; justify-content: center; min-width: 0; height: 34px; }
 .margin-sidebar .chip {
   flex: 1 1 0;
   display: grid;
@@ -1039,11 +963,16 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; }
 .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: 3px max(0px, calc((100% - 28px) / 2)); border-radius: 8px; }
 .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--hover); }
-.margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--dot); opacity: 0; transform: scale(0.4); }
+.margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--dot); opacity: 0; transform: scale(0.4); }
+/* (An icon in its colours, here and at the title: a hair of the ink around it, so ✨ or 🌙 reads on a yellow space, 🖤 on a dark one.) */
+.margin-sidebar :is(.chip-icon, .space-title .emoji) { --hair: 0 0 .5px color-mix(in srgb, var(--fg) 55%, transparent); filter: saturate(1) opacity(1) drop-shadow(var(--hair)) drop-shadow(var(--hair)); }
 .margin-sidebar .chip-icon { position: relative; display: block; }
 .margin-sidebar .chip-icon, .margin-sidebar .chip-face::after { transition: transform 230ms cubic-bezier(0.42, 0, 0.58, 1), opacity 250ms ease, filter 250ms ease; }
 .margin-sidebar .chip-face::before { transition: background-color 250ms ease; }
-.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(0.2); opacity: 0.45; } /* Arc's (Cra's reading): its colour at 20%, faded to 45% */
+/* Arc's: an icon's colour at 20%, faded. Faded alone it went where the ground is as light as the icon (✨, 🤍 or ☁️ on a
+   pale space, 🖤 on a dark one: nothing left to see); so the ink's own shape lies under it, twice, and every icon reads
+   on every ground (decisions/2026-12-27-arcadia-details.md). */
+.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(0.2) opacity(0.22) drop-shadow(0 0 0 var(--fg)) drop-shadow(0 0 0 var(--fg)); }
 /* Crowded: the space in front's icon (24 pt), the others dots; a dot under the pointer and the front one swap. */
 .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .margin-sidebar .spaces[m-crowded] .chip.active,
@@ -1058,8 +987,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    (it has nothing else to show). In the title row, a dot in the icon's place. */
 .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .margin-sidebar .chip.iconless .chip-face::after { opacity: 1; transform: none; }
+.margin-sidebar .chip.iconless.active { --dot: var(--fg); }
 .margin-sidebar .space-title.iconless .emoji { display: grid; place-items: center; }
-.margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--fg) 30%, transparent); }
+.margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .margin-sidebar .space-title.iconless:hover .emoji { display: none; }
 /* Arc's tooltip over a dot (crowded; measured: none over the icons): 470 ms after the pointer comes, at once, no fade;
    gone at once. Over the bar, 7 pt in: a dark pill in the space's colour, its name in white, its key as light caps.
@@ -1714,6 +1644,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   --muted: #6e6a7c;
   --card: #ffffff;
   --border: rgba(0, 0, 0, 0.08);
+  color-scheme: light dark;
   overflow: hidden;
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   color: var(--fg);
@@ -1862,30 +1793,34 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-page .settings-form .actions button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
 
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */
+/* Favorites, Arc's (its window in Zapier's review, measured at 2x): tiles as wide as the rows, 47 pt tall, 8 pt apart and
+   from what's around them, the address pill's fill and corner, a row's icon in the middle. As many side by side as the
+   count wants (--fav-cols), fewer in a sidebar too narrow for tiles of 46 pt (--fav-few: four go two by two). */
 .favorites {
+  --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 8px) / var(--fav-cols, 3) - 0.1px);
+  --fewer: calc((100% - (var(--fav-few, 3) - 1) * 8px) / var(--fav-few, 3) - 0.1px);
   display: grid;
-  grid-template-columns: repeat(var(--fav-cols, 3), minmax(0, 1fr));
-  gap: 6px;
-  padding: 2px var(--pad) 6px;
+  grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 54px - 8px - 100%) * 999)), 1fr));
+  gap: 8px;
+  padding: 2px 0 6px;
   flex: none;
 }
 .favorite-tile {
   position: relative;
   display: grid;
   place-items: center;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--field);
+  height: 47px;
+  border-radius: 11.5px;
+  background: var(--pill);
   color: var(--fg);
   text-decoration: none;
   cursor: default;
   transition: box-shadow 120ms var(--ease);
 }
-.favorite-tile:hover { background: var(--field-hover); }
+.favorite-tile:hover { background: var(--pill-hover); }
 .favorite-tile.active { background: var(--active); box-shadow: var(--active-shadow); }
-.favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px var(--border); }
-.favorite-tile .avatar { width: 18px; height: 18px; border-radius: 4px; }
-.favorite-tile .avatar.app { width: 22px; height: 22px; border-radius: 0; }
+.favorite-tile .avatar { width: 16px; height: 16px; border-radius: 4px; }
+.favorite-tile .avatar.app { width: 20px; height: 20px; border-radius: 0; }
 .favorite-tile .drift-dot {
   position: absolute;
   top: 5px;
@@ -1895,11 +1830,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   border-radius: 50%;
   background: var(--accent);
 }
-.favorites.m-drop-into { outline: 2px solid var(--drop); outline-offset: -2px; border-radius: 10px; }
+.favorites.m-drop-into { outline: 2px solid var(--drop); outline-offset: -2px; border-radius: 11.5px; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.favorites-drop-zone { position: absolute; left: var(--pad); right: var(--pad); top: 2px; height: 40px; box-sizing: border-box; border: 2px dashed var(--border); border-radius: 10px; background: var(--field); }
+.favorites-drop-zone { position: absolute; left: 0; right: 0; top: 2px; height: 47px; box-sizing: border-box; border: 2px dashed var(--border); border-radius: 11.5px; background: var(--field); }
 .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--drop); background: var(--field-hover); }
 
 /* Nested folders: each level indents by the step a folder's pins have (.pin.nested, 16 px), the rows as they were up to depth 1. */
@@ -1941,63 +1876,46 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.65; }
 
+/* A split's row, Arc's (its window in Zapier's review and Tirth's picture of 2026-11-29, measured at 2x): a tab row's own
+   size, corner and look, its panes side by side in it. In front: the tab's pill with a box for each pane, both alike (28 pt
+   tall, 4 pt in and 4 apart, the ink at 7%). Else nothing behind it, a short line between them; under the pointer the row
+   lit as a tab's and the pane there once more. A pane's × comes in at its right with the pointer; with ⌥ held (Margin's
+   root `m-option`) the one that takes it out of the split comes in its place. */
 .split-row {
-  /* Arc's split row (2026-11-29, Tirth's picture): a tab row's own size and look, its panes side by side: nothing
-     behind it until the pointer is over it (the row lit as a tab's) or it's in front (the tab's pill, its focused
-     pane marked), a short line between its panes. */
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  height: 36px;
-  padding: 2px;
-  box-sizing: border-box;
-  border-radius: 11.5px;
-  background: var(--row, none);
-  font-size: 13.5px;
-  font-weight: 450;
-  line-height: 19px;
+  position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; border-radius: 11.5px;
+  background: var(--row, none); font-size: 13.5px; font-weight: 450; line-height: 19px;
 }
 .split-row:hover { --row: var(--hover); }
 .split-row.active { --row: var(--active); box-shadow: var(--active-shadow); }
 .split-pane-btn {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9.5px;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: default;
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 6px;
+  border-radius: 8px; container-type: inline-size; outline: none;
 }
-.split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; border-radius: 0.5px; background: color-mix(in srgb, var(--active) 85%, transparent); pointer-events: none; }
-.split-row.active .split-pane-btn + .split-pane-btn::before { background: color-mix(in srgb, var(--fg) 14%, transparent); }
-.split-row.active .split-pane-btn.active { background: color-mix(in srgb, var(--fg) 7%, transparent); font-weight: 500; }
+.split-pane-btn:hover { background: var(--hover); }
+.split-row.active .split-pane-btn { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.split-row.active .split-pane-btn:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.split-row:not(.active) .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -2.5px; top: 7px; bottom: 7px; width: 1px; border-radius: 0.5px; background: color-mix(in srgb, var(--active) 85%, transparent); pointer-events: none; }
 .split-pane-btn .avatar { width: 16px; height: 16px; flex: none; }
+.split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.split-pane-btn.asleep .avatar { opacity: 0.45; }
 .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.split-row .split-swap {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--icon);
-  opacity: 0;
-  cursor: default;
+.margin-sidebar .split-pane-btn > .icon { top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 5px; }
+.margin-sidebar .split-pane-btn > .icon .close-icon { width: 9px; height: 9px; }
+.margin-sidebar .split-pane-btn > .apart .close-icon { width: 12px; height: 12px; stroke-width: 1.4; }
+.split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }
+.arcadia[m-option] .split-pane-btn > .apart { display: grid; }
+.margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+/* (No room for a name, four panes in a slim sidebar: the icon alone, the × in its place.) */
+@container (max-width: 56px) {
+  .split-pane-btn > .title { display: none; }
+  .split-pane-btn > .avatar { margin-inline: auto; }
+  .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
 }
-.split-row:hover .split-swap, .split-row:focus-within .split-swap { opacity: 0.8; }
-.split-row .split-swap:hover { opacity: 1; background: var(--press); color: var(--fg); }
+.arcadia.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .arcadia.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
+.arcadia.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }
 
 .release-slot { position: relative; flex: none; height: 24px; margin: 2px 0 8px; z-index: 5; }
 .release-card {
@@ -2018,7 +1936,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* Only the bottom strip participates in sidebar layout. Reveal the rest of the
    deck upward, leaving both the tab list and the current controls in place. */
-.mini-player { position: relative; z-index: 4; margin: 0 0 6px; flex: none; height: 33px; }
+.mini-player { position: relative; z-index: 4; margin: 0 0 6px; flex: none; height: 33px; border-radius: 10px; box-shadow: 0 0 0 .5px var(--surface-line), 0 1px 3px #0000001a; }
 .mini-deck {
   display: flex; flex-direction: column-reverse; gap: 5px;
   position: absolute; inset: auto 0 0; max-height: min(279px, 80vh);
@@ -2194,7 +2112,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia { --m-split-gap: 8px; --pane-shadow: 0 1px 7px rgba(0, 0, 0, 0.25); }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --pane-shadow: 0 0 #0000; }
 .arcadia:has(> .page[m-split]) { --card-edge-a: 0; }
-.arcadia m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); }
+.arcadia m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
 .arcadia m-divider { background: var(--frame); }
 .arcadia m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 36px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 22%, transparent); transition: transform .12s; }
 .arcadia m-divider[m-axis="column"]::after { width: 36px; height: 4px; }
@@ -2202,7 +2120,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia m-divider[m-axis="row"]:is(:hover, :focus-visible, [m-dragging])::after { transform: translate(-50%, -50%) scaleY(1.55); }
 .arcadia m-divider[m-axis="column"]:is(:hover, :focus-visible, [m-dragging])::after { transform: translate(-50%, -50%) scaleX(1.55); }
 .arcadia m-divider[m-dragging]::after { background: var(--accent); }
-.arcadia m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--space-shown); pointer-events: none; }
+/* (The pane with the keys: Arc's ring, the space's dark shade, in dark one light enough to see.) */
+.arcadia m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px light-dark(var(--folder-dark), var(--folder-mid)); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .arcadia m-divider::after { transition: none; } }
 /* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
    its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
@@ -2662,14 +2581,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
 .lib-card {
   position: relative; flex: none; width: 240px; height: 100%; display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #f0f0f0));
+  border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, light-dark(#f0f0f0, #2a2a2a)));
   box-shadow: 0 0.5px 16px rgba(0, 0, 0, 0.155); color: var(--fg); font-size: 13px;
 }
 /* (Each card drawn on its own space's background by Margin (m-ground="space": its colours, its grain, its picture), as
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
 .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
-@media (prefers-color-scheme: dark) { .lib-card { background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #2a2a2a)); } }
 .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 13px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
@@ -2698,13 +2616,13 @@ a.lc-row:hover { background: var(--hover); }
   position: relative; display: block; flex: none; width: 22px; height: 16px; margin-left: -1.5px;
   --folder-tint: var(--folder-color, var(--space-color));
 }
-.folder-icon, .lib-rail {
+.folder-icon, .lib-rail, .arcadia m-pane {
   --folder-dark: color-mix(in srgb, var(--folder-tint) 64%, #002537);
   --folder-mid: color-mix(in srgb, var(--folder-tint) 65%, #fff);
   --folder-light: color-mix(in srgb, var(--folder-tint) 8%, #fff);
 }
 @supports (color: color(from hsl(from red h s 50%) xyz-d65 calc(x * min(1, .1 / y)) min(y, .1) z)) {
-  .folder-icon, .lib-rail {
+  .folder-icon, .lib-rail, .arcadia m-pane {
     --folder-pure: hsl(from var(--folder-tint) h s 50%);
     --folder-dark: color(from var(--folder-pure) xyz-d65 calc(x * min(1, .1 / y)) min(y, .1) calc(z * min(1, .1 / y)));
     --folder-mid: color(from var(--folder-tint) xyz-d65 calc(x * min(1, .495 / y) + (.95 - x) * max(0, (.306 - y) / (1 - y))) clamp(.306, y, .495) calc(z * min(1, .495 / y) + (1.089 - z) * max(0, (.306 - y) / (1 - y))));

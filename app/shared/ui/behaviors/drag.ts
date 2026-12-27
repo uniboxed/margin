@@ -1,6 +1,6 @@
 // Drag and drop (themes/arcadia/sidebar.js, "drag and drop (Arc)"), with the
 // pointer's own events (not the browser's drag and drop, which can't animate
-// the drop): `m-drag="tab|pin|folder"` marks a row that drags (its item is
+// the drop): `m-drag="tab|split|pin|folder"` marks a row that drags (its item is
 // the innermost <m-for>'s), `m-drop="tabs|pins|folder|space"` where rows go
 // (the tabs, the pinned area, a folder, a space's chip). Pressed and moved
 // DRAG_START_PX, the row stays where it is (class `m-dragging`, the theme's
@@ -34,7 +34,7 @@ const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end'];
 
 export function installDrag(rt: Rt) {
   const { view, doc, container, win } = rt;
-  let pending: { kind: string, id: any, el: Element, pointerId: number, pointerType: string, x: number, y: number } | null = null;
+  let pending: { kind: string, id: any, tab?: number | string, el: Element, pointerId: number, pointerType: string, x: number, y: number } | null = null;
   let dragging: any = null;
   let landing: any = null;
   let finishReturn: (() => void) | null = null;
@@ -63,6 +63,8 @@ export function installDrag(rt: Rt) {
   const rowEl = (kind: string, id: string | number) => view.marked('m-drag', kind).find((el) => view.subjectOf(el)?.id === id && !el.classList.contains('m-drag-ghost')) ?? null;
   const folderEl = (id: string) => rowEl('folder', id) ?? view.marked('m-drop', 'folder').find((el) => view.subjectOf(el)?.id === id) ?? null;
   const lastPinOf = (folderId: string) => view.marked('m-drag', 'pin').filter((el) => view.subjectOf(el)?.folderId === folderId).at(-1) ?? null;
+  // A split's row goes by one of its panes: the tab its moves name (the library moves the whole split with it).
+  const paneOf = (el: Element | null): number | string | undefined => (el && kindOf(el as HTMLElement) === 'split' ? view.subjectOf(el)?.panes?.[0]?.tabId : undefined);
   const order = () => view.marked('m-drag').map((el) => `${kindOf(el)}:${view.subjectOf(el)?.id}`).join(' ');
   // Only one insertion target. Leave a stationary line alone while the ghost moves.
   function mark(el?: Element | null, cls?: string) {
@@ -93,8 +95,9 @@ export function installDrag(rt: Rt) {
     if (!row || row.kind === 'space') return; // spaces don't move (no handler for it)
     // A control in the row (its close button): not a drag.
     const action = view.actionAt(target);
-    if (action && action.el !== hit.el && hit.el.contains(action.el)) return;
-    pending = { ...row, el: hit.el, pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
+    // (A split's parts are what its row is pressed by.)
+    if (action && action.el !== hit.el && hit.el.contains(action.el) && action.name !== 'split.focus') return;
+    pending = { ...row, tab: paneOf(hit.el), el: hit.el, pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
   });
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
     // No button down any more: its release went elsewhere.
@@ -202,12 +205,12 @@ export function installDrag(rt: Rt) {
     }
     const tabs = view.behaviorAt(under, 'm-drop', 'tabs')?.el ?? below(under, y);
     if (tabs) {
-      const rows = view.marked('m-drag', 'tab').filter((r) => tabs.contains(r));
-      const own = view.behaviorAt(under, 'm-drag', 'tab')?.el;
+      const rows = view.marked('m-drag').filter((r) => (kindOf(r) === 'tab' || kindOf(r) === 'split') && tabs.contains(r));
+      const own = view.behaviorAt(under, 'm-drag')?.el;
       // The gap between rows, or below the last one: the nearest.
       const row = own && rows.includes(own) ? own : rows.find((r) => y <= r.getBoundingClientRect().bottom + 2.5) ?? rows.at(-1) ?? null;
       const box = row?.getBoundingClientRect();
-      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, y: box ? (y - box.top) / (box.height || 1) : 0, el: tabs, rowEl: row };
+      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, beside: paneOf(row), y: box ? (y - box.top) / (box.height || 1) : 0, el: tabs, rowEl: row };
     }
     const pins = view.behaviorAt(under, 'm-drop', 'pins');
     const folderZone = view.behaviorAt(under, 'm-drop', 'folder');
@@ -359,7 +362,7 @@ export function installDrag(rt: Rt) {
     const where = (d.where as any);
     note(where ? 'sidebar drag: dropped on a target' : 'sidebar drag: returned in place');
     if (!where) return glideBack(d.ghost, d.kind, d.id);
-    const { name, arg } = dropAction({ kind: d.kind, id: d.id }, where);
+    const { name, arg } = dropAction({ kind: d.kind, id: d.id, tab: d.tab }, where);
     if (d.selection) {
       if (!rt.behaviors.selection.run(d.selection, name, arg)) return glideBack(d.ghost, d.kind, d.id);
       return fadeOut(d.ghost);

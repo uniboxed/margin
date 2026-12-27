@@ -67,6 +67,24 @@ test('drop rules: in the tabs, before or after the tab there, never where it is 
   assert.equal(dropTarget(folder('f1'), over(12, 0.5), space), null, 'a folder never goes among the tabs');
 });
 
+test('drop rules: a split goes as one row among the tabs and to another space, nowhere else; a tab beside it names one of its panes', () => {
+  // (Its row by the split's id, the move by one of its panes: `tab`, `beside`.)
+  const split: Drag = { kind: 'split', id: 'sp', tab: 14 };
+  const over = (row: number | string | null, y: number, beside?: number): Over => ({ zone: 'tabs', rows: [15, 'sp', 12], tab: row, y, ...(beside == null ? {} : { beside }) });
+  assert.deepEqual(dropTarget(split, over(12, 0.7), space), { tab: 12, side: 'after' });
+  assert.equal(dropTarget(split, over(15, 0.7), space), null, 'just below it: where it is');
+  assert.equal(dropTarget(split, over('sp', 0.2, 14), space), null, 'on itself');
+  assert.deepEqual(dropTarget(tab(12), over('sp', 0.2, 14), space), { tab: 14, side: 'before' });
+  assert.equal(dropTarget(tab(12), over('sp', 0.8, 14), space), null, 'just below it already');
+  assert.deepEqual(dropTarget(split, { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
+  assert.equal(dropTarget(split, { zone: 'space', spaceId: 'home' }, space), null, 'its own space');
+  for (const where of [pinsOver(null, 0), pinsOver(folderRow('f1'), 0.6), { zone: 'folder', folder: 'f1' }, { zone: 'favorites', rows: [], favorite: null, x: 0 }] as Over[]) {
+    assert.equal(dropTarget(split, where, space), null, where.zone);
+  }
+  assert.deepEqual(dropAction(split, { tab: 12, side: 'after' }), { name: 'tab.move', arg: { tab: 14, nextTo: 12, side: 'after' } });
+  assert.deepEqual(dropAction(split, { space: 'work' }), { name: 'tab.moveToSpace', arg: { tab: 14, space: 'work' } });
+});
+
 test('drop rules: on a folder\'s row, its top quarter is before it and the rest into it', () => {
   assert.deepEqual(dropTarget(tab(14), pinsOver(folderRow('f1'), 0.1), space), { folderId: null, beforeId: 'f1', row: folder('f1'), side: 'before' });
   assert.deepEqual(dropTarget(tab(14), pinsOver(folderRow('f1'), 0.6), space), { into: 'f1' });

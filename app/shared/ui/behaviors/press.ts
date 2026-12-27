@@ -19,7 +19,9 @@ import type { Rt } from '../runtime.ts';
 import { DRAG_START_PX } from './drag.ts';
 
 // The actions a press runs, and the rows that show `m-pressed`.
-const SWITCHES = new Set(['tab.activate', 'pin.open', 'space.switch']);
+const SWITCHES = new Set(['tab.activate', 'split.focus', 'pin.open', 'space.switch']);
+// (The two whose argument is the tab they show.)
+const TABS = new Set(['tab.activate', 'split.focus']);
 const PRESSED_ROWS = new Set(['tab.activate', 'pin.open', 'folder.toggle', 'tab.new']);
 /** How long a still press on a tab's row waits, in Margin's window with a page hosted, before it switches anyway. */
 export const SWITCH_HOLD_MS = 150;
@@ -47,10 +49,10 @@ export function installPress(rt: Rt) {
     if (!d || rt.behaviors.drag?.active()) return;
     send(d.name, d.arg, d.el, d.event, d.arg as number);
   };
-  // Whether a press's switch waits (a tab's row that drags, Margin's window with a page hosted).
+  // Whether a press's switch waits (a tab's row that drags, or a split's, Margin's window with a page hosted).
   const waits = (name: string, target: EventTarget | null) => {
     const h = rt.host as { appWindow?: boolean, pageHosted?: boolean };
-    return name === 'tab.activate' && !!h.appWindow && !!h.pageHosted && view.behaviorAt(target, 'm-drag')?.value === 'tab';
+    return TABS.has(name) && !!h.appWindow && !!h.pageHosted && ['tab', 'split'].includes(view.behaviorAt(target, 'm-drag')?.value ?? '');
   };
 
   const release = () => {
@@ -85,9 +87,10 @@ export function installPress(rt: Rt) {
       hit.el.classList.add('m-pressed');
     }
     if (e.pointerType !== 'mouse' || !SWITCHES.has(hit.name)) return;
+    if (hit.name === 'split.focus' && e.altKey) return; // (⌥: its click separates the split, ui/runtime.ts themeClick)
     const vm = rt.vm;
     let tabId: number | null = null;
-    if (hit.name === 'tab.activate') tabId = hit.arg as number; // (its tab's id: ui/actions.ts)
+    if (TABS.has(hit.name)) tabId = hit.arg as number; // (its tab's id: ui/actions.ts)
     if (hit.name === 'pin.open') {
       const pin = vm?.space?.pinned.flatMap((p) => (p.isFolder ? p.pins : [p])).find((p) => p.id === hit.arg);
       if (!pin?.open) return; // a pin not open: on click

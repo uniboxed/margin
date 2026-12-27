@@ -190,6 +190,8 @@ export const ACTIONS = Object.freeze({
   'split.open': 'split',
   'split.focus': 'tab',
   'split.breakOut': 'tab',
+  // (All of its panes out, each a tab of its own again, this one shown: Arc's Separate All Tabs.)
+  'split.separate': 'tab',
   // Out of its split, the rest of it shown (split.breakOut: shown alone).
   'split.remove': 'tab',
   'split.closePane': 'tab',
@@ -667,6 +669,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'split.open': return send('openSplit', { splitId: arg, windowId, ...show });
     case 'split.focus': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });
     case 'split.breakOut': return send('breakOutSplit', { tabId: arg, windowId });
+    case 'split.separate': return send('breakOutSplit', { tabId: arg, all: true, windowId });
     case 'split.remove': return send('removeFromSplit', { tabId: arg, windowId });
     case 'split.closePane': return send('closeSplitPane', { tabId: arg, windowId });
     case 'split.swap': return send('swapSplit', { splitId: arg, windowId });

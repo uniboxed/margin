@@ -670,7 +670,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
    the rows (2 px, an 8 px ring 8 px in from the row's edge, out to the
    sidebar's edge); a folder it goes into; the tabs while a pin dropped
    there unpins. An empty pinned area shows where a tab can go. */
-.m-drag-ghost.tab, .m-drag-ghost.pin, .m-drag-ghost.folder {
+.m-drag-ghost:is(.tab, .pin, .folder, .split-row) {
   opacity: 0.92;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.12);
   transition: none;
@@ -1376,7 +1376,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
     radial-gradient(circle at 4px 50%, transparent 2px, var(--primary) 2.4px, var(--primary) 3.6px, transparent 4px) no-repeat 0 0 / 8px 8px,
     linear-gradient(var(--primary), var(--primary)) no-repeat 7.5px 50% / calc(100% - 7.5px) 2px;
 }
-.m-drag-ghost.tab, .m-drag-ghost.pin, .m-drag-ghost.folder { box-shadow: var(--elev-3); }
+.m-drag-ghost:is(.tab, .pin, .folder, .split-row) { box-shadow: var(--elev-3); }
 .m3.m-drag-tab .margin-sidebar .pins:not(.has) { height: 44px; border-radius: 22px; border-color: var(--outline); }
 .m3.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { line-height: 41px; }
 .margin-sidebar .tabs.m-drop-into { border-radius: 22px; }
@@ -1612,6 +1612,7 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
 .pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.6; }
 
 .split-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;

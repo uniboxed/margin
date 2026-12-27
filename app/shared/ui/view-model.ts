@@ -174,7 +174,8 @@ export type FavoriteRow = Face & {
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean,
 };
-export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number };
+/** `columns`: how many tiles side by side, as Arc balances them; `few`: in a sidebar too narrow for that many. */
+export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number, few: number };
 export type FolderRow = {
   kind: 'folder', isFolder: true, id: string, name: string, emoji?: string, open: boolean,
   parentFolderId: string | null, depth: number,
@@ -574,6 +575,9 @@ function favoriteRow(state: State, f: any): FavoriteRow {
   };
 }
 
+// How many favorites side by side, as Arc balances them: `columns` where the sidebar has the room, `few` where it doesn't
+// (four go two by two).
+const favoriteFew = (count: number) => (count === 4 ? 2 : Math.min(favoriteColumns(count), 3));
 function favoriteColumns(count: number): number {
   if (count <= 0) return 3;
   if (count <= 3) return count;
@@ -679,7 +683,7 @@ function fresh(input: ViewModelInput): ViewModel {
     return {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
+      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
@@ -833,7 +837,7 @@ function fresh(input: ViewModelInput): ViewModel {
   }
   const past = (n: number, ...steps: number[]) => steps.filter((s) => n > s).length;
   const favItems = (view.favorites ?? []).map((f: any) => favoriteRow(state, f));
-  const favorites: FavoritesView = { items: favItems, hasItems: favItems.length > 0, columns: favoriteColumns(favItems.length) };
+  const favorites: FavoritesView = { items: favItems, hasItems: favItems.length > 0, columns: favoriteColumns(favItems.length), few: favoriteFew(favItems.length) };
 
   // A space's tab count: its tabs open in any window of the profile (pinned or not: a space's list is the
   // space's, docs/BROWSER-WINDOWS.md §9), and its tabs that aren't open (shown in every window).

@@ -267,7 +267,7 @@ func glueSplitScenario() async {
   _ = await until(5) { ratios() == [0.5, 0.5] }
   check("a double-click on the divider: equal sizes saved", ratios() == [0.5, 0.5], "\(ratios())")
 
-  // Remove from Split View on TextEdit's pane (an app's pane of a split of two), as its row's menu runs it: the action
+  // TextEdit's pane out of the split (an app's pane of a split of two), as its row's part runs it with ⌥ held: the action
   // with the row's number (the UI names an open item by its number; the library's item id is refused, as the on-screen
   // dev hook's dispatch with a pane's id was, 2026-11-21). The split ends, Notes shown alone at the page area, TextEdit's
   // window parked.
@@ -279,7 +279,7 @@ func glueSplitScenario() async {
   let ended = await until(10) { library.split(sp) == nil && engine.visible.count == 1 && session.layout[c.id] == nil && session.shown[c.id] == notesItem }
   await session.idle()
   _ = await until(5) { h.rests(notes, over: page) && h.seen == [notesWindow] }
-  check("Remove from Split View on an app's pane of two, by its row's number (the pane menu's way): the split ends, the other shown alone over the page area, the removed one's window under Margin's base",
+  check("an app's pane of two taken out of the split, by its row's number (its row's way): the split ends, the other shown alone over the page area, the removed one's window under Margin's base",
         byId == "false" && byRow == "true" && ended && h.rests(notes, over: page) && h.seen == [notesWindow] && engine.shown == notes
         && library.items(space: space).contains { $0.id == editItem },
         "byId \(byId) byRow \(byRow) \(ended) \(String(describing: library.split(sp))) \(engine.visible) \(h.bounds(notes)) \(h.seen) \(menu) \(session.done.suffix(4))")

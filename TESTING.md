@@ -541,8 +541,10 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   8. **⌘W.** With three panes, ⌘W in the focused pane: its tab closes, the other two stay split, the next pane focused.
      ⌘W again: one item left, shown alone (in the profile's main window; `Safari window … made` not said). The pane
      window, unused, is closed 15 minutes later (`Safari window of …'s pane1 unused for 15 minutes: closed`).
-  9. **Remove / Break Out.** On a pane: **Remove from Split View** shows the rest; **Break Out of Split View** shows that
-     pane alone.
+  9. **Separate.** Right-click a part of the split's row → **Split View** → **Separate from Split View**: that pane alone, the
+     rest still split (two panes: both tabs of their own). With three panes, **Separate All Tabs** too. ⌥-click a part: all
+     of them separate, that one shown. ⌥ held over a part: its × becomes the one that takes it out, the rest shown.
+     Drag the row by a part: it goes between other tabs, or onto another space's icon, as one.
   10. **⌃⇧=.** With a tab in front and another used before: ⌃⇧= splits them (the one used last added). In a space with
      only one item: the palette opens; the tab picked there is added beside the one in front.
   11. **No room.** In a small window (or with 3 panes), add a pane that can't fit: a toast "Not enough room for another

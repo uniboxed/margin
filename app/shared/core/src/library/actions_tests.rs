@@ -606,6 +606,20 @@ fn selection_rejects_stale_bindings_splits_and_destinations_atomically() {
         "splits": { "spv-a": { "panes":["t-1","t-2"], "spaceId":"a", "axis":"horizontal" } }
     }));
     assert!(!run(&split, "closeTab", json!({"sourceSpace":"a", "selection":[{"tabId":"t-1"}]}), &[]).ok);
+    // Beside a split: above its one row, whichever of its panes is named.
+    let split = lib(json!({
+        "spaces": { "a": { "order": 0 } },
+        "tabs": { "t-1": { "url":"https://a/", "spaceId":"a", "order": 1 }, "t-2": { "url":"https://b/", "spaceId":"a", "order": 5 },
+                  "t-3": { "url":"https://c/", "spaceId":"a", "order": 2 }, "t-4": { "url":"https://d/", "spaceId":"a", "order": 3 } },
+        "splits": { "spv-a": { "panes":["t-1","t-2"], "spaceId":"a", "axis":"horizontal" } }
+    }));
+    let group =
+        json!({ "sourceSpace":"a", "selection":[{"tabId":"t-4"},{"tabId":"t-3"}], "nextTo":"t-1", "side":"before" });
+    let out = run(&split, "moveTab", group, &[]);
+    assert!(out.ok, "{:?}", out.error);
+    let order =
+        |id: &str| out.changes.iter().find(|c| c.id() == id).unwrap().to_json()["value"]["order"].as_f64().unwrap();
+    assert!(order("t-4") > order("t-3") && order("t-3") > 5., "{:?}", out.changes);
 }
 
 #[test]
@@ -670,4 +684,75 @@ fn selection_preserves_display_order_for_moves_split_and_nested_folder() {
     assert_eq!(value("p-read")["folderId"], "f-nest");
     assert_eq!(value("p-later")["pos"], 0);
     assert_eq!(value("p-read")["pos"], 1);
+}
+
+#[test]
+fn a_split_moves_as_the_one_row_it_is_and_separates_whole() {
+    // t-2 | t-4 split: one row in t-4's place (the newest). The list: t-5, [t-4 t-2], t-3, t-1.
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } }, "windows": { "1": { "spaceId": "a" } },
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 1, "lastUsed": 1 },
+            "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 2, "lastUsed": 2 },
+            "t-3": { "url": "https://c.com/", "spaceId": "a", "order": 3, "lastUsed": 3 },
+            "t-4": { "url": "https://d.com/", "spaceId": "a", "order": 4, "lastUsed": 4 },
+            "t-5": { "url": "https://e.com/", "spaceId": "a", "order": 5, "lastUsed": 5 },
+            "t-6": { "url": "https://f.com/", "spaceId": "b", "order": 9, "lastUsed": 6 },
+        },
+        "splits": { "spv-x": { "panes": ["t-2", "t-4"], "spaceId": "a", "axis": "horizontal", "ratios": [0.7, 0.3] } },
+    }));
+    let order = |out: &Outcome, id: &str, was: f64| {
+        let change = out.changes.iter().find(|c| c.collection() == "tabs" && c.id() == id);
+        change.map_or(was, |c| c.to_json()["value"]["order"].as_f64().unwrap())
+    };
+    let list = |out: &Outcome| {
+        let mut ids: Vec<_> = (1..=5).map(|n| (order(out, &format!("t-{n}"), f64::from(n)), n)).collect();
+        ids.sort_by(|a, b| b.0.total_cmp(&a.0));
+        ids.iter().map(|x| x.1).collect::<Vec<_>>()
+    };
+    let moved = |tab: &str, next: &str, side: &str| {
+        let out = run(&s, "moveTab", json!({ "tabId": tab, "nextTo": next, "side": side, "windowId": 1 }), &[]);
+        assert!(out.ok, "{:?}", out.error);
+        out
+    };
+    // Its row dragged below t-1 (by either pane): both there, newest first, the split as it was.
+    for by in ["t-2", "t-4"] {
+        let out = moved(by, "t-1", "after");
+        assert_eq!((list(&out), &out.result), (vec![5, 3, 1, 4, 2], &json!(true)));
+        assert!(!out.changes.iter().any(|c| c.collection() == "splits"));
+    }
+    assert_eq!(list(&moved("t-2", "t-5", "before")), [4, 2, 5, 3, 1]);
+    // Beside itself: nothing moves.
+    assert_eq!(moved("t-2", "t-4", "after").result, json!(false));
+    // A tab beside its row, whichever pane is named: beside the row's place.
+    assert_eq!(list(&moved("t-1", "t-2", "before")), [5, 1, 4, 3, 2]);
+    assert_eq!(list(&moved("t-1", "t-2", "after")), [5, 4, 1, 3, 2]);
+    // To another space: the whole split, on top there, its panes in order.
+    let out = run(&s, "moveTabToSpace", json!({ "tabId": "t-2", "spaceId": "b" }), &[]);
+    assert!(out.ok, "{:?}", out.error);
+    let value = |of: &str, id: &str| {
+        out.changes.iter().find(|c| c.collection() == of && c.id() == id).unwrap().to_json()["value"].clone()
+    };
+    assert_eq!((&value("tabs", "t-2")["spaceId"], &value("tabs", "t-4")["spaceId"]), (&json!("b"), &json!("b")));
+    assert_eq!(
+        (&value("splits", "spv-x")["spaceId"], &value("splits", "spv-x")["panes"]),
+        (&json!("b"), &json!(["t-2", "t-4"]))
+    );
+    assert!(order(&out, "t-4", 0.) > order(&out, "t-2", 0.) && order(&out, "t-2", 0.) > 9.);
+    // Separate All Tabs: of three panes, none left in a split, the one pressed shown; Separate: the two others stay one.
+    let three = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "tabs": { "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 1 }, "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 2 },
+                  "t-3": { "url": "https://c.com/", "spaceId": "a", "order": 3 } },
+        "splits": { "spv-x": { "panes": ["t-1", "t-2", "t-3"], "spaceId": "a", "axis": "horizontal" } },
+    }));
+    for all in [true, false] {
+        let out = run(&three, "breakOutSplit", json!({ "tabId": "t-2", "all": all, "windowId": 1 }), &[]);
+        assert_eq!(
+            (out.requests.len(), &out.requests[0]["type"], &out.requests[0]["item"]),
+            (1, &json!("activateTab"), &json!("t-2"))
+        );
+        let split = out.changes.iter().find(|c| c.collection() == "splits").unwrap().to_json()["value"].clone();
+        assert_eq!(split["panes"], if all { Value::Null } else { json!(["t-1", "t-3"]) }, "{split}");
+    }
 }
