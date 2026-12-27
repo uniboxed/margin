@@ -67,6 +67,8 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     var origins: [Int: CGPoint] = [:]
     var hit: Bool? // what the pointer really goes to at a press, under a window listed over the whole pane (nil: no answer)
     func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { hit }
+    var strange: Set<pid_t> = [] // whose windows are in front of all of these
+    func strange(above window: Int, besides: Set<pid_t>) -> Bool { !strange.subtracting(besides).isEmpty }
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {
         guard delivers else { return false }
         log.append("keys only \(window)")
@@ -232,6 +234,29 @@ private func paneClickUnderTests() {
         let (c4, f4, _, gave4) = rig()
         f4.delivers = false
         check("pane click under: the records not there: passed on", !c4.event(.leftMouseDown, event(.leftMouseDown, inRight)) && gave4.value.isEmpty && !f4.log.contains { $0.hasPrefix("deliver") }, "\(f4.log)")
+    }
+    // Another app's window in front of them: all of the split up first, that pane's keys with it, then the press. Not so in time:
+    // its keys as ever. Its keys there already, or only the split's own apps' windows in front: nothing is waited for.
+    for (label, whose, focused, comes, wants) in [
+        ("up first, with its keys", 777, 10, 0.12, ["up 20", "deliver 1 to 20 at 596,463"]),
+        ("up, its keys not with it", 777, 10, -0.12, ["up 20", "keys only 20", "deliver 1 to 20 at 596,463"]),
+        ("not up in time", 777, 10, 9, ["up 20", "keys only 20", "deliver 1 to 20 at 596,463"]),
+        ("the keys there already", 777, 20, 0.12, ["deliver 1 to 20 at 596,463"]),
+        ("only a window of the split's own", 501, 10, 0.12, ["keys only 20", "deliver 1 to 20 at 596,463"]),
+    ] as [(String, pid_t, Int, Double, [String])] {
+        let (c, f, said, _) = rig(focused: focused)
+        if focused == 20 { (f.front, f.focusedOf) = (502, [502: 20]) }
+        f.strange = [whose]
+        c.comesUp = { window, done in
+            f.log.append("up \(window)")
+            guard abs(comes) < 1 else { return }
+            f.clock += abs(comes)
+            if comes > 0 { (f.front, f.focusedOf[502]) = (502, window) }
+            done()
+        }
+        let t0 = f.clock, taken = c.event(.leftMouseDown, event(.leftMouseDown, inRight, number: 7)), took = f.clock - t0
+        check("pane click under: another app's window in front: \(label)", taken && f.log == wants && took < (abs(comes) < 1 ? 0.15 : 0.45), "\(f.log) in \(took)")
+        check("pane click under: ...\(label): said as any", said.value.map(\.outcome) == [.delivered(already: focused == 20)] || focused == 20 && said.value.isEmpty, "\(said.value)")
     }
 }
 

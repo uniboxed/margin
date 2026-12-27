@@ -375,6 +375,7 @@ extension Shell {
         windows.paneActivator = { [weak self] in self?.paneActivator }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }
         windows.onWindowPressed = { [weak self] window in self?.host?.windowPressed(window) }
+        windows.onComesUp = { [weak self] window, done in Task { await self?.host?.comesUp(for: window); done() } }
         windows.onWindowZoomed = { [weak self] window in self?.host?.windowZoomed(window) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
         windows.onWindowMoved = { [weak self] pid, window in self?.host?.windowDragged(pid: pid, window: window, ended: true) }

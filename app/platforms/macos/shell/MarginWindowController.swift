@@ -5192,6 +5192,7 @@ final class MarginWindows {
             self?.onWindowPressed?(window)
         } } }
         core.gave = { at, number in DispatchQueue.main.async { MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.pressed(at, number: number) } } } }
+        core.comesUp = { window, done in DispatchQueue.main.async { MainActor.assumeIsolated { if let up = self?.onComesUp { up(window, done) } else { done() } } } }
         core.zoomed = { window in DispatchQueue.main.async { MainActor.assumeIsolated { self?.onWindowZoomed?(window) } } }
         core.habits = WindowHabits(UserDefaults.standard.dictionary(forKey: WindowHabits.key) as? [String: [String]] ?? [:])
         core.habits.saved = { all in DispatchQueue.main.async { UserDefaults.standard.set(all, forKey: WindowHabits.key) } }
@@ -5218,6 +5219,7 @@ final class MarginWindows {
     var paneTapGrace: TimeInterval = 1
     var onPaneClick: ((MarginWindowController, PaneClickResult) -> Void)?
     var onWindowPressed: ((Int) -> Void)? // a press in a hosted window, one shown alone too
+    var onComesUp: ((Int, @escaping @Sendable () -> Void) -> Void)? // a press waits for the split to be over another app's window
     var onWindowZoomed: ((Int) -> Void)? // a double click in its title bar that went on to it
     private(set) var paneTap: PaneClickTapping?
     private(set) var paneTapsMade = 0 // (the tests read them)

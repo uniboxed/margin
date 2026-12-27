@@ -2447,6 +2447,18 @@ final class HostEngine {
             look()
         }
     }
+    // A press in a pane that lies under another, not passed on yet (PaneClickTap `comesUp`): with another app's window over them
+    // all of it is brought up first, that pane's keys the last of it, the screen held still for it: the app on top is in front for
+    // 0.12 s, and through that one's window, if it's see-through as Warp's, the rest of the one under it was seen for a frame.
+    func comesUp(for window: Int) async {
+        guard visible.count > 1, !quitting, !hidden, !switching, !desktopAway, let h = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.window == window }), covered() else { return }
+        count("a split up before a press in it")
+        let over = ownOver(), token = hold(), since = heldAt
+        if let token { Task { await sys.sleep(max(0, since + 0.4 - sys.now())); if heldAt == since { letGo(token) } } }
+        _ = await serial { visible[h.id] != nil && covered() ? await bring(h, wanted: { !self.changes.waits }) : true }
+        await raiseOwn(over)
+        if let token { Task { await letGo(drawn: token) } } // (the press doesn't wait for that)
+    }
     // What the apps shown have of their own over what's shown of them, the front one last.
     func ownOver() -> [ServerWindow] {
         let its = seconds.union(popupsShown), shown = Set(visible.keys.compactMap { hosts[$0]?.window })

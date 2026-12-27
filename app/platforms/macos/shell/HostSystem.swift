@@ -993,6 +993,15 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         return nil
     }
 
+    func strange(above window: Int, besides: Set<pid_t>) -> Bool {
+        guard !refuses, let n = CGWindowID(exactly: window), let list = CGWindowListCopyWindowInfo(.optionOnScreenAboveWindow, n) as? [[String: Any]] else { return false }
+        func number(_ w: [String: Any], _ key: CFString) -> Double { (w[key as String] as? NSNumber)?.doubleValue ?? 0 }
+        return list.contains { w in
+            let pid = pid_t(number(w, kCGWindowOwnerPID))
+            return number(w, kCGWindowLayer) == 0 && number(w, kCGWindowAlpha) > 0 && pid != getpid() && !besides.contains(pid)
+        }
+    }
+
     // The tap runs off the main thread. A busy app must never block the
     // pointer indefinitely. A late reply only signals this one lookup and
     // cannot deliver an event or approve a subsequent click.

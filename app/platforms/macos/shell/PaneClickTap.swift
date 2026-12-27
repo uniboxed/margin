@@ -58,6 +58,7 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 // What the tap decides with: the hosting Margin window's panes and its UI over them, as that window last published
 // them (MarginWindowController `paneScene`, on the main thread as its holes change), read on the tap's thread.
@@ -210,6 +211,8 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     // given to it, its upper left at `origin`. False: neither is there, and the press goes on as it came.
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool
     func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool
+    // Another app's ordinary window in front of it, wherever that one is (`besides`: the split's own apps).
+    func strange(above window: Int, besides: Set<pid_t>) -> Bool
     // A window that stays put (StayPut.swift): its bounds now; what lies at a press in it, asked beside the press; its app
     // asked anything at all, for when it answers; and its frame given back to it, nobody waiting.
     func windowBounds(_ window: Int) -> CGRect?
@@ -221,6 +224,7 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
 extension PaneFocusing {
     nonisolated func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     nonisolated func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { false }
+    nonisolated func strange(above window: Int, besides: Set<pid_t>) -> Bool { false }
     nonisolated func windowBounds(_ window: Int) -> CGRect? { nil }
     nonisolated func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? { nil }
     nonisolated func asks(pid: pid_t) -> AppAnswer? { nil }
@@ -304,6 +308,11 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
     var moved: (@Sendable (pid_t, Int) -> Void)?
     var onPress: (@Sendable (Int) -> Void)? // a left press on its way to a hosted window
     var gave: (@Sendable (CGPoint, Int) -> Void)? // a press given to a window: Margin's own monitor of presses never hears it
+    // The split brought up over another app's window before a press takes the keys to a pane that lies under another
+    // (HostEngine `comesUp`), and its word that it's so. For that the app on top is in front a moment: after the press it was
+    // the one pressed that lost the keys and had them again, all of it pale for 0.12 s (2026-12-26). At most so long.
+    var comesUp: (@Sendable (_ window: Int, _ done: @escaping @Sendable () -> Void) -> Void)?
+    var upWithin = 0.4
     var zoomed: (@Sendable (Int) -> Void)? // ...the second one in its title bar, passed on all the same: it may zoom
 
     // ---- a hosted window stays put (StayPut.swift; all of it on the tap's thread) ----
@@ -558,10 +567,16 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         let except = scene?.marginWindows ?? []
         guard case .give(let pane) = PaneClick.decide(p.point, flags: p.flags, otherButtons: p.otherButtons, scene: scene, focused: nil, cover: { self.cover(p.point, $0, except) }),
               let origin = focuser.windowBounds(pane.window)?.origin else { return false }
-        let until = t0 + cap
+        var until = t0 + cap
         func has() -> Bool { focuser.keyState(pid: pane.pid, until: until).map { $0.front && $0.window == pane.window } ?? false }
         let already = has()
-        if !already {
+        if !already, let comesUp, focuser.strange(above: pane.window, besides: Set(scene?.panes.map(\.pid) ?? [])) {
+            let up = OSAllocatedUnfairLock(initialState: false), by = focuser.now() + upWithin
+            comesUp(pane.window) { up.withLock { $0 = true } }
+            while focuser.now() < by, !up.withLock({ $0 }) { focuser.pause(every) }
+            until = focuser.now() + cap
+        }
+        if !already, !has() {
             guard focuser.keysOnly(pid: pane.pid, window: pane.window, from: scene?.panes.filter { $0.pid == pane.pid && $0.window != pane.window }.map(\.window) ?? []) else { return false }
             while focuser.now() < until, !has() { focuser.pause(min(every, max(0, until - focuser.now()))) }
         }

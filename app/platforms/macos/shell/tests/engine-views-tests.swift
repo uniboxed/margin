@@ -766,27 +766,36 @@ private func underTests() {
         check("under: opened by its arrow\(stage ? ", with Stage Manager" : ""): as before, then all of it", seen.count == 2 && holds.each.count == had + 1 && (holds.each.last ?? 9) < 0.5 && !r.world.frozen && r.keys == "Big", "\(seen) \(holds.each) \(r.order)")
     }
     // A press given to it with another app's window up there: one that isn't where Margin is changes nothing, one that
-    // is goes behind it all. (Any window counted, one far off the display too: the app over it was the front one again for 0.12 s,
-    // and the whole of the one pressed went pale and back, HostsMachine under Warp, 2026-12-26.)
-    for (what, at, covers) in [("off the display", CGRect(x: -10000, y: -10000, width: 300, height: 200), false),
-                               ("on another display", CGRect(x: 1800, y: 200, width: 600, height: 400), false),
-                               ("over its pane", CGRect(x: side(1, of: 3).minX + 40, y: 300, width: 200, height: 200), true)] {
+    // is goes behind it all before that one has the keys. (Any window counted, one far off the display too, and only after the press:
+    // the app over it was the front one again for 0.12 s, and the whole of the one pressed went pale and back, HostsMachine under
+    // Warp, 2026-12-26.)
+    let there = CGRect(x: side(1, of: 3).minX + 40, y: 300, width: 200, height: 200)
+    for (what, at, covers, active) in [("off the display", CGRect(x: -10000, y: -10000, width: 300, height: 200), false, false),
+                                       ("on another display", CGRect(x: 1800, y: 200, width: 600, height: 400), false, false),
+                                       ("over its pane", there, true, false), ("over its pane, that app the front one", there, true, true),
+                                       ("over the sidebar alone", CGRect(x: 20, y: 300, width: 200, height: 200), true, false)] {
         let r = big(CGSize(width: 900, height: 600))
         r.split(["Notes", "Big", "TextEdit"], focused: "TextEdit")
         r.pass(2)
         let its = r.world.start("test.Aside", windows: 0), n = r.world.newWindow(of: its, at, in: FakeHostWorld.marginSpace, quietly: true)
         r.world.puts(n, over: r.window("TextEdit"))
+        if active { r.world.comesFront(its); r.pass(1) }
         var fronts: [String] = []
         let before = r.world.onClock, name = { r.world.front == r.pid("Big") ? "Big" : r.world.front == r.pid("TextEdit") ? "TextEdit" : "another" }
-        r.world.onClock = { before?(); if fronts.last != name() { fronts.append(name()) } }
+        r.world.onClock = { before?(); if !r.world.frozen, fronts.last != name() { fronts.append(name()) } } // (as they're seen)
         let did = r.during {
-            _ = r.world.keysOnly(pid: r.pid("Big"), window: r.window("Big"), from: [])
+            r.run { await r.engine.comesUp(for: r.window("Big")) }
+            if name() != "Big" { _ = r.world.keysOnly(pid: r.pid("Big"), window: r.window("Big"), from: []) }
             r.run { _ = await r.engine.focus(r.id("Big"), fronted: true) }
             r.pass(1)
         }
         r.world.onClock = before
         lies("under: pressed with another app's window \(what): the keys", r, "TextEdit", over: "Big", keys: "Big")
-        if covers { check("under: ...that one behind it all", r.world.order().firstIndex(of: n)! > r.world.order().firstIndex(of: r.window("Big"))!, r.order) } else {
+        if covers {
+            let list = r.world.order()
+            check("under: ...that one behind it all", ["Notes", "Big", "TextEdit"].allSatisfy { list.firstIndex(of: r.window($0))! < list.firstIndex(of: n)! }, r.order)
+            check("under: ...the front app once, and to stay, all else behind a still screen", fronts == ["Big"] && did.calls.first == "freeze", "\(fronts) \(did.calls)")
+        } else {
             check("under: ...the front app all along, nothing raised", fronts == ["Big"] && !did.calls.contains { $0.hasPrefix("raise") || $0.hasPrefix("front") }, "\(fronts) \(did.calls)")
         }
     }
