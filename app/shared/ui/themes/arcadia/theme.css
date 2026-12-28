@@ -1746,6 +1746,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 @media print { .page, .card-edge { box-shadow: none !important; } }
 
+/* The Brief's page, on the launcher's ground as Settings is (Margin gives it none of its own). */
+.brief-page { background: var(--bg); }
+
 /* ---- Settings as its own page (Margin.app's Settings tab, margin://settings) ---- */
 
 /* As macOS's System Settings: the categories in a sidebar, each with a
