@@ -35,6 +35,7 @@
 .one-ui .margin-sidebar :is(.tab, .pin)[m-selected]:is(:hover, .active) { --row: color-mix(in srgb, var(--accent) 26%, var(--card)); }
 /* The one in front: the dot of the accent at its end, as an open app has under it. */
 .one-ui .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible, .m-drag-ghost)::after { content: ""; flex: none; order: 3; width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: var(--key); }
+@container u-list (max-width: 170px) { .one-ui .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible, .m-drag-ghost)::after { content: none; } }
 @media (prefers-contrast: more) {
   .arcadia.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
   .one-ui .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid var(--key); outline-offset: -2px; }

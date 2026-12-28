@@ -32,7 +32,7 @@
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
-            <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="line-icon" viewBox="0 0 24 24"></svg>Filter</button></m-if>
+            <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="u-word">Filter</span></button></m-if>
           </div>
         </m-if>
         <m-if test="library.filtering">

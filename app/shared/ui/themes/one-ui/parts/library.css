@@ -32,8 +32,9 @@
 .arcadia.one-ui .library .lib-search svg.k-i { flex: none; width: 19px; height: 19px; color: var(--k-muted); }
 .one-ui .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: var(--key); font: inherit; }
 .one-ui .lib-search input::placeholder { color: var(--k-muted); opacity: 1; }
-.one-ui .lib-filter { flex: none; display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 16px 0 13px; border-radius: 21px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); font-size: 14px; font-weight: 700; }
-.arcadia.one-ui .library .lib-filter svg.k-i { width: 18px; height: 18px; }
+.one-ui .lib-filter { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 21px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); font-size: 14px; font-weight: 700; }
+.one-ui .lib-filter .u-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.arcadia.one-ui .library .lib-filter svg.k-i { width: 20px; height: 20px; }
 .one-ui .lib-filter:hover { background: var(--k-surface); }
 .one-ui .lib-filter[aria-expanded="true"] { background: var(--wash); color: var(--key); }
 .one-ui .lib-filter.active { background: var(--fill); color: #ffffff; }
@@ -113,9 +114,9 @@
 .one-ui .library .lc-row :is(.fav, .avatar) { flex: none; width: 22px; height: 22px; border-radius: 7px; object-fit: contain; }
 .one-ui .library .lc-row .fav.app { width: 26px; height: 26px; margin: -2px; border-radius: 0; }
 .one-ui .library .lc-row .avatar.letter { font-size: 12px; }
-.one-ui .lc-row .folder-icon { position: relative; flex: none; display: grid; width: 22px; height: 22px; }
-.one-ui .lc-row .folder-icon i { grid-area: 1 / 1; position: static; }
-.arcadia.one-ui .library .folder-icon svg.k-i { width: 22px; height: 22px; }
+.one-ui .lc-row .folder-icon { position: relative; flex: none; width: 22px; height: 22px; color: var(--key); }
+.one-ui .lc-row .folder-icon i { display: contents; }
+.arcadia.one-ui .library .folder-icon svg.k-i { position: absolute; inset: -3px; width: 28px; height: 28px; }
 .arcadia.one-ui .lc-folder:not(.open) .fold-front svg.k-i, .arcadia.one-ui .lc-folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.one-ui .lc-folder.open .fold-front svg.k-i { opacity: 1; }
 .one-ui .library .folder-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; line-height: 1; }
@@ -123,6 +124,7 @@
 .one-ui .library .folder-icon:has(.folder-mark)::before { content: ""; position: absolute; inset: 1px; border-radius: 7px; background: var(--k-field); }
 .one-ui .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .one-ui .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 40px; margin: 6px 12px 0; border-top: 1px solid var(--k-line); }
+.one-ui .lc-split:first-child { margin-top: 0; border-top: 0; }
 .one-ui .lc-today { color: var(--k-muted); font-size: 13px; font-weight: 700; }
 .one-ui .lc-clear { height: 30px; margin-right: -8px; padding: 0 11px; border-radius: 15px; color: var(--key); font-size: 13px; font-weight: 700; }
 .one-ui .lc-clear:hover { background: var(--k-hover); }
