@@ -1,77 +1,102 @@
-/* Transit: for many tabs at once, on Arcadia's window (looks/base.css). Thin rows, thinner the more there are; tabs of one
-   site next to each other share its icon and a line in its colour (.same-site, and --site on a title: scripts/build.ts). */
+/* Transit Map: a city's transit map as the sidebar, its stations' signs as everything that floats. Three materials and no more:
+   the map's paper (light or dark), white on black signs (black in both), and lines in strong colors with white stops on
+   them. The space's color is its line's. DESIGN.md says what each part is modelled on. What's a sign takes `color-scheme:
+   dark`, so every light-dark() below turns to its night side on it. */
 .arcadia.crowd {
-  --space-default: #4b7bec;
-  --k-font: "Instrument Sans", system-ui, sans-serif;
+  --space-default: #0b61c4;
+  --k-font: Barlow, "DIN Alternate", system-ui, sans-serif;
   --k-tint: 5%;
-  --k-base-light: #f2f3f5;
-  --k-base-dark: #1b1d21;
-  --k-fg: light-dark(#1d2026, #eceef2);
-  --k-muted: light-dark(#5c626d, #a7adb8);
-  --k-hover: light-dark(rgb(20 30 50 / 7%), rgb(255 255 255 / 8%));
-  --k-active: light-dark(rgb(20 30 50 / 12%), rgb(255 255 255 / 14%));
-  --k-line: light-dark(#d5d8de, #363a42);
-  --k-field: light-dark(#fff, #26292f);
-  --k-field-hover: light-dark(#fff, #2d3138);
-  --k-surface: light-dark(#fff, #26292f);
-  --k-row: 25px;
+  --k-base-light: #f7f7f4;
+  --k-base-dark: #181b20;
+  --k-fg: light-dark(#14171b, #f1f2ef);
+  --k-muted: light-dark(#565c65, #aab0b9);
+  --k-hover: light-dark(rgb(20 23 27 / 8%), rgb(255 255 255 / 11%));
+  --k-press: light-dark(rgb(20 23 27 / 16%), rgb(255 255 255 / 20%));
+  --k-active: light-dark(#14171b, #f4f5f2);
+  --k-active-fg: light-dark(#ffffff, #14171b);
+  --k-behind: light-dark(rgb(20 23 27 / 12%), rgb(255 255 255 / 16%));
+  --k-line: light-dark(#d2d4d0, #363b43);
+  --k-field: light-dark(#ffffff, #22262c);
+  --k-field-hover: light-dark(#ffffff, #2a2f36);
+  --k-surface: light-dark(#ffffff, #14171b);
+  --k-surface-fg: light-dark(#14171b, #ffffff);
+  --k-surface-muted: light-dark(#565c65, #b4bac3);
+  --k-surface-line: light-dark(#d2d4d0, #3a4049);
+  --k-select: light-dark(#e6e8e4, #ffffff);
+  --k-select-fg: light-dark(#14171b, #14171b);
+  --k-shadow: 0 1px 2px rgb(0 0 0 / 24%), 0 10px 28px rgb(0 0 0 / 26%);
+  --k-page: light-dark(#f1f2ee, #14171b);
+  --k-page-card: light-dark(#ffffff, #1e2228);
+  --k-row: 26px;
   --k-gap: 0px;
-  --k-r: 4px;
-  --k-mark-s: 12px;
-  --k-r-field: 8px;
-  --k-r-card: 10px;
-  --k-size: 12.8px;
+  --k-r: 3px;
+  --k-r-field: 4px;
+  --k-r-card: 6px;
+  --k-size: 14px;
   --k-weight: 500;
-  --k-active-weight: 650;
-  --k-icon: 14px;
-  --k-icon-gap: 6px;
-  --k-row-pad: 3px;
-  --k-tile: 30px;
-  --k-tile-gap: 4px;
-  --k-sound: 1;
-  --pad: 6px; --buttons-top: 3px;
+  --k-active-weight: 600;
+  --k-icon: 15px;
+  --k-tile: 32px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --pad: 4px;
+  --frame-inset: 0px;
+  --frame-radius: 0px;
+  --k-strip: 46px;
+  --k-inset: var(--frame-inset);
+  --k-page-top: var(--frame-inset);
+  /* The map: the line's middle from the sidebar's edge, its width, a branch's step; stops are white with a black ring. */
+  --t-x: 20px;
+  --t-w: 6px;
+  --t-step: 13px;
+  --t-ink: #14171b;
+  --t-stop: #ffffff;
+  --t-river: light-dark(#cbe3f1, #1c3a4c);
+  --t-river-ink: light-dark(#1d587f, #9fd0ec);
+  /* The signs: their black, the hairline round one that floats, a way out's yellow, a stop sign's red. */
+  --t-sign: #14171b;
+  --t-sign-2: #2a2f36;
+  --t-out: #ffc917;
+  --t-red: #d6262b;
+  --t-focus: light-dark(#0b56b5, #ffc917);
+  -webkit-font-smoothing: antialiased;
 }
-.arcadia.crowd { --frame-inset: 0px; --frame-radius: 0px; }
-.crowd .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
-.crowd .loader { top: 3px; }
-/* Thinner as the list grows (counted by the view model, space.crowd: a :has() that counts rows styles the whole sidebar
+/* The line's color read as words on the paper it's on, and what's written on the line itself. */
+.arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(color-mix(in srgb, var(--accent) 72%, #000), color-mix(in srgb, var(--accent) 72%, #fff)); }
+@supports (color: oklch(from red min(l, .5) c h)) {
+  .arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .78) min(c, .14) h)); }
+}
+@media (prefers-contrast: more) {
+  .arcadia.crowd { --t-sign: #000000; --k-line: light-dark(#5b6068, #a7adb6); --k-surface-line: light-dark(#5b6068, #a7adb6); }
+}
+/* The page: flush under the sign, a hairline toward the map. */
+.arcadia.crowd .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* Thinner rows as tabs add up (counted by the view model, space.crowd: a :has() that counts rows styles the whole sidebar
    again at every tab opened, twice the time of a space's switch in Safari's engine). */
-.crowd .space-pane[data-crowd="1"] { --k-row: 22px; }
-.crowd .space-pane[data-crowd="2"] { --k-row: 19.5px; }
-.crowd .space-pane[data-crowd="3"] { --k-row: 17.5px; --k-size: 12.4px; }
-.crowd .margin-sidebar .top { height: 28px; margin: 5px -2px 4px 0; column-gap: 0; }
-.crowd .margin-sidebar .top .nav { width: 28px; }
-.crowd .margin-sidebar .top .spacer { height: 28px; }
-.crowd .margin-sidebar :is(.keep-open, .bar-button) { height: 28px; }
-.crowd .margin-sidebar .address-bar { height: 29px; margin-bottom: 6px; }
-.crowd .margin-sidebar .address { padding: 0 10px; box-shadow: 0 0 0 1px var(--k-line); font-size: 12.8px; font-weight: 500; }
-.crowd .margin-sidebar .address-tools { top: 0.5px; }
-.crowd .margin-sidebar .space-title { height: 25px; padding: 0 2px; color: var(--fg); font-weight: 650; }
-.crowd .margin-sidebar .space-title .emoji { width: 20px; height: 20px; font-size: 12px; line-height: 20px; }
-.crowd .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; }
-.crowd .margin-sidebar .tabs-section { padding-top: 2px; }
-.crowd .margin-sidebar .today-split { height: 13px; padding: 0 3px; }
-.crowd .margin-sidebar .today-split .clear { height: 15px; margin: 0; }
-.crowd .margin-sidebar .icon { width: 17px; height: 17px; top: calc((var(--k-row) - 17px) / 2); right: 2px; border-radius: 4px; }
-.crowd .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 22px; }
-.crowd .margin-sidebar .row-sound { height: 17px; scale: 0.85; }
-/* Today's tabs: behind their site's line, its icon once. */
-.crowd .margin-sidebar .tab { padding-right: 0; }
-.crowd .margin-sidebar .tab > .title { height: 100%; padding-left: 7px; border-left: 2px solid var(--site, var(--k-line)); line-height: var(--k-row); }
-.crowd .margin-sidebar .tab.same-site:not(.m-drag-ghost) > .avatar { visibility: hidden; }
-.crowd .margin-sidebar .tab:not(.same-site):not(:nth-child(2)) { margin-top: 3px; }
-/* The tab in front: filled with its site's colour from its title on, under its sound button and its close button too. */
-.crowd .margin-sidebar .tab.active { --row: none; color: #fff; box-shadow: none; }
-.crowd .margin-sidebar .tab.active > .title { --under: 0px; margin-right: calc(-1 * var(--under)); padding-right: var(--under); border-radius: 0 var(--k-r) var(--k-r) 0; background: var(--site, var(--accent)); }
-.crowd .margin-sidebar .tab.active > .row-sound + .title { --under: 23.5px; }
-.crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { --under: 22px; }
-.crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound + .title { --under: 45.5px; }
-.crowd .margin-sidebar .tab.active :is(.icon, .row-sound) { color: #fff; }
-.crowd .margin-sidebar .tab.active > .m-renaming { --mark: rgb(255 255 255 / 34%); }
-.crowd .margin-sidebar .tab.child-tab > .title { padding-left: calc(7px + min(var(--tab-depth, 1) * 8px, 40%)); }
-.crowd .margin-sidebar .new-tab-row .plus { width: 14px; }
-.crowd .margin-sidebar .bar { height: 38px; }
-.crowd .margin-sidebar .release-slot { margin-bottom: 4px; }
+.crowd .space-pane[data-crowd="1"] { --k-row: 23px; }
+.crowd .space-pane[data-crowd="2"] { --k-row: 20.5px; --k-size: 13.5px; }
+.crowd .space-pane[data-crowd="3"] { --k-row: 18.5px; --k-size: 13px; --k-icon: 14px; }
 
-/* Its icons' second colour: the accent, lightly. */
-.arcadia.crowd .k-2 { fill: var(--accent); opacity: 0.35; }
+/* A sign's button with words: white on a lighter black; the main one the other way round; what deletes, red. */
+.arcadia.crowd .t-b { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 72px; min-height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; cursor: default; }
+.arcadia.crowd .t-b:hover { background: #3b424b; }
+.arcadia.crowd .t-b:active { background: #4b535e; }
+.arcadia.crowd .t-b.primary { background: #ffffff; color: #14171b; }
+.arcadia.crowd .t-b.primary:hover { background: #e3e5e1; }
+.arcadia.crowd .t-b.primary:active { background: #c9ccc7; }
+.arcadia.crowd .t-b.danger { background: var(--t-red); color: #ffffff; }
+.arcadia.crowd .t-b.danger:hover { background: #bd1c21; }
+.arcadia.crowd .t-b.danger:active { background: #9e1418; }
+.arcadia.crowd .t-b:focus-visible { outline: 2px solid var(--t-out); outline-offset: 2px; }
+.arcadia.crowd .t-b:disabled { opacity: 0.45; }
+
+/* How things come: a sign lowered on its rods, a map unfolded a little; and how a stop blinks while its train comes in. */
+@keyframes crowd-lower { from { transform: translateY(-10px); opacity: 0; } }
+@keyframes crowd-rise { from { transform: translateY(10px); opacity: 0; } }
+@keyframes crowd-shown { from { opacity: 0; } }
+@keyframes crowd-gone { to { opacity: 0; } }
+@keyframes crowd-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.18; } }
+
+/* Its icons' second color. */
+.arcadia.crowd .k-2 { fill: currentColor; opacity: 0.35; }

@@ -1,0 +1,19 @@
+/* The address: an arrow and where it goes, on a plate a little lighter than the sign. */
+.crowd .margin-sidebar .address-bar { position: relative; flex: 0 1 460px; min-width: 0; height: 32px; margin: 0 0 0 8px; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { margin: 4px 0 0; }
+.crowd .margin-sidebar .address { display: flex; align-items: center; gap: 9px; width: 100%; height: 100%; padding: 0 10px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 15px/20px var(--k-font); text-align: left; }
+.crowd .margin-sidebar .address-bar:hover .address { background: #363c45; }
+.crowd .margin-sidebar .address:active { background: #454c57; }
+.crowd .margin-sidebar .address-bar.typing .address { background: #ffffff; color: #14171b; }
+.crowd .margin-sidebar .address .to { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: miter; }
+.crowd .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.crowd .margin-sidebar .address .hint { color: #c4c9d0; font-weight: 500; }
+.crowd .margin-sidebar .address-tools { position: absolute; top: 3px; right: 3px; display: flex; gap: 1px; }
+.crowd .margin-sidebar .address-tool { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: #ffffff; }
+.crowd .margin-sidebar .address-tools > .address-tool { opacity: 0; }
+.crowd .margin-sidebar .address-bar:hover .address-tools > .address-tool, .crowd .margin-sidebar .address-tools > .address-tool:is(:focus-visible, [m-copied]) { opacity: 1; }
+.crowd .margin-sidebar .address-tool svg { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+.crowd .margin-sidebar .address-tool:hover { background: rgb(255 255 255 / 18%); }
+.crowd .margin-sidebar .address-tool:active { background: rgb(255 255 255 / 30%); }
+.crowd .margin-sidebar :is(.address, .address-tool):focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+.crowd .margin-sidebar .address-bar:hover .address { padding-right: 64px; }

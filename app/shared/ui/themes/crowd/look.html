@@ -1,0 +1,8 @@
+<!-- What Transit Map puts in the small places Arcadia's window leaves to a look. -->
+<!-- part: controls -->
+<!-- (The window's buttons: three round signs at the end of the station's sign; close turns red under the pointer.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6H9"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.6 3H9V5.4M5.4 9H3V6.6"/><path class="shrink" d="M9 5.2H6.8V3M3 6.8H5.2V9"/></svg></button>
+  <button class="window-button window-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 3.6 8.4 8.4M8.4 3.6 3.6 8.4"/></svg></button>
+</m-window-controls>
