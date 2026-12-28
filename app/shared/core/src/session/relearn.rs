@@ -32,7 +32,7 @@ use super::card::CARD_TAG;
 use super::hosting::HostTarget;
 use super::route::plain;
 use super::state::role_name;
-use super::{Core, Field, object, swift_int};
+use super::{Core, Field, Object, object, swift_int};
 use crate::browsers;
 use crate::hosted_browser::Role;
 
@@ -97,6 +97,9 @@ pub(crate) fn by_elimination(
         _ => None,
     }
 }
+
+/// The last word on what plays in each window (its id) a copy spoke of before Margin found it again, with its browser.
+pub(super) type Early = BTreeMap<i64, (String, Object)>;
 
 /// An address as compared: its fragment and last slash left out (`route::plain`), blank pages none.
 fn page(u: &str) -> Option<String> {
@@ -234,6 +237,17 @@ impl Core {
                 }
             }
         }
+        // (What played in each before: its copy remembers nothing of it, and its pages say again what plays, one maybe
+        // before its window was found.)
+        for (_, old) in &stale {
+            self.copy_window_gone(p, *old);
+        }
+        for new in moved.values() {
+            let early = self.media_early.borrow_mut().get_mut(p).and_then(|m| m.remove(new));
+            if let Some((browser, msg)) = early {
+                self.copy_media(&browser, p, Some(*new), &msg);
+            }
+        }
         moved
     }
 
@@ -265,8 +279,10 @@ impl Core {
         }
         let Some(c) = self.rc() else { return };
         let p = p.to_string();
+        self.media_early.borrow_mut().insert(p.clone(), Default::default());
         self.exec.spawn(async move {
             c.relearn_safari_windows(&p).await;
+            c.media_early.borrow_mut().remove(&p);
             c.retag_safari_items(&p).await;
         });
     }

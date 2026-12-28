@@ -102,8 +102,9 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
             next = kept::move_block(s, &ordered, &items, dest, anchor);
         }
         "unpin" if pins.len() == rows.len() => {
-            for p in rows.iter().filter_map(|r| r.pin) {
-                next = remove_pin(&next, p, cx)?.0;
+            // (The last first: one that isn't open is kept at the top of the list, so they stay in their order.)
+            for p in rows.iter().rev().filter_map(|r| r.pin) {
+                next = unpinned(&next, p, cx)?.0;
             }
         }
         "moveToSpace" if pins.len() == rows.len() => {

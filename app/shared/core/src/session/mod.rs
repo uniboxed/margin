@@ -1106,6 +1106,9 @@ pub(crate) struct Core {
     /// Each Safari window's id its copy no longer has and that wasn't found again among its copy's windows, per profile
     /// (relearn.rs): a show refused there makes a new one (requests.rs `show_web`).
     windows_lost: RefCell<std::collections::BTreeSet<(String, i64)>>,
+    /// Per profile whose windows are looked for after its copy linked again (relearn.rs): the last word on what plays in
+    /// each window Margin doesn't know (yet), said again once it turns out to be one of its own.
+    media_early: RefCell<std::collections::BTreeMap<String, relearn::Early>>,
     /// A pane-window check queued (events.rs `pane_check_soon`): the changes before it run, taken by that one.
     pane_check_due: Cell<bool>,
     /// Each web item's page colour as its copy last said it, and the Margin windows whose page was told a quiet
@@ -1193,6 +1196,7 @@ impl Session {
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             window_renames: RefCell::new(std::collections::BTreeMap::new()),
             windows_lost: RefCell::default(),
+            media_early: RefCell::default(),
             pane_check_due: Cell::new(false),
             page_colors: RefCell::default(),
             early_words: RefCell::default(),

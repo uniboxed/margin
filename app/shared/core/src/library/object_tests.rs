@@ -965,6 +965,52 @@ fn archived_tabs_deleted_come_back_in_their_places() {
 }
 
 #[test]
+fn a_drop_on_the_tabs_undone_after_the_tab_was_opened_keeps_it_as_the_pins_open_page() {
+    for (action, dropped, bound) in [
+        ("unpin", json!({ "windowId": 1, "pinId": "p-book", "keep": true }), ("pins", "p-book", "pinnedBy")),
+        (
+            "removeFavorite",
+            json!({ "windowId": 1, "favoriteId": "fav-cal", "keep": true }),
+            ("favorites", "fav-cal", "favoriteId"),
+        ),
+    ] {
+        let (_dir, lib) = full();
+        let was: Vec<String> = lib.live("tabs").keys().cloned().collect();
+        let new = |lib: &Library| lib.live("tabs").keys().find(|k| !was.contains(k)).cloned();
+        by_person(&lib, action, dropped.clone());
+        let tab = new(&lib).expect("a tab that isn't open");
+        assert!(!lib.live(bound.0).contains_key(bound.1));
+        // Opened, and its page went on: undone, the row it came from is back, and that page is its.
+        assert!(lib.perform("activateTab", &json!({ "windowId": 1, "tabId": tab })).outcome.ok);
+        assert!(lib.perform("updateItem", &json!({ "tabId": tab, "url": "https://elsewhere.example/" })).outcome.ok);
+        undo(&lib);
+        assert!(lib.live(bound.0).contains_key(bound.1), "{action}");
+        assert_eq!(lib.item("tabs", &tab).unwrap()[bound.2], json!(bound.1), "{action}");
+        // Never opened: gone with the drop.
+        let (_dir, lib) = full();
+        by_person(&lib, action, dropped);
+        undo(&lib);
+        assert!(lib.live(bound.0).contains_key(bound.1) && new(&lib).is_none(), "{action}");
+    }
+}
+
+#[test]
+fn several_pins_dropped_on_the_tabs_stay_as_tabs_in_their_order() {
+    let (_dir, lib) = full();
+    lib.perform("closeTab", &json!({ "tabId": "t-mail" }));
+    let both = json!([{ "pinId": "p-mail" }, { "pinId": "p-book" }]);
+    by_person(&lib, "unpin", json!({ "windowId": 1, "sourceSpace": "a", "selection": both, "keep": true }));
+    assert!(lib.live("pins").is_empty());
+    let tabs = lib.live("tabs");
+    let mut of: Vec<_> = tabs.values().filter(|t| t["lastUsed"] == json!(0)).collect();
+    of.sort_by(|a, b| b["order"].as_f64().unwrap().total_cmp(&a["order"].as_f64().unwrap()));
+    let said: Vec<_> = of.iter().map(|t| (t["url"].as_str().unwrap(), t.get("customTitle").cloned())).collect();
+    assert_eq!(said, [("https://mail.example/", None), ("https://book.example/", Some(json!("My book")))]);
+    undo(&lib);
+    assert_eq!(lib.live("pins").len(), 2);
+}
+
+#[test]
 fn a_pin_made_again_since_stays_the_only_one_at_its_address() {
     let (_dir, lib) = full();
     by_person(&lib, "unpin", json!({ "pinId": "p-mail" }));

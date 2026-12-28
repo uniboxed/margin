@@ -90,6 +90,38 @@ fn a_copy_linked_again_with_new_window_ids_its_windows_found_again_by_their_page
 }
 
 #[test]
+fn what_played_before_a_copy_started_again_goes_and_what_its_pages_say_since_counts() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    let plays = |window: i64, tab: i64, item: &str, playing: bool| {
+        let says = json!({ "type": "media", "sources": [{ "tabId": tab, "itemId": item, "playing": playing, "updatedAt": tab }] });
+        s.copy_message("safari", "p", Some(window), says.to_string().as_bytes());
+    };
+    plays(90, 700, "a", true);
+    plays(92, 701, "b", true);
+    let kept = || {
+        s.core().read(|x| x.media.iter().map(|((_, w), l)| (*w, l[0]["playing"] == json!(true))).collect::<Vec<_>>())
+    };
+    assert_eq!(kept(), [(90, true), (92, true)]);
+    // Its background started again: `a`'s page says it's paused before Margin has found its window's new id; `b`'s
+    // plays nothing any more, so nothing is said of it.
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    plays(505, 800, "a", false);
+    plays(600, 900, "a", true);
+    assert_eq!(kept(), [(90, true), (92, true)], "not yet");
+    pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert_eq!(
+        kept(),
+        [(505, false)],
+        "what its page said, under its window's new id; the person's own window: nothing"
+    );
+    assert!(s.core().playing.borrow().is_empty(), "nothing in use for playing");
+    assert!(s.core().media_early.borrow().is_empty());
+    plays(600, 900, "a", true);
+    assert!(s.core().media_early.borrow().is_empty(), "nothing held once they're found");
+}
+
+#[test]
 fn the_last_margins_windows_taken_back_are_as_if_made_here() {
     // (came_back.rs: a Safari window of two items, a pane's, and a Chrome item's own.)
     let (s, world, lib) = session();

@@ -1310,6 +1310,10 @@ fn unpin(s: &LibState, cx: &mut Cx) -> Done {
     let Some(pin) = cx.str("pinId").and_then(|id| s.pins.iter().find(|x| *x.id == *id)) else {
         return refuse("no such pin");
     };
+    unpinned(s, pin, cx)
+}
+
+fn unpinned(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
     if cx.get("keep") == Some(&Value::Bool(true)) && pin_item(s, pin).is_none() {
         let kept = kept_unopened(s, &pin.space_id, &pin.url, &pin.title, &pin.custom_title, &pin.target, cx);
         return remove_pin(&kept, pin, cx);

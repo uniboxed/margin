@@ -252,11 +252,15 @@ impl Core {
     /// What plays in one window of a profile's copy now (its `media` push: background/media.ts), kept, and the mini
     /// player told again (`tell_media`). Only a window Margin hosts; in a browser with a window per item also a tab its
     /// copy names an item of, as a page's window is made anew with its browser's toolbar and speaks before Margin knows it.
-    fn copy_media(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
+    pub(crate) fn copy_media(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
         let Some(window) = window else { return };
         let ours = self.hosts_copy_window(profile, window);
         let shared = browsers::tabbed(browser);
         if !ours && shared {
+            // (Said before Margin found its window again under its new id: relearn.rs.)
+            if let Some(early) = self.media_early.borrow_mut().get_mut(profile) {
+                early.insert(window, (browser.to_string(), msg.clone()));
+            }
             return self.copy_window_gone(profile, window); // (one given back: nothing of it stays)
         }
         let sources: Vec<Object> = json::array(msg.get("sources"))

@@ -14,6 +14,7 @@
 //!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
 //! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
 //!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
+//! - **A tab the change made and that's been opened since** stays, with its page: only one never opened goes.
 
 use super::*;
 use crate::library::state::{Folder, state_of};
@@ -193,6 +194,11 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
     for r in &e.records {
         let now = here(&values, r.collection, &r.id);
         let back = match (&r.before, &r.after, now) {
+            (None, Some(after), Some(now))
+                if r.collection == "tabs" && !same(now.get("lastUsed"), after.get("lastUsed")) =>
+            {
+                Some(bound_again(e, after, now))
+            }
             (None, _, Some(_)) => None,
             (Some(before), None, None) => {
                 if r.collection == "tabs" {
@@ -271,6 +277,26 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
         next.favorites = Rc::new(next.favorites.iter().filter(|f| !twice_favorite(f)).cloned().collect());
     }
     Some(splits::settle_splits(&super::super::model::settle_bindings(&next)))
+}
+
+/// A tab the action made (a pin or favorite that wasn't open, dropped on the tabs) and opened since, `now`: it stays, or
+/// its page would be on screen with no row. It's the open page of the pin or favorite that comes back.
+fn bound_again(e: &Entry, after: &Value, mut now: Value) -> Value {
+    let url = |v: &Value| js::normalize_url(v.get("url").and_then(Value::as_str).unwrap_or("")).into_owned();
+    let of = |r: &&Record| r.after.is_none() && r.before.as_ref().is_some_and(|b| url(b) == url(after));
+    let back = |c: &str| e.records.iter().find(|r| r.collection == c && of(r)).map(|r| json!(r.id));
+    let (pin, favorite) = (back("pins"), back("favorites"));
+    if let Some(tab) = now.as_object_mut()
+        && !tab.contains_key("pinnedBy")
+        && !tab.contains_key("favoriteId")
+    {
+        match (pin, favorite) {
+            (Some(id), _) => drop(tab.insert("pinnedBy".into(), id)),
+            (_, Some(id)) => drop(tab.insert("favoriteId".into(), id)),
+            _ => {}
+        }
+    }
+    now
 }
 
 /// A record as it is now with what the action changed in it put back: each field it changed that's still as it left it.
