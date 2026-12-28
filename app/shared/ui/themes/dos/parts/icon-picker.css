@@ -1,0 +1,17 @@
+/* The icons: a dialog, black behind them, so that every one can be seen. */
+@layer margin-icon-picker {
+  :host { width: 358px; height: min(400px, calc(100vh - 16px)); padding: 20px 27px 20px; background: var(--gray-box); font: 400 16px/20px var(--k-font); }
+  .top { gap: 18px; padding: 0 0 10px; }
+  .ui-field:focus { box-shadow: inset 0 -2px #55ffff; }
+  .none { height: 20px; padding: 0 9px; font: inherit; line-height: 20px; }
+  .ui-list { padding: 0 8px; background: #000000; color: #ffffff; }
+  .ui-heading { height: 26px; padding: 6px 0 0; color: #ffff55; font: inherit; line-height: 20px; }
+  .icon { border-radius: 0; color: #ffffff; }
+  .list:not([data-keys]) .icon:hover, .icon[aria-selected=true] { background: #00aaaa; color: #000000; }
+  .icon.on { background: #55ffff; color: #000000; box-shadow: none; }
+  .icon:active { transform: none; background: #ffffff; color: #000000; }
+  .say { color: #aaaaaa; font: inherit; }
+  .groups { padding: 10px 0; background: none; }
+  .groups button { width: 27px; height: 20px; padding: 0; color: #000000; }
+  .groups button:is([aria-selected=true], [aria-pressed=true], .on, .ui-on) { color: #ffffff; }
+}
