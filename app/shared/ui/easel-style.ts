@@ -36,7 +36,6 @@ export function panelScheme(id: string, settings: unknown): Partial<Record<(type
  *  says its own `--own-*` there needs none here. */
 const LOOK_PANELS: Readonly<Record<string, string>> = {
   'liquid-glass': "--m-paper:light-dark(#f8f8fa,#1d1e22);--m-ink:light-dark(#1d1d1f,#f5f5f7);--m-surface:light-dark(#fff,#2f3036);--m-key:light-dark(#0062cc,#74b4ff);--m-r:16px;--m-edge:1px solid light-dark(#0000001a,#ffffff24);--m-lift:0 1px 2px #0000000f,0 3px 12px #00000012",
-  pixel: "--m-paper:light-dark(#fbf8f0,#1a1734);--m-ink:light-dark(#2b2340,#eceaf7);--m-surface:light-dark(#fff,#25214a);--m-key:light-dark(#1f6b45,#7fe0a8);--m-r:0px;--m-edge:2px solid light-dark(#2b2340,#5a549a);--m-lift:4px 4px 0 light-dark(#2b2340,#0d0c1f);font-family:'Pixelify Sans',ui-monospace,monospace",
   blocks: "--m-paper:light-dark(#fff,#141416);--m-ink:light-dark(#0c0c0e,#fff);--m-surface:light-dark(#fff,#1b1b1f);--m-key:light-dark(#1746a8,#8fb0ff);--m-r:0px;--m-edge:2px solid light-dark(#0c0c0e,#5a5a60);--m-lift:none;font-family:'Familjen Grotesk',system-ui,sans-serif",
   crowd: "--m-paper:light-dark(#f2f3f5,#1b1d21);--m-surface:light-dark(#fff,#26292f);--m-r:10px;font-family:'Instrument Sans',system-ui,sans-serif",
   fluent: "--m-paper:light-dark(#f7f7f9,#1c1c1f);--m-ink:light-dark(#1b1b1b,#fff);--m-surface:light-dark(#fbfbfb,#2c2c2c);--m-key:light-dark(#005fb8,#60cdff);--m-r:8px;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
