@@ -1025,6 +1025,15 @@ test('chromeRects: every drag region with a box (the window\'s buttons are the t
   assert.deepEqual(chromeRects(null), { drags: [] });
 });
 
+test('chromeRects: a button over a drag region stays a button; a row scrolled away under it takes nothing from it', () => {
+  type Box = { getBoundingClientRect: () => { left: number, top: number, width: number, height: number, right: number, bottom: number }, contains: (el: unknown) => boolean };
+  const el = (l: number, t: number, w: number, h: number): Box => { const e: Box = { getBoundingClientRect: () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }), contains: (o) => o === e }; return e; };
+  const strip = el(50, 0, 200, 30), hide = el(60, 4, 28, 20), wide = el(200, 0, 50, 30), under = el(100, 10, 40, 40);
+  const hit = (x: number, y: number) => [hide, wide].find((b) => { const r = b.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; }) ?? strip;
+  const root = { querySelectorAll: (sel: string) => (sel === 'm-drag-region' ? [strip] : [hide, wide, under]), getRootNode: () => ({ elementFromPoint: hit }) } as unknown as Element;
+  assert.deepEqual(chromeRects(root).drags, [[50, 0, 10, 30], [88, 0, 112, 30], [60, 0, 28, 4], [60, 24, 28, 6]]);
+});
+
 test('applyChanges leaves the old values alone', () => {
   const raw = { a: 1, favicons: { x: 1 } };
   const next = applyChanges(raw, { a: { newValue: 2 }, b: { newValue: null }, favicons: { newValue: {} } }, { set: { y: 2 } });

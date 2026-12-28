@@ -441,8 +441,10 @@ export function cornerFill(el: Element | null | undefined, { getStyle = (e: Elem
  * Where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own window. [] none drawn.
  * [x, y, width, height] each, to the half pixel, and only as much as its row shows of it (one cut by its row: a press
  * past that would move the window). The window's buttons are the theme's own (`<m-window-controls>`), pressed as any
- * other of its: their box isn't the app's to know.
+ * other of its: their box isn't the app's to know. The app takes a press there whole, so what the page itself would give
+ * the press to (a button of the theme's over the region, a menu or a question reaching over it) is cut out of it.
  * */
+const PRESSED = 'button, input, select, textarea, a, [role="button"], [role="menu"], [role="dialog"]';
 export function chromeRects(root: Element | null): { drags: number[][] } {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2) / 2) : null; };
   if (!root) return { drags: [] };
@@ -452,8 +454,26 @@ export function chromeRects(root: Element | null): { drags: number[][] } {
     const by = row.getBoundingClientRect(), left = Math.max(r[0], by.left), top = Math.max(r[1], by.top);
     const width = Math.min(r[0] + r[2], by.right) - left, height = Math.min(r[1] + r[3], by.bottom) - top;
     return width > 0 && height > 0 ? [left, top, width, height] : null;
-  }).filter((r): r is number[] => !!r).slice(0, 32);
-  return { drags };
+  }).filter((r): r is number[] => !!r);
+  return { drags: drags.length ? pressedCutOut(root, drags).slice(0, 32) : [] };
+}
+function pressedCutOut(root: Element, drags: number[][]): number[][] {
+  const page = root.getRootNode?.() as Document | ShadowRoot | undefined;
+  if (!page?.elementFromPoint) return drags;
+  let left = drags;
+  for (const el of root.querySelectorAll(PRESSED)) {
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) continue;
+    left = left.flatMap((d) => {
+      const x0 = Math.max(d[0], r.left), y0 = Math.max(d[1], r.top), x1 = Math.min(d[0] + d[2], r.right), y1 = Math.min(d[1] + d[3], r.bottom);
+      if (x1 - x0 < 1 || y1 - y0 < 1) return [d];
+      // (Only what's really there to press: not a row scrolled away under the region, nor one that's not to be seen.)
+      if (!el.contains(page.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2))) return [d];
+      const rest = [[d[0], d[1], x0 - d[0], d[3]], [x1, d[1], d[0] + d[2] - x1, d[3]], [x0, d[1], x1 - x0, y0 - d[1]], [x0, y1, x1 - x0, d[1] + d[3] - y1]];
+      return rest.filter((q) => q[2] >= 4 && q[3] >= 4).map((q) => q.map((v) => Math.round(v * 2) / 2));
+    });
+  }
+  return left;
 }
 
 /** The page's next animation frame (where there's none, a 60 Hz frame's time). */
