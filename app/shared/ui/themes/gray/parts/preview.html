@@ -19,7 +19,7 @@
           </div>
           <div class="preview-tools">
             <m-if test="preview.isQuickTab">
-              <input class="preview-field g-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
+              <input class="preview-field g-field" type="text" m-input="preview" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
               <m-else>
                 <button class="g-btn preview-btn" m-attr:title="{{preview.labels.back}}" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
                 <button class="g-btn preview-btn" m-attr:title="{{preview.labels.forward}}" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>

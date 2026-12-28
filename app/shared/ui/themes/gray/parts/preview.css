@@ -18,7 +18,6 @@
 .gray .preview-more svg { width: 7px; height: 4px; fill: currentColor; }
 .arcadia.gray .preview-btn svg.k-i { width: 16px; height: 16px; }
 .gray .preview-field { flex: 1; height: 25px; }
-.gray .preview-field::placeholder { color: var(--grayed); }
 .gray .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
 /* (Its frame's other three sides, over its page's edge: nothing of them takes the pointer.) */
 .gray .preview-card::after { content: ""; position: absolute; inset: 56px 0 0; box-shadow: inset 0 0 0 1px var(--dk); pointer-events: none; }
