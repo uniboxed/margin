@@ -14,7 +14,7 @@
 .beos m-divider > m-band-title { left: -5px; right: auto; top: auto; bottom: 4px; box-sizing: border-box; max-width: calc(50% - 30px); height: 24px; padding: 0 18px; transform: none; background: var(--b-idle); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-idle-hi), inset -2px 0 0 var(--b-idle-lo); color: var(--b-idle-ink); font: 700 13px/24px var(--k-font); opacity: 1; }
 .beos m-divider:has(+ m-pane[m-focused]) > m-band-title { background: var(--b-tab); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); }
 .beos m-pane > m-pane-open { border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); opacity: 1; }
-.beos m-pane > m-pane-open:is(:hover, [m-hover]) { transform: none; background: var(--b-tab); }
+.beos m-pane > m-pane-open:is(:hover, [m-hover]) { transform: none; }
 .beos m-pane > m-pane-unopened { border-radius: 0; background: var(--b-panel); color: var(--b-ink); font: 13px/18px var(--k-font); }
 .beos m-pane-unopened > m-pane-retry { min-width: 76px; height: 24px; padding: 0 14px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 12px/22px var(--k-font); }
 .beos m-pane-unopened > m-pane-retry:hover { background: var(--b-shine); }
