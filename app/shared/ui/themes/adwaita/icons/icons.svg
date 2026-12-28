@@ -16,6 +16,7 @@
 <g id="chevron-right"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 4l4 4-4 4"/></g>
 <g id="info"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 5L8 5.01M7 8L8 8L8 11M15 8C15 11.866,11.866 15,8 15C4.134 15,1 11.866,1 8C1 4.134,4.134 1,8 1C11.866 1,15 4.134,15 8"/></g>
 <g id="edit"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 13L3 14M2 11L5 14M10 3L13 6M2 14L2 11L10.459 2.541C11.31 1.69,12.69 1.69,13.541 2.541C14.347 3.393,14.31 4.736,13.459 5.541L5 14Z"/></g>
+<g id="menu"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 4h12M2 8h12M2 12h12"/></g>
 <g id="more"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 9C1.448 9,1 8.552,1 8C1 7.448,1.448 7,2 7C2.552 7,3 7.448,3 8C3 8.552,2.552 9,2 9M8 9C7.448 9,7 8.552,7 8C7 7.448,7.448 7,8 7C8.552 7,9 7.448,9 8C9 8.552,8.552 9,8 9M14 9C13.448 9,13 8.552,13 8C13 7.448,13.448 7,14 7C14.552 7,15 7.448,15 8C15 8.552,14.552 9,14 9"/></g>
 <g id="up"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></g>
 <g id="down"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></g>

@@ -1,0 +1,29 @@
+/* The space's name: the sidebar's own title, bold in the middle of its header bar, its menu at the end. It belongs to the space, so
+   it's lifted there from the list and slides with it. Out over the page it's a heading over the list. */
+.adwaita .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; height: 34px; padding: 0 0 0 10px; color: var(--fg); font-size: 14px; font-weight: 700; }
+.adwaita .margin-sidebar .space-title .emoji, .adwaita .margin-sidebar .space-title.iconless .emoji { display: none; }
+.adwaita .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; }
+.adwaita .margin-sidebar .space-title .title-more { margin-left: auto; }
+.adwaita .margin-sidebar .space-title .title-chevron { order: 1; width: 24px; height: 24px; margin-left: 2px; border-radius: 50%; opacity: 0; }
+.adwaita .margin-sidebar .space-title:hover .title-chevron, .adwaita .margin-sidebar .space-title .title-chevron:is(:focus-visible, [aria-expanded="false"]) { opacity: 1; }
+.adwaita .margin-sidebar .space-title .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.adwaita .margin-sidebar .space-title .title-more { order: 2; }
+.adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more):hover { background: var(--hover); }
+.adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more):active { background: var(--press); }
+.adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar .space-title svg { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .margin-sidebar .title-chevron svg { transition: transform 200ms var(--out); } .adwaita .margin-sidebar .space-title .title-chevron { transition: opacity 150ms var(--out); } }
+
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { position: absolute; z-index: 3; left: 35px; right: 1px; top: calc(-1 * (var(--fav-h) + 41px)); padding: 0; pointer-events: none; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title > :is(.title, .title-chevron, .title-more) { pointer-events: auto; }
+/* (The room before it is as wide as what's after it, less the sidebar's button: the name stands in the middle of the pane.) */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title::before { content: ""; flex: 1 9 26px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title-chevron { margin-right: auto; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title-more { margin-left: 0; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 1px; right: calc(var(--controls-r) + 35px); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title-more { order: -1; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title::before { content: none; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title { margin-left: 4px; }
+.arcadia.adwaita[m-starting] .space-title .title { width: 76px; height: 12px; border-radius: 6px; background: var(--press); color: transparent; }
+.arcadia.adwaita[m-starting] .space-title :is(.title-chevron, .title-more) { visibility: hidden; }
