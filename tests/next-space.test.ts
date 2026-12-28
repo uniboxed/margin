@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cssIn } from '../app/shared/ui/scheme-css.ts';
+import { plateColor } from '../app/shared/ui/plate-color.ts';
+import { createToolbarTints } from '../app/shared/ui/toolbar-tint.ts';
 import { FADE_FULL, SHEET_ASK, SHEET_START, fadeAt, sheetCurve } from '../app/shared/ui/swipe-slot.ts';
 
 test('a theme\'s CSS in one light or dark: what asks for the page\'s is answered', () => {
@@ -44,4 +46,19 @@ test('a list\'s own drawing is in by two thirds of the way, never less further o
   assert.equal(fadeAt(FADE_FULL), 1);
   assert.equal(fadeAt(1), 1);
   for (let q = 0; q < 1; q += 0.05) assert.ok(fadeAt(q + 0.05) >= fadeAt(q));
+});
+
+test('a window\'s plate while its space slides in: the colour seen there next, never the theme\'s white before a dark app', () => {
+  const tints = createToolbarTints(), page = { id: 7, url: 'https://a.example/' }, app = { id: 3, url: 'app://com.apple.Dictionary' };
+  const of = (tab: object | null, dark: boolean, engine = 'webkit') => plateColor(tab, { tints, dark, engine });
+  assert.deepEqual([of(app, true), of(app, false)], ['#1e1e1e', '#ffffff']);
+  assert.equal(of({ id: 4, url: '', target: { kind: 'app', bundleId: 'com.apple.Dictionary' } }, true), '#1e1e1e');
+  // A page that hasn't said its colour: Safari's is empty and dark on a dark Mac; elsewhere the theme's loader's.
+  assert.deepEqual([of(page, true), of(page, false), of(page, true, 'chromium')], ['#1e1e1e', null, null]);
+  tints.receive({ tabId: 7, url: page.url, color: '#ff8800' });
+  assert.deepEqual([of(page, true), of(page, false, 'chromium')], ['#ff8800', '#ff8800']);
+  tints.receive({ tabId: 7, url: page.url, color: '' });
+  assert.equal(of(page, true), null, 'it said it has none');
+  // Not open (its loader comes first), a page of Margin's own.
+  assert.deepEqual([of(null, true), of({ id: 5, url: 'margin://settings' }, true)], [null, null]);
 });

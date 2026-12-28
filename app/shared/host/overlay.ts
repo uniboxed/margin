@@ -39,6 +39,8 @@ import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
+import { DEFAULT_BROWSER } from '../ui/platform.ts';
+import { plateColor } from '../ui/plate-color.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
 import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
@@ -737,7 +739,9 @@ function makeNextSpaces() {
     tintOf: (row) => {
       const state = host?.getState();
       const tab: any = row == null ? null : state?.tabs?.[row as number] ?? Object.values(state?.tabs ?? {}).find((t: any) => t?.mid === row);
-      return tab?.url ? host?.toolbarTints?.get(tab.id, tab.url) || null : null;
+      const space = state?.spaces?.find((s) => s.id === state.tabSpace?.[tab?.id]);
+      const dark = host?.systemDark ?? matchMedia('(prefers-color-scheme: dark)').matches;
+      return plateColor(tab, { tints: host?.toolbarTints, dark, engine: host?.platform.browsers?.find((b) => b.id === (tab?.browser || space?.browser || DEFAULT_BROWSER))?.engine });
     },
     remeasure: () => { lastLayout = ''; measureNow(); },
     conceal: (on) => { document.body.style.opacity = on ? '0' : ''; runtime?.concealGround(on); },

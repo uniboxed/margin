@@ -108,7 +108,7 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
   measure(runtime: Runtime | null): Geometry | null,
   /** The page's own layout told again. */
   remeasure(): void,
-  /** The page's own colour, as it last said it (host.toolbarTints), of the item `row` (a pane's, a space's front one); null: none. */
+  /** What the window of the item `row` (a pane's, a space's front one) will look like, as far as it's known (ui/plate-color.ts); null: not. */
   tintOf(row: string | number | null): string | null,
   /** The page's own drawing out of sight (it stays as it is), or back. */
   conceal(on: boolean): void,
@@ -305,8 +305,8 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     style.backgroundColor = color;
     style.clipPath = `path(evenodd, 'M${i.left} ${i.top}H${c.width - i.right}V${c.height - i.bottom}H${i.left}Z${path(holes)}')`;
   }
-  // Its windows as plain plates while it slides, in the colour each page last said it has, else the one its theme's
-  // loader draws there: what's seen there next in either case.
+  // Its windows as plain plates while it slides, in the colour each page last said it has (an app's: the system's light or
+  // dark), else the one its theme's loader draws there: what's seen there next in either case.
   function plate(layer: Layer) {
     const what = pageOf(layer.space);
     layer.plated = what !== 'none';

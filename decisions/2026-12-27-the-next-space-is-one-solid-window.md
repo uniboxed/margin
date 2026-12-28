@@ -14,7 +14,8 @@ half-way, the page card at two sizes.
 - **Its sidebar comes first, whichever way.** From the side the page is on it slides in whole. From the sidebar's side it is uncovered:
   its edge passes over the window and the sheet itself hardly moves, or an empty page area would come before anything else.
 - **Its page area is a plain plate in the page's own colour** until the app's window stands there: one plate for each pane of a split. No
-  window is seen at a size it won't keep, and nothing is a picture of a window.
+  window is seen at a size it won't keep, and nothing is a picture of a window. An app's plate is dark on a dark Mac, white on a light one
+  (ui/plate-color.ts): the theme's own page colour, light in most, flashed before every dark app (seen by hand that evening).
 - **It is already the space as it'll be:** its row lit, its address in the bar, its split laid out.
 - **The app is asked as the sheet is all but there** (93%), a split as it lands; the plate goes over 120 ms once the app says its window is
   in place, and after 0.7 s whatever it says.
