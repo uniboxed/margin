@@ -83,7 +83,8 @@ async function sameAsDrawn(browser: Browser, spaces: Space[], page0: 'light' | '
     assert.equal((await page.evaluate(() => (window as any).layers().find((l: any) => l.shown))).scheme, own);
     // (Where a window of the app's stands the page is cut through: nothing there.)
     const shot = async () => decodePng(await page.screenshot({ animations: 'disabled', caret: 'hide', omitBackground: true }));
-    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+    // (As much of a colour as is seen: a nearly clear pixel's is written back in steps, ten of them at a tenth for one of the picture's.)
+    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[c] * a[3] - b[c] * b[3]) / 255), Math.abs(a[3] - b[3]));
     // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as what's over or under it changes.)
     const anew = () => page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
     await anew();

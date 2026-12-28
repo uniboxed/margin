@@ -1,0 +1,13 @@
+/* A new version: a banner in the sidebar, its buttons while it's pointed at. */
+.adwaita .release-slot { position: relative; z-index: 5; flex: none; height: 38px; margin: 2px 0 6px; }
+.adwaita .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 9px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, light-dark(#ffffff, #36363a)); color: var(--k-surface-fg); font-size: 14px; font-weight: 700; text-align: center; }
+.adwaita .release-title { overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .release-controls { display: none; gap: 6px; padding-top: 9px; }
+.adwaita .release-card:is(:hover, :focus-within) { box-shadow: var(--k-shadow); }
+.adwaita .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.adwaita .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.adwaita .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 34px; padding: 0 9px; border-radius: 9px; overflow: hidden; background: var(--k-field); color: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.adwaita .release-controls button:disabled { opacity: .55; }
+.adwaita .release-controls svg.k-i { flex: none; width: 14px; height: 14px; }
+.adwaita .release-controls .restart { background: var(--fill); color: #ffffff; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .release-controls { animation: adwaita-fade 150ms var(--out); } }

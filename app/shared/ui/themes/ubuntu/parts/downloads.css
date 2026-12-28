@@ -1,0 +1,10 @@
+/* The files coming in: small cards over the list's foot, as the notifications in the panel's calendar. */
+@layer margin-downloads {
+  :host { font: 473 14px/20px var(--k-font); --download-r: 12px; }
+  .ui-card { background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); }
+  .ui-card:hover { background: linear-gradient(var(--k-behind), var(--k-behind)), var(--u-card); }
+  .ui-title { flex: none; color: var(--u-strong); font: 600 13px/17px var(--k-font); }
+  .ui-note { font-size: 12px; line-height: 15px; }
+  .ui-tool { border-radius: 12px; }
+  .bar { border-radius: 2px; }
+}

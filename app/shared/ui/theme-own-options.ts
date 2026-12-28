@@ -4,9 +4,9 @@
 // Drawn the same way: the theme's checked style sheet read once more, changed. A color scheme is one function from color
 // to color (`paint`), used on every color of the sheet, on the ground Margin draws for the theme (ui/theme-grounds.ts),
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
-import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
+import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -37,6 +37,14 @@ const desk = (face: [c: number, h: number], bar: [c: number, h: number], ground:
 const cartridge = (c1: number, c2: number, h1: number, down = 0): Paint => (l, c) => (c < 0.1 ? [l > 0.9 ? l - down : l > 0.25 && l < 0.65 ? l - down * 0.8 : l, l > 0.6 ? c1 : c2, h1] : null);
 /** shadcn's other greys. */
 const greys = (c1: number, h1: number): Paint => (l, c) => (c < 0.012 && l > 0.05 && l < 0.999 ? [l, c1 * Math.min(1, (1 - l) * 9, l * 4), h1] : null);
+/** Mac OS 9's Variations: its lavender in the tones of another, each color between the two it lies between by lightness. */
+const variation = (...tones: string[]): Paint => (l, c, h) => {
+  if (c < 0.02 || !between(h, 255, 300)) return null;
+  const from = [1, 0.862, 0.726, 0.561, 0.391, 0], to = ['#ffffff', ...tones, '#000000'], i = Math.max(0, from.findIndex((at) => l >= at) - 1);
+  return rgbToHex(lerp(hexToRgb(to[i])!, hexToRgb(to[i + 1])!, (from[i] - l) / (from[i] - from[i + 1])));
+};
+/** Its Highlight Color, for the light and the dark. */
+const highlight = (light: string, dark: string) => (css: string) => decl(css, ['--o-hl'], () => `light-dark(${light},${dark})`);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** Macintosh's two values as another screen has them: its icons, black and white over that, as dim, and what's said on the accent as its paper. */
 const tinted = (value: string, name: string, map: Record<string, string>, dim: string, paper: string): Choice => ({ ...scheme(value, name, swap(map)),
@@ -57,6 +65,20 @@ const plain = (css: string) => css.replace(DOTTED, (_, _color, at = '') => `none
 /** The space's color, held to the side of the ground it's on, so its words are read as before. */
 const TINGE = 'light-dark(oklch(from var(--space-color) max(l, .8) min(c, .12) h),oklch(from var(--space-color) clamp(.36, l, .44) min(c, .13) h))';
 const front = (name: string, token = '--k-active'): OwnOption => ({ id: 'front', name: 'Selected tab', choices: [own(null, name), own('color', 'In the space’s color', (css) => decl(css, [token], (v) => (/var\(--(?!space)/.test(v) && !v.includes('#fff') ? v : TINGE)))] });
+
+/** BeOS's tab, its light and dark edge, and its boxes' (line, lit line, light to dark, the line on the window's own) in other
+ *  colors: where they're a color, and wherever the tab's yellow is written out. `desk`: another desktop, light and dark. */
+const TAB = ['--b-tab', '--b-tab-hi', '--b-tab-lo', '--b-x-line', '--b-x-lit', '--b-x-a', '--b-x-b', '--b-x-c', '--b-x-deep'];
+const tabbed = (to: string[], desk?: [string, string]) => (css: string) => {
+  const now = decl(css, TAB, (v, name) => (v.includes('#') ? to[TAB.indexOf(name)] : v)).replaceAll('#ffcb00', to[0]);
+  return desk ? decl(decl(now, ['--b-desk', '--b-to', '--k-base-light'], () => desk[0]), ['--b-desk-dark', '--b-to-dark', '--k-base-dark'], () => desk[1]) : now;
+};
+/** The space's color this light, for black letters. */
+const tone = (l: number, c = 0.1) => `oklch(from var(--space-color) ${l} min(c, ${c}) h)`;
+/** Haiku's: the same lines, a soft light from above on what stands up. */
+const SOFT = '.beos .b-btn:not(:active),.beos .margin-sidebar :is(.tab,.pin,.folder,.new-tab-row):not(.active,.behind,.child-tab,.nested,:active){background-image:linear-gradient(light-dark(rgb(255 255 255/.6),rgb(255 255 255/.1)),transparent 55%,rgb(0 0 0/.07))}'
+  + '.beos .margin-sidebar :is(.tab,.pin,.new-tab-row,.split-pane-btn).active,.beos .b-stub{background-image:linear-gradient(rgb(255 255 255/.5),transparent 60%,rgb(0 0 0/.05))}'
+  + '.beos .b-tab{background-image:linear-gradient(var(--b-panel),var(--b-panel)),linear-gradient(rgb(255 255 255/.5),transparent 60%,rgb(0 0 0/.05)),linear-gradient(var(--b-tab),var(--b-tab));background-position:1px 100%,0 0,0 0;background-size:calc(100% - 3px) 1px,100% 24px,100% 24px;background-repeat:no-repeat}';
 
 /** A big space name, smaller: its room, its type. */
 const smaller = (sel: string, room: number, size: number, more = '', rest = '') => own('small', 'Small', (css) => `${css}.arcadia${sel}{--k-title-room:${room}px}${sel} .margin-sidebar .space-title{font-size:${size}px;${more}}${rest}`);
@@ -83,7 +105,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   fluent: [front('Gray'), { id: 'lights', name: 'Color wash', choices: [own('off', 'Off', wash(0)), own(null, 'Normal'), own('strong', 'Strong', wash(2))] }],
   adwaita: [
     { id: 'header', name: 'Header bar', choices: [own(null, 'White'), own('gray', 'Like the sidebar', (css) => decl(css, ['--header'], () => 'transparent'))] },
-    { id: 'button', name: 'New Tab button', choices: [own(null, 'In the accent color'), own('plain', 'Plain', (css) => `${css}.adwaita .margin-sidebar .top .look-new{background:var(--k-field);color:var(--k-fg);font-weight:600}.adwaita .margin-sidebar .top .look-new:hover{background:var(--k-field-hover)}`)] },
+    { id: 'button', name: 'New Tab button', choices: [own(null, 'Plain'), own('accent', 'In the accent color', (css) => `${css}.adwaita .margin-sidebar .top .look-new,.adwaita .margin-sidebar .top .look-new:hover{background:var(--fill);color:#ffffff}`)] },
     front('Gray'),
   ],
   carbon: [{ id: 'palette', name: 'Shade', sample: ['#ffffff', '#161616'], choices: [scheme(null, 'White and black'), scheme('soft', 'Two grays', swap({ '#ffffff': '#f4f4f4', '#f4f4f4': '#ffffff', '#161616': '#262626', '#262626': '#393939', '#333333': '#474747', '#393939': '#525252' }))] }, front('Gray')],
@@ -102,7 +124,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'palette', name: 'Appearance', sample: ['#4a8de2'], choices: [scheme(null, 'Blue'), scheme('graphite', 'Graphite', blues((l, c) => [l, Math.min(c * 0.16, 0.022), 255]))] },
     { id: 'pattern', name: 'Pinstripes', choices: [own(null, 'On'), own('none', 'Off', (css) => decl(css, ['--stripes'], () => 'none'))] },
   ],
-  aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
+  aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--w-light'], () => 'none'))] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250], [0.035, 255])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27], [0.06, 45])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195], [0.055, 75])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150], [0.055, 170])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5], [0.05, 335]))] }],
   macintosh: [
@@ -110,7 +132,44 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'pattern', name: 'Desktop pattern', help: 'Between the windows, and in an empty space.', choices: [own(null, 'Each space its own'), ...['Gray', 'Light', 'Dark', 'Dots', 'Rain', 'Brick', 'Scale', 'Tile'].map((name) => own(name.toLowerCase(), name, (css) => `${css}.arcadia.macintosh.macintosh.macintosh,.macintosh :is(.mac-desk,.launcher-ground)[data-pattern][data-pattern]{--desk:var(--p-${name === 'Gray' ? 'desk' : name.toLowerCase()})}`))] },
     { id: 'sites', name: 'Icons', help: 'Of sites and apps, and the signs of spaces.', choices: [own(null, 'Black and white'), own('color', 'In their colors', (css) => `${css}.macintosh :is(.avatar:not(.letter),.mac-sign,.opening-icon,m-pane-loader>img,.menu-icon svg){filter:none!important;mix-blend-mode:normal!important}.macintosh .mac-sign{background:none;color:inherit}.macintosh .mac-sign::after{content:none}`)] },
   ],
+  plasma: [
+    // (Breeze Twilight: the panel and what opens from it dark in light mode too. Breeze Classic: a dark title bar alone.)
+    { id: 'palette', name: 'Color scheme', help: 'In dark mode all three are Breeze Dark.', choices: [own(null, 'Breeze'),
+      own('twilight', 'Twilight', (css) => `${css}.arcadia.plasma :is(.panel,.palette,.library,.release-pop,.margin-sidebar .editor,.chip-tip,m-tool-hint,.toast-pill,.notice){color-scheme:dark;color:var(--k-fg)}.arcadia.plasma .palette .cmd-icon img{filter:invert(1) hue-rotate(180deg)}@layer margin-library-panels{:host{color-scheme:dark}}@layer margin-activity{:host{color-scheme:dark}}`),
+      own('classic', 'Classic', (css) => decl(decl(decl(css, ['--head'], (v) => v.replace('#dee0e2', '#eff0f1')), ['--cap'], (v) => (v === 'var(--head)' ? 'light-dark(#475057,#292c30)' : v)), ['--cap-fg'], () => '#fcfcfc'))] },
+    { id: 'panel', name: 'Panel', choices: [own(null, 'Floating'), own('edge', 'On the window’s edge', (css) => `${decl(css, ['--gap'], () => '0px')}.arcadia.plasma .panel,.arcadia.plasma .margin-sidebar::before,.arcadia.plasma :is(.page,.card-edge,.launcher-slot,.page-loader){border-radius:0!important}`)] },
+  ],
+  platinum: [
+    { id: 'palette', name: 'Variation', help: 'For scroll bars, menus and icons.', sample: ['#ccccff', '#9999ff', '#6666cc', '#333399'], choices: [scheme(null, 'Lavender'), scheme('azul', 'Azul', variation('#93b6ea', '#7599d0', '#6686b7', '#4a6999')),
+      scheme('bondi', 'Bondi', variation('#67dacd', '#5ab9ad', '#308f91', '#0d716a')), scheme('emerald', 'Emerald', variation('#66ff99', '#33cc66', '#339966', '#006633')), scheme('gold', 'Gold', variation('#ffff00', '#cccc00', '#999900', '#666600')),
+      scheme('copper', 'Copper', variation('#ffcc99', '#ff9966', '#cc6633', '#993300')), scheme('crimson', 'Crimson', variation('#ff9999', '#ff6666', '#cc3333', '#990000')), scheme('magenta', 'Magenta', variation('#ff99ff', '#cc66cc', '#993399', '#660066')),
+      scheme('silver', 'Silver', variation('#cccccc', '#aaaaaa', '#777777', '#555555'))] },
+    { id: 'highlight', name: 'Highlight color', help: 'For what’s chosen in lists, and selected text.', choices: [own(null, 'As the variation'), own('yellow', 'Yellow', highlight('#ffff99', '#5c5a1e')), own('green', 'Green', highlight('#ccffcc', '#2c5c34')),
+      own('blue', 'Blue', highlight('#cce6ff', '#2a5278')), own('rose', 'Rose', highlight('#ffcccc', '#74363e')), own('gray', 'Gray', highlight('#cccccc', '#5c5c63'))] },
+    { id: 'letters', name: 'Large system font', help: 'For menus and headings.', choices: [own(null, 'Platinum System'), own('views', 'Platinum Views', (css) => decl(css, ['--o-bold'], () => 'var(--k-font)')), own('system', 'The Mac’s own', (css) => decl(css, ['--o-bold'], () => '-apple-system,system-ui,sans-serif'))] },
+    { id: 'pattern', name: 'Desktop', choices: [own(null, 'Woven'), own('none', 'Plain', (css) => decl(css, ['--o-weave'], () => 'linear-gradient(transparent,transparent)'))] },
+  ],
+  ubuntu: [
+    // (Yaru's ten. What's behind white words, or is words, the theme works out from the one.)
+    { id: 'palette', name: 'Color', sample: ['#e95420'], choices: [scheme(null, 'Orange'), ...([['bark', 'Bark', '#787859'], ['sage', 'Sage', '#657b69'], ['olive', 'Olive', '#4b8501'], ['viridian', 'Viridian', '#03875b'], ['prussian', 'Prussian Green', '#308280'],
+      ['blue', 'Blue', '#0073e5'], ['purple', 'Purple', '#7764d8'], ['magenta', 'Magenta', '#b34cb3'], ['red', 'Red', '#da3450']] as const).map(([value, name, hex]) => scheme(value, name, swap({ '#e95420': hex })))] },
+    { id: 'dock', name: 'Dock', choices: [own(null, 'Along the whole edge'), own('floating', 'As long as its icons', (css) => `${css}${FLOATING}`)] },
+    { id: 'pattern', name: 'Wallpaper', help: 'A space’s own picture stays.', choices: [own(null, 'Aubergine'),
+      own('gray', 'Warm gray', (css) => decl(css, ['--u-wall'], (v) => v.replace(/linear-gradient\(118deg.*$/, 'linear-gradient(118deg,#2b2927 0%,#3b3835 28%,#6b655f 62%,#aea79f 100%)'))),
+      own('space', 'In the space’s color', (css) => decl(css, ['--u-wall'], (v) => v.replace(/linear-gradient\(118deg.*$/, 'linear-gradient(118deg,oklch(from var(--space-shown) .22 min(c,.07) h) 0%,oklch(from var(--space-shown) .36 min(c,.11) h) 34%,oklch(from var(--space-shown) .52 min(c,.15) h) 70%,oklch(from var(--space-shown) .68 min(c,.17) h) 100%)'))),
+      own('none', 'None', (css) => `${css}.arcadia.ubuntu{--frame-inset:0px;--frame-radius:0px}.arcadia.ubuntu :is(.wall,.card-edge){display:none}`)] },
+  ],
+  beos: [
+    { id: 'palette', name: 'Colors', choices: [own(null, 'Yellow'),
+      own('space', 'The space’s', tabbed([tone(0.77), tone(0.9, 0.06), tone(0.5), tone(0.52), tone(0.93, 0.05), tone(0.92, 0.05), tone(0.79), tone(0.71), tone(0.38)])),
+      own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
+    { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
+  ],
 };
+/** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
+const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
+const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`
+  + `.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"],[data-sidebar="peek"]) .margin-sidebar>.dock{left:auto;right:10px}${DOCKED} .dock-fit{flex:0 1 auto}${DOCKED} .dock-fits{height:auto}`;
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
   return (css: string) => css.replace(/(\.arcadia\.fluent \.margin-sidebar::before\{[^}]*?background:)([^;}]*)/, (_, head, v: string) => head + (times ? v.replace(/(\d+)%(?=,\s*transparent\)|\))/g, (all, n) => (Number(n) < 20 ? `${Number(n) * times}%` : all)) : 'none'));

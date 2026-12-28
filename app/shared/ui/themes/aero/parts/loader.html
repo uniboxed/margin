@@ -1,0 +1,8 @@
+  <!-- The page's place while an app or a page opens: its picture in the busy ring, what's opening, a green bar that keeps moving. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true"><span class="w-ring"></span><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+      <span class="w-bar" aria-hidden="true"></span>
+    </div>
+  </template>

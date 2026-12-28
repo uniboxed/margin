@@ -1,0 +1,11 @@
+@layer margin-boosts {
+  .ui-window { font: 473 14px/20px var(--k-font); }
+  .ui-bar { height: 46px; min-height: 46px; }
+  .ui-title { text-align: center; }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; stroke-width: 2; }
+  .samples { gap: 0; padding: 0; border-radius: 6px; background: var(--own-button); box-shadow: none; }
+  .samples .ui-tab { border-radius: 6px; }
+  .editor article { border-radius: 12px; background: radial-gradient(light-dark(#d5d5d5, #454545) .8px, transparent 1px) 0 0 / 8px 8px, var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); }
+  .well { height: 40px; border-radius: 6px; }
+}

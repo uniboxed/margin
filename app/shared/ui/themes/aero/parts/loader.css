@@ -1,0 +1,35 @@
+/* A page or an app opening. */
+.aero .opening { justify-self: stretch; display: grid; justify-items: center; align-content: center; gap: 13px; }
+.aero .opening-mark { position: relative; display: grid; place-items: center; width: 58px; height: 58px; }
+.aero .opening-mark .w-ring { grid-area: 1 / 1; width: 100%; height: 100%; }
+.aero .opening-icon { grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
+.aero .opening-label { max-width: min(420px, 100% - 48px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-head); font: 17px/1.3 var(--k-font); }
+.aero .opening .w-bar { width: min(260px, 100% - 48px); }
+.arcadia.aero:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening :is(.w-ring, .w-bar) { visibility: hidden; }
+/* (An app put away or in another window: its picture faded, what's said as clear as ever.) */
+.arcadia.aero:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) :is(m-page-loader, .page-loader) { opacity: 1; }
+.arcadia.aero:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 0.6; }
+.arcadia.aero m-page-restore > [m-restore-action] { height: 27px; padding: 0 14px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1 var(--k-font); }
+.arcadia.aero m-page-restore > [m-restore-action]:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+.arcadia.aero m-page-restore > [m-restore-action]:active { background: var(--w-btn-down); }
+.arcadia.aero m-page-restore > [m-restore-action]:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; box-shadow: var(--w-gloss); }
+.arcadia.aero m-page-slow > [m-slow-label] { padding: 5px 12px; border: 1px solid light-dark(#e0a30c, #a87a16); border-radius: 0; background: linear-gradient(light-dark(#fffdf0, #40381f), light-dark(#fdf3c6, #30290f)); box-shadow: 0 2px 8px rgb(0 0 0 / 18%); color: var(--k-fg); font: 13px/1.3 var(--k-font); }
+/* A web item's picture over it (Margin's): faded into the glass, the words on a tooltip's sheet. */
+.arcadia.aero > m-page-picture { background: var(--frame); }
+.arcadia.aero > m-page-picture > [m-picture-label] { border: 1px solid light-dark(#767676, #070c11); border-radius: 3px; background: linear-gradient(light-dark(#ffffff, #3d4e5f), light-dark(#e4e5f0, #263544)); color: var(--k-fg); }
+
+/* Margin starting: the sign-in screen's deep blue with light in it, four lights drawn together into the round button. */
+.arcadia.aero > m-startup { background: radial-gradient(60vw 46vh at 50% 46%, rgb(120 205 250 / 62%), rgb(120 205 250 / 0)), linear-gradient(200deg, #0c3f73, #1a6fae 46%, #0b4a80 76%, #062b52); color: #ffffff; font: 15px/1.4 var(--k-font); text-shadow: 0 1px 3px rgb(0 20 50 / 80%); }
+.arcadia.aero > m-startup > [m-startup-spin] { display: none; }
+/* (Margin's mark on the button: a page, a ball and a tile.) */
+.arcadia.aero > m-startup::before { content: ""; grid-area: 1 / 1; width: 76px; height: 76px; border-radius: 50%; border: 1px solid #06284c; background: radial-gradient(circle closest-side, #ff9d8a, #ea4a33 60% calc(100% - 1.5px), rgb(8 24 46 / 70%) calc(100% - 1px), rgb(8 24 46 / 0)) 13px 39px / 18px 18px no-repeat, linear-gradient(#7da7ff, #3f7af0 55%) 45px 15px / 14px 14px no-repeat, linear-gradient(rgb(8 24 46 / 70%), rgb(8 24 46 / 70%)) 44px 14px / 16px 16px no-repeat, linear-gradient(90deg, #f7f2e2 6px, #e98d7c 6px 8px, #f7f2e2 8px) 22px 20px / 30px 34px no-repeat, linear-gradient(rgb(8 24 46 / 70%), rgb(8 24 46 / 70%)) 21px 19px / 32px 36px no-repeat, radial-gradient(50% 32% at 50% 14%, rgb(255 255 255 / 92%), rgb(255 255 255 / 0)), radial-gradient(76% 56% at 50% 104%, #8df0ff, rgb(141 240 255 / 0)), linear-gradient(#a9cdf0, #3f83c9 47%, #0d4488 50%, #2f86d8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 46%), 0 0 34px rgb(150 225 255 / 75%); }
+.arcadia.aero > m-startup::after { content: ""; grid-area: 1 / 1; width: 98px; height: 98px; border-radius: 50%; background: conic-gradient(#ff6a4d 0 4%, rgb(255 106 77 / 0) 15%, rgb(255 255 255 / 0) 25%, #7fdd5a 25% 29%, rgb(127 221 90 / 0) 40%, rgb(255 255 255 / 0) 50%, #6cc8ff 50% 54%, rgb(108 200 255 / 0) 65%, rgb(255 255 255 / 0) 75%, #ffd45a 75% 79%, rgb(255 212 90 / 0) 90%); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1600ms linear infinite; }
+.arcadia.aero > m-startup [m-startup-action] { height: 27px; padding: 0 14px; border: 1px solid #1d466c; border-radius: 3px; background: linear-gradient(#f4f8fc, #dfebf6 48%, #bcd4ea 50%, #cfe3f5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%); color: #10253a; font: 13px/1 var(--k-font); text-shadow: none; }
+
+/* One pane of a split, the same in its box. */
+.arcadia.aero m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 58px "label" auto "bar" 15px / minmax(0, auto); place-content: center; place-items: center; gap: 13px; background: var(--k-page); color: var(--w-head); font: 400 15px/1.3 var(--k-font); }
+.arcadia.aero m-pane-loader > img[m-pane-icon] { grid-area: mark; }
+.arcadia.aero m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 15px; }
+.arcadia.aero m-pane-loader > m-pane-spinner { grid-area: mark; width: 26px; height: 26px; border: 0; border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
+.arcadia.aero m-pane-loader[m-with-icon] > m-pane-spinner { width: 58px; height: 58px; }
+@media (prefers-reduced-motion: reduce) { .arcadia.aero > m-startup::after, .arcadia.aero m-pane-loader > m-pane-spinner { animation: none; } }

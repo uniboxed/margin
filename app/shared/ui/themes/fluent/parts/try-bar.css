@@ -1,0 +1,5 @@
+/* While a theme is tried: a flyout over the taskbar. */
+@layer margin-try-bar {
+  :host { padding: 8px 8px 8px 16px; border: 0; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  .ui-button { height: 32px; }
+}

@@ -1,0 +1,44 @@
+/* The places' column: Breeze's window gray with a line to the page, always solid (the wallpaper is the panel's alone). */
+.plasma .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%; padding: 0 var(--pad); background: none; color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.plasma[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.plasma .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--win); box-shadow: inset -1px 0 var(--k-line); pointer-events: none; }
+.plasma[data-side="right"] .margin-sidebar::before { box-shadow: inset 1px 0 var(--k-line); }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: calc(var(--k-strip) + 6px); }
+.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { top: var(--k-strip); bottom: var(--k-foot); border-radius: 0 0 0 5px; }
+.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: 0 0 5px; }
+
+/* Out over the page: a window of its own, 8 px in, sliding from its edge. */
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--k-r-card);
+  box-shadow: 0 0 0 1px var(--ring), 0 8px 26px rgb(0 0 0 / 36%); transform: translateX(calc(-100% - 40px)); visibility: hidden;
+  transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms;
+}
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: inherit; box-shadow: none; }
+.arcadia.plasma[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.plasma[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 40px)); }
+.arcadia.plasma[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
+.arcadia.plasma.m-resizing .margin-sidebar { transition: none; }
+
+/* What a swipe between spaces moves: the space's own, the bars and the panel standing. */
+.plasma .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.plasma .margin-sidebar.m-swiping { overflow: clip; }
+.plasma .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.plasma .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: plasma-settle var(--m-swipe-settle, 0s) forwards; }
+@keyframes plasma-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+/* A light space beside a dark one: each on its own gray, never on one half way between them. */
+.arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar::before { background: var(--frame-own); }
+.arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: 0 0 0 var(--pad) var(--win); color: var(--k-fg); }
+.arcadia.plasma.creating .margin-sidebar .space-pane { display: none; }
+.plasma .downloads-slot { flex: none; --download-r: 5px; }
+
+/* The edge to drag: the splitter's line turns blue under the pointer. */
+.plasma .resizer { position: absolute; z-index: 2; right: -4px; width: 9px; cursor: col-resize; touch-action: none; }
+.plasma[data-side="right"] .resizer { right: auto; left: -4px; }
+.plasma .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--accent); opacity: 0; transition: opacity 100ms ease-out; }
+.plasma[data-side="right"] .resizer::after { left: 4px; }
+.plasma .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* With the Library open the list stays where it is: Kickoff is a popup over it (library.css). */
+.arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none !important; } }

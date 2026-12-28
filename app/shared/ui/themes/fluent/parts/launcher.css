@@ -1,0 +1,42 @@
+/* New Tab: the start menu lying on a plain page in the space's colour. */
+.fluent .launcher { box-sizing: border-box; height: 100%; overflow-y: auto; overscroll-behavior: none; display: grid; justify-items: center; align-items: center; padding: 32px 24px; background: radial-gradient(farthest-side at 78% 20%, color-mix(in srgb, var(--space-color) 34%, transparent), transparent), radial-gradient(farthest-side at 12% 92%, color-mix(in srgb, oklch(from var(--space-color) l c calc(h + 50)) 24%, transparent), transparent), color-mix(in srgb, var(--space-color) 16%, var(--w-base)); font: 400 14px/20px var(--k-font); color: var(--w-ink); }
+.fluent .w-menu { box-sizing: border-box; width: min(640px, 100%); padding: 28px 32px 24px; border-radius: 8px; background: color-mix(in srgb, var(--w-flyout) 92%, transparent); box-shadow: var(--w-float); }
+.fluent .w-menu:not(:has(*)) { display: none; }
+.fluent .launcher .search-field { position: relative; margin-bottom: 28px; }
+.arcadia.fluent .launcher svg.launcher-sign { position: absolute; left: 15px; top: 10px; width: 16px; height: 16px; color: var(--w-dim); pointer-events: none; }
+.fluent .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 36px; padding: 0 18px 1px 42px; border: 1px solid var(--w-edge); border-radius: 18px; outline: none; background: var(--w-input); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.fluent .launcher .launcher-query:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fluent .launcher .launcher-query::placeholder { color: var(--w-dim); }
+.fluent .launcher h2 { margin: 0 0 12px 8px; font: 600 14px/20px var(--k-font); color: var(--w-ink); }
+.fluent .launcher :is(ul, li) { list-style: none; margin: 0; padding: 0; }
+.fluent .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px 0; }
+.fluent .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; height: 84px; padding: 13px 6px 0; border: 0; border-radius: 4px; background: none; color: var(--w-ink); text-decoration: none; cursor: default; }
+.fluent .launcher .tile:hover { background: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 7%)); box-shadow: inset 0 0 0 1px var(--w-edge); }
+.fluent .launcher .tile:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .launcher .tile .avatar { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; }
+.fluent .launcher .tile img.avatar.app { width: 36px; height: 36px; margin: -2px; border-radius: 0; }
+.fluent .launcher .tile .avatar.letter { font-size: 16px; }
+.fluent .launcher .tile .title { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 12px/16px var(--k-font); text-align: center; }
+.fluent .launcher .archive-section { margin-top: 24px; }
+.fluent .launcher .archive-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 8px; }
+.fluent .launcher .archive-row { display: grid; grid-template: "icon title" 20px "icon when" 16px / 32px minmax(0, 1fr); align-content: center; align-items: center; column-gap: 12px; box-sizing: border-box; height: 54px; padding: 0 10px; border-radius: 4px; color: var(--w-ink); text-decoration: none; cursor: default; }
+.fluent .launcher .archive-row:hover { background: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 7%)); box-shadow: inset 0 0 0 1px var(--w-edge); }
+.fluent .launcher .archive-row:active { background: var(--k-press); }
+.fluent .launcher .archive-row .avatar { grid-area: icon; justify-self: center; width: 24px; height: 24px; border-radius: 4px; }
+.fluent .launcher .archive-row .title { grid-area: title; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 13px/18px var(--k-font); }
+.fluent .launcher .archive-row .when { grid-area: when; color: var(--w-dim); font: 400 12px/16px var(--k-font); }
+.fluent .launcher .archive-more { height: 28px; margin: 8px 0 0 8px; padding: 0 12px 1px; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 13px/18px var(--k-font); }
+.fluent .launcher .archive-more:hover { background: var(--w-control-hover); }
+.fluent .launcher :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+/* Settings under it, where they have no tab of their own. */
+.fluent .launcher .settings { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--w-divider); }
+.fluent .launcher .settings h1 { margin: 0 0 12px; font: 600 28px/36px var(--k-font); }
+.fluent .launcher .settings-summary button { height: 32px; padding: 0 11px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.fluent .launcher .settings-summary button:hover { background: var(--w-control-hover); }
+.fluent .launcher .settings.open .settings-summary { margin-bottom: 16px; }
+.fluent .brief-page { background: var(--k-page); color: var(--w-ink); font-family: var(--k-font); }
+.arcadia.fluent .brief-page > * { max-width: 860px; }
+.arcadia.fluent .brief-page header span { font: 400 14px/20px var(--k-font); letter-spacing: 0; text-transform: none; color: var(--w-dim); opacity: 1; }
+.arcadia.fluent .brief-page h1 { margin: 2px 0 8px; font: 600 28px/36px var(--k-font); letter-spacing: 0; }
+.arcadia.fluent .brief-page .settings-form .setting-group { margin: 0; padding-top: 24px; border-top: 0; font: 400 14px/20px var(--k-font); }
+@media (prefers-reduced-motion: no-preference) { .fluent .w-menu { animation: fluent-in 83ms linear; } }

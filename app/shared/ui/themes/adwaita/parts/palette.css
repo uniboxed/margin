@@ -1,0 +1,68 @@
+/* The command bar: a search dialog. A sheet in the page's grey, a round-cornered entry across its top, what's found in one boxed
+   list under it, a line between its rows; the chosen row in the accent's tint. */
+.adwaita .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
+.adwaita .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(0 0 6 / 14%), rgb(0 0 6 / 50%)); }
+.adwaita[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.adwaita .palette {
+  --rows: 7; position: absolute; top: max(12px, calc(50% - 230px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(600px, calc(100% + var(--layer-left) - 32px)); max-height: min(420px, calc(100% - max(12px, calc(50% - 230px)) - 16px));
+  padding: 12px; overflow: hidden; direction: ltr; border-radius: 15px; background: light-dark(#fafafb, #36363a); color: var(--k-surface-fg); box-shadow: 0 0 14px 2px rgb(0 0 6 / 6%), 0 0 5px 2px rgb(0 0 6 / 10%), 0 0 0 1px rgb(0 0 0 / 5%);
+  font: 14px/20px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased;
+}
+.adwaita[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+.adwaita .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 9px; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .palette .search-icon.k-i { flex: none; width: 16px; height: 16px; opacity: .7; }
+.adwaita .palette .field-icon { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.adwaita .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: currentColor; font: inherit; font-size: 15px; }
+.adwaita .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .palette .query::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.adwaita .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; margin-left: -4px; padding: 0 10px; border-radius: 12px; background: var(--site); color: var(--site-ink, #ffffff); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.adwaita .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 28px; margin-right: -6px; padding: 0 5px 0 10px; border-radius: 7px; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }
+.adwaita .palette .site-hint:hover { background: var(--k-hover); color: inherit; }
+.adwaita .palette .site-hint:active { background: var(--k-press); }
+.adwaita .palette .site-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .palette .site-hint kbd, .adwaita .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px 1px; border-radius: 6px; background: var(--k-page-card); box-shadow: inset 0 -2px light-dark(rgb(0 0 6 / 9%), rgb(0 0 6 / 32%)), 0 0 0 1px light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 9%)); color: var(--k-surface-fg); font: 400 12px/1 var(--k-font); }
+.adwaita .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(50vh + 230px - 130px), calc(min(var(--rows), var(--m-results-floor, 0)) * 46px)); margin-top: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 8%), transparent); }
+.adwaita .palette:not(:has(.result)) .results { display: none; }
+.adwaita .palette:has(.result.empty) .results { background: none; box-shadow: none; }
+.adwaita .palette .result-section { padding: 14px 12px 6px; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .palette .result { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 46px; padding: 0 10px 0 14px; border-bottom: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+.adwaita .palette .result:last-child { border-bottom-color: transparent; border-radius: 0 0 12px 12px; }
+.adwaita .palette .result:first-child { border-radius: 12px 12px 0 0; }
+.adwaita .palette .result:first-child:last-child { border-radius: 12px; }
+.adwaita .palette .result[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.adwaita .palette .result:active { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.adwaita .palette .result[aria-disabled="true"] > * { opacity: .5; }
+.adwaita .palette .result.empty { flex-direction: column; justify-content: center; gap: 12px; height: 168px; border: 0; font-size: 19px; font-weight: 800; }
+.adwaita .palette .result.empty:active { background: none; }
+.adwaita .palette .result.empty .adw-none { width: 48px; height: 48px; color: var(--k-surface-muted); }
+.adwaita .palette .result svg { pointer-events: none; }
+.adwaita .palette .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.adwaita .palette img.avatar.app { width: 24px; height: 24px; margin: -4px; border-radius: 0; }
+.adwaita .palette .avatar.emoji { display: inline-grid; place-items: center; font-size: 14px; line-height: 1; }
+.adwaita .palette .avatar.search-glyph { display: inline-grid; place-items: center; }
+.adwaita .palette .avatar.search-glyph svg.k-i { width: 16px; height: 16px; opacity: .7; }
+.adwaita .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .palette .spacer { flex: 1 0 0; }
+.adwaita .palette .badge { flex: none; max-width: 45%; overflow: hidden; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .palette [aria-selected="true"] :is(.badge, .detail) { color: inherit; opacity: .8; }
+.adwaita .palette .go-button { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; border-radius: 50%; }
+.adwaita .palette .arrow-icon.k-i { width: 16px; height: 16px; opacity: .55; }
+.adwaita .palette .row-x { margin: 0; padding: 0; visibility: hidden; }
+.adwaita .palette .row-x svg.k-i { width: 12px; height: 12px; }
+.adwaita .palette .result:hover .row-x, .adwaita .palette [aria-selected=true] .row-x { visibility: visible; }
+.adwaita .palette .row-x:hover { background: var(--k-press); }
+/* A command: its icon, its words (a space's or a folder's name in them as a tag), its keys as key caps. */
+.adwaita .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.adwaita .palette .cmd-icon img { width: 16px; height: 16px; opacity: .8; }
+@media (prefers-color-scheme: dark) { .adwaita:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.adwaita[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+.adwaita .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.adwaita .palette .cmd-words { flex: none; }
+.adwaita .palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--k-field); font-size: 12px; font-weight: 700; }
+.adwaita .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.adwaita .palette .cmd-chip-icon { flex: none; font-weight: 400; }
+.adwaita .palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--capsule, currentColor); }
+.adwaita .palette .cmd-chip.folder .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; }
+.adwaita .palette .keys { flex: none; display: inline-flex; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .palette-layer .backdrop { animation: adwaita-fade 150ms var(--out); } }

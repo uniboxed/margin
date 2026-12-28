@@ -1,0 +1,36 @@
+.arcadia.beos.quick-bar-root { --quick-row: 24; --quick-rows: 9; --quick-menu: 58; position: relative; }
+.beos .quick-bar { position: relative; display: flex; align-items: center; gap: 9px; padding: 0 10px 0 0; background: var(--b-panel); box-shadow: inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); color: var(--b-ink); font: 13px/20px var(--k-font); }
+.arcadia.beos .quick-bar .quick-lights { --b-x-line: var(--b-x-deep); align-self: stretch; display: flex; align-items: center; gap: 0; margin: 0; padding: 0 9px 0 13px; background: var(--b-tab); box-shadow: inset 0 -1px 0 var(--b-l2), inset -1px 0 0 var(--b-tab-lo), 1px 0 0 var(--b-l4); }
+.arcadia.beos.blurred .quick-bar .quick-lights { --b-x-line: var(--b-i-line); }
+.arcadia.beos .quick-bar .quick-lights .quick-light { display: grid; width: 22px; height: 28px; margin: 0; border: 0; border-radius: 0; background: none; }
+.beos .quick-lights .quick-light[m-hover] .bx > svg { opacity: 1; }
+/* The address: a field like any strip's, two sheets before it (a press copies it), what's told quietly at its end. */
+.beos .quick-field { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); font: inherit; text-align: left; outline: none; }
+.beos .quick-copy { position: relative; flex: none; width: 27px; height: 26px; }
+.arcadia.beos .quick-copy svg.k-i { position: absolute; inset: 3px; width: 20px; height: 20px; }
+.arcadia.beos .quick-field:not(.copied) .quick-copy .k-copied, .arcadia.beos .quick-field.copied .quick-copy svg.k-i:not(.k-copied) { opacity: 0; }
+.beos .quick-field[m-hover] .quick-copy { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
+.beos .quick-field:active .quick-copy { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
+.beos .b-where { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 24px; padding: 0 8px; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); }
+.beos .quick-field:focus-visible .b-where { box-shadow: var(--b-typed); }
+.beos .quick-host { flex: 1; }
+.beos .quick-profile { flex: 0 1 auto; max-width: 40%; color: var(--b-doc-dim); font-size: 12px; }
+.beos :is(.quick-host, .quick-profile, .quick-open > span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.beos .quick-go { flex: none; max-width: 50%; margin: 0; }
+.beos .quick-go .quick-open { flex: 0 1 auto; gap: 10px; min-width: 0; }
+.beos .quick-bar .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; font: inherit; opacity: 1; color: var(--b-dim); }
+.beos .quick-go .b-btn[m-hover] { background: var(--b-hi); }
+/* The other spaces: a menu with a line to type in, each with its desktop's color. */
+.arcadia.beos .quick-bar-menu { position: absolute; top: 4px; right: 10px; display: flex; flex-direction: column; gap: 0; width: 246px; max-height: calc(100% - 8px); margin: 0; padding: 7px; overflow: hidden; border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-menu-edge, inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-shine), inset -2px -2px 0 var(--b-l3)); color: var(--b-ink); font: 12px/16px var(--k-font); }
+.beos .quick-find { flex: none; display: flex; padding-bottom: 7px; }
+.beos .quick-find .b-field { flex: 1; min-width: 0; height: 26px; }
+.beos .quick-find input::placeholder { color: var(--b-doc-dim); opacity: 1; }
+.beos .quick-list { min-height: 0; box-shadow: 0 0 0 1px var(--b-l3); }
+.arcadia.beos .quick-list .quick-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; height: 24px; padding: 0 8px; border-radius: 0; color: var(--b-doc-ink); font: inherit; text-align: left; }
+.beos .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: var(--b-list); }
+.beos .quick-menu-item.chosen .quick-label { background: var(--b-name); color: var(--b-name-ink); }
+.beos .quick-label { padding: 0 3px; }
+.beos .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 16px; font-size: 13px; }
+.beos .iconless > .quick-tile { height: 14px; background: linear-gradient(#ffcb00, #ffcb00) 7px 3px / 5px 2px no-repeat, linear-gradient(#fff, #fff) 7px 5px / 11px 7px no-repeat, var(--row-color, #336698); box-shadow: 0 0 0 1px var(--b-l4); }
+.beos .quick-none { margin: 0; padding: 14px; background: var(--b-doc); box-shadow: 0 0 0 1px var(--b-l3); color: var(--b-doc-dim); text-align: center; }
+@media (max-width: 530px) { .beos :is(.quick-open kbd, .quick-profile) { display: none; } }

@@ -1,0 +1,69 @@
+/* The New Tab page: a bright desktop in the space's colour, light rising over its edge, drawn with gradients alone; the pins
+   as its icons, one window of glass on it. */
+.aero .launcher { --desk: var(--space-color); --desk-shade: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; height: 100%; box-sizing: border-box; padding: clamp(16px, 13vh, 150px) 24px 40px; overflow: hidden auto; overscroll-behavior: none; font: 13px/1.35 var(--k-font);
+  background:
+    var(--desk-shade),
+    linear-gradient(203deg, rgb(255 255 255 / 0) 41%, light-dark(rgb(255 255 255 / 15%), rgb(255 255 255 / 5%)) 41.3%, rgb(255 255 255 / 0) 52%),
+    linear-gradient(192deg, rgb(255 255 255 / 0) 55%, light-dark(rgb(255 255 255 / 19%), rgb(255 255 255 / 6%)) 55.3%, rgb(255 255 255 / 0) 65%),
+    linear-gradient(163deg, rgb(255 255 255 / 0) 57%, light-dark(rgb(255 255 255 / 13%), rgb(255 255 255 / 5%)) 57.3%, rgb(255 255 255 / 0) 66%),
+    radial-gradient(74% 30% at 60% 112%, light-dark(rgb(255 255 255 / 92%), rgb(185 230 255 / 50%)), rgb(255 255 255 / 0)),
+    radial-gradient(96% 74% at 60% 112%, light-dark(rgb(176 240 255 / 82%), rgb(70 165 220 / 38%)), rgb(176 240 255 / 0)),
+    radial-gradient(52% 62% at 4% 104%, light-dark(rgb(150 226 130 / 55%), rgb(50 130 90 / 34%)), rgb(150 226 130 / 0)),
+    linear-gradient(light-dark(color-mix(in srgb, var(--desk) 46%, #06386f), color-mix(in srgb, var(--desk) 20%, #030b16)), light-dark(color-mix(in srgb, var(--desk) 52%, #1d86cc), color-mix(in srgb, var(--desk) 30%, #06213a)) 62%, light-dark(color-mix(in srgb, var(--desk) 40%, #5cc0ea), color-mix(in srgb, var(--desk) 34%, #0b3a5c)));
+  background-attachment: local; }
+/* (Darker behind the icons, for their names.) */
+.aero .launcher:has(.pin-tiles) { --desk-shade: linear-gradient(90deg, light-dark(rgb(3 32 70 / 54%), rgb(0 6 14 / 34%)) 150px, rgb(3 32 70 / 0) 400px); }
+/* The icons on the desktop: down the left side, or in a row over the window where there's no room beside it. */
+.aero .pin-tiles { justify-self: start; position: absolute; top: 14px; left: 10px; bottom: 14px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 88px; align-content: start; gap: 4px 2px; margin: 0; padding: 0; list-style: none; }
+.aero .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; box-sizing: border-box; height: 92px; padding: 9px 5px 3px; border: 1px solid transparent; border-radius: 3px; color: #ffffff; text-decoration: none; }
+.aero .launcher .tile:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / 60%); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 16%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); }
+.aero .launcher .tile:active { background: linear-gradient(rgb(255 255 255 / 20%), rgb(255 255 255 / 32%)); }
+.aero .launcher .tile .avatar { flex: none; width: 36px; height: 36px; border-radius: 5px; box-shadow: 0 2px 5px rgb(0 0 0 / 32%); }
+.aero .launcher .tile img.avatar.app { width: 42px; height: 42px; margin: -3px; border-radius: 0; box-shadow: none; }
+.aero .launcher .tile .avatar.letter { font-size: 18px; }
+.aero .launcher .tile .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; width: 100%; overflow: hidden; font-size: 13px; line-height: 16px; text-align: center; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgb(0 0 0 / 95%), 0 0 5px rgb(0 0 0 / 70%); }
+/* The window. */
+.aero .desk-window { width: min(560px, 100%); }
+/* (At the right, as its gadgets were, clear of the Start menu; in the middle where it has the search field itself.) */
+@media (min-width: 861px) { .aero .launcher:not(.asks) .desk-window { justify-self: end; margin-right: clamp(0px, 5vw - 60px, 110px); } }
+.aero .desk-top { display: flex; align-items: center; gap: 9px; height: 48px; }
+.aero .desk-orb { flex: none; display: grid; place-items: center; width: 30px; height: 30px; }
+.aero .desk-orb svg { width: 28px; height: 28px; }
+.aero .desk-name { color: var(--w-glass-ink); font-size: 15px; text-shadow: var(--w-halo); }
+.aero .launcher .search-field { flex: 1; min-width: 0; position: relative; }
+.aero .launcher .search-field svg { position: absolute; right: 9px; top: 8px; width: 16px; height: 16px; color: var(--k-muted); pointer-events: none; }
+.aero .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 32px; padding: 0 32px 0 10px; border: 1px solid light-dark(rgb(42 68 98 / 66%), rgb(0 0 0 / 72%)); border-radius: 2px; outline: none; background: light-dark(rgb(255 255 255 / 92%), rgb(9 17 27 / 82%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); font: 15px/1.3 var(--k-font); }
+.aero .launcher .launcher-query::placeholder { color: var(--k-muted); font-style: italic; }
+.aero .launcher .launcher-query:focus { border-color: var(--w-field-on); background: var(--w-field); }
+.aero .desk-sheet { min-height: 132px; padding: 12px 13px 13px; }
+.aero .launcher h2, .aero .launcher h1 { display: flex; align-items: center; gap: 9px; margin: 0 0 5px 4px; color: var(--w-head); font: 15px/1.35 var(--k-font); }
+.aero .launcher h2::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
+.aero .archive-list { margin: 0; padding: 0; list-style: none; }
+.aero .launcher .archive-row { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: 3px; color: var(--k-fg); text-decoration: none; }
+.aero .launcher .archive-row:is(:hover, :focus-visible) { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
+.aero .launcher .archive-row:active { border-color: var(--w-sel-edge); background: var(--w-sel); }
+.aero .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; }
+.aero .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aero .launcher .archive-row .when { flex: none; color: var(--k-muted); }
+.aero .launcher .archive-more { height: 26px; margin: 4px 0 0 4px; padding: 0 4px; color: var(--w-link); font: 13px/1.3 var(--k-font); }
+.aero .launcher :is(.archive-more, .settings-summary):hover { text-decoration: underline; }
+.aero .desk-none { margin: 34px 0; text-align: center; color: var(--k-muted); }
+.aero .launcher .settings { margin-top: 10px; border-top: 1px solid var(--k-line); padding-top: 7px; }
+.aero .launcher .settings-summary { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 5px; color: var(--w-ink); font: 13px/1.3 var(--k-font); }
+.aero .settings-tri { width: 5px; height: 9px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.aero .settings.open .settings-tri { transform: rotate(90deg); }
+.aero .launcher :is(.tile, .archive-row, .archive-more, .settings-summary):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
+@media (max-width: 860px) {
+  .aero .launcher:has(.pin-tiles) { --desk-shade: linear-gradient(light-dark(rgb(3 32 70 / 54%), rgb(0 6 14 / 34%)) 170px, rgb(3 32 70 / 0) 380px); }
+  .aero .launcher { padding-top: 14px; }
+  .aero .pin-tiles { position: static; justify-self: stretch; grid-auto-flow: row; grid-template: none / repeat(auto-fill, 88px); justify-content: center; margin-bottom: 18px; }
+}
+/* The Brief, on a page of its own: a report on white under a strip of the glass. */
+.aero .brief-page { height: 100%; padding: 0; overflow-y: auto; overscroll-behavior: none; background: var(--w-pane); color: var(--k-fg); font: 13px/1.5 var(--k-font); }
+.aero .brief-page header { padding: 26px max(28px, 50% - 340px) 18px; border-bottom: 1px solid var(--w-strip-line); background: var(--w-strip); }
+.aero .brief-page > * { max-width: none; }
+.aero .brief-page header span { color: var(--w-ink); font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 1; }
+.aero .brief-page header h1 { margin: 2px 0 0; color: var(--w-head); font: 24px/1.3 var(--k-font); letter-spacing: 0; }
+.arcadia.aero .brief-page .settings-form .setting-group { margin: 20px 0 6px; padding: 0; border: 0; font: 15px/1.4 var(--k-font); }
+.arcadia.aero .brief-page .settings-form > .help { font-size: 13px; }
+.aero .brief-page > .settings-slot { display: block; padding: 18px max(28px, 50% - 340px) 48px; }

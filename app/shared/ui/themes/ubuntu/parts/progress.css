@@ -1,0 +1,33 @@
+/* Loading: a line of 2 px along the header's lower edge, a longer and a shorter piece of it running through. */
+.ubuntu .loader { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia.ubuntu.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: 12px; right: 12px; }
+.arcadia.ubuntu.loading .loader { opacity: 1; visibility: visible; transition: opacity 120ms ease-out 200ms; }
+.ubuntu .loader-bar { position: absolute; inset: 0; background: var(--u-orange); transform-origin: 0 50%; transform: scaleX(.42); }
+.ubuntu .loader::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.ubuntu.loading .loader-bar { animation: ubuntu-run 1.5s cubic-bezier(.45, 0, .55, 1) infinite; }
+}
+@keyframes ubuntu-run { from { transform: translateX(-45%) scaleX(.42); } 60% { transform: translateX(60%) scaleX(.5); } to { transform: translateX(104%) scaleX(.2); } }
+
+/* The trackpad's pull (reload) and swipes (back, forward): the panel's black round, its ring filling with the fingers. */
+.ubuntu .gesture {
+  --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--u-black); color: var(--u-white);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%); pointer-events: none; opacity: min(1, calc(var(--g) * 2.500)); will-change: transform, opacity;
+}
+.ubuntu .gesture::before { content: ""; position: absolute; inset: 3px; border-radius: 17px; background: conic-gradient(var(--u-orange) calc(var(--g) * 360deg), rgb(242 242 242 / 16%) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.500px)); }
+.ubuntu .gesture svg.k-i { width: 18px; height: 18px; }
+.ubuntu .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.ubuntu .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
+.ubuntu .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.ubuntu .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 44px), -50%); }
+.ubuntu .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 44px), -50%); }
+.ubuntu .gesture.swipe.forward svg { scale: -1 1; }
+.ubuntu .gesture.armed { background: var(--u-accent-bg); color: #ffffff; }
+.ubuntu .gesture.armed::before { background: rgb(255 255 255 / 60%); }
+.ubuntu .gesture.done { opacity: 0; transition: opacity 200ms ease-out 160ms, translate 250ms var(--ease-out-cubic); }
+.ubuntu .gesture.swipe.back.done { translate: 28px 0; }
+.ubuntu .gesture.swipe.forward.done { translate: -28px 0; }
+.ubuntu .gesture.leaving { transition: opacity 160ms ease-out; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .gesture.pull.done svg { animation: ubuntu-turn 520ms linear infinite; } }
+@media (prefers-reduced-motion: reduce) { .ubuntu .gesture { transition: none; translate: none; } .ubuntu .loader { transition: none; } }

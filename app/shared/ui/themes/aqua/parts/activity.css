@@ -28,7 +28,9 @@
   dialog:not(.docked) header > .ui-field { margin-left: 4px; padding: 0 11px; border-radius: 12px; box-shadow: var(--round-field); }
   dialog:not(.docked) header > .ui-field:focus { box-shadow: var(--round-field), var(--glow); }
   dialog:not(.docked) .ui-list { margin: 0 14px; }
-  .docked .ui-window { background: none; box-shadow: none; }
+  /* (Four points wider than the drawer's pane each way, for the blue ring round what has the keys.) */
+  dialog.docked { overflow: visible; }
+  .docked .ui-window { box-sizing: border-box; width: calc(100% + 8px); max-width: none; margin: 0 -4px; padding: 0 4px; background: none; box-shadow: none; }
   .docked .ui-bar { height: auto; min-height: 24px; padding: 0 0 9px; gap: 9px 8px; background: none; box-shadow: none; }
   .docked .ui-title { padding: 0; font: 700 13px/24px var(--k-font); letter-spacing: 0; text-align: left; }
   .docked .ui-field { padding: 0 11px; border-radius: 12px; background: var(--k-field); box-shadow: var(--round-field); }

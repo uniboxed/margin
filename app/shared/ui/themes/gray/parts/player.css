@@ -10,6 +10,7 @@
 .gray .mini-info { flex: none; display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border-radius: 0; }
 .gray .mini-art { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
 .gray .mini-art.letter { background: var(--letter, var(--navy)); color: #ffffff; font-size: 11px; font-weight: 700; }
+@supports (color: oklch(from red l c h)) { .gray .mini-art.letter { color: oklch(from var(--letter, #000080) calc((0.58 - l) * 1000) 0 0); } }
 /* The display: green letters on black. */
 .gray .mini-text { position: absolute; inset: 5px 30px auto 5px; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 7px; background: #000000; box-shadow: inset 1px 1px var(--lo), inset -1px -1px var(--hi); color: #8fe388; text-align: left; }
 .gray :is(.mini-title, .mini-sub) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

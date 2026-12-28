@@ -48,7 +48,6 @@ const CORNERS = { square: 0, less: 0.5, more: 1.6 } as const;
 // (Bigger type is titles, which are the theme's own size.)
 const TITLE = 24;
 const MOST_CORNER = 32;
-const TINTS = ['none', 'more', 'most'] as const;
 const SHADOWS = {
   none: 'none',
   soft: '0 0 0 .5px rgb(0 0 0/.1),0 2px 12px rgb(0 0 0/.18)',
@@ -56,25 +55,25 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 8, ubuntu: 10, beos: 12 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
-const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
+const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 2, beos: 5 };
 const MOST_GAP = 28;
 /** Square all through (their corners are drawn so, a stepped one in Pixel's), so nothing to make rounder or squarer. */
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray', 'macintosh']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma', 'platinum', 'beos', 'macintosh']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero', 'metro', 'shadcn', 'aqua',
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'aqua', 'fluent',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
-const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;

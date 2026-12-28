@@ -1,0 +1,42 @@
+  <!-- The list's window: the space's name on its bar, how many are pinned and open under it, the favorites as buttons, the
+       list with its headers. What slides with a space is cut at the window's edge. -->
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="pl-list pt-win" data-swipe-box m-attr:data-front="{{window.focused}}">
+      <div class="pl-bar pt-bar">
+        <m-drag-region class="pt-rib"></m-drag-region>
+        <div class="swipes pl-title">
+          <!-- part: title -->
+        </div>
+        <m-drag-region class="pt-rib"></m-drag-region>
+      </div>
+      <div class="pl-body pt-body">
+        <div class="swipes pl-count pt-strip" aria-hidden="true"><span>{{space.pinnedFlat.length}} pinned, {{space.tabCount}} open</span></div>
+        <!-- part: favorites -->
+        <!-- part: create-space -->
+        <div class="space-pane">
+          <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+          <!-- part: rows -->
+        </div>
+        <span class="pl-grow" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></span>
+      </div>
+    </div>
+    <!-- part: player -->
+    <!-- part: update -->
+    <div class="downloads-slot"></div>
+    <!-- The page's window: its bar and the strip with the address; its frame is the page card's edge (look.css). Out over the
+         page, and in a window as narrow as the sidebar, only the strip is left, in the list's window. -->
+    <div class="lid pl-doc" m-resize-box="inset" m-attr:data-front="{{window.focused}}">
+      <div class="pl-doc-bar pt-bar docked-only">
+        <m-if test="tab.id"><button class="pt-box pl-doc-close" data-help="Close this tab" aria-label="Close this tab" m-action="tab.close" m-arg="{{tab.id}}"></button></m-if>
+        <m-drag-region class="pl-doc-drag"></m-drag-region>
+        <span class="pt-rib"></span>
+        <span class="pt-name" aria-hidden="true"><m-if test="tab.icon"><img alt="" m-icon="{{tab.icon}}"></m-if><span><m-if test="tab.title">{{tab.title}}<m-else>New Tab</m-else></m-if></span></span>
+        <span class="pt-rib"></span>
+        <button class="pt-box pt-zoom pl-doc-zoom" data-help="The page alone" aria-label="The page alone" m-action="sidebar.toggle"></button>
+      </div>
+      <!-- part: address -->
+    </div>
+    <!-- part: top -->
+    <!-- part: bottom -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

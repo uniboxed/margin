@@ -1,0 +1,8 @@
+@layer margin-try-bar {
+  :host { gap: 8px; padding: 8px 8px 8px 18px; border-radius: 16px; background: #131313; color: #f2f2f2; box-shadow: 0 0 0 1px #2c2c2c, 0 8px 22px rgb(0 0 0 / 40%); font: 473 14px/20px var(--k-font); }
+  .ui-title { color: inherit; font: inherit; }
+  .ui-button { height: 34px; min-height: 0; padding: 0 14px; border-radius: 6px; background: rgb(242 242 242 / 14%); color: #f2f2f2; font: 600 14px/20px var(--k-font); }
+  .ui-button:enabled:hover { background: rgb(242 242 242 / 24%); }
+  .ui-main { background: var(--u-go); color: #ffffff; }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--u-go) 88%, #ffffff); }
+}

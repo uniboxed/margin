@@ -1,0 +1,22 @@
+/* The message dialog: 400 px, 13 px corners, the foot split by hairlines; more than two buttons one under the other. */
+.ubuntu .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(0 0 0 / 35%); }
+.ubuntu .prompt {
+  display: flex; flex-direction: column; width: min(400px, 100vw - 32px); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 13px; outline: none; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg);
+  text-align: center; font: 473 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
+}
+.arcadia.ubuntu .prompt { background: light-dark(#fafafa, #2c2c2c); }
+.ubuntu .prompt-title { flex: none; margin: 26px 30px 10px; color: var(--u-strong); font-size: 20px; font-weight: 700; line-height: 26px; text-wrap: balance; }
+.ubuntu .prompt-text { min-height: 20px; padding: 0 30px 26px; overflow: hidden auto; overscroll-behavior: none; text-wrap: pretty; }
+/* (Margin says the one that does it first; here it stands at the right.) */
+.ubuntu .prompt-actions { flex: none; display: flex; flex-direction: row-reverse; border-top: 1px solid var(--u-line); }
+.ubuntu .prompt-actions:has(button:nth-child(3)) { flex-direction: column; }
+.ubuntu .prompt-actions button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 10px 14px; border-radius: 0; background: none; color: var(--k-fg); font-weight: 700; }
+.ubuntu .prompt-actions button + button { border-right: 1px solid var(--u-line); }
+.ubuntu .prompt-actions:has(button:nth-child(3)) button { flex: none; }
+.ubuntu .prompt-actions:has(button:nth-child(3)) button + button { border-right: 0; border-top: 1px solid var(--u-line); }
+.ubuntu .prompt-actions button.primary { color: var(--u-accent-fg); }
+.ubuntu .prompt-actions button.danger { color: var(--u-danger); }
+.ubuntu .prompt-actions button:hover { background: var(--k-hover); }
+.ubuntu .prompt-actions button:active { background: var(--k-press); }
+.ubuntu .prompt-actions button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -4px; border-radius: 6px; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .prompt { animation: ubuntu-bubble 150ms ease-out; } .ubuntu .prompt-layer { animation: ubuntu-show 120ms linear; } }
