@@ -2932,7 +2932,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 /* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
-.arcadia[m-sidebar-fixed] .notice { top: 48px; }
+.arcadia[m-sidebar-fixed] .notice { top: 56px; }
 .arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 9px); }
 .arcadia[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 364px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
