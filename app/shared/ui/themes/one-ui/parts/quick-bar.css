@@ -41,7 +41,7 @@ m-quick-bar .one-ui .quick-open kbd { flex: none; margin: 0; padding: 0; backgro
 .one-ui .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .one-ui .quick-list .quick-menu-item { display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 19px; background: none; color: inherit; font: inherit; text-align: left; }
 .one-ui .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: var(--k-select); }
-.one-ui .quick-tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9px; corner-shape: squircle; background: color-mix(in srgb, var(--row-color, #77767b) 22%, transparent); font-size: 13px; }
+.one-ui .quick-tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9px; background: color-mix(in srgb, var(--row-color, #77767b) 22%, transparent); font-size: 13px; }
 .one-ui .iconless > .quick-tile { width: 12px; height: 12px; margin: 0 6px; border-radius: 6px; background: var(--row-color, #77767b); }
 .one-ui .quick-label { font-weight: 600; }
 .one-ui .quick-none { margin: 0; padding: 18px; color: var(--k-surface-muted); font-weight: 600; text-align: center; }

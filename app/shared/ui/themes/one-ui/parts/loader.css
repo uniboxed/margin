@@ -34,4 +34,4 @@
 @media (prefers-reduced-motion: no-preference) { .one-ui .opening-icon { animation: one-ui-splash 420ms var(--spring); } }
 @media (prefers-reduced-motion: reduce) { .one-ui .opening::after, .arcadia.one-ui > m-startup::after, .arcadia.one-ui[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.one-ui m-pane-loader > m-pane-spinner { animation: none !important; } }
 @keyframes one-ui-splash { from { opacity: 0; transform: scale(.6); } }
-.arcadia.one-ui .opening-icon:not(.app) { corner-shape: squircle; }
+.arcadia.one-ui .opening-icon:not(.app) { }

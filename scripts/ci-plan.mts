@@ -129,7 +129,8 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const THEME_SHARDS = 2;
   const own = new Map([...PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]), [EXAMPLE.id, EXAMPLE.test] as [string, string]].filter(([, f]) => themeTests.includes(f)));
   const owns = new Set(own.values());
-  const looped = themeTests.filter((f) => readFileSync(join(root, f), 'utf8').includes('themesInScope('));
+  // (The looks' own test takes the themes given too, but has nothing for the kit's example.)
+  const looped = themeTests.filter((f) => f !== LOOKS_TEST && readFileSync(join(root, f), 'utf8').includes('themesInScope('));
   const agnostic = themeTests.filter((f) => !owns.has(f));
 
   let themes: Plan['themes'];
@@ -153,7 +154,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
     if (changedThemes.some((id) => arcadiaBuilt(id)) && themeTests.includes(LOOKS_TEST)) picked.add(LOOKS_TEST);
     for (const f of changedTests) picked.add(f);
     // A looped test changed itself: in every theme. Else the reference theme (if the runtime changed) and the themes changed.
-    const scope = changedTests.some((f) => looped.includes(f)) ? '' : [runtime.length ? 'reference' : null, ...changedThemes].filter(Boolean).join(',');
+    const scope = changedTests.some((f) => f === LOOKS_TEST || looped.includes(f)) ? '' : [runtime.length ? 'reference' : null, ...changedThemes].filter(Boolean).join(',');
     const why = [
       runtime.length ? `the theme suite's code changed (${runtime.slice(0, 3).join(', ')}${runtime.length > 3 ? ', …' : ''}): the theme-agnostic tests` : null,
       changedThemes.length ? `theme folders changed (${changedThemes.join(', ')}): their own tests` : null,

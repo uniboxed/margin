@@ -32,5 +32,5 @@
   output:not(:empty) + .ui-foot { margin-top: 0; }
   .ui-foot .ui-button { min-height: 42px; border-radius: 21px; }
   .empty strong { font: 700 18px/1.35 var(--k-font); letter-spacing: 0; }
-  .empty svg { box-sizing: border-box; width: 84px; height: 84px; padding: 20px; border-radius: 32px; corner-shape: squircle; background: var(--fill); color: #ffffff; opacity: 1; }
+  .empty svg { box-sizing: border-box; width: 84px; height: 84px; padding: 20px; border-radius: 32px; background: var(--fill); color: #ffffff; opacity: 1; }
 }

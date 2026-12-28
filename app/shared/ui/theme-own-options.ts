@@ -202,7 +202,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'palette', name: 'Color scheme', help: 'In dark mode all three are Breeze Dark.', choices: [own(null, 'Breeze'),
       own('twilight', 'Twilight', (css) => `${css}.arcadia.plasma :is(.panel,.palette,.library,.release-pop,.margin-sidebar .editor,.chip-tip,m-tool-hint,.toast-pill,.notice){color-scheme:dark;color:var(--k-fg)}.arcadia.plasma .palette .cmd-icon img{filter:invert(1) hue-rotate(180deg)}@layer margin-library-panels{:host{color-scheme:dark}}@layer margin-activity{:host{color-scheme:dark}}`),
       own('classic', 'Classic', (css) => decl(decl(decl(css, ['--head'], (v) => v.replace('#dee0e2', '#eff0f1')), ['--cap'], (v) => (v === 'var(--head)' ? 'light-dark(#475057,#292c30)' : v)), ['--cap-fg'], () => '#fcfcfc'))] },
-    { id: 'panel', name: 'Panel', choices: [own(null, 'Floating'), own('edge', 'On the window’s edge', (css) => `${decl(css, ['--gap'], () => '0px')}.arcadia.plasma .panel,.arcadia.plasma .margin-sidebar::before,.arcadia.plasma :is(.page,.card-edge,.launcher-slot,.page-loader){border-radius:0!important}`)] },
+    { id: 'panel', name: 'Panel', choices: [own(null, 'Floating'), own('flush', 'On the window’s edge', (css) => `${decl(css, ['--gap'], () => '0px')}.arcadia.plasma .panel,.arcadia.plasma .margin-sidebar::before,.arcadia.plasma :is(.page,.card-edge,.launcher-slot,.page-loader){border-radius:0!important}`)] },
   ],
   platinum: [
     { id: 'palette', name: 'Variation', help: 'For scroll bars, menus and icons.', sample: ['#ccccff', '#9999ff', '#6666cc', '#333399'], choices: [scheme(null, 'Lavender'), scheme('azul', 'Azul', variation('#93b6ea', '#7599d0', '#6686b7', '#4a6999')),

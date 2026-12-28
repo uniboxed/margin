@@ -16,7 +16,8 @@ the page, and you can pick one, change one or write your own.
   nothing has to move: not your accounts, not your passwords, not your extensions.
 - **An interface you can redesign.** Everything Margin shows (the tabs and spaces, the palette, menus, notices, the
   new-tab page) is drawn by a theme: an HTML template with a slot for the page, and its CSS. A theme decides where the
-  page sits and what surrounds it. Three come built in, and themes of your own can be imported.
+  page sits and what surrounds it. Twenty-five come built in, and themes of your own can
+  be imported.
 - **Never inside your pages.** Margin.app draws its interface in its own windows around the browser's, so websites
   are left untouched and the interface doesn't reload or flicker as pages change.
 - **Private by design.** No accounts, no analytics, no servers. In Safari, which gives extensions no tab icons, Margin
@@ -41,7 +42,14 @@ the page, and you can pick one, change one or write your own.
 | **Liquid Glass** | macOS's own glass: a floating glass sidebar, glass capsules and a glass command bar over a soft ground in the space's color (the system's real glass in Margin.app on macOS 26 and later, translucent fills elsewhere) |
 | **Material** | Android's: every color worked out from the space's, tabs as a grouped list, big round shapes |
 | **8-Bit** | an 8-bit game, calm, light and dark: a dotted paper or night ground, notched corners, pixel type and a coin per space |
-| **Windows 95, XP, 7, 11 and Phone, Mac OS X, GNOME, IBM Carbon, shadcn, One UI, Mondrian, Transit Map, Dot Matrix** | flat blocks of color, very full lists, and the looks of systems and apps, today's and older ones |
+| **Windows 95, XP, 7, 11 and Phone** | Microsoft's, one after the other: bevels and a taskbar, the blue task pane, glass, soft layers, tiles |
+| **Macintosh, Mac OS 9, Mac OS X** | Apple's from 1984, 1999 and the first years of the Dock |
+| **Ubuntu, GNOME, KDE Plasma, Omarchy** | four Linux desktops: a dock at the side, a header bar, a floating panel, tiles and a bar run from the keyboard |
+| **MS-DOS, BeOS, NeXTSTEP** | two panels of text and a command line, yellow tabs and a Deskbar, black title bars and a dock of tiles |
+| **shadcn, One UI, IBM Carbon** | the looks of design systems: hairlines, big round cards over a taskbar, ruled tables under a black header |
+| **Mondrian, Transit Map, Dot Matrix** | tabs as blocks of color, lines and stations for very full lists, a display made of dots |
+
+A theme is named after what it's like. Those names belong to their owners, who have nothing to do with Margin.
 
 All of them are in the theme store inside Margin (a space's menu › Change Theme…), with pictures and each one's options.
 

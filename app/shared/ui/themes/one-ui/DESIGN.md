@@ -22,7 +22,7 @@ artwork, type or marks is used.
 | Accent | the space's color, blue `#0381fe` without one. Under white words (`--fill`) no lighter than `oklch` .55; as words and signs (`--key`) .47 in light, .8 in dark; behind words (`--wash`) .945 and .33 |
 | Dark in both | the Now Bar and a toast, `#23242b` / `#33343c`, white on them |
 | Corners | windows 26, cards 24, sheets and menus 28 to 34, rows 18, whatever is a pill half its height |
-| Icons | rounded squares (`corner-shape: squircle` where the engine has it), 22 in a row, 30 with a color in Settings and the Library, 60 on the home screen |
+| Icons | rounded squares, 22 in a row, 30 with a color in Settings and the Library, 60 on the home screen |
 | Sizes | row 40, a row of Settings 46 and more, address 46, taskbar's pills 50, the page's bar 44 |
 | Lines | between rows of a card only, from where the words begin; no line round anything, but a hairline of light round what floats in dark, where a dark page would swallow it |
 | Shadows | only under what floats: a pill `0 3px 14px` at 11%, a sheet `0 8px 30px` at 20% |

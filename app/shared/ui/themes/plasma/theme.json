@@ -4,7 +4,7 @@
   "name": "KDE Plasma",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "A floating panel, a title bar and breadcrumbs in Breeze gray",
+  "tagline": "A floating panel and Breeze’s soft gray",
   "description": "Like a KDE desktop: flat gray bars, places at the left, a command bar that drops from the top, and a panel floating at the bottom with your spaces and favorites. Drawn for Margin, not made by KDE.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-NotoSans.txt. Icons: GPL 3.0, see icons/LICENSE-Margin.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

@@ -4,7 +4,7 @@
   "name": "NeXTSTEP",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Black title bars, a dock of tiles, light gray bevels, 1989",
+  "tagline": "Black title bars and a dock of tiles, 1989",
   "description": "A gray workspace like a 1989 workstation's: a main menu that stays open, black title bars, white for what's chosen, a shelf of spaces and a dock of square tiles.",
   "licence": "Fonts: Aileron, CC0, see fonts/LICENSE-Aileron.txt; Workspace Sans, SIL Open Font License 1.1, see fonts/OFL-WorkspaceSans.txt. Icons and the clock's figures: drawn for Margin, see icons/SOURCES.txt",
   "modes": [

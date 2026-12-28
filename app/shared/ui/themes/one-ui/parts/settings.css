@@ -20,7 +20,7 @@
 .one-ui .settings-category:active { background: var(--k-press); }
 .one-ui .settings-category:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 /* (A sign's color is its place's own, the same in light and dark, white on it.) */
-.one-ui .category-icon, .one-ui .library .u-sign { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; corner-shape: squircle; background: var(--c, #69707f); color: #ffffff; }
+.one-ui .category-icon, .one-ui .library .u-sign { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; background: var(--c, #69707f); color: #ffffff; }
 .one-ui [data-category="appearance"] > .category-icon { --c: #7a5ae6; }
 .one-ui [data-category="tabs"] > .category-icon { --c: #2b76e5; }
 .one-ui [data-category="browsing"] > .category-icon { --c: #0f8a80; }

@@ -19,7 +19,7 @@
 .arcadia.one-ui .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 6px; border-radius: 28px; background: var(--k-surface); }
 .arcadia.one-ui .site-card .site-manage { grid-column: 1 / -1; height: 38px; color: var(--key); font-weight: 700; }
 .arcadia.one-ui .site-tiles > div { position: relative; display: grid; place-items: center; }
-.arcadia.one-ui .site-card .site-pin { width: 48px; height: 48px; border-radius: 18px; corner-shape: squircle; font-size: 17px; font-weight: 700; }
+.arcadia.one-ui .site-card .site-pin { width: 48px; height: 48px; border-radius: 18px; font-size: 17px; font-weight: 700; }
 .arcadia.one-ui .site-card .site-pin m-ext-icon { width: 24px; height: 24px; }
 .arcadia.one-ui .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 2px; top: -4px; width: 22px; height: 22px; border-radius: 11px; background: light-dark(#dcdee6, #4d4e58); box-shadow: 0 0 0 2px var(--k-surface); color: var(--k-surface-fg); }
 .arcadia.one-ui .site-card .site-tiles button[data-tool=pin][aria-pressed=true] { background: var(--fill); color: #ffffff; }
@@ -50,5 +50,5 @@
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
   .site-actions .ui-button { height: 44px; padding: 0; }
   .site-tiles .ui-button { height: 48px; padding: 0; }
-  .site-tiles > .ui-button:not(.site-manage) { justify-self: center; width: 48px; border-radius: 18px; corner-shape: squircle; }
+  .site-tiles > .ui-button:not(.site-manage) { justify-self: center; width: 48px; border-radius: 18px; }
 }

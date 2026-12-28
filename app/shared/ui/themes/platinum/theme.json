@@ -4,7 +4,7 @@
   "name": "Mac OS 9",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Windows with ribbed title bars on a desktop, 1999",
+  "tagline": "Ribbed title bars on a desktop, 1999",
   "description": "A small desktop: your tabs a list window, the page a window of its own, both with ribbed title bars. Spaces are tabs at the bottom edge beside a control strip.",
   "licence": "Fonts: CC0 1.0, see fonts/LICENSE-Platinum.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

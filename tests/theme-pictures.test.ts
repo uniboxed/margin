@@ -13,7 +13,7 @@ import { PICTURES, pictureHash } from '../scripts/theme-pictures.ts';
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 const KB = 1024;
 // A card's picture, one of a theme's page, and all of one theme's together: Margin.app carries every theme's.
-const LIMIT = { card: 18 * KB, page: 50 * KB, theme: 330 * KB };
+const LIMIT = { card: 20 * KB, page: 58 * KB, theme: 480 * KB }; // (Macintosh's, black and white points all over; most are at 300 to 360)
 
 test('every built-in theme has every picture, light and dark, each a small WebP', () => {
   const files = new Set(readdirSync(PICTURES));

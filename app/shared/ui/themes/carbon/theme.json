@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "A black header, tabs in a ruled table",
-  "description": "Like a product made with IBM’s Carbon design system: a black header made of cells, your spaces as tabs under it, everything else in ruled tables on layers of gray, and one blue. Drawn for Margin, not made by IBM.",
+  "description": "Like a product made with IBM’s Carbon design system: a black header made of cells, your spaces as tabs under it, the rest in ruled tables on layers of gray, and one blue. Not made by IBM.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-IBMPlexSans.txt. Icons: GPL 3.0, see icons/LICENSE-Margin.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

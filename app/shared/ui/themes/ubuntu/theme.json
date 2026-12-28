@@ -4,7 +4,7 @@
   "name": "Ubuntu",
   "version": "1.0.0",
   "author": "Margin",
-  "tagline": "A black panel, a dock at the edge and an orange dot",
+  "tagline": "A black panel, a dock and an orange dot",
   "description": "Like an Ubuntu desktop: the date in a black panel, your favorites and spaces in the dock at the edge, and one window with round corners on aubergine. Orange dots show what’s open.",
   "licence": "Fonts: Ubuntu Font Licence 1.0, see fonts/LICENSE-UbuntuSans.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

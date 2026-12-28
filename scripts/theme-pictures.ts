@@ -28,6 +28,8 @@ const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); ret
 const KEPT: Record<PictureShot, [width: number, quality: number]> = {
   card: [640, 0.74], window: [1440, 0.68], sidebar: [1120, 0.68], palette: [1120, 0.62], split: [1200, 0.6], settings: [1200, 0.6],
 };
+/** The most a picture may weigh: one over it (a theme drawn in points, Macintosh, MS-DOS) is kept less closely till it's under, to a third at the least. */
+const MOST = { card: 17 * 1024, page: 36 * 1024 };
 
 /** What a built-in theme's pictures are drawn from, as one hash: its template, style sheet, fonts, images and layout as
  *  Margin ships them, and the sample and shots of this script. Its words (name, tagline, description) aren't in it. */
@@ -113,8 +115,8 @@ export async function paperAndInk(page: Page, png: Buffer): Promise<{ paper: str
 }
 
 /** A PNG as WebP, `width` pixels wide: encoded by Chromium, so nothing else has to be installed. */
-async function webp(page: Page, png: Buffer, width: number, quality: number): Promise<Buffer> {
-  const out = await page.evaluate(async ([src, width, quality]) => {
+async function webp(page: Page, png: Buffer, width: number, quality: number, most: number): Promise<Buffer> {
+  const out = await page.evaluate(async ([src, width, quality, most]) => {
     const img = new Image();
     img.src = src;
     await img.decode();
@@ -122,8 +124,10 @@ async function webp(page: Page, png: Buffer, width: number, quality: number): Pr
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/webp', quality).split(',')[1];
-  }, [`data:image/png;base64,${png.toString('base64')}`, width, quality] as const);
+    let q = quality, data = c.toDataURL('image/webp', q).split(',')[1];
+    while (data.length * 3 / 4 > most && q > 0.36) data = c.toDataURL('image/webp', q -= 0.06).split(',')[1];
+    return data;
+  }, [`data:image/png;base64,${png.toString('base64')}`, width, quality, most] as const);
   return Buffer.from(out, 'base64');
 }
 
@@ -153,7 +157,7 @@ async function draw() {
       for (const shot of PICTURE_SHOTS) for (const mode of PICTURE_MODES) {
         await stage(page, id, shot, mode);
         const png = await page.screenshot({ animations: 'disabled', clip: SHOT_VIEW[shot].clip });
-        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, ...KEPT[shot]));
+        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, ...KEPT[shot], shot === 'card' ? MOST.card : MOST.page));
         if (other) writeFileSync(join(out, pictureName(id, shot, mode).replace('.webp', '.png')), png);
         if (shot === 'card') colors[mode] = await paperAndInk(page, png);
       }

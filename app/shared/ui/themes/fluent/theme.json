@@ -4,7 +4,7 @@
   "name": "Windows 11",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Soft layers, a taskbar and a thin accent line",
+  "tagline": "Soft layers, a taskbar, a thin accent line",
   "description": "A soft wash of your space’s color, your spaces and the address in the title bar, and your favorites in the middle of a taskbar.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: MIT, see icons/LICENSE-FluentIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

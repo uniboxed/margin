@@ -4,7 +4,7 @@
   "name": "MS-DOS",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Two panels of text, a command line and a row of keys, 1990",
+  "tagline": "Two text panels and a row of keys, 1990",
   "description": "Your tabs and the page as two blue panels in text, with a menu bar, a command line and a row of keys.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-BlockZone.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

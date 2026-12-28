@@ -10,7 +10,7 @@
 .one-ui[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .one-ui .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 10px 0 18px; border-radius: 26px; background: light-dark(#ffffff, #303138); box-shadow: 0 1px 5px light-dark(rgb(18 21 34 / 8%), transparent); }
 .arcadia.one-ui .palette .search-icon.k-i { flex: none; width: 22px; height: 22px; color: var(--key); }
-.one-ui .palette .field-icon { flex: none; width: 22px; height: 22px; border-radius: 7px; corner-shape: squircle; }
+.one-ui .palette .field-icon { flex: none; width: 22px; height: 22px; border-radius: 7px; }
 .one-ui .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: var(--key); font: inherit; font-size: 17px; }
 .one-ui .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
 .one-ui .palette .query::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -53,7 +53,7 @@
 .one-ui .palette .result:hover .row-x, .one-ui .palette [aria-selected=true] .row-x { visibility: visible; }
 .one-ui .palette .row-x:hover { background: var(--k-press); }
 /* A command: its sign on a soft rounded square, its words, a space's or a folder's name in them as a tag, its keys. */
-.one-ui .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; corner-shape: squircle; background: light-dark(#e6e8ef, #3f4049); }
+.one-ui .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; background: light-dark(#e6e8ef, #3f4049); }
 .one-ui .palette .cmd-icon img { width: 18px; height: 18px; }
 @media (prefers-color-scheme: dark) { .one-ui:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
 .one-ui[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }

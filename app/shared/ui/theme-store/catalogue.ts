@@ -48,7 +48,7 @@ export type ThemeGroup = typeof THEME_GROUPS[number]['id'];
 // Whose icons a licence file in a theme's icons/ is for, by its name; a theme with none has icons drawn for it.
 const ICON_SETS: Record<string, string> = {
   GnomeIcons: 'GNOME', FluentIcons: 'Fluent UI', Phosphor: 'Phosphor', Ionicons: 'Ionicons', CarbonIcons: 'Carbon',
-  Pixelarticons: 'Pixelarticons', Iconoir: 'Iconoir', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
+  Margin: 'Drawn for it', Pixelarticons: 'Pixelarticons', Iconoir: 'Iconoir', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
 };
 const FONT_NAMES: Record<string, string> = {
   Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', Barlow: 'Barlow',
@@ -57,7 +57,7 @@ const FONT_NAMES: Record<string, string> = {
   UbuntuSans: 'Ubuntu Sans',
   NotoSans: 'Noto Sans',
   WorkspaceSans: 'Workspace Sans',
-  BlockZone: 'BlockZone',
+  BlockZone: 'BlockZone', JetBrainsMono: 'JetBrains Mono', Aileron: 'Aileron', Nacelle: 'Nacelle', Carouge: 'Carouge',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);
 

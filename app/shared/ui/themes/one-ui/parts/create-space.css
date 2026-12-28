@@ -18,7 +18,7 @@
 .one-ui .margin-sidebar .ns-field.ns-colors { flex-wrap: wrap; justify-content: center; gap: 12px; padding: 17px 12px; border-bottom: 0; border-radius: 0 0 24px 24px; }
 .one-ui .margin-sidebar .ns-name { position: relative; }
 .one-ui .margin-sidebar .ns-name:has(.ns-input:focus)::after { content: ""; position: absolute; inset: 4px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--ring); pointer-events: none; }
-.one-ui .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 14px; corner-shape: squircle; background: var(--k-field); }
+.one-ui .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 14px; background: var(--k-field); }
 .one-ui .margin-sidebar .ns-icon-box:hover { background: var(--k-field-hover); }
 .arcadia.one-ui .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 18px; height: 18px; pointer-events: none; }
 .one-ui .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: transparent; font-size: 17px; text-align: center; }

@@ -4,7 +4,7 @@
   "name": "BeOS",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Yellow tabs on gray frames and a Deskbar in the corner, 1998",
+  "tagline": "Yellow tabs, gray frames, a Deskbar, 1998",
   "description": "Your tabs in a Deskbar in the corner, the page a window with a yellow tab, and a small desktop for every space.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Nacelle.txt. Icons: drawn for Margin, GPL-3.0-or-later, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],

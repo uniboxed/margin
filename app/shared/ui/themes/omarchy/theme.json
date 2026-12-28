@@ -4,8 +4,8 @@
   "name": "Omarchy",
   "version": "1.0.0",
   "author": "Margin",
-  "tagline": "Tiles, a bar on top and one accent border, in one palette",
-  "description": "A tiling desktop you drive from the keyboard: a bar across the top with your spaces as numbers, square tiles on an evening sky, and one thin border on what’s in front. Mono type everywhere, Settings as a well kept config file, nineteen palettes.",
+  "tagline": "Tiles, a bar on top, one accent border",
+  "description": "A tiling desktop driven from the keyboard: a bar on top with your spaces as numbers, square tiles, one thin border on what’s in front. Mono type everywhere, Settings as a config file, many palettes.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-JetBrainsMono.txt. Colors of the palettes: MIT, see LICENSE-Palettes.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

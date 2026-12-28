@@ -75,7 +75,7 @@
 .arcadia.one-ui .margin-sidebar .folder-icon .fold-front svg.k-i, .arcadia.one-ui .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.one-ui .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
 .arcadia.one-ui .folder-icon:has(.folder-mark) svg.k-i { visibility: hidden; }
-.arcadia.one-ui .margin-sidebar .folder-icon:has(.folder-mark) { border-radius: 8px; background: var(--wash); corner-shape: squircle; }
+.arcadia.one-ui .margin-sidebar .folder-icon:has(.folder-mark) { border-radius: 8px; background: var(--wash); }
 .arcadia.one-ui .margin-sidebar .folder-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; line-height: 1; }
 .arcadia.one-ui .margin-sidebar .folder .u-arrow.k-i { flex: none; width: 18px; height: 18px; color: var(--k-muted); transform: rotate(-90deg); }
 .arcadia.one-ui .margin-sidebar .folder.open .u-arrow.k-i { transform: none; }
@@ -157,4 +157,4 @@
 
 /* Starting: the card with its rows' places. */
 .arcadia.one-ui[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 14px 70px 94px 44px; border-radius: 6px; background: var(--k-press); box-shadow: 0 40px 0 var(--k-press), 0 80px 0 var(--k-press); }
-.arcadia.one-ui .fav:not(.app) { corner-shape: squircle; }
+.arcadia.one-ui .fav:not(.app) { }
