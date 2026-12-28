@@ -20,7 +20,8 @@
 //!   one of its phrases, its title `TITLE_PHRASE` higher): a word's start (the title's start 160, another word's 120),
 //!   else inside a word (100), else its letters in order (5 per letter next to the last, 1 apart, 3 more at a word's
 //!   start); each + 2 per letter typed − 0.1 per place in − 0.01 per letter of the field. Commands only from three
-//!   letters inside a word (`LOOSE_COMMAND` lower); apps only by a word's start of their name; history rows by a
+//!   letters inside a word (`LOOSE_COMMAND` lower), or when each letter starts a word of the phrase ("nqt": New Quick
+//!   Tab; letters anywhere made "print" offer Picture in Picture); apps only by a word's start of their name; history rows by a
 //!   word's start, or from three letters inside a word, never by letters in order (thousands of pages: scattered
 //!   letters would match most of them).
 //! - `prior` (Arc's archetype prior, the space): an open tab of this space, of another; a tab not open (kept); a pin;
@@ -39,7 +40,8 @@
 //! - `current` (Arc's `derankCurrentItemURL`): the tab in front lowered; `searchPage`: a page of search results lowered.
 //!
 //! **Order**: a command whose title or alias is typed in full (Arc's exact hot word) first of all; then the top hit (the
-//! best row, when it's a clear match or learned for this text: `LEARN_TOP`); then the typed text's own row (Open… or
+//! best row, when it's a clear match or learned for this text: `LEARN_TOP`; never a command that closes something, which
+//! only its words in full put first: "cl" and Return closed a tab; nor the tab in front, which Return wouldn't change); then the typed text's own row (Open… or
 //! Search for…; none above it when the search was what was picked for this text); the engine's suggestions; the rest by
 //! score (at most `OWN_MAX` with the top hit), then archived pages (`ARCHIVE_MAX`, never a search page). Ties: the
 //! most recently used first, then the order given. Nothing typed: tabs then pins, by prior then last use, the tab in
@@ -173,8 +175,8 @@ impl Kind {
             _ => return None,
         })
     }
-    /// The shortest typed word found inside a word, and by its letters in order (`usize::MAX`: never), and how much
-    /// lower such a match is.
+    /// The shortest typed word found inside a word, and by its letters in order (`usize::MAX`: never; a command's each
+    /// starting a word), and how much lower such a match is.
     fn loose(self, w: &Weights) -> (usize, usize, f64) {
         match self {
             Kind::Tab | Kind::Pin | Kind::Archive => (1, 1, 0.0),
@@ -203,6 +205,8 @@ pub struct Candidate {
     pub current: bool,
     pub disabled: bool,
     pub search_page: bool,
+    /// A command that closes tabs or a window (commands.rs `CLOSES`).
+    pub closes: bool,
     /// Its last use (ms; 0 none): a history row's last visit.
     pub used: f64,
     /// A history row's visits (0: not one).
@@ -364,6 +368,24 @@ impl<'a> Text<'a> {
         None
     }
 
+    /// Whether each of the token's letters starts a word of it, in order ("nqt": New Quick Tab).
+    fn initials(&self, token: &str) -> bool {
+        let mut from = 0usize;
+        let mut buf = [0u16; 2];
+        let mut text = [0u8; 4];
+        token.chars().all(|ch| {
+            let c = ch.encode_utf16(&mut buf);
+            let s: &str = ch.encode_utf8(&mut text);
+            while let Some(at) = self.index_of(s, c, from) {
+                from = at + 1;
+                if self.is_word_start(at) {
+                    return true;
+                }
+            }
+            false
+        })
+    }
+
     /// The token's letters in order in it (each code point looked for from just after the last one's first unit).
     fn letters_in_order(&self, token: &str) -> f64 {
         let mut score = 0.0;
@@ -415,7 +437,7 @@ fn field_score(kind: Kind, w: &Weights, field: &Text<'_>, token: &str, t: &[u16]
     {
         return 100.0 + 2.0 * l - 0.1 * at as f64 - 0.01 * n - loose;
     }
-    if t.len() >= scattered {
+    if t.len() >= scattered && (kind != Kind::Command || field.initials(token)) {
         let s = field.letters_in_order(token);
         if s > f64::NEG_INFINITY {
             return s - 0.01 * n - loose;
@@ -748,15 +770,17 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
     let archived: Vec<&Scored<'_>> = archived.iter().filter(|s| !s.c.search_page).take(w.archive_max).collect();
 
     // The top hit: the best row when it's a clear match of the text, or learned for it; a command only when no tab or
-    // pin is one; none above an address typed, nor when the search was what was picked for this text.
+    // pin is one; none above an address typed, nor when the search was what was picked for this text. (Never a command
+    // that closes something, nor the tab in front: a tab or pin that is one may take its place, another command not.)
     let typed_u = units(&typed);
     let go_learned = if input.go == Go::Search { learned_for(w, &input.learned, GO_KEY, &typed_u) } else { 0.0 };
-    let site_hit = own.iter().position(|s| matches!(s.c.kind, Kind::Tab | Kind::Pin) && clear(s.c, &typed));
-    let top = match own.first() {
-        Some(first) if input.go != Go::Url => {
+    let may = |s: &Scored<'_>| !s.c.closes && !s.c.current;
+    let site_hit = own.iter().position(|s| may(s) && matches!(s.c.kind, Kind::Tab | Kind::Pin) && clear(s.c, &typed));
+    let top = match own.iter().enumerate().find(|(_, s)| may(s)) {
+        Some((i, first)) if input.go != Go::Url => {
             let learned_top = first.learned >= w.learn_top && !first.c.disabled && !first.c.search_page;
             if (clear(first.c, &typed) || learned_top) && go_learned <= first.learned {
-                Some(if first.c.kind == Kind::Command && !learned_top { site_hit.unwrap_or(0) } else { 0 })
+                if first.c.kind == Kind::Command && !learned_top { site_hit.or((i == 0).then_some(i)) } else { Some(i) }
             } else {
                 None
             }
@@ -811,6 +835,7 @@ impl Candidate {
             current: flag(o, "current"),
             disabled: flag(o, "disabled"),
             search_page: flag(o, "searchPage"),
+            closes: flag(o, "closes"),
             used: o.get("used").and_then(Value::as_f64).unwrap_or(0.0),
             visits: o.get("visits").and_then(Value::as_u64).map_or(0, |n| n.min(u64::from(u32::MAX)) as u32),
         })

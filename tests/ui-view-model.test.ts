@@ -63,7 +63,7 @@ test('rows: icons from the stored favicons, a letter and color without one, slee
   assert.equal(row(14).letter, 'N');
   assert.match(row(14).color, /^hsl\(\d+ 55% 48%\)$/);
   assert.equal(row(15).title, 'https://shop.example/', 'no title: its address (as Arcadia)');
-  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'title', 'url']);
+  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'sound', 'title', 'url']);
   assert.deepEqual([pin('pa').open, pin('pa').tabId, pin('pa').asleep, pin('pa').nested], [true, 11, true, true], 'a pin open in a sleeping tab');
   assert.deepEqual([pin('pb').open, pin('pb').tabId, pin('pb').active], [false, null, false], 'a pin not open');
   assert.deepEqual([pin('pc').active, pin('pc').folderId], [true, 'f2']);
@@ -322,11 +322,11 @@ test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and
     prompt: { id: 'app', title: 'Install Margin.app', text: 'Margin needs its app on the Mac.', actions: [{ id: 'ok', label: 'Install', primary: true }] } });
   // Each asked for in the UI: there.
   assert.equal(vm.menu!.label, 'Tab');
-  assert.deepEqual(vm.editor!.labels, { title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
-  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
+  assert.deepEqual(vm.editor!.labels, { title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
+  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', closeLabel: 'Close', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
   assert.deepEqual([vm.prompt!.title, vm.prompt!.text, vm.prompt!.actions.map((a) => a.label)], ['Install Margin.app', 'Margin needs its app on the Mac.', ['Install']]);
   const plain = build(state, { notice: { id: 'n', text: 'Hi' } });
-  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false });
+  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false, closeLabel: 'Close' });
   assert.equal(plain.prompt, null);
 });
 
@@ -366,6 +366,19 @@ test('a tab playing sound: its row marked, and unmarked when it stops', () => {
   const row = (state: ViewModelInput['state']) => build(state).space.today.find((r) => r.id === 31);
   assert.equal(row(tab(true))?.audible, true, 'its row marked');
   assert.equal(row(tab())?.audible, false);
+});
+
+test('a row\'s speaker says what it does: Mute Tab while it plays, Unmute Tab for a muted one, silent or not; in a split\'s row and the player too', () => {
+  const tab = (id: number, extra = {}) => ({ id, windowId: W, url: `https://t${id}.test/`, title: `t${id}`, active: id === 1, ...extra });
+  const vm = build(plainState({
+    tabs: [tab(1), tab(2, { audible: true }), tab(3, { audible: true, muted: true }), tab(4, { muted: true }), tab(5, { audible: true }), tab(6, { muted: true }), tab(7, { audible: true, pinnedBy: 'p' })],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t7.test/', title: 'Pinned', pos: 0 }],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-5', 't-6'], ratios: [0.5, 0.5] }],
+  }), { media: [{ id: 'tab:3', source: 'tab', tabId: 3, title: 'A song', subtitle: '', artwork: null, playing: true, muted: true, canPrev: false, canNext: false, updatedAt: Date.now() + 1000, pausedAt: null }] as UiState['media'] });
+  assert.deepEqual(Object.fromEntries(vm.space.today.map((t) => [t.id, t.sound])), { 1: '', 2: 'Mute Tab', 3: 'Unmute Tab', 4: 'Unmute Tab' });
+  assert.equal(vm.space.pins[0].sound, 'Mute Tab');
+  assert.deepEqual(vm.space.splits[0].panes.map((p) => [p.audible, p.muted, p.sound]), [[true, false, 'Mute Tab'], [false, true, 'Unmute Tab']]);
+  assert.deepEqual([vm.media?.tabId, vm.media?.sound], [3, 'Unmute Tab']);
 });
 
 test('dedicated Settings shows its controls without start-page sections in every theme', () => {
@@ -518,6 +531,17 @@ test('view model: each space\'s profile named, as Margin.app tells them', () => 
   assert.deepEqual(named({}), [['', false], ['', false], ['', false]], 'none told: none');
 });
 
+
+test('the Library\'s archive says what it keeps once it\'s full, and a search that finds nothing offers the history', async () => {
+  const { libraryView } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 10, 25, 12).getTime();
+  const row = (i: number) => ({ id: `a${i}`, url: `https://x.example/${i}`, title: `T${i}`, closedAt: now - i, spaceId: 'home', icon: null, letter: 'T', color: '#888', isApp: false, ago: '' }) as never;
+  const full = Array.from({ length: 200 }, (_, i) => row(i)), archive = (over: object, list = full) => libraryView({ open: true, section: 'archive', ...over } as never, list, now);
+  assert.equal(archive({}).note, 'Margin keeps your last 200 archived tabs.');
+  assert.equal(archive({}, full.slice(1)).note, '', 'not full: nothing to say');
+  assert.equal(archive({ query: 'T1' }).note, '', 'a search isn\'t the whole list');
+  assert.deepEqual([archive({ query: 'nowhere' }).empty?.search, archive({}, []).empty?.search], [true, false]);
+});
 
 test('the Library\'s archived tabs as one list (items): each day\'s heading before its rows, as its groups hold them', async () => {
   const { libraryView } = await import('../app/shared/ui/view-model.ts');

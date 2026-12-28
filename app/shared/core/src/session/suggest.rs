@@ -6,7 +6,8 @@
 //! `NSWebServicesProviderWebSearch`: `NSProviderIdentifier`, `NSDefaultDisplayName`), again each time it starts, and
 //! macOS posts a notice when it changes; the shell reads it then and says it here (`engine_of_record`). An engine
 //! that isn't one of Safari's five (or none said): no suggestions, never another engine's, and the search goes to
-//! Google's, Safari's default (ui.rs `search_url`). Nothing is guessed from search addresses (DECISIONS.md).
+//! Google's, Safari's default (ui.rs `search_url`). Nothing is guessed from search addresses (DECISIONS.md). One named
+//! in Margin's Settings (`searchWith`, for who opens pages in another browser) is used instead.
 //!
 //! Suggestions: the engine's own (each answers the OpenSearch suggestions format, `["typed", ["s1", "s2", …]]`),
 //! asked only for what's typed (never an address), only while the person's setting has them on
@@ -74,6 +75,16 @@ pub const ENGINES: [Engine; 5] = [
     },
 ];
 
+/// Engines Margin can search with that aren't Safari's (Settings' "Search with"; shared/search.ts MORE_ENGINES): never
+/// read from the record.
+pub const MORE: [Engine; 1] = [Engine {
+    id: "brave",
+    name: "Brave Search",
+    record: "",
+    search: "https://search.brave.com/search?q=%s",
+    suggest: "https://search.brave.com/api/suggest?q=%s",
+}];
+
 /// The engine of macOS's web search record: by its provider identifier (reverse-DNS, `com.google.www`: one of its
 /// labels the engine's word), else by its name (as Safari's list names it, any case); neither one of Safari's: None.
 pub fn engine_of_record(identifier: Option<&str>, name: Option<&str>) -> Option<&'static Engine> {
@@ -87,6 +98,11 @@ pub fn engine_of_record(identifier: Option<&str>, name: Option<&str>) -> Option<
     ENGINES.iter().find(|e| !name.is_empty() && e.name.eq_ignore_ascii_case(name))
 }
 
+/// The engine Settings names (`searchWith`: one of Safari's or [`MORE`]'s, by its id); None: "Same as Safari".
+pub fn engine_named(id: &str) -> Option<&'static Engine> {
+    ENGINES.iter().chain(&MORE).find(|e| e.id == id)
+}
+
 /// The most characters a query asked for has (a longer one isn't a search being typed).
 pub const MOST_TYPED: usize = 100;
 /// The most suggestions read from an answer.
@@ -98,8 +114,28 @@ pub const KEEP: usize = 24;
 /// The largest answer read (bytes): every engine's is a few hundred.
 pub const LARGEST: usize = 64 * 1024;
 
+/// The endings of a file's name that are no real domain's ("node.js", "package.json"): one word with one is searched,
+/// not opened (shared/search.ts FILE_NAME, the same list).
+const FILE_ENDINGS: &[&str] = &[
+    "js", "jsx", "mjs", "cjs", "ts", "tsx", "vue", "json", "txt", "htm", "html", "css", "scss", "csv", "xml", "yml",
+    "yaml", "toml", "ini", "log", "sql", "php", "cpp", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "doc",
+    "docx", "xls", "xlsx", "ppt", "pptx", "exe", "dll", "dmg", "pkg", "iso", "apk", "rar", "gz", "mp3", "mp4", "wav",
+];
+
+/// Whether one word is an address: with a dot (a file's name isn't), this machine, or a name with a port.
+fn is_address(word: &str) -> bool {
+    let host = word.split(['/', '?', '#']).next().unwrap_or(word);
+    if let Some((name, port)) = host.split_once(':') {
+        let numbered = (2..=5).contains(&port.len()) && port.bytes().all(|b| b.is_ascii_digit());
+        return name.contains('.') || name == "localhost" || (numbered && name.chars().any(char::is_alphabetic));
+    }
+    let file = host == word && word.rsplit_once('.').is_some_and(|(_, end)| FILE_ENDINGS.contains(&end));
+    host == "localhost" || (word.contains('.') && !file)
+}
+
 /// What's typed, as asked for: trimmed, 1 to MOST_TYPED characters, never an address (a scheme's `://`, or one word
-/// with a dot and no space: shared/search.ts resolveInput's addresses), nor a line break. None: not asked.
+/// that's one: shared/search.ts resolveInput's addresses, tests/fixtures/typed-addresses.json), nor a line break. None:
+/// not asked.
 pub fn wanted(typed: &str) -> Option<String> {
     let q = trimmed(typed);
     let n = q.chars().count();
@@ -110,7 +146,7 @@ pub fn wanted(typed: &str) -> Option<String> {
     if lower.starts_with("about:") || lower.starts_with("data:") || lower.starts_with("mailto:") {
         return None;
     }
-    if !q.contains(char::is_whitespace) && (q.contains('.') || lower.starts_with("localhost")) {
+    if !q.contains(char::is_whitespace) && is_address(&lower) {
         return None;
     }
     Some(q.to_string())
@@ -167,7 +203,8 @@ pub enum Ask {
 /// The suggestions' state: the engine, each window's request in flight and the query typed since, the answers kept.
 #[derive(Default)]
 pub struct Suggest {
-    engine: Option<&'static Engine>,
+    record: Option<&'static Engine>,
+    chosen: Option<&'static Engine>,
     seq: u64,
     flying: BTreeMap<i64, Fetch>,
     next: BTreeMap<i64, String>,
@@ -175,20 +212,32 @@ pub struct Suggest {
 }
 
 impl Suggest {
-    /// The engine macOS's record names (None: none, or not Safari's); a change forgets what was asked of the last.
+    /// The engine macOS's record names (None: none, or not Safari's). Whether it's another than before.
     pub fn set_engine(&mut self, engine: Option<&'static Engine>) -> bool {
-        if self.engine == engine {
-            return false;
-        }
-        self.engine = engine;
-        self.flying.clear();
-        self.next.clear();
-        self.kept.clear();
-        true
+        let changed = self.record != engine;
+        self.follow(engine, self.chosen);
+        changed
     }
 
+    /// The engine Settings names ([`engine_named`]; None: the record's).
+    pub fn choose(&mut self, engine: Option<&'static Engine>) {
+        self.follow(self.record, engine);
+    }
+
+    // (Another engine than before: what was asked of the last is forgotten.)
+    fn follow(&mut self, record: Option<&'static Engine>, chosen: Option<&'static Engine>) {
+        let before = self.engine();
+        (self.record, self.chosen) = (record, chosen);
+        if self.engine() != before {
+            self.flying.clear();
+            self.next.clear();
+            self.kept.clear();
+        }
+    }
+
+    /// The one searches go to: the one Settings names, else the record's.
     pub fn engine(&self) -> Option<&'static Engine> {
-        self.engine
+        self.chosen.or(self.record)
     }
 
     fn known(&self, engine: &Engine, query: &str) -> Option<Vec<String>> {
@@ -198,7 +247,7 @@ impl Suggest {
 
     /// A window's ask for what's typed now (`on`: the person's setting).
     pub fn ask(&mut self, window: i64, typed: &str, on: bool) -> Ask {
-        let (Some(engine), Some(query), true) = (self.engine, wanted(typed), on) else {
+        let (Some(engine), Some(query), true) = (self.engine(), wanted(typed), on) else {
             self.next.remove(&window);
             return Ask::Clear;
         };
@@ -229,7 +278,7 @@ impl Suggest {
         status: i64,
         body: &[u8],
     ) -> (Option<(String, Vec<String>)>, Option<Fetch>) {
-        let Some(engine) = self.engine else { return (None, None) };
+        let Some(engine) = self.engine() else { return (None, None) };
         if self.flying.get(&window).map(|f| f.seq) != Some(seq) {
             return (None, None);
         }
@@ -284,6 +333,9 @@ mod tests {
         let ours: Vec<(String, String)> = ENGINES.iter().map(|e| (e.id.into(), e.search.into())).collect();
         assert_eq!(ours, listed);
         assert_eq!(ENGINES[0].search, super::super::ui::GOOGLE);
+        let more: Vec<Value> =
+            MORE.iter().map(|e| serde_json::json!({ "id": e.id, "name": e.name, "search": e.search })).collect();
+        assert_eq!(Value::Array(more), v["more"]);
     }
 
     #[test]
@@ -313,6 +365,15 @@ mod tests {
         }
         // (Words with a dot and a space are a search.)
         assert_eq!(wanted("node.js tutorial"), Some("node.js tutorial".into()));
+        // As the command bar takes them (tests/search.test.ts reads the same cases).
+        let path =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/typed-addresses.json");
+        let cases: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for (kind, asked) in [("address", false), ("words", true)] {
+            for typed in cases[kind].as_array().unwrap().iter().filter_map(Value::as_str) {
+                assert_eq!(wanted(typed).is_some(), asked, "{kind}: {typed}");
+            }
+        }
         assert_eq!(wanted(&"a".repeat(MOST_TYPED)), Some("a".repeat(MOST_TYPED)));
         assert_eq!(wanted(&"a".repeat(MOST_TYPED + 1)), None);
     }

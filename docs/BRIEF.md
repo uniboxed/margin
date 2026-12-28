@@ -295,7 +295,10 @@ Open **Settings › Smart Intelligence** in Margin.app. For **Quick work**, choo
 JSON. **Writing the Brief** has its own selection and Test. Each press sends only this fixed exercise to the selected
 provider. A remote provider may charge for it. This checks connectivity and structured replies, not summary quality.
 
-**Create a local Brief** looks at this space’s recent web tabs and Margin history once. It covers up to ten
+(Hidden since 2026-12-28, with the keys: nothing uses a chosen provider yet, so choosing one did nothing. Set
+`offersProviders` in `ShellBrief.swift` once something does; decisions/2026-12-28-settings.md.)
+
+**Create a Brief** looks at this space’s recent web tabs and Margin history once. It covers up to ten
 pages from the last 72 hours, including pages whose tabs have closed. Margin counts recorded visits and shows
 when each page was last active. A tab alone adds no visit. A page with recorded visits in different spaces or
 an unknown space is left out of the history input because history keeps one title per page. Search results are
@@ -309,7 +312,7 @@ Without the model, the same button gives a recap in recency order. No API key or
 or reopen the history page. A changed or deleted source requires a refresh. Leaving the category or space
 discards the result. This action grants no continuing access.
 
-**Open Brief** opens a dedicated tab in Margin.app on the Mac. **Create a local Brief** and **Refresh Brief**
+**Open Brief** opens a dedicated tab in Margin.app on the Mac. **Create a Brief** and **Refresh Brief**
 work on demand. Two optional features are available on this page.
 
 - **Show calendar** asks macOS for Calendar access on first use. Apple calls this full access. Margin only
@@ -324,7 +327,7 @@ work on demand. Two optional features are available on this page.
   clears the result and run times, so relaunching can produce a fresh update. No wake or background service
   is installed.
 
-On a Mac with Apple’s on-device model available, **Group recent tabs on this Mac** makes a one-time preview.
+On a Mac with Apple’s on-device model available, **Group Recent Tabs** makes a one-time preview.
 It uses up to ten distinct web tabs in the current space used in the last 72 hours. Only numbered titles go to
 Apple’s model on the Mac, regardless of either provider choice. Pick a title to return to that tab. Leaving
 Brief clears the preview. Tabs keep their order. With no usable groups, the titles appear in recency order.

@@ -1,6 +1,6 @@
 //! Link rules (piece 3, with [`super::splits`]): AT `normalizePattern`, `patternMatchesUrl`, `matchAirTrafficRule`
-//! (the first enabled match in `order`, a stable sort: equal orders keep the list's order, which `stateOf` sorted by
-//! `order` then the ids' `localeCompare`), M:1594-1624 `addAirTrafficRule` (`AIR_TRAFFIC_CAP` 100, a same pattern
+//! (the most exact enabled match, else the first in `order`, a stable sort: equal orders keep the list's order, which
+//! `stateOf` sorted by `order` then the ids' `localeCompare`), M:1594-1624 `addAirTrafficRule` (`AIR_TRAFFIC_CAP` 100, a same pattern
 //! replaced), `removeAirTrafficRule`, `toggleAirTrafficRule`.
 //!
 //! **Addresses are parsed as the browsers' copies parse them** (`js::RULES_PARSE_URLS`, Tirth's answer 11): Margin.app's
@@ -148,9 +148,20 @@ pub fn match_air_traffic_rule<'r>(
     match_air_traffic_rule_with(url, rules, spaces, js::rules_url)
 }
 
-/// AT:68 `matchAirTrafficRule` with `new URL` given (`parse`): the first rule in `order` (`Number(order) || 0`, a stable
-/// sort) that's enabled, of a space there is (when `spaces` is given) and matches. The address is parsed once, not per
-/// rule as `patternMatchesUrl` does: the same answer (it's pure), and none at once when it doesn't parse.
+/// AT:66 `exactness`: how exact a pattern is, most telling first: its host whole before `*.`, a longer `*.` base before
+/// a shorter one, a longer path before a shorter one or none.
+fn exactness(pattern: &str) -> (bool, usize, usize) {
+    let Some(norm) = normalize_pattern(pattern) else { return (false, 0, 0) };
+    let (host, path) = norm.find('/').map_or((&*norm, ""), |at| norm.split_at(at));
+    let path = path.strip_suffix('*').unwrap_or(path);
+    let path = path.strip_suffix('/').unwrap_or(path);
+    (!host.starts_with("*."), host.len(), js::len16(path))
+}
+
+/// AT:82 `matchAirTrafficRule` with `new URL` given (`parse`): of the rules that are enabled, of a space there is (when
+/// `spaces` is given) and match, the most exact, else the first in `order` (`Number(order) || 0`, a stable sort). The
+/// address is parsed once, not per rule as `patternMatchesUrl` does: the same answer (it's pure), and none at once when
+/// it doesn't parse.
 pub fn match_air_traffic_rule_with<'r>(
     url: &str,
     rules: &'r [Rc<Rule>],
@@ -162,17 +173,16 @@ pub fn match_air_traffic_rule_with<'r>(
     }
     let u = parse(url)?;
     let key = |r: &Rule| r.order.filter(|o| !o.is_nan()).unwrap_or(0.0);
-    let matches = |r: &&Rc<Rule>| {
-        r.enabled
-            && spaces.is_none_or(|sp| sp.iter().any(|x| x.id == r.space_id))
-            && pattern_matches_parts(&r.pattern, &u)
-    };
-    if rules.is_sorted_by(|a, b| js::num_cmp(key(a), key(b)).is_le()) {
-        return rules.iter().find(matches);
-    }
-    let mut ordered: Vec<&Rc<Rule>> = rules.iter().collect();
-    ordered.sort_by(|a, b| js::num_cmp(key(a), key(b)));
-    ordered.into_iter().find(matches)
+    let mut found: Vec<&Rc<Rule>> = rules
+        .iter()
+        .filter(|r| {
+            r.enabled
+                && spaces.is_none_or(|sp| sp.iter().any(|x| x.id == r.space_id))
+                && pattern_matches_parts(&r.pattern, &u)
+        })
+        .collect();
+    found.sort_by(|a, b| exactness(&b.pattern).cmp(&exactness(&a.pattern)).then_with(|| js::num_cmp(key(a), key(b))));
+    found.first().copied()
 }
 
 /// `[...].map((r, i) => ({ ...r, order: i }))`: each rule at its place; one already there stays the same `Rc` (JS makes
@@ -193,7 +203,8 @@ fn renumber<'a>(rules: impl Iterator<Item = &'a Rc<Rule>>) -> Vec<Rc<Rule>> {
 
 /// M:1596 `addAirTrafficRule(state, { id, pattern, spaceId, enabled })`: a rule for the pattern (normalised) into the
 /// space, last; a rule of the same pattern goes first (Always Open in This Space again updates it, at the cap too). The
-/// state itself for a pattern that isn't one, no such space, or 100 rules already.
+/// state itself for a pattern that isn't one, no such space, or 100 rules already. The first that matches wins, so one
+/// taken back (Undo) goes where it was: `put_air_traffic_rule`.
 pub fn add_air_traffic_rule(s: &LibState, id: &str, pattern: &str, space_id: &str, enabled: bool) -> LibState {
     let Some(norm) = normalize_pattern(pattern) else { return s.clone() };
     if !has_space(s, space_id) {
@@ -215,6 +226,17 @@ pub fn add_air_traffic_rule(s: &LibState, id: &str, pattern: &str, space_id: &st
     list.push(rule);
     let mut next = s.clone();
     next.air_traffic = Rc::new(list);
+    next
+}
+
+/// The rule of the id to its place in the list, the others after it (past the end: last).
+pub fn put_air_traffic_rule(s: &LibState, id: &str, at: usize) -> LibState {
+    let mut list: Vec<&Rc<Rule>> = s.air_traffic.iter().collect();
+    let Some(from) = list.iter().position(|r| *r.id == *id) else { return s.clone() };
+    let rule = list.remove(from);
+    list.insert(at.min(list.len()), rule);
+    let mut next = s.clone();
+    next.air_traffic = Rc::new(renumber(list.into_iter()));
     next
 }
 

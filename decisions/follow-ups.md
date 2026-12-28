@@ -3,9 +3,8 @@
 Things to revisit. Remove an item once it's done.
 
 - **Archive/palette E2E is intermittent.** On 2026-11-10, `archive.test.ts`'s palette restore sometimes failed waiting for the dashboard in front or its highlighted row. The startup work changed no extension or browser-harness code; isolated runs also failed, then an isolated run and a full 149-test run passed unchanged. Not fixed by the startup work; investigate the remaining restore/close ordering (see the startup decision in DECISIONS.md).
-- **Safari's search engine still needs a better answer.** Margin learns it only from a search made in Safari's own address bar, so after changing Safari → Settings → Search, Margin keeps the old engine until one such search (see "Searches use the browser's search engine"). Safari gives extensions no search API and no access to its settings. Ideas to explore: a better first-run default or prompt; detecting the engine some other way; an optional manual override. Flagged (2026-10-25): "we will have to do something about this."
 - **Squircle corners, once Safari draws them.** Safari's "CSS corner-shape property" flag (Testable) made Margin's squircles draw as squares, so they were removed. When a shipping Safari has corner-shape on by default (stable in WebKit's development version already) and it draws correctly, re-add `border-radius: 11px; corner-shape: squircle` for the page card (fitted to Arc: error 0.34 vs 3.06 for the 6.25px circle) and ×1.75 radii elsewhere. Gate it on that Safari, not on `@supports`. The removed code is in commit "feat(ui): use squircles, navigation api, top layer and switches where supported"; see "Squircles removed" in DECISIONS.md.
-- **Trackpad gestures are a first version to improve later** (the note: "we will improvise it more later"): pull-to-refresh, swipe back/forward and pinch-zoom feel and thresholds (shared/pull.js, shared/gestures.js).
+- **Trackpad gestures are a first version to improve later** (the note: "we will improvise it more later"): pull-to-refresh, swipe back/forward and pinch-zoom feel and thresholds (`extension/shared/pull.ts`, `extension/shared/gestures.ts`).
 - **Picture in picture** (docs/PICTURE-IN-PICTURE.md "Left"): Tirth took the hand checks as done (2026-12-06: the pinch with another app in front, the three-finger swipe away and back, the two-finger move). Still open: Arc's two-finger and slow-drag rest and its tuck measured on screen; Arc's drag tilt; Chrome and Edge; Windows' presence facts; a site turned off after a close.
 - **The quick window's open ends (`feat/quick-window`, 2026-12-05).** Built: Margin's own bar over it, kept on its window by the follower (docs/LINK-ROUTING.md "Margin's bar over the quick window: built"); which Desktop it's on, and what's in front as it closes, are settled since 2026-12-23 (decisions/2026-12-23-links-and-small-windows.md). Still to check or decide: a spring's first frames where the bar trails its window; the copy's `quickClosed` lost when its background starts again at that moment (the core's record is kept, at most 16); Windows' Chrome and Edge (no `front` nor `area` passed yet).
 - **A Safari window ask given up right after its profile linked** (2026-12-05 17:18:50,
@@ -25,9 +24,8 @@ Things to revisit. Remove an item once it's done.
   at background priority. Starting Safari before Margin's window, keeping it running between Margin runs, asking people
   to turn extensions off and a picture of the page in its place were each ruled out (Tirth, 2026-12-10); Safari's
   no-restore launch flags measured no gain. What's left: a way into Safari's start that none of those need.
-- **Chrome and Edge on the Mac, on the real screen** (decisions/2026-12-23-mac-chromium-popups.md): their pages are popup
-  windows now, checked with stand-ins and Playwright's Chrome for Testing only. TESTING.md "Chrome and Edge hosted on the Mac"
-  lists what to run: the popup's title bar never seen over the page, a link opening a new window, navigation, keys.
+- **Chrome and Edge on the Mac:** the list in TESTING.md, "Chrome and Edge hosted on the Mac", hasn't been gone through; panels, splits, toolbars and links
+  were seen in real runs.
 - **Rules to move to the core** (decisions/2026-12-27-one-list-per-difference.md): they decide the same thing on every OS
   but live in the Mac's Swift alone. Move each when a second OS needs it, its tests with it, in this order: Smart
   Intelligence's switches (`ShellBrief.swift` `smartEnabled`; the page has its own copy, `ui/brief-settings.ts`
@@ -39,12 +37,11 @@ Things to revisit. Remove an item once it's done.
   hosted leaves the app running (`hosted/engine.rs` `EngineOp::Close` finds no window and answers at once; the Mac quits
   the app), and a split's pane whose app quit isn't drawn as such (`hosted/ports.rs`; its hello always says none). The
   two fixed there, Close Window and a theme's full-screen button, want a try on the Windows laptop.
-- **A Chrome or Edge the person opened** (decisions/2026-12-18-mac-chromium-hosting.md): its show fails "already open
-  outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
-  could cover them too: Restart Chrome, Margin starting it again with no window of its own.
-- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
-  Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
-  too, and the space editor could offer the browser's profiles.
+- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): a space can name one now (Edit
+  Space and Create a Space, where Margin knows several) and its new tabs open in that copy while it's linked, but the Mac
+  can't start Chrome in a profile whose copy isn't. One that names none opens in the profile first used
+  (decisions/2026-12-28-one-browser-profile-from-then-on.md). Windows learns each copy's folder (host/browser_start.rs); the
+  Mac could too.
 - **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
   its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show makes a lost window again
   too (2026-12-25). Check on the real screen: a moved main page found again by elimination after the
@@ -73,10 +70,7 @@ Things to revisit. Remove an item once it's done.
   2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
-- **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
-- **The Swift unit runs leave empty settings files** in `~/Library/Preferences` (`margin-private-calls-tests-*`, `margin-safari-bare-tests-*`, `margin-tests-*`;
-  2,865 on 2026-12-28): each test's own suite should be taken away with its file at its end.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
   gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md
   and decisions/2026-12-24-last-small-things.md.
@@ -88,26 +82,17 @@ Things to revisit. Remove an item once it's done.
   Spaces, tiles and parked Spaces that aren't there any more, so a red run says nothing of the windowed design (`ordersOut-after`
   even expects the opposite of what's decided now). Until it's brought over, TESTING.md "Windows on Margin's own Desktop" is
   the check by hand.
-- **A link's small window is dragged by the bar around its field only** (seen 2026-12-25): the field is nearly as wide as the bar, and a
-  press on it copies the link. It could drag too, once moved a few points.
 - **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
   (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.
 - **Firefox (decisions/2026-12-26-firefox-pages.md, 2026-12-26-firefox-add-on-signed.md):** the signed add-on in a release, and one
   that updates by itself; "Open Link in New Tab" of its own menu, whose ordinary window stays under
   Margin's; Windows and Linux.
-- **A new person's first look at Margin.app is an empty dark window** (seen 2026-12-26): its sidebar starts hidden, as SPEC.md says for a
-  new space, so the first space's naming card isn't seen. To decide: the sidebar shown at the very first start.
-- **A double-click on the sidebar's empty part with a menu open elsewhere** closes the menu and opens the command bar (seen 2026-12-26,
-  Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
   before a release.
 - **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): a pin with no tab open shows its site, not when it was last used
   (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
-- **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
-  ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
-  them back in place, and stay open. To decide.
 - **Small things left of a switch between spaces** (seen frame by frame, decisions/2026-12-27-the-next-space-in-its-own-theme.md): from
   Settings to an app, "Opening …" is white for two frames before the app fades in (within one theme too); from an empty space with no
   background to a split in another theme, the line between the panes has its colour at once, not with the slide; to a split, a 1 px line at that

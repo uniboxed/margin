@@ -483,7 +483,8 @@ bool margin_page_set_loading(MarginPage *page, const uint8_t *label, size_t labe
 bool margin_page_set_showing(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, uint8_t pace); // pace: 0 usual, 1 a quick switch, 2 slow
 bool margin_page_set_elsewhere(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_minimized(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, bool restorable);
-bool margin_page_set_outside(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
+bool margin_page_set_outside(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, const uint8_t *why, size_t why_len, bool has_why);
+bool margin_page_set_failed(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, const uint8_t *why, size_t why_len, bool has_why);
 bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, bool has);
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
 uint8_t margin_page_set_hosted(MarginPage *page, bool has, int64_t number); // 0 the same none, 1 the same window, 2 another

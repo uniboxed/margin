@@ -85,7 +85,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
       says(now());
     });
   }
-  const color = (value: string) => { const dot = h('i', { class: 'ink' }); dot.style.setProperty('--c', value); return dot; };
+  const color = (value: string) => { const dot = h('i', { class: 'ink' }); dot.style.setProperty('--m-c', value); return dot; };
   /** A color, such as the accent: the theme's own or the space's, Margin's eight colors, or any other. */
   function accent(o: ThemeOption): Row {
     const now = () => chosen()[o.id] ?? null;
@@ -101,7 +101,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
       other.toggleAttribute('data-on', own);
       mark.hidden = !own;
       if (!own) return;
-      mark.style.setProperty('--c', String(v));
+      mark.style.setProperty('--m-c', String(v));
       if (any.value !== v) any.value = String(v);
     });
   }

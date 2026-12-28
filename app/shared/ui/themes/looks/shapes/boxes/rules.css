@@ -1,0 +1,9 @@
+/* Boxes on the window's ground: what's between them is the sidebar's gap. */
+.arcadia.shape { --k-lid: 28px; }
+.arcadia.shape .margin-sidebar { gap: 8px; padding-top: 8px; }
+.shape .box { flex: none; margin: 0 calc(8px - var(--pad)); padding: 0 8px 8px; border-radius: 6px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line); }
+.shape .box.list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 8px; }
+.shape .margin-sidebar .mini-player { margin: 0; }
+.shape .margin-sidebar .bar { height: 32px; margin-bottom: 8px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .lid { justify-content: center; background: var(--k-surface); box-shadow: inset 0 -1px var(--k-surface-line); }
+.shape .lid-title { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

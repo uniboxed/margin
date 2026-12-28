@@ -66,6 +66,7 @@ fn bounds_and_refusals() {
     assert_eq!(store.pick(&"x".repeat(QUERY_MAX + 1), "tab:t-a", NOW), Err("too long to learn"));
     assert_eq!(store.pick("gi", "javascript:alert(1)", NOW), Err("not a row"));
     assert_eq!(store.pick("gi", "tab:", NOW), Err("not a row"));
+    assert!(store.pick("figma", "fav:f-1", NOW).is_ok(), "a favorite's row");
     assert_eq!(store.pick("gi", "tab:a b", NOW), Err("not a row"));
     assert!(store.pick("gi", "go", NOW).is_ok(), "the search itself");
     assert!(store.pick("gi", "app:com:apple:mail", NOW).is_ok());

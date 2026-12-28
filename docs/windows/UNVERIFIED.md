@@ -573,9 +573,9 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      learned" (once; `browser.json` in `%LOCALAPPDATA%\Margin\data` has the profile's folder).
   2. Edge closed again, the item picked again: the same, with "its folder known".
   3. Edge open with that profile closed (another profile's window open): the item picked: its folder known, the profile
-     loads with no window, the item shows; with its folder not known yet: the `browser-profile` notice.
+     loads with no window, the item shows; with its folder not known yet: the page's card (`profile`).
   4. Edge's "Startup boost" or "Continue running background extensions" on: Edge counts as running (its `lockfile`
-     held): nothing learned, the `browser-profile` notice until the profile's folder is known.
+     held): nothing learned, the page's card (`profile`) until the profile's folder is known.
   5. A profile set to open its previous session ("Open tabs from the previous session"): whether its windows restore
      on the desktop when Margin starts Edge (the start window's URL doesn't stop a restore).
   6. Margin quit: Edge's start window gone, Edge itself gone when it has no window of the person's; Margin ended by

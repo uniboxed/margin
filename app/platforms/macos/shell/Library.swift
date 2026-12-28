@@ -183,6 +183,7 @@ final class Library {
     func chatItem(_ id: String) -> JSONObject? { item("tabs", id) }
     func address(ofItem id: String) -> String? { item("tabs", id)?["url"] as? String }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
+    func spaceName(_ id: String) -> String? { (item("spaces", id)?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }
 
     // A split (docs/PEEK-SPLIT.md §4): its panes (items, in its order: those still there) and its axis; nil: none, or

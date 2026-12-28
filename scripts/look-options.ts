@@ -1,0 +1,164 @@
+// What a person changes about a theme in the store (ui/theme-options.ts) is found in its styles by name: a row's height is
+// `var(--k-row)`, a corner is a `border-radius` in px. A part a look draws itself (scripts/look-parts.ts) can lose such a name,
+// and the option then does nothing there. `optionsLostBy` says which name, in which file; `node scripts/look-part.ts --check`
+// prints it, tests/looks-parts.test.ts holds every look to it, and tests/theme/theme-options.test.ts says it beside what it drew.
+import { existsSync } from 'node:fs';
+import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
+import { OPTION_NAMES, themeOptions, tunedCss, type OptionId } from '../app/shared/ui/theme-options.ts';
+import { ownOptions } from '../app/shared/ui/theme-own-options.ts';
+import { classesOf, ownParts, SHARED, themeText, type OwnParts } from './look-parts.ts';
+
+const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
+
+/** What each option finds in a theme's styles: what a part of its own must keep. One theme's own options: `<id>.<option>`. */
+export const OPTION_FINDS: Readonly<Record<string, string>> = {
+  text: 'type sizes in px (font-size, font), or var(--k-size)',
+  font: 'text in var(--k-font), or inherited',
+  rows: 'a row\'s height as var(--k-row)',
+  tiles: 'a favorite\'s height as var(--k-tile), and its .avatar or .fav in .favorite-tile',
+  corners: 'border-radius in px, or var(--k-r), var(--k-r-field), var(--k-r-card)',
+  gap: 'the page\'s room as --frame-inset, in px',
+  shadow: 'the page\'s edge: .card-edge after .page',
+  accent: 'the accent as var(--accent), and what the look starts it with as --k-accent',
+  tint: 'the ground\'s share of the space\'s color as --k-tint and --k-tint-dark, in %',
+  palette: 'colors written out: #rrggbb, or rgb()',
+  front: 'the row in front as var(--k-active)',
+  name: 'the space\'s name in .space-title, its room --k-title-room',
+  'arcadia.front': 'the row in front as var(--active)',
+  'arcadia.accent': 'the accent as var(--accent)',
+  'pixel.pattern': 'its dots as radial-gradient(var(--dots) 1px, transparent 1px)',
+  'liquid-glass.glass': 'its solid panels under @media (prefers-reduced-transparency: reduce)',
+  'liquid-glass.lights': 'its lights as --glow-a, --glow-b, --glow-c',
+  'blocks.accent': 'the accent as var(--accent), its blue as --blue',
+  'blocks.palette': 'its own colors as they were: #e0201b, #1746a8, #ffd20a',
+  'luna.accent': 'the accent as var(--accent), its blue as --k-active',
+  'carbon.palette': 'its own grays as they were: #ffffff, #f4f4f4, #161616, #262626, #393939',
+  'material.palette': 'its roles (--primary, --secondary-container and the others) as oklch(from var(--space-color) …)',
+  'crowd.sites': 'a site\'s color as var(--site, var(--k-line)) and var(--site, var(--accent))',
+  'crowd.thinner': 'its thinner rows as .crowd .space-pane[data-crowd="1"] { … }, to 3',
+  'fluent.lights': 'its wash as the background of .arcadia.fluent .margin-sidebar::before, each share under 20%',
+  'adwaita.header': 'the header bar\'s ground as --header',
+  'adwaita.button': 'its New Tab button as .look-new in .top',
+  'dots.dot': 'the dot as background: #d71921',
+  'dots.letters': 'dotted letters in var(--matrix)',
+  'metro.tilecolor': 'a tile\'s color as --tile',
+  'aqua.pattern': 'its pinstripes as --stripes',
+  'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
+};
+/** What option `o` finds in theme `id`. */
+export const findsFor = (id: string, o: string) => OPTION_FINDS[`${id}.${o}`] ?? OPTION_FINDS[o];
+
+/** Every declaration of a sheet, with the rule it's in. */
+export function declarations(css: string): { at: string, name: string, value: string }[] {
+  const out: { at: string, name: string, value: string }[] = [];
+  for (const [, at, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    // (A `;` in quotes or brackets, a picture's address, ends nothing.)
+    const parts = [''];
+    let depth = 0, quote = '';
+    for (const c of body) {
+      if (quote) quote = c === quote ? '' : quote;
+      else if (c === '"' || c === '\'') quote = c;
+      else depth += c === '(' ? 1 : c === ')' ? -1 : 0;
+      if (c === ';' && !depth && !quote) parts.push(''); else parts[parts.length - 1] += c;
+    }
+    for (const d of parts) {
+      const [, name, value] = /^\s*([\w-]+)\s*:([\s\S]*)$/.exec(d) ?? [];
+      if (name) out.push({ at: at.trim().replace(/\s+/g, ' '), name, value: value.replace('!important', '').trim() });
+    }
+  }
+  return out;
+}
+
+const UNIT = /(?<![\w#-])\d*\.?\d+(rem|pt|pc|cm|mm|in|Q|vw|vh|vmin|vmax|cqw|cqh|cqi|cqb|ch|ex|lh|rlh)\b/;
+const SIZE_WORD = /(?<![\w-])(xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)(?![\w-])/;
+const COLOR_WORD = new RegExp(`(?<![\\w#.-])(${'aqua black blue brown coral crimson cyan fuchsia gold gray green grey indigo ivory khaki lavender lime magenta maroon navy olive orange orchid pink plum purple red salmon silver tan teal tomato turquoise violet wheat white yellow'.split(' ').map((c) => `(?:light|dark|medium|deep|pale|hot)?${c}`).join('|')})(?![\\w(.-])`, 'i');
+const COLOR_FUNCTION = /(?<![\w-])(hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*(?!from\b)[^)]*\)/;
+const PAINTED = /^(color|background(-color|-image)?|border(-\w+)*|outline(-color)?|box-shadow|text-shadow|fill|stroke|caret-color|--(?!k-font)[\w-]+)$/;
+
+type Vars = ReadonlyMap<string, string[]>;
+/** Whether a value is worked out from one of `names`, itself or by way of other variables (`--rh: round(var(--k-row), 2px)`). */
+const from = (value: string, names: readonly string[], vars: Vars, seen: string[] = []): boolean => [...value.matchAll(/var\(\s*(--[\w-]+)/g)]
+  .some(([, name]) => names.includes(name) || (!seen.includes(name) && (vars.get(name) ?? []).some((held) => from(held, names, vars, [...seen, name]))));
+/** Why a size isn't one its option changes; null: it is. `names`: the variables the option changes. */
+function apart(value: string, names: readonly string[], vars: Vars, seen: string[] = []): string | null {
+  const unit = UNIT.exec(value);
+  if (unit) return `${unit[0]} isn't in px`;
+  for (const [, name] of value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+    if (names.includes(name) || seen.includes(name)) continue;
+    for (const held of vars.get(name) ?? []) {
+      if (/\dpx/.test(held) && !from(held, names, vars)) return `${name} holds ${held}, which no option changes`;
+      const why = apart(held, names, vars, [...seen, name]);
+      if (why) return `${name}: ${why}`;
+    }
+  }
+  return null;
+}
+
+/** What theme `id`'s options no longer find, one line each; nothing: they all do. `sheet`: its style sheet as it's built.
+ *  (Whether what's found is enough is drawn: tests/theme/theme-options.test.ts.) */
+export const optionsLostBy = (id: string, sheet: string, own: OwnParts = ownParts(id)): string[] => [...sheetLost(id, sheet), ...partsLost(id, own)];
+
+/** The line an option's loss is said in. */
+const line = (id: string, file: string, o: OptionId, what: string) => `${id}/${file}: ${what}. “${themeOptions(id).find((x) => x.id === o)?.name}” finds ${findsFor(id, o)}`;
+
+/** The options that change nothing in the whole sheet. */
+export function sheetLost(id: string, sheet: string): string[] {
+  const css = sanitizeCss(sheet).css;
+  return themeOptions(id).flatMap((o) => {
+    const values = o.kind === 'px' ? [o.max!] : o.kind === 'accent' ? ['#d63031'] : o.choices!.map((c) => c.value).filter((v) => v !== null);
+    const same = values.filter((v) => tunedCss(css, id, { [o.id]: v }) === css);
+    return same.length ? [line(id, 'theme.css', o.id, `nothing in it changes with “${o.name}”${same.length < values.length ? ` ${same.join(', ')}` : ''}`)] : [];
+  });
+}
+
+/** What the look says itself, and the parts it owns, that an option can't change. */
+export function partsLost(id: string, own: OwnParts, look = existsSync(new URL(`${id}/look.css`, THEMES)) ? themeText(`${id}/look.css`) : ''): string[] {
+  const out: string[] = [];
+  const options = themeOptions(id), offers = (o: OptionId) => options.some((x) => x.id === o);
+  const say = (file: string, o: OptionId, what: string) => out.push(line(id, file, o, what));
+  const files = [...own.css].map(([part, text]) => ({ part, file: `parts/${part}.css`, all: declarations(text) }));
+  const its = { part: '', file: 'look.css', all: declarations(look) };
+  const vars = new Map<string, string[]>();
+  for (const { name, value } of [...SHARED.flatMap((s) => declarations(themeText(s))), ...its.all, ...files.flatMap((f) => f.all)]) if (name.startsWith('--')) vars.set(name, [...(vars.get(name) ?? []), value]);
+
+  // The numbers the options change, where the look says them.
+  for (const { file, all } of [its, ...files]) for (const { at, name, value } of all) {
+    const o = (['rows', 'tiles', 'text', 'gap'] as const).find((x) => (OPTION_NAMES[x] as readonly string[]).includes(name) && name.startsWith('--'));
+    const why = o && offers(o) && apart(value, OPTION_NAMES[o], vars);
+    if (why) say(file, o!, `${name}: ${value} (${at}): ${why}`);
+  }
+  for (const { part, file, all } of files) {
+    const tall = (names: readonly string[]) => all.some(({ name, value }) => /^(--[\w-]+|(min-|max-)?height|(min-|max-)?block-size|line-height|flex(-basis)?|grid-(auto|template)-rows|grid-template|font)$/.test(name) && from(value, names, vars));
+    if (part === 'rows' && offers('rows') && !tall(OPTION_NAMES.rows)) say(file, 'rows', 'no height in it is var(--k-row)');
+    if (part === 'favorites') {
+      if (offers('tiles') && !tall(OPTION_NAMES.tiles)) say(file, 'tiles', 'no height in it is var(--k-tile)');
+      else if (!offers('tiles') && offers('rows') && !tall(OPTION_NAMES.rows)) say(file, 'rows', 'favorites here are rows, and no height in it is var(--k-row)');
+    }
+    for (const { at, name, value } of all) {
+      if (name === 'font-size' || name === 'font') {
+        const size = name === 'font' ? value.split('/')[0] : value, word = SIZE_WORD.exec(size);
+        const why = word ? `${word[0]} isn't in px` : apart(size, OPTION_NAMES.text, vars) ?? (name === 'font' && /[^\s\d.]\d*\.?\d+px/.test(size) ? 'the size in it is worked out: say it in font-size' : null);
+        if (why) say(file, 'text', `${name}: ${value} (${at}): ${why}`);
+      }
+      if (offers('corners') && /^border(-\w+-\w+)?-radius$/.test(name)) {
+        const why = apart(value, OPTION_NAMES.corners, vars);
+        if (why) say(file, 'corners', `${name}: ${value} (${at}): ${why}`);
+      }
+      if (offers('palette') && ownOptions(id).some((o) => o.id === 'palette' && o.choices.some((c) => c.paint)) && PAINTED.test(name)) {
+        const plain = value.replace(/var\(\s*--[\w-]+|"[^"]*"|'[^']*'|url\([^)]*\)/g, ''), found = COLOR_FUNCTION.exec(plain) ?? COLOR_WORD.exec(plain);
+        if (found) say(file, 'palette', `${name}: ${value} (${at}): ${found[0]} isn't written out`);
+      }
+    }
+  }
+  // What an option's own rules are for.
+  const favorites = own.html.get('favorites'), page = own.html.get('window');
+  if (favorites !== undefined && offers('tiles')) {
+    const has = classesOf(favorites);
+    if (!has.has('favorite-tile') || !(has.has('avatar') || has.has('fav'))) say('parts/favorites.html', 'tiles', `no class="${has.has('favorite-tile') ? 'avatar" or class="fav' : 'favorite-tile'}" in it`);
+  }
+  if (page !== undefined && offers('shadow')) {
+    const [at, edge] = ['page', 'card-edge'].map((c) => page.search(new RegExp(`class="(?:[^"]* )?${c}(?: [^"]*)?"`)));
+    if (at < 0 || edge < at) say('parts/window.html', 'shadow', at < 0 ? 'no class="page" in it' : edge < 0 ? 'no class="card-edge" in it' : 'its .card-edge comes before the .page');
+  }
+  return out;
+}

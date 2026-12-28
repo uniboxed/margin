@@ -131,7 +131,8 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   yet. Its picture, name and tagline; resting on the picture turns it to the description and what can be done. Search,
   groups and three orders.
 - **A theme's page**: large pictures light and dark, every fact Margin knows, Use in this space, Try It, Use in any or
-  every space, Use it for new spaces; for one from outside Update, Share…,
+  every space (Margin's bar at the window's foot has Undo), Use it for new spaces; each space tried in keeps its own Put
+  Back, and one not shown comes in front; for one from outside Update, Share…,
   Save a Copy…, Report…, Unlink, Remove…. Save a Copy is the theme as Margin keeps it, as a .margintheme file where the
   person says; Import Theme… reads it back. Not for Margin's own (decisions/2026-12-27-theme-copies.md).
 - **A theme's options** (`app/shared/ui/theme-options.ts`, decisions/2026-12-27-theme-options.md), on its page, saved as

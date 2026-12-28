@@ -114,8 +114,10 @@ button[m-nowhere]{opacity:.38;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
 m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}
-m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,#4384ee)}
+m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,color-mix(in srgb,#4384ee 70%,var(--tool-fg)))}
 m-site-panel{position:fixed;z-index:2147483630;width:min(272px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;flex-direction:column;align-items:stretch;padding:6px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 14%,transparent),0 8px 32px #0003}
+/* (A title bar for a theme that draws one: ui/own-layout.ts ownBar.) */
+m-site-panel>.own-bar{display:none}
 m-site-panel hr{height:1px;flex:none;margin:4px 7px;border:none;background:color-mix(in srgb,currentColor 13%,transparent)}
 m-site-panel strong,m-site-panel small{display:block;padding:7px 9px;opacity:.75;font-size:12px}
 m-site-panel button{width:100%;height:32px;justify-content:flex-start;padding:0 9px;text-align:left}
@@ -199,7 +201,9 @@ m-pane-loader>img[m-pane-icon]:not([src]){display:none}
 @media (prefers-reduced-motion:reduce){m-pane-loader>m-pane-spinner{animation-duration:2.4s}}
 m-pane>m-pane-unopened{position:absolute;inset:0;z-index:1;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;pointer-events:auto!important;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 m-pane-unopened>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
-m-pane-unopened>m-pane-retry{display:block;flex:none;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
+m-pane-unopened>m-pane-detail{display:block;max-width:min(300px,90%);margin-top:-6px;font-weight:400;text-align:center;text-wrap:balance;opacity:.72}
+m-pane-unopened>:empty{display:none}
+m-pane-unopened>m-pane-retry{display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
 m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
 m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
 m-pane-unopened>m-pane-retry:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
@@ -295,17 +299,26 @@ m-picker-dial [m-face],m-picker-dial [m-shade]{position:absolute;inset:20%;borde
 m-picker-dial [m-face]{background:var(--m-face,none);background-color:#9a9aa0}
 m-picker-dial [m-pointer]{position:absolute;left:50%;top:-4px;width:4px;height:10px;translate:-50% 0;border-radius:2px;background:#fff}
 m-picker-dial [m-dial-label]{position:absolute;left:50%;top:100%;translate:-50% 0;white-space:nowrap;font-size:11px}
-m-toast[m-default]{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[m-default]{position:fixed;display:flex;gap:10px;align-items:center;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[hidden]{display:none!important}
+m-toast[m-default] button{all:unset;pointer-events:auto;margin:-3px -8px -3px 0;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:600;cursor:default}
+m-toast[m-default] button:hover{background:rgba(255,255,255,.26)}
+m-toast[m-default] button:focus-visible{outline:2px solid #fff}
 @keyframes m-toast-in{from{opacity:0;transform:translate(-50%,-6px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (prefers-reduced-motion:reduce){m-toast[m-default]{animation:none}}
 m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:Canvas;color:CanvasText;font:13px/1.3 system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s linear,visibility 0s linear .12s}
 [m-page-state="loading"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:.55;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-icon]{opacity:.55}
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
 [m-page-state="minimized"]>m-page-loader[m-default],[m-page-state="outside"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin],[m-page-state="outside"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
-m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:200px;pointer-events:none;background:none}
-m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-top:200px;pointer-events:none;background:none}
+m-page-restore>[m-restore-detail]{flex:none;box-sizing:border-box;max-width:min(380px,100% - 48px);margin:0;color:CanvasText;color-scheme:light dark;opacity:.7;font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:center;text-wrap:balance}
+m-page-restore[m-with-detail]{padding-top:0;justify-content:flex-start}
+m-page-restore[m-with-detail]::before{content:"";flex:0 0 calc(50% + 52px)}
+m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 1px 6px color-mix(in srgb,CanvasText 14%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore>:empty,m-page-restore>[m-restore-action]:empty{display:none}
 m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}
 m-page-restore>[m-restore-action]:active{background:color-mix(in srgb,CanvasText 14%,Canvas)}
 m-page-restore>[m-restore-action]:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,CanvasText 45%,transparent)}
@@ -322,6 +335,9 @@ m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
 [m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
 @media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
 [m-page-under] m-page-loader{background:var(--m-page-under)!important}
+/* An app opening in the system's own light or dark, not the space's: its loader is as the app will be (runtime.ts, split.ts). */
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="dark"]{color-scheme:dark!important}
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="light"]{color-scheme:light!important}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}
@@ -1597,7 +1613,9 @@ export class View {
   /** The input bound to `name` (m-input), if one is drawn. */
   input(name: string): HTMLInputElement | null {
     const root = this.rootElement();
-    const el = root?.querySelector(`input[m-input="${name}"]`);
+    // (Drawn twice: the one in sight. A look's own sidebar has a space editor too, behind the Library's Spaces.)
+    const all = [...(root?.querySelectorAll<HTMLElement>(`input[m-input="${name}"]`) ?? [])];
+    const el = all.length > 1 ? all.find((e) => e.getClientRects().length && e.ownerDocument.defaultView!.getComputedStyle(e).visibility !== 'hidden') ?? all[0] : all[0];
     return el && this.inputs.get(el) === name ? (el as HTMLInputElement) : null;
   }
 

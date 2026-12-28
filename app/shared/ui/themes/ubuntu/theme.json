@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "ubuntu",
+  "name": "Ubuntu",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "A black panel, a dock at the edge and an orange dot",
+  "description": "A black panel across the top, your spaces and favorites in a dock, soft gray lists and aubergine behind.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 300, "min": 200, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 500, "sidebarDefault": 300 }
+}

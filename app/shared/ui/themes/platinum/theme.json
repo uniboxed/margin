@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "platinum",
+  "name": "Mac OS 9",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Windows with ribbed title bars on a desktop, 1999",
+  "description": "Your tabs and the page as two windows on a desktop, with ribbed title bars, bevels and a control strip.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 276, "min": 200, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 500, "sidebarDefault": 276 }
+}

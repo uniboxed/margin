@@ -50,8 +50,6 @@ operations! {
     Prepare = "prepare",
     /// `{ target }` → `{ restored }` or `{ why }`: an app's minimized window brought back.
     Restore = "restore",
-    /// `{ pid }` → `{ restarted }` or `{ why }`: Safari quit and opened again, as the person chose.
-    RestartSafari = "restartSafari",
     /// `{ from, to }` → `{ renamed }`: a hosted window under another item's id, where it is.
     Rename = "rename",
     /// `{ host, bounds, title }`: a hosted item's own window (a sign-in page's) looked for, then kept with its item.

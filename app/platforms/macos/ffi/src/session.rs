@@ -179,6 +179,7 @@ enum PortKind {
     SetOutside = 70,
     FrontWindow = 71,
     LeaveWindow = 72,
+    SetFailed = 73,
 }
 
 const NONE: i64 = i64::MIN;
@@ -339,6 +340,12 @@ impl Ports for SwiftPorts {
         // (Chrome's and Edge's copies: asked when one of their items is shown, rare, JSON.)
         Self::strings(&self.ask(json!({ "port": "browserProfiles", "browser": browser })), "profiles")
     }
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        if margin_core::browsers::tabbed(browser) {
+            return self.safari_profiles().into_iter().min();
+        }
+        Self::string(&self.ask(json!({ "port": "browserProfile", "browser": browser })), "profile")
+    }
     fn link_epoch(&self, profile: &str) -> Option<String> {
         if let Some(c) = self.call {
             return self.text(c, PortKind::LinkEpoch, None, [Some(profile), None, None]);
@@ -479,12 +486,19 @@ impl Ports for SwiftPorts {
             json!({ "port": "setMinimized", "window": window, "label": label, "app": app, "restorable": restorable }),
         );
     }
-    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         if let Some(c) = self.call {
-            self.number(c, PortKind::SetOutside, Some(window), false, [label, app, None]);
+            self.number(c, PortKind::SetOutside, Some(window), false, [label, app, why]);
             return;
         }
-        self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app }));
+        self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app, "why": why }));
+    }
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::SetFailed, Some(window), false, [label, app, why]);
+            return;
+        }
+        self.ask(json!({ "port": "setFailed", "window": window, "label": label, "app": app, "why": why }));
     }
     fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
         if let Some(c) = self.call {
@@ -528,12 +542,12 @@ impl Ports for SwiftPorts {
         self.ask(json!({ "port": "wokenByMenu", "profile": profile })).get("woken").and_then(Value::as_bool)
             == Some(true)
     }
-    fn safari_run(&self) -> Option<margin_core::session::restart::SafariRun> {
+    fn safari_run(&self) -> Option<margin_core::session::outside::SafariRun> {
         // (Rare: read once a Safari show, by its JSON port.)
         let a = self.ask(json!({ "port": "safariRun" }));
         let pid = a.get("pid").and_then(Value::as_i64)?;
         let flag = |k: &str| a.get(k).and_then(Value::as_bool) == Some(true);
-        Some(margin_core::session::restart::SafariRun { pid, hosting: flag("hosting"), hosted: flag("hosted") })
+        Some(margin_core::session::outside::SafariRun { pid, hosting: flag("hosting"), hosted: flag("hosted") })
     }
     fn unopenable(&self, profile: &str) -> bool {
         if let Some(c) = self.call {
@@ -684,8 +698,11 @@ impl Ports for SwiftPorts {
     fn set_pane_floors(&self, window: i64, floors: &[(String, Size)]) {
         self.ask(json!({ "port": "setPaneFloors", "window": window, "minimums": Self::sizes(floors) }));
     }
-    fn set_panes_unopened(&self, window: i64, items: &[String]) {
-        self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": items }));
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]) {
+        let ids: Vec<&String> = items.iter().map(|(i, _)| i).collect();
+        let whys: serde_json::Map<String, Value> =
+            items.iter().filter(|(_, y)| !y.is_empty()).map(|(i, y)| (i.clone(), json!(y))).collect();
+        self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": ids, "whys": whys }));
     }
     fn set_panes_cover(&self, window: i64, panes: &[margin_core::page::cover::CoverPane]) {
         let list = margin_core::page::cover::CoverPane::list_json(panes);

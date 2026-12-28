@@ -158,6 +158,7 @@ final class LateHostEngine: HostedEngine {
     func appRuns(bundleId: String) -> Bool? { resolve()?.appRuns(bundleId: bundleId) }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool { await resolve()?.canCloseRestoredSafari(pid: pid) ?? false }
     var quitting: Bool { resolve()?.quitting ?? false }
+    func ranOn(_ pid: pid_t) -> Bool { resolve()?.ranOn(pid) ?? false }
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
     func follow(_ placement: HostPlacement) { resolve()?.follow(placement) }
     var shownFillsPage: Bool { resolve()?.shownFillsPage ?? false }
@@ -177,7 +178,7 @@ final class LateHostEngine: HostedEngine {
     // `liveFollowers` one window for a divider's drag of two.)
     func showsAlone(_ id: HostID) -> Bool { resolve()?.showsAlone(id) ?? true }
     func safariRun() -> HostSafariRun? { resolve()?.safariRun() }
-    func restartSafari(pid: pid_t) async -> HostSafariRestart { await resolve()?.restartSafari(pid: pid) ?? .notRestarted("the host engine is off") }
+    var lacksAccess: HostStep? { resolve()?.lacksAccess }
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { await resolve()?.startBehind(bundleId: bundleId) ?? (nil, "the host engine is off") }
     func liveFollowers() -> (follow: Int, visible: Int) { resolve()?.liveFollowers() ?? (0, 0) }
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
@@ -209,6 +210,7 @@ extension Shell {
         host.safariCopyWindows = { profile in links.copyWindows(of: profile) }
         host.safariCopyLink = { profile in links.linkEpoch(of: profile) }
         host.safariLinked = { [weak session] profile, wanted in await session?.safariLinked(profile, wakeIf: wanted) ?? false }
+        host.safariExtensionOff = { [weak session] in session?.waker.extensionOff == true }
         host.pagesAhead = { [weak session] in await session?.pagesAhead() }
         host.loading = { [weak session] id in session?.loading(id) }
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
@@ -226,6 +228,11 @@ extension Shell {
             for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
         }
         host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
+        host.openItems = { [weak session] id in session?.open.filter { $0.value.host == id }.map(\.key) ?? [] }
+        host.cameBack = { [weak session] in session?.cameBack($0) }
+        // (Taken back before Margin's window was there: said now.)
+        if let run = host.safari { host.onBare?(run.pinned) }
+        if !host.back.isEmpty { session.cameBack(host.back) }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }
@@ -283,6 +290,7 @@ extension Shell {
         StartTrace.mark("its settings read")
         let session = HostedSession(library: library, engine: engine, links: ShellHostedLinks(shell: self), options: options.hostedOptions ?? HostedSession.Options())
         StartTrace.mark("its session's core made")
+        if !options.harness { session.copiesKept = .appDefaults() }
         if let name = UserDefaults.standard.string(forKey: "MarginHostedSafari"), !options.harness { session.options.safariBundles.insert(name) }
         // (`defaults write com.unibox.margin MarginResumeLast -bool NO`: the launcher at every launch, the last item never shown by itself.)
         if !options.harness, !HostedSession.resumesLast(setting: UserDefaults.standard.object(forKey: HostedSession.resumeKey)) {
@@ -307,6 +315,12 @@ extension Shell {
             if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
+        session.readSafariExtension = { CardFixes.safariExtension($0) }
+        if !options.harness { session.browserFiles = { [connector = Connector.url] browser in await Task.detached(priority: .userInitiated) { PageBrowsers.files(browser, connector: connector) }.value } }
+        let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
+        session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
+        cardFixes = fixes
+        watchBrowsersQuit()
         session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
@@ -325,6 +339,7 @@ extension Shell {
             windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
         }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
+        source.onCardFix = { [weak self] why in self?.cardFixes?.fix(why) }
         return source
     }
 
@@ -364,6 +379,7 @@ extension Shell {
         windows.switching = { [weak self] in self?.host?.switching ?? false }
         windows.onIntelligence = { [weak self] controller, tab in self?.showChat(controller, tab: tab) }
         windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
+        windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
             if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
             session?.windowClosed(id, quitting: quitting)
@@ -391,7 +407,12 @@ extension Shell {
         }
         session.windowIds = { [weak windows] in windows?.controllers.map(\.id) ?? [] }
         windows.onPageRect = { [weak session] controller, _ in session?.pageRectChanged(controller) }
-        windows.onReady = { [weak session] controller in session?.pageDrawn(controller) }
+        windows.onReady = { [weak session, weak windows] controller in
+            session?.pageDrawn(controller)
+            // (Without Margin's permission at all, what it needs is said where it's set up.)
+            guard SafariAX.trusted, let own = windows?.own, let why = own.toSay() else { return }
+            controller.push(#"{"type":"hostNote","kind":"desktop-\#(why.rawValue)"}"#)
+        }
         windows.onLeavingFullScreen = { [weak session] controller in session?.leavingFullScreen(controller) }
         windows.onLeftFullScreen = { [weak session] controller in
             session?.leftFullScreen(controller)
@@ -431,8 +452,35 @@ extension Shell {
             for wait in [0.05, 0.3] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { MainActor.assumeIsolated { self?.updateHostedKeys() } } }
         }
         windows.apps = { [weak self] in self?.appsJSON ?? "null" }
+        windows.windowTitle = { [weak self] in self?.windowTitle($0.id) }
+        windows.menuFacts = { [weak self] in self?.menuFacts($0.id) ?? MarginMenuFacts() }
         windows.holdsMenu = { [weak session] in session?.startupShown == true }
         windows.takeFront = { [weak self] window in self?.host?.makeMarginFront(window: window) ?? false }
+    }
+
+    // "Work – Mail": its space and what it shows (never logged).
+    func windowTitle(_ window: Int) -> String? {
+        let space = library.space(ofWindow: window).flatMap { library.spaceName($0) }
+        let item = hosted?.shown[window].flatMap { library.chatItem($0) }
+        let shown = [item?["customTitle"], item?["title"]].lazy.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+        let title = [space, shown.map { String($0.prefix(80)) }].compactMap { $0 }.joined(separator: " – ")
+        return title.isEmpty ? nil : title
+    }
+    // The keys Margin's menu bar shows: the ones Settings › Shortcuts has now.
+    var menuKeys: [Combo: AppCommand] { hostedKeyBindings.filter { $0.value != .askIntelligence || smartEnabled("smartAsk") } }
+    // What the menus go by, for that window.
+    func menuFacts(_ window: Int) -> MarginMenuFacts {
+        var facts = MarginMenuFacts()
+        if let id = hosted?.shown[window], let item = library.chatItem(id) {
+            facts.item = true
+            facts.pinned = (item["pinnedBy"] as? String)?.isEmpty == false
+            if case .web? = library.target(ofItem: id) { facts.web = ["http", "https"].contains(URL(string: item["url"] as? String ?? "")?.scheme?.lowercased() ?? "") }
+        }
+        facts.closed = { [library] in !library.liveValues("archive").isEmpty }
+        let spaces = library.spaces()
+        facts.spaces = spaces.map { [$0.value["emoji"], $0.value["name"]].compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " ") }
+        facts.space = library.space(ofWindow: window).flatMap { id in spaces.firstIndex { $0.id == id } }
+        return facts
     }
 
     // The installed app's name as the catalog read it (Finder's).
@@ -451,20 +499,22 @@ extension Shell {
         let windows = marginWindows?.controllers ?? []
         let hostedPids = (host?.pids ?? []).subtracting(besidePid.map { [$0] } ?? []) // (its Safari's too, with no page of its own shown yet)
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
-        let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
+        // (A shortcut recorded in Margin's Settings, its page with the keys: every one but ⌘Q reaches it.)
+        let records = windows.contains(where: \.recordingKeys)
+        let active = !records && ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active { rebindHostedKeys() }
         // (Which app took the front is said by its bundle id: 2026-11-17's log let go and held the keys again and again
         // and couldn't say which app came between.)
         if active != shortcuts.isActive {
             let front = active ? "" : apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }.map { " (\($0))" } ?? ""
-            Diagnostics.note("Margin's keys \(active ? "held: Margin or an app it hosts is in front" : "let go: another app is in front\(front)")")
+            Diagnostics.note("Margin's keys \(active ? "held: Margin or an app it hosts is in front" : records ? "let go: its Settings record a shortcut" : "let go: another app is in front\(front)")")
         }
         shortcuts.set(active: active)
         let guards = ShortcutSet.guardsQuit(asks: asksBeforeQuit, quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                             marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)
-        let appKeys = ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
+        let appKeys = !records && ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
@@ -473,7 +523,7 @@ extension Shell {
         if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
         shortcuts.setQuickKeyGuard(active: quickKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
-        if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
+        if !active, !records, quitPrompt != nil { quitPrompt?.choose(.left) }
         reportPresence(windows: windows, hostedPids: hostedPids)
     }
 
@@ -543,6 +593,7 @@ extension Shell {
     // keys are held, the combinations dropped let go (AppShortcuts.rebind); let go now, kept for the next hold.
     func hostedKeysChanged() {
         rebindHostedKeys()
+        marginWindows?.setMenuKeys(menuKeys)
         if shortcuts.isActive { Diagnostics.note("Margin's keys from its settings again: \(shortcuts.bindings.count) held") }
     }
 

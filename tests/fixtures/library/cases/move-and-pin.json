@@ -1,0 +1,27 @@
+{
+  "about": "moveToSpace and pinFavorite (2026-12-28, decisions/2026-12-28-undo-and-clear.md): a pin or a folder to another space with its open page, a favorite made a pin of the space shown; a page pinned there already, and what isn't there, refused.",
+  "from": "hand",
+  "cases": [
+    {
+      "about": "a pin, then its emptied folder, to another space; a favorite open in another space pinned here before a pin",
+      "values": {
+        "spaces": {"a":{"name":"A","emoji":"","color":"","order":0,"browser":"safari","profile":null},"b":{"name":"B","emoji":"","color":"","order":1,"browser":"safari","profile":null}},
+        "windows": {"1":{"spaceId":"a"}},
+        "folders": {"f-1":{"spaceId":"a","name":"One","open":true,"pos":0}},
+        "pins": {"p-1":{"spaceId":"a","url":"https://one.example/","title":"One","customTitle":"Uno","folderId":"f-1","pos":0,"target":{"kind":"web","browser":"safari","profile":null}},"p-2":{"spaceId":"a","url":"https://two.example/","title":"Two","folderId":null,"pos":1,"target":{"kind":"web","browser":"safari","profile":null}},"p-b":{"spaceId":"b","url":"https://two.example/","title":"Two","folderId":null,"pos":0,"target":{"kind":"web","browser":"safari","profile":null}}},
+        "favorites": {"fav-1":{"scope":"global","url":"app://com.example.music","title":"Music","pos":0,"target":{"kind":"app","bundleId":"com.example.music","name":"Music"}},"fav-2":{"scope":"global","url":"https://two.example/","title":"Two","pos":1,"target":{"kind":"web","browser":"safari","profile":null}}},
+        "tabs": {"t-1":{"url":"https://one.example/deep","title":"Deep","icon":"","spaceId":"a","order":1,"lastUsed":10,"selected":true,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"},"t-m":{"url":"app://com.example.music","title":"Music","icon":"","spaceId":"b","order":2,"lastUsed":5,"selected":false,"target":{"kind":"app","bundleId":"com.example.music","name":"Music"},"favoriteId":"fav-1"}}
+      },
+      "steps": [
+        {"perform":"moveToSpace","payload":{"pinId":"p-2","spaceId":"b"},"env":{"now":100,"ids":["id100a","id100b"]},"expect":{"ok":true,"result":null,"changes":[],"requests":[]}},
+        {"perform":"moveToSpace","payload":{"pinId":"p-1","spaceId":"b"},"env":{"now":101,"ids":["id101a","id101b"]},"expect":{"ok":true,"result":"p-1","changes":[{"collection":"pins","id":"p-1","value":{"spaceId":"b","url":"https://one.example/","title":"One","customTitle":"Uno","folderId":null,"pos":1,"target":{"kind":"web","browser":"safari","profile":null}}},{"collection":"tabs","id":"t-1","value":{"url":"https://one.example/deep","title":"Deep","icon":"","spaceId":"b","order":1,"lastUsed":10,"selected":true,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"}}],"requests":[]}},
+        {"perform":"moveToSpace","payload":{"folderId":"f-1","spaceId":"b"},"env":{"now":102,"ids":["id102a","id102b"]},"expect":{"ok":true,"result":"f-1","changes":[{"collection":"pins","id":"p-2","value":{"spaceId":"a","url":"https://two.example/","title":"Two","folderId":null,"pos":0,"target":{"kind":"web","browser":"safari","profile":null}}},{"collection":"folders","id":"f-1","value":{"spaceId":"b","name":"One","open":true,"pos":2}}],"requests":[]}},
+        {"perform":"moveToSpace","payload":{"folderId":"none","spaceId":"b"},"env":{"now":103,"ids":["id103a","id103b"]},"expect":{"ok":false,"requests":[],"error":"no such pin or folder","changes":[],"result":null}},
+        {"perform":"moveToSpace","payload":{"pinId":"p-2","spaceId":"none"},"env":{"now":104,"ids":["id104a","id104b"]},"expect":{"ok":false,"requests":[],"error":"no such space","changes":[],"result":null}},
+        {"perform":"pinFavorite","payload":{"windowId":1,"favoriteId":"fav-1","beforeId":"p-2"},"env":{"now":105,"ids":["id105a","id105b"]},"expect":{"ok":true,"result":"p-id105a","changes":[{"collection":"pins","id":"p-2","value":{"spaceId":"a","url":"https://two.example/","title":"Two","folderId":null,"pos":1,"target":{"kind":"web","browser":"safari","profile":null}}},{"collection":"pins","id":"p-id105a","value":{"spaceId":"a","url":"app://com.example.music","title":"Music","folderId":null,"pos":0,"target":{"kind":"app","bundleId":"com.example.music","name":"Music"}}},{"collection":"favorites","id":"fav-2","value":{"scope":"global","url":"https://two.example/","title":"Two","pos":0,"target":{"kind":"web","browser":"safari","profile":null}}},{"collection":"favorites","id":"fav-1","deleted":true},{"collection":"tabs","id":"t-m","value":{"url":"app://com.example.music","title":"Music","icon":"","spaceId":"a","order":2,"lastUsed":5,"selected":false,"target":{"kind":"app","bundleId":"com.example.music","name":"Music"},"pinnedBy":"p-id105a"}}],"requests":[]}},
+        {"perform":"pinFavorite","payload":{"windowId":1,"favoriteId":"fav-2"},"env":{"now":106,"ids":["id106a","id106b"]},"expect":{"ok":true,"result":null,"changes":[],"requests":[]}},
+        {"perform":"pinFavorite","payload":{"windowId":1,"favoriteId":"none"},"env":{"now":107,"ids":["id107a","id107b"]},"expect":{"ok":false,"requests":[],"error":"no such favorite","changes":[],"result":null}}
+      ]
+    }
+  ]
+}

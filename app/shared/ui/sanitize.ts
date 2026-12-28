@@ -350,6 +350,8 @@ const MARGIN_ELEMENTS = new Set([
   'm-quick-bar',
   // Edit Theme Color in a theme's own picker (M2.9 step 5b): its slot, and Margin's controls Margin fills and works.
   PICKER_SLOT, PICKER_FIELD, PICKER_SLIDER, PICKER_DIAL,
+  // Where a part of one of Margin's own surfaces goes (ui/own-layout.ts), in an `own-` part only.
+  'm-piece',
 ]);
 // Dropped with everything inside them. (Raw-text elements never get this far.)
 const DROP = new Set([
@@ -401,6 +403,7 @@ const ELEMENT_ATTRS: Record<string, string[]> = {
   progress: ['value', 'max'],
   meter: ['value', 'min', 'max', 'low', 'high', 'optimum'],
   template: ['m-part'],
+  'm-piece': ['of'],
 };
 
 // Attributes a binding may set (`{{}}` in the value, or `m-attr:`).
@@ -423,10 +426,12 @@ const BEHAVIORS: Record<string, string[]> = {
   'm-swipe': ['spaces'],
   // (Margin says when the bar's items don't fit at their roomy size: `m-crowded`, ui/behaviors/fit.ts.)
   'm-fit': ['items'],
+  // (The time, on a <time> with nothing in it: Margin writes it there, ui/behaviors/clock.ts.)
+  'm-clock': ['time', 'date', 'weekday', 'weekday-short', 'day'],
   'm-ground': ['float', 'space'],
   // (Never empty: a double-click there doesn't open the palette, ui/empty.ts. Only ever less of a theme empty: no other value.)
   'm-empty': ['never'],
-  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', 'quick-space', 'folder-search', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
+  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', 'quick-space', 'folder-search', 'settings-search', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
 };
 // Which element each of Margin's inputs is: a Settings list is a <textarea>,
 // a choice a <select> (Margin draws its options), the rest <input>s (Margin
@@ -438,7 +443,10 @@ const INPUT_ELEMENT = (value: string) => (value === 'setting-list' ? 'textarea' 
 // `prompt` in <m-prompt>, `settings` in <m-settings>, `page-loader` in
 // <m-page-loader> (the page card while an item opens: Margin.app's window), `background-picker` in <m-picker>
 // (Edit Theme Color: ui/picker/part.ts).
-const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', 'folder-card', PICKER_PART]);
+// How a built-in arranges one of Margin's own surfaces (ui/own-layout.ts): `own-<name>`, an `<m-piece of>` where each
+// part of it goes.
+export const OWN_PARTS = Object.freeze(['site-panel', 'picker', 'library-panels', 'theme-store'].map((name) => `own-${name}`));
+const PARTS = new Set([...OWN_PARTS, 'palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', 'folder-card', PICKER_PART]);
 
 // Margin's own words (PLAN.md §4: "a theme can still draw misleading text"):
 // the parts that show Margin's menus, notices, prompts and confirmations
@@ -448,7 +456,7 @@ const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 
 // the theme wrote there is removed and reported, and so is a static value of
 // an attribute that shows or speaks text. Icons (svg shapes), images and
 // decoration stay. ui/render.ts applies the same rule again as it compiles.
-export const GUARDED_PARTS = Object.freeze(['menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
+export const GUARDED_PARTS = Object.freeze([...OWN_PARTS, 'menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
 // The elements a part is put in.
 const SLOT_ELEMENTS = new Set(['m-palette', 'm-notice', 'm-menu', 'm-folder-card', 'm-editor', 'm-launcher', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', 'm-window-controls', PICKER_SLOT]);
 export const GUARDED_SLOTS = Object.freeze(['m-menu', 'm-notice', 'm-editor', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
@@ -594,6 +602,7 @@ function cleanNode(node: ParsedNode, ctx: Ctx): CleanNode | CleanNode[] | null {
     sub.forDepth = ctx.forDepth + 1;
     if (sub.forDepth > LIMITS.forDepth) { ctx.errors.push(`template: <m-for> nested deeper than ${LIMITS.forDepth}`); return null; }
   }
+  if (lname === 'm-piece' && !ctx.part?.startsWith('own-')) { report(ctx.removed, 'element', 'm-piece', 'only in an "own-" part', at); return null; }
   if (lname === 'm-else' && !ctx.inIf) { report(ctx.removed, 'element', 'm-else', 'outside <m-if>', at); return null; }
   sub.inIf = lname === 'm-if';
   // Where the preview card's window goes (docs/PEEK-SPLIT.md §2): the `preview` part's own element, one, outside any list, with
@@ -775,6 +784,7 @@ function marginAttr(element: string, ns: string, name: string, value: string, ct
     default:
       if (Object.hasOwn(BEHAVIORS, name)) {
         if (name === 'm-input' && element !== INPUT_ELEMENT(value)) { drop(name, `only on <${INPUT_ELEMENT(value)}>`); return null; }
+        if (name === 'm-clock' && element !== 'time') { drop(name, 'only on <time>'); return null; }
         return BEHAVIORS[name].includes(value) ? [name, value] : (drop(name, `unknown ${name} value`), null);
       }
       drop(name, 'not one of Margin\'s attributes');
@@ -1048,7 +1058,7 @@ const FUNCTIONS = new Set([
   'rect', 'xywh', 'format', 'local', 'tech', 'counter', 'counters', 'view', 'scroll', 'anchor', 'anchor-size',
   // selectors and at-rule preludes
   'is', 'not', 'has', 'where', 'nth-child', 'nth-last-child', 'nth-of-type', 'nth-last-of-type', 'host', 'host-context',
-  'slotted', 'part', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
+  'slotted', 'part', 'picker', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
 ]);
 // Properties that write text on the page: a theme's stylesheet writes none
 // (only `""`, an empty box to decorate), so the words in Margin's menus,

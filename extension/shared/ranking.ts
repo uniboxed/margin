@@ -31,6 +31,8 @@ export type Candidate = {
   /** A command's phrases (title, then aliases; lower case). */
   words?: string[],
   here?: boolean, open?: boolean, current?: boolean, disabled?: boolean, searchPage?: boolean,
+  /** A command that closes tabs or a window (commands.rs `CLOSES`): first only with its words typed in full. */
+  closes?: boolean,
   /** Its last use (ms; 0 none): a history row's last visit. */
   used?: number,
   /** A history row's visits (none: not one). */
@@ -80,7 +82,20 @@ function lettersInOrder(token: string, text: string) {
   return score;
 }
 
-// The shortest word matched inside a word, by letters in order (Infinity: never), and how much lower such a match is.
+// Whether each letter starts a word, in order ("nqt": New Quick Tab).
+function initials(token: string, text: string) {
+  let from = 0;
+  for (const ch of token) {
+    let at = text.indexOf(ch, from);
+    while (at >= 0 && !isWordStart(text, at)) at = text.indexOf(ch, at + 1);
+    if (at < 0) return false;
+    from = at + 1;
+  }
+  return true;
+}
+
+// The shortest word matched inside a word, by letters in order (Infinity: never; a command's each starting a word), and
+// how much lower such a match is.
 function loose(kind: CandidateKind, w: Weights): [number, number, number] {
   if (kind === 'command') return [3, 3, w.looseCommand];
   if (kind === 'app') return [Infinity, Infinity, 0];
@@ -99,7 +114,7 @@ function fieldScore(kind: CandidateKind, w: Weights, field: string, t: string) {
     const i = field.indexOf(t);
     if (i >= 0) return 100 + 2 * l - 0.1 * i - 0.01 * n - lower;
   }
-  if (l >= scattered) {
+  if (l >= scattered && (kind !== 'command' || initials(t, field))) {
     const s = lettersInOrder(t, field);
     if (s > -Infinity) return s - 0.01 * n - lower;
   }
@@ -249,13 +264,17 @@ export function rankCandidates(input: RankInput, w: Weights = WEIGHTS): Ranked[]
   const archived = all.filter((s) => s.c.kind === 'archive' && !s.c.searchPage).slice(0, w.archiveMax);
 
   const goLearned = input.go === 'search' ? learnedFor(w, input.learned, GO_KEY, typed) : 0;
-  const siteHit = own.findIndex((s) => (s.c.kind === 'tab' || s.c.kind === 'pin') && clear(s.c, typed));
+  // (The top hit is never a command that closes something, nor the tab in front: a tab or pin that is one may take its
+  // place, another command not.)
+  const may = (s: Scored) => !s.c.closes && !s.c.current;
+  const siteHit = own.findIndex((s) => may(s) && (s.c.kind === 'tab' || s.c.kind === 'pin') && clear(s.c, typed));
   let top: number | null = null;
-  const first = own[0];
+  const at = own.findIndex(may);
+  const first = own[at];
   if (first && input.go !== 'url') {
     const learnedTop = first.learned >= w.learnTop && !first.c.disabled && !first.c.searchPage;
     if ((clear(first.c, typed) || learnedTop) && goLearned <= first.learned) {
-      top = first.c.kind === 'command' && !learnedTop ? (siteHit >= 0 ? siteHit : 0) : 0;
+      top = first.c.kind === 'command' && !learnedTop ? (siteHit >= 0 ? siteHit : at === 0 ? 0 : null) : at;
     }
   }
 
