@@ -8,10 +8,14 @@
   .editor .samples .ui-tab { min-height: 28px; padding: 0 6px; border-radius: 14px; }
   .editor .samples .ui-tab.ui-on { background: var(--turned); color: var(--on-turned); }
   .editor .tones .ui-tab.ui-on { background: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .editor .samples.tones .ui-tab { align-self: center; height: 24px; min-height: 24px; padding: 0; border-radius: 12px; }
   .editor .tones i { border-radius: 50%; }
-  .editor .ui-foot { padding: 8px; }
+  .editor .ui-foot { margin: 0 1px 1px; padding: 8px 7px 7px; border-radius: 0 0 27px 27px; }
   .editor .ui-foot .ui-button { min-height: 34px; padding: 0 10px; border-radius: 17px; }
   .editor .tools .ui-button { min-height: 32px; padding: 0 8px; border-radius: 16px; font-size: 13px; }
   .gallery .ui-card { border-radius: 24px; }
+  aside nav { gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+  aside button:not(.ui-button, .ui-card) { min-height: 36px; padding: 0 14px; background: var(--k-page); box-shadow: var(--line); text-decoration: none; }
+  aside button:not(.ui-button, .ui-card):hover { background: var(--k-active); }
   aside button { border-radius: 18px; font: 500 14px/20px var(--k-font); }
 }

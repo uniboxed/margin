@@ -15,7 +15,7 @@
 .dots m-page-toolbar .m-tool-url { height: 28px; padding: 0 14px; border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); font-size: 14px; font-weight: 500; }
 .dots[m-page-toolbar=compact] m-page-toolbar { padding: 0 3px; }
 .dots[m-page-toolbar=compact] m-page-toolbar .m-tool-url { padding: 0 10px; font-size: 13px; }
-.dots[m-page-toolbar=compact] m-page-toolbar button:not(.m-tool-url) { width: 26px; }
+.dots[m-page-toolbar=compact] m-page-toolbar button:not(.m-tool-url) { width: 26px; height: 26px; }
 .dots m-page-toolbar .m-tool-stop { position: absolute; }
 .dots m-page-toolbar:not([m-loading]) .m-tool-stop, .dots m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 /* On a site made here: the bar turned round, black in light and white in dark, its address in dots. */

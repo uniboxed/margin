@@ -1,5 +1,5 @@
 /* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. */
-.dots .margin-sidebar .bar { position: relative; flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; height: 44px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
+.dots .margin-sidebar .bar { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; height: 44px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
 .dots .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: -30px 0 100%; }
 .dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .bar .bar-button::before { display: none; }
@@ -18,7 +18,7 @@
 
 .dots .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 44px; padding: 0 7px; border-radius: 22px; background: var(--card); box-shadow: var(--line); }
 .dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; max-width: 34px; height: 44px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
-.dots .margin-sidebar .chip-face { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
+.dots .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
 .dots .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - 15px); top: 7px; width: 30px; height: 30px; border-radius: 15px; }
 .dots .margin-sidebar .chip.active .chip-face::before { background: var(--k-active); }
 .dots .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
