@@ -158,7 +158,7 @@ for (const [name, engine] of ENGINES) {
       for (const [what, its, pin] of [[{ space: 'chrome' }, 'Chrome', 'chrome:p-1'], [{ space: 'edge' }, 'Edge', 'edge:p-1'], [{ tab: 'edge' }, 'Edge', 'edge:'], [{ space: 'chrome', tab: 'edge' }, 'Edge', 'edge:'], [{}, 'Safari', 'p-1']] as const) {
         await change(what);
         await bar.locator('[data-tool=controls]').click();
-        await panel.getByRole('button', { name: 'Site permissions in ' + its, exact: true }).click();
+        await panel.getByRole('button', { name: 'Site Settings in ' + its, exact: true }).click();
         assert.equal((await last()).action, 'permissions');
         await bar.locator('[data-tool=controls]').click();
         await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
@@ -180,6 +180,107 @@ for (const [name, engine] of ENGINES) {
       await panel.getByRole('button', { name: 'Manage in Chrome…', exact: true }).click();
       assert.equal((await last()).action, 'settings');
       await page.getByText('Couldn’t open Chrome’s extensions page.').waitFor();
+    } finally { await browser.close(); }
+  });
+
+  test('one press of a browser\'s control at a time: a second one is no error, one while the extensions are read waits for them, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      await mount(page, 1200);
+      // (Answered when the test says so.)
+      await page.evaluate(() => {
+        const host = (window as any).__rt.host, send = host.send.bind(host);
+        (window as any).asked = [];
+        host.send = (type: string, payload: any) => type !== 'pageTool' ? send(type, payload)
+          : new Promise((done) => (window as any).asked.push({ action: payload.action + (payload.id ? ' ' + payload.id : ''), tab: payload.tabId, at: payload.at, title: payload.title, done }));
+      });
+      await page.evaluate(() => T.rtSettings({ toolbarPins: [JSON.stringify({ id: 'org.a', name: 'Passwords', profile: '' })] }));
+      const asked = () => page.evaluate(() => (window as any).asked.map((a: any) => a.action));
+      const answer = (i: number, value: unknown) => page.evaluate(([i, value]) => (window as any).asked[i as number].done(value), [i, value]);
+      const toast = page.locator('m-toast');
+      const bar = page.locator('m-page-toolbar'), panel = page.locator('m-site-panel');
+      const pin = bar.getByRole('button', { name: 'Passwords', exact: true });
+      const look = () => pin.evaluate((el) => [el.getAttribute('aria-busy'), getComputedStyle(el).backgroundColor]);
+      await pin.click();
+      await page.mouse.move(600, 400);
+      const [busy, ground] = await look();
+      assert.equal(busy, 'true');
+      assert.ok(!/rgba\(.*, 0\)|transparent/.test(ground!), 'seen as pressed: ' + ground);
+      await pin.click();
+      assert.deepEqual(await asked(), ['extension org.a'], 'asked once');
+      assert.equal(await toast.innerText(), '', 'and nothing said of the second press');
+      await answer(0, true);
+      await page.waitForFunction(() => !document.querySelector('[aria-busy]'));
+      // What the app is still busy with isn't an error either; a no is said, the button let go of.
+      await pin.click();
+      await answer(1, 'busy');
+      await page.waitForFunction(() => !document.querySelector('[aria-busy]'));
+      assert.equal(await toast.innerText(), '');
+      await pin.click();
+      await answer(2, false);
+      await page.getByText('This button is unavailable in Safari’s current toolbar.').waitFor();
+      assert.equal((await look())[0], null);
+      // The extensions still being read as one is pressed: it's asked for as soon as they are.
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      await panel.getByRole('button', { name: 'Safari Settings…', exact: true }).click();
+      assert.deepEqual((await asked()).slice(3), ['extensions']);
+      await answer(3, []);
+      await page.waitForFunction(() => (window as any).asked.length === 5);
+      assert.equal((await asked())[4], 'settings');
+      assert.equal(await panel.count(), 0);
+      await answer(4, true);
+      // Share hangs from the button its panel does; the page's text says what came of it.
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Share', exact: true }).click();
+      const share = await page.evaluate(() => (window as any).asked[5]);
+      const box = (await bar.locator('[data-tool=controls]').boundingBox())!;
+      assert.deepEqual([share.action, share.at], ['share', [box.x, box.y, box.width, box.height].map(Math.round)]);
+      assert.equal(typeof share.title, 'string');
+      await answer(5, true);
+      for (const [i, value, said] of [[6, 'no text', 'No text found on this page'], [7, false, 'Couldn’t read the text on this page.'], [8, true, 'Text copied']] as const) {
+        await bar.locator('[data-tool=controls]').click();
+        await panel.getByRole('button', { name: 'Capture Text', exact: true }).click();
+        await answer(i, value);
+        await page.getByText(said, { exact: true }).waitFor();
+      }
+      // The list still being read as another tab comes in front: that one's own is asked for, after it, and never the other's shown.
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      await page.evaluate(() => T.rtApply('activate', 1001));
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      assert.equal((await asked()).length, 10);
+      await answer(9, [{ id: 'org.other', name: 'The other tab’s' }]);
+      await page.waitForFunction(() => (window as any).asked.length === 11);
+      assert.deepEqual(await page.evaluate(() => (window as any).asked.slice(9).map((a: any) => [a.action, a.tab])), [['extensions', 1000], ['extensions', 1001]]);
+      await answer(10, [{ id: 'org.this', name: 'This tab’s' }]);
+      await panel.getByRole('button', { name: 'This tab’s', exact: true }).waitFor();
+      assert.equal(await panel.getByRole('button', { name: 'The other tab’s', exact: true }).count(), 0);
+    } finally { await browser.close(); }
+  });
+
+  test('more extensions pinned than the toolbar shows: a button for the rest, and the panel says which show, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      await mount(page, 1200, SITE, { pageTool: [{ id: 'org.0', name: 'Pin 0' }] });
+      const pin = (n: number) => page.evaluate((n) => T.rtSettings({ toolbarPins: Array.from({ length: n }, (_, i) => JSON.stringify({ id: 'org.' + i, name: 'Pin ' + i, profile: '' })) }), n);
+      const bar = page.locator('m-page-toolbar'), panel = page.locator('m-site-panel');
+      const end = async () => (await bars(page))[0].tools.slice(-7);
+      await pin(4);
+      assert.deepEqual(await end(), ['address', 'pin', 'pin', 'pin', 'pin', 'controls', 'panes']);
+      await pin(6);
+      assert.deepEqual((await end()).slice(-4), ['pin', 'extensions', 'controls', 'panes']);
+      await bar.getByRole('button', { name: '2 more extensions', exact: true }).click();
+      await panel.getByText('The first four pinned show in the toolbar, the rest here.').waitFor();
+      assert.equal(await panel.getByRole('button', { name: /^Unpin Pin \d$/ }).count(), 6, 'all of them');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
+      await page.locator('m-site-tools [data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      await panel.getByText('The first two pinned show in the sidebar, the rest here.').waitFor();
     } finally { await browser.close(); }
   });
 

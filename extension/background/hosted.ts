@@ -769,10 +769,12 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return true;
     },
     /** A page's colour (`pageColor`, content/page-color.ts: `#rrggbb`), kept for its tab when it's an item's (not the
-     * card's): false otherwise, nothing kept. */
-    pageColor(tabId: number, color: unknown) {
+     * card's): false otherwise, nothing kept. The card's is said to the app at once, for its close (`peekColor`; still
+     * false: a card made a tab says it again, for its own). `tab`: the page's. */
+    pageColor(tabId: number, color: unknown, tab?: Tab & { incognito?: boolean }) {
       if (!Number.isInteger(tabId) || typeof color !== 'string' || !PAGE_COLOR.test(color)) return false;
       const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+      if (item === CARD_ITEM && tab?.windowId != null && !tab.incognito && /^https?:\/\//i.test(tab.url ?? '') && tab.url!.length <= 8192) push(tab.windowId, { type: 'peekColor', url: tab.url, color });
       if (!item || item === CARD_ITEM) return false;
       colors.delete(tabId);
       colors.set(tabId, color);

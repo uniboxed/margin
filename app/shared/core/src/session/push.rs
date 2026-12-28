@@ -73,6 +73,8 @@ pub const FORWARDED: &[(&str, &[(&str, Field)])] = &[
             ("direction", Field::Way),
         ],
     ),
+    // The preview card's page's own colour, for its close (ui/behaviors/card.ts).
+    ("peekColor", &[("url", Field::Text(8192)), ("color", Field::Text(7))]),
     // A word of Margin's in the theme's toast (overlay.ts `toast`).
     ("toast", &[("text", Field::Text(140))]),
 ];

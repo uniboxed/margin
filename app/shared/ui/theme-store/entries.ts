@@ -77,9 +77,11 @@ const words = (text: string) => text.toLocaleLowerCase('en').normalize('NFD').re
 /** The themes shown: a group's, those with every word typed, in the order asked for. */
 export function shownThemes(list: readonly StoreTheme[], { group = 'all', find = '', sort = 'margin', used }: { group?: string, find?: string, sort?: string, used: ReadonlyMap<string, readonly unknown[]> }): StoreTheme[] {
   const typed = words(find).split(/\s+/).filter(Boolean);
-  const says = (t: StoreTheme) => words([t.name, t.tagline, t.description, t.author, t.facts?.icons ?? '', t.facts?.letters ?? '', STORE_GROUPS.find((g) => g.id === t.group)?.name ?? ''].join('\n'));
+  // (Margin's own by its id too: Windows XP is `luna`, a name it had and people may remember.)
+  const names = (t: StoreTheme) => [t.name, t.facts ? t.id : ''].map(words);
+  const says = (t: StoreTheme) => words([...names(t), t.tagline, t.description, t.author, t.facts?.icons ?? '', t.facts?.letters ?? '', STORE_GROUPS.find((g) => g.id === t.group)?.name ?? ''].join('\n'));
   const out = list.filter((t) => (group === 'all' || (group === 'used' ? used.has(t.id) : t.group === group)) && (!typed.length || typed.every((w) => says(t).includes(w))));
-  const named = (t: StoreTheme) => typed.length && words(t.name).startsWith(typed[0]) ? 0 : 1;
+  const named = (t: StoreTheme) => typed.length && names(t).some((n) => n.startsWith(typed[0])) ? 0 : 1;
   const byName = (a: StoreTheme, b: StoreTheme) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1);
   if (sort === 'name') out.sort(byName);
   if (sort === 'used') out.sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id))); // (else as they were: the sort is stable)

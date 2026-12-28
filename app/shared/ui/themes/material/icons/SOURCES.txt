@@ -5,4 +5,6 @@ joined and rounded.
 
 https://github.com/google/material-design-icons
 
+Drawn for Margin instead: columns, rows, main, stacked.
+
 Licence (Apache License 2.0): LICENSE-MaterialSymbols.txt
