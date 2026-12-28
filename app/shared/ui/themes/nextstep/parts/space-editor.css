@@ -43,6 +43,7 @@
   :host > :not(header) { margin-inline: 9px; }
   .field, .swatches button, .thumb, .fits, .slider, [m-thumb], [m-dot], [m-pointer], .wheel, .appearance button, .pm button { border-radius: 0; }
   .ui-list { background: radial-gradient(circle, var(--n-lo) 0.8px, transparent 1px) 0 0 / 9px 9px, var(--n-list); box-shadow: var(--n-well); }
+  [m-picker-empty] { background: linear-gradient(var(--n-list), var(--n-list)) center / 154px 24px no-repeat; color: var(--n-second); opacity: 1; }
   .appearance { gap: 0; }
   .appearance button { width: 34px; height: 28px; }
   .pm { gap: 0; }

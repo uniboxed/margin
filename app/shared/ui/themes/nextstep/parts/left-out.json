@@ -1,7 +1,6 @@
 {
   "sidebar": {
-    "[m-library-swipe]": "The Dock and the page's bar move with the page by the shared rules (looks/across.css); nothing of its own to move",
-    "[m-page-toolbar]": "The page's bar is a strip on the page's own box: Margin's toolbar comes under it, and nothing here gives way"
+    "[m-library-swipe]": "The Dock and the page's bar move with the page by the shared rules (looks/across.css); nothing of its own to move"
   },
   "top": {
     "class=\"keep-open\"": "The key that keeps the sidebar open is on the viewer's own title bar (parts/title.html)",

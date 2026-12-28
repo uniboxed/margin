@@ -1,7 +1,7 @@
 /* An optical disc turning in eight steps, on the workspace; an app that's opening: its tile white and its picture faint,
    as the Dock showed one coming up, the disc before the words under it. */
 .arcadia.nextstep :is(.page-loader, m-page-restore), .arcadia.nextstep m-pane > m-pane-loader { --load-bg: var(--frame); --load-fg: var(--n-ground-fg); background: var(--load-bg); }
-.arcadia.nextstep > m-page-restore { background: none; }
+.arcadia.nextstep > m-page-restore:not(:empty) { background: none; }
 .nextstep .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
 .nextstep .opening-mark, .arcadia.nextstep > m-startup::before { content: ""; grid-area: 1 / 1; display: grid; place-items: center; width: 64px; height: 64px; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); }
 .nextstep .opening-mark::after, .arcadia.nextstep > m-startup::after { content: ""; grid-area: 1 / 1; width: 48px; height: 48px; background: var(--p-disc) center / contain no-repeat; animation: nextstep-turning 960ms steps(8) infinite; }

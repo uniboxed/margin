@@ -1,6 +1,8 @@
 /* The fields: boxes with their title in the frame, side by side where there's room. */
 .nextstep .settings-form { color: var(--n-fg); font: 13px/18px var(--n-font); columns: 340px 2; column-gap: 16px; }
-.nextstep .setting-group { break-inside: avoid; margin: 0 1px 26px 0; padding: 16px 15px 12px; }
+/* (Each box in a line of its own: as a block, a column's end would put its last line, and the next box's title, in the other column.) */
+.nextstep .settings-form { margin-top: -11px; }
+.nextstep .setting-group { display: inline-block; width: calc(100% - 1px); vertical-align: top; margin: 11px 1px 15px 0; padding: 16px 15px 12px; }
 .nextstep .setting-group:not(:has(> .setting-rows)), .nextstep .group-label:empty { display: none; }
 .nextstep .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 172px); align-items: baseline; gap: 1px 7px; margin: 0; padding: 5px 0; }
 .nextstep .setting > .words { display: contents; }
@@ -36,8 +38,8 @@
 .nextstep .settings-form .setting-button:disabled { color: var(--n-off); }
 .nextstep .settings-form input.toggle:checked { color: var(--n-fg); }
 /* The Brief's page: its actions under each other, at the left. */
-.nextstep .brief-page .settings-form { columns: auto; }
-.nextstep .brief-page .settings-form .setting-group { margin: 0 0 26px; padding: 16px 15px 12px; border: 1px solid var(--n-lo); font: 13px/18px var(--n-font); }
+.nextstep .brief-page .settings-form { columns: auto; margin-top: 0; }
+.nextstep .brief-page .settings-form .setting-group { display: block; width: auto; margin: 0 0 26px; padding: 16px 15px 12px; border: 1px solid var(--n-lo); font: 13px/18px var(--n-font); }
 .nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label { flex: 1 0 100%; text-align: left; }
 .nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label::after { content: none; }
