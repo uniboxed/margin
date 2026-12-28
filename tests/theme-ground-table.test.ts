@@ -31,7 +31,8 @@ test('each ground: plain colours a theme can read, its words legible on it, ligh
         for (const [k, v] of Object.entries(g.vars)) assert.ok(checkCssValue(v), `${id} ${k} ${v}`);
         assert.ok(contrast(hexToRgb(g.vars['--m-fg'])!, hexToRgb(g.color)!) >= 4.5, `${id} ${color}: its words on it`);
       }
-      assert.ok(contrast(hexToRgb(light.color)!, hexToRgb(dark.color)!) > 3, `${id} ${color}: light ${light.color}, dark ${dark.color}`);
+      // (Mac OS X's ground is its desktop, mostly the space's color: a black one is dark in both.)
+      if (!(id === 'aqua' && color === '#000000')) assert.ok(contrast(hexToRgb(light.color)!, hexToRgb(dark.color)!) > 3, `${id} ${color}: light ${light.color}, dark ${dark.color}`);
     }
   }
 });

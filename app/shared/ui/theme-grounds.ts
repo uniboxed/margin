@@ -8,7 +8,7 @@
 // Each value repeats the theme's own (its theme.css: the root's tokens, and the `--ground-to` and the rest of its rules
 // for a space sliding in); tests/theme/theme-grounds.test.ts holds each to what the theme draws, in both engines. An
 // imported theme has none: a space of one slides in as the theme on screen draws it, as before.
-import { clamp01, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
+import { clamp01, contrast, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
 import type { Appearance } from './background-look.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
@@ -47,8 +47,13 @@ const dots = (color: string, size: number, pattern: Chosen['pattern']) => (patte
 /** The text and fills on a ground (as a space's background's: dark text on light, light on dark, in the ground's hue). */
 function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> {
   const [, c, h] = oklchOf(ground);
-  const dark = appearance === 'dark';
-  const fg = dark ? oklch(0.96, Math.min(c, 0.02), h) : oklch(0.26, Math.min(c, 0.05), h);
+  // (A theme whose ground is mostly the space's color can have one far from the light or dark it's in: the words that
+  // read there, plain white or black where no softer ones do.)
+  const words = (light: boolean) => (light ? oklch(0.96, Math.min(c, 0.02), h) : oklch(0.26, Math.min(c, 0.05), h));
+  const plain = (light: boolean) => ({ r: +light, g: +light, b: +light });
+  const wanted = appearance === 'dark', reads = (of: typeof words) => [wanted, !wanted].find((l) => contrast(of(l), ground) >= 4.5);
+  const soft = reads(words), dark = soft ?? reads(plain) ?? wanted;
+  const fg = soft == null ? plain(dark) : words(dark);
   const fg2 = dark ? oklch(0.8, Math.min(c, 0.04), h) : oklch(0.45, Math.min(c, 0.06), h);
   const accent = dark ? oklch(0.78, Math.max(Math.min(c, 0.16), 0.08), h) : oklch(0.52, Math.max(Math.min(c, 0.2), 0.1), h);
   const white = { r: 1, g: 1, b: 1 };
