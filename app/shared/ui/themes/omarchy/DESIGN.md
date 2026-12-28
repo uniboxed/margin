@@ -48,7 +48,7 @@ changes its color in 500 ms. The spinner has eight steps in 0.8 s. With Reduce M
 | Address | a shell's prompt with a hollow cursor |
 | Folders and nested tabs | a file tree in the editor |
 | Player | btop's boxes with their name in the line |
-| Settings | a config file in an editor: line numbers, comments, sections, the equals signs in one column |
+| Settings, the Brief | a config file in an editor: line numbers, comments, sections, the equals signs in one column |
 | Library | a file manager's listing: places at the left, days as headings, 28 to a row, pictures four across |
 | Easels, Boosts, previews | floating windows, the only ones with a title bar |
 
