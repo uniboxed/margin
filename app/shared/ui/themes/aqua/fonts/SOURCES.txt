@@ -1,0 +1,12 @@
+Bundled fonts, fetched once from the Go project on 2026-12-28 and made into
+woff2 with Latin and its extensions alone. Margin never fetches them at run
+time: the runtime makes FontFace objects from these bytes.
+
+go-regular.woff2   https://raw.githubusercontent.com/golang/image/master/font/gofont/ttfs/Go-Regular.ttf
+go-bold.woff2      https://raw.githubusercontent.com/golang/image/master/font/gofont/ttfs/Go-Bold.ttf
+
+About them: https://go.dev/blog/go-fonts
+
+Licence (BSD 3-clause), from the same folder's README:
+LICENSE-Go.txt     https://raw.githubusercontent.com/golang/image/master/font/gofont/ttfs/README
+Copyright (c) 2016 Bigelow & Holmes Inc.

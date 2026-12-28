@@ -1,4 +1,5 @@
-  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out). -->
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out). Labels to the right of
+       their half, what they set in the other; a check box stands before its words. -->
   <template m-part="settings">
     <div class="settings-form">
       <m-for each="settingsForm.fields" as="f">
@@ -12,7 +13,7 @@
           <label class="setting"><span class="label">{{f.label}}</span><input class="number" m-input="setting-number"></label>
         </m-if>
         <m-if test="f.isToggle">
-          <label class="setting" m-class:disabled="{{f.disabled}}"><span class="label">{{f.label}}</span><input class="toggle" m-input="setting-toggle"></label>
+          <label class="setting check" m-class:disabled="{{f.disabled}}"><input class="toggle" m-input="setting-toggle"><span class="label">{{f.label}}</span></label>
         </m-if>
         <m-if test="f.isChoice">
           <label class="setting"><span class="label">{{f.label}}</span><select class="choice" m-input="setting-choice"></select></label>

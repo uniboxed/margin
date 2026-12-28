@@ -13,7 +13,6 @@
 .aqua .channel.off { opacity: .34; }
 .aqua .channels:has(.c-web.live) .c-web.off, .aqua .channels:has(.c-site.live) .c-site.off, .aqua .channels:has(.c-tab.live) .c-tab.off, .aqua .channels:has(.c-app.live) .c-app.off, .aqua .channels:has(.c-command.live) .c-command.off { opacity: 1; }
 .aqua .ch-art svg { display: block; width: 32px; height: 32px; }
-.aqua .ch-shine { fill: #ffffff; fill-opacity: .42; }
 .aqua .channel.live { position: relative; padding: 0; background: none; }
 .aqua :is(.c-web.live ~ .c-web.live, .c-site.live ~ .c-site.live, .c-tab.live ~ .c-tab.live, .c-app.live ~ .c-app.live, .c-command.live ~ .c-command.live) { display: none; }
 .aqua .channels:has(.c-web.on) .c-web.off, .aqua .channels:has(.c-site.on) .c-site.off, .aqua .channels:has(.c-tab.on) .c-tab.off, .aqua .channels:has(.c-app.on) .c-app.off, .aqua .channels:has(.c-command.on) .c-command.off { background: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 36%)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 36%), 0 1px var(--rim); }

@@ -1,1 +1,68 @@
-
+/* The card over the page: a window of its own, 22 of title bar and 30 of tools. Its page's window comes clear once it is
+   in place (.ready); the page under it dims as behind a sheet. */
+.aqua .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --beside: 60px; --preview-dim: light-dark(rgb(40 46 60 / 34%), rgb(0 0 0 / 52%)); }
+.aqua .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.aqua .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.aqua .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .aqua .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.aqua .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.aqua :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 8px 8px 0 0; }
+.aqua .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.aqua .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.aqua .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; border-radius: 0; }
+.aqua .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: aqua-card-show 140ms ease-out both; }
+.aqua .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 12px 30px rgb(0 0 0 / 46%); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); animation: aqua-card-in 160ms cubic-bezier(.2, .7, .3, 1) both; }
+.aqua .preview-backdrop.closing .preview-dim { animation: aqua-card-hide 120ms ease-in both; }
+.aqua .preview-backdrop.closing .preview-card { animation: aqua-card-out 120ms cubic-bezier(.4, 0, 1, 1) both; }
+.aqua .preview-bar { position: relative; flex: none; box-sizing: border-box; display: grid; grid-template-rows: 22px 30px; height: 52px; pointer-events: auto; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); box-shadow: inset 0 1px var(--rim); }
+.aqua .quick-tab .preview-bar { grid-template-rows: 22px 38px; height: 60px; }
+.aqua .preview-lights { position: absolute; left: 5px; top: 1px; display: flex; color: rgb(0 0 0 / 72%); }
+.aqua .preview-lights .gem-red { --gem: #e2443b; --gem-top: #b3271f; --gem-foot: #ffa79a; --gem-edge: #7f1a15; }
+.aqua .preview-lights .gem-green { --gem: #56b93b; --gem-top: #2f8a1f; --gem-foot: #c4f29a; --gem-edge: #23661a; }
+.aqua .preview-lights:is(:hover, :has(:focus-visible)) svg { opacity: 1; }
+.aqua :is(.preview-host, .preview-name) { grid-row: 1; min-width: 0; margin: 0 78px; overflow: hidden; font: 400 13px/22px var(--k-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .preview-row { grid-row: 2; display: flex; align-items: center; gap: 6px; padding: 0 10px 3px; }
+.aqua .preview-gap { flex: 1; }
+.aqua .preview-field { grid-row: 2; box-sizing: border-box; height: 26px; margin: 3px 12px 9px; padding: 0 12px; border: 0; border-radius: 13px; outline: 0; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)), var(--glow); color: var(--k-fg); font: 400 13.5px/20px var(--k-font); }
+.aqua .preview-field::placeholder { color: var(--k-muted); }
+.aqua .preview-btn { position: relative; flex: none; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); cursor: default; }
+.aqua .preview-btn.round { width: 24px; padding: 0; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua .preview-btn.primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.arcadia.aqua .preview-btn svg.k-i { width: 13px; height: 13px; }
+.aqua :is(.preview-btn, .preview-round):active { filter: brightness(.76); }
+.aqua :is(.preview-btn, .preview-round):focus-visible { outline: 0; box-shadow: var(--glow); }
+/* Large drops, beside a card with no bar of its own. */
+.aqua .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: aqua-card-show 140ms ease-out both; }
+.aqua .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.aqua .preview-round { --drop: #a9adb7; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; cursor: default; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 92%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 58%), transparent), var(--drop); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 46%), 0 2px 5px rgb(0 0 0 / 38%); color: rgb(0 0 0 / 78%); }
+.aqua .preview-round.red { --drop: #e2443b; }
+.aqua .preview-round.green { --drop: #56b93b; }
+.arcadia.aqua .preview-round svg.k-i { width: 15px; height: 15px; }
+/* Its page, covered while it loads and as it goes. */
+.aqua .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.aqua .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.aqua .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.aqua .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
+.aqua .preview-backdrop:not(.ready) .preview-page { background: var(--body); pointer-events: auto; }
+.aqua .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--body)); }
+.aqua .preview-backdrop.quick-tab .preview-page { display: none; }
+.aqua .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: repeating-conic-gradient(light-dark(rgb(60 62 70 / 78%), rgb(230 232 238 / 80%)) 0 9deg, transparent 9deg 30deg); -webkit-mask: radial-gradient(closest-side, transparent 46%, #000 48%); mask: radial-gradient(closest-side, transparent 46%, #000 48%); animation: aqua-spin 1s steps(12) infinite; }
+/* Quick Tab's list, banded as every list. */
+.aqua .quick-options { min-height: 0; margin: 0 12px 12px; padding: 1px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; background: var(--list); box-shadow: inset 0 0 0 1px var(--edge); }
+.aqua .preview-card:has(.quick-options) { background: var(--stripes), var(--body); }
+.aqua .quick-option { display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; padding: 0 9px; border-radius: 0; background: none; color: inherit; text-align: left; }
+.aqua .quick-option:nth-child(even) { background: var(--band); }
+.aqua .quick-option:is(:hover, .chosen) { background: var(--selected); color: #ffffff; }
+.aqua :is(.quick-option img, .quick-letter) { flex: none; width: 16px; height: 16px; border-radius: 3px; }
+.aqua .quick-letter { background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%), var(--sel); color: #ffffff; font: 700 10px/16px var(--k-font); text-align: center; }
+.aqua :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .quick-option:not(:hover, .chosen) :is(.quick-site, .quick-source) { color: var(--k-muted); }
+.aqua .quick-source { flex: none; margin-left: auto; font-size: 11.5px; }
+@keyframes aqua-card-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes aqua-card-out { to { opacity: 0; transform: translateY(-14px); } }
+@keyframes aqua-card-show { from { opacity: 0; } }
+@keyframes aqua-card-hide { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .aqua .preview-card { animation-name: aqua-card-show; }
+  .aqua .preview-backdrop.closing .preview-card { animation-name: aqua-card-hide; }
+  .aqua .preview-backdrop.loading .preview-page::after { animation: none; }
+}

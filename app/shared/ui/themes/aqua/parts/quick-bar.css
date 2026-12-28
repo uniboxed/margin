@@ -1,1 +1,41 @@
-
+/* A quick window's own bar: a title bar, as tall as the toolbar it covers (Margin says how tall). The menu's sizes are read
+   by Margin, which makes room for it. */
+.arcadia.quick-bar-root.aqua { --quick-row: 28; --quick-rows: 10; --quick-menu: 64; position: relative; color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.aqua.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 9px; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 60%) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); }
+.aqua.quick-bar-root .quick-lights { gap: 0; margin: 0; color: rgb(0 0 0 / 72%); }
+.aqua.quick-bar-root:not(.blurred) .gem-red, .aqua.quick-bar-root .gem-red[m-hover] { --gem: #e2443b; --gem-top: #b3271f; --gem-foot: #ffa79a; --gem-edge: #7f1a15; }
+.aqua.quick-bar-root:not(.blurred) .gem-yellow, .aqua.quick-bar-root .gem-yellow[m-hover] { --gem: #f0ad2b; --gem-top: #c47d10; --gem-foot: #ffe99a; --gem-edge: #8f5b0b; }
+.aqua.quick-bar-root:not(.blurred) .gem-green, .aqua.quick-bar-root .gem-green[m-hover] { --gem: #56b93b; --gem-top: #2f8a1f; --gem-foot: #c4f29a; --gem-edge: #23661a; }
+.aqua.quick-bar-root .quick-lights:has([m-hover]) svg { opacity: 1; }
+.aqua.quick-bar-root .quick-field { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 7px; height: min(24px, 100% - 6px); padding: 0 28px 0 7px; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); }
+.aqua .quick-profile { flex: none; display: flex; align-items: center; gap: 4px; max-width: 34%; height: 16px; padding: 0 8px 0 5px; border-radius: 8px; background: var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge); color: var(--gel-words); font-size: 11px; line-height: 14px; }
+.arcadia.aqua .quick-profile svg.k-i { flex: none; width: 10px; height: 10px; }
+.aqua :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .quick-copy { position: absolute; right: 7px; top: 50%; width: 14px; height: 14px; margin-top: -7px; color: var(--k-muted); }
+.arcadia.aqua .quick-copy svg.k-i { position: absolute; inset: 0; width: 14px; height: 14px; }
+.aqua .quick-field[m-hover] .quick-copy { color: var(--k-fg); }
+.aqua .quick-field:not(.copied) .k-copied, .aqua .quick-field.copied .quick-copy .k-i:not(.k-copied) { display: none; }
+/* Open in its space: blue, for Return; its end the pop-up's. */
+.aqua .quick-go { flex: none; display: flex; max-width: 46%; height: min(24px, 100% - 4px); border-radius: 12px; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua .quick-go button { height: 100%; padding: 0; color: inherit; }
+.aqua.quick-bar-root .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; border-radius: 12px; }
+.aqua .quick-open b { font-weight: 700; }
+.aqua.quick-bar-root .quick-open kbd { flex: none; margin: 0; font: 400 11.5px/16px var(--k-font); opacity: 1; }
+.aqua.quick-bar-root .quick-more { flex: none; width: 26px; border-radius: 0 12px 12px 0; background: conic-gradient(from 135deg at 50% 0, var(--blue-words) 90deg, transparent 0) 8px 7px / 8px 4px no-repeat, conic-gradient(from -45deg at 50% 100%, var(--blue-words) 90deg, transparent 0) 8px 13px / 8px 4px no-repeat; box-shadow: inset 1px 0 var(--blue-edge), inset 2px 0 rgb(255 255 255 / 34%); }
+.aqua .quick-go button[m-hover] { background-color: rgb(255 255 255 / 22%); }
+.aqua :is(.quick-go button, .gem):active { filter: brightness(.78); }
+.aqua.quick-bar-root button:focus-visible { outline: 0; box-shadow: var(--glow); }
+.arcadia.aqua .quick-bar-menu { position: absolute; top: calc(var(--qb-height, 47px) - 9px); right: 10px; width: 224px; max-height: calc(100% - var(--qb-height, 47px)); margin: 0; padding: 7px 0 5px; gap: 5px; overflow: hidden; border-radius: 0 0 6px 6px; background: var(--stripes), light-dark(#fbfbfc, #36373c); color: var(--k-fg); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 85%)), 0 8px 20px rgb(0 0 0 / 32%); }
+.aqua .quick-find { position: relative; flex: none; display: flex; align-items: center; height: 24px; margin: 0 8px; }
+.arcadia.aqua .quick-find > svg.k-i { position: absolute; left: 9px; width: 12px; height: 12px; color: var(--k-muted); pointer-events: none; }
+.aqua .quick-find input { flex: 1; min-width: 0; height: 24px; padding: 0 26px; border: 0; border-radius: 12px; outline: 0; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)); color: inherit; font: inherit; }
+.aqua .quick-find input:focus { box-shadow: inset 0 0 0 1px var(--edge), var(--glow); }
+.aqua .quick-find input::placeholder { color: var(--k-muted); }
+.aqua .quick-shut { position: absolute; right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--k-muted); }
+.arcadia.aqua .quick-shut svg.k-i { width: 11px; height: 11px; }
+.aqua .quick-list { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.aqua .quick-list .quick-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 12px; border-radius: 0; background: none; color: inherit; }
+.aqua .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: repeating-linear-gradient(rgb(255 255 255 / 9%) 0 1px, transparent 1px 2px), var(--sel); color: #ffffff; }
+.aqua .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 55%), transparent), var(--row-color, #888888); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%); font-size: 11px; line-height: 1; }
+.aqua .quick-none { margin: 0; padding: 6px 12px 10px; color: var(--k-muted); text-align: center; }
+@media (max-width: 530px) { .aqua.quick-bar-root :is(.quick-open kbd, .quick-profile) { display: none; } }

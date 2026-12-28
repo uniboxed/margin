@@ -1,5 +1,5 @@
-  <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
-       space's pins as tiles, recently archived tabs, and Settings. -->
+  <!-- The new tab's page, a Finder window's inside: a round field in the toolbar, the space's pins as large icons with
+       their names under them, what was archived lately in a list under its header. -->
   <template m-part="launcher">
     <m-if test="launcher.brief">
       <main class="brief-page">
@@ -7,13 +7,11 @@
         <m-settings class="settings-slot"></m-settings>
       </main>
     <m-else>
-    <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
-         macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
     <m-if test="settingsTab">
       <!-- part: settings -->
     <m-else>
     <main class="launcher">
-      <m-if test="launcher.canSearch"><div class="search-field">
+      <m-if test="launcher.canSearch"><div class="search-field"><!-- icon: search --><svg></svg>
         <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or enter address" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
       </div></m-if>
       <m-if test="launcher.hasPins">
@@ -35,7 +33,7 @@
       </m-if>
       <m-if test="launcher.hasArchive">
         <section class="archive-section">
-          <h2>Recently archived</h2>
+          <div class="arch-head"><h2>Recently archived</h2><span aria-hidden="true">When</span></div>
           <ul class="archive-list">
             <m-for each="launcher.archive" as="a">
               <li class="archive-item">
