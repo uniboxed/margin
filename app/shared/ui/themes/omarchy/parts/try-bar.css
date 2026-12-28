@@ -1,0 +1,6 @@
+/* A theme on trial: a small tile over the bottom of the page. */
+@layer margin-try-bar {
+  .ui-window { gap: 6px; padding: 6px 6px 6px 14px; border: 2px solid var(--o-accent); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+  .ui-title { padding-right: 10px; color: var(--o-fg); font-weight: 400; }
+  .ui-button { height: 26px; padding: 0 12px; }
+}

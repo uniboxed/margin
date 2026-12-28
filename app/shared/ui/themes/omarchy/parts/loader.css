@@ -5,17 +5,19 @@
 .opening-mark::after, .arcadia > m-startup::after, .arcadia m-pane-loader > m-pane-spinner { content: ""; width: 3px; height: 3px; background: var(--load-bg); transform: translate(5px, 0); animation: omarchy-spin 0.8s step-end infinite; }
 .opening-mark::after { position: absolute; left: 4px; top: 0; }
 .opening-icon { width: 16px; height: 16px; object-fit: contain; }
-.opening-label { min-width: 0; max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.opening-label { min-width: 0; max-width: 460px; overflow-wrap: anywhere; }
 /* Not here (minimized, in another window, outside): the icon at half strength and the words, nothing turning. */
-.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark:is(::before, ::after) { content: none; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before,
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 0.5; }
 /* Margin's own start: the spinner alone on the tiles' ground. */
-.arcadia > m-startup { background: var(--load-bg); color: var(--load-fg); }
+.arcadia > m-startup { background: var(--load-bg); color: var(--load-fg); font: 400 13px/20px var(--k-font); }
 .arcadia > m-startup > [m-startup-spin] { display: none; }
 .arcadia > m-startup::before { grid-area: 1 / 1; }
 .arcadia > m-startup::after { grid-area: 1 / 1; margin: -13px 0 0 -5px; }
 .arcadia > m-startup [m-startup-action] { min-height: 30px; padding: 0 14px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
 .arcadia > m-startup [m-startup-action]:hover { background: var(--o-hover); }
+.arcadia > m-startup [m-startup-action]:first-child { border-color: var(--o-accent); background: var(--o-accent); color: var(--o-bg); font-weight: 700; }
 .arcadia > m-startup [m-startup-action]:active { background: var(--o-press); }
 .arcadia > m-startup [m-startup-action]:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
 /* A web item's picture over its window (Margin's): faded into the frame, the words on a small tile. */

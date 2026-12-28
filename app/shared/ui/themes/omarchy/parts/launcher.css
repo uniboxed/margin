@@ -1,7 +1,7 @@
 /* A new tab: no page's tile, the bare wallpaper; the launcher's tile on it, where the command bar comes (palette.css). */
-.launcher { display: flex; height: 100%; padding: 0 12px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: none; }
+.launcher { display: flex; height: 100%; padding: 0 12px; overflow: hidden; background: none; }
 .launcher.typing { visibility: hidden; }
-.launcher-tile { flex: none; width: min(644px, 100%); margin: auto; padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 16px; line-height: 22px; }
+.launcher-tile { flex: none; box-sizing: border-box; width: min(644px, 100%); max-height: calc(100% - 20px); margin: auto; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 16px; line-height: 22px; }
 .launcher-tile:not(:has(> *)) { display: none; }
 .arcadia.omarchy.newtab :is(.page, .card-edge) { background: none; box-shadow: none; }
 .arcadia.omarchy.newtab .launcher-slot { background: none; }

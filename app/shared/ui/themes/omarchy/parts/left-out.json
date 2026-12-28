@@ -62,5 +62,15 @@
   },
   "space-editor": {
     ":disabled": "every push button's (look.css)"
+  },
+  "preview": {
+    ".bare": "A floating window has its title bar whatever the app below hides of its own: the card and its bar are the same with and without"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Nothing in it moves but Margin's own copied mark",
+    "[m-background]": "A tile's bar: opaque, the tile's own ground over a picture too"
+  },
+  "site-panel": {
+    "[m-pointed]": "A menu under its button, without an arrow to it"
   }
 }

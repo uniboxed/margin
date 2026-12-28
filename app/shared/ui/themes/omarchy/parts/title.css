@@ -3,6 +3,8 @@
 .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 26px; font-size: 15px; line-height: 26px; }
 .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* (No icon of its own: a square on its corner.) */
+.head { container: head / inline-size; }
+@container head (max-width: 176px) { .margin-sidebar .space-title .emoji { display: none; } }
 .margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; background: var(--o-bg); transform: rotate(45deg); }
 .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 26px; padding: 0; color: inherit; }
 .margin-sidebar .space-title .title-chevron { margin: 0 -4px; }

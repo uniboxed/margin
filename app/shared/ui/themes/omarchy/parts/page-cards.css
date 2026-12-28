@@ -1,0 +1,13 @@
+/* What stands in a page's place (one line of words and a button under it, as the pages that open: loader.css). */
+.arcadia > m-page-restore { gap: 14px; padding-top: 106px; }
+.arcadia > m-page-restore[m-with-detail] { padding-top: 0; }
+.arcadia > m-page-restore[m-with-detail]::before { flex-basis: calc(50% + 24px); }
+.arcadia > m-page-restore > [m-restore-detail] { max-width: min(460px, 100% - 48px); color: var(--o-muted); font: 400 12px/18px var(--k-font); opacity: 1; }
+.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry { box-sizing: border-box; min-height: 30px; padding: 4px 14px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); box-shadow: none; color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):hover { background: var(--o-hover); }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):active { background: var(--o-press); }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):focus-visible { box-shadow: none; outline: 1px solid var(--o-fg); outline-offset: 2px; }
+.arcadia > m-page-slow > [m-slow-label] { padding: 6px 14px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+.arcadia m-pane > m-pane-unopened { gap: 14px; background: var(--o-bg); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+.arcadia m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia m-pane-unopened > m-pane-detail { margin-top: -8px; color: var(--o-muted); font-size: 12px; line-height: 18px; }

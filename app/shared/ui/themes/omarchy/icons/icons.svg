@@ -53,7 +53,7 @@
 <g id="markdown"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M1.75 3.75h12.5v8.5H1.75zM4.25 9.75v-3L6 8.5l1.75-1.75v3M11.25 6.25v3M9.75 8.5l1.5 1.5 1.5-1.5"/></g>
 <g id="pin"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M5.5 2.75h5M6.25 2.75v4L4 9.25h8L9.75 6.75v-4M8 9.25v4"/></g>
 <g id="unpin"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M5.5 2.75h5M6.25 2.75v4L4 9.25h8L9.75 6.75v-4M8 9.25v4M3 2.75L13 12.75"/></g>
-<g id="settings"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M8 5.5L10.5 8 8 10.5 5.5 8zM8 2.25v1M8 12.75v1M2.25 8h1M12.75 8h1M4 4l.7.7M11.3 11.3l.7.7M12 4l-.7.7M4.7 11.3L4 12"/></g>
+<g id="settings"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M2.75 3.75h6M12.75 3.75h.5M2.75 8h.5M7.25 8h6M2.75 12.25h4.5M11.25 12.25h2"/><path fill="currentColor" d="M8.75 2h4v3.5h-4zM3.25 6.25h4v3.5h-4zM7.25 10.5h4V14h-4z"/></g>
 <g id="layout"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6"/></g>
 <g id="controls"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M2.75 5h5M11.75 5h1.5M2.75 11h1.5M8.25 11h5"/><path fill="currentColor" d="M8.25 3.5h3v3h-3zM4.75 9.5h3v3h-3z"/></g>
 <g id="warning"><path fill="none" stroke-width="1.5" stroke-linecap="square" d="M8 2.75L13.75 13H2.25zM8 7v2.25"/><path fill="none" stroke-width="1.6" stroke-linecap="square" d="M8 11.25h.01"/></g>
