@@ -25,6 +25,12 @@
 .material .mini-card button:focus-visible { outline: 3px solid var(--on-tertiary-container); outline-offset: -2px; }
 .material .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - 56px) 0 0 round 20px); }
 .material .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-dismiss, .mini-btn:not(.mat-play)) { visibility: hidden; opacity: 0; pointer-events: none; }
+/* (In a narrow list the title has the picture's room.) */
+.material .mini-player { container-type: inline-size; }
+@container (max-width: 190px) {
+  .material .mini-info { left: 16px; }
+  .material .mini-art { display: none; }
+}
 /* (Several playing: the edge of the ones behind.) */
 .material .mini-player:has(.mini-card + .mini-card) { margin-top: 14px; }
 .material .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -6px 14px 0; border-radius: 18px; background: color-mix(in srgb, var(--tertiary-container) 62%, var(--ground)); pointer-events: none; }
