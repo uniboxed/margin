@@ -17,6 +17,7 @@
               <button class="preview-btn primary" m-action="preview.expand">{{preview.labels.expand}}</button>
               <m-if test="preview.bare"><button class="preview-btn preview-split" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if>
               <button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+              <m-if test="preview.bare"><m-else><span class="preview-url" aria-hidden="true">{{preview.url}}</span></m-else></m-if>
             </m-else>
           </m-if>
           <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>

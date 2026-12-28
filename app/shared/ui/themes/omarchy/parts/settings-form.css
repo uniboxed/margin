@@ -63,7 +63,7 @@ m-settings { container-type: inline-size; }
 .setting:hover .toggle-word { background: var(--o-hover); }
 .toggle:active + .toggle-word { background: var(--o-press); }
 .toggle:focus-visible + .toggle-word { border-color: var(--o-fg); }
-.arcadia.omarchy .settings-form .setting-button { flex: 0 1 auto; min-height: 24px; padding: 1px 9px; overflow: hidden; text-overflow: ellipsis; }
+.arcadia.omarchy .settings-form .setting-button { display: block; flex: 0 1 auto; min-height: 24px; padding: 1px 9px; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 460px) { .setting:not(:has(.label)) .value::before { content: none; } .setting:not(:has(.label)) .o-eq { display: none; } }
 .settings-form :is(select, input, textarea):disabled { opacity: 1; cursor: default; }
 .setting.stacked .value { flex-basis: 260px; align-items: flex-start; }
