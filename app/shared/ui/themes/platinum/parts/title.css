@@ -1,7 +1,7 @@
 /* The space's name on the bar, over the ribs. */
 .platinum .space-title { display: flex; align-items: center; gap: 3px; min-width: 0; height: 16px; color: var(--o-ink); font: 12px/16px var(--o-bold); }
 .platinum .space-title .title { min-width: 0; padding: 1px 1px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.platinum .pl-list[data-front="false"] .space-title { color: var(--o-behind-ink); }
+.platinum .pl-list:not([data-front]) .space-title { color: var(--o-behind-ink); }
 .platinum .space-title .title-more { position: relative; flex: none; width: 17px; height: 16px; padding: 0; }
 .platinum .space-title .title-more::after { content: ""; position: absolute; inset: -3px -3px -3px -5px; }
 .platinum .space-title .title-more:is(:hover, :active) .pt-space > svg { filter: brightness(.62); }

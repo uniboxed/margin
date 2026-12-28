@@ -9,7 +9,7 @@
 .platinum .top .pl-full { right: 21px; }
 /* The pointer on one of them lights the three, and the ribs beside them. */
 .platinum .window-controls:hover > .pt-box:not(:active) { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
-.platinum .window-controls[data-front="false"]:hover > .pt-box { border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); }
+.platinum .window-controls:not([data-front]):hover > .pt-box { border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); }
 .platinum .top :is(.keep-open, .nav) { position: absolute; top: 27px; width: 28px; height: 23px; translate: var(--m-library-offset, none); }
 .platinum .top .keep-open { left: calc(100% - var(--strip) + 9px + var(--card-shift)); }
 .platinum .top .back { left: calc(100% - var(--strip) + 47px + var(--card-shift)); }
