@@ -419,6 +419,10 @@ final class Shell: ExtensionLinkDelegate {
         entry.connection.drawn(hosted: hostedIds, windows: windows(of: entry.connection.key).map { Int64($0.id) })
     }
 
+    // Nobody there to see it (the screen locked, its displays asleep, the Mac kept awake by something else): seldom, never
+    // not at all, as a look also lets go of what ended. (Unlocked or awake again is an event: looked at once.)
+    static func nextLook(_ after: Double?, unseen: Bool) -> Double? { after.map { unseen ? max($0, 30) : $0 } }
+
     // One read: Margin's keys, the host's poll, Safari's restored windows; the next one while the host has something
     // or a copy is linked.
     func track() {
@@ -439,7 +443,7 @@ final class Shell: ExtensionLinkDelegate {
         } else {
             after = links.isEmpty ? nil : options.restPoll
         }
-        guard let after else { return }
+        guard let after = Self.nextLook(after, unseen: apps.unseen) else { return }
         let timer = Timer(timeInterval: options.harness ? min(after, options.restPoll) : after, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.track() }
         }

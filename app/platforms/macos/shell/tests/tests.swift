@@ -88,6 +88,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     passThrough()
     shortcuts()
     pushedNotes()
+    screenAway()
     geometry()
     dataSets() // data-tests.swift (the files themselves: margin-core's tests)
     libraryTests() // library-tests.swift: the app's own spaces, margin-core's library object
@@ -324,6 +325,31 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("pushed: a large push kept as its head, its type and size said (\(note.utf8.count) bytes of \(state.utf8.count))",
           note.utf8.count <= 400 && note.contains(#""type":"state""#) && note.contains("\(state.utf8.count) bytes"), note)
     check("pushed: a push at the limit kept whole", MarginWindowController.pushedNote(String(repeating: "a", count: 4096)).count == 4096)
+  }
+
+  // Locked, or the displays asleep: the shell's regular look comes seldom (Shell `nextLook`), and at once again after.
+  static func screenAway() {
+    var away = ScreenAway()
+    var locked = true, dark = true
+    let still = (locked: { locked }, dark: { dark })
+    check("screen: seen until it's said to be locked or asleep", !away.isAway(at: 0, still: still))
+    away.heard("screen locked", at: 10)
+    away.heard("screen sleep", at: 11)
+    away.heard("screen wake", at: 20)
+    check("screen: awake again but still locked: away", away.isAway(at: 100, still: still))
+    away.heard("app activated", at: 101)
+    check("screen: another app's coming in front says nothing of it", away.isAway(at: 101, still: still))
+    away.heard("screen unlocked", at: 102)
+    check("screen: unlocked: seen", !away.isAway(at: 102, still: still))
+    away.heard("screen sleep", at: 200)
+    dark = false
+    check("screen: asleep is taken as said for a moment", away.isAway(at: 203, still: still))
+    check("screen: its waking never said: asked of macOS, and seen", !away.isAway(at: 206, still: still) && !away.isAway(at: 207, still: still))
+    away.heard("screen locked", at: 300)
+    locked = false
+    check("screen: its unlocking never said: the same", away.isAway(at: 303, still: still) && !away.isAway(at: 306, still: still))
+    check("screen: nobody there: a look every 30 s, not at 1.5; seen: as it was; nothing hosted or linked: none either way",
+          Shell.nextLook(1.5, unseen: true) == 30 && Shell.nextLook(1.5, unseen: false) == 1.5 && Shell.nextLook(nil, unseen: true) == nil && Shell.nextLook(60, unseen: true) == 60)
   }
 
   static func shortcuts() {
