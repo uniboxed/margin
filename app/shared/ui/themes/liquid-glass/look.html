@@ -1,8 +1,14 @@
 <!-- part: ground -->
-<div class="look-ground" aria-hidden="true"><span class="look-panel"></span></div>
+<div class="look-ground" aria-hidden="true"><span class="look-panel glass-pane"></span></div>
+<!-- part: controls -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="bead bead-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.700 4.700 9.300 9.300M9.300 4.700 4.700 9.300"/></svg></button>
+  <button class="bead bead-small" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.900 7H10.100"/></svg></button>
+  <button class="bead bead-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="grow" d="M7.700 4.200H9.800V6.300M6.300 9.800H4.200V7.700"/><path class="shrink" d="M10.300 6H8V3.700M3.700 8H6V10.300"/></svg></button>
+</m-window-controls>
 <!-- part: top -->
-<span class="look-group" aria-hidden="true"></span>
+<span class="look-group glass-drop" aria-hidden="true"></span>
 <!-- part: address -->
 <span class="look-mark" aria-hidden="true"><!-- icon: lock --><svg></svg></span>
 <!-- part: bar -->
-<span class="look-dock" aria-hidden="true"></span>
+<span class="look-dock glass-drop" aria-hidden="true"></span>
