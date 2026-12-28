@@ -491,9 +491,22 @@ extension Shell {
     }
 
     // ⌘O in a quick window (its key held only while one has the keys): Open in ⟨space⟩, as its bar's button.
+    // (Margin's till ⌘ is let go: held a little long the key repeats, and Safari, in front with the page by then, put its Open
+    // panel up for each repeat, 2026-12-28.)
     func quickOpenKey() {
+        guard !quickOpenHeld else { return }
+        quickOpenHeld = true
+        letsQuickOpenGo()
         guard let id = marginWindows?.quickBars.front(appPid: apps.frontPid) else { return Diagnostics.note("⌘O: no quick window in front: nothing") }
         quickBarPressed(id, "quickBar.open", [:])
+    }
+    private func letsQuickOpenGo(looks: Int = 50) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self else { return }
+            if looks > 0, CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) { return letsQuickOpenGo(looks: looks - 1) }
+            quickOpenHeld = false
+            updateHostedKeys()
+        }
     }
 
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).

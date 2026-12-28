@@ -99,6 +99,13 @@ func marginWindowTests() {
         check("back to its Space: looked at 0.15 s and 0.5 s after the change", MarginWindowController.backLooks == [0.15, 0.5])
     }
 
+    // ---- Margin made active with ⌘ held: macOS's ⌘`, or ⌘O in a small window on another Desktop (2026-12-28) ----
+    do {
+        let turn = MarginWindowController.isTurn
+        check("made active with ⌘ held on its own Desktop: macOS's ⌘`; not without ⌘", turn(true, true, nil) && turn(true, true, 5) && !turn(true, false, nil))
+        check("made active with ⌘ held from another Desktop, and again as its own arrives: no turn, it goes there", !turn(false, true, nil) && !turn(true, true, 0.6))
+    }
+
     // ---- nothing shown and Margin in front: the keys are the sidebar's (2026-12-28: ⌘Z after Clear went to an empty window) ----
     do {
         func keeps(desktop: Bool = true, front: Bool = true, empty: Bool = true, coming: Bool = false, field: Bool = false, other: Bool = false, modal: Bool = false) -> Bool {

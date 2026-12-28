@@ -521,7 +521,7 @@ extension Shell {
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
         // (⌘O while a quick window has the keys: Open in ⟨space⟩, its bar's; Safari's own everywhere else.)
-        let quickKeys = ShortcutSet.guardsQuickKeys(frontQuick: marginWindows?.quickBars.front(appPid: apps.frontPid) != nil, quitting: hostQuitting || quitsAsked > 0)
+        let quickKeys = ShortcutSet.guardsQuickKeys(frontQuick: quickOpenHeld || marginWindows?.quickBars.front(appPid: apps.frontPid) != nil, quitting: hostQuitting || quitsAsked > 0)
         if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
         shortcuts.setQuickKeyGuard(active: quickKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)

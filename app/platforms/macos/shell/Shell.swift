@@ -151,6 +151,7 @@ final class Shell: ExtensionLinkDelegate {
     var hostedKeysRun: [String] = [] // Margin's keys run while hosting, newest last (the tests read it)
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)
+    var quickOpenHeld = false // ⌘O pressed in a quick window, ⌘ not let go yet (ShellHosted.swift `quickOpenKey`)
     var quitsAsked = 0 // Margin's quit asked of the app (Options.quit) by the prompt's Quit or Always quit (the tests read it)
     var quitPlan: QuitPlan? // the apps as the prompt's Quit or Always quit left them (ShellQuit.swift); nil: as the setting says
     var devHooks: DevHooks? // DEV-HOOK: the dev-only test hook (DevHooks.swift), only with Options.devHooksOn

@@ -1715,11 +1715,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     // Margin made the active app by macOS's ⌘`: nothing of Margin's is raised but one of `stops`, which gets the keys a few ms
     // after (up to 50): waited for. ⌘ is still held then, as it isn't after a click on Margin's Dock icon or ⌘Tab. (On another
-    // Desktop it's held for something else, a small window's ⌘O, a launcher's shortcut: Margin stayed there unseen, 2026-12-28.)
+    // Desktop it's held for something else, a small window's ⌘O, a launcher's shortcut: Margin stayed there unseen, 2026-12-28.
+    // Nor as its Desktop arrives after that, macOS making Margin active once more: taken for a turn, it had macOS bring Margin
+    // back in front as the person next went to another app.)
     private var turn: (from: [Int], since: Date)?
+    private var calledAway: Date? // made active with another Desktop shown
+    static let arrives: TimeInterval = 1.5
+    static func isTurn(seen: Bool, command: Bool, sinceCalled: TimeInterval?) -> Bool { seen && command && sinceCalled.map { $0 > arrives } != false }
     func turnBegins() {
         guard options.onDesktop, !isClosed, hosted != nil, pageState == .shown, !NSApp.isActive, !options.harness else { return }
-        guard isSeen, CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) else { return stopsOpen(false) }
+        let seen = isSeen, called = calledAway.map { Date().timeIntervalSince($0) }
+        calledAway = seen ? nil : Date()
+        guard Self.isTurn(seen: seen, command: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), sinceCalled: called) else { return stopsOpen(false) }
         turn = (Self.serverOrder(), Date())
         awaitTurn()
     }
