@@ -43,7 +43,8 @@ fn text_or<'a>(v: Arg<'a>, fallback: &'a str) -> &'a str {
 }
 
 /// M:1113 `createSpace(state, { id, name, emoji, color, theme })`: a space at the end, named (`name.trim()`, else `New
-/// space`), its emoji and colour as given (else `✨`, `#00b894`), its theme when it's a theme's id; its browser and
+/// space`), its emoji and colour as given (else `✨`, `#00b894`; an emoji given as null: none, stored as `""` as
+/// [`update_space`] does), its theme when it's a theme's id; its browser and
 /// profile none (Safari's default: library.ts sets them after). Throws ([`CREATE_SPACE_NAME_THROWS`]) for a `name`
 /// that's neither a string nor nullish, as JS's `name?.trim()`.
 pub fn create_space(
@@ -65,7 +66,7 @@ pub fn create_space(
     let space = Space {
         id: id.into(),
         name: if name.is_empty() { "New space" } else { name }.into(),
-        emoji: text_or(emoji, "✨").into(),
+        emoji: if emoji.is_null() { "" } else { text_or(emoji, "✨") }.into(),
         color: text_or(color, "#00b894").into(),
         browser: crate::browsers::DEFAULT.into(),
         profile: None,
