@@ -375,7 +375,10 @@ function geometryOf(of: typeof runtime): Geometry | null {
   // takes a layout as the window's only with the window's mode in it: MarginWindowController.)
   // (Margin's own window: the colour around the page's rounded corners too, the ground the app puts under the page area.)
   // (A space's background: Margin's ground under the theme, its colour there: runtime.backgroundAt.)
-  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground: of!.backgroundAt })?.fills ?? null : null;
+  // (The next space's drawing sliding in, `nextSpaces`: at its own place, wherever it is now.)
+  const at = of === runtime ? null : (of!.view.rootElement()?.getRootNode() as ShadowRoot | undefined)?.host?.getBoundingClientRect();
+  const ground = at ? (x: number, y: number) => of!.backgroundAt(x - at.left, y - at.top) : of!.backgroundAt;
+  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground })?.fills ?? null : null;
   // (And the colour its loader draws in the page area: the ground there while an item opens, ui/host.ts Geometry `under`.)
   const under = host.appWindow ? of!.pageLoaderColor() ?? null : null;
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
@@ -723,11 +726,13 @@ function makeNextSpaces() {
   nextSpaces = createNextSpaces({
     doc: document, host: host as unknown as StillHost, make: createRuntime, on: slidesThemes, themeFor,
     live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {} }),
-    openings: (of) => {
-      const g = (of ?? runtime)?.measure();
-      return g?.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? (g ? [holeOf(g)] : []);
-    },
+    openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
+    tintOf: (row) => {
+      const state = host?.getState();
+      const tab: any = row == null ? null : state?.tabs?.[row as number] ?? Object.values(state?.tabs ?? {}).find((t: any) => t?.mid === row);
+      return tab?.url ? host?.toolbarTints?.get(tab.id, tab.url) || null : null;
+    },
     remeasure: () => { lastLayout = ''; measureNow(); },
     conceal: (on) => { document.body.style.opacity = on ? '0' : ''; runtime?.concealGround(on); },
     log: (text) => log('note', text),
@@ -1183,11 +1188,17 @@ async function swapLanded(pkg: any): Promise<unknown> {
  *  moves, nothing waited for: its windows were placed at its page area as the space was asked for. */
 async function swapUnder(pkg: any) {
   if (swipeBegunSince()) return DEFERRED;
+  const asked = performance.now();
+  // (Its window seen in it first: making the page's own drawing holds the page up a while.)
+  await nextSpaces?.settled('seen');
+  if (swipeBegunSince()) return DEFERRED;
+  if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   const from = performance.now();
   const result = await mount(pkg, SWAP_MOUNT);
   if (result === DEFERRED) return DEFERRED;
-  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: 0, covered: true, motion: 'slide', picture: 'none' }, null);
+  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'slide', picture: 'none' }, null);
   await nextFrame();
+  await nextSpaces?.settled();
   nextSpaces?.release();
   return result;
 }

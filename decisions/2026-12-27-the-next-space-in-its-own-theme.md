@@ -3,6 +3,9 @@
 Tirth: "switching between 2 space with different theme is not as smooth as switching between one arcadia to another arcadia
 theme, i want the same smoothness in every theme regardless of where i am switching".
 
+**Its fade is gone the same day** ([the next space is one solid window](2026-12-27-the-next-space-is-one-solid-window.md)): what's
+below about a drawing made ahead, compared with what comes after, holds; how it moves is written there.
+
 **Why it wasn't.** The slide was drawn by the theme on screen, the next space in that theme too. Only once it had landed did
 the other theme come: a wait for the fingers, a picture of the old theme over the window, the new one read and drawn, then its
 own transition. Two motions one after the other, about a second.

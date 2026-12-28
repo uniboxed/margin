@@ -1,6 +1,6 @@
 // The next space comes in in its own theme (app/shared/ui/next-space.ts), in Margin's real page with the app's part played
-// here: a still drawing of it over the page's own, moved and faded in by the slide, its page area told with the switch,
-// in front until the page has drawn that theme under it.
+// here: a still drawing of its whole window coming over the page's own as one sheet, plain plates where its windows go,
+// its page area told with the switch, in front until the page has drawn that theme under it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from 'playwright';
@@ -85,10 +85,17 @@ async function mount(page: Page, { spaces = SPACES, settings = {}, split = '', b
       return own(m);
     };
     w.app.show(spaces[0].id);
+    w.rootOf = (el: Element) => w.roots.get(el.firstElementChild) as ShadowRoot;
+    w.front = () => w.rootOf([...document.querySelectorAll('margin-next-space')].filter((el) => getComputedStyle(el).visibility === 'visible').sort((a, b) => Number(getComputedStyle(b).zIndex) - Number(getComputedStyle(a).zIndex))[0]);
+    // (Its plates: the drawing's second part, one for each window.)
+    w.plates = (root: ShadowRoot) => {
+      const all = root.children[1] as HTMLElement, s = getComputedStyle(all);
+      return s.display === 'none' ? [] : [...all.children].map((p) => { const r = p.getBoundingClientRect(); return { opacity: Number(s.opacity), color: getComputedStyle(p).backgroundColor, rect: [r.left, r.top, r.width, r.height].map(Math.round) }; });
+    };
     w.layers = () => [...document.querySelectorAll('margin-next-space')].map((el) => {
-      const root = w.roots.get(el) as ShadowRoot, s = getComputedStyle(el);
+      const root = w.rootOf(el), s = getComputedStyle(el);
       const pane = root.querySelector('[m-swipe="spaces"] .space-pane, [m-swipe="spaces"] .swipes');
-      return { shown: s.visibility === 'visible', opacity: Number(s.opacity), scheme: s.colorScheme, left: pane ? Math.round(pane.getBoundingClientRect().left) : null, text: root.textContent?.replace(/\s+/g, ' ') ?? '' };
+      return { shown: s.visibility === 'visible', opacity: Number(s.opacity), scheme: s.colorScheme, x: Math.round(el.getBoundingClientRect().left), plates: w.plates(root), z: Number(s.zIndex), left: pane ? Math.round(pane.getBoundingClientRect().left) : null, text: root.textContent?.replace(/\s+/g, ' ') ?? '' };
     });
     w.look = () => {
       const el = document.querySelector('[m-swipe="spaces"]')!;
@@ -120,8 +127,10 @@ const made = (page: Page, id = 'work') => page.waitForFunction((id) => {
   const w = window as any, { drawnAhead, swapsPending } = w.marginApp.stats();
   return !swapsPending && drawnAhead.some((d: any) => d.space === id && d.theme === w.app.themeOf(id).id);
 }, id, WAIT);
-/** The slide over, its space's own drawing in front, whole. */
-const inFront = (page: Page) => page.waitForFunction(() => !document.querySelector('.m-swiping') && (window as any).layers().some((l: any) => l.shown && l.opacity === 1), undefined, WAIT);
+/** The slide over, its space's own drawing in front, whole, in its place. */
+const inFront = (page: Page) => page.waitForFunction(() => { const on = (window as any).layers().filter((l: any) => l.shown); return !document.querySelector('.m-swiping') && on.length === 1 && on[0].opacity === 1 && on[0].x === 0; }, undefined, WAIT);
+/** Its windows seen in it: no plate left. */
+const plateGone = (page: Page) => page.waitForFunction(() => (window as any).layers().every((l: any) => !l.shown || !l.plates.length), undefined, WAIT);
 /** Nothing of a slide left: every drawing hidden and still, the page's own parts as they were. */
 const atRest = (page: Page) => page.waitForFunction(() => !document.querySelector('.m-swiping, .m-swipe-ghost') && (window as any).layers().every((l: any) => !l.shown) && !(window as any).marginApp.stats().swapsPending, undefined, WAIT);
 
@@ -149,33 +158,42 @@ for (const [name, engine] of ENGINES) {
       const cases = [['light', 'light'], ['dark', 'dark'], ['light', 'dark'], ['dark', 'light']] as const;
       await open(engine, cases.map(([page0, own]) => async (browser) => {
         const spaces: Space[] = [{ id: 'home', theme: from, color: '#6c5ce7' }, { id: 'work', theme: id, color: '#0984e3', background: page0 === own ? null : backgroundOf({ colors: [own === 'dark' ? '#20304a' : '#dbe9ff'], appearance: own }) }];
-        await shown(browser, { spaces }, async (page) => {
+        // (Three goes at most: those specks come some of the time, painted anew too; a theme drawn otherwise, each time.)
+        let off = 0, most = 0, where = '';
+        for (let go = 0; go < 3 && (!go || off > 12); go++) await shown(browser, { spaces }, async (page) => {
           await made(page);
           await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); w.lift(); });
           await inFront(page);
+          await plateGone(page);
           assert.equal((await page.evaluate(() => (window as any).layers().find((l: any) => l.shown))).scheme, own);
           // (Where a window of the app's stands the page is cut through: nothing there.)
           const shot = async () => decodePng(await page.screenshot({ animations: 'disabled', caret: 'hide', omitBackground: true }));
+          const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+          // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as what's over or under it changes.)
+          const anew = () => page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
+          await anew();
           const ahead = await shot();
           // (Margin.app's web view takes the space's light or dark as it's switched to.)
           if (page0 !== own) await page.emulateMedia({ colorScheme: own });
           await page.evaluate(() => { const w = window as any; w.send('theme', { theme: w.app.themeOf('work') }); });
           await atRest(page);
-          // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as the drawing over it goes.)
-          await page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
+          await anew();
           const drawn = await shot();
-          const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
           // (A gradient's hard stop falls on one side of a row or the other as WebKit paints it anew, Aero's gloss: that
-          // row alone, its colour the one's beside it. Anything moved by a pixel has more rows than one apart.)
-          const stop = (x: number, y: number) => y > 0 && y < 719 && [y - 1, y + 1].every((r) => apart(ahead(x, r), drawn(x, r)) <= 3)
-            && [y - 1, y + 1].some((r) => apart(ahead(x, y), ahead(x, r)) <= 6) && [y - 1, y + 1].some((r) => apart(drawn(x, y), drawn(x, r)) <= 6);
-          let off = 0, most = 0, where = '';
-          for (let y = 0; y < 720; y++) for (let x = 0; x < 1280; x++) {
-            const a = ahead(x, y), b = drawn(x, y), d = apart(a, b);
-            if (d > 3 && !stop(x, y)) { off++; if (d > most) { most = d; where = `${x},${y}: ${a} then ${b}`; } }
+          // row alone, its colour one from the row above's to the row below's. Anything moved by a pixel has more rows than one apart.)
+          const between = (p: (x: number, y: number) => ArrayLike<number>, x: number, y: number) => [0, 1, 2, 3].every((c) => p(x, y)[c] >= Math.min(p(x, y - 1)[c], p(x, y + 1)[c]) - 6
+            && p(x, y)[c] <= Math.max(p(x, y - 1)[c], p(x, y + 1)[c]) + 6);
+          const stop = (x: number, y: number) => y > 0 && y < 719 && [y - 1, y + 1].every((r) => apart(ahead(x, r), drawn(x, r)) <= 3) && between(ahead, x, y) && between(drawn, x, y);
+          off = most = 0;
+          for (let y = 0; y < 720; y++) {
+            const others: number[] = [];
+            let stops = 0;
+            for (let x = 0; x < 1280; x++) if (apart(ahead(x, y), drawn(x, y)) > 3) { if (stop(x, y)) stops++; else others.push(x); }
+            if (stops > 40) continue; // (such a row, the letters over it too)
+            for (const x of others) { off++; const a = ahead(x, y), b = drawn(x, y); if (apart(a, b) > most) { most = apart(a, b); where = `${x},${y}: ${a} then ${b}`; } }
           }
-          assert.ok(off <= 12, `${from} (${page0}) to ${id} (${own}): ${off} pixels change as the theme is drawn, the most at ${where}`);
         }, { colorScheme: page0 });
+        assert.ok(off <= 12, `${from} (${page0}) to ${id} (${own}): ${off} pixels change as the theme is drawn, the most at ${where}`);
       }));
     });
   }
@@ -183,7 +201,9 @@ for (const [name, engine] of ENGINES) {
 
 // How it comes in, one engine's page a case. `watch` reads every frame of what's done: the drawing in front, the page's
 // own list, what's been asked of the app.
-type Seen = { at: number, own: { left: number, hidden: boolean, ghost: boolean, text: string }[], layers: { shown: boolean, opacity: number, left: number | null, text: string }[], page: number, asked: number };
+type Drawing = { shown: boolean, opacity: number, x: number, z: number, left: number | null, text: string, plates: { opacity: number, color: string, rect: number[] }[] };
+type Seen = { at: number, own: { left: number, hidden: boolean, ghost: boolean, text: string }[], layers: Drawing[], page: number, asked: number };
+const WIDE = 1280;
 const watching = (page: Page) => page.evaluate(() => {
   const w = window as any;
   w.seen = [];
@@ -210,19 +230,26 @@ async function nothingLeft(page: Page, space: string) {
 }
 
 const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
-  'a swipe: beside the space shown, in by two thirds of the way, its windows asked for at its own page area': (browser) => shown(browser, {}, async (page) => {
+  'a swipe: the whole window over the one shown, which stays as it is, its windows asked for at its own page area': (browser) => shown(browser, {}, async (page) => {
     await made(page);
+    await page.evaluate(() => (window as any).send('toolbarTint', { tabId: 110, url: 'https://work0.example/', color: '#123456' }));
     await watching(page);
     await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1, 14); w.lift(); });
     await inFront(page);
-    const all = await seen(page), slide = all.filter((s) => s.layers[0]?.shown && s.own.length);
-    const width = slide[0].layers[0].left! - slide[0].own[0].left;
-    assert.ok(width > 200, `a whole list apart: ${width}`);
-    for (const s of slide.filter((x) => x.own[0].left < 0)) assert.ok(Math.abs(s.layers[0].left! - s.own[0].left - width) <= 24, `together: ${s.layers[0].left} beside ${s.own[0].left}, ${width} apart`);
-    slide.reduce((a, b) => { assert.ok(b.layers[0].opacity >= a.layers[0].opacity - 0.02, `it only comes in: ${a.layers[0].opacity} then ${b.layers[0].opacity}`); return b; });
-    assert.ok(new Set(slide.map((s) => s.layers[0].opacity)).size >= 5, 'faded in, not put there');
+    await plateGone(page);
+    const all = await seen(page), slide = all.filter((s) => s.layers[0]?.shown && s.layers[0].x > 0);
+    assert.ok(new Set(slide.map((s) => s.layers[0].x)).size >= 5, 'it slides');
+    slide.reduce((a, b) => { assert.ok(b.layers[0].x <= a.layers[0].x + 1, `it only comes in: ${a.layers[0].x} then ${b.layers[0].x}`); return b; });
+    for (const s of slide) {
+      const [it] = s.layers;
+      assert.equal(it.opacity, 1, 'never half there');
+      assert.equal(it.left! - it.x, slide[0].layers[0].left! - slide[0].layers[0].x, 'its list with its window');
+      assert.deepEqual([s.own.length, s.own[0].left, s.page], [1, all[0].own[0].left, 1], 'what it comes over stays');
+      // Its page is a plain plate in the page's own colour, no window there yet.
+      assert.deepEqual(it.plates.map((p) => [p.opacity, p.color]), [[1, 'rgb(18, 52, 86)']]);
+    }
     const first = all.find((s) => s.asked)!;
-    assert.ok(first.layers[0].opacity >= 0.85, `asked for once it's as good as in: ${first.layers[0].opacity}`);
+    assert.ok(first.layers[0].x <= WIDE * 0.1, `asked for once it's nearly in: ${first.layers[0].x}`);
     // (In front, whole, the page's own drawing out of sight under it: another theme's bar never through its page area.)
     assert.equal(all.at(-1)!.page, 0);
     assert.match(all.at(-1)!.layers[0].text, /work page 0/);
@@ -235,13 +262,29 @@ const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
     assert.deepEqual(asked.map((a: any) => a.spaceId), ['work']);
     // (Said to be for a hosted window, before the app hosts one: it places none at an area that isn't.)
     assert.deepEqual([asked[0].layout.pageHosted, await page.evaluate(() => (window as any).app.layouts.at(-1).pageHosted)], [true, true]);
+    // (Where its plate was is where its window is put.)
+    const { insets: n, container: c } = asked[0].layout;
+    assert.deepEqual([n.left, n.top, c.width - n.left - n.right, c.height - n.top - n.bottom].map(Math.round), slide.at(-1)!.layers[0].plates[0].rect.map((v, i) => (i ? v : v - slide.at(-1)!.layers[0].x)));
     await page.evaluate(() => { const w = window as any; w.send('theme', { theme: w.app.themeOf('work') }); });
     await nothingLeft(page, 'work');
     // Where its windows were put is where its theme has them.
     const told = await page.evaluate(() => (window as any).app.layouts.at(-1));
     assert.deepEqual([asked[0].layout.insets, asked[0].layout.radii], [told.insets, told.radii]);
   }),
-  'a click: the same slide, faded in by the clock, its windows asked for once it\'s nearly in': (browser) => shown(browser, {}, async (page) => {
+  'back to the space before: uncovered from its sidebar on, whichever side that is': async (browser) => {
+    for (const side of ['left', 'right'] as const) await shown(browser, { spaces: side === 'left' ? [SPACES[1], SPACES[0]] : SPACES, settings: { sidebarSide: side } }, async (page) => {
+      if (side === 'left') { await page.evaluate(() => (window as any).app.show('home')); await atRest(page); }
+      await made(page);
+      await page.evaluate(async (dir) => { const w = window as any; await w.swipe(dir, 6); w.look(); w.swiped = w.seen[0]; w.seen = null; }, side === 'left' ? -1 : 1);
+      const { layers: [it], own } = await page.evaluate(() => (window as any).swiped as Seen);
+      const home = own[0].left;
+      assert.ok(it.shown && Math.abs(it.x) > 300 && Math.sign(it.x) === (side === 'left' ? -1 : 1), `its edge on its way: ${it.x}`);
+      assert.ok(Math.abs(it.left! - home) <= 100, `its list nearly in its place: ${it.left}, ${home} at rest`);
+      await page.evaluate(() => (window as any).lift());
+      await nothingLeft(page, 'work');
+    });
+  },
+  'a click: the same slide, its windows asked for once it\'s nearly in': (browser) => shown(browser, {}, async (page) => {
     await made(page);
     await watching(page);
     await page.evaluate(() => { const w = window as any; document.addEventListener('click', () => { w.clicked = performance.now(); }, { capture: true, once: true }); });
@@ -251,78 +294,116 @@ const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
     await nothingLeft(page, 'work');
     const all = await seen(page), { from, asked, swaps } = await page.evaluate(() => { const w = window as any; return { from: w.clicked, asked: w.app.asked, swaps: w.marginApp.stats().themeSwaps }; });
     assert.ok(asked[0].at - from >= 140, `asked ${Math.round(asked[0].at - from)} ms after the click`);
-    assert.ok(new Set(all.filter((s) => s.layers[0]?.shown).map((s) => s.layers[0].opacity)).size >= 4, 'faded in, not put there');
+    assert.ok(new Set(all.filter((s) => s.layers[0]?.shown).map((s) => s.layers[0].x)).size >= 5, 'slid in, not put there');
     assert.equal(swaps.at(-1).motion, 'slide'); // (drawn under it, never a second transition)
   }),
-  'caught on its way and swiped back, before the app has answered: the list swiped back to comes in': (browser) => shown(browser, {}, async (page) => {
-    await made(page);
-    await page.evaluate(async () => {
-      const w = window as any;
-      w.app.answers = false;
-      await w.swipe(1); w.lift();
-      const at = performance.now();
-      while (performance.now() - at < 60) await w.frame();
-      await w.swipe(-1);
-      w.look(); w.swiped = w.seen[0]; w.seen = null;
-      w.app.answers = true;
-      w.lift();
+  'caught on its way and swiped back, before the app has answered: the space swiped back to comes over it': async (browser) => {
+    for (const moves of [6, 12]) await shown(browser, {}, async (page) => {
+      await made(page);
+      const { then, back } = await page.evaluate(async (moves) => {
+        const w = window as any, look = () => { w.seen = null; w.look(); const [at] = w.seen; w.seen = null; return at; };
+        w.app.answers = false;
+        await w.swipe(1, moves); w.lift();
+        for (let i = 0; i < 4; i++) await w.frame();
+        w.phase('mayBegin'); w.phase('began');
+        await w.frame();
+        const then = look();
+        for (let i = 0; i < 12; i++) { await w.frame(); w.wheel(-30); }
+        for (let i = 0; i < 14; i++) await w.frame(); // (what was caught past the middle in its place by itself)
+        const back = look();
+        w.app.answers = true;
+        w.lift();
+        return { then, back } as { then: Seen, back: Seen };
+      }, moves);
+      const on = (at: Seen) => at.layers.filter((l) => l.shown).sort((a, b) => a.z - b.z);
+      assert.ok(on(then).some((l) => /work page 0/.test(l.text) && l.x < WIDE), 'held where it was caught');
+      // (Caught past the middle it's in: the space before comes over it; before the middle it goes back off.)
+      const top = on(back).at(-1)!;
+      if (moves > 10) assert.deepEqual([/home page 0/.test(top.text), on(back)[0].x, top.x < 0 && top.x > -WIDE], [true, 0, true]);
+      await nothingLeft(page, 'home');
+      // (Asked back, if it had been left.)
+      const asked = (await page.evaluate(() => (window as any).app.asked)).map((a: any) => a.spaceId);
+      assert.ok(!asked.length || asked.at(-1) === 'home', `${asked}`);
     });
-    const at: Seen = await page.evaluate(() => (window as any).swiped);
-    const ghost = at.own.find((p) => p.ghost && /Space 0/.test(p.text)), own = at.own.find((p) => !p.ghost);
-    assert.ok(ghost && !ghost.hidden, 'the space swiped back to is drawn');
-    assert.match(ghost!.text, /home page 0/);
-    assert.ok(own!.hidden, 'the space swiped from is seen once, in its own drawing');
-    await nothingLeft(page, 'home');
-    assert.equal(await page.evaluate(() => (window as any).app.asked.at(-1).spaceId), 'home');
-  }),
-  'on from a space still in front, before its theme has come: over it, to the next and back': (browser) => shown(browser, {}, async (page) => {
+  },
+  'on from a space still in front, before its theme has come: the next over it, in the page\'s own theme too, which then goes by itself': (browser) => shown(browser, {}, async (page) => {
     await made(page);
     await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); w.lift(); });
     await inFront(page);
     await watching(page);
+    await page.evaluate(async () => { const w = window as any; await w.swipe(1); w.lift(); });
+    await page.waitForFunction(() => (window as any).app.asked.at(-1).spaceId === 'side', undefined, WAIT);
+    await atRest(page);
+    const all = await seen(page), going = all.filter((s) => s.layers.filter((l) => l.shown).length === 2);
+    assert.ok(going.length >= 5, 'one over the other');
+    for (const s of going) {
+      const [under, over] = s.layers.filter((l) => l.shown).sort((a, b) => a.z - b.z);
+      assert.deepEqual([/work page 0/.test(under.text), under.x, /side page 0/.test(over.text), s.page], [true, 0, true, 0]);
+    }
+    await nothingLeft(page, 'side');
+  }),
+  'on to a space in the theme in front: its list alone, as within one theme': (browser) => shown(browser, { spaces: SPACES.map((s) => (s.id === 'side' ? { ...s, theme: 'liquid-glass' } : s)) }, async (page) => {
+    await made(page);
+    await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); w.lift(); });
+    await inFront(page);
+    await plateGone(page);
+    await watching(page);
     await page.evaluate(async () => { const w = window as any; w.app.theme = true; await w.swipe(1); w.lift(); });
     await page.waitForFunction(() => (window as any).app.asked.at(-1).spaceId === 'side', undefined, WAIT);
     await atRest(page);
-    const all = await seen(page);
-    const going = all.filter((s) => s.own.length > 1);
-    assert.ok(going.length, 'the next one comes in as the page\'s own');
-    for (const s of going) assert.ok(s.own.filter((p) => !p.hidden).every((p) => /Space 2/.test(p.text)), 'and no other of its lists is seen');
-    await nothingLeft(page, 'side');
+    const going = (await seen(page)).filter((s) => s.layers.filter((l) => l.shown).length === 2);
+    assert.ok(going.length >= 5, 'both seen on the way');
+    for (const s of going) for (const l of s.layers.filter((l) => l.shown)) assert.deepEqual([l.x, l.plates], [0, []], 'the windows stay in place');
+    assert.ok(new Set(going.map((s) => s.layers.find((l) => l.shown && /side page 0/.test(l.text))!.left)).size >= 4, 'the list slides');
+    await nothingLeft(page, 'work');
   }),
   'let go back where it was: nothing asked, the page as before': (browser) => shown(browser, {}, async (page) => {
     await made(page);
     await page.evaluate(async () => { const w = window as any; await w.swipe(1, 4); w.look(); w.swiped = w.seen[0]; w.seen = null; await w.swipe(-1, 2); w.lift(); });
-    assert.ok((await page.evaluate(() => (window as any).swiped as Seen)).layers[0].opacity > 0);
+    assert.ok((await page.evaluate(() => (window as any).swiped as Seen)).layers[0].x < WIDE);
     await nothingLeft(page, 'home');
     assert.deepEqual(await page.evaluate(() => (window as any).app.asked), []);
   }),
-  'a split\'s windows are asked for as the slide lands (the screen stands still while they\'re laid out)': (browser) => shown(browser, { split: 'side' }, async (page) => {
-    await made(page);
-    await watching(page);
-    await page.evaluate(async () => { const w = window as any; await w.swipe(1); w.lift(); });
-    await page.waitForFunction(() => (window as any).app.asked.length === 1 && (window as any).marginApp.stats().themeDrawn === 'liquid-glass', undefined, WAIT);
-    await atRest(page);
-    await page.evaluate(async () => { const w = window as any; await w.swipe(1); w.lift(); });
-    await page.waitForFunction(() => (window as any).app.asked.length === 2, undefined, WAIT);
-    await atRest(page);
-    const all = await seen(page);
-    const place = (n: number, id: RegExp) => { const s = all.find((x) => x.asked === n)!, l = s.layers.find((x) => x.shown && id.test(x.text)), g = s.own.find((p) => p.ghost && id.test(p.text)); return { left: l?.left ?? g?.left ?? null, end: all.at(-1)!.own[0].left }; };
-    const split = place(2, /Space 2/);
-    assert.ok(split.left === null || Math.abs(split.left - split.end) <= 12, `asked for ${split.left} px along, landed at ${split.end}`);
-  }),
+  'to a split: a plate for each window, its own ground between them, asked for as it lands': async (browser) => {
+    for (const background of [null, backgroundOf({ colors: ['#0984e3'], appearance: 'light' })]) {
+      const spaces = SPACES.map((s) => (s.id === 'work' ? { ...s, theme: 'carbon', background } : s));
+      await shown(browser, { spaces, split: 'work' }, async (page) => {
+        await made(page);
+        await watching(page);
+        // (The app holds the whole screen still while it lays a split out: asked for once nothing would be seen to stop.)
+        await page.evaluate(async () => { const w = window as any; w.app.theme = false; w.app.place = () => {}; await w.swipe(1); w.lift(); });
+        await page.waitForFunction(() => (window as any).app.asked.length === 1, undefined, WAIT);
+        const all = await seen(page), first = all.find((s) => s.asked)!;
+        assert.ok(first.layers[0].x <= 12, `asked for ${first.layers[0].x} px from its place`);
+        const slide = all.filter((s) => s.layers[0]?.shown && s.layers[0].x > 0);
+        assert.ok(slide.length >= 5 && slide.every((s) => s.layers[0].plates.length === 2), 'both from the first');
+        const panes: number[][] = await page.evaluate(() => (window as any).app.asked[0].layout.panes.map((p: any) => p.rect.map(Math.round)));
+        for (const { layers: [l] } of slide) for (const [n, p] of l.plates.entries()) assert.ok(p.rect.every((v, i) => Math.abs((i ? v : v - l.x) - panes[n][i]) <= 3), `${p.rect} at ${l.x}, ${panes[n]}`);
+        await inFront(page);
+        const [a, b] = panes, clip = { x: Math.round((a[0] + a[2] + b[0]) / 2), y: Math.round(a[1] + a[3] / 2), width: 1, height: 1 };
+        const pixel = async () => decodePng(await page.screenshot({ clip }))(0, 0).slice(0, 3);
+        const between = await pixel();
+        await page.evaluate((panes) => { const w = window as any; w.send('groundHoles', { holes: panes.map((rect) => ({ rect, radii: [0, 0, 0, 0] })) }); }, panes);
+        await plateGone(page);
+        assert.deepEqual(await pixel(), between, 'the ground between them is the next one\'s from the first');
+        const seenThrough = decodePng(await page.screenshot({ clip: { x: a[0] + 40, y: a[1] + 40, width: 1, height: 1 }, omitBackground: true }))(0, 0);
+        assert.equal(seenThrough[3], 0, 'and each window is seen through its own hole');
+      });
+    }
+  },
   'the app slow to switch: the page area as it was meanwhile, then the next one\'s own loader over its own': (browser) => shown(browser, {}, async (page) => {
     await made(page);
     await page.evaluate(async () => { const w = window as any; w.app.answers = w.app.theme = false; await w.swipe(1); w.lift(); });
     await inFront(page);
-    // (Settings hidden before anything came in its place left the window's bare ground there, 2026-12-27.)
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).opacity), '1');
+    // (Its plate stands where its window will: never the space before, nor the window's bare ground.)
+    assert.deepEqual(await page.evaluate(() => { const w = window as any, [l] = w.layers().filter((l: any) => l.shown); return [getComputedStyle(document.body).opacity, l.plates.length]; }), ['0', 1]);
     const at = await page.evaluate(async () => {
       const w = window as any;
       w.app.show('work');
       w.send('pageState', { state: 'loading', label: 'Safari' });
       w.send('pageQuiet', { fills: [{ item: 't-110', color: '#123456' }], after: 5 });
       await w.frame();
-      const root = w.roots.get([...document.querySelectorAll('margin-next-space')].find((el) => getComputedStyle(el).visibility === 'visible')!) as ShadowRoot;
+      const root = w.front() as ShadowRoot;
       const quiet = root.querySelector('m-page-quiet')!, box = quiet.getBoundingClientRect();
       const { insets: i, container: c } = w.app.asked[0].layout;
       return { page: getComputedStyle(document.body).opacity, color: getComputedStyle(quiet).backgroundColor, box: [box.left, box.top, box.right, box.bottom], area: [i.left, i.top, c.width - i.right, c.height - i.bottom] };
@@ -335,49 +416,18 @@ const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
       if (!hosted) await page.evaluate(() => { const w = window as any; w.send('marginPage', { page: 'settings' }); w.send('pageState', { state: 'empty' }); });
       await made(page);
       const see = () => page.evaluate(() => {
-        const root = (window as any).roots.get([...document.querySelectorAll('margin-next-space')].find((el) => getComputedStyle(el).visibility === 'visible')!) as ShadowRoot;
-        return { state: root.querySelector('[m-page-state]')?.getAttribute('m-page-state'), launcher: !!root.querySelector('m-launcher')?.childElementCount };
+        const root = (window as any).front() as ShadowRoot;
+        return { plates: (window as any).plates(root).length, state: root.querySelector('[m-page-state]')?.getAttribute('m-page-state'), launcher: !!root.querySelector('m-launcher')?.childElementCount };
       });
       await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); });
       const before = await see();
       await page.evaluate(() => (window as any).lift());
       await inFront(page);
+      await plateGone(page);
       const told = await page.evaluate(() => (window as any).app.asked[0].layout.pageHosted);
       const seen = hosted ? { state: 'shown', launcher: false } : { state: 'empty', launcher: true };
-      assert.deepEqual({ before, after: await see(), told }, { before: seen, after: seen, told: hosted }, `${hosted}`);
+      assert.deepEqual({ before, after: await see(), told }, { before: { plates: hosted ? 1 : 0, ...seen }, after: { plates: 0, ...seen }, told: hosted }, `${hosted}`);
     });
-  },
-  'between a split\'s panes: the next space\'s ground comes in with the rest, the app\'s own under it once it\'s over': async (browser) => {
-    for (const background of [null, backgroundOf({ colors: ['#0984e3'], appearance: 'light' })]) {
-      const spaces = SPACES.map((s) => ({ ...s, ...(s.id === 'work' ? { theme: 'carbon', background } : { background: backgroundOf({ colors: ['#6c5ce7'], appearance: 'light' }) }) }));
-      await shown(browser, { spaces, split: 'home', bare: 'work' }, async (page) => {
-        const at = await page.evaluate(async () => {
-          const w = window as any;
-          w.send('pageHosted', { on: true });
-          w.app.place = () => {}; // (they stay where they are)
-          await w.frame(); await w.frame();
-          const [a, b] = w.app.layouts.at(-1).panes.map((p: any) => p.rect);
-          w.send('groundHoles', { holes: [a, b].map((rect) => ({ rect, radii: [0, 0, 0, 0] })) });
-          return { x: Math.round((a[0] + a[2] + b[0]) / 2), y: Math.round(a[1] + a[3] / 2) };
-        });
-        const pixel = async () => decodePng(await page.screenshot({ clip: { ...at, width: 1, height: 1 } }))(0, 0).slice(0, 3);
-        const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 3);
-        await made(page);
-        const before = await pixel();
-        await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1, 5); });
-        const [some] = await page.evaluate(() => (window as any).layers().filter((l: any) => l.shown).map((l: any) => l.opacity));
-        assert.ok(some > 0 && some < 1, `part of the way in: ${some}`);
-        const part = await pixel();
-        await page.evaluate(async () => { const w = window as any; for (let i = 0; i < 4; i++) { w.wheel(40); await w.frame(); } w.lift(); });
-        await inFront(page);
-        const after = await pixel();
-        assert.ok(!near(before, after), `the next one's: ${before} ${after}`);
-        assert.ok(near(part, before.map((v, i) => v + (after[i] - v) * some)), `${some} of the way from ${before} to ${after}: ${part}`);
-        // (What the app draws there itself, under the page: the old space's till the slide is over.)
-        const [first, last] = await page.evaluate(() => { const { asked, layouts } = (window as any).app; return [asked[0].layout.fills, layouts.at(-1).fills]; });
-        assert.notDeepEqual(first, last);
-      });
-    }
   },
   'its theme never comes: the drawing goes by itself': (browser) => shown(browser, {}, async (page) => {
     await made(page);

@@ -406,7 +406,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
-  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
+  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners().map(placed) });
+  // (A still drawing slides over the window as a whole: its places are its own, wherever it is.)
+  function placed<T extends { left: number, top: number } | null>(box: T): T {
+    if (!still || !box || container.nodeType === 9) return box;
+    const at = (container as ShadowRoot).host.getBoundingClientRect();
+    return at.left || at.top ? { ...box, left: box.left - at.left, top: box.top - at.top } : box;
+  }
   let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
   let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
   const lit = !!themeGround(themeInfo.id, null, 'light')?.lights; // this theme's ground has lights, as wide as what's beside the page
@@ -525,7 +531,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         root.removeAttribute('m-appearance');
       }
     }
-    if (appearance && !was) background.place(view.measurePageOuter());
+    if (appearance && !was) background.place(placed(view.measurePageOuter()));
     followFloat();
     followCards();
     if (background.revision() !== before) onGround?.();
@@ -772,7 +778,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function releaseSlide() {
     if (slideTimeout !== undefined) { rt.cancel(slideTimeout); slideTimeout = undefined; }
     view.presentLibraryOffset(0);
-    if (slide && !holesSaid && !destroyed) background.place(view.measurePageOuter());
+    if (slide && !holesSaid && !destroyed) background.place(placed(view.measurePageOuter()));
     slide = null;
     if (!whole && !destroyed) background.holes(paneOpenings(view.layout));
   }
@@ -853,7 +859,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       releaseSlide();
     }
-    background.place(view.measurePageOuter());
+    background.place(placed(view.measurePageOuter()));
   }
   // A theme change moves the frame and toolbar before the native hole comes
   // back. Only take over a confirmed, single full tile. Remember newer reports
