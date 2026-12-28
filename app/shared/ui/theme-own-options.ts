@@ -6,7 +6,7 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel', 'highlight', 'dock', 'finish';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
