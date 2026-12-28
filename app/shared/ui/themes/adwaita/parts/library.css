@@ -1,0 +1,121 @@
+/* The Library: a page pushed over the sidebar, back at its head. Its places in a list, beside them the one shown, on the page's
+   grey: its name in the middle, a search, cards. */
+.adwaita .library { --lib-split: 156px; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.arcadia.adwaita:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.adwaita[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.adwaita .lib-rail { position: absolute; left: 0; top: 0; bottom: 0; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; width: var(--lib-split); padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.adwaita .lib-rail :is(.lib-section, .lib-back) { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border-radius: 9px; color: var(--fg); font-size: 14px; text-align: left; }
+.adwaita .lib-rail .lib-back { margin-bottom: 6px; font-weight: 700; }
+.adwaita .lib-rail :is(.lib-section, .lib-back):hover { background: var(--hover); }
+.adwaita .lib-rail :is(.lib-section, .lib-back):active { background: var(--press); }
+.adwaita .lib-rail .lib-section.active { background: var(--active); }
+.adwaita .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.adwaita .library svg.k-i { flex: none; width: 16px; height: 16px; }
+.adwaita .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; outline: none; background: var(--k-page); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-line); --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); --active: var(--k-active); --field: var(--k-field); --field-hover: var(--k-field-hover); }
+.adwaita .lib-head { flex: none; margin: 0; padding: 0 12px; overflow: hidden; font-size: 14px; font-weight: 700; line-height: 46px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .lib-top { flex: none; display: flex; gap: 6px; padding: 0 12px 12px; }
+.adwaita .lib-search { flex: 1; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 34px; padding: 0 9px; border-radius: 9px; background: var(--field); }
+.adwaita .lib-search:hover { background: var(--field-hover); }
+.adwaita .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.arcadia.adwaita .library .lib-search svg.k-i { opacity: .7; }
+.adwaita .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.adwaita .lib-search input::placeholder { color: var(--muted); opacity: 1; }
+.adwaita .lib-filter { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px; border-radius: 9px; background: var(--field); color: inherit; font-size: 14px; font-weight: 700; }
+.adwaita .lib-filter:hover { background: var(--field-hover); }
+.adwaita .lib-filter[aria-expanded="true"] { background: light-dark(rgb(0 0 6 / 24%), rgb(255 255 255 / 28%)); }
+.adwaita .lib-filter.active { background: var(--fill); color: #ffffff; }
+.adwaita .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 3px; margin: 0 12px 12px; padding: 3px; border-radius: 9px; background: var(--field); }
+.adwaita .lib-range { flex: 1 1 auto; height: 28px; padding: 0 6px; border-radius: 6px; color: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.adwaita .lib-range:hover { background: var(--hover); }
+.adwaita .lib-range.active { background: var(--toggle); box-shadow: var(--toggle-shadow); }
+/* The list: every tab a card of its own (Margin draws only those in sight, so each is as high as its kind). */
+.adwaita .lib-list { flex: 1; min-height: 0; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.adwaita .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 38px; margin: 0; padding: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 20px; }
+.adwaita .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 62px; padding: 2px 8px 8px 0; }
+.adwaita .lib-row::before { content: ""; position: absolute; inset: 2px 0 8px; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
+.adwaita .lib-row:hover::before { background: light-dark(#f7f7f8, #3e3e43); }
+.adwaita .lib-row:has(> .lib-link:active)::before { background: light-dark(#ebebed, #48484d); }
+.adwaita .lib-link { position: relative; flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px 0 14px; border-radius: 12px; color: inherit; }
+.adwaita .library :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
+.adwaita .library :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.adwaita .lib-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.adwaita :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .lib-title { line-height: 19px; }
+.adwaita .lib-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
+.adwaita .lib-tools { position: relative; flex: none; display: none; }
+.adwaita .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.adwaita .lib-tool { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: inherit; }
+.adwaita .lib-tool:hover { background: var(--hover); }
+.adwaita .lib-tool:active { background: var(--press); }
+.arcadia.adwaita .library .lib-tool[aria-label="Delete"] svg.k-i { width: 12px; height: 12px; }
+.adwaita .lib-note { margin: 0; padding: 12px; color: var(--muted); font-size: 12px; line-height: 17px; text-align: center; }
+/* Nothing there: a status page. */
+.adwaita .lib-empty { display: flex; flex-direction: column; align-items: center; margin: auto; padding: 12px 24px 64px; text-align: center; }
+.arcadia.adwaita .library .lib-empty svg.li { width: 72px; height: 72px; margin-bottom: 24px; color: var(--muted); }
+.adwaita .lib-empty-title { font-size: 19px; font-weight: 800; line-height: 25px; }
+.adwaita .lib-empty-text { max-width: 290px; margin: 10px 0 0; font-size: 14px; line-height: 20px; text-wrap: balance; }
+.adwaita .lib-further { height: 44px; margin-top: 24px; padding: 0 32px; border-radius: 22px; background: var(--field); color: inherit; font-size: 14px; font-weight: 700; }
+.adwaita .lib-further:hover { background: var(--field-hover); }
+.arcadia.adwaita .library svg.lib-x { width: 11px; height: 11px; margin: 0 4px; vertical-align: -1px; }
+/* Beside an app Margin has in the page's place: as wide as the sidebar, its places' icons alone. */
+.arcadia.adwaita[m-sidebar-fixed] .library { --lib-split: 48px; }
+.arcadia.adwaita[m-sidebar-fixed] .lib-label { display: none; }
+.arcadia.adwaita[m-sidebar-fixed] :is(.lib-filter, .lib-ranges) { display: none; }
+.arcadia.adwaita[m-sidebar-fixed] :is(.lib-top, .lib-list) { padding-inline: 8px; }
+/* Its Spaces: over the page, a card for each, as the overview's. */
+.arcadia.adwaita[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.adwaita.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--k-line), 0 0 14px 3px rgb(0 0 6 / 12%); }
+.arcadia.adwaita[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { box-shadow: none; }
+.arcadia.adwaita[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.adwaita .lib-spaces { flex: 1; display: flex; gap: 18px; min-height: 0; padding: 6px 18px 18px; overflow-x: auto; overscroll-behavior: contain; }
+.adwaita .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 262px; height: 100%; overflow: hidden; border-radius: 16px; background: var(--k-page-card); color: var(--k-surface-fg); box-shadow: var(--card-shadow); }
+.adwaita .lib-card.active { outline: 3px solid var(--link); outline-offset: 0; }
+.adwaita .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; padding: 0 7px; cursor: grab; }
+.adwaita .lc-emoji { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--card-color, var(--k-field)); color: #ffffff; font-size: 13px; }
+.adwaita .lib-card.iconless .lc-emoji { width: 12px; height: 12px; margin: 0 6px; font-size: 0; }
+.adwaita .lc-open { flex: 1; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 34px; padding: 0 6px; border-radius: 9px; color: inherit; }
+.adwaita .lc-open:hover { background: var(--k-hover); }
+.adwaita .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .lc-profile { flex: none; max-width: 90px; overflow: hidden; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.adwaita .library svg.lc-profile-icon { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
+.adwaita :is(.lc-edit, .lc-more, .lc-move) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: inherit; }
+.adwaita :is(.lc-edit, .lc-more):hover { background: var(--k-hover); }
+.adwaita :is(.lc-edit, .lc-more):active { background: var(--k-press); }
+.adwaita .lc-move { cursor: grab; }
+.adwaita .lc-list { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 0 6px 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.adwaita .lc-row { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 34px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 28px, 40%)); border-radius: 9px; color: inherit; }
+.adwaita a.lc-row:hover { background: var(--k-hover); }
+.adwaita .lc-row .folder-icon { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
+.adwaita .lc-row .folder-icon i { grid-area: 1 / 1; position: static; }
+.arcadia.adwaita .lc-folder:not(.open) .fold-front svg.k-i, .arcadia.adwaita .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.adwaita .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.adwaita .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 40px; padding: 8px 0 0 10px; }
+.adwaita .lc-today { font-weight: 700; }
+.adwaita .lc-clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 8px; border-radius: 9px; color: inherit; font-size: 12px; font-weight: 700; }
+.adwaita .lc-clear:hover { background: var(--k-hover); }
+.arcadia.adwaita .library .lc-clear svg.k-i { width: 14px; height: 14px; }
+.adwaita .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 46px; padding: 0 6px; border-top: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+/* The sidebar at the right. */
+.arcadia.adwaita[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.adwaita[data-side="right"] .lib-rail { left: auto; right: 0; }
+.arcadia.adwaita[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; }
+.arcadia.adwaita[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); }
+.arcadia.adwaita.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
+.adwaita .library[m-grounded] .lib-card { color: var(--k-surface-fg); }
+/* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the same place. */
+.adwaita .library > .window-controls { display: none; }
+.arcadia.adwaita[m-page-toolbar] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc(var(--width) - 7px - var(--controls-r)); width: var(--controls-r); gap: 0; }
+.arcadia.adwaita[m-page-toolbar]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.arcadia.adwaita[m-page-toolbar][data-side="right"] .library > .window-controls { left: auto; right: 7px; }
+.arcadia.adwaita[m-page-toolbar] .library:has(> .window-controls:not(:empty)) :is(.lib-rail, .lib-main) { padding-top: 47px; }
+/* A card dragged among the others (Margin's drag): over them, and they make room. */
+.adwaita.m-drag-space, .adwaita.m-drag-space * { cursor: grabbing; }
+.adwaita.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--card-shadow), 0 8px 22px rgb(0 0 6 / 20%); }
+@media (prefers-reduced-motion: no-preference) {
+  .adwaita .lib-section.active[m-changed] svg { animation: adwaita-in 200ms var(--out); }
+  .adwaita.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms var(--out); }
+}
