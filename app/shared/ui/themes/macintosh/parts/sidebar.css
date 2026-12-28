@@ -30,7 +30,7 @@
 .macintosh .strip-menu:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 
 /* The page's window: its title in the stripes, its bar, the double line. The page is under it. */
-.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--wht); color: var(--blk); box-shadow: var(--win); clip-path: inset(-1px -2px 0 -1px); }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--wht); color: var(--blk); box-shadow: var(--win); clip-path: inset(-2px -2px 0 -1px); }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .lid-bar.top { display: flex; overflow: visible; }
 .macintosh .lid-bar > .mac-box { z-index: 1; }
 .macintosh .lid-bar:is(.behind, .beside, .under) { background: var(--wht); }

@@ -93,9 +93,11 @@
 .macintosh a.lc-row:hover { background: var(--dotted); }
 .macintosh a.lc-row:is(:active, :focus-visible) { background: var(--blk); color: var(--wht); }
 .macintosh .lc-split { position: relative; height: 17px; background: var(--dot-h) 0 8px / 100% 1px no-repeat; }
-.macintosh .lc-clear { position: absolute; right: 6px; top: 0; height: 17px; padding: 0 6px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 300 12px/14px var(--k-font); }
-.macintosh .lc-clear:hover { box-shadow: inset 0 0 0 1px var(--blk); }
-.macintosh .lc-clear:active { background: var(--blk); color: var(--wht); }
+.macintosh .lc-clear { position: absolute; right: 6px; top: -1px; isolation: isolate; height: 20px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); }
+.macintosh .lc-clear::before { content: ""; position: absolute; inset: 1px 0 2px; z-index: -1; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .lc-clear:hover::before { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .lc-clear:active { color: var(--wht); }
+.macintosh .lc-clear:active::before { background: var(--blk); }
 .macintosh .lc-clear:focus-visible { outline: 1px dotted var(--blk); outline-offset: 1px; }
 .macintosh .lc-desk { flex: none; height: 15px; border-top: 1px solid var(--blk); background: var(--desk, var(--p-gray)); }
 .macintosh .lib-card[m-grounded] > .lc-desk { background: none; }

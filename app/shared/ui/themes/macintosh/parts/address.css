@@ -14,15 +14,17 @@
 .arcadia.macintosh .address-bar m-site-tools { top: 0; right: 0; height: 23px; transform: none; }
 /* The address: a framed field in the middle of the window, with room for what's at the bar's ends. */
 .macintosh .mac-field { --fw: min(460px, 100% - var(--tools-width) - 8px); position: absolute; top: 2px; left: round(down, clamp(4px, calc(50% - 29px - var(--fw) / 2), calc(100% - var(--tools-width) - 4px - var(--fw))), 1px); display: flex; width: round(down, var(--fw), 2px); height: 19px; border: 1px solid var(--blk); background: var(--wht); }
-.macintosh .margin-sidebar .address { flex: 1; min-width: 0; height: 17px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 400 16px/17px var(--k-font); text-align: left; }
-.macintosh .margin-sidebar .address .host { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.macintosh .margin-sidebar .address:hover { box-shadow: 0 0 0 1px var(--blk); }
-.macintosh .margin-sidebar .address:active { background: var(--blk); color: var(--wht); }
-.macintosh .margin-sidebar .address:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .margin-sidebar .address { flex: 1; box-sizing: border-box; min-width: 0; height: 20px; margin: -2px 0 -1px; padding: 2px 0 1px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 400 16px/17px var(--k-font); text-align: left; }
+.macintosh .margin-sidebar .address .host { display: block; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .margin-sidebar .address:hover > .host { box-shadow: 0 0 0 1px var(--blk); }
+.macintosh .margin-sidebar .address:active { background: var(--blk) content-box; color: var(--wht); }
+.macintosh .margin-sidebar .address:focus-visible { outline: 0; }
+.macintosh .margin-sidebar .address:focus-visible > .host { box-shadow: inset 0 0 0 1px var(--blk); }
 .macintosh .margin-sidebar .address-tools { flex: none; display: flex; }
-.macintosh .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 26px; height: 17px; padding: 0; border: 0; border-left: 1px solid var(--blk); border-radius: 0; background: none; color: var(--blk); }
-.macintosh .margin-sidebar .address-tool:not(.inert):hover { background: var(--dotted); }
-.macintosh .margin-sidebar .address-tool:active { background: var(--blk); color: var(--wht); }
+.macintosh .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 20px; margin: -2px 0 -1px; padding: 2px 0 1px 1px; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.macintosh .margin-sidebar .address-tool::before { content: ""; position: absolute; left: 0; top: 2px; width: 1px; height: 17px; background: var(--blk); }
+.macintosh .margin-sidebar .address-tool:not(.inert):hover { background: var(--dotted); background-origin: content-box; background-clip: content-box; }
+.macintosh .margin-sidebar .address-tool:active { background: var(--blk) content-box; color: var(--wht); }
 .macintosh .margin-sidebar .address-tool:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 .arcadia.macintosh[m-site-tools] .address-tool.site { display: none; }
 .arcadia.macintosh.creating .margin-sidebar .mac-strip { display: flex; }

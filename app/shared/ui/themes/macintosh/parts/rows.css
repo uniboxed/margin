@@ -39,7 +39,7 @@
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
 /* Playing: a speaker before the name. */
-.macintosh .margin-sidebar .row-sound { flex: none; display: grid; place-items: center; width: 16px; height: 20px; margin: 0 -3px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.macintosh .margin-sidebar .row-sound { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0 -5px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 .arcadia.macintosh .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
 .macintosh .row-sound:not(.muted) .k-off, .macintosh .row-sound.muted .k-i:not(.k-off) { display: none; }
 .macintosh .margin-sidebar .row-sound:hover { background: var(--dotted); }
@@ -58,13 +58,15 @@
 /* The dotted line between what's kept and today's; Clear stands on it while the pointer is in the window. */
 .macintosh .today-split { position: relative; z-index: 1; flex: none; height: 9px; background: var(--dot-h) 0 4px / 100% 1px no-repeat; }
 .macintosh .pins:not(.has) + *, .macintosh .pins-section:has(> .pins:not(.has)) + .today-split { background: none; }
-.macintosh .clear { position: absolute; right: 6px; top: -4px; display: none; align-items: center; height: 16px; padding: 0 5px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 300 12px/14px var(--k-font); }
+.macintosh .clear { position: absolute; right: 6px; top: -6px; isolation: isolate; display: none; align-items: center; height: 20px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); }
 .macintosh .clear-icon { display: none; }
 .macintosh .margin-sidebar:hover .clear, .macintosh.m-dragging .margin-sidebar .clear, .macintosh .clear:focus-visible { display: flex; }
 .macintosh.m-dragging .clear { pointer-events: none; }
-.macintosh .clear:hover { box-shadow: inset 0 0 0 1px var(--blk); }
-.macintosh .clear:active { background: var(--blk); color: var(--wht); }
-.macintosh .clear:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .clear::before { content: ""; position: absolute; inset: 2px 0; z-index: -1; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .clear:is(:hover, :focus-visible)::before { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .clear:active { color: var(--wht); }
+.macintosh .clear:active::before { background: var(--blk); }
+.macintosh .clear:focus-visible { outline: 0; }
 
 /* New Tab: the list's push button; black while its box is open. */
 .macintosh .new-tab-row { position: relative; isolation: isolate; flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; height: 20px; margin: 4px 8px 6px; padding: 0 8px; border-radius: 0; outline: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }

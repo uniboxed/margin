@@ -154,7 +154,7 @@
 .macintosh .mac-bare ~ .margin-sidebar > .lid > :not(.lid-bar) { display: none; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar { border: 0; background: none; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar > :not(.mac-z) { visibility: hidden; }
-.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid .mac-z { top: -26px; pointer-events: auto; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid .mac-z { top: -28px; pointer-events: auto; }
 .macintosh .page[m-resize-clipped]::after { box-shadow: var(--win); }
 
 /* A push button: 20 high, 59 wide at least; turned over while it's pressed. `.mb-go`: what the Return key does. */
@@ -180,12 +180,13 @@
 .macintosh .mac-bar { position: relative; flex: none; display: flex; justify-content: center; height: 18px; padding: 0 28px; border-bottom: 1px solid var(--blk); background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
 .macintosh .mac-bar.on { background: linear-gradient(var(--wht) 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 100% / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--wht) 0 0) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(transparent 0 1px, var(--blk) 1px 2px), var(--wht); }
 .macintosh .mac-bar > .mac-title { position: relative; min-width: 0; height: 17px; padding: 1px 6px 0; overflow: hidden; background: var(--wht); text-overflow: ellipsis; }
-.macintosh .mac-box { position: absolute; top: 0; display: grid; place-items: center; width: 27px; height: 17px; padding: 0; border: 0; background: none; color: var(--blk); }
+.macintosh .mac-box { position: absolute; top: -2px; display: grid; place-items: center; box-sizing: border-box; width: 27px; height: 20px; padding: 2px 0 1px; border: 0; background: none; color: var(--blk); }
 .macintosh .mac-box > svg { width: 11px; height: 11px; background: var(--wht); box-shadow: 0 0 0 1px var(--wht); }
 .macintosh .mac-box > .bp, .macintosh .mac-box:active > .bx { display: none; }
 .macintosh .mac-box:active > .bp { display: block; }
 .macintosh .mac-box:hover > .bx { box-shadow: inset 0 0 0 2px var(--blk), 0 0 0 1px var(--wht); }
-.macintosh .mac-box:focus-visible { outline: 1px dotted currentColor; outline-offset: -1px; }
+.macintosh .mac-box:focus-visible { outline: 0; }
+.macintosh .mac-box:focus-visible > svg { outline: 1px dotted currentColor; outline-offset: 1px; }
 .macintosh .mac-x { left: 0; }
 
 /* A site's picture: framed, a corner point off, in one bit; it turns over with what it's on. A letter in its place is ink. */
@@ -218,7 +219,7 @@
   input[type="checkbox"] { appearance: none; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 4px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); }
   input[type="checkbox"]:checked { background: var(--cross), var(--wht); }
   input[type="checkbox"]::after { content: none; }
-  input[type="range"] { appearance: none; box-sizing: border-box; height: 16px; border: 1px solid var(--blk); background: var(--p-light); }
+  input[type="range"] { appearance: none; box-sizing: border-box; height: 20px; padding: 2px 0; border: 0; background: linear-gradient(var(--blk) 0 0) 0 0 / 100% 1px no-repeat, linear-gradient(var(--blk) 0 0) 0 100% / 100% 1px no-repeat, linear-gradient(var(--blk) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--blk) 0 0) 100% 0 / 1px 100% no-repeat, var(--p-light); background-origin: content-box; background-clip: content-box; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; }
   ::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }
   ::-webkit-scrollbar-track { border-left: 1px solid var(--blk); background: var(--p-light); }

@@ -12,7 +12,7 @@
 .macintosh .palette .query::placeholder { color: var(--blk); opacity: 1; font-weight: 400; }
 .macintosh .palette .query::selection { background: var(--mark-on); color: var(--wht); }
 .macintosh .palette .site-pill { flex: none; padding: 0 5px; background: var(--blk); color: var(--wht); font: 700 16px/18px var(--k-font); }
-.macintosh .palette .site-hint { flex: none; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); white-space: nowrap; }
+.macintosh .palette .site-hint { flex: none; display: flex; align-items: center; gap: 6px; height: 20px; padding: 0; border: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); white-space: nowrap; }
 .macintosh .palette kbd { box-sizing: border-box; min-width: 15px; padding: 0 3px; border: 1px solid currentColor; background: none; color: inherit; font: 300 12px/14px var(--k-font); text-align: center; }
 .macintosh .palette .site-hint:hover { text-decoration: underline; }
 .macintosh .palette .go-body { flex: none; height: calc(var(--shown) * 24px + 2px); display: flex; margin: 8px 19px 0; }
