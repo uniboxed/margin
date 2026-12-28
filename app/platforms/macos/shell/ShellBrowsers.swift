@@ -55,8 +55,8 @@ extension Shell {
     }
 
     // The browser chosen in Settings › Browser: kept, and every space whose new tabs open in another browser moved to it
-    // (its profile its browser's own: none named, the first copy linked: margin-core `browser_copy`). Tabs the
-    // person has keep theirs. False: not one Margin hosts, or not installed.
+    // (its profile the one it had in that browser before, else the first copy linked: margin-core `with_space_profile`,
+    // `browser_copy`). Tabs the person has keep theirs. False: not one Margin hosts, or not installed.
     @discardableResult func chooseBrowser(_ id: String) -> Bool {
         let out = SessionRules.call(["rule": "defaultBrowser", "setting": id])
         guard out["supported"] as? Bool == true, out["name"] as? String == id,
@@ -67,7 +67,7 @@ extension Shell {
         UserDefaults.standard.set(id, forKey: DefaultBrowser.key)
         var moved = 0
         for (spaceId, value) in library.spaces() where (value["browser"] as? String ?? "safari") != id {
-            if library.perform("setSpaceProfile", ["spaceId": spaceId, "profile": NSNull(), "browser": id]).ok { moved += 1 }
+            if library.perform("setSpaceProfile", ["spaceId": spaceId, "browser": id]).ok { moved += 1 }
         }
         Diagnostics.note("browser: \(id) chosen; \(moved) space(s) open new tabs in it")
         return true

@@ -263,7 +263,7 @@ enum MarginWindowGeometry {
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
-    case intelligence = "intelligence"
+    case settings = "settings", intelligence = "intelligence"
     case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar"
     case about = "about", setUp = "set-up"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
@@ -282,6 +282,7 @@ struct MarginMenuFacts {
 enum MarginWindowEffect: Equatable {
     case page(String) // JSON pushed into the page (marginApp.receive)
     case source(String) // asked of the window's source (MarginWindowSource.perform), for the window
+    case settings // Margin's Settings, in the window
     case newWindow
     case closeWindow // the window closed as its close button closes it (MarginWindowController `closeByPerson`)
     case about
@@ -291,6 +292,7 @@ enum MarginWindowEffect: Equatable {
 extension MarginMenuAction {
     var effect: MarginWindowEffect {
         switch self {
+        case .settings: return .settings
         case .intelligence: return .source("intelligence.open")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
@@ -447,6 +449,8 @@ enum MarginMenu {
             own("Set Up \(appName)…", .setUp),
             .separator(),
             services,
+            .separator(),
+            own("Settings…", .settings, ","),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

@@ -1225,7 +1225,10 @@
       "words": [
         "appearance settings",
         "appearance",
-        "theme settings"
+        "theme settings",
+        "sidebar position",
+        "page toolbar",
+        "space transition"
       ],
       "icon": "appearance",
       "key": null,
@@ -1252,9 +1255,10 @@
       ],
       "words": [
         "tab settings",
-        "sleeping tabs",
         "archive settings",
-        "tab sleep"
+        "favorites settings",
+        "memory",
+        "nested tabs"
       ],
       "icon": "tabs",
       "key": null,
@@ -1284,7 +1288,12 @@
         "search settings",
         "search engine",
         "gestures",
-        "default browser"
+        "swipe",
+        "trackpad",
+        "default browser",
+        "history settings",
+        "clear history",
+        "preview links"
       ],
       "icon": "browsing",
       "key": null,
@@ -1331,34 +1340,6 @@
       "category": "browsing"
     },
     {
-      "id": "settings-apps",
-      "command": "settings-apps",
-      "title": [
-        {
-          "text": "App Settings"
-        }
-      ],
-      "words": [
-        "app settings",
-        "apps",
-        "dock icon"
-      ],
-      "icon": "apps",
-      "key": null,
-      "on": true,
-      "run": [
-        [
-          "settings.category",
-          "apps"
-        ],
-        [
-          "settings.open",
-          null
-        ]
-      ],
-      "category": "apps"
-    },
-    {
       "id": "settings-browser",
       "command": "settings-browser",
       "title": [
@@ -1368,9 +1349,11 @@
       ],
       "words": [
         "browser settings",
-        "browser",
+        "browsers",
         "change browser",
-        "choose browser"
+        "choose browser",
+        "open pages in",
+        "set up margin"
       ],
       "icon": "browser",
       "key": null,
@@ -1386,6 +1369,36 @@
         ]
       ],
       "category": "browser"
+    },
+    {
+      "id": "settings-apps",
+      "command": "settings-apps",
+      "title": [
+        {
+          "text": "App Settings"
+        }
+      ],
+      "words": [
+        "app settings",
+        "apps",
+        "dock icon",
+        "quit settings",
+        "ask before quitting"
+      ],
+      "icon": "apps",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "apps"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "apps"
     },
     {
       "id": "settings-brief",

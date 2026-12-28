@@ -866,6 +866,8 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       settingsOpen: runtime.ui.settingsOpen,
       settingsStatus: runtime.ui.settingsStatus,
       settingsCategory: localSettings() ? runtime.ui.settingsCategory : null,
+      settingsSearch: runtime.ui.settingsSearch,
+      settingsUndo: runtime.ui.settingsUndo,
     } : {}),
     notice: notices.view(), gesture: gestures.shown,
   };
@@ -1983,7 +1985,9 @@ let keysCheck = false;
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)
 // (The command bar too: its field has the keys while it's open, and a press beside it leaves them there.)
 const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen || runtime?.paletteOpen);
-const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
+// (Settings' buttons, categories and rows too, reached with Tab: the keys stay for the whole page, not only its fields.)
+const inSettings = (el: any) => !!(el?.shadowRoot?.activeElement ?? el)?.closest?.('m-launcher')?.querySelector('m-settings');
+const stillHasKeys = () => editable(document.activeElement) || inSettings(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;
   hasKeys = on;
@@ -2000,11 +2004,11 @@ const setKeys = (on: boolean) => {
   }
   void post('focus', { on }).catch(() => {});
 };
-document.addEventListener('focusin', (e) => { if (editable(e.target)) setKeys(true); });
+document.addEventListener('focusin', (e) => { if (editable(e.target) || inSettings(e.target)) setKeys(true); });
 document.addEventListener('focusout', (e) => {
   // Moving focus from item to item inside a menu keeps the keys throughout.
   if (runtime?.vm?.menu && (e.relatedTarget as Element | null)?.closest?.('m-menu')) return;
-  if (!editable(e.relatedTarget)) setTimeout(() => setKeys(stillHasKeys()), 0);
+  if (!editable(e.relatedTarget) && !inSettings(e.relatedTarget)) setTimeout(() => setKeys(stillHasKeys()), 0);
 });
 
 // ---- start ----------------------------------------------------------------------------------

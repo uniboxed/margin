@@ -330,6 +330,9 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         separator();
         if (features?.newSplit) item('New Split', 'split.new', undefined, { icon: 'split', keys: splitKeys(state.settings) });
         item('New Tab', 'tab.new', undefined, { icon: 'tab', keys: '⌘T' });
+        separator();
+        // (No ⌘, beside it: over a hosted page that's the browser's own, Margin's with Margin in front.)
+        item('Settings…', 'settings.open', undefined, { icon: 'settings' });
         break;
       }
       item('New Folder', 'folder.new');
@@ -338,6 +341,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('View Easels', 'easel.open');
       item('Site Boosts…', 'boost.open');
       item('New Quick Tab', 'quickTab.open');
+      separator();
+      item('Settings…', 'settings.open');
       break;
     case 'pane': {
       // A pane's Split View Options (its toolbar's button, behaviors/toolbar.ts), as Arc's: what its tab's own menu has for

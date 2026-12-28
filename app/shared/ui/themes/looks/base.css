@@ -306,10 +306,10 @@
 
 /* New Tab, Settings. */
 .arcadia.look .launcher-slot { --bg: var(--k-page); --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --card: var(--k-page-card); --border: var(--k-surface-line); }
-.look .launcher :is(.launcher-query, .tile), .look .settings-page .settings-form { border-radius: var(--k-r-card); }
+.look .launcher :is(.launcher-query, .tile), .look .setting-rows { border-radius: var(--k-r-card); }
 .look .launcher :is(.launcher-query:focus, .tile:hover) { border-color: var(--accent); }
 .look .launcher .archive-row { border-radius: var(--k-r); }
-.look .settings-form :is(select, input, textarea, .actions button) { border-radius: var(--k-r-field); }
+.look :is(.settings-form :is(select, input, textarea, button), .settings-search) { border-radius: var(--k-r-field); }
 /* A list to choose from: the system's own box has its corners and arrows, which only the Mac's own looks keep (Pixel draws its own). */
 .look:not(.liquid-glass, .aqua, .pixel) .settings-form select {
   -webkit-appearance: none; appearance: none; padding-right: 26px;

@@ -9,7 +9,7 @@ const commands: Record<string, keyof typeof shapes> = {
   markdown:'markdown', duplicate:'duplicate', mute:'sound', unload:'sleep', pinAt:'folder', icon:'palette',
   moveToSpace:'move', nest:'move', openIn:'open', 'newSpace.open':'space', 'quickTab.open':'open',
   'split.breakOut':'detach', 'split.separate':'open', 'split.remove':'detach', 'split.closePane':'close', 'favorite.remove':'starOff',
-  'space.update':'close', 'themes.open':'swap', 'pin.move':'folder', favorite:'star', linkRules:'route', 'boost.open':'boost', 'easel.open':'easel',
+  'space.update':'close', 'themes.open':'swap', 'pin.move':'folder', favorite:'star', linkRules:'route', 'boost.open':'boost', 'easel.open':'easel', 'settings.open':'settings',
 };
 // New ones: a folder with a plus, where the menu lists folders beside them.
 const NEW_FOLDER = ['folder.newIn', 'folder.newWithTab', 'folder.newWithPin'];

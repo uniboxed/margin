@@ -2165,7 +2165,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
       case 'settings.run': return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
-      case 'settings.category': setUi({ settingsCategory: arg, recording: null }); return true;
+      case 'settings.category': setUi({ settingsCategory: arg, settingsSearch: '', recording: null }); return true;
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {

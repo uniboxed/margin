@@ -103,6 +103,8 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
       // The overlay's own: its buttons are the overlay's (`local`); the copy hears nothing.
       if (NOTICES[kind].local) local(kind, String(arg.action ?? ''), values);
       else void send('noticeAction', { notice: kind, action: String(arg.action ?? ''), ...(tabId != null ? { tabId } : {}) });
+      // (Don't show again is Margin's own setting too: its switch in Settings, which every copy of the extension follows.)
+      if (kind === 'new-tab-setting' && arg.action === 'never') void send('updateSettings', { patch: { newTabHint: false } });
       return true;
     },
     /** One of the overlay's own notices (`local` in shared/notices.ts), put up, its values filled in (fillNotice). */

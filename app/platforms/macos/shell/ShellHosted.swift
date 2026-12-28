@@ -46,22 +46,29 @@ struct SettingsKeeper {
 }
 
 // Margin as macOS's default browser (docs/LINK-ROUTING.md): read as macOS says it (the app that opens an https address),
-// set through NSWorkspace (macOS asks the person to confirm), Safari made the default again when it's turned off. Margin's
-// settings carry it as `defaultBrowser`, read from macOS each time, never kept.
+// set through NSWorkspace (macOS asks the person to confirm), the browser it was before made the default again when it's
+// turned off (Safari with none known). Margin's settings carry it as `defaultBrowser`, read from macOS each time, never kept.
 struct LinkBrowser {
     var read: () -> Bool?
     var set: (_ on: Bool, _ done: @escaping @MainActor () -> Void) -> Void
 
     static let safari = "com.apple.Safari"
+    static let beforeKey = "browserBeforeMargin" // (Margin's own defaults: the default browser's bundle id as Margin took over)
+    // Which of the browsers here gets the links back: the one before Margin while it's still on this Mac, else Safari.
+    static func back(before: String?, isHere: (String) -> Bool) -> String {
+        before.flatMap { isHere($0) ? $0 : nil } ?? safari
+    }
+    private static var now: String? {
+        URL(string: "https://example.com/").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }.flatMap { Bundle(url: $0)?.bundleIdentifier }
+    }
     static let system = LinkBrowser(
-        read: {
-            guard let probe = URL(string: "https://example.com/"), let app = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return nil }
-            return Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier
-        },
+        read: { now.map { $0 == Bundle.main.bundleIdentifier } },
         set: { on, done in
             let finish: @Sendable () -> Void = { DispatchQueue.main.async { MainActor.assumeIsolated { done() } } }
-            guard let app = on ? Bundle.main.bundleURL : NSWorkspace.shared.urlForApplication(withBundleIdentifier: safari) else { return finish() }
-            let name = on ? "Margin" : "Safari"
+            if on, let before = now, before != Bundle.main.bundleIdentifier { UserDefaults.standard.set(before, forKey: beforeKey) }
+            let other = back(before: UserDefaults.standard.string(forKey: beforeKey)) { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+            guard let app = on ? Bundle.main.bundleURL : NSWorkspace.shared.urlForApplication(withBundleIdentifier: other) else { return finish() }
+            let name = on ? "Margin" : other
             // (macOS's own question, once: the http scheme's change makes it the web browser, https with it; https asked
             // only when it didn't follow.)
             NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "http") { error in
@@ -107,11 +114,13 @@ final class DataSetWindowSource {
         }
     }
     private var isDefaultBrowser: Bool?
+    // What was asked of macOS while its own question is up (drawn as `defaultBrowserPending`: Settings says what it waits for).
+    private var askedDefaultBrowser: Bool?
     private var active: NSObjectProtocol?
-    private func readDefaultBrowser() {
-        let now = defaultBrowser?.read()
-        guard now != isDefaultBrowser else { return }
-        isDefaultBrowser = now
+    private func readDefaultBrowser(settled: Bool = false) {
+        let now = defaultBrowser?.read(), asked = settled ? nil : askedDefaultBrowser
+        guard now != isDefaultBrowser || asked != askedDefaultBrowser else { return }
+        (isDefaultBrowser, askedDefaultBrowser) = (now, asked)
         edits += 1
         onChange?()
     }
@@ -184,6 +193,7 @@ final class DataSetWindowSource {
     private var extra: JSONObject {
         var out: JSONObject = [:]
         if let on = isDefaultBrowser { out["defaultBrowser"] = on }
+        if let on = askedDefaultBrowser { out["defaultBrowserPending"] = on }
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
         if let setup = browserSetupNow { out["browserSetup"] = setup }
         return out
@@ -208,8 +218,11 @@ final class DataSetWindowSource {
         if type == "updateSettings", var patch = payload["patch"] as? JSONObject {
             // (Margin as the default browser: macOS's own setting, changed through macOS, never kept.)
             if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
-                Diagnostics.note("default browser: \(on ? "Margin" : "Safari") asked to be macOS's default browser")
-                defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
+                Diagnostics.note("default browser: Margin \(on ? "" : "no longer ")asked to be macOS's default browser")
+                askedDefaultBrowser = on
+                edits += 1
+                onChange?()
+                defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser(settled: true) }
             }
             // (The browser web pages open in: the app's own defaults, never the library's set: Settings › Browser.)
             if let id = patch.removeValue(forKey: "webBrowser") as? String, let chooseBrowser {

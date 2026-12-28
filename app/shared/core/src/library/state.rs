@@ -15,6 +15,7 @@
 //! target's) omits `None`, as `JSON.stringify` omits `undefined`.
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -382,6 +383,8 @@ pub struct Space {
     pub browser: Str,
     /// `None`: the browser's default profile (null).
     pub profile: Option<Str>,
+    /// The profile it had in each other browser its new tabs opened in before, by the browser: back with that browser.
+    pub profiles: Rc<BTreeMap<Str, Str>>,
     /// A theme id ([`theme_id_ok`]); `None`: the profile's.
     pub theme: Option<Str>,
     /// Its background ([`background_of`]); `None`: the theme's own.
@@ -768,6 +771,14 @@ fn finite_or(v: Option<&Value>, or: f64) -> f64 {
     js::finite(v).unwrap_or(or)
 }
 
+/// A space's profiles in the other browsers, by the browser: only browsers Margin knows.
+fn profiles_of(v: Option<&Value>) -> BTreeMap<Str, Str> {
+    let kept = v.and_then(Value::as_object).into_iter().flatten();
+    kept.filter(|(b, _)| browsers::known(b))
+        .filter_map(|(b, p)| Some((Str::from(b.as_str()), Str::from(some_text(Some(p), 256)?))))
+        .collect()
+}
+
 /// LT:87 `stateOf(values)`: each collection read, checked, cut and sorted. `compare` is `localeCompare` (the system's
 /// sorter): it breaks ties of spaces' and link rules' `order` and of the archive's `closedAt`.
 pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> LibState {
@@ -793,6 +804,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
                 color: str_of(s.get("color"), 32).into(),
                 browser: shared(browser, &default),
                 profile: some_str(s.get("profile")).map(Str::from),
+                profiles: Rc::new(profiles_of(s.get("profiles"))),
                 theme: s.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from),
                 background: background_of(s.get("background")).map(Rc::new),
             })

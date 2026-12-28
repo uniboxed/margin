@@ -827,18 +827,31 @@ in the background's own cut, so the gaps and inner corners show the background
 without one, and while a slide brings your own ground in over it.
 All five built-in themes show how (each theme.css, "Split View").
 
-**Settings.** The `settings` part lays out `settingsForm.fields` (Margin's
-words only: it's guarded like a menu). Each field has one of `isNumber`,
-`isToggle`, `isChoice`, `isList`, `isShortcut`, `isColor`, `isButton`,
-`isInfo`, `isGroup`, and `label`, `status`, `error`, `disabled`,
-`recording`, `fromTheme`. Draw Margin's inputs for them, inside the
-field's `<m-for>`; Margin sets their value, type, options and bounds, and
-saves them by its own rules.
+**Settings.** The `settings` part lays out Margin's form: `settingsForm.groups[]`,
+a card for each heading, in the order people change things (Margin's
+words only: it's guarded like a menu). A group has `label` (`hasLabel`: the
+first of a page has none, the page's title is it), `fields[]` and `hasFields`.
+A field has one of `isNumber`, `isToggle`, `isChoice`, `isList`, `isShortcut`,
+`isColor`, `isButton`, `isInfo`, and:
 
-In Margin.app the form also has Import Theme… (a button), each imported
-theme (an info line and a Remove button), and the active theme's own
-settings from its `theme.json` under "Settings of “Name”", after Margin's
-own settings and before the keyboard shortcuts: number, length
+| | |
+|---|---|
+| `label` | its name; on a button, what the button says |
+| `title` (`hasTitle`) | a button's row: what the button is about, at its left |
+| `note` (`hasNote`) | the line under it: what just happened, else what the setting does; `error` when it's a problem |
+| `joined` | a button that belongs to the row above it (draw no line between the two) |
+| `isReady` | an information row that says something works (a check mark) |
+| `disabled`, `recording`, `fromTheme` | can't be used now; a shortcut waiting for its keys; one of the theme's own |
+
+Draw Margin's inputs for them, inside the field's `<m-for>`; Margin sets their
+value, type, options and bounds, names them for VoiceOver, and saves them by
+its own rules. (`help` and `status`, the two that `note` is made of, and the
+flat `settingsForm.fields[]`, its headings among the fields as `isGroup`,
+are there as before.)
+
+In Margin.app, Appearance also has Import Theme… and Load Unpacked…, each
+imported theme with its Remove button, and the active theme's own
+settings from its `theme.json` under "Settings of “Name”": number, length
 (a number input, saved with its default's unit), toggle, choice and color
 (`isColor`, a colour well: `<input m-input="setting-color">`). Those
 fields have `fromTheme` true: their label is the theme's own text (capped
@@ -852,9 +865,15 @@ row in the sidebar), drawn in your `launcher` part with `settingsTab` set;
 the new-tab page's `#settings` is the same page. Draw it as macOS's System
 Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
 `label`, `help`, `selected`, and `isAppearance`, `isTabs`, `isBrowsing`,
-`isKeyboard` for an icon of your own), each a button with
+`isKeyboard`, and in Margin.app on the Mac `isBrowser`, `isApps` and
+`isBrief`, for an icon of your own), each a button with
 `m-action="settings.category"` and `m-arg="{{c.id}}"`, and beside them
-`settingsTab.current` (`label`, `help`) over your `<m-settings>`. A theme
+`settingsTab.current` (`label`, `help`) over your `<m-settings>`. While
+`settingsTab.canSearch`, give it a search field over the categories
+(`<input m-input="settings-search">`, named by `settingsTab.searchLabel`):
+what's typed finds settings in every category, and meanwhile no category is
+`selected`, `current` says how many were found, and `settingsForm` has them
+under where they are. A theme
 that reads `settingsTab` gets only the chosen category's fields in
 `settingsForm`; one that doesn't gets the whole form with
 `launcher.settingsPage` (a heading of its own and the form, as before).
@@ -867,6 +886,7 @@ Under the search field, show Settings only while `launcher.hasSettings`
     <main class="settings-page">
       <nav>
         <h1>{{settingsTab.title}}</h1>
+        <m-if test="settingsTab.canSearch"><input type="text" m-input="settings-search" m-attr:aria-label="{{settingsTab.searchLabel}}" m-attr:placeholder="{{settingsTab.searchLabel}}"></m-if>
         <m-for each="settingsTab.categories" as="c">
           <button m-class:selected="{{c.selected}}" m-action="settings.category" m-arg="{{c.id}}">{{c.label}}</button>
         </m-for>
@@ -879,26 +899,40 @@ Under the search field, show Settings only while `launcher.hasSettings`
 ```
 
 ```html
-<m-for each="settingsForm.fields" as="f">
-  <m-if test="f.isToggle"><label>{{f.label}}<input m-input="setting-toggle"></label></m-if>
-  <m-if test="f.isNumber"><label>{{f.label}}<input m-input="setting-number"></label></m-if>
-  <m-if test="f.isChoice">
-    <label>{{f.label}}<select m-input="setting-choice"></select></label>
-    <m-if test="f.hasStatus"><p role="status" m-class:error="{{f.error}}">{{f.status}}</p></m-if>
-  </m-if>
-  <m-if test="f.isList"><label>{{f.label}}<textarea m-input="setting-list"></textarea></label></m-if>
-  <m-if test="f.isShortcut"><label>{{f.label}}<input m-input="setting-shortcut"></label></m-if>
-  <m-if test="f.isColor"><label>{{f.label}}<input m-input="setting-color"></label></m-if>
-  <m-if test="f.isButton">
-    <button m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
-    <m-if test="f.hasStatus"><span role="status" m-class:error="{{f.error}}">{{f.status}}</span></m-if>
-  </m-if>
+<m-for each="settingsForm.groups" as="g">
+  <section>
+    <m-if test="g.hasLabel"><h3>{{g.label}}</h3></m-if>
+    <m-for each="g.fields" as="f">
+      <m-if test="f.isInfo">
+        <p>{{f.label}}</p>
+        <m-else>
+          <m-if test="f.isButton">
+            <div class="setting">
+              <span><m-if test="f.hasTitle">{{f.title}}</m-if><m-if test="f.hasNote"><small role="status" m-class:error="{{f.error}}">{{f.note}}</small></m-if></span>
+              <button m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+            </div>
+            <m-else>
+              <label class="setting">
+                <span>{{f.label}}<m-if test="f.hasNote"><small role="status" m-class:error="{{f.error}}">{{f.note}}</small></m-if></span>
+                <m-if test="f.isToggle"><input m-input="setting-toggle"></m-if>
+                <m-if test="f.isNumber"><input m-input="setting-number"></m-if>
+                <m-if test="f.isChoice"><select m-input="setting-choice"></select></m-if>
+                <m-if test="f.isList"><textarea m-input="setting-list"></textarea></m-if>
+                <m-if test="f.isShortcut"><input m-input="setting-shortcut" m-class:recording="{{f.recording}}"></m-if>
+                <m-if test="f.isColor"><input m-input="setting-color"></m-if>
+              </label>
+            </m-else>
+          </m-if>
+        </m-else>
+      </m-if>
+    </m-for>
+  </section>
 </m-for>
 ```
 
-Draw `status` under a choice and a button (`hasStatus`). The theme
-choice's status says why Margin fell back to Arcadia; a button's says
-what it did.
+Draw the `note` of every field, not only of buttons: it's where a setting
+says what it does, a shortcut why its keys can't be used, and the theme
+choice why Margin fell back to Arcadia.
 
 Modes: style `[data-mode="fullscreen|windowed|inpage"]` by binding
 `m-attr:data-mode="{{window.mode}}"` on your root.
@@ -985,7 +1019,7 @@ host. Immutable: rows that didn't change are the same objects.
   typed. Draw it as a button with `palette.scope`, which does it),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
   `confirming`, `mark`: a folder's or a space's own icon, `''` for one with none, null for any other item. Where Margin draws the
-  items' icons (Arcadia and its looks) it's drawn as theirs, the theme's own folder for none; elsewhere it's in `label`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
+  items' icons (Arcadia and its looks) it's drawn as theirs, the theme's own folder for none; elsewhere it's in `label`), `settingsForm` (`groups[]` and `fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
   `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:
@@ -993,7 +1027,7 @@ host. Immutable: rows that didn't change are the same objects.
   `prompt` (`text`, `title`, `actions[]`: `id`, `label`, `primary`,
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
   `moreLabel`, `settingsOpen`, `settingsPage`, `hasSettings`), `settingsTab`
-  (`title`, `categories[]`, `current`: Settings as its own page, above),
+  (`title`, `categories[]`, `current`, `canSearch`, `searchLabel`, `query`, `searching`: Settings as its own page, above),
   `settings`, `platform`, `library` and `newSpace` (Arc's ends, below).
 - `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,

@@ -672,7 +672,7 @@ fn set_space_theme(s: &LibState, cx: &mut Cx) -> Done {
 }
 
 /// LT:320 `setSpaceProfile`: the space's browser profile (null: the browser's default) and browser, for its new web
-/// items.
+/// items. No `profile` said: the one it had in that browser, so a browser tried and left again brings it back.
 fn set_space_profile(s: &LibState, cx: &mut Cx) -> Done {
     match with_space_profile(s, cx) {
         Some(next) => done(next),
@@ -691,9 +691,19 @@ fn with_space_profile(s: &LibState, cx: &Cx) -> Option<LibState> {
             if *sp.id != *space_id {
                 return sp.clone();
             }
-            let mut out = Space { profile: profile.clone(), ..(**sp).clone() };
-            if let Some(b) = &browser {
+            let mut out = (**sp).clone();
+            if let Some(b) = browser.as_ref().filter(|b| **b != sp.browser) {
+                let mut kept = (*sp.profiles).clone();
+                match &sp.profile {
+                    Some(p) => kept.insert(sp.browser.clone(), Str::from(js::slice16(p, 256))),
+                    None => kept.remove(&sp.browser),
+                };
+                out.profile = kept.remove(b);
+                out.profiles = Rc::new(kept);
                 out.browser = b.clone();
+            }
+            if cx.p.contains_key("profile") {
+                out.profile = profile.clone();
             }
             Rc::new(out)
         })
@@ -1544,6 +1554,11 @@ fn add_air_traffic_rule(s: &LibState, cx: &mut Cx) -> Done {
     if next.same(s) {
         return refuse("bad pattern");
     }
+    // (A rule taken back in Settings: at the place it had.)
+    let next = match cx.get("at").and_then(Value::as_u64) {
+        Some(at) => links::put_air_traffic_rule(&next, &id, at as usize),
+        None => next,
+    };
     Ok((next, json!(id)))
 }
 

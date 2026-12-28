@@ -1110,13 +1110,30 @@ func hostedScenario() async {
   let command = Combo.parse("Meta+KeyQ")!
   shell.track()
   check("quit: no Margin window open: ⌘Q isn't held", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
-  let own = made.open()
+  // Settings… (⌘,) in Margin's menu: there with no window too, one opened for it.
+  check("menu: no Margin window open: Settings… is there, New Tab isn't", made.menuTarget.enabled(.settings) && !made.menuTarget.enabled(.newTab))
+  made.perform(.settings)
+  check("menu: Settings…: a window opened, its Settings asked for", made.controllers.count == 1 && made.controllers.first?.asks.contains("openLauncher") == true, "\(made.controllers.map(\.asks))")
+  let own = made.controllers.first ?? made.open()
+  made.perform(.settings)
+  check("menu: Settings… with a window open: in that one", made.controllers.count == 1 && own.asks.filter { $0 == "openLauncher" }.count == 2, "\(own.asks)")
   frontApps.bringToFront(1) // (another app in front)
   shell.track()
   check("quit: another app in front: ⌘Q is that app's", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
   frontApps.bringToFront(ProcessInfo.processInfo.processIdentifier)
   shell.track()
   check("quit: Margin in front with a window: ⌘Q is Margin's first", shell.shortcuts.guardsQuit && hotKeys.held.values.contains(command))
+  // A shortcut recorded in its Settings: Margin's keys let go meanwhile, so the page hears them; ⌘Q still asks.
+  let tabKey = Combo.parse("Meta+KeyT")!
+  let heldBefore = hotKeys.held.values.contains(tabKey)
+  own.ask("keys.recording", ["on": true])
+  check("keys: a shortcut being recorded in Settings: Margin's own let go, ⌘Q's prompt still there",
+        heldBefore && own.recordingKeys && !shell.shortcuts.isActive && !hotKeys.held.values.contains(tabKey) && hotKeys.held.values.contains(command))
+  own.ask("keys.recording", ["on": false])
+  check("keys: …done: held again", !own.recordingKeys && hotKeys.held.values.contains(tabKey))
+  own.ask("keys.recording", ["on": true])
+  _ = own.pageHello()
+  check("keys: …its page loaded again meanwhile: held again", !own.recordingKeys && hotKeys.held.values.contains(tabKey))
   hotKeys.press("Meta+KeyQ")
   check("quit: ⌘Q with Margin in front: its prompt, nothing asked of the app yet; nothing hosted, said so", shell.quitPrompt?.isUp == true && quit.asked == 0
         && shell.quitPrompt?.view?.note.stringValue == "Nothing Margin opened is running.", shell.quitPrompt?.view?.note.stringValue ?? "none")

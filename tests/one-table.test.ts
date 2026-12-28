@@ -80,7 +80,7 @@ test('an OS\'s own app names only the browser it drives itself: Safari, on the M
 test('the page asks what the app can do, not which OS it is, but for keys and words', () => {
   // How many lines may ask: a click with Ctrl (the Mac's right click) or ⌘, and what a system calls its own things.
   const allowed: Record<string, number> = {
-    'app/shared/ui/behaviors/press.ts': 1, 'app/shared/ui/behaviors/tab-selection.ts': 1, 'app/shared/ui/runtime.ts': 2, 'app/shared/ui/settings-form.ts': 1,
+    'app/shared/ui/behaviors/press.ts': 1, 'app/shared/ui/behaviors/settings.ts': 1, 'app/shared/ui/behaviors/tab-selection.ts': 1, 'app/shared/ui/runtime.ts': 2, 'app/shared/ui/settings-form.ts': 1,
     'extension/shared/notices.ts': 1, 'extension/shared/palette-ways.ts': 1,
   };
   const found = find(ROOT, ['app/shared/ui', 'app/shared/host', 'extension'].flatMap((d) => sources(ROOT, d)), /\bos\b\s*[!=]==?\s*['"]/);
