@@ -13,7 +13,6 @@
 .plasma .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma .margin-sidebar .space-title svg.k-i { width: 16px; height: 16px; }
 .plasma .margin-sidebar .title-chevron[aria-expanded="false"] .line-icon { transform: rotate(-90deg); }
-.arcadia.plasma .margin-sidebar .space-title .title.m-renaming { margin: 0; color: var(--k-fg); background: var(--view); border-radius: 2px; box-shadow: 0 0 0 3px var(--view), 0 0 0 4px var(--accent); }
 .plasma .margin-sidebar .space-title .m-renaming ~ .title-more { visibility: hidden; }
 .arcadia.plasma[m-starting] .space-title .emoji { height: 16px; border-radius: 5px; background: var(--task); }
 .arcadia.plasma[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; border-radius: 4px; background: var(--task); }

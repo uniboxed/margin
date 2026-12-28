@@ -1,5 +1,6 @@
-/* The page's own toolbar: Dolphin's, a row of 40 px in the header's gray; in a split the pane without the keys is muted. */
-.arcadia.plasma m-page-toolbar { --m-toolbar-background: var(--head); --m-toolbar-color: var(--k-fg); --m-toolbar-radius: 5px; border-bottom-color: var(--head-line); font: 13px/18px var(--k-font); }
+/* The page's own toolbar: Dolphin's, a row of 40 px in the header's gray (in the page's own color where it says one, as Margin
+   does in every theme); in a split the pane without the keys is muted. */
+.arcadia.plasma m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--head)); --m-toolbar-color: var(--m-tab-ink, var(--k-fg)); --m-toolbar-radius: 5px; border-bottom-color: var(--head-line); font: 13px/18px var(--k-font); }
 .arcadia.plasma m-page-toolbar button { width: 32px; height: 30px; border-radius: 5px; }
 .arcadia.plasma[m-page-toolbar="compact"] m-page-toolbar button { height: 26px; }
 .arcadia.plasma :is(m-page-toolbar, m-site-tools) button:enabled:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -7,7 +8,7 @@
 .arcadia.plasma :is(m-page-toolbar, m-site-tools) button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma m-page-toolbar button svg, .arcadia.plasma m-page-toolbar button svg.k-i { width: 20px; height: 20px; opacity: 1; }
 .arcadia.plasma m-page-toolbar .m-tool-url { justify-content: flex-start; width: auto; background: none; font: 700 13px/18px var(--k-font); }
-.arcadia.plasma m-page-toolbar[m-face] { --m-toolbar-color: var(--k-muted); }
+.arcadia.plasma m-page-toolbar[m-face] { --m-toolbar-color: var(--m-tab-ink, var(--k-muted)); }
 .arcadia.plasma m-page-toolbar[m-face] .m-tool-url { font-weight: 400; }
 .arcadia.plasma m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.plasma m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.plasma m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }

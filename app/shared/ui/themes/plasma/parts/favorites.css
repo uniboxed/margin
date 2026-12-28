@@ -23,7 +23,7 @@
 .arcadia.plasma .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
 /* Where the first one goes, while a tab is dragged. */
 .plasma .favorites-drop { display: none; }
-.plasma:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; flex: none; width: 104px; height: var(--k-tile); }
+.plasma:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; flex: none; width: 132px; height: var(--k-tile); }
 .plasma .favorites-drop-zone { position: absolute; inset: 5px 4px; border: 1px dashed var(--k-muted); border-radius: 5px; }
 .plasma .favorites-drop.m-drop-into .favorites-drop-zone { border: 1px solid var(--accent); background: var(--prs); }
 /* Out over the page: four in a row under the list. */

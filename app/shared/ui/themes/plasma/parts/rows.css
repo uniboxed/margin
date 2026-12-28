@@ -84,9 +84,8 @@
 .plasma .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
 .plasma .margin-sidebar .tab svg, .plasma .margin-sidebar .pin svg { pointer-events: none; }
 
-/* A name typed: a field in the row. */
+/* A name typed: where it stands, whole in the blue (nothing round it, as in every theme). */
 .arcadia.plasma .margin-sidebar .m-renaming { --mark: var(--accent); --mark-fg: var(--on-blue); }
-.plasma .margin-sidebar :is(.tab, .pin, .folder, .split-row) .title.m-renaming { background: var(--view); border-radius: 2px; box-shadow: 0 0 0 3px var(--view), 0 0 0 4px var(--accent); color: var(--k-fg); }
 .plasma .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 
 /* A pin away from its address: a slash after its icon, and the icon the way back. */
