@@ -1,5 +1,6 @@
 // The words where a page or an app should be, and in passing (ui/page-card.ts, ui/runtime.ts): readable on every card in
-// Arcadia and looks of each kind, light and dark; an app's loader in the system's light or dark, not its space's. In Playwright's WebKit, headless, every request refused. `npm run test:theme`.
+// Arcadia and looks of each kind, light and dark; an app's loader in the system's light or dark, not its space's; a toast
+// up for as long as it takes to read. In Playwright's WebKit, headless, every request refused. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webkit, type Browser } from 'playwright';
@@ -77,6 +78,20 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
           await context.close();
         });
       }
+
+      await t.test('a toast stays as long as it takes to read: a few words 1.8 s, a sentence at least 4', async () => {
+        const [id, dir] = THEMES[0];
+        const { context, page, ev } = await open(browser, id, dir, 'light');
+        await page.clock.install();
+        for (const [text, ms] of [['Copied Current URL', 1800], ['Not enough room for “GitHub” in Split View', 4000]] as const) {
+          await ev((s) => { T.rtToast(s); }, text);
+          await page.clock.runFor(ms - 100);
+          assert.equal(await ev(() => T.rtCount('m-toast .toast-pill, m-toast[m-default]')), 1, `${text}: still there`);
+          await page.clock.runFor(2200);
+          assert.equal(await ev(() => T.rtCount('m-toast .toast-pill, m-toast[m-default]')), 0, `${text}: gone after`);
+        }
+        await context.close();
+      });
     } finally {
       await browser.close();
     }

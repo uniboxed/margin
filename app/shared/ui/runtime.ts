@@ -85,7 +85,8 @@ import { createRowMotion } from './row-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
-const TOAST_MS = 1800;
+// How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
+const toastMs = (text: string) => (text.length <= 24 ? 1800 : Math.min(6000, 2600 + text.length * 35));
 // How long the quiet loader's fill takes to fade out over the page shown (BASE_CSS's .12 s and a little): gone by then
 // even with no frame to end its fade.
 const QUIET_LEAVE_MS = 300;
@@ -1208,16 +1209,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let defaultToast: HTMLElement | null = null;
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
-  function showToast(text: string, ms: number = TOAST_MS) {
+  function showToast(text: string, ms?: number) {
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return;
     clearTimeout(toastTimer);
     const id = `toast-${++toastSeq}`;
     setUi({ toast: { id, text: clean } });
-    toastTimer = setTimeout(() => {
+    const over = () => {
       toastTimer = null;
-      if (!destroyed && ui.toast?.id === id) setUi({ toast: null });
-    }, Math.max(300, ms));
+      if (destroyed || ui.toast?.id !== id) return;
+      // (Under the pointer, where a theme's takes it: being read.)
+      if (view.rootElement()?.querySelector('m-toast:hover')) toastTimer = setTimeout(over, 600);
+      else setUi({ toast: null });
+    };
+    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
