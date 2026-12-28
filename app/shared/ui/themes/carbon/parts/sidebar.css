@@ -17,7 +17,7 @@
 :where(.carbon) .margin-sidebar > .strip { color-scheme: dark; --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
 .arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { box-sizing: border-box; align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); background: #161616; color: #f4f4f4; }
 :where(.carbon) .head-name { order: 2; box-sizing: border-box; flex: none; display: flex; align-items: stretch; width: calc(var(--width) - 48px); min-width: 0; padding-left: 16px; border-right: 1px solid var(--c-rule); container: name / inline-size; }
-.arcadia:where(.carbon)[data-side="right"] .head-name { order: 7; width: calc(var(--width) - 144px); min-width: 64px; border-right: 0; border-left: 1px solid var(--c-rule); }
+.arcadia:where(.carbon)[data-side="right"] .head-name { order: 7; width: max(160px, var(--width) - 192px); border-right: 0; border-left: 1px solid var(--c-rule); }
 :where(.carbon) .head-drag { flex: 1; align-self: stretch; min-width: 0; }
 
 /* The spaces, on the tabs' own darker track. */
@@ -46,6 +46,11 @@
 :where(.carbon) .margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-family: var(--c-mono); font-size: 12px; }
 :where(.carbon) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 
+/* A window no wider than the sidebar (its page is another app's, beside it): the header is three rows of it. */
+.arcadia.carbon[m-sidebar-fixed] { --k-strip: 41px; }
+.arcadia.carbon.look-strip[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: 122px; }
+.arcadia.carbon.look-strip[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex-wrap: wrap; height: auto; }
+
 /* Hidden, and out over the page: the header is its first rows, seven cells of one width, then the space's name and the
    address; a layer with Carbon's shadow, as high as the window. */
 .arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
@@ -56,7 +61,7 @@
 .arcadia:where(.carbon)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(100% + 12px)); }
 .arcadia.carbon[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--c-in); }
 .arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex: none; display: flex; flex-wrap: wrap; background: #161616; color: #f4f4f4; }
-.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .head-name { order: 4; width: 100%; height: 40px; border: 0; border-top: 1px solid var(--c-rule); }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .head-name { order: 4; width: 100%; height: 40px; border: 0; border-top: 1px solid var(--c-rule); }
 .arcadia:where(.carbon).m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar { transition: none !important; } }
 

@@ -110,9 +110,9 @@
 /* The one color: the space's own (blue unless it has one), as a fill white words are read on, as words, as a line, as the
    ring around what has the keys. Said again on a space sliding in, which has its own. */
 .arcadia.carbon, .arcadia.carbon .margin-sidebar .m-swipe-ghost {
-  --c-fill: oklch(from var(--accent) min(l, 0.555) c h);
-  --c-fillh: oklch(from var(--accent) calc(min(l, 0.555) - 0.05) c h);
-  --c-fillp: oklch(from var(--accent) calc(min(l, 0.555) - 0.17) calc(c * 0.8) h);
+  --c-fill: color(from var(--accent) xyz-d65 calc(x * min(1, .18 / y)) calc(y * min(1, .18 / y)) calc(z * min(1, .18 / y))); /* (as light as white words are read on, 4.5) */
+  --c-fillh: oklch(from var(--c-fill) calc(l - 0.05) c h);
+  --c-fillp: oklch(from var(--c-fill) calc(l - 0.17) calc(c * 0.8) h);
   --c-link: light-dark(oklch(from var(--accent) min(l, 0.5) c h), oklch(from var(--accent) max(l, 0.76) min(c, 0.13) h));
   --c-line: light-dark(oklch(from var(--accent) min(l, 0.555) c h), oklch(from var(--accent) max(l, 0.64) min(c, 0.19) h));
   --c-focus: light-dark(oklch(from var(--accent) min(l, 0.555) c h), #ffffff);
