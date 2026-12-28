@@ -9,6 +9,7 @@ every theme, or took a theme's colours from a list in Margin's code.
   the theme's sheet, `@layer margin-<name> { … }`, says the rest, by what each part is (`.ui-button`, `.ui-bar`: the same words
   in each surface) and by the surface's own classes. An arrangement (`<template m-part="own-<name>">`) lays one out again. What
   a surface does stays in Margin's code: a piece left out of an arrangement still shows, and what must hold can't be undone.
+- **The same names as a look's own parts** (`scripts/look-parts.ts`): a block can stand in `<id>/parts/<name>.css` as in look.css.
 - **Closed panels stay closed.** Their history, file names and forms are still in closed roots. A built-in's blocks are taken
   out of its sheet as it loads and given to each panel as it opens; the page's sheet doesn't grow. Margin's own style there is
   in a cascade layer, so a theme's plain rule wins without `!important`.
