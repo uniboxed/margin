@@ -517,10 +517,12 @@ for (const [name, engine] of ENGINES) {
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
           if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
-          assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
+          // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
+          const top = ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
+          assert.ok(near(seam.bottom, top), `stable hosted inset: ${seam.bottom} ${top}`);
           if (content) {
-            const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
-            assert.ok(near(top, seam.bottom), title + ' ' + content + ' starts at ' + top + ', toolbar ends at ' + seam.bottom);
+            const from = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
+            assert.ok(near(from, seam.bottom), title + ' ' + content + ' starts at ' + from + ', toolbar ends at ' + seam.bottom);
           }
         };
         const topOfPage = (await layout()).top;
