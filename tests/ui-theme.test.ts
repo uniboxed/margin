@@ -249,7 +249,7 @@ test('a built-in theme is read from its files: theme.json first, then only what 
   const fetchFile = async (path: string) => { read.push(path); return new Response(texts[path] ?? new Uint8Array(pixel.files[path])); };
   const msg = await readThemePackage('pixel', { fetchFile });
   assert.deepEqual(read.slice(0, 3), ['theme.json', 'theme.html', 'theme.css']);
-  assert.deepEqual(read.slice(3).sort(), ['fonts/pixelify-sans-latin-ext.woff2', 'fonts/pixelify-sans-latin.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
+  assert.deepEqual(read.slice(3).sort(), ['fonts/ark-pixel-10.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
   assert.equal(msg.id, 'pixel');
   assert.equal(typeof msg.manifest, 'string');
   const pkg: ThemePackage = { ...msg, files: Object.fromEntries(Object.entries(msg.files).map(([p, b64]) => [p, new Uint8Array(Buffer.from(b64, 'base64'))])) };

@@ -1,0 +1,24 @@
+    <!-- The taskbar: the green button for a new tab, a button for each space, and at its end the Library, "+" and the
+         clock. -->
+    <footer class="bar">
+      <button class="start-button" m-class:on="{{palette.newTab}}" aria-label="New Tab" data-help="New Tab" m-action="tab.new"><!-- icon: plus --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-button-word">new tab</span></button>
+      <!-- Every space's button: its picture and its name while there's room for it (Margin's m-fit says when there's not even
+           room for the pictures: m-crowded). -->
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><span class="chip-name" aria-hidden="true">{{s.name}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <!-- (Create a Space: the one being made, in front, its name as it's typed.) -->
+        <m-if test="newSpace"><span class="chip active making" m-style:--chip-color="{{newSpace.color}}" aria-hidden="true"><span class="chip-face"><span class="chip-icon">{{newSpace.emoji}}</span><span class="chip-name"><m-if test="newSpace.name">{{newSpace.name}}<m-else>New Space</m-else></m-if></span></span></span></m-if>
+      </nav>
+      <span class="tray">
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
+        <!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+      </button>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+        <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>
+      </button>
+      <time class="tray-clock docked-only" m-clock="time"></time>
+      </span>
+    </footer>

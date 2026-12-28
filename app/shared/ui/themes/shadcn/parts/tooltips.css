@@ -1,0 +1,9 @@
+/* A tip: the text's own color as its ground, its key in a lighter box. */
+.shadcn m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 28px; padding: 6px 12px; border-radius: 6px;
+  background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-family: var(--k-font); font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; overflow-wrap: anywhere;
+}
+.shadcn m-tool-hint:has(kbd) { padding-right: 6px; }
+.shadcn m-tool-hint kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 4px; border-radius: 4px; background: light-dark(rgb(255 255 255 / 20%), rgb(0 0 0 / 10%)); color: inherit; font: inherit; font-size: 11px; line-height: 1; white-space: nowrap; }
+.shadcn m-tool-hint[m-kind="row"] { max-width: min(360px, 100vw - 10px); }
+@media (prefers-reduced-motion: no-preference) { .shadcn m-tool-hint { animation: shadcn-in 100ms ease-out; } }

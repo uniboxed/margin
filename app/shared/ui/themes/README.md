@@ -855,6 +855,7 @@ A field has one of `isNumber`, `isToggle`, `isChoice`, `isList`, `isShortcut`,
 | `label` | its name; on a button, what the button says |
 | `title` (`hasTitle`) | a button's row: what the button is about, at its left |
 | `note` (`hasNote`) | the line under it: what just happened, else what the setting does; `error` when it's a problem |
+| `state` | a toggle's word, "On" or "Off", to write beside its switch |
 | `joined` | a button that belongs to the row above it (draw no line between the two) |
 | `isReady` | an information row that says something works (a check mark) |
 | `disabled`, `recording`, `fromTheme` | can't be used now; a shortcut waiting for its keys; one of the theme's own |
