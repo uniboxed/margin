@@ -10,7 +10,7 @@
   --k-base-dark: #1f2126;
   --k-accent: #005fb8;
   --k-fg: light-dark(#1a1a1a, #fff);
-  --k-muted: light-dark(#585858, #c8c8c8);
+  --k-muted: light-dark(#4d4d4d, #d2d2d2);
   --k-hover: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 6%));
   --k-press: light-dark(rgb(0 0 0 / 2.5%), rgb(255 255 255 / 4%));
   --k-active: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%));

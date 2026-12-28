@@ -35,7 +35,9 @@
 .fluent .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
 .fluent .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 2px; }
 .fluent .settings-form :is(select, input.color, input.toggle):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
-/* The switch: a ring and a gray knob off, the accent and a white one on; the knob a little larger under the pointer. */
+/* The switch, its word before it: a ring and a gray knob off, the accent and a white one on; the knob a little larger under the pointer. */
+.fluent .settings-form .state { flex: none; margin-right: -12px; }
+.fluent .setting.disabled .state { color: var(--w-ink-off); }
 .fluent .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; width: 40px; height: 20px; padding: 0; border: 1px solid var(--w-strong); border-radius: 10px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); box-shadow: none; cursor: default; transition: background-color 83ms linear; }
 .fluent .settings-form input.toggle::before { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border: 0; border-radius: 50%; background: light-dark(#5d5d5d, #cecece); box-shadow: none; transform: none; opacity: 1; transition: transform var(--w-fast) var(--w-in); }
 .fluent .settings-form input.toggle::after { content: none !important; }
