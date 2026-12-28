@@ -84,8 +84,8 @@
   --own-ink: var(--k-surface-fg);
   --own-line: var(--k-surface-line);
   --own-surface: light-dark(#ffffff, #221e54);
-  --own-key: var(--accent);
-  --own-on-key: var(--on-accent);
+  --own-key: var(--read);
+  --own-on-key: light-dark(#ffffff, #0b0a1e);
   --own-lift: var(--edge);
   --own-r: 0px;
   --own-edge: 2px solid var(--rim);
@@ -108,10 +108,12 @@
   font-variant-ligatures: none;
 }
 /* What's mixed from the space's color, said again for the copy of a space sliding in, which has its own: the plate (dark
-   enough for white words; a chosen key too), the ▶ (dark enough by day on a yellow space), the rows' washes. */
+   enough for white words; a chosen key too), the ▶ (dark enough by day on a yellow space), words in
+   that color, the rows' washes. */
 .arcadia.pixel, .arcadia.pixel .margin-sidebar .m-swipe-ghost {
   --plate: oklch(from var(--space-color) min(l, .5) min(c, .16) h);
   --tip: light-dark(oklch(from var(--accent) min(l, .62) c h), var(--accent));
+  --read: light-dark(oklch(from var(--accent) min(l, .5) min(c, .16) h), oklch(from var(--accent) max(l, .72) c h));
   --k-active: color-mix(in srgb, var(--accent) 22%, var(--win));
   --k-behind: color-mix(in srgb, var(--accent) 9%, var(--win));
 }
@@ -174,6 +176,7 @@
   .ui-button { min-height: 28px; padding: 0 10px 3px; border: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-surface-fg); font: 400 15px/20px var(--k-font); }
   .ui-button:enabled:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
   .ui-button:enabled:active { box-shadow: none; transform: translateY(2px); }
+  .ui-link { color: var(--read); }
   .ui-main { background: var(--plate); box-shadow: var(--main-lip); color: #fff; }
   .ui-main:enabled:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
   .ui-danger { color: light-dark(#b0133a, #ff8fa8); }
