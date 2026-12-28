@@ -4,7 +4,7 @@ docs/THEME-STORE.md had no pictures for now: the server can't draw them on its f
 show anything. The user asked for a store with pictures. For the built-in themes neither problem is there.
 
 - **Each picture is the theme itself**: `scripts/theme-pictures.ts` draws its real package in the runtime, in Safari's
-  engine, over one invented library (`scripts/theme-pictures/sample.ts`): sites at `.example` addresses with icons drawn
+  engine, over one invented library (`app/shared/ui/theme-store/sample.ts`): sites at `.example` addresses with icons drawn
   for it. Nothing of anyone's own, no company's mark, no emoji (Apple's art).
 - **Six of each, light and dark**: the card, the whole window, the sidebar and the command bar up close, a split, Settings.
   216 pictures, WebP. AVIF was about a fifth smaller and slower to open.

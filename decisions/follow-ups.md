@@ -100,3 +100,5 @@ Things to revisit. Remove an item once it's done.
 - **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
   ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
   them back in place, and stay open. To decide.
+- **A theme from somebody else drawn in the store** (decisions/2026-12-27-theme-drawings.md): Margin for Windows has no store of them yet
+  (its host would answer `theme.package`), and in its engine a theme that only asks `prefers-color-scheme` would be drawn in the system's.

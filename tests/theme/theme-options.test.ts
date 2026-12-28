@@ -10,7 +10,7 @@ import { harnessScript, themeDir, themeForPage, themesInScope } from './package.
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { optionKey, themeOptions, type OptionId } from '../../app/shared/ui/theme-options.ts';
 import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
-import { sampleState } from '../../scripts/theme-pictures/sample.ts';
+import { sampleState } from '../../app/shared/ui/theme-store/sample.ts';
 import { scaled } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 declare const T: Harness;

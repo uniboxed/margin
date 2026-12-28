@@ -4001,6 +4001,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let css = (payload["id"] as? String).flatMap { owner?.shareCSS($0) }
             return ["ok": true, "result": css ?? ""]
         }
+        // (One of the themes people add, for the theme store to draw: ui/theme-store/drawing.ts.)
+        if type == "theme.package" {
+            return ["ok": true, "result": (payload["id"] as? String).flatMap { owner?.themePackage($0) } ?? ""]
+        }
         if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
         if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
         if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
@@ -4377,6 +4381,7 @@ final class MarginWindows {
     var theme: (Int, String?) -> String? = { _, _ in nil }
     var themes: () -> String = { "[]" }
     var shareCSS: (String) -> String? = { _ in nil }
+    var themePackage: (String) -> String? = { _ in nil }
     // The profiles' names (JSON: `{ names: { browser: { id: name } }, fallback: { browser: id } }`; "null": none known),
     // for a space's tooltip (M2.10, Arc's: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
     // again as they change (`tellProfiles`).

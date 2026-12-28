@@ -1053,6 +1053,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       const css = await send('theme.shareCSS', { id });
       return typeof css === 'string' ? css : undefined;
     } : undefined,
+    themePackage: can('themeStore') ? async (id: string) => {
+      if (!USER_THEME_ID.test(id)) return;
+      const kept = await send('theme.package', { id });
+      return typeof kept === 'string' && kept ? kept : undefined;
+    } : undefined,
     get themeStore() { return (platform.features as any).themeStore; },
     perform(name: string, arg: any) {
       switch (name) {

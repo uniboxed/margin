@@ -166,6 +166,8 @@ export type Host = {
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */
   shareCSS?(id: string): Promise<string | undefined>,
+  /** One of the themes people add, as the app keeps it (JSON: ui/theme-store/drawing.ts StoredPackage), for the theme store to draw. */
+  themePackage?(id: string): Promise<string | undefined>,
   // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

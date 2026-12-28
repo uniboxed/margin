@@ -1902,6 +1902,8 @@ document.addEventListener('focusout', (e) => {
   // The theme store as its page has it (its state, each row's id and state) and a line of it (the app's tests).
   storeState: () => { const s = (host as any)?.themeStore; return s && typeof s === 'object' ? { state: s.state ?? null, rows: (s.rows ?? []).map((r: any) => ({ id: r.id, state: r.state, version: r.version })) } : null; },
   storeStatus: (key: string) => runtime?.ui.settingsStatus?.[key] ?? null,
+  // …and its page's own parts, closed to the document: what a theme from outside was drawn as (the app's tests).
+  storeParts: () => runtime?.themeStoreParts() ?? null,
   // Use Theme pressed and the app's word not in yet (the app's tests read it).
   saving: () => (saving ? saving.id : null),
 };

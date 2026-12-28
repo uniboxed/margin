@@ -1,5 +1,5 @@
 // The theme store's pictures of the built-in themes (docs/THEME-STORE.md): each real theme, as Margin's window draws
-// it (Playwright's WebKit, Margin.app's own engine), over the one invented library of theme-pictures/sample.ts.
+// it (Playwright's WebKit, Margin.app's own engine), over the one invented library of ui/theme-store/sample.ts.
 //   node scripts/theme-pictures.ts                 every picture, into app/shared/ui/theme-store/ (committed: a build
 //                                                  has no browser to draw them with), with pictures.ts beside them
 //   node scripts/theme-pictures.ts --only luna     some themes only
@@ -11,9 +11,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, type Page } from 'playwright';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
-import { PICTURE_MODES, PICTURE_SHOTS, pictureName, type PictureMode, type PictureShot } from '../app/shared/ui/theme-store/shots.ts';
+import { PICTURE_MODES, PICTURE_SHOTS, SHOT_VIEW, pictureName, type PictureMode, type PictureShot } from '../app/shared/ui/theme-store/shots.ts';
 import { builtinThemeCss, builtinThemeHtml } from './build.ts';
-import { PAGE_CSS, PAGES, sampleState } from './theme-pictures/sample.ts';
+import { PAGE_CSS, PAGES, sampleState } from '../app/shared/ui/theme-store/sample.ts';
 import type { Harness } from '../tests/theme/harness.ts';
 
 declare const T: Harness;
@@ -23,17 +23,10 @@ const FACTS = new URL('../app/shared/ui/theme-store/pictures.ts', import.meta.ur
 type Colors = Record<PictureMode, { paper: string, ink: string }>;
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1] ?? ''; };
-// Each shot: the window it's drawn in, the part of it kept (all of it with none), the picture's width in pixels, and
-// how closely it's kept (WebP's quality: all the pictures together stay under tests/theme-pictures.test.ts's limit).
-// `card`: a small window, so that the theme fills the store's small picture.
-type Clip = { x: number, y: number, width: number, height: number };
-const SHOT: Record<PictureShot, { size: [number, number], clip?: Clip, width: number, quality: number }> = {
-  card: { size: [768, 480], width: 640, quality: 0.74 },
-  window: { size: [1280, 800], width: 1440, quality: 0.68 },
-  sidebar: { size: [1280, 800], clip: { x: 0, y: 0, width: 640, height: 400 }, width: 1120, quality: 0.68 },
-  palette: { size: [1280, 800], clip: { x: 224, y: 60, width: 832, height: 520 }, width: 1120, quality: 0.62 },
-  split: { size: [1280, 800], width: 1200, quality: 0.6 },
-  settings: { size: [1280, 800], width: 1200, quality: 0.6 },
+// Each shot (ui/theme-store/shots.ts: its window, the part of it kept): the picture's width in pixels, and how closely
+// it's kept (WebP's quality: all the pictures together stay under tests/theme-pictures.test.ts's limit).
+const KEPT: Record<PictureShot, [width: number, quality: number]> = {
+  card: [640, 0.74], window: [1440, 0.68], sidebar: [1120, 0.68], palette: [1120, 0.62], split: [1200, 0.6], settings: [1200, 0.6],
 };
 
 /** What a built-in theme's pictures are drawn from, as one hash: its template, style sheet, fonts, images and layout as
@@ -45,13 +38,13 @@ export function pictureHash(id: string) {
   const hash = createHash('sha256');
   for (const part of [builtinThemeHtml(id), builtinThemeCss(id), JSON.stringify([layout, fonts, images, defaults, systemMaterials])]) hash.update(part).update('\0');
   for (const file of [...(fonts ?? []).map((f: { file: string }) => f.file), ...(images ?? [])]) hash.update(readFileSync(new URL(file, dir)));
-  hash.update(readFileSync(new URL('theme-pictures/sample.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n')).update(JSON.stringify(SHOT));
+  hash.update(readFileSync(new URL('../app/shared/ui/theme-store/sample.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n')).update(JSON.stringify([SHOT_VIEW, KEPT]));
   return hash.digest('hex').slice(0, 16);
 }
 
 /** One theme drawn over the sample, ready for a picture. */
 export async function stage(page: Page, id: string, shot: PictureShot, mode: PictureMode, settings: Record<string, unknown> = {}) {
-  const [width, height] = SHOT[shot].size;
+  const [width, height] = SHOT_VIEW[shot].size;
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
   await page.evaluate(([state, settingsPage, width, height]) => {
@@ -166,8 +159,8 @@ async function draw() {
       const colors = {} as Colors;
       for (const shot of PICTURE_SHOTS) for (const mode of PICTURE_MODES) {
         await stage(page, id, shot, mode);
-        const png = await page.screenshot({ animations: 'disabled', clip: SHOT[shot].clip });
-        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, SHOT[shot].width, SHOT[shot].quality));
+        const png = await page.screenshot({ animations: 'disabled', clip: SHOT_VIEW[shot].clip });
+        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, ...KEPT[shot]));
         if (other) writeFileSync(join(out, pictureName(id, shot, mode).replace('.webp', '.png')), png);
         if (shot === 'card') colors[mode] = await paperAndInk(page, png);
       }

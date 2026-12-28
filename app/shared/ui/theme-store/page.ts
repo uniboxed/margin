@@ -15,6 +15,8 @@ import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts'
 import { pageAccent } from '../theme-options.ts';
 import { themeActs } from './acts.ts';
 import { STORE_STYLE, TRY_STYLE } from './style.ts';
+import { createDrawings } from './drawings.ts';
+import type { DrawnShot } from './drawing.ts';
 import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
 import { themeFacts } from './facts.ts';
 import { themeOptionsPart, type Child, type Props } from './options.ts';
@@ -25,6 +27,8 @@ import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_
 const STILL_MS = 110;
 const ON_IT_MS = 420;
 const SHOTS: readonly [PictureShot, string][] = [['window', 'Window'], ['sidebar', 'Sidebar'], ['palette', 'Command bar'], ['split', 'Split'], ['settings', 'Settings']];
+/** …and of a theme Margin has no pictures of, drawn here (./drawing.ts). */
+const DRAWN = SHOTS.slice(0, 3) as readonly [DrawnShot, string][];
 
 /** What the window keeps of the store between two draws of it (another theme's runtime draws the next). */
 type Kept = {
@@ -114,6 +118,13 @@ export function installThemeStore(rt: Rt) {
     img.alt = alt;
     return img;
   }
+  // A theme without pictures is drawn here, if it's here to be drawn; else its picture's place says why there's none.
+  const drawings = createDrawings(rt);
+  const drawable = (t: StoreTheme) => !t.pictures && t.here && drawings.can();
+  const noPicture = (t: StoreTheme) => h('div', { class: 'plain' }, t.here ? drawings.can() ? 'Margin couldn’t draw a picture of it.' : 'No picture of it.' : 'Margin draws its picture once it’s here.');
+  function drawInto(box: HTMLElement, t: StoreTheme, shot: DrawnShot, says = true) {
+    drawings.put(box, t, shot, mode(), () => { if (says) box.replaceChildren(noPicture(t)); });
+  }
   const colors = (el: HTMLElement, t: StoreTheme) => {
     const c = t.pictures?.[mode()];
     if (!c) return;
@@ -189,6 +200,7 @@ export function installThemeStore(rt: Rt) {
     if (c === turned) return;
     const from = turned;
     turned = c;
+    drawings.quiet(480);
     kept.turned = c?.theme.id ?? null;
     if (from) { from.el.classList.remove('turned'); rt.later(() => flatten(from), 600); }
     if (!c) return;
@@ -246,7 +258,7 @@ export function installThemeStore(rt: Rt) {
     const t = c.theme;
     colors(c.el, t);
     const now = t.pictures ? picture(t, 'card', '') : null;
-    if (now ? c.front.firstChild !== now : !c.front.firstChild) c.front.replaceChildren(now ?? h('div', { class: 'plain' }, h('b', {}, t.name), h('span', {}, t.author ? `By ${t.author}` : FROM_WORDS[t.from])));
+    if (now ? c.front.firstChild !== now : !c.front.firstChild && !drawable(t)) c.front.replaceChildren(now ?? noPicture(t));
     const by = used.get(t.id) ?? [];
     const mine = !!forSpace && by.some((s) => s.id === forSpace.id);
     const key = JSON.stringify([by, mine, forSpace?.name, t.row?.state]);
@@ -315,8 +327,9 @@ export function installThemeStore(rt: Rt) {
         h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field), modes, doneButton()),
       h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), h('span', { class: 'pick' }, sort, down())));
     const foot = h('section', { class: 'foot', 'aria-label': 'Add a theme' });
-    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); } }, grid, nothing, foot);
+    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot);
     store.replaceChildren(top, body, live);
+    drawings.begin(body, 200);
 
     let choices = '';
     refresh = () => {
@@ -335,6 +348,7 @@ export function installThemeStore(rt: Rt) {
       for (const t of shown) drawCard(cards.get(t.id)!, used, forSpace);
       const rows = shown.map((t) => cards.get(t.id)!.el);
       if (rows.length !== grid.children.length || rows.some((el, i) => grid.children[i] !== el)) grid.replaceChildren(...rows);
+      for (const t of shown) if (drawable(t)) drawInto(cards.get(t.id)!.front, t, 'card');
       const people = kept.group === 'people' ? peopleWords(features()) : '';
       nothing.hidden = !!shown.length && !people;
       const words = shown.length ? people : people || (kept.find.trim() ? `No theme matches “${kept.find.trim()}”.` : kept.group === 'used' ? 'No space uses one of these.' : 'No themes here.');
@@ -418,7 +432,9 @@ export function installThemeStore(rt: Rt) {
     const acts = h('div', { class: 'acts' });
     const big = h('div', { class: 'big' });
     const modes = modeSwitch();
-    const thumbs = SHOTS.map(([shot, label]) => {
+    const shots = t.pictures ? SHOTS : drawable(t) ? DRAWN : [];
+    if (!shots.some(([s]) => s === kept.shot)) kept.shot = 'window';
+    const thumbs = shots.map(([shot, label]) => {
       const box = h('span', {});
       return { shot, box, el: h('button', { class: 'th', 'data-key': `shot:${shot}`, click: () => { kept.shot = shot; refresh(); } }, box, label) };
     });
@@ -428,13 +444,14 @@ export function installThemeStore(rt: Rt) {
     const more = h('div', { class: 'acts more' });
     const shownSpace = () => spaces().find((s) => s.id === rt.vm?.space?.id);
     const options = t.here ? themeOptionsPart(rt, h, t, { say, tryIt: () => tryIt(t, shownSpace()) }) : null;
-    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.pageTop = body.scrollTop; } }, h('article', { class: 'one', 'aria-label': t.name },
+    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.pageTop = body.scrollTop; drawings.quiet(); } }, h('article', { class: 'one', 'aria-label': t.name },
       h('div', { class: 'head' }, h('div', {}, h('h1', { tabindex: -1 }, t.name), t.tagline && h('p', {}, t.tagline)), acts), lines,
-      h('div', { class: 'stage' }, h('div', {}, t.pictures ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, 'Margin has no pictures of this theme.')),
+      h('div', { class: 'stage' }, h('div', {}, shots.length ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, `${noPicture(t).textContent} ${t.here ? '' : 'Try It shows it in your own window.'}`)),
         h('aside', {}, facts, more)),
       h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
     const top = h('header', { class: 'top' }, h('div', { class: 'bar' }, h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), h('span', { class: 'gap' }), doneButton()));
     store.replaceChildren(top, body, live);
+    drawings.begin(body, 420);
     let at = '';
     refresh = () => {
       const f = features();
@@ -458,6 +475,14 @@ export function installThemeStore(rt: Rt) {
         for (const x of thumbs) {
           colors(x.box, t);
           x.box.replaceChildren(picture(t, x.shot, ''));
+          x.el.setAttribute('aria-pressed', String(x.shot === kept.shot));
+        }
+        drawMode(modes);
+      }
+      if (drawable(t)) {
+        drawInto(big, t, kept.shot as DrawnShot);
+        for (const x of thumbs) {
+          drawInto(x.box, t, x.shot as DrawnShot, false);
           x.el.setAttribute('aria-pressed', String(x.shot === kept.shot));
         }
         drawMode(modes);
@@ -545,6 +570,7 @@ export function installThemeStore(rt: Rt) {
     if (!mount) return;
     away = !leaving;
     rt.cancel(resting);
+    drawings.forget();
     mount.remove();
     mount = root = null;
     cards = new Map();
@@ -584,6 +610,7 @@ export function installThemeStore(rt: Rt) {
     destroy: () => { hide(false); bar?.remove(); },
     /** For the tests: its parts are closed to the page. */
     parts: () => root,
+    drawings: () => drawings.count(),
     tryParts: () => (bar && panelAt(bar)) ?? null,
   };
 }

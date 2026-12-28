@@ -1,10 +1,13 @@
-// The one library every theme's pictures are drawn over (scripts/theme-pictures.ts): invented sites at .example
-// addresses, icons drawn here. Nothing of anyone's own, and no company's name or mark. A fixed sample, so a picture
-// changes only when its theme (or this file) does.
-import type { MockStored, MockTab } from '../../tests/theme/view-model.ts';
+// The one library every theme's pictures are drawn over (scripts/theme-pictures.ts; a theme from somebody else, drawn
+// in the store: ./drawing.ts): invented sites at .example addresses, icons drawn here. Nothing of anyone's own, and no
+// company's name or mark. A fixed sample, so a picture changes only when its theme (or this file) does.
+import type { Host } from '../host.ts';
+
+export type SampleState = NonNullable<ReturnType<Host['getState']>>;
+type SampleTab = { id: number, windowId: number, index: number, title: string, url: string, favIconUrl: string, active: boolean, lastActive: number, audible?: boolean };
 
 const WINDOW = 1;
-const svg = (body: string, bg: string) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${bg}"/>${body}</svg>`).toString('base64')}`;
+const svg = (body: string, bg: string) => `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${bg}"/>${body}</svg>`)}`;
 const line = (d: string, color = '#fff', width = 2.6) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 // [host, its icon]
@@ -47,15 +50,15 @@ const SPACE_COLOR: Record<string, string> = {
 };
 
 /** The sample as Margin stores it, for one theme. */
-export function sampleState(theme: string, settings: Record<string, unknown> = {}, { small = false, page }: { small?: boolean, page?: string } = {}): MockStored & Record<string, unknown> {
+export function sampleState(theme: string, settings: Record<string, unknown> = {}, { small = false, page }: { small?: boolean, page?: string } = {}): SampleState {
   // (`small`: what fits a small window without scrolling, nothing playing. `page`: one of Margin's own in front.)
   const color = SPACE_COLOR[theme] ?? '#7c86e8';
   const pins = small ? PINS.slice(0, 2) : PINS;
-  const tabs: Record<number, MockTab> = {};
+  const tabs: Record<number, SampleTab> = {};
   const tabSpace: Record<number, string> = {};
   let id = 100;
-  const open = (space: string, title: string, url: string, extra: Partial<MockTab> = {}) => {
-    const t: MockTab = { id, windowId: WINDOW, index: 200 - id, title, url, favIconUrl: '', active: false, lastActive: 200 - id, ...extra };
+  const open = (space: string, title: string, url: string, extra: Partial<SampleTab> = {}) => {
+    const t: SampleTab = { id, windowId: WINDOW, index: 200 - id, title, url, favIconUrl: '', active: false, lastActive: 200 - id, ...extra };
     tabs[id] = t;
     tabSpace[id++] = space;
     return t;
@@ -82,7 +85,7 @@ export function sampleState(theme: string, settings: Record<string, unknown> = {
     favicons: Object.fromEntries(Object.entries(ICONS).map(([host, data]) => [`https://${host}`, { data, href: `https://${host}/icon.svg`, at: 1 }])),
     openTabsBy: { origin: 'safari-web-extension://margin', since: 1, synced: true },
     splitLimits: { paneLeast: { width: 220, height: 220 }, maxPanes: 16 },
-  } as unknown as MockStored & Record<string, unknown>;
+  } as unknown as SampleState;
 }
 
 // ---- the pages in the page area: invented, drawn with plain HTML ----

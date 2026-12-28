@@ -25,7 +25,7 @@ export async function storePage(browser: Browser, script: string, { width = 1280
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*', (route) => {
     const { pathname } = new URL(route.request().url());
-    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>' });
+    if (pathname === '/') return route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "frame-src 'none'" }, body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>' });
     const file = new URL(`.${pathname}`, PICTURES);
     if (!/^\/pictures\/[a-z0-9.-]+$/.test(pathname) || !existsSync(file)) return route.abort();
     pictures.push(pathname);
@@ -37,14 +37,16 @@ export async function storePage(browser: Browser, script: string, { width = 1280
   return { page, errors, pictures };
 }
 
-/** The store in theme `id`, in the space in front. `features`: what the app offers besides. */
-export async function mountStore(page: Page, id: string, features: Record<string, unknown> = {}) {
+/** The store in theme `id`, in the space in front. `features`: what the app offers besides. `kept`: the packages the app
+ *  keeps of the themes people added, by id (JSON), as it gives them (`themePackage`). */
+export async function mountStore(page: Page, id: string, features: Record<string, unknown> = {}, kept: Record<string, string> | null = null) {
   const loaded = await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(themeDir(id)), id] as const);
   if (!loaded.ok) throw new Error(`${id} didn't load`);
-  await page.evaluate(([given, theme]) => {
+  await page.evaluate(([given, theme, packages]) => {
     T.mountRuntime({ container: 'document', width: innerWidth, height: innerHeight, mode: 'windowed', appWindow: true, settings: { sidebarPinnedOpen: true, theme },
       platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true, ...given } } } as any);
+    if (packages) { const w = window as any; w.__asked = []; w.__rt.host.themePackage = async (one: string) => { w.__asked.push(one); return packages[one]; }; }
     T.rtSetUi({ themesPage: true } as any);
-  }, [features, id] as const);
+  }, [features, id, kept] as const);
   await page.locator('[data-theme-store] .cap').first().waitFor();
 }

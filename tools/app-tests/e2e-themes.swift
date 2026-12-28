@@ -3,6 +3,7 @@
 // check (app/shared/host/overlay.ts), the core's links (data::themes) and the folder followed (FSEvents).
 //   - Load Unpacked: the folder picked, previewed under Margin's bar, Use Theme: stored, linked, followed, chosen for
 //     the space in front (each has a theme of its own; Margin's own settings as they were).
+//   - The theme store draws it from the package kept, under the page's own rules (Content-Security-Policy).
 //   - A save in the folder: read again, checked by the page, stored again, drawn again.
 //   - A save that fails (another id in theme.json, no Settings part): not stored, why said, the last good one drawn.
 //   - A save asked for a theme that isn't linked, or a link with no folder picked: refused.
@@ -83,6 +84,18 @@ func themesScenario() async {
   said = await linkStatus()
   check("…its line says it's followed", loaded, said)
   check("…listed for the page as linked", store.list().first?["linked"] as? Bool == true, "\(store.list())")
+
+  // ---- the theme store's own drawing of it: the theme itself, in a frame, under the app's page rules (no frame loads) ----
+  _ = await js(c.webView, "marginApp.receive(JSON.stringify({ type: 'marginPage', page: 'themes' })); return true")
+  let inStore = "const store = marginApp.storeParts(), card = store?.querySelector('.card[data-id=\"my-theme\"]'); card?.scrollIntoView(); const page = card?.querySelector('.front iframe')?.contentDocument;"
+  let pictured = await waitJS(c.webView, inStore + "return !!page?.querySelector('.pixel') && page.querySelectorAll('.tab .title').length > 1 && page.defaultView.innerWidth === 768")
+  let picture = await js(c.webView, inStore + "return JSON.stringify([!!store, card?.textContent ?? null, page?.body?.innerHTML?.length ?? null, page?.defaultView?.innerWidth ?? null])") as? String ?? ""
+  check("the theme store draws it itself, from the package the app keeps", pictured, picture)
+  let ownTabs = await js(c.webView, inStore + "return page?.querySelector('.tab .title')?.textContent.trim() ?? ''") as? String ?? ""
+  check("…over the invented library, never the person's", ownTabs == "This week", ownTabs)
+  _ = await js(c.webView, inStore + "window.e2eDrawing = page?.defaultView; marginApp.receive(JSON.stringify({ type: 'marginPage', page: null })); return true")
+  let givenBack = await waitJS(c.webView, "return window.e2eDrawing?.closed === true && marginApp.storeParts() === null")
+  check("…given back as the store closes", givenBack)
 
   // ---- a save in the folder: read again, checked by the page, stored again, drawn again ----
   write("theme.json", manifest(id: "my-theme", version: "1.0.1"))

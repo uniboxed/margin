@@ -101,7 +101,21 @@ test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s
   host.destroy();
   // Over a browser (a copy's overlay): no store.
   const over = createAppHost({ hello: { ...hello, host: undefined }, post: async () => null });
+  assert.equal(over.themePackage, undefined);
   assert.equal(over.themeStore, false);
   assert.equal(over.perform('theme.store.open'), false);
   over.destroy();
+});
+
+test('a kept theme\'s package, for the store to draw: asked for by its id, never by a path; nothing kept: nothing', async () => {
+  const asked: any[] = [];
+  const kept: Record<string, string> = { mine: '{"id":"mine"}', gone: '' };
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: MAC, state: null, windows: [], theme: null, themes: [] };
+  const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { asked.push([op, body.type, body.payload]); return { ok: true, result: kept[body.payload?.id] ?? null }; } });
+  assert.equal(await host.themePackage!('mine'), '{"id":"mine"}');
+  assert.equal(await host.themePackage!('gone'), undefined);
+  asked.length = 0;
+  for (const id of ['../x', 'A B', '']) assert.equal(await host.themePackage!(id), undefined);
+  assert.deepEqual(asked, []);
+  host.destroy();
 });

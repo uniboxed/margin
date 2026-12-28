@@ -179,9 +179,12 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
 - **Pictures** of Margin's own themes are drawn from the themes by `scripts/theme-pictures.ts`
   (decisions/2026-12-27-theme-store-pictures.md). Redraw them after changing a theme: `node scripts/theme-pictures.ts`.
-  An uploader's picture is never shown. A theme from outside has none yet.
+  An uploader's picture is never shown. A theme from outside that's here is drawn by Margin as its card comes into view:
+  the theme itself over the same invented library (`drawing.ts`, `drawings.ts`, decisions/2026-12-27-theme-drawings.md).
+  One not here yet says so.
 - **Files**: `entries.ts` the list (no page, no DOM), `page.ts` the page, `options.ts` a theme's options on it, `acts.ts` what's asked of the app, `style.ts`
-  its look, `catalogue.ts` and `pictures.ts` what's known of Margin's own.
+  its look, `catalogue.ts` and `pictures.ts` what's known of Margin's own, `facts.ts` what a theme's page says of it, `sample.ts` the
+  invented library and `shots.ts` the pictures there are.
 - **Install** downloads the package and checks its sha256 against the index. The index entries are signed by the
   server (Ed25519; the public key is in Margin, the private key in a Worker secret), so a cache or network in between
   can't swap a theme. Then the usual import check, the preview bar, and storage with source `store`.
