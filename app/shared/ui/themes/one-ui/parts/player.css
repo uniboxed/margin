@@ -4,7 +4,7 @@
 .one-ui .mini-card { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 50px; padding: 0 6px; border-radius: 25px; background: var(--now); }
 .one-ui .mini-player svg { pointer-events: none; }
 .one-ui .mini-info { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 100%; padding: 0 4px 0 0; border-radius: 25px; color: inherit; text-align: left; }
-.one-ui .mini-art { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px; object-fit: cover; corner-shape: round !important; }
+.one-ui .mini-art { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px; object-fit: cover; }
 .one-ui .mini-art.letter { background: var(--letter, var(--fill)); color: #ffffff; font-size: 15px; font-weight: 700; }
 .one-ui .mini-text { display: flex; flex-direction: column; min-width: 0; pointer-events: none; }
 .one-ui :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -36,4 +36,3 @@
 @media (max-height: 400px) { .one-ui .mini-deck { max-height: 162px; } }
 .arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .mini-player { display: none; }
 @media (prefers-reduced-motion: no-preference) { .one-ui .mini-btn svg { transition: transform 220ms var(--spring); } .one-ui .mini-btn:active svg { transform: scale(.84); } }
-.arcadia.one-ui .mini-art:not(.app) { corner-shape: squircle; }
