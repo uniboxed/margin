@@ -21,7 +21,7 @@
 .luna .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed:not(.active) { --row: light-dark(rgb(49 106 197 / 26%), rgb(120 160 240 / 32%)); }
 .luna .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--k-behind); }
 .luna .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
-.luna .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--k-active) 34%, var(--x-body)); }
+.luna .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--k-active) 34%, var(--x-body)); outline: 1px dotted currentColor; outline-offset: -2px; }
 .luna .margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) { --row: color-mix(in srgb, var(--k-active) 82%, var(--x-body)); color: #fff; }
 .luna .margin-sidebar :is(.tab, .pin) > .avatar:not(.app), .luna .split-pane-btn .avatar:not(.app) { flex: none; width: 16px; height: 16px; border-radius: 3px; }
 .luna .margin-sidebar :is(.tab, .pin) > .avatar.app, .luna .split-pane-btn .avatar.app { flex: none; width: 20px; height: 20px; margin: -2px; }

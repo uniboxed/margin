@@ -9,7 +9,7 @@
           <div class="preview-caption">
             <!-- icon: globe --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
             <span class="preview-title"><m-if test="preview.isQuickTab">{{space.name}}<m-else>{{preview.title}}</m-else></m-if></span>
-            <m-if test="preview.isQuickTab"><m-else><button class="preview-btn glass" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button></m-else></m-if>
+            <m-if test="preview.isQuickTab"><m-else><button class="preview-btn glass preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button></m-else></m-if>
             <button class="preview-btn glass preview-close" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
           </div>
           <div class="preview-strip">
