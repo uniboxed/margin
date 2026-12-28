@@ -13,8 +13,9 @@ import { pageTranslation } from '../app/shared/ui/host.ts';
 import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
 import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile } from '../scripts/build.ts';
+import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile, cleanThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
@@ -1171,6 +1172,11 @@ test('dist/app is up to date with app/shared/host and extension/ (run `npm run b
       assert.equal(pkg.id, id);
       assert.equal(JSON.parse(pkg.manifest).id, id);
       assert.ok(typeof pkg.html === 'string' && typeof pkg.css === 'string' && typeof pkg.files === 'object');
+      // What the page would make of it, worked out by the build: the very same, whatever the page is given (`clean`).
+      const files = Object.fromEntries(Object.entries(pkg.files as Record<string, string>).map(([path, data]) => [path, new Uint8Array(Buffer.from(data, 'base64'))]));
+      const made = cleanTheme({ ...pkg, files });
+      assert.ok(made.ok, id);
+      assert.deepEqual(JSON.parse(readFileSync(join(tmp, cleanThemeFile(id)), 'utf8')), JSON.parse(JSON.stringify({ manifest: made.manifest, tree: made.tree, css: made.css })), `${id}: as the page cleans it`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });

@@ -300,6 +300,7 @@ extension Shell {
         StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
+        windows.cleanTheme = { [weak self] package in self?.builtinThemes.clean(package) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }
         windows.shareCSS = { [weak self] id in
             guard let message = self?.shareableTheme(id),
@@ -337,6 +338,7 @@ extension Shell {
             guard let windows, let c = windows.front ?? windows.controllers.first else { return nil }
             return windows.theme(c.id, windows.source.spaceTheme(window: c.id))
         }
+        bars.cleanTheme = { [weak self] package in self?.builtinThemes.clean(package) }
         bars.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         bars.perform = { [weak self] id, name, arg in self?.quickBarPressed(id, name, arg) }
         bars.onWindows = { [weak self] numbers in

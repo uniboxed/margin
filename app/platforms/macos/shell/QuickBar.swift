@@ -336,7 +336,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     func pageHello() -> String {
-        let theme = owner?.theme() ?? "null"
+        let theme = owner?.theme() ?? "null", clean = owner?.cleanTheme(theme) ?? "null"
         let profiles = owner?.profiles() ?? "null"
         let instant = owner?.instantHighlights() == true
         return #"{"theme":\#(theme),"profiles":\#(profiles),"instantHighlights":\#(instant)}"#
@@ -717,6 +717,7 @@ final class QuickBars {
               let id = m["quickId"] as? String else { return }
         if m["bar"] is NSNull || m["bar"] == nil {
             pending[id] = nil
+    var cleanTheme: (String) -> String? = { _ in nil } // (MarginWindows `cleanTheme`)
             guard let bar = bars.removeValue(forKey: id) else { return }
             bar.stop()
             onWindows?(windows)

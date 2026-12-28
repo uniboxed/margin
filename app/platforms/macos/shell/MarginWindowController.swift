@@ -3882,18 +3882,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // the screen waits for, margin-core session/screen.rs.)
             push(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + whole + #","windows":"# + windows + "}")
         }
-        if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent {
-            themeSent = theme
-            push(#"{"type":"theme","theme":"# + theme + "}")
-        }
+        if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent { sayTheme(theme) }
     }
+
+    // A package told to its page; one of Margin's own with what its build made of it (`clean`: beside the package, never in it),
+    // the first time: the page keeps those it has read.
+    private var cleanSaid: Set<String> = []
+    private func sayTheme(_ theme: String) {
+        themeSent = theme
+        let clean = cleanSaid.contains(theme) ? nil : cleanTheme(theme)
+        if clean != nil { cleanSaid.insert(theme) }
+        push(#"{"type":"theme","theme":"# + theme + (clean.map { #","clean":"# + $0 } ?? "") + "}")
+    }
+    func cleanTheme(_ package: String) -> String? { owner?.cleanTheme(package) }
 
     // A stored theme changed under the same id (a linked folder's theme stored again, docs/THEME-STORE.md §1): drawn
     // again if it's the one this window draws.
     func themeStored() {
         guard asked, let owner, let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent else { return }
-        themeSent = theme
-        push(#"{"type":"theme","theme":"# + theme + "}")
+        sayTheme(theme)
     }
     // Its page waits for a theme it asked to be kept (Use Theme): the next is sent even if it's the package drawn before,
     // as when a file is imported a second time.
@@ -3948,10 +3955,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
-        return core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, windowLook: !options.alwaysFullScreen, texts: [
+        let hello = core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, windowLook: !options.alwaysFullScreen, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
+        cleanSaid = []
+        guard let theme, let clean = cleanTheme(theme), hello.hasSuffix("}") else { return hello }
+        cleanSaid = [theme]
+        return String(hello.dropLast()) + #","clean":"# + clean + "}"
     }
 
     private static let toolbarAX = SafariChromeAX()
@@ -4576,6 +4587,7 @@ final class MarginWindows {
     var themes: () -> String = { "[]" }
     var shareCSS: (String) -> String? = { _ in nil }
     var themePackage: (String) -> String? = { _ in nil }
+    var cleanTheme: (String) -> String? = { _ in nil } // (a package `theme` gives, one of Margin's own: BuiltinThemes `clean`)
     // The profiles' names (JSON: `{ names: { browser: { id: name } }, fallback: { browser: id } }`; "null": none known),
     // for a space's tooltip (M2.10, Arc's: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
     // again as they change (`tellProfiles`).

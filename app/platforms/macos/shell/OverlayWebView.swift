@@ -214,6 +214,8 @@ protocol OverlayPageOwner: AnyObject {
     // { op: 'themePackage', id }: a space's theme, read ahead by the page (ui/next-space.ts): its package's JSON, the
     // very text the window is sent when it shows that space; nil: none.
     func pageTheme(_ id: String) -> String?
+    // ...with what Margin's build made of it (`[package, clean]`), when it's one of Margin's own (BuiltinThemes `clean`).
+    func cleanTheme(_ package: String) -> String?
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
 }
@@ -223,6 +225,7 @@ extension OverlayPageOwner {
     func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
     func pageTheme(_ id: String) -> String? { nil }
+    func cleanTheme(_ package: String) -> String? { nil }
 }
 
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
@@ -271,7 +274,8 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "cover":
             owner.pageCover(body) { done in replyHandler(done, nil) }
         case "themePackage":
-            replyHandler((body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }, nil)
+            let text = (body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }
+            replyHandler(text.map { text in owner.cleanTheme(text).map { [text, $0] as Any } ?? text }, nil)
         default:
             owner.pageSaid(op, body)
             replyHandler(nil, nil)

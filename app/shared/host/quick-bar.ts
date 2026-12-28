@@ -78,7 +78,7 @@ void (async () => {
   let theme: { template: DocumentFragment, sheets: CSSStyleSheet[] } | null = null;
   const pkg = said?.theme && typeof said.theme === 'object' ? said.theme : await fallbackPackage();
   if (pkg) {
-    const loaded = await loadTheme(pkg, { document, settings: said?.themeSettings ?? null }).catch(() => null);
+    const loaded = await loadTheme(pkg, { document, clean: pkg === said?.theme ? said?.clean ?? null : null, settings: said?.themeSettings ?? null }).catch(() => null);
     if (loaded && (loaded as any).ok) theme = { template: (loaded as any).template, sheets: [(loaded as any).sheet, (loaded as any).settingsSheet] };
     else log(`its theme couldn't be drawn: Margin's own look`);
   }

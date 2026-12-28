@@ -30,7 +30,7 @@ import { createRuntime } from '../ui/runtime.ts';
 import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-space.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
-import { loadTheme, encodeStoredTheme, type LoadedTheme } from '../ui/theme-loader.ts';
+import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
@@ -620,6 +620,15 @@ async function fallBack(id: string, why: string) {
 const knowsMaterials = () => typeof CSS !== 'undefined' && CSS.supports('-apple-visual-effect', '-apple-system-glass-material');
 const materials = createMaterials((on) => post('appearance', { system: on }), knowsMaterials);
 
+/** What Margin's build made of its own themes (ui/theme-loader.ts `cleanTheme`), by the package it came with: said by the app
+ *  beside the package (`clean`), never read from the package itself, which anybody can write. */
+const cleanOnes = new WeakMap<object, CleanTheme>();
+function withClean(pkg: any, clean: any) {
+  if (pkg && typeof pkg === 'object' && host?.appWindow && clean && typeof clean.css === 'string' && clean.tree && clean.manifest?.id === pkg.id) cleanOnes.set(pkg, clean);
+  return pkg;
+}
+const readTheme = (pkg: any, files: Record<string, Uint8Array>, options: { settings: any, schemes: boolean }) =>
+  loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files }, { document, clean: cleanOnes.get(pkg) ?? null, ...options });
 /** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
 const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
 // Read the selected package once. Normally wait for the cover so the read
@@ -642,7 +651,7 @@ function startEarly(forPage = false) {
   let files: ReturnType<typeof filesOf>;
   try { files = kept ? {} : filesOf(e.pkg); } catch { early = null; return; }
   e.materials = knowsMaterials();
-  e.read = kept ? Promise.resolve(kept) : loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg), schemes: bothSchemes(e.pkg) });
+  e.read = kept ? Promise.resolve(kept) : readTheme(e.pkg, files, { settings: ownSettings(e.pkg), schemes: bothSchemes(e.pkg) });
   if (!forPage) { void e.read.catch(() => {}); return; }
   void e.read.then(loaded => {
     if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showIncoming(loaded);
@@ -730,10 +739,12 @@ function themeFor(id: string): LoadedTheme | null {
   return null;
 }
 async function readAhead(id: string) {
-  const text = await post('themePackage', { id });
+  // (Its text, or, one of Margin's own, its text and what the build made of it.)
+  const answer = await post('themePackage', { id });
+  const [text, clean] = Array.isArray(answer) ? answer : [answer, null];
   if (typeof text !== 'string') return; // (never given: not asked again)
   let pkg: any = null;
-  try { pkg = JSON.parse(text); } catch { return; }
+  try { pkg = JSON.parse(text); withClean(pkg, clean && JSON.parse(clean)); } catch { return; }
   if (pkg?.id !== id) return;
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
@@ -748,7 +759,7 @@ async function readAside(pkg: any) {
   // only as it's drawn, with them off.)
   if (!wants && knowsMaterials() && String(pkg.css).includes('-apple-visual-effect')) { keptAsked.delete(id); return; }
   const settings = ownSettings(pkg);
-  const loaded = await materials.readAside(wants, () => loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: filesOf(pkg) }, { document, settings, schemes: bothSchemes(pkg) }));
+  const loaded = await materials.readAside(wants, () => readTheme(pkg, filesOf(pkg), { settings, schemes: bothSchemes(pkg) }));
   if (!loaded.ok || keptThemes.has(id)) { if (loaded.ok) loaded.unload(); return; }
   prepareTheme(loaded);
   keepTheme(pkg, loaded);
@@ -821,7 +832,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       const read = files, settings = ownSettings(pkg);
       loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest), async () => {
         if (kept) return kept;
-        if (!ahead) return loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read ?? {} }, { document, settings, schemes: !previewing && bothSchemes(pkg) });
+        if (!ahead) return readTheme(pkg, read ?? {}, { settings, schemes: !previewing && bothSchemes(pkg) });
         const ready = await ahead.read;
         // The outgoing sidebar keeps its appearance until handoff. WebKit
         // captures material support at sheet creation, even across replaceSync.
@@ -1784,6 +1795,7 @@ function onMessage(msg: any) {
       } else importStatus(String(msg.error ?? 'Margin couldn’t keep that theme.').slice(0, 300), true);
       return;
     case 'theme':
+      withClean(msg.theme, msg.clean);
       // A new package while previewing: drawn once the preview ends.
       if (preview.pkg) { pendingTheme = msg.theme; preview.before = { pkg: msg.theme, fallback: false }; return; }
       // The app's package after Use Theme: the save went through (another theme: drawn, as any).
@@ -2215,7 +2227,7 @@ async function start() {
   // What the copy pushed for this window before this page was there (a
   // notice, the tabs loading: an app that holds them says so in its hello's `held`), as if it came now.
   for (const msg of Array.isArray(hello.held) ? hello.held : []) host.receive({ type: 'push', msg });
-  pendingTheme = hello.theme ?? null;
+  pendingTheme = withClean(hello.theme ?? null, hello.clean);
   // Margin's own window with no package from the app (no copy has said its theme): Arcadia, as its own.
   if (!pendingTheme && host.appWindow) {
     const arcadia = await fallbackPackage();
