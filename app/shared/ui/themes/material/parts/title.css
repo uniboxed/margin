@@ -14,6 +14,12 @@
 .material .margin-sidebar .space-title > button:active { border-radius: 9px; background: var(--state-press); }
 .material .margin-sidebar .space-title > button:focus-visible { outline: 3px solid var(--ring); outline-offset: -2px; }
 .material .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.title-more, .title-chevron) { visibility: hidden; }
+/* (In a narrow list the name has the icon's room: the icon is in the rail.) */
+.material .margin-sidebar .space-title { container-type: inline-size; }
+@container (max-width: 190px) {
+  .material .margin-sidebar .space-title .emoji { display: none; }
+  .material .margin-sidebar .space-title > .title { font-size: 20px; }
+}
 .arcadia.material[m-starting] .space-title .title { width: 96px; height: 18px; border-radius: 9px; background: var(--state-press); }
 .arcadia.material[m-starting] .space-title > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {

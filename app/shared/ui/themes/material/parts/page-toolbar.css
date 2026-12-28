@@ -16,6 +16,7 @@
 .material m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .material m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 .material[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 26px; border-radius: 13px; }
+.material[m-page-toolbar=compact] m-page-toolbar .m-tool-url { height: 24px; border-radius: 12px; }
 .arcadia.material[m-page-toolbar=compact] m-page-toolbar button svg { width: 18px; height: 18px; }
 /* A site being built: the bar in the space's own colour, its address in the code's letters. */
 .material m-page-toolbar[m-developer] { --m-toolbar-background: var(--primary-container); --m-toolbar-color: var(--on-primary-container); gap: 2px; padding: 0 6px 0 8px; background-image: none; }

@@ -62,8 +62,8 @@
 .arcadia.material .margin-sidebar .folder-icon .folder-mark { position: absolute; inset: 0; width: auto; height: auto; scale: none; clip-path: none; background: none; color: inherit; font: 16px/19px var(--k-font); text-align: center; }
 .arcadia.material .margin-sidebar .folder svg.mat-fold { flex: none; width: 20px; height: 20px; margin-right: -4px; color: var(--on-surface-variant); }
 .material .margin-sidebar .folder.open svg.mat-fold { transform: rotate(180deg); }
-.material .margin-sidebar .folder.open { --row: color-mix(in srgb, var(--primary-container) 24%, var(--item)); }
-.material .margin-sidebar .folder.open:hover { --row: color-mix(in srgb, var(--primary-container) 44%, var(--item)); }
+.material .margin-sidebar .folder.open { --row: light-dark(var(--item), color-mix(in srgb, var(--primary-container) 24%, var(--item))); }
+.material .margin-sidebar .folder.open:hover { --row: light-dark(color-mix(in srgb, var(--on-surface) 8%, var(--item)), color-mix(in srgb, var(--primary-container) 44%, var(--item))); }
 .material .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: min(var(--depth, 0) * 18px, 40%); }
 .material .margin-sidebar .tab.child-tab { margin-left: min(var(--tab-depth, 1) * 18px, 40%); }
 
