@@ -2821,8 +2821,11 @@ a.lc-row:hover { background: var(--hover); }
   background: linear-gradient(149deg, transparent, rgb(0 0 0 / 36%) 85%);
 }
 .folder-icon .fold-front::after { opacity: 0; clip-path: none; border-radius: 2px; background: linear-gradient(149deg, transparent 5%, rgb(0 0 0 / 15%) 95%); }
-:is(.margin-sidebar .folder, .lc-folder).open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
-:is(.margin-sidebar .folder, .lc-folder).open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
+/* (Its open panels turned in space as Arc's, perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg), the front one
+   -30deg, but written flat, a sixth of a point off at the most: a 3D transform is a layer of its own in WebKit, and in the
+   space sliding in every row after one became a layer too, 160 of them, painted again as each thing moved.) */
+:is(.margin-sidebar .folder, .lc-folder).open .fold-back { transform: matrix(0.8187, 0.0104, 0.2521, 0.8565, 3.0713, -0.1191); }
+:is(.margin-sidebar .folder, .lc-folder).open .fold-front { transform: matrix(0.8266, 0.008, -0.2775, 0.8682, 3.0117, -0.0427); }
 :is(.margin-sidebar .folder, .lc-folder).open .folder-icon i::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .folder[m-changed] .folder-icon i { transition: transform .25s ease; }
