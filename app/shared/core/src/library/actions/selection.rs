@@ -106,6 +106,14 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
                 next = remove_pin(&next, p, cx)?.0;
             }
         }
+        "moveToSpace" if pins.len() == rows.len() => {
+            let Some(dest) = given_space(s, cx.get("spaceId")).filter(|d| *d != space) else {
+                return refuse("no such destination");
+            };
+            for p in rows.iter().filter_map(|r| r.pin) {
+                next = entry_to_space(&next, &order::Entry::pin(&p.id), dest);
+            }
+        }
         "pinTab" | "movePin" | "createFolder" => {
             let mut folder = cx.str("folderId");
             let mut before = cx.str("beforeId");

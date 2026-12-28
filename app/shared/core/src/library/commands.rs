@@ -535,10 +535,8 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     let (on, run) = on_row("tab.close", k.is_some());
     out.push(plain("close-tab", on, run));
     out.push(plain("reopen-closed", !s.archive.is_empty(), vec![("archive.restoreLast", Value::Null)]));
-    let unbound = shown.is_some_and(|sp| {
-        s.kept.values().any(|x| *x.space_id == *sp.id && pin_of(s, x).is_none() && favorite_of(s, x).is_none())
-    });
-    out.push(plain("clear-today", unbound, vec![("today.clear", Value::Null)]));
+    let listed = shown.is_some_and(|sp| !super::actions::loose_items(s, &sp.id, false).is_empty());
+    out.push(plain("clear-today", listed, vec![("today.clear", Value::Null)]));
 
     // Split View: a pane added (a new split with the item in front, or another pane of its split); its split's axis
     // flipped, the pane closed or separated.

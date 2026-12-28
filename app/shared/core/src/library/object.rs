@@ -25,6 +25,7 @@ use std::rc::{Rc, Weak};
 
 use serde_json::{Map, Value};
 
+use super::actions::undo::{self, Undo};
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
 #[path = "easels.rs"]
 mod easels;
@@ -121,6 +122,8 @@ pub struct Library {
     learned: RefCell<LearnedStore>,
     /// Margin's own browsing history (history.rs): beside the library's files, never in its set.
     history: RefCell<HistoryStore>,
+    /// The person's last changes, each to be undone (actions/undo.rs): while Margin runs, never written.
+    undo: RefCell<Undo>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -165,6 +168,7 @@ impl Library {
         Library {
             learned: RefCell::new(learned),
             history: RefCell::new(history),
+            undo: RefCell::new(Undo::default()),
             store: RefCell::new(store),
             host,
             compare,
@@ -249,6 +253,7 @@ impl Library {
         // (What the command bar learned, for the page's ranking, its weights at the clock's now: only when there's
         // something. The clock, not the host's: a draw calls nothing out.)
         let learned = self.learned.borrow_mut().text(crate::time::now_ms());
+        let undo = self.undo.borrow().text();
         let mut after = String::with_capacity(picks.len() + commands.len() + 2 + tail.len());
         after.push_str(&picks);
         after.push(',');
@@ -256,6 +261,10 @@ impl Library {
         if let Some(l) = learned {
             after.push(',');
             after.push_str(&l);
+        }
+        if let Some(u) = undo {
+            after.push(',');
+            after.push_str(&u);
         }
         if !tail.is_empty() {
             after.push(',');
@@ -429,10 +438,34 @@ impl Library {
                 changed: BTreeSet::new(),
             };
         }
+        if action == undo::UNDO {
+            return self.undo(payload);
+        }
         let state = self.state();
         let env = self.host.env();
+        let at = env.now;
         let outcome = actions::perform(&state, action, payload, env, &*self.compare);
+        if outcome.ok {
+            let before = |c: &str, id: &str| self.item(c, id);
+            self.undo.borrow_mut().note(&state, (action, payload), &outcome, &before, at, &*self.compare);
+        }
         drop(state);
+        self.carry_out(outcome)
+    }
+
+    /// The person's last change undone (actions/undo.rs), on the library as it is now.
+    fn undo(&self, payload: &Value) -> Performed {
+        let state = self.state();
+        let values = self.values();
+        let now = self.host.now();
+        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare);
+        drop(state);
+        self.carry_out(outcome)
+    }
+
+    /// An action's outcome: its changes stored, the observers told, then its requests kept and given to the sink. A
+    /// failure changes nothing and asks nothing.
+    fn carry_out(&self, outcome: Outcome) -> Performed {
         if !outcome.ok {
             return Performed { outcome, changed: BTreeSet::new() };
         }
