@@ -208,6 +208,7 @@ impl Page {
             current: false,
             disabled: false,
             search_page: search_page(url),
+            closes: false,
             used: 0.0,
             visits: 0,
         };

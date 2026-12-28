@@ -28,6 +28,10 @@ const ICONS: Record<string, string> = {
   rename: '<path d="M9 4.5h6M9 19.5h6M12 4.5v15"/>',
   duplicate: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4.5 15.5v-9a2 2 0 0 1 2-2h9M14 11v6M11 14h6"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11.5" rx="2"/><path d="M5 15.5v-9a2 2 0 0 1 2-2h8"/>',
+  reload: '<path d="M18.8 13.6A7 7 0 1 1 13.6 6.9M11.3 3.4l3.6 3.7-3.6 3.6"/>',
+  back: '<path d="M19 12H5M10.5 6.5 5 12l5.5 5.5"/>',
+  forward: '<path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/>',
+  reset: '<path d="M4.8 10.2a7.6 7.6 0 1 1 1 6.1M4.8 5v5.2H10"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   restore: '<path d="M8.5 13.5 4 9l4.5-4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   clear: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.5 11v5M13.5 11v5"/>',
@@ -53,6 +57,8 @@ const ICONS: Record<string, string> = {
   browsing: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-3 3.3-3 13.7 0 17M12 3.5c3 3.3 3 13.7 0 17"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  browser: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.5h17M6.3 7.3h.01M8.6 7.3h.01"/>',
+  brief: '<path d="M12 4c.7 4.6 2.7 6.7 7.3 7.4-4.6.7-6.6 2.7-7.3 7.3-.7-4.6-2.7-6.6-7.3-7.3C9.3 10.7 11.3 8.6 12 4zM18.7 16.5v4M16.7 18.5h4"/>',
   keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
 };
 /** The icon names Margin draws (any other: `command`'s, a plain square). */

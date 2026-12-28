@@ -32,6 +32,8 @@ fn rows() -> Value {
         { "key": "cmd:flip-split", "kind": "command", "title": "Flip Split View", "disabled": true, "words": ["flip split view", "rotate split view", "horizontal split", "vertical split", "change split direction"] },
         { "key": "cmd:new-window", "kind": "command", "title": "New Window", "words": ["new window", "open new window", "window", "new margin window"] },
         { "key": "cmd:quick-tab", "kind": "command", "title": "New Quick Tab", "words": ["new quick tab", "quick tab", "quick lookup", "mini window", "floating window"] },
+        { "key": "cmd:close-tab", "kind": "command", "title": "Close Tab", "closes": true, "words": ["close tab", "close", "archive tab", "close current tab", "exit tab"] },
+        { "key": "cmd:clear-today", "kind": "command", "title": "Clear Unpinned Tabs", "closes": true, "words": ["clear unpinned tabs", "close unpinned tabs", "clear tabs", "clear today"] },
         { "key": "cmd:settings", "kind": "command", "title": "Settings", "words": ["settings", "preferences", "options", "open settings"] },
     ])
 }
@@ -109,6 +111,39 @@ fn match_quality_title_then_address_then_letters() {
     assert!(!keys(&run(&input("xcode", json!({})))).contains(&"app:com:microsoft:VSCode"));
     assert!(keys(&run(&input("ndow", json!({})))).contains(&"cmd:new-window"), "three letters inside a word");
     assert!(!keys(&run(&input("ow", json!({})))).contains(&"cmd:new-window"), "two: no");
+    // Scattered letters: a command's only when each starts a word of it.
+    assert!(keys(&run(&input("nqt", json!({})))).contains(&"cmd:quick-tab"));
+    assert!(!keys(&run(&input("nwd", json!({})))).contains(&"cmd:new-window"), "letters inside its words: no");
+    assert!(!keys(&run(&input("nq", json!({})))).contains(&"cmd:quick-tab"), "from three letters");
+}
+
+/// A command that closes something is first only with its words typed in full; else it's below the search, whatever was
+/// learned, and the best of the others is the top hit.
+#[test]
+fn closing_is_never_a_few_letters_and_return() {
+    for q in ["cl", "clo", "cle", "clear", "exit", "archive"] {
+        let r = run(&search(q));
+        let at = |k: &str| keys(&r).iter().position(|x| *x == k);
+        assert_eq!(keys(&r)[0], "go", "{q}: {:?}", keys(&r));
+        assert!(at("cmd:close-tab").or(at("cmd:clear-today")).is_some_and(|i| i > 0), "{q}: still listed");
+    }
+    for (q, first) in [("close", "cmd:close-tab"), ("close tab", "cmd:close-tab"), ("clear tabs", "cmd:clear-today")] {
+        assert_eq!(keys(&run(&search(q)))[0], first, "{q}: typed in full");
+    }
+    let learned = json!({ "picks": [["cle", "cmd:clear-today", 1.5]], "often": { "cmd:clear-today": 0.6 } });
+    assert_eq!(keys(&run(&input("cle", json!({ "go": "search", "learned": learned }))))[0], "go", "nor learned");
+    // The best of the others: a tab whose title starts so.
+    let v = json!({ "query": "cl", "now": NOW, "go": "search", "learned": { "picks": [["cl", "cmd:close-tab", 1.5]], "often": {} }, "candidates": [
+        { "key": "cmd:close-tab", "kind": "command", "title": "Close Tab", "closes": true, "words": ["close tab", "close"] },
+        { "key": "tab:c", "kind": "tab", "title": "Cloud", "open": true },
+    ] });
+    assert_eq!(keys(&run(&v)), ["tab:c", "go", "cmd:close-tab"]);
+    // …but no other command: "cl" is no more a wish for the archive.
+    let v = json!({ "query": "cl", "now": NOW, "go": "search", "candidates": [
+        { "key": "cmd:close-tab", "kind": "command", "title": "Close Tab", "closes": true, "words": ["close tab", "close"] },
+        { "key": "cmd:archive", "kind": "command", "title": "Show Archive", "words": ["show archive", "recently closed tabs"] },
+    ] });
+    assert_eq!(keys(&run(&v)), ["go", "cmd:close-tab", "cmd:archive"]);
 }
 
 #[test]
@@ -165,6 +200,8 @@ fn the_tab_in_front_lowered_and_search_pages() {
         { "key": "tab:b", "kind": "tab", "title": "Current page", "here": true, "open": true },
     ] });
     assert_eq!(keys(&run(&v)), ["tab:b", "tab:a"], "the one in front below");
+    // Never the top hit: Return would change nothing.
+    assert_eq!(keys(&run(&search("current")))[..2], ["go", "tab:t-cur"]);
     // Nothing typed: the tab in front left out, tabs before pins, no apps, commands or archived pages.
     let empty = run(&input("", json!({})));
     assert!(!keys(&empty).contains(&"tab:t-cur"));
@@ -229,7 +266,16 @@ fn the_actions_scope_commands_only() {
     let all = run(&input("", json!({ "scope": "actions" })));
     assert_eq!(
         keys(&all),
-        ["cmd:focus-space:work", "cmd:pin", "cmd:flip-split", "cmd:new-window", "cmd:quick-tab", "cmd:settings"]
+        [
+            "cmd:focus-space:work",
+            "cmd:pin",
+            "cmd:flip-split",
+            "cmd:new-window",
+            "cmd:quick-tab",
+            "cmd:close-tab",
+            "cmd:clear-today",
+            "cmd:settings"
+        ]
     );
     let f = run(&input("f", json!({ "scope": "actions" })));
     assert!(!f.is_empty() && f.iter().all(|r| r.key.starts_with("cmd:")), "one letter is enough there");
@@ -292,7 +338,19 @@ fn cases() -> Vec<(&'static str, Value)> {
         ("an app by a word", search("code")),
         ("a search page open: not the top hit", search("docs")),
         ("an alias typed in full: first of all", search("pin")),
-        ("letters in order", search("pint")),
+        ("letters in order: a tab's, not a command's", search("pint")),
+        ("each letter starts one of a command's words", search("nqt")),
+        ("a command that closes: never first for a few letters", search("cl")),
+        ("a command that closes: nor for a whole word of it", search("clear")),
+        ("a command that closes: first with its alias in full", search("close")),
+        (
+            "a command that closes: nor learned",
+            input(
+                "cle",
+                json!({ "go": "search", "learned": { "picks": [["cle", "cmd:clear-today", 1.5]], "often": {} } }),
+            ),
+        ),
+        ("the tab in front: never the top hit", search("current")),
         ("Settings among the rows", search("set")),
         ("a command's alias with a space's name", search("switch work")),
         ("New Window", search("new window")),

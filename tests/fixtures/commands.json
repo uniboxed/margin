@@ -506,6 +506,99 @@
       "front": true
     },
     {
+      "id": "reload",
+      "command": "reload",
+      "title": [
+        {
+          "text": "Reload Page"
+        }
+      ],
+      "words": [
+        "reload page",
+        "reload",
+        "refresh",
+        "refresh page"
+      ],
+      "icon": "reload",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.reload",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "go-back",
+      "command": "go-back",
+      "title": [
+        {
+          "text": "Go Back"
+        }
+      ],
+      "words": [
+        "go back",
+        "back",
+        "previous page"
+      ],
+      "icon": "back",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.back",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "go-forward",
+      "command": "go-forward",
+      "title": [
+        {
+          "text": "Go Forward"
+        }
+      ],
+      "words": [
+        "go forward",
+        "forward",
+        "next page"
+      ],
+      "icon": "forward",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "nav.forward",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "reset-tab",
+      "command": "reset-tab",
+      "title": [
+        {
+          "text": "Reset Pinned Tab"
+        }
+      ],
+      "words": [
+        "reset pinned tab",
+        "reset tab",
+        "reset",
+        "back to pinned page"
+      ],
+      "icon": "reset",
+      "key": null,
+      "on": false,
+      "run": [],
+      "front": true
+    },
+    {
       "id": "close-tab",
       "command": "close-tab",
       "title": [
@@ -515,6 +608,7 @@
       ],
       "words": [
         "close tab",
+        "close",
         "archive tab",
         "close current tab",
         "exit tab"
@@ -528,7 +622,8 @@
           7
         ]
       ],
-      "front": true
+      "front": true,
+      "closes": true
     },
     {
       "id": "reopen-closed",
@@ -576,7 +671,8 @@
           "today.clear",
           null
         ]
-      ]
+      ],
+      "closes": true
     },
     {
       "id": "add-split",
@@ -643,7 +739,8 @@
       "key": null,
       "on": false,
       "run": [],
-      "front": true
+      "front": true,
+      "closes": true
     },
     {
       "id": "separate-pane",
@@ -776,7 +873,8 @@
           "window.close",
           null
         ]
-      ]
+      ],
+      "closes": true
     },
     {
       "id": "recent-media",
@@ -1234,6 +1332,65 @@
         ]
       ],
       "category": "apps"
+    },
+    {
+      "id": "settings-browser",
+      "command": "settings-browser",
+      "title": [
+        {
+          "text": "Browser Settings"
+        }
+      ],
+      "words": [
+        "browser settings",
+        "browser",
+        "change browser",
+        "choose browser"
+      ],
+      "icon": "browser",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "browser"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "browser"
+    },
+    {
+      "id": "settings-brief",
+      "command": "settings-brief",
+      "title": [
+        {
+          "text": "Smart Intelligence Settings"
+        }
+      ],
+      "words": [
+        "smart intelligence settings",
+        "smart intelligence",
+        "brief",
+        "brief settings",
+        "ai settings"
+      ],
+      "icon": "brief",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "brief"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "brief"
     },
     {
       "id": "edit-shortcuts",

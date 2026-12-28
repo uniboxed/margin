@@ -704,8 +704,8 @@ Each step its own branch, tests in both engines, the gate once before main.
   - `match` (Arc's title/URL/hot-word match features): per typed word, a title's start 160, another word's start 120,
     inside a word 100, letters in order (5 next to the last, 1 apart, +3 at a word's start); +2 a letter typed, −0.1 a
     place in, −0.01 a letter of the field; the address 10 lower than the title; a command all its words in one phrase,
-    its title 5 above its aliases, inside a word or scattered only from three letters and 40 lower; an app only by a
-    word's start of its name.
+    its title 5 above its aliases, inside a word only from three letters and 40 lower, scattered only when each letter
+    starts a word ("nqt": New Quick Tab; since 2026-12-28); an app only by a word's start of its name.
   - `prior` (Arc's archetype prior, and the space): an open tab of this space 30, of another 10; a tab not open 25 / 8;
     a pin 20 / 8; an archived page 0; an app 0; a command 12, greyed −30 more.
   - `recency` (Arc's `lastNavigated`): `10 × day / (day + age)`, halved a day after the last use.
@@ -719,7 +719,10 @@ Each step its own branch, tests in both engines, the gate once before main.
     the search itself (the go row or a suggestion) picked for the text keeps a top hit off.
   - `current` (Arc's `derankCurrentItemURL`) −25; a page of search results −60.
   - Order: a command typed in full first of all, the top hit (a clear match or learned), the typed text's own row, the
-    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use.
+    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use. The top hit
+    is never the tab in front (Return would do nothing), nor a command that closes tabs or a window (`CLOSES`: only its
+    words in full put it first; "cl" and Return closed the tab; since 2026-12-28); a tab or pin that fits may come first
+    instead, another command not.
 - **Where each part lives.** The rule and weights: ranking.rs. What was learned: the core (`library/learned.rs`),
   beside the library's files (`data/app/command-bar/learned.json`), never in its set (so never synced to a copy),
   the last 500 picks, each forgotten as its weight falls under 0.02. The core says it to each Margin window in the
@@ -728,7 +731,7 @@ Each step its own branch, tests in both engines, the gate once before main.
   a pick (`palettePicked { query, key }`, ui/host-app.ts) through the normal request path (session/ui.rs → the library
   object, which learns it and tells its observers).
 - **No drift:** the core's test writes and checks `tests/fixtures/ranking.json` (its WEIGHTS and its answer, rows,
-  order and scores, for 37 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
+  order and scores, for 53 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
   learning); `tests/command-bar-ranking.test.ts` runs every case through the TypeScript and asks for the same answer and
   the same weights. Either side changed alone fails. Text is compared by UTF-16 units on both sides.
 - **Privacy:** typed text stays in Margin.app's folder; the log says counts only; Settings › Browsing has "Clear what

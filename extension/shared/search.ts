@@ -346,6 +346,8 @@ export type CoreCommand = {
   category?: string,
   /** It acts on the item in front (`CommandsSaid.row`). */
   front?: boolean,
+  /** It closes tabs or a window: never first but with its words typed in full (shared/ranking.ts). */
+  closes?: boolean,
 };
 export type CommandsSaid = { item: string | null, row: number | null, list: CoreCommand[] };
 /** The Actions scope (Arc's `typeTravel` scoped search): the palette's `site` when only commands are searched. */
@@ -407,7 +409,7 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
       parts: c.title, words, icon: typeof c.icon === 'string' ? c.icon : '', keys,
       disabled: !on, command: c.command,
       key,
-      rank: { key, kind: 'command', title, words, disabled: !on },
+      rank: { key, kind: 'command', title, words, disabled: !on, ...(c.closes === true ? { closes: true } : {}) },
       action: on ? { run: c.run.filter((step) => Array.isArray(step) && typeof step[0] === 'string').map(([name, arg]) => ({ name, arg: arg ?? undefined })) } : { run: [], disabled: true },
     });
   }
