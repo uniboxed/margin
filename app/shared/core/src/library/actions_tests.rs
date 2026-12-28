@@ -540,6 +540,30 @@ fn url_costs() {
     }
 }
 
+#[test]
+fn a_browser_tried_and_left_brings_a_spaces_profile_back() {
+    let space = |s: &LibState| s.spaces[0].clone();
+    let to = |s: &LibState, p: Value| run(s, "setSpaceProfile", p, &[]).state;
+    let s = lib(json!({ "spaces": { "a": { "order": 0, "browser": "safari", "profile": "work" } } }));
+    // Settings › Browsers says the browser alone: Chrome's default at first, Safari's own profile kept.
+    let chrome = to(&s, json!({ "spaceId": "a", "browser": "chrome" }));
+    assert_eq!((&*space(&chrome).browser, space(&chrome).profile.as_deref()), ("chrome", None));
+    // Written and read again: still there.
+    let values = values_of(&chrome);
+    assert_eq!(values["spaces"]["a"]["profiles"], json!({ "safari": "work" }));
+    let read = state_of(values.as_object().unwrap(), &compare);
+    let back = to(&read, json!({ "spaceId": "a", "browser": "safari" }));
+    assert_eq!((&*space(&back).browser, space(&back).profile.as_deref()), ("safari", Some("work")));
+    assert!(space(&back).profiles.is_empty(), "back in use: not kept beside it");
+    // Each browser's its own; the same browser again changes nothing; a profile said (null too) is taken.
+    let two = to(&back, json!({ "spaceId": "a", "browser": "chrome", "profile": "Profile 2" }));
+    let edge = to(&two, json!({ "spaceId": "a", "browser": "edge" }));
+    assert_eq!(space(&to(&edge, json!({ "spaceId": "a", "browser": "chrome" }))).profile.as_deref(), Some("Profile 2"));
+    assert_eq!(space(&to(&edge, json!({ "spaceId": "a", "browser": "safari" }))).profile.as_deref(), Some("work"));
+    assert_eq!(space(&to(&two, json!({ "spaceId": "a", "browser": "chrome" }))).profile.as_deref(), Some("Profile 2"));
+    assert_eq!(space(&to(&two, json!({ "spaceId": "a", "profile": null }))).profile, None);
+}
+
 fn selection_library() -> LibState {
     lib(json!({
         "windows": { "1": { "spaceId": "a" }, "2": { "spaceId": "b" } },
