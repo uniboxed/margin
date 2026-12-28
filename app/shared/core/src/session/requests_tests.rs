@@ -1895,14 +1895,15 @@ fn a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default() 
     edge_item(&lib);
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w1: edge isn't hosted yet"]);
+    let card = "Margin's window 1: w1 couldn't be shown: its card (no reason known)";
+    assert_eq!(s.done(), ["w1: edge isn't hosted yet", card], "never that Margin in it didn't answer");
     // (Windows: Chrome and Edge, not Safari.)
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["chrome", "edge"] } }));
     item(&lib, "w2", json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w2", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w2: safari isn't hosted yet"]);
+    assert_eq!(s.done(), ["w2: safari isn't hosted yet", &card.replace("w1", "w2")]);
 }
 
 #[test]

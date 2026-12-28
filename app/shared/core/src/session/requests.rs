@@ -12,6 +12,7 @@
 //!   window, the copy's `hostShow`) or Margin's own page; the item shown before drawn in front again when it fails.
 
 use super::engine_op::EngineOp;
+use super::failed::why;
 use std::cell::Cell;
 use std::pin::Pin;
 use std::task::Poll;
@@ -647,6 +648,7 @@ impl Core {
             }
             Target::Web { browser, profile } => {
                 if !self.hosts_browser(&browser) {
+                    self.failing(w, item, Some(why::NONE)); // (never "Margin in it didn't answer")
                     return self.note(format!("{item}: {browser} isn't hosted yet"));
                 }
                 // (Safari's profile chosen, or woken; Chrome's and Edge's is its space's, the profile its copy linked as,
