@@ -146,13 +146,13 @@
 .arcadia[data-side="right"] .wall { left: var(--card-far); right: var(--card-left); }
 .wall-in { position: absolute; top: calc(-1 * var(--card-top)); right: calc(-1 * var(--card-far)); width: 100vw; height: 100vh; background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-w5) 81%); }
 .arcadia[data-side="right"] .wall-in { right: auto; left: calc(-1 * var(--card-far)); }
-.wall, .arcadia m-divider { --o-sky: min(60%, calc(var(--k-tint) * 1.75)); --o-w1: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s1)); --o-w2: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s2)); --o-w3: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s3)); --o-w4: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s4)); --o-w5: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s5)); }
+.wall, .arcadia m-divider { --o-r1: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l1)); --o-r2: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l2)); --o-r3: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l3)); --o-r4: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l4)); --o-sky: min(60%, calc(var(--k-tint) * 1.75)); --o-w1: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s1)); --o-w2: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s2)); --o-w3: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s3)); --o-w4: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s4)); --o-w5: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s5)); }
 .wall svg { display: block; width: 100%; height: 100%; }
 .wall-sun { fill: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-sun)); }
-.wall-1 { fill: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l1)); }
-.wall-2 { fill: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l2)); }
-.wall-3 { fill: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l3)); }
-.wall-4 { fill: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l4)); }
+.wall-1 { fill: var(--o-r1); }
+.wall-2 { fill: var(--o-r2); }
+.wall-3 { fill: var(--o-r3); }
+.wall-4 { fill: var(--o-r4); }
 /* (The page past the window's edge while the Library is open, and on its way: the picture stays where it was.) */
 .arcadia[m-page-slides]:not([m-sidebar-fixed]) .wall { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }

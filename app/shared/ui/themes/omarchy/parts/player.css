@@ -4,7 +4,7 @@
 .mini-deck:has(> .mini-card:nth-child(2)) { counter-reset: track sources 2; }
 .mini-deck:has(> .mini-card:nth-child(3)) { counter-reset: track sources 3; }
 .mini-deck:has(> .mini-card:nth-child(4)) { counter-reset: track sources 4; }
-.mini-card { position: relative; container: player / inline-size; flex: none; height: 88px; padding: 21px 9px 0; counter-increment: track; }
+.mini-card { position: relative; flex: none; height: 88px; padding: 21px 9px 0; counter-increment: track; }
 .mini-card::before { content: ""; position: absolute; inset: 12px 8px 10px; border: 1px solid var(--o-line); pointer-events: none; }
 .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
 .mini-card ~ .mini-card { height: 78px; }
@@ -27,7 +27,7 @@
 .mini-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .mini-sub { flex: 1 0 56px; min-width: 0; overflow: hidden; color: var(--o-muted); text-overflow: ellipsis; }
 .mini-info:hover .mini-title { color: var(--o-ink); }
-.mini-controls { display: flex; align-items: center; height: 26px; margin-top: 2px; padding: 0 5px; }
+.mini-controls { container: player / inline-size; display: flex; align-items: center; height: 26px; margin-top: 2px; padding: 0 5px; }
 .mini-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--o-fg); }
 .arcadia.omarchy .margin-sidebar :is(.mini-btn, .mini-dismiss) svg.k-i { width: 14px; height: 14px; opacity: 1; pointer-events: none; }
 .arcadia.omarchy .margin-sidebar .mini-volume svg.k-i { width: 16px; height: 16px; }
@@ -43,7 +43,7 @@
 .dots .d3 { stroke: var(--o-magenta); }
 .mini-card.paused .dots { display: none; }
 /* (No room for more than a dot or two.) */
-@container player (max-width: 190px) { .mini-dots { visibility: hidden; } }
+@container player (max-width: 180px) { .mini-dots { visibility: hidden; } }
 .mini-card.paused .mini-dots { background: repeating-linear-gradient(90deg, var(--o-line) 0 2px, transparent 2px 4px) 0 100% / 100% 2px no-repeat; }
 @keyframes omarchy-dots { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .dots { animation: none; } }
