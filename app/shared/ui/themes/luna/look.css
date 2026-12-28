@@ -114,7 +114,7 @@
 .luna .card-edge { box-shadow: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0; }
 /* (The page's own line, under the sidebar when that is out over it.) */
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: 0 0 0 1px var(--x-line); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { outline: 1px solid var(--x-line); }
 
 /* The panels' ground, periwinkle running down to violet: under the bar and over the taskbar, or the whole panel where the
    sidebar is out over the page. Over a space's own background there's none of it. */
