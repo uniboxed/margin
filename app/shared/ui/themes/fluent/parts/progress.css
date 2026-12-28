@@ -18,8 +18,8 @@
 .fluent .gesture.pull { top: calc(16px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 44px)); }
 .fluent .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
 .fluent .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
-.fluent .gesture.swipe.back { left: calc(16px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 48px), -50%); }
-.fluent .gesture.swipe.forward { right: calc(16px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 48px), -50%); }
+.fluent .gesture.swipe.back { left: calc(16px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 40px), -50%); }
+.fluent .gesture.swipe.forward { right: calc(16px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 40px), -50%); }
 .fluent .gesture.swipe.forward svg { scale: -1 1; }
 .fluent .gesture.armed { background: var(--accent); color: var(--on-accent); }
 .fluent .gesture.armed::before { opacity: 0; }

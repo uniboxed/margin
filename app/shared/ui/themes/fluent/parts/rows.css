@@ -92,9 +92,8 @@
 .fluent .margin-sidebar .icon:active { background: var(--press); color: var(--muted); }
 .fluent .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .fluent .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-chevron) { visibility: hidden; }
-/* A name being typed: a field in the row, the accent's line under it. */
-.fluent .margin-sidebar .title.m-renaming { padding: 2px 6px 3px; margin: 0 0 0 -7px; border-radius: 4px; background: var(--w-input); box-shadow: 0 0 0 1px var(--w-edge), inset 0 -2px 0 var(--accent); color: var(--w-ink); text-overflow: clip; }
-.fluent .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -28px; }
+/* (A name typed in place stays where it is, in its own letters, nothing round it: what's marked says it.) */
+.fluent .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -24px; }
 
 /* Dragged: a copy under the pointer, and where it goes: a line in the accent. */
 .fluent .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); opacity: .96; will-change: transform; }

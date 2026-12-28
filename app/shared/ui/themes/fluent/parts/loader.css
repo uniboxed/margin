@@ -10,8 +10,9 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
   animation: fluent-spin 1s linear infinite;
 }
-.arcadia.fluent[m-starting][m-page-state="empty"] .page-loader::before, .arcadia.fluent > m-startup::before { content: none; }
+.arcadia.fluent[m-starting][m-page-state="empty"] .page-loader::before { content: none; }
 .arcadia.fluent > m-startup::after { grid-area: 1 / 1; width: 48px; height: 48px; }
+.arcadia.fluent > m-startup::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 48px; height: 48px; border: 3px solid color-mix(in srgb, var(--w-ink) 9%, transparent); border-radius: 50%; }
 .fluent .opening-label { position: static; max-width: min(520px, 100% - 48px); color: var(--load-fg); font: 400 14px/20px var(--k-font); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .arcadia.fluent:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { display: none; }
 .arcadia.fluent:is([m-page-state="minimized"], [m-page-state="outside"], [m-page-state="elsewhere"]) .opening-label { font: 600 20px/28px var(--k-font); }

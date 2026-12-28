@@ -1,6 +1,6 @@
 /* A split: windows snapped beside each other, the one with the keys in the accent, the bar between them with its short grip. */
-.arcadia.fluent { --m-split-gap: 6px; }
-.arcadia.fluent m-pane { border-radius: 8px; box-shadow: 0 0 0 1px var(--k-line); --m-pane-ground: var(--frame); }
+.arcadia.fluent { --m-split-gap: 6px; --pane-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.fluent m-pane { border-radius: 8px; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); }
 .arcadia.fluent m-divider { background: var(--frame); }
 .arcadia.fluent m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 28px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 42%, transparent); transition: transform var(--w-fast) var(--w-in); }
 .arcadia.fluent m-divider[m-axis="column"]::after { width: 28px; height: 3px; }
