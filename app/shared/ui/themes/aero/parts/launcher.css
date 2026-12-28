@@ -21,6 +21,8 @@
 .aero .launcher .tile .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; width: 100%; overflow: hidden; font-size: 13px; line-height: 16px; text-align: center; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgb(0 0 0 / 95%), 0 0 5px rgb(0 0 0 / 70%); }
 /* The window. */
 .aero .desk-window { width: min(560px, 100%); }
+/* (At the right, as its gadgets were, clear of the Start menu; in the middle where it has the search field itself.) */
+@media (min-width: 861px) { .aero .launcher:not(.asks) .desk-window { justify-self: end; margin-right: clamp(0px, 5vw - 60px, 110px); } }
 .aero .desk-top { display: flex; align-items: center; gap: 9px; height: 48px; }
 .aero .desk-orb { flex: none; display: grid; place-items: center; width: 30px; height: 30px; }
 .aero .desk-orb svg { width: 28px; height: 28px; }

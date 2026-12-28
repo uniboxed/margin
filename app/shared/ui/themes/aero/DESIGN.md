@@ -46,20 +46,24 @@ Microsoft's Windows 7 design guide; the ones without were set by eye, from memor
 |---|---|
 | The window | Explorer: Back and Forward as two joined balls of glass, the address as a path (the space, then the site), Refresh a box at its end, the window's buttons hanging from the top edge, the strip with Organize under it |
 | The sidebar | its navigation pane: Favorites with the star, the space's folders and pins as a tree with small triangles, Today a group |
-| The switcher | the taskbar: the round button with Margin's mark, the Library, a button a space, "+", the number of tabs where the clock was, the sliver at the end. Many spaces: pictures alone, the front one keeps its name |
+| The switcher | the taskbar: the round button with Margin's mark, the Library, a button a space, "+", the clock over the date, the sliver at the end. A file coming in fills the Library's button with green from its left, as a window's button did while it copied. Many spaces: pictures alone, the front one keeps its name |
 | The command bar | the Start menu: what's found on white with the field under it, Margin's own places on dark glass, the space's picture over its edge. From the address: the list under the address |
-| New Tab | the desktop: pins with their names under them, and one window with what was closed last |
+| New Tab | the desktop: pins with their names under them, and one window at the right, where the gadgets were, with what was closed last |
 | What plays | the details pane: a picture, a name, the round blue button between its neighbours |
 | The Library | Explorer's libraries: the pane, groups with a blue head and a line; Spaces are windows on a desktop, each in its glass |
-| Settings | the Control Panel: a blue pane of pictures with green names, a page with blue heads |
+| Settings | the Control Panel: a blue pane of pictures with green names under a search box, a page of groups with a blue head and a line; on or off is a check box before its words, a list or a button stands in one column at the right |
+| The theme store | the Control Panel's page of themes: its name in blue, the groups on Explorer's strip, each theme a picture with its name under it; the options are joined buttons, the one chosen pressed in |
 | Edit Theme Color | "Window Color and Appearance": a row of glass squares, then the field and the sliders |
-| Create a Space | a wizard's page: a question in blue, its answer, Next at the lower right |
+| Create a Space | a wizard's page: a question in blue, its answer, the window colour as glass squares, Next at the lower right |
 | Questions | a task dialog: the question in blue, what to do as a [command link](https://learn.microsoft.com/windows/win32/uxguide/ctrl-command-links) with its arrow, Cancel in the gray foot |
-| A notice, a toast, a new version | the information bar; a [balloon](https://learn.microsoft.com/windows/win32/uxguide/ctrl-balloons) over the taskbar's end; the pale yellow bar |
+| A notice, a toast, a new version | a [balloon](https://learn.microsoft.com/windows/win32/uxguide/ctrl-notifications) with its tail at the clock (at the page's lower corner, where the system had them, not its upper one); a small balloon over the taskbar's end; the pale yellow bar |
 | Menus, tooltips | gray with the line beside the pictures; the "+" menu a jump list in glass; a pale sheet with a gray edge |
 | The preview card, Quick Tab, a quick window's bar, a folder's card | small windows of glass with one red button |
 | The page's toolbar, site controls | the strip of commands again, on the page's own colour; a sheet out of the taskbar |
 | A split | two windows snapped to the halves of the screen, a caption of glass over one that's under another |
+| Media, Downloads, Easels, Link Routing, Boosts | Explorer's list of things: a blue name, pictures with a white edge, rows with a sheet of paper, a gray foot |
+| An Easel, a Boost, the icons to choose from | a window of glass round white paper, Explorer's strip with the tools, notes as the desktop's sticky ones; a small window with a red button; the box Change Icon opened |
+| A theme being tried | the browser's news bar, white with a golden line |
 | Loading, starting | the blue ring and the green bar; the sign-in screen's blue with four lights round the button |
 
 Kept apart from its neighbours: Windows XP (`luna`) has a solid blue title bar, a tan strip, blue task panes and a green button;

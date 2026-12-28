@@ -14,7 +14,7 @@
     <m-else>
     <!-- The desktop: the pins as its icons down the left side, and one window of glass with the address and what was
          archived last. -->
-    <main class="launcher">
+    <main class="launcher" m-class:asks="{{launcher.canSearch}}">
       <m-if test="launcher.hasPins">
         <ul class="pin-tiles" aria-label="Pinned">
           <m-for each="launcher.pins" as="p">
