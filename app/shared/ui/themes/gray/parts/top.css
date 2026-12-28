@@ -1,6 +1,7 @@
 /* By itself, the sidebar is a window: its title bar over the three buttons. */
 .gray .margin-sidebar .top { position: relative; flex: none; display: grid; grid-template: 22px auto / repeat(3, 34px) minmax(0, 1fr); align-items: center; row-gap: 6px; margin: 3px -3px 6px; background: linear-gradient(var(--navy), var(--navy)) no-repeat 0 0 / 100% 22px; }
 .gray .margin-sidebar .top > .spacer { position: absolute; inset: 0 24px auto 0; height: 22px; }
+.arcadia.gray[m-page-toolbar] .margin-sidebar .top { row-gap: 0; }
 .gray :is(.look-caption, .look-drag) { display: none; }
 .gray .side-caption { grid-area: 1 / 1 / 2 / -1; overflow: hidden; padding: 0 28px 0 6px; color: var(--navy-words); font: 700 12px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .gray .margin-sidebar .window-controls { display: none; }
