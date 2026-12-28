@@ -1,0 +1,11 @@
+/* An Easel: a paint program's window, the board gray dots on white, its tools a raised box. */
+@layer margin-easels {
+  .ui-window { padding: 3px; font: 12px/16px var(--k-font); }
+  .ui-bar { height: 32px; min-height: 32px; padding: 0 3px 0 7px; }
+  .ui-bar .ui-button { min-height: 24px; height: 24px; }
+  .ui-list { background: radial-gradient(light-dark(#9a9a9a, #5b5b61) 1px, transparent 1.25px) 0 0 / 22px 22px, var(--list); box-shadow: var(--down); }
+  nav { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); }
+  .ui-card { box-shadow: var(--up); }
+  article.link > button { background: var(--face); box-shadow: var(--up); color: var(--words); font: 400 12px/16px var(--k-font); }
+  article.link > button:active { box-shadow: var(--pressed); }
+}

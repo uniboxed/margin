@@ -1,0 +1,40 @@
+/* Media, Downloads and the pages visited: a white list under gray headers, on the Library's drawer or in a window of its own. */
+@layer margin-activity {
+  .ui-list { padding: 0 1px 8px; }
+  .ui-heading { height: 22px; margin: 0; padding: 0 9px; background: var(--head); box-shadow: inset 0 -1px var(--groove); font: 400 11px/22px var(--k-font); }
+  .ui-heading:not(:first-child) { margin-top: 8px; box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); }
+  .grid { padding: 9px 9px 0; }
+  .ui-card { border: 0; border-radius: 0; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 45%), rgb(0 0 0 / 85%)), 0 2px 4px rgb(0 0 0 / 28%); }
+  .ui-card:focus-visible { outline: 0; box-shadow: var(--glow); }
+  .row, .visit { border-radius: 0; box-shadow: inset 0 -1px var(--band); }
+  .ui-row { gap: 9px; min-height: 40px; padding: 4px 9px; font: 400 12.5px/16px var(--k-font); }
+  .ui-row strong { font-weight: 400; }
+  .ui-row small { margin: 0; font-size: 11px; line-height: 14px; }
+  .ui-row:hover { background: var(--k-hover); }
+  .ui-row:is(:active, :focus-visible) { outline: 0; background: var(--selected); color: #ffffff; }
+  .ui-row:is(:active, :focus-visible) small { color: inherit; }
+  b { width: 24px; height: 24px; border-radius: 3px; background: none; font-size: 15px; font-weight: 400; }
+  .bar { height: 8px; border-radius: 0; background: var(--list); box-shadow: 0 0 0 1px var(--edge); }
+  .bar i { border-radius: 0; background: linear-gradient(#a9cdf4, #3f89e2 52%, #97d3fb); }
+  .ui-foot { box-shadow: none; }
+  .empty strong, .note strong { font: 700 13px/18px var(--k-font); }
+  /* By itself: a sheet, which has no title bar: its three lists on one control, the field, Done. */
+  dialog:not(.docked) .ui-window { border-radius: 0; }
+  dialog:not(.docked) .ui-bar { height: auto; padding: 16px 14px 12px; background: none; box-shadow: none; }
+  dialog:not(.docked) header > .ui-tab { flex: none; padding: 0 14px; border-radius: 0; }
+  dialog:not(.docked) header > .ui-tab:first-child { border-radius: 6px 0 0 6px; }
+  dialog:not(.docked) header > .ui-tab + .ui-tab { margin-left: -9px; }
+  dialog:not(.docked) header > .ui-tab:has(+ .ui-field) { border-radius: 0 6px 6px 0; }
+  dialog:not(.docked) header > .ui-field { margin-left: 4px; padding: 0 11px; border-radius: 12px; box-shadow: var(--round-field); }
+  dialog:not(.docked) header > .ui-field:focus { box-shadow: var(--round-field), var(--glow); }
+  dialog:not(.docked) .ui-list { margin: 0 14px; }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-bar { height: auto; min-height: 24px; padding: 0 0 9px; gap: 9px 8px; background: none; box-shadow: none; }
+  .docked .ui-title { padding: 0; font: 700 13px/24px var(--k-font); letter-spacing: 0; text-align: left; }
+  .docked .ui-field { padding: 0 11px; border-radius: 12px; background: var(--k-field); box-shadow: var(--round-field); }
+  .docked .ui-field:focus-visible { outline: 0; box-shadow: var(--round-field), var(--glow); }
+  .docked .ui-list { padding: 0 1px 8px; scrollbar-width: none; }
+  .docked .ui-bar .ui-button, .docked nav .ui-button, .docked .ui-foot .ui-button { min-height: 24px; padding: 0 12px; font-size: 12px; }
+  .docked .ui-foot { gap: 0; padding: 9px 0 0; }
+  .docked nav { padding: 9px 0 0; }
+}

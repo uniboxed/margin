@@ -12,6 +12,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE], ['default', ARCADIA]] as const;
@@ -101,7 +102,10 @@ for (const [name, engine] of ENGINES) {
           assert.ok(read.root, 'the theme\'s part drawn');
           assert.equal(Math.round(read.bar!.h), 52, 'as tall as the toolbar it covers');
           assert.equal(Math.round(read.bar!.y), 0);
-          for (const b of [read.close, read.min, read.zoom]) assert.ok(b && b.w >= 10 && b.w <= 16 && b.x < 100, `the window's buttons at its left: ${JSON.stringify(b)}`);
+          // (Together at one end: the left as on the Mac, or the right where the system a theme is drawn after has them there.)
+          const lights = [read.close, read.min, read.zoom], from = read.bar!.x + read.bar!.w;
+          for (const b of lights) assert.ok(b && b.w >= 10 && b.w <= 30, `the window's buttons to press: ${JSON.stringify(b)}`);
+          assert.ok(lights.every((b) => b!.x < 100) || lights.every((b) => b!.x > from - 130 && b!.x + b!.w <= from), `the window's buttons at one end: ${JSON.stringify(lights)}`);
           assert.deepEqual(read.labels, ['Close', 'Minimize', 'Full Screen']);
           // (Arcadia's: its profile a pill of its own, the host in the middle.)
           const said = searches ? 'Work Profilenews.example' : 'Work Profile · news.example';

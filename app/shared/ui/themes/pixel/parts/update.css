@@ -1,0 +1,12 @@
+/* A new version: a parcel, opened under the pointer. */
+.pixel .release-slot { position: relative; flex: none; height: 32px; margin: 0 2px 12px; z-index: 5; }
+.pixel .release-card { position: absolute; bottom: 0; width: 100%; background: var(--k-surface); box-shadow: var(--edge); color: var(--k-surface-fg); font-size: 15px; line-height: 20px; }
+.pixel .release-title { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; }
+.pixel .release-title > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .release-title svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .release-controls { display: none; gap: 8px; padding: 4px 8px 10px; }
+.pixel .release-card:is(:hover, :focus-within, :focus-visible) { box-shadow: var(--edge), var(--lift); outline: none; }
+.pixel .release-card:is(:hover, :focus-within, :focus-visible) .release-controls { display: grid; }
+.pixel .release-controls button { height: 28px; padding: 0 8px 2px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: inherit; opacity: .6; }
+.pixel .release-controls .restart { background: var(--plate); color: #fff; }
+@media (prefers-reduced-motion: no-preference) { .pixel .release-controls { animation: pixel-show 90ms steps(2, start); } }

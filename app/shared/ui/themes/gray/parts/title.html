@@ -1,0 +1,7 @@
+      <!-- The space's name: a branch of the tree, its box folds the pins. Its menu at the right under the pointer. -->
+      <div class="space-title root-row" m-class:iconless="{{space.iconless}}">
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"></button>
+        <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
+        <span class="title" m-rename="space">{{space.name}}</span>
+        <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><!-- icon: more --><svg class="fill-icon title-more-icon" viewBox="0 0 12.215 2.687" aria-hidden="true"></svg></button>
+      </div>

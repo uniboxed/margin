@@ -1,0 +1,24 @@
+/* The address: a sunken line with a prompt. */
+.pixel .margin-sidebar .address-bar { position: relative; flex: none; height: 32px; margin: 0 2px 12px; }
+.pixel .margin-sidebar .address { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 10px; border-radius: 0; background: var(--field); box-shadow: var(--edge), inset 0 4px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); color: var(--address-fg); font-size: var(--k-size); line-height: 20px; text-align: left; }
+.pixel .margin-sidebar .address:hover { background: var(--field-hover); }
+.pixel .margin-sidebar .address:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
+.pixel .px-prompt { flex: none; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); }
+.pixel .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .margin-sidebar .address .hint { color: var(--muted); }
+.pixel .margin-sidebar .address-tools { position: absolute; top: 4px; right: 4px; display: flex; visibility: hidden; }
+.pixel .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: inherit; }
+.pixel .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 58px; }
+.pixel .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: var(--address-fg); }
+.pixel .margin-sidebar .address-tool:not(.inert):hover { background: var(--hover); }
+.pixel .margin-sidebar .address-tool:enabled:active { background: var(--press); }
+.pixel .margin-sidebar .address-tool:enabled:active > svg { transform: translateY(2px); }
+.pixel .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+/* With the site's own buttons at the end (28 px each), Copy URL before them. */
+.pixel[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 8px); }
+.pixel[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 32px); }
+.pixel[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
+.pixel[m-site-tools] .address-bar .address-tool.site { display: none; }
+.pixel m-site-tools button { border-radius: 0; }
+.pixel m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 14%, transparent); }
+.pixel.creating .margin-sidebar .address-bar { display: none; }

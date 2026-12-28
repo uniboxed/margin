@@ -65,6 +65,14 @@ for (const [name, engine] of ENGINES) {
           assert.ok(mine && mine.card!.shadow !== 'none', `${what}: the focused pane's card has its theme's ring or shadow: ${JSON.stringify(mine)}`);
         };
 
+        // The gap between the panes goes on up between their bars, in its own ground (it was open there: a pale strip).
+        const gap = await ev(() => {
+          const d = document.querySelector('m-page m-divider[m-axis="row"]') ?? [...document.querySelectorAll('*')].map((e) => e.shadowRoot?.querySelector('m-page m-divider[m-axis="row"]')).find(Boolean)!;
+          const up = getComputedStyle(d, '::before'), bar = d.closest('m-page')!.querySelector('m-page-toolbar')!.getBoundingClientRect();
+          return { ground: getComputedStyle(d).backgroundColor, up: up.backgroundColor, top: d.getBoundingClientRect().top + parseFloat(up.top), bar: bar.top, width: parseFloat(up.width), of: d.getBoundingClientRect().width };
+        });
+        assert.ok(gap.up === gap.ground && gap.ground !== 'rgba(0, 0, 0, 0)' && near(gap.top, gap.bar) && near(gap.width, gap.of, 0.5), `the gap painted up to the bars' top: ${JSON.stringify(gap)}`);
+
         // During a drag the bar and its shadow move with the real opening.
         const initial = await read();
         const grip = (await ev(() => T.rtPanes())).dividers[0];

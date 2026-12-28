@@ -1,10 +1,6 @@
-Icons, from Pixelarticons 2.4.2, with a colour inside, fetched once on
-2026-12-26 (npm package pixelarticons). Margin never fetches them at run time:
-icons.svg holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: a black
+outline (the words' own color) and up to four of the colors of 1995, given by
+the look (look.css). Shown at 16, 32 or 48 points, so every square of them is
+on whole points. None is one of the system's own.
 
-https://github.com/halfmage/pixelarticons
-
-Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
-unpin, layout, split, detach, star-off, columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Pixelarticons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

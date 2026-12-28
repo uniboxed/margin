@@ -1,0 +1,35 @@
+.gray .margin-sidebar .new-space { flex: 1; min-height: 0; padding: 0 0 6px; overflow: hidden auto; scrollbar-width: none; }
+.gray .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.gray .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: gray-settle var(--m-swipe-settle, 0s) forwards; }
+@keyframes gray-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+.gray .ns-window { display: flex; flex-direction: column; }
+.gray .ns-body { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 11px; }
+.gray .ns-art { height: 84px; padding: 2px; box-shadow: var(--down); }
+.gray .ns-art svg { display: block; width: 100%; height: 100%; }
+.gray .ns-text { margin: 6px 0; }
+.gray .ns-label { margin-top: 2px; }
+.gray .ns-name { display: flex; gap: 5px; }
+.gray .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 27px; height: 25px; }
+.gray .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 16px; height: 16px; color: var(--grayed); pointer-events: none; }
+.gray .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: 14px; color: var(--words); caret-color: transparent; }
+.gray .ns-emoji:focus { outline: 1px dotted var(--words); outline-offset: -4px; }
+.gray .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.gray .ns-input { flex: 1; width: 0; }
+.gray .ns-input::placeholder { color: var(--grayed); }
+.gray .ns-chip { width: 100%; padding: 0; text-align: left; }
+.gray .ns-chip > .g-field { flex: 1; padding-right: 24px; overflow: hidden; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.gray .ns-chip:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+.gray .ns-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; }
+.gray .ns-rule { height: 2px; margin: 0 5px; background: var(--etched); }
+.gray .ns-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 9px 8px 8px; }
+.gray .ns-create:not(.ready) { box-shadow: var(--up); }
+.gray .ns-create.ready { color: var(--words); text-shadow: none; }
+.gray .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.gray .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.gray .pull-button { position: absolute; top: 50%; right: -32px; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; background: var(--face); box-shadow: var(--up); color: var(--words); transform: translateX(calc(-1 * min(40px, var(--m-pull, 0px) * 1.8))); }
+.gray .pull-button svg { width: 11px; height: 11px; fill: currentColor; }
+.gray .margin-sidebar[m-pull-armed] .pull-button { background: var(--dither); box-shadow: var(--pressed); }
+.gray .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 120ms steps(5); }
+.arcadia.gray[data-side="right"] .pull-button { right: auto; left: -32px; transform: translateX(min(40px, var(--m-pull, 0px) * 1.8)); }
+.arcadia.gray[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .gray .pull-button { transition: none !important; } }

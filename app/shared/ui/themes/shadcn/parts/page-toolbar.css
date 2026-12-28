@@ -1,0 +1,30 @@
+/* Margin's toolbar over the page: the same header as the window's, ghost buttons and the site in the middle. */
+.shadcn m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--k-page)); --m-toolbar-color: var(--m-tab-ink, var(--k-surface-muted)); border-bottom-color: var(--k-line); font-family: var(--k-font); }
+.shadcn m-page-toolbar button { width: 28px; height: 28px; border-radius: 6px; }
+.shadcn m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 30px; }
+.arcadia.shadcn m-page-toolbar button svg { width: 16px; height: 16px; }
+.shadcn m-page-toolbar .m-tool-url { width: auto; padding: 0 8px; background: none; font-size: 13px; font-weight: 500; }
+.shadcn[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 24px; }
+.shadcn[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { margin-left: -8px; } /* (28 px wide where Margin makes room for 20: the address in the middle) */
+.shadcn m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.shadcn m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.shadcn m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
+.shadcn m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.shadcn m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+.shadcn m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.shadcn m-page-toolbar button:disabled { opacity: .5; }
+.shadcn m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.shadcn m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .shadcn m-page-toolbar button { transition: opacity 120ms ease-out; } }
+/* A site in Developer Mode: the primary's color, its address in code. */
+.shadcn m-page-toolbar[m-developer] { --m-toolbar-background: var(--primary); --m-toolbar-color: var(--on-primary); gap: 0; padding: 0 6px 0 0; }
+.shadcn m-page-toolbar[m-developer] .m-tool-url { gap: 8px; padding: 0 6px 0 12px; box-shadow: none; font: 500 12px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+.shadcn m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.shadcn m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 13px; }
+.shadcn m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; width: 1px; background: currentColor; opacity: .25; }
+.arcadia.shadcn[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+/* The bar over a browser's own window. */
+.shadcn m-chrome { font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.shadcn m-chrome-bar { gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--k-line); border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--header); color: var(--k-surface-fg); font-family: var(--k-font); }
+.shadcn m-chrome-title { font-weight: 500; }
+.shadcn m-chrome-host { padding: 0 8px; border-radius: 6px; background: var(--soft); color: var(--k-surface-muted); opacity: 1; font-size: 12px; font-weight: 500; line-height: 22px; }
+.arcadia.shadcn[m-background] m-chrome-bar { background: var(--header); }

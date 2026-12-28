@@ -1,0 +1,26 @@
+  <!-- The space editor, under the space's name. -->
+  <template m-part="space-editor">
+    <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
+      <div class="row">
+        <input class="emoji" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+        <input class="name" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+        <m-for each="editor.colors" as="c">
+          <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+        </m-for>
+      </div>
+      <m-if test="editor.hasProfiles">
+        <button class="theme-choice profile-choice" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button>
+      </m-if>
+      <m-if test="editor.hasThemes">
+        <button class="theme-choice" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button>
+      </m-if>
+      <div class="row actions">
+        <button class="delete" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+        <span class="spacer"></span>
+        <button m-action="editor.cancel">{{editor.labels.cancel}}</button>
+        <button class="primary" m-action="editor.save">{{editor.labels.save}}</button>
+      </div>
+    </div>
+  </template>

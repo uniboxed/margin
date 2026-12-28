@@ -1,0 +1,39 @@
+/* The theme store: a page of the site, its headings, tabs, cards and forms as the rest. */
+@layer margin-theme-store {
+  :host { border-radius: 0; background: var(--k-page); box-shadow: none; font-size: 14px; }
+  .top { gap: 14px; padding: 20px 24px 14px; }
+  .top.under { border-color: var(--k-surface-line); }
+  .ui-title { font: 600 24px/32px var(--k-font); }
+  .pick, .pick:hover { height: 32px; border-radius: 8px; background: none; }
+  .pick > svg { display: none; }
+  .pick i { margin-right: 8px; padding: 0; color: var(--k-surface-muted); }
+  .pick select { height: 32px; padding: 0 30px 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--down), var(--k-field); }
+  .find input { width: 220px; height: 32px; min-height: 32px; padding: 0 10px 0 34px; }
+  .find > svg { left: 11px; opacity: 1; color: var(--k-surface-muted); }
+  .seg button { height: 26px; font-size: 13px; }
+  .groups { gap: 2px; margin-left: -10px; }
+  .groups button { height: 28px; padding: 0 10px; border-radius: 6px; }
+  .groups button:hover { background: var(--k-hover); }
+  .groups button[aria-pressed="true"] { background: var(--soft); color: var(--k-surface-fg); box-shadow: none; font-weight: 500; }
+  .crumb { height: 32px; margin-left: -8px; padding: 0 12px 0 8px; border: 0; background: none; box-shadow: none; color: var(--k-surface-muted); }
+  .crumb:hover { color: var(--k-surface-fg); }
+  .body { padding: 10px 24px 40px; }
+  .pic, .face, .big { border-radius: 10px; }
+  .face, .big { border: 0; box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .cap { padding-top: 10px; }
+  .cap b { font-size: 14px; font-weight: 500; line-height: 20px; }
+  .used.now, .spaces b, .th[aria-pressed="true"] { font-weight: 500; }
+  .th span { border-radius: 6px; box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--ring); }
+  .back .b { height: 28px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; box-shadow: none; font-size: 13px; }
+  .head h1 { font-size: 24px; line-height: 32px; }
+  .head p { font-size: 14px; line-height: 20px; }
+  .lead { font-size: 14px; line-height: 22px; }
+  .one h2, .foot h2 { color: var(--k-surface-fg); font-size: 16px; font-weight: 600; line-height: 24px; }
+  .opts { margin-top: 12px; padding: 0 16px; border: 1px solid var(--k-surface-line); border-radius: 10px; background: var(--k-page-card); }
+  .opt { min-height: 52px; border-color: var(--k-surface-line); font-weight: 500; }
+  .opt .how { font-weight: 400; }
+  .opt:first-child { border-top: 0; }
+  .ui-foot { border-top: 1px solid var(--k-surface-line); }
+  .add .b { width: auto; min-width: 150px; }
+}

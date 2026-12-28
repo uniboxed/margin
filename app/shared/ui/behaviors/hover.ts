@@ -8,7 +8,7 @@ export function installHover(rt: Rt) {
   const { container, behaviors } = rt;
   const fromWindow = rt.host.windowHover;
   let target: Element | null = null;
-  let lastX = NaN, lastY = NaN;
+  let lastX = NaN, lastY = NaN; // where the pointer was last, in Margin or out: NaN before its first event
   let dismissed = false;
 
   function dismiss() {
@@ -16,7 +16,8 @@ export function installHover(rt: Rt) {
     behaviors.hints.hide?.();
     behaviors.menus.stopHover();
   }
-  function point(next: Element | null, moved: boolean) {
+  /** `chooses`: whether it may take the command bar's selection: only a pointer known to have moved. */
+  function point(next: Element | null, moved: boolean, chooses = moved) {
     const changed = next !== target;
     target = next;
     if (!next) {
@@ -34,7 +35,7 @@ export function installHover(rt: Rt) {
     if (changed || moved) dismissed = !moved;
     if (!changed && !resume) return;
     if (rt.ui.menu) behaviors.menus.pointAt(next, moved);
-    else if (rt.ui.palette.open && moved) behaviors.palette.pointAt(next);
+    else if (rt.ui.palette.open && chooses) behaviors.palette.pointAt(next);
     behaviors.hints.pointAt?.(next, moved);
     behaviors.folderCard.pointAt(next, moved);
   }
@@ -44,10 +45,10 @@ export function installHover(rt: Rt) {
     // The document sees only the outer host. Its closed root gets the
     // same event with the real target, even between adjacent controls.
     if (e.target instanceof Element && panelAt(e.target)) return;
-    const moved = e.clientX !== lastX || e.clientY !== lastY;
+    const moved = e.clientX !== lastX || e.clientY !== lastY, known = !Number.isNaN(lastX);
     lastX = e.clientX;
     lastY = e.clientY;
-    point(e.target instanceof Element ? e.target : null, moved);
+    point(e.target instanceof Element ? e.target : null, moved, moved && known);
   }
   // Never let a delayed browser crossing change a host selection, start
   // a second dwell or activate a submenu after the pointer has left.
@@ -55,12 +56,12 @@ export function installHover(rt: Rt) {
     rt.listen(container, 'pointerover', direct, true);
     rt.listen(container, 'pointermove', direct, true);
     rt.listen(container, 'pointerout', (e: PointerEvent) => {
-      if (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget)) leave();
+      if (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget)) { lastX = e.clientX; lastY = e.clientY; leave(); }
     }, true);
   }
 
+  // (Where it was is kept: a window that lost the keys and has them again still has the pointer where it lay.)
   function leave() {
-    lastX = lastY = NaN;
     point(null, false);
   }
   // A background list scrolling as a popup opens cannot cancel a dwell in it.

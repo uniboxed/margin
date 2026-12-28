@@ -1,0 +1,6 @@
+/* A theme tried: a small striped panel over the window's foot, what puts it back and what keeps it. */
+@layer margin-try-bar {
+  .ui-window { gap: 10px; padding: 9px 12px 9px 16px; border-radius: 8px; box-shadow: inset 0 1px var(--rim), var(--k-shadow); font: 400 12.5px/17px var(--k-font); }
+  .ui-title { margin: 0; text-align: left; font: inherit; }
+  .ui-button { height: 24px; }
+}
