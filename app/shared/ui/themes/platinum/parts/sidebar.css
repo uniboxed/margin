@@ -28,6 +28,10 @@
 .platinum .downloads-slot { flex: none; }
 .platinum .downloads-slot:empty { display: none; }
 
+/* The weave, on what shows of the desktop: the sidebar's side, and the strips above, beside and under the page. */
+.platinum .margin-sidebar::before, .platinum .margin-sidebar > .bar::before, .platinum .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; opacity: var(--k-ground); background: var(--o-weave); pointer-events: none; }
+.platinum .margin-sidebar::before { inset: 0; }
+
 /* A space sliding: its name, its count, its list, cut at the window's edge. */
 .platinum .margin-sidebar.m-swiping :is(.swipes, .space-pane) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .platinum .margin-sidebar.m-settling :is(.swipes, .space-pane) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }

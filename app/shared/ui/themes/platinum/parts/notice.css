@@ -8,7 +8,6 @@
 .platinum .notice .text { align-self: center; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; font: 12px/16px var(--k-font); }
 .platinum .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; }
 .platinum :is(.notice-actions, .prompt-actions) > button { color: var(--o-ink); }
-.platinum :is(.notice-actions, .prompt-actions) > .danger { color: light-dark(#aa0000, #ff9da5); }
 /* The ring is on what Return does: the main one. */
 .platinum .notice-actions > .primary { margin: 3px; }
 .platinum .notice-actions > .primary::before, .platinum .prompt-actions > button:focus::before { content: ""; position: absolute; z-index: -1; inset: -4px; border: 1px solid var(--o-line); border-radius: 7px; box-shadow: inset 1px 1px var(--o-face), inset -1px -1px var(--o-lo3), inset 2px 2px light-dark(#aaaaaa, #9a9aa4), inset -2px -2px light-dark(#aaaaaa, #62626b); pointer-events: none; }

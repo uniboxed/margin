@@ -77,6 +77,10 @@
   --o-pole: repeating-linear-gradient(135deg, var(--o-a3) 0 7px, #dddddd 7px 14px);
   /* Two arrows chasing each other, 16 by 16: a short wait. */
   --o-chase: linear-gradient(var(--o-ink), var(--o-ink)) 5px 1px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 12px 1px / 1px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 2px / 10px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 2px 3px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 9px 3px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 2px 4px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 8px 4px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 1px 5px / 3px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 12px 9px / 3px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 11px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 11px 11px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 12px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 10px 12px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 13px / 10px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 14px / 1px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 6px 14px / 5px 1px no-repeat;
+  /* A pop-up menu's two triangles behind their groove, and a check, where there's no element to draw them on. */
+  --o-updown: linear-gradient(var(--o-ink), var(--o-ink)) right 12px top 4px / 1px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 11px top 5px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 10px top 6px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 9px top 7px / 7px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 9px top 11px / 7px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 10px top 12px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 11px top 13px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) right 12px top 14px / 1px 1px no-repeat, linear-gradient(var(--o-lo), var(--o-lo)) right 21px top 1px / 1px calc(100% - 2px) no-repeat, linear-gradient(var(--o-hi), var(--o-hi)) right 20px top 1px / 1px calc(100% - 2px) no-repeat;
+  --o-tick: linear-gradient(var(--o-ink), var(--o-ink)) 1px 4px / 2px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 2px 5px / 2px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 6px / 2px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 4px 5px / 2px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 5px 3px / 2px 3px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 6px 2px / 2px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 7px 0px / 2px 3px no-repeat;
+  --o-line-1: linear-gradient(#000000, #000000);
   /* The desktop: the space's color in a good deal of gray, always darker than the windows, in a weave of four points. */
   --k-tint: 38%;
   --k-tint-dark: 17%;
@@ -257,11 +261,91 @@
 
 /* ---- The desktop and the page's window ---- */
 .platinum .page { box-shadow: 0 0 0 100vmax var(--ground); }
-/* The weave, on what shows of the desktop: the sidebar's side, and the strips above, beside and under the page. */
-.platinum .margin-sidebar::before, .platinum .margin-sidebar > .bar::before, .platinum .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; opacity: var(--k-ground); background: var(--o-weave); pointer-events: none; }
-.platinum .margin-sidebar::before { inset: 0; }
 /* The frame's three sides; its bar is the lid's (parts/sidebar.css). */
 .arcadia.platinum .card-edge { clip-path: inset(0 -16px -16px -16px);
   box-shadow: 0 0 0 1px var(--o-line), 1px 1px 0 1px var(--o-hi), -1px 0 0 1px var(--o-lo2), 0 0 0 4px var(--o-frame), 1px 1px 0 4px var(--o-lo2), -1px 0 0 4px var(--o-hi), 0 0 0 6px var(--o-line), 2px 1px 0 5px var(--o-line), 1px 2px 0 5px var(--o-line), 2px 2px 0 5px var(--o-line); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { clip-path: none; }
 .arcadia.platinum:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+
+/* ---- What Margin draws itself (themes/README.md "What Margin draws itself"): each a window or a palette of the same make ---- */
+.arcadia.platinum {
+  --own-paper: var(--o-face);
+  --own-ink: var(--o-ink);
+  --own-line: light-dark(#888888, #1d1d20);
+  --own-surface: light-dark(#ffffff, #1d1d20);
+  --own-key: light-dark(#333399, #b9b9ff);
+  --own-on-key: light-dark(#ffffff, #17170c);
+  --own-lift: 1px 1px 0 #000000;
+  --own-r: 0px;
+  --own-edge: 1px solid #000000;
+  --own-font: "Platinum Views", system-ui, sans-serif;
+  --own-button: light-dark(#dddddd, #424247);
+  --own-on-button: var(--o-ink);
+  --own-main: light-dark(#dddddd, #424247);
+  --own-on-main: var(--o-ink);
+  --own-button-r: 4px;
+  --own-button-edge: 1px solid #000000;
+  --own-bar: light-dark(#cccccc, #38383d);
+  --own-on-bar: var(--o-ink);
+  --own-hi: var(--o-hi);
+  --own-lo: var(--o-lo2);
+}
+@layer margin-controls {
+  ::selection { background: var(--o-hl); color: var(--o-hl-ink); }
+  select, input { border-radius: 0; }
+  select { appearance: none; box-sizing: border-box; height: 20px; padding: 1px 28px 0 9px; border: 1px solid #000000; border-radius: 4px; background: var(--o-updown), var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
+  select:hover { background: var(--o-updown), var(--o-hover); }
+  select:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0; border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:checked { background: var(--o-tick), var(--o-face); }
+  input[type="range"] { appearance: none; height: 20px; border: 0; background: var(--o-line-1) 0 7px / 100% 1px no-repeat, var(--o-line-1) 0 12px / 100% 1px no-repeat, linear-gradient(var(--o-a2), var(--o-a2)) 0 8px / 100% 4px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 11px; height: 16px; border: 1px solid #000000; border-radius: 0; background: repeating-linear-gradient(90deg, var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 5px 7px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
+  ::-webkit-scrollbar { width: 16px; height: 16px; background: var(--o-track); }
+  ::-webkit-scrollbar-track { border-left: 1px solid #000000; background: var(--o-track); box-shadow: inset 1px 1px var(--o-lo3), inset 2px 2px var(--o-shade), inset -1px 0 var(--o-trk2), inset -2px 0 var(--o-trk); }
+  ::-webkit-scrollbar-thumb { min-height: 24px; border: solid #000000; border-width: 1px 0 1px 1px; border-radius: 0; background: repeating-linear-gradient(var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 7px 8px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
+  ::-webkit-scrollbar-corner { background: var(--o-face); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 1px solid #000000; background: var(--o-face); box-shadow: var(--o-up), var(--o-drop); color: var(--o-ink); font: 12px/16px var(--k-font); }
+  .ui-bar { display: flex; align-items: center; gap: 6px; height: 22px; min-height: 22px; padding: 0 5px; border: 0; border-bottom: 1px solid #000000; background: var(--o-ribs) , var(--o-frame); color: var(--o-ink); font: 12px/16px var(--o-bold); letter-spacing: 0; }
+  .ui-title { padding: 1px 5px 0; background: var(--o-frame); color: inherit; font: 12px/16px var(--o-bold); letter-spacing: 0; }
+  .ui-close { position: relative; flex: none; order: -1; box-sizing: border-box; width: 13px; height: 13px; min-height: 0; padding: 0; border: 1px solid #222222; background: linear-gradient(135deg, #999999 12%, #ffffff 92%); box-shadow: -1px -1px 0 var(--o-shade), 1px 1px 0 var(--o-hi), 0 0 0 4px var(--o-frame); }
+  .ui-close::after { content: ""; position: absolute; inset: -5px; }
+  .ui-close svg { display: none; }
+  .ui-close:hover { background: linear-gradient(135deg, var(--o-a3) 12%, #eeeeff 92%); }
+  .ui-close:active { background: linear-gradient(135deg, #444444 12%, #999999 92%); }
+  .ui-heading { opacity: 1; color: var(--o-ink); font: 12px/16px var(--o-bold); }
+  .ui-button { box-sizing: border-box; min-height: 20px; height: 20px; padding: 1px 10px 0; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
+  .ui-button:enabled:hover { background: var(--o-hover); }
+  .ui-button:enabled:active, .ui-button.ui-on { background: var(--o-down); box-shadow: inset 1px 1px #222222, inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; transform: none; }
+  .ui-main { outline: 1px solid #000000; outline-offset: 2px; }
+  .ui-danger { color: var(--o-ink); }
+  .ui-tool, .ui-tab { box-sizing: border-box; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); background: var(--o-frame); box-shadow: var(--o-up); color: var(--o-ink); font: 12px/16px var(--o-bold); opacity: 1; }
+  .ui-tool:enabled:hover, .ui-tab:hover { background: var(--o-hover); }
+  .ui-tool:enabled:active, .ui-tool.ui-on, .ui-tab.ui-on, .ui-tool[aria-expanded="true"] { border-color: #222222 var(--o-shade) var(--o-shade) #222222; background: var(--o-on); box-shadow: var(--o-in); color: #ffffff; --i-n: #ffffff; --i-w: #ffffff; transform: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 1; border-color: var(--o-dim); background: none; box-shadow: none; color: var(--o-dim); }
+  .ui-link { background: none; color: light-dark(#333399, #b9b9ff); text-decoration: underline; }
+  .ui-field { box-sizing: border-box; height: 22px; min-height: 22px; padding: 1px 5px 0; border: 1px solid #000000; background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); }
+  .ui-field:focus, .ui-field:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--o-ring); }
+  .ui-note { opacity: 1; color: var(--o-sub); font: 12px/15px var(--k-font); }
+  .ui-foot { border: 0; background: linear-gradient(var(--o-shade) 1px, var(--o-hi) 1px 2px, transparent 2px); }
+  svg.k-i { color: var(--i-n); stroke-width: 0; stroke-linecap: butt; stroke-linejoin: miter; shape-rendering: crispEdges; }
+  .p-l { stroke: var(--i-l); }
+  .p-m { stroke: var(--i-m); }
+  .p-d { stroke: var(--i-d); }
+  .p-w { stroke: var(--i-w); }
+  .p-y { stroke: #ffcc33; }
+  .p-o { stroke: #cc8800; }
+  .p-r { stroke: #cc3333; }
+  .p-t { stroke: #339999; }
+  .p-u { stroke: #99cccc; }
+  .p-green { stroke: #339966; }
+  .p-gray { stroke: #888888; }
+  .p-c { stroke: light-dark(#cccccc, #62626b); }
+  .p-v { stroke: #333399; }
+  .p-k { stroke: #000000; }
+  .p-h { stroke: rgb(0 0 0 / 24%); }
+}

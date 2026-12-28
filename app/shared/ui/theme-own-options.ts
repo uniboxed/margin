@@ -4,9 +4,9 @@
 // Drawn the same way: the theme's checked style sheet read once more, changed. A color scheme is one function from color
 // to color (`paint`), used on every color of the sheet, on the ground Margin draws for the theme (ui/theme-grounds.ts),
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
-import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
+import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'highlight';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -36,6 +36,14 @@ const desk = (face: [c: number, h: number], bar: [c: number, h: number]): Paint 
 const cartridge = (c1: number, c2: number, h1: number, down = 0): Paint => (l, c) => (c < 0.1 ? [l > 0.9 ? l - down : l > 0.25 && l < 0.65 ? l - down * 0.8 : l, l > 0.6 ? c1 : c2, h1] : null);
 /** shadcn's other greys. */
 const greys = (c1: number, h1: number): Paint => (l, c) => (c < 0.012 && l > 0.05 && l < 0.999 ? [l, c1 * Math.min(1, (1 - l) * 9, l * 4), h1] : null);
+/** Mac OS 9's Variations: its lavender in the tones of another, each color between the two it lies between by lightness. */
+const variation = (...tones: string[]): Paint => (l, c, h) => {
+  if (c < 0.02 || !between(h, 255, 300)) return null;
+  const from = [1, 0.862, 0.726, 0.561, 0.391, 0], to = ['#ffffff', ...tones, '#000000'], i = Math.max(0, from.findIndex((at) => l >= at) - 1);
+  return rgbToHex(lerp(hexToRgb(to[i])!, hexToRgb(to[i + 1])!, (from[i] - l) / (from[i] - from[i + 1])));
+};
+/** Its Highlight Color, for the light and the dark. */
+const highlight = (light: string, dark: string) => (css: string) => decl(css, ['--o-hl'], () => `light-dark(${light},${dark})`);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
 const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
@@ -101,6 +109,16 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  platinum: [
+    { id: 'palette', name: 'Variation', help: 'For scroll bars, menus and icons.', sample: ['#ccccff', '#9999ff', '#6666cc', '#333399'], choices: [scheme(null, 'Lavender'), scheme('azul', 'Azul', variation('#93b6ea', '#7599d0', '#6686b7', '#4a6999')),
+      scheme('bondi', 'Bondi', variation('#67dacd', '#5ab9ad', '#308f91', '#0d716a')), scheme('emerald', 'Emerald', variation('#66ff99', '#33cc66', '#339966', '#006633')), scheme('gold', 'Gold', variation('#ffff00', '#cccc00', '#999900', '#666600')),
+      scheme('copper', 'Copper', variation('#ffcc99', '#ff9966', '#cc6633', '#993300')), scheme('crimson', 'Crimson', variation('#ff9999', '#ff6666', '#cc3333', '#990000')), scheme('magenta', 'Magenta', variation('#ff99ff', '#cc66cc', '#993399', '#660066')),
+      scheme('silver', 'Silver', variation('#cccccc', '#aaaaaa', '#777777', '#555555'))] },
+    { id: 'highlight', name: 'Highlight color', help: 'For what’s chosen in lists, and selected text.', choices: [own(null, 'As the variation'), own('yellow', 'Yellow', highlight('#ffff99', '#5c5a1e')), own('green', 'Green', highlight('#ccffcc', '#2c5c34')),
+      own('blue', 'Blue', highlight('#cce6ff', '#2a5278')), own('rose', 'Rose', highlight('#ffcccc', '#74363e')), own('gray', 'Gray', highlight('#cccccc', '#5c5c63'))] },
+    { id: 'letters', name: 'Large system font', help: 'For menus and headings.', choices: [own(null, 'Platinum System'), own('views', 'Platinum Views', (css) => decl(css, ['--o-bold'], () => 'var(--k-font)')), own('system', 'The Mac’s own', (css) => decl(css, ['--o-bold'], () => '-apple-system,system-ui,sans-serif'))] },
+    { id: 'pattern', name: 'Desktop', choices: [own(null, 'Woven'), own('none', 'Plain', (css) => decl(css, ['--o-weave'], () => 'linear-gradient(transparent,transparent)'))] },
+  ],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {

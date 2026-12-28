@@ -65,7 +65,7 @@
 .platinum .tip-profile { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: #555555; }
 .platinum .tip-keys { display: flex; color: #555555; }
 .platinum .chip:nth-of-type(n + 6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
-.platinum .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.platinum .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 /* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar { gap: 6px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > :is(.cs-arrow, .cs-cap) { display: none; }
