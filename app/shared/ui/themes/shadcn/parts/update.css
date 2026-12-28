@@ -1,7 +1,8 @@
 /* A new version: a card of its own, one line until it's pointed at. */
 .shadcn .release-slot { position: relative; z-index: 5; flex: none; height: 32px; margin: 2px 0 6px; }
 .shadcn .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 13px; font-weight: 500; }
-.shadcn .release-title { padding: 0 10px; overflow: hidden; line-height: 30px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .release-title { padding: 0 8px 0 7px; overflow: hidden; line-height: 30px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .shadcn-new-version { width: 16px; height: 16px; margin: -2px 8px 0 0; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .shadcn .release-controls { display: none; gap: 6px; padding: 4px 8px 8px; }
 .shadcn .release-card:is(:hover, :focus-within) { box-shadow: var(--k-shadow); }
 .shadcn .release-card:is(:hover, :focus-within) .release-controls { display: grid; }

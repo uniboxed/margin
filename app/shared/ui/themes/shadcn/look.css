@@ -59,8 +59,9 @@
   --k-caption: 8px;
   --k-pad: 8px;
   --k-btn: 30px;
-  --k-first: calc(var(--width) + 8px);
-  --k-start: calc(var(--width) + 118px);
+  --head-shift: 0px; /* as far as the header's page has made room for the Library */
+  --k-first: calc(var(--width) + var(--head-shift) + 8px);
+  --k-start: calc(var(--width) + var(--head-shift) + 118px);
   --k-address: calc(100vw - var(--k-start) - 20px);
   --k-address-h: 32px;
   --k-crumbs: max(302px, calc(var(--k-address) * .56));
@@ -78,7 +79,7 @@
 .arcadia.shadcn[data-side="right"] {
   --k-last: var(--width);
   --k-start: calc(8px + var(--k-lead) + 110px);
-  --k-address: calc(100vw - var(--k-start) - var(--width) - 12px);
+  --k-address: calc(100vw - var(--k-start) - var(--width) - var(--head-shift) - 12px);
 }
 /* (A color of the space's own: dark enough for the white on it, light enough on black for the dark.) */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
@@ -107,6 +108,8 @@
 /* (A split's panes round their own corners: the card's top ones too, under the header.) */
 .arcadia.shadcn:has(> .page[m-split]) { --k-corners: var(--frame-radius); }
 .arcadia.shadcn:has(> .page[m-split]) .card-edge { clip-path: inset(-1px 0 100%); }
+/* Text marked in a field, as quiet as the rest. */
+.shadcn :is(input, textarea)::selection { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 22%)); }
 /* What pops up: a short fade, from a little smaller; what goes: the same back. */
 @keyframes shadcn-in { from { opacity: 0; transform: scale(.96); } }
 @keyframes shadcn-out { to { opacity: 0; } }

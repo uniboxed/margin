@@ -86,3 +86,10 @@
 .arcadia.shadcn[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.shadcn[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--border), -4px 0 12px rgb(0 0 0 / 8%); }
 @media (prefers-reduced-motion: no-preference) { .shadcn .lib-section.active[m-changed] svg { animation: shadcn-in 160ms ease-out; } }
+/* (Under the window's own row on the right side too: the sidebar's button is in it.) */
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); }
+/* (As wide as the window over a page that stays where it is: its shadow only beside it, and of the page's edge only what's in sight.) */
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) { --k-corners: var(--frame-radius); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px -20px -20px calc(100% - 48px)); }
+.arcadia.shadcn[data-side="right"].library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px calc(100% - 48px) -20px -20px); }

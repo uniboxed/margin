@@ -25,10 +25,10 @@
 
 /* Docked: the row's across the window, and from the sidebar's edge it's the card's header. */
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
-  content: ""; position: absolute; z-index: -1; top: var(--k-caption); bottom: 0; left: var(--width); right: var(--k-inset); border-radius: var(--frame-radius) var(--frame-radius) 0 0;
+  content: ""; position: absolute; z-index: -1; top: var(--k-caption); bottom: 0; left: calc(var(--width) + var(--head-shift)); right: var(--k-inset); border-radius: var(--frame-radius) var(--frame-radius) 0 0;
   background: var(--header); box-shadow: var(--head-ring); clip-path: inset(-1px -1px 0); pointer-events: none; /* (the line under it is the card's) */
 }
-.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: var(--k-inset); right: var(--width); }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: var(--k-inset); right: calc(var(--width) + var(--head-shift)); }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { width: 30px; height: 30px; margin-right: 0; }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { grid-template-columns: calc(16px + var(--k-lead)) repeat(3, var(--k-btn)) minmax(0, 1fr) auto var(--k-last); }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { top: auto; margin: 0 var(--k-pad) 0 0; }
@@ -41,3 +41,13 @@
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .shadcn-drag {
   display: block; position: absolute; top: 0; bottom: 0; left: calc(var(--k-start) + min(var(--k-address), var(--k-crumbs)) + 4px); width: calc(var(--k-address) - var(--k-crumbs) - 100px);
 }
+/* The Library open: the header goes with its page, as far and at the same moment. Where the page slides past the window's edge,
+   so does it; where the page makes room, it does as well, and it's gone under a Library as wide as the window. */
+.arcadia.shadcn:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after,
+.arcadia.shadcn:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .shadcn-drag, .address-bar) { transform: translateX(var(--card-shift)); translate: var(--m-library-offset, none); }
+.arcadia.shadcn[data-side="right"]:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after,
+.arcadia.shadcn[data-side="right"]:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .shadcn-drag, .address-bar) { transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([m-page-slides]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) { --head-shift: var(--card-shift); }
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([m-page-slides]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after,
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([m-page-slides]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .shadcn-drag, .address-bar) { opacity: calc(1 - var(--lib-wide)); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-library-wide-slide], [m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .shadcn-drag, .address-bar) { visibility: hidden; }
