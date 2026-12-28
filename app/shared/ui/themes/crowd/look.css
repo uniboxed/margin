@@ -119,7 +119,7 @@
 }
 @layer margin-panels {
   :host { color-scheme: dark; }
-  .ui-window { border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat, var(--own-paper); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: var(--own-ink); font: 500 14px/20px var(--k-font); }
+  .ui-window { border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--own-paper) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: var(--own-ink); font: 500 14px/20px var(--k-font); }
   .ui-bar { gap: 8px; min-height: 48px; padding: 10px 10px 5px 16px; border: 0; background: none; font: 600 14px/20px var(--k-font); letter-spacing: 0; }
   .ui-title { color: var(--own-ink); font: 600 19px/26px var(--k-font); letter-spacing: 0; }
   .ui-heading { color: var(--t-out); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }

@@ -1,7 +1,7 @@
 /* The themes: a corridor of posters: a sign over the wall, the pictures framed in white on it. */
 @layer margin-theme-store {
   :host { --own-paper: var(--k-page); --own-ink: var(--k-fg); --own-line: var(--k-line); --own-surface: var(--k-field); --own-key: var(--t-focus); --own-button: light-dark(#e0e2dd, #2a2f36); --own-on-button: var(--k-fg); --own-main: light-dark(#14171b, #ffffff); --own-on-main: light-dark(#ffffff, #14171b); color-scheme: inherit; border: 0; border-radius: 0; background: var(--k-page); box-shadow: none; color: var(--k-fg); font: 500 14px/20px var(--k-font); }
-  .t-head { color-scheme: dark; flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 58px; box-sizing: border-box; padding: 11px 14px 6px 20px; background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat, var(--t-sign); color: #ffffff; }
+  .t-head { color-scheme: dark; flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 58px; box-sizing: border-box; padding: 11px 14px 6px 20px; background: linear-gradient(var(--t-sign) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; color: #ffffff; }
   .t-head .ui-title { color: #ffffff; font: 600 24px/32px var(--k-font); letter-spacing: 0; }
   .t-gap { flex: 1; }
   .t-line { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 20px; border-bottom: 1px solid var(--k-line); }
