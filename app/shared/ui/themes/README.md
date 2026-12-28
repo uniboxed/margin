@@ -56,8 +56,9 @@ my-theme/
 
 ## Margin's looks (built-ins on Arcadia's window)
 
-Every built-in but Arcadia is a look: Liquid Glass, Material, Pixel, De Stijl, Transit, Fluent, Adwaita, Carbon, shadcn, One UI,
-Dot Matrix, Metro, Aqua, Aero, Luna and Chicago. A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
+Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
+Windows 7 (`aero`), Windows XP (`luna`) and Windows 95 (`gray`). A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.

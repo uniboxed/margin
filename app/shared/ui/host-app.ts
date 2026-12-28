@@ -383,7 +383,7 @@ export function splitShadows(value: string): string[] {
  * (app/platforms/macos/shell/MarginWindowController.swift `pageGround`). `fills`, each corner's colour outside the card
  * (top left, clockwise), and `edge`, the card's border (width and colour) when it has one. A corner's fill is the colour at the
  * page area's corner point (outside the card's own rounded edge; inside it, its border or what's behind it): of the
- * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: De Stijl's; an offset ink shadow at its bottom right, Pixel's), else
+ * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Mondrian's; an offset ink shadow at its bottom right, Pixel's), else
  * the nearest background an ancestor draws. A blurred shadow is left out (Arcadia's soft card shadow: a few levels
  * darker there on screen). Null: nothing found (the app's window colour is used). Computed styles only: no pixel read.
  * `ground`: the colour Margin draws under the theme at a point of the window (a space's background: ui/runtime.ts
