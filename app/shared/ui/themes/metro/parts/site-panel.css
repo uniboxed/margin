@@ -41,7 +41,7 @@
 .metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) svg.k-i { background: var(--chrome-ink); color: var(--chrome); }
 .metro .site-card button.site-setting { gap: 10px; width: calc(100% + 32px); height: 50px; margin: 0 -16px; padding: 0 16px; font-size: 17px; font-weight: 300; line-height: 1.235; }
 .metro .site-setting > * { pointer-events: none; }
-.metro .site-setting small { display: block; padding: 0; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.231; opacity: 1; }
+.metro .site-setting small { display: block; padding: 0; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.231; text-transform: none; opacity: 1; }
 .metro .site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 0; background: var(--fill); color: #fff; }
 .metro .site-card button.site-setting[aria-pressed=false] svg.k-i { background: none; box-shadow: inset 0 0 0 2px var(--box-line); color: var(--k-surface-muted); }
 .metro .site-card .site-setting[aria-pressed] { color: inherit; }

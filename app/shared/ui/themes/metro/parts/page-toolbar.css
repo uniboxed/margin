@@ -11,7 +11,7 @@
 .metro m-page-toolbar .m-tool-url { padding: 0 10px; background: none; font-size: 17px; font-weight: 300; }
 .metro[m-page-toolbar=compact] m-page-toolbar { padding: 0; }
 .metro[m-page-toolbar=compact] m-page-toolbar .m-tool-url { font-size: 16px; }
-.metro[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 28px; margin-right: -4px; }
+.metro[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 28px; margin-right: -8px; }
 /* Reload and Stop in one place. */
 .metro m-page-toolbar .m-tool-stop { position: absolute; }
 .metro m-page-toolbar:not([m-loading]) .m-tool-stop, .metro m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }

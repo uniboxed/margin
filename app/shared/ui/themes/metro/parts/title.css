@@ -17,6 +17,8 @@
 .metro .look-pivot { flex: none; display: flex; }
 .metro .look-pivot > button { display: none; padding: 0 24px 0 0; color: var(--muted); font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .metro .look-pivot > button:hover { color: var(--fg); }
+/* (A tab let go on a name goes to that space.) */
+.metro .look-pivot > button.m-drop-into { color: var(--accent-ink); }
 .metro .look-pivot > .active + button, .metro .look-pivot > .active + button + button,
 .metro .look-pivot:has(> .active:last-child) > :nth-child(-n+2):not(.active), .metro .look-pivot:has(> .active:nth-last-child(2)) > :first-child:not(.active) { display: block; }
 .metro .look-pivot > :has(~ .active) { order: 1; }
