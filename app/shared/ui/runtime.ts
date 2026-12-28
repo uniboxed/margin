@@ -1794,7 +1794,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (name === 'palette.run' && way === 'background' && request.kind === 'send' && request.payload.background === true) {
       const picked = items.find((i) => i.id === arg);
       if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
-      return sent(name, arg, request.type, request.payload);
+      // (Its row in the sidebar says it's there; with the sidebar away, words do.)
+      const opened = Promise.resolve(send(request.type, request.payload));
+      if (vm?.window.sidebar !== 'open') void opened.then((res: any) => { if (res?.tabId != null) showToast('Opened in a new tab behind'); });
+      render();
+      return true;
     }
     if (name === 'palette.run') {
       // (What was typed and the row picked for it: the host's core learns it, shared/ranking.ts `learned`. A site's

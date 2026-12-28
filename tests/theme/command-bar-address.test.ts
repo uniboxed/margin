@@ -103,6 +103,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.keyboard.press('Escape');
         await closed();
       });
+      await t.test('⌘⏎ with the sidebar hidden: a word that it opened behind', async () => {
+        await page.evaluate(() => { const rt = (window as any).__rt as HarnessRt; Object.assign(rt.host, { sidebarDocked: false }); T.rtSettings({ sidebarPinnedOpen: false }); });
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'hidden');
+        await page.evaluate(() => (window as any).__rt.runtime.openPalette({ newTab: true }));
+        await field.fill('other.example/d');
+        await page.keyboard.press('Meta+Enter');
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.toast);
+        assert.equal(await toast(), 'Opened in a new tab behind');
+        assert.equal((await ui()).open, true, 'the bar stays');
+        await page.keyboard.press('Escape');
+        await closed();
+        await page.evaluate(() => { const rt = (window as any).__rt as HarnessRt; Object.assign(rt.host, { sidebarDocked: true }); T.rtSettings({ sidebarPinnedOpen: true }); });
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'open');
+      });
       await t.test('a click on the address does as ⌘L; ⌘T still opens a new tab', async () => {
         for (const at of ['.margin-sidebar .address', '.m-toolbar-address']) {
           const address = page.locator(at).first();
