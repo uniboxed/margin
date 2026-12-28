@@ -1752,8 +1752,12 @@ function onMessage(msg: any) {
         if (id) runtime?.dispatch('space.switch', id, 'behavior');
       }
       // Margin's own window, its first run (app/platforms/macos/shell/HostedSession.swift): the space it made, in the
-      // space editor for the person to name (the UI's own editor, as a new space opens in it).
-      else if (msg.name === 'edit-space' && host?.appWindow && typeof msg.spaceId === 'string') runtime?.dispatch('space.edit', msg.spaceId, 'behavior');
+      // space editor for the person to name (the UI's own editor, as a new space opens in it). In a sidebar that stays:
+      // hidden, as it is by default, a new person's first look was an empty window (this start alone: kept as they leave it).
+      else if (msg.name === 'edit-space' && host?.appWindow && typeof msg.spaceId === 'string') {
+        if (!(host.getState() as any)?.settings?.sidebarPinnedOpen) runtime?.dispatch('sidebar.toggle', undefined, 'behavior');
+        runtime?.dispatch('space.edit', msg.spaceId, 'behavior');
+      }
       // Margin's own window, the palette's Settings while it hosted (HostedSession.swift openLauncher): its launcher is
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });

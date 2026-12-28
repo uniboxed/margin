@@ -94,8 +94,6 @@ Things to revisit. Remove an item once it's done.
 - **Firefox (decisions/2026-12-26-firefox-pages.md, 2026-12-26-firefox-add-on-signed.md):** the signed add-on in a release, and one
   that updates by itself; "Open Link in New Tab" of its own menu, whose ordinary window stays under
   Margin's; Windows and Linux.
-- **A new person's first look at Margin.app is an empty dark window** (seen 2026-12-26): its sidebar starts hidden, as SPEC.md says for a
-  new space, so the first space's naming card isn't seen. To decide: the sidebar shown at the very first start.
 - **A double-click on the sidebar's empty part with a menu open elsewhere** closes the menu and opens the command bar (seen 2026-12-26,
   Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
