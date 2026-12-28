@@ -9,6 +9,7 @@
 @keyframes mac-hand { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
 .macintosh .opening-icon { display: none; }
 .macintosh .opening-label { position: absolute; top: calc(100% + 10px); max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--blk); font: 400 16px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.macintosh[m-page-state] .opening-label { color: var(--blk); font-weight: 400; }
 /* Put away, or in another window: no watch, its picture in a dotted frame. */
 .macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { background: var(--dotted-i); }
 .macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark.with-icon > .mac-time { display: none; }

@@ -1,5 +1,6 @@
 /* (What stands in the page's place has its rules in loader.css, with the window it's drawn as; here, its buttons.) */
 @layer margin-page-cards {
+  :host > [m-slow-label] { padding: 6px 13px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); color: var(--blk); font: 400 16px/18px var(--k-font); }
   .ui-note { color: inherit; }
   .ui-button { min-width: 108px; }
 }

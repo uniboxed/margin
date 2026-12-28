@@ -4,8 +4,13 @@
   :host { background: none; } /* (nothing goes gray behind a window here) */
   .ui-window { box-shadow: 1px 1px 0 var(--blk); font: 400 16px/20px var(--k-font); }
   .ui-bar { gap: 0; min-height: 27px; padding: 0 0 0 9px; border-bottom: 3px double var(--blk); background: var(--wht); }
+  .ui-bar > svg { width: 16px; height: 16px; margin-right: 7px; }
+  .ui-bar > .ui-title { margin-right: 14px; }
+  button svg { width: 16px; height: 16px; }
   .ui-title { font: 700 16px/20px var(--k-font); }
   .ui-bar .ui-field { flex: 1; height: 24px; min-height: 0; padding: 0 6px; border: 0; background: none; font: 700 16px/20px var(--k-font); }
+  .ui-bar input[type="search"] { height: 20px; margin: 0 9px 0 0; border: 1px solid var(--blk); background: var(--wht); font-weight: 400; line-height: 18px; }
+  .ui-bar .ui-button:disabled { color: var(--blk); background: none; & > svg { mask: var(--thin); } }
   .ui-bar output { padding: 0 9px; opacity: 1; font: 300 12px/14px var(--k-font); }
   .ui-bar .ui-button { min-height: 24px; height: 24px; margin: 0; padding: 0 9px; border: 0; border-left: 1px solid var(--blk); background: none; &::before, &::after { content: none; } }
   .ui-bar .ui-button:is(:active, .ui-on) { background: var(--blk); color: var(--wht); }
@@ -14,9 +19,11 @@
   .more > div { top: 100%; padding: 8px; gap: 8px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
   .more .ui-button { justify-content: center; height: 20px; border: 0; }
   .ui-list { background: var(--wht); }
-  footer { inset: 0; display: block; pointer-events: none; }
+  /* The tools stand beside the board, not over it: the board makes room for them and draws the line between. */
+  .ui-list:not(.grid) { margin-left: 61px; box-shadow: -1px 0 0 var(--blk); }
+  footer { position: static; display: block; height: 0; pointer-events: none; }
   nav { position: absolute; border: 0; border-radius: 0; background: var(--wht); box-shadow: none; padding: 0; gap: 0; }
-  nav:first-child { left: 0; top: 0; bottom: 0; display: grid; grid-template-columns: 30px 30px; align-content: start; width: 62px; max-width: none; border-right: 1px solid var(--blk); }
+  nav:first-child { position: fixed; margin-left: -61px; display: grid; grid-template-columns: 30px 30px; align-content: start; width: 60px; max-width: none; overflow: visible; background: none; }
   nav:last-child { right: 0; bottom: 0; border: solid var(--blk); border-width: 1px 0 0 1px; }
   nav .ui-tool { width: 31px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 0; box-shadow: 0 1px 0 var(--blk), 1px 0 0 var(--blk); background: none; }
   nav:last-child .ui-tool { width: auto; min-width: 31px; padding: 0 7px; box-shadow: 1px 0 0 var(--blk); font: 700 16px/16px var(--k-font); }

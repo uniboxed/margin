@@ -141,6 +141,10 @@
 .macintosh:has(> .mac-desk[data-pattern="#d63031"]), .macintosh [data-pattern="#d63031"] { --desk: var(--p-brick); }
 .macintosh:has(> .mac-desk[data-pattern="#e84393"]), .macintosh [data-pattern="#e84393"] { --desk: var(--p-scale); }
 .macintosh:has(> .mac-desk[data-pattern="#636e72"]), .macintosh [data-pattern="#636e72"] { --desk: var(--p-tile); }
+/* The whole screen: its corners are cut in steps of 5, 3, 2, 1 and 1 points, as the glass had them. */
+.macintosh[data-mode="fullscreen"] { --cut: polygon(0 0, 5px 0, 5px 1px, 3px 1px, 3px 2px, 2px 2px, 2px 3px, 1px 3px, 1px 5px, 0 5px, 0 0, 100% 0, 100% 5px, calc(100% - 1px) 5px, calc(100% - 1px) 3px, calc(100% - 2px) 3px, calc(100% - 2px) 2px, calc(100% - 3px) 2px, calc(100% - 3px) 1px, calc(100% - 5px) 1px, calc(100% - 5px) 0, 0 0); }
+.macintosh[data-mode="fullscreen"] .mac-desk::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: #000; clip-path: var(--cut); transform: scaleY(-1); }
+.arcadia.macintosh[data-mode="fullscreen"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 4; height: 5px; background: #000; clip-path: var(--cut); pointer-events: none; }
 /* The page's window: its frame and the shadow of one point. */
 .macintosh .card-edge { box-shadow: var(--win); }
 /* Nothing open: the bare desktop. The box that puts the sidebar away stands at the end of the menu bar meanwhile. */

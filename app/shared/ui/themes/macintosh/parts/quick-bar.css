@@ -15,7 +15,7 @@
 .quick-bar-root :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .quick-bar-root .quick-copy { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 26px; height: 20px; border-left: 1px solid currentColor; }
 .quick-bar-root .quick-copy > svg { position: absolute; }
-.quick-bar-root .quick-field:not(.copied) .copy-check, .quick-bar-root .quick-field.copied .addr-link { display: none; }
+.quick-bar-root .quick-field:not(.copied) .k-copied, .quick-bar-root .quick-field.copied .addr-link { display: none; }
 .quick-bar-root svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .quick-bar-root .quick-go { flex: none; display: flex; max-width: 45%; border: 1px solid var(--blk); background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
 .quick-bar-root :is(.quick-open, .quick-more) { display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); white-space: nowrap; }

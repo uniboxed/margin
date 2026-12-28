@@ -32,7 +32,7 @@
 .macintosh .launcher .settings.open .settings-summary { margin-bottom: 12px; }
 .macintosh .launcher .setting-group { padding: 12px 0; box-shadow: none; border-top: 1px solid var(--blk); }
 /* The Brief: a sheet of paper, its title over a double line. */
-.macintosh .brief-page { display: block; background: var(--wht); }
+.macintosh .settings-page.brief-page { display: block; background: var(--wht); }
 .macintosh .brief-sheet { box-sizing: border-box; height: 100%; padding: 22px max(28px, calc(50% - 340px)) 48px; overflow: hidden auto; overscroll-behavior: none; }
 .macintosh .brief-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 16px; padding-bottom: 8px; border-bottom: 3px double var(--blk); }
 .macintosh .brief-title { margin: 0; font: 700 16px/20px var(--k-font); }
