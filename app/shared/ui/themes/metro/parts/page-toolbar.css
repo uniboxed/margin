@@ -5,6 +5,10 @@
 .metro m-page-toolbar button { width: 36px; height: auto; align-self: stretch; border-radius: 0; }
 .metro m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 40px; }
 .metro m-page-toolbar button svg.k-i { width: 20px; height: 20px; }
+/* Copied: a check in the link's place for a moment. */
+.metro m-page-toolbar button[data-tool=copy] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.metro m-page-toolbar button[data-tool=copy] svg.k-i > g:nth-child(2), .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:first-child { opacity: 0; animation: none; }
+.metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; animation: none; }
 .metro m-page-toolbar button:enabled:active { background: var(--fill); color: #fff; }
 .metro m-page-toolbar button[aria-expanded=true] { background: color-mix(in srgb, currentColor 16%, transparent); }
 .metro m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
@@ -25,6 +29,7 @@
 @container (max-width: 680px) { .metro m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
 .metro m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 12px; }
 @media (prefers-reduced-motion: no-preference) {
+  .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { animation: metro-over 160ms var(--metro-out); }
   .metro m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); transition: transform 280ms var(--metro-out); }
 }
 /* A pane's own bar, and the name over an app. */

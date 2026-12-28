@@ -79,6 +79,8 @@
 @keyframes metro-turn { from { transform: perspective(900px) rotateY(-24deg); opacity: 0; } }
 @keyframes metro-shown { from { opacity: 0; } }
 @keyframes metro-gone { to { opacity: 0; } }
+/* The other side of a sign turned over: the check in the link's place once an address is copied. */
+@keyframes metro-over { from { transform: scaleX(0); } }
 /* The five dots: in fast, across the middle slowly, out fast. */
 @keyframes metro-dots { 0% { transform: translateX(-30px); opacity: 1; animation-timing-function: cubic-bezier(0, .7, .4, 1); } 22% { transform: translateX(38cqw); opacity: 1; } 54% { transform: translateX(58cqw); opacity: 1; animation-timing-function: cubic-bezier(.6, 0, 1, .3); } 76%, 100% { transform: translateX(100cqw); opacity: 1; } }
 @keyframes metro-dots-all { 0% { transform: translateX(-120px); opacity: 0; } 25%, 75% { opacity: 1; } 100% { transform: translateX(120px); opacity: 0; } }

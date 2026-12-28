@@ -18,6 +18,10 @@
 .metro .margin-sidebar .address-tool:active { background: var(--fill); color: #fff; }
 .metro .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--box-ink); outline-offset: -2px; }
 .metro .margin-sidebar .address-tool svg.k-i { width: 18px; height: 18px; opacity: 1; }
+/* Copied: a check in the link's place for a moment. */
+.metro .margin-sidebar .address-tool svg.k-copied { position: absolute; inset: 0; margin: auto; }
+.metro .margin-sidebar .address-tool svg.k-copied, .metro .margin-sidebar .address-tool[m-copied] svg.addr-link { opacity: 0; animation: none; }
+.metro .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; animation: none; }
 /* (Margin's own for the site: they stay.) */
 .metro .margin-sidebar .address-bar m-site-tools { top: 12px; right: calc(var(--pad) + 2px); height: 30px; transform: none; color: var(--box-ink); }
 .metro .margin-sidebar m-site-tools button { height: 30px; border-radius: 0; }
@@ -31,4 +35,5 @@
 .metro.creating .margin-sidebar .address-bar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .metro :is(m-site-tools button, .margin-sidebar .address-tool):enabled:active svg { transform: scale(.9); }
+  .metro .margin-sidebar .address-tool[m-copied] svg.k-copied { animation: metro-over 160ms var(--metro-out); }
 }

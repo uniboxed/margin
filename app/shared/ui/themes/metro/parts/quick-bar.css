@@ -13,6 +13,9 @@
 .metro .quick-copy { position: absolute; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; }
 .metro .quick-copy > svg { position: absolute; }
 .metro.quick-bar-root .quick-copy svg.k-i { width: 18px; height: 18px; }
+/* Copied: a check in the link's place for a moment. */
+.metro .quick-copy svg.k-copied, .metro [m-copied] .quick-copy svg.addr-link { opacity: 0; animation: none; }
+.metro [m-copied] .quick-copy svg.k-copied { opacity: 1; animation: none; }
 .metro .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--fill); color: #fff; }
 .metro :is(.quick-go, .quick-find) button { flex: none; height: 100%; padding: 0; color: inherit; }
 .metro .quick-go button[m-hover] { background: rgb(0 0 0 / 16%); }
@@ -43,4 +46,7 @@
   .metro :is(.quick-open kbd, .quick-profile) { display: none; }
   .metro .quick-host { max-width: 100%; }
 }
-@media (prefers-reduced-motion: no-preference) { .metro .quick-bar-menu { animation: metro-rise 180ms var(--metro-out); } }
+@media (prefers-reduced-motion: no-preference) {
+  .metro [m-copied] .quick-copy svg.k-copied { animation: metro-over 160ms var(--metro-out); }
+  .metro .quick-bar-menu { animation: metro-rise 180ms var(--metro-out); }
+}
