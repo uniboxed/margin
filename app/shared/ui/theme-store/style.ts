@@ -46,6 +46,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .seg button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
 
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 26px 40px;outline:0}
+.trying .body{padding-bottom:84px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,262px),1fr));gap:24px 20px;list-style:none}
 .card{display:flex;flex-direction:column;min-width:0}
 .pic{order:-1;position:relative;aspect-ratio:16/10;border-radius:var(--rc)}

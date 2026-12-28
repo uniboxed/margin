@@ -171,6 +171,8 @@ export function installThemeStore(rt: Rt) {
     }
     const shown = kept.trying && space && space.id === rt.vm?.space?.id ? space : null;
     const words = shown ? `Trying ${storeThemes(features()).find((x) => x.id === t!.theme)?.name ?? t!.theme} in ${nameOf(shown)}` : '';
+    // (The bar is over the page's foot: its last line is scrolled clear of it.)
+    if (mount) store.classList.toggle('trying', !!words);
     if (words === barSays && (!words || bar?.isConnected)) return;
     barSays = words;
     bar?.remove();
@@ -360,6 +362,8 @@ export function installThemeStore(rt: Rt) {
     const again = kept.turned ? cards.get(kept.turned) : null;
     if (again?.el.isConnected) { again.el.classList.add('live', 'turned'); turned = pointed = again; }
   }
+  /** As far down as before parts of the page were made anew: WebKit moves one scrolled to its end up by what's gone meanwhile. */
+  function backTo(top: number) { if (top && body.scrollTop !== top) body.scrollTop = top; }
   /** Under the cards: a theme of one's own added, and what came of it. */
   let footSays = '';
   function drawFoot(foot: HTMLElement) {
@@ -368,7 +372,7 @@ export function installThemeStore(rt: Rt) {
     const says = JSON.stringify([said('themeImport'), said('themeLink'), said('storeRefresh'), f?.themeStore?.state]);
     if (foot.hidden || (foot.firstChild && says === footSays)) return;
     footSays = says;
-    const had = (root!.activeElement as HTMLElement | null)?.dataset.key;
+    const had = (root!.activeElement as HTMLElement | null)?.dataset.key, top = body.scrollTop;
     const add = (key: string, label: string, about: string) => h('div', { class: 'add' }, h('button', { class: 'b', 'data-key': key, click: () => act(key) }, label), h('p', {}, about), line(key));
     foot.replaceChildren(h('h2', {}, 'Add a theme'),
       add('themeImport', 'Import Theme…', 'A copy of a theme, from a .margintheme file or a folder. A theme runs no code and loads nothing from outside itself.'),
@@ -376,6 +380,7 @@ export function installThemeStore(rt: Rt) {
       ...(f?.themeStore ? [add('themeLink', 'Load Unpacked…', 'For making a theme: Margin follows its folder and draws it again each time you save.'),
         add('storeRefresh', 'Refresh', 'Asks again for the themes other people made.')] : []));
     if (had) foot.querySelector<HTMLElement>(`[data-key="${had}"]`)?.focus({ preventScroll: true });
+    backTo(top);
   }
   /** The arrow keys, from card to card as they lie. */
   function arrows(e: KeyboardEvent) {
@@ -464,6 +469,7 @@ export function installThemeStore(rt: Rt) {
       const fresh = newSpaceTheme(rt.state?.settings, f);
       const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, kept.trying]);
       if (key === at) return;
+      const top = at ? body.scrollTop : 0;
       at = key;
       const had = (root!.activeElement as HTMLElement | null)?.dataset.key ?? null;
       acts.replaceChildren(...actions(t, mine, space && { id: space.id, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '' }, true));
@@ -491,6 +497,7 @@ export function installThemeStore(rt: Rt) {
       facts.replaceChildren(...themeFacts(t, used.map(nameOf), features()).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
       drawMore(more, t);
       if (had && !root!.activeElement) (store.querySelector<HTMLElement>(`[data-key="${win.CSS.escape(had)}"]`) ?? acts.querySelector('button') ?? store.querySelector<HTMLElement>('.one h1'))?.focus({ preventScroll: true });
+      backTo(top);
     };
     refresh();
     body.scrollTop = kept.pageTop;
@@ -548,7 +555,7 @@ export function installThemeStore(rt: Rt) {
       win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important;z-index:1!important'}`;
     root = panelRoot(mount, rt);
     live = h('output', { class: 'sr', 'aria-live': 'polite' });
-    store = h('main', { class: 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
+    store = h('main', { class: barSays ? 'store trying' : 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
     // (Which part has the keyboard, for the page's next draw in another theme. The page is held still while that theme
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });

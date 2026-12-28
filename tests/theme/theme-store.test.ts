@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themesInScope } from './package.ts';
+import { EXAMPLE_THEME, harnessScript, themesInScope } from './package.ts';
 import { mountStore, openRoots, storePage } from './store-page.ts';
 import { home, mountOverlay, stored } from './overlay-fixture.ts';
 import { themePackage } from '../../scripts/build.ts';
@@ -41,6 +41,20 @@ const save = (page: Page, settings: Record<string, unknown>) => page.evaluate((s
   host.setState({ ...state, settings: { ...first, ...s } });
   return new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); });
 }, settings);
+/** On a theme's own page: Remove… asks, the question has the keys, and gives them back; the store stays as it was. */
+async function removeAsked(page: Page) {
+  const shown = await store(page).locator('.one h1').textContent();
+  await store(page).getByRole('button', { name: 'Remove…' }).focus();
+  // (Margin.app asks; its question as it puts it.)
+  await page.evaluate(() => T.rtSetUi({ prompt: { id: 'themeRemove:mine', title: 'Remove “Mine”?', text: 'Spaces that use it go back to Arcadia.',
+    actions: [{ id: 'remove', label: 'Remove', primary: true, danger: true }, { id: 'cancel', label: 'Cancel' }] } }));
+  const question = page.locator('m-prompt [role=alertdialog]');
+  await eventually(async () => assert.equal(await question.locator('button:focus').textContent(), 'Cancel'));
+  await page.keyboard.press('Escape');
+  assert.equal(await question.count(), 0);
+  assert.equal(await store(page).locator('.one h1').textContent(), shown, 'the question closed, not the page behind it');
+  assert.equal(await store(page).locator('button:focus').textContent(), 'Remove…');
+}
 const middle = async (page: Page, id: string) => { const r = (await card(page, id).locator('.pic').boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
 
 for (const [engineName, engine] of enginesInScope(ENGINES)) {
@@ -251,6 +265,7 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.equal(await store(page).locator('.lines').textContent(), 'Choose where to save it…');
           await page.evaluate(() => T.rtSetUi({ settingsStatus: { 'themeExport:mine': { text: 'Saved. Import Theme… reads that file back.', error: false } } } as any));
           assert.equal(await store(page).locator('.lines').textContent(), 'Saved. Import Theme… reads that file back.');
+          await removeAsked(page);
           await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
           await card(page, pick).locator('.cap').click();
           assert.equal(await store(page).getByRole('button', { name: 'Save a Copy…' }).count(), 0, 'never one of Margin\'s own');
@@ -337,6 +352,19 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
     }
   });
 
+  test(`a theme from outside asks as Margin's own do: its question has the keys, ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const { page, errors } = await storePage(browser, script);
+      await mountStore(page, EXAMPLE_THEME, { userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] });
+      await card(page, 'mine').locator('.cap').click();
+      await removeAsked(page);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
   // The theme used is drawn round the store: another runtime, in Margin.app's page. The store comes back where it was.
   test(`the theme store over the change of theme it makes: the same page, place and focus, and the bar of one tried, ${engineName}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
@@ -374,12 +402,20 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
       assert.equal(await store(page).getByRole('button', { name: 'Split', exact: true }).getAttribute('aria-pressed'), 'true');
       const bar = page.locator('[data-theme-try]');
       assert.match((await bar.getByRole('status').textContent())!, /^Trying Material in /);
+      // Down to its page's end: nothing of it under the bar, and there still when the theme's put back.
+      const body = store(page).locator('.body');
+      await body.evaluate((b) => { b.scrollTop = b.scrollHeight; });
+      const down = await body.evaluate((b) => b.scrollTop);
+      const [last, over] = [await store(page).getByText('Use it for new spaces').boundingBox(), await bar.boundingBox()];
+      assert.ok(last!.y + last!.height < over!.y, `the last line ends at ${last!.y + last!.height}, the bar starts at ${over!.y}`);
       await bar.getByRole('button', { name: 'Put Back' }).click();
       assert.deepEqual((await asked()).at(-1), { spaceId: state.spaces![0].id, theme: home.id }, 'the theme it had of its own');
       Object.assign(state.spaces![0], { theme: home.id });
       await show(home);
       await eventually(async () => assert.equal(await drawn(), home.id));
       assert.equal(await bar.count(), 0);
+      // (Less only the room the bar took.)
+      await eventually(async () => { const top = await body.evaluate((b) => b.scrollTop); assert.ok(top > down - 50 && top <= down, `${top}, ${down} before`); });
       await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
       await eventually(async () => assert.ok(await store(page).locator('.body').evaluate((b) => b.scrollTop) > 100, 'the list as far down as it was'));
       // Left for a page: gone. Opened again: its list.

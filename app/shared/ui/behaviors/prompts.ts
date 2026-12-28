@@ -1,11 +1,12 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
-import { arcadiaBuilt } from '../themes/packages.ts';
+import { panelAt } from '../panel-root.ts';
 
 // A confirmation is modal only while its card is on screen. Give it a safe
-// focus target even when every offered action would delete something.
+// focus target even when every offered action would delete something. In every
+// theme, one from outside too: there Return and Escape went to what was behind
+// the question (2026-12-27).
 export function installPrompts(rt: Rt) {
-  if (!arcadiaBuilt(rt.themeInfo.id)) return {};
   const { container, view } = rt;
   let card: HTMLElement | null = null;
   let previous: HTMLElement | null = null;
@@ -38,9 +39,12 @@ export function installPrompts(rt: Rt) {
         return;
       }
       if (card?.isConnected && id === vm.prompt.id) return;
-      const dialog = view.rootElement()?.querySelector<HTMLElement>('m-prompt [role=alertdialog]');
+      const slot = view.rootElement()?.querySelector('m-prompt');
+      const dialog = (slot?.querySelector('[role=alertdialog]') ?? slot?.firstElementChild) as HTMLElement | null | undefined;
       if (!dialog) return;
-      if (!card) previous = container.activeElement as HTMLElement | null;
+      // (Asked in one of Margin's own panels, the theme store: what had the keys in it.)
+      const active = container.activeElement;
+      if (!card) previous = ((active && panelAt(active)?.activeElement) ?? active) as HTMLElement | null;
       card = dialog;
       id = vm.prompt.id;
       card.tabIndex = -1;
