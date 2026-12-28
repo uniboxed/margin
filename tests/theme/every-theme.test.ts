@@ -1,5 +1,6 @@
 // What a person must be able to read or press in every theme, whoever draws it (Arcadia's HTML, or a look's own part):
-// a space's name over what's above its button, a muted tab's speaker, a menu's folders and spaces with their icons.
+// a space's name over what's above its button, a muted tab's speaker, a menu's folders and spaces with their icons, a
+// space's card in the Library, the Brief.
 // Drawn as the sheets are (scripts/theme-surfaces.ts), in WebKit alone, over their invented library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
-  test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces', { skip: absent(engine) }, async (t) => {
+  test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief', { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id] of themesInScope(PACKAGE_THEMES.map((id) => [id, themeDir(id)] as const))) {
@@ -67,6 +68,36 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const spaces = await items();
             assert.deepEqual([named(spaces, 'Kitchen').words, named(spaces, 'Kitchen').emoji], ['Kitchen', '🍋']);
             assert.deepEqual([named(spaces, 'Running').words, named(spaces, 'Running').emoji], ['Running', null], 'a space with no icon: a dot, no empty words');
+            await surface('menu-space').draw(stage);
+            const own = await items();
+            assert.equal(new Set(own.map((i) => i.shape)).size, own.length, `a space's menu: no two rows with the same icon (${own.map((i) => i.words)})`);
+
+            // ---- a space's card in the Library: an open folder open, every name under the one above ----
+            await surface('library-spaces').draw(stage);
+            await stage.still();
+            const card = await page.locator('.lib-card').first().locator('.lc-row').evaluateAll((all) => all.map((e) => ({
+              name: e.querySelector('.lc-title')!.textContent!.trim(), left: Math.round(e.querySelector('.lc-title')!.getBoundingClientRect().left),
+              nested: getComputedStyle(e).getPropertyValue('--depth').trim() > '0',
+              folder: [...e.querySelectorAll('.folder-icon i, .folder-icon svg')].map((i) => getComputedStyle(i).transform + getComputedStyle(i).opacity).join(' '),
+            })));
+            if (card.length) {
+              const row = (name: string) => card.find((r) => r.name === name)!;
+              assert.notEqual(row('Trip').folder, row('Type').folder, 'the folder whose pins are under it is drawn open');
+              assert.deepEqual([...new Set(card.filter((r) => !r.nested).map((r) => r.left))], [row('This week').left], `the names in one line: ${JSON.stringify(card)}`);
+            }
+
+            // ---- the Brief: its words on a ground of its own ----
+            await surface('brief').draw(stage);
+            await stage.still();
+            const brief = await page.locator('.brief-page h1').evaluate((e) => {
+              const parts = (c: string) => { const ctx = new OffscreenCanvas(1, 1).getContext('2d')!; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+              const light = (c: number[]) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+              let ground: number[] | null = null;
+              for (let n: Element | null = e; n && !ground; n = n.parentElement) { const c = parts(getComputedStyle(n).backgroundColor); if (c[3] === 255) ground = c; }
+              const [a, b] = [light(parts(getComputedStyle(e).color)), ground ? light(ground) : NaN];
+              return { ground, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+            });
+            assert.ok(brief.ground && brief.contrast >= 4.5, `the Brief's title on its page: ${JSON.stringify(brief)}`);
             assert.deepEqual(stage.errors, []);
           } finally { await stage.close(); }
         });

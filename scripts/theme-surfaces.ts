@@ -632,7 +632,7 @@ on('smart', 'brief', 'The Brief', { library: full, over: 'own', size: [1100, 760
 
 const quickBar = once(() => bundled("import { createQuickBar } from './quick-bar.ts'; import { loadTheme } from './theme-loader.ts'; globalThis.QB = { createQuickBar, loadTheme };"));
 const QUICK = {
-  quickId: 'quick-1', browser: 'safari', profile: 's-work', host: 'lantern.example', url: 'https://lantern.example/bench', title: 'A bench by the window', space: 'home', spaceName: 'Home', key: '⌘O',
+  quickId: 'quick-1', browser: 'safari', profile: 's-work', host: 'lantern.example', url: 'https://lantern.example/bench', title: 'A bench by the window', space: 'home', spaceName: 'Home', emoji: '◆', color: '#7c86e8', key: '⌘O',
   actions: ['close', 'minimize', 'zoom', 'copy', 'open'], spaces: [{ id: 'studio', name: 'Studio', emoji: '●', color: '#e0865a' }, { id: 'trip', name: 'Lisbon', emoji: '▲', color: '#3fa58a' }],
 };
 const quick = (id: string, title: string, height: number, open: boolean) => add('apart', id, title, (s) => s.aside(980, height, async (page) => {
