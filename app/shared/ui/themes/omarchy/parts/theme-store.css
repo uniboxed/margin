@@ -37,6 +37,7 @@
   .face { box-shadow: 0 0 0 1px var(--o-line); }
   .card:is(:hover, :focus-within) .face, .card:hover .cap b { box-shadow: 0 0 0 2px var(--o-accent); }
   .card:hover .cap b { box-shadow: none; color: var(--o-ink); }
+  .plain { color: var(--o-fg); }
   .cap { padding-top: 8px; }
   .cap b { font-size: 13px; font-weight: 700; }
   .cap .line, .used, .soft, .foot, .head p { color: var(--o-muted); }

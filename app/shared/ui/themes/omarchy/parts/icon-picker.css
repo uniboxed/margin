@@ -26,6 +26,7 @@
   .ui-close { width: 26px; height: 26px; }
   .field, .wheel, .appearance button, .pm button, .presets .nav, .swatches button, .thumb, .fits, .fits button, .slider, .picture .remove, .foot button, [m-thumb], [m-dot], [m-pointer] { border-radius: 0; }
   .field { border: 1px solid var(--o-line); background: radial-gradient(circle, var(--o-line) 0.7px, transparent 1px) 0 0 / 14px 14px, var(--o-bg); box-shadow: none; }
+  [m-picker-empty] { color: var(--o-fg); opacity: 1; }
   .appearance { gap: 4px; }
   .appearance button, .pm button { width: 28px; height: 28px; background: var(--o-bg); box-shadow: inset 0 0 0 1px var(--o-line); color: var(--o-fg); }
   :is(.appearance, .pm) button:hover { background: var(--o-hover); }
