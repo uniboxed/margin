@@ -29,6 +29,7 @@ import { markHover } from './hover-marks.ts';
 import { REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
 type Runtime = ReturnType<typeof createRuntime>;
+type Box = Pick<PageBox, 'left' | 'top' | 'width' | 'height'>;
 /** Margin.app's host as this needs it (host-app.ts). */
 export type StillHost = Host & {
   holdLayout(on: boolean): void,
@@ -70,6 +71,8 @@ const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;d
 // the drawing itself, all of that was painted anew for each step.)
 const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:none;will-change:transform;';
 const LOW = 2147483000;
+// How wide the edge of a focused pane is left uncut for its ring.
+const RING = 4;
 // (Nothing cut. An opening's shape added or taken off paints a drawing anew, another shape for it doesn't: always one.)
 const WHOLE = 'inset(0px)';
 
@@ -85,13 +88,15 @@ type Layer = {
   from: number, to: number, at: number, ms: number, circle: { x: number, y: number, r0: number, r1: number } | null,
   /** What's marked under the pointer in it (hover-marks.ts). */
   hover: Element[],
+  /** Where its focused pane is, as it comes in. */
+  rings: Box[],
   /** The light or dark its sheets are made for, the page's own being the other; null: the page's (the theme's own sheets). */
   scheme: Scheme | null, made: CSSStyleSheet[],
 };
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, floats, cut, remeasure, conceal, style, picture, pointer, press, cameIn, ahead, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, picture, pointer, press, cameIn, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
@@ -113,8 +118,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** Whether something of the page's floats over its page area now (the sidebar out over it, the command bar, a menu): nothing is
    *  cut through that, each drawing's card is as it is. */
   floats(): boolean,
-  /** The page's own drawing cut at `holes`, the card in between, and the space's background under it at `ground`; null: as it is. */
-  cut(holes: readonly PageBox[] | null, ground: readonly PageBox[] | null): void,
+  /** Where a drawing's focused panes are, whose ring is inside them, over their windows; null: the page's own. */
+  rings(runtime: Runtime | null): Box[],
+  /** The page's own drawing cut by `path`, the card in between, and the space's background under it at `ground`; null: as it is. */
+  cut(path: string | null, ground: readonly PageBox[] | null): void,
   /** The page's own layout told again. */
   remeasure(): void,
   /** The page's own drawing out of sight (it stays as it is), or back. */
@@ -139,7 +146,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   let aim: Layer | null = null, whole = false, taken = false; // (`taken`: the page draws the same under it)
   // The card's way: from one page area to another. (`held`: the page's own layout kept from the app meanwhile; `follows`: the
   // app's window follows the ones told.)
-  let way: { from: Geometry, to: Geometry, at: number, ms: number } | null = null;
+  let way: { from: Geometry, to: Geometry, at: number, ms: number, rings: Box[] } | null = null;
   let held = false, follows = false;
   let stands: Geometry | null = null; // where the card is with nothing moving, when that isn't the page's own place (one whole over it)
   let frame = 0, timer: ReturnType<typeof setTimeout> | null = null, wholeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -250,7 +257,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     }
     root.adoptedStyleSheets = [sheet];
     doc.documentElement.append(el);
-    const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], scheme: null, made: [] } as unknown as Layer;
+    const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], rings: [], scheme: null, made: [] } as unknown as Layer;
     try {
       const ui = uiFor(layer);
       drawnOf.set(layer, sourcesOf(layer, ui));
@@ -478,19 +485,27 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   function put(g: Geometry) {
     const top = aim ?? stack[stack.length - 1];
     const holes = top && windowThere(top) ? openings(g) : null, over = floats();
-    const path = holes ? `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, holes)}")` : '';
+    // (A box within an opening is drawn again: a focused pane's ring, where that drawing has it. It came on all at once at the end.)
+    const cutAt = (its: Box[] = []) => (holes ? `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, [...holes, ...ringIn(its, holes)])}")` : '');
+    const path = cutAt();
     // (What floats over the page is in the drawings themselves: only the grounds under them are cut then, or the window under
     // it all was gone until the end.)
     for (const l of stack) {
-      l.inner.style.clipPath = over ? '' : path;
+      l.inner.style.clipPath = over ? WHOLE : cutAt(l.rings) || WHOLE;
       l.ground.style.clipPath = path;
       if (over && hasBackground(l)) l.runtime.groundHoles(holes ?? []);
     }
-    cut(over ? null : holes, holes);
+    cut(over || !holes ? null : cutAt(way?.rings), holes);
     ownGround.style.clipPath = path;
     if (pictured) picture?.cut({ ...cardBox(g), radii: Array(4).fill(g.outer.radius) });
     host.reportLayout({ ...g, ...(top ? { pageHosted: windowThere(top) } : {}) }, { motion: true });
   }
+  /** The edges of `its` that lie in the openings `holes`. */
+  const ringIn = (its: Box[], holes: readonly PageBox[]): PageBox[] => its.flatMap(({ left: x, top: y, width: w, height: h }) =>
+    [[x, y, w, RING], [x, y + h - RING, w, RING], [x, y + RING, RING, h - 2 * RING], [x + w - RING, y + RING, RING, h - 2 * RING]].flatMap(([l, t, bw, bh]) => holes.flatMap((o) => {
+      const left = Math.max(l, o.left), top = Math.max(t, o.top), width = Math.min(l + bw, o.left + o.width) - left, height = Math.min(t + bh, o.top + o.height) - top;
+      return width > 0 && height > 0 ? [{ left, top, width, height, radii: [0, 0, 0, 0] }] : [];
+    })));
   const cardBox = ({ outer: o, container: c }: Geometry) => ({ left: o.left, top: o.top, width: c.width - o.left - o.right, height: c.height - o.top - o.bottom });
   // The card's shadow (a pane's ring) in each theme stays where that theme's card is: gone before the card is far from the old one, in as it
   // comes to the new one.
@@ -524,7 +539,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
         follows = host.perform?.('sidebar.resizing', { on: true, ...(size ? { keep: size } : {}) }) === true;
       }
     }
-    way = { from, to, at, ms };
+    way = { from, to, at, ms, rings: way?.rings ?? rings(null) };
+    if (aim) aim.rings = rings(aim.runtime);
     if (ms && at < Infinity) {
       const part = Math.round(ms * RIM);
       if (aim) { rim('old', edges(null), 0, 0, part); rim('next', edges(aim.runtime), 1, ms - part, part); }

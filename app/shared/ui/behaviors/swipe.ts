@@ -482,6 +482,7 @@ export function installSwipe(rt: Rt) {
     cancelAnimationFrame(s.blendFrame);
     cancelAnimationFrame(s.libFrame);
     rt.next?.slides(false);
+    rt.markSpace(null);
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
     if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
@@ -661,7 +662,7 @@ export function installSwipe(rt: Rt) {
           if (!on()) return;
           cancelAnimationFrame(s.blendFrame);
           s.blendFrame = 0;
-          rt.next?.come(id);
+          if (rt.next?.come(id)) rt.markSpace(id); // (marked as it is once a slide within a theme is in)
         }, nearlyAt(s, at, duration, curved, s.width * COMES));
       }
     } else if (!s.target && s.requested && s.anchor) {
@@ -756,6 +757,7 @@ export function installSwipe(rt: Rt) {
     if (!s || !s.settling || !s.arc) return;
     const x = drawnNow(s);
     s.token++; // (its end never comes)
+    rt.markSpace(null);
     s.settling = false;
     // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
     // synchronously, so there's no need to flush styles on the outgoing rows too.

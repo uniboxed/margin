@@ -157,6 +157,8 @@ export type Rt = {
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
   blendSpace(to: string | null, progress: number): boolean,
+  /** The space marked as the one shown in the list of them, before it's drawn (null: as the state has it). */
+  markSpace(id: string | null): void,
   /** The spaces of other themes, drawn in their own to come in once they've slid in (ui/next-space.ts); null: none here, or this is one. */
   next: NextSpaces | null,
   /** A still drawing (`createRuntime`'s `still`): nothing listened to, nothing made ahead. */
@@ -589,6 +591,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
     return out.space?.id === id ? out : null;
+  }
+
+  // The space `id` marked as the one shown where the spaces are listed (the bar's icons), and nothing else drawn anew: its slide is as good as
+  // over and its own theme comes in over this drawing, which isn't drawn again (behaviors/swipe.ts). Null: as the state has it.
+  let marked: string | null = null;
+  function markSpace(id: string | null) {
+    if (id === marked || destroyed || !vm) return;
+    marked = id;
+    drawn = id === null ? vm : { ...vm, spaces: vm.spaces.map((s) => (s.active === (s.id === id) ? s : { ...s, active: s.id === id })) };
+    view.update(drawn);
   }
 
   // A space sliding in (a swipe's, or a click's or key's slide: behaviors/swipe.ts), as far as it's drawn: Arc changes the
@@ -1189,6 +1201,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
+      marked = null;
       view.holdLauncher = holdLauncher;
       view.update(vm);
       if (moving) motion.after();
@@ -2437,6 +2450,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  one; null if it isn't one. */
     spaceView,
     blendSpace,
+    markSpace,
     slidePage,
     resizePage,
     blendsSpaces: () => themeBlends || background.active(),

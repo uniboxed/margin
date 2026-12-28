@@ -47,7 +47,6 @@ import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
-import { cutOutAll } from '../ui/background.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
 
@@ -778,8 +777,9 @@ function makeNextSpaces() {
       return page ? [...cardParts(page).slice(1), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
     },
     floats: () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); },
-    cut: (holes, ground) => {
-      document.body.style.clipPath = holes ? `path(evenodd, "${cutOutAll(innerWidth, innerHeight, holes)}")` : '';
+    rings: (of) => [...((of ?? runtime)?.view.pageEl?.querySelectorAll('m-pane[m-focused]') ?? [])].map((p) => p.getBoundingClientRect()),
+    cut: (path, ground) => {
+      document.body.style.clipPath = path ?? '';
       runtime?.groundBetween(ground);
     },
     remeasure: () => { lastLayout = ''; measureNow(); },
