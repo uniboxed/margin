@@ -146,7 +146,7 @@
 .arcadia.material[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mat-where { flex: 0 1 auto; order: 4; display: block; min-width: 0; margin-left: 8px; overflow: hidden; color: var(--fg); font: 500 16px/24px var(--k-font); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .material .mat-drag { order: 6; flex: 1; align-self: stretch; min-width: 12px; }
 .arcadia.material[m-page-toolbar] { --k-strip: 48px; }
-@media (prefers-reduced-motion: no-preference) { .material .mat-fab { transition: border-radius 260ms var(--spring), background-color 120ms linear; } }
+@media (prefers-reduced-motion: no-preference) { .material .mat-fab { transition: border-radius 260ms var(--spring); } }
 @media (max-height: 420px) { .material .mat-rail { gap: 8px; padding-bottom: 6px; } .material .mat-fab { width: 48px; height: 48px; } }
 
 /* What Margin draws itself (themes/README.md): Material's own components, in the space's palette. */
