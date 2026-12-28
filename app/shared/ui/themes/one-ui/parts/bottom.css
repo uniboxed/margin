@@ -43,6 +43,7 @@
 .one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { display: none; }
 .one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { content: ""; width: 6px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 46%, transparent); }
 .one-ui .margin-sidebar .spaces[m-crowded] .chip.iconless:is(.active, :hover) .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
+@container u-bar (max-width: 150px) { .one-ui .margin-sidebar .bar .bar-button { width: 32px; } .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex-basis: 28px; } }
 
 /* A space's name over its button, after a moment. */
 .one-ui .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 10px); display: none; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--now); box-shadow: 0 4px 16px rgb(18 21 34 / 24%); color: var(--now-fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
@@ -63,10 +64,11 @@
 .one-ui .u-clock { flex: none; display: flex; flex-direction: column; align-items: flex-end; color: var(--fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .one-ui .u-clock time + time { color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 14px; }
 
-/* Docked: across the window. */
+/* Docked: across the window. (The first pill is as wide as the list, but never so narrow that a space can't be hit.) */
 .arcadia.look.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { z-index: 4; flex-direction: row; align-items: center; gap: 14px; height: var(--k-foot); padding: 0 22px 8px 12px; }
 .arcadia.look.one-ui[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { flex-direction: row-reverse; padding: 0 12px 8px 22px; }
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs { width: calc(var(--width) - 24px); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs { width: max(var(--width) - 24px, 196px); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs:has(.chip:nth-of-type(5)) { width: max(var(--width) - 24px, 240px); }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-dock { flex: 1 1 0; display: flex; justify-content: center; }
 .arcadia.one-ui[data-side="right"] .u-clock { align-items: flex-start; }
 @media (max-width: 860px) { .arcadia.one-ui .u-clock { display: none; } }
