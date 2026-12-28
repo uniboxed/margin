@@ -13,7 +13,7 @@
   --k-accent: #2f7fd0;
   /* Words on the white panes. */
   --k-fg: light-dark(#12202e, #e9f2fa);
-  --k-muted: light-dark(#55677b, #a7b8c9);
+  --k-muted: light-dark(#4b5c70, #a7b8c9);
   --k-line: light-dark(#d3dfeb, #2f4256);
   --k-hover: var(--w-hov);
   --k-press: light-dark(#d5e6f7, #14202c);
@@ -94,6 +94,9 @@
   --w-shine: light-dark(rgb(255 255 255 / 62%), rgb(255 255 255 / 24%));
   /* The taskbar and the dark panes of glass: the same glass, deeper. */
   --w-deep: linear-gradient(rgb(255 255 255 / 20%), rgb(255 255 255 / 7%) 48%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 5%)), linear-gradient(light-dark(rgb(16 38 66 / 78%), rgb(4 9 16 / 72%)), light-dark(rgb(12 30 54 / 82%), rgb(3 7 12 / 80%)));
+  /* A button of glass on it: the light along its edges, smoke behind the words, whatever the space's colour. */
+  --w-key: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 9%) 26%, rgb(255 255 255 / 5%) 48%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 0) 74%, rgb(255 255 255 / 14%)), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
+  --w-key-on: linear-gradient(rgb(255 255 255 / 66%), rgb(255 255 255 / 22%) 27%, rgb(255 255 255 / 15%) 48%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 9%) 72%, rgb(255 255 255 / 40%)), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
   --w-deep-solid: color-mix(in srgb, var(--frame) 26%, light-dark(#12294a, #060c14));
 
   --frame-inset: 7px;

@@ -29,8 +29,8 @@
 .arcadia.aero .site-tiles > div { position: relative; }
 .arcadia.aero .site-card .site-tiles > button, .arcadia.aero .site-card .site-pin { height: 34px; border-color: var(--w-idle-edge); background: var(--w-idle); box-shadow: var(--w-gloss); font-size: 15px; color: var(--w-ink); }
 .arcadia.aero .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
-.arcadia.aero .site-tiles button[data-tool="pin"] { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-color: light-dark(#6d7f93, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#ffffff, #4a5d70), light-dark(#d9e2ec, #26343f)); }
-.arcadia.aero .site-tiles button[data-tool="pin"]::after { content: ""; position: absolute; inset: -5px -4px -4px -5px; }
+.arcadia.aero .site-tiles button[data-tool="pin"] { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-color: light-dark(#6d7f93, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#ffffff, #4a5d70), light-dark(#d9e2ec, #26343f)); }
+.arcadia.aero .site-tiles button[data-tool="pin"]::before { content: ""; position: absolute; inset: -3px -2px -2px -3px; }
 .arcadia.aero .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
 .arcadia.aero .site-card button.site-setting { gap: 9px; height: 42px; padding: 0 5px; color: inherit; font: 13px/16px var(--k-font); }
 .arcadia.aero .site-setting > * { pointer-events: none; }

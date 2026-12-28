@@ -13,7 +13,7 @@
 .aero .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--k-fg); caret-color: currentColor; font: 15px/1.3 var(--k-font); }
 .aero .palette .query::placeholder { color: var(--k-muted); font-style: italic; }
 .aero .palette .query::selection { background: light-dark(#3399ff, #2f7fd0); color: #ffffff; }
-.aero .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 10%) 48%, rgb(0 0 0 / 6%) 50%, rgb(0 0 0 / 0)), var(--site); color: var(--site-ink, #ffffff); font-size: 13px; white-space: nowrap; }
+.aero .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 0) 30%), color-mix(in srgb, var(--site) 84%, oklch(from var(--site-ink, #ffffff) calc((0.6 - l) * 1000) 0 0)); color: var(--site-ink, #ffffff); font-size: 13px; white-space: nowrap; }
 .aero .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px; border-radius: 2px; color: var(--k-muted); font: 13px/1.3 var(--k-font); white-space: nowrap; }
 .aero .palette .site-hint:hover { color: var(--w-link); }
 .aero .palette .site-hint:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
@@ -96,7 +96,7 @@
 .arcadia.aero .start-place:is(:hover, :focus-visible) { border-color: rgb(0 8 18 / 70%); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 14%) 48%, rgb(255 255 255 / 3%) 50%, rgb(255 255 255 / 16%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%); }
 .arcadia.aero .start-place:active { background: rgb(0 0 0 / 34%); }
 .aero .start-line { flex: none; height: 1px; margin: 5px 8px; background: linear-gradient(90deg, rgb(0 0 0 / 0), rgb(0 0 0 / 60%) 20% 80%, rgb(0 0 0 / 0)); box-shadow: 0 1px 0 rgb(255 255 255 / 12%); }
-.arcadia.aero .start-close { flex: none; align-self: flex-start; height: 27px; margin: 0 0 2px 10px; padding: 0 13px; border: 1px solid rgb(0 8 18 / 82%); border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 18%) 48%, rgb(0 0 0 / 12%) 50%, rgb(255 255 255 / 12%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%); color: #ffffff; font: 13px/1 var(--k-font); text-shadow: 0 1px 2px rgb(0 0 0 / 85%); }
+.arcadia.aero .start-close { flex: none; align-self: flex-start; height: 27px; margin: 0 0 2px 10px; padding: 0 13px; border: 1px solid rgb(0 8 18 / 82%); border-radius: 3px; background: var(--w-key); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%); color: #ffffff; font: 13px/1 var(--k-font); text-shadow: 0 1px 2px rgb(0 0 0 / 85%); }
 .arcadia.aero .start-close:is(:hover, :focus-visible) { background: radial-gradient(80% 70% at 50% 105%, rgb(150 225 255 / 80%), rgb(150 225 255 / 0)), linear-gradient(rgb(255 255 255 / 52%), rgb(255 255 255 / 26%) 48%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 20%)); }
 .arcadia.aero .start-close:active { background: rgb(0 0 0 / 40%); }
 .arcadia.aero :is(.start-place, .start-close):focus-visible { outline: 2px solid #9fd2ff; outline-offset: -2px; }

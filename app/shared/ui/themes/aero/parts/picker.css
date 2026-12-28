@@ -35,7 +35,7 @@
 .aero .picker-field [m-knob] { width: 18px; height: 18px; padding: 2px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(20 40 60 / 70%), 0 1px 4px rgb(0 0 0 / 40%); }
 .aero .picker-field [m-knob="key"] { width: 26px; height: 26px; padding: 3px; }
 .aero .picker-field [m-knob] > i { border-radius: 1px; }
-.aero .picker-field [m-picker-empty] { padding: 0 20px; color: #12202e; }
+.aero .picker-field [m-picker-empty] { padding: 0 20px; background: radial-gradient(86px 21px at 50% 50%, rgb(255 255 255 / 58%) 50%, rgb(255 255 255 / 0)); color: #12202e; }
 .aero .picker-options { display: flex; flex-wrap: wrap; gap: 2px 16px; }
 .aero .picker-option { display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 2px; background: none; color: inherit; font: 13px/1.3 var(--k-font); }
 .aero .picker-option::before { content: ""; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid light-dark(#8e8f8f, #6c8299); border-radius: 50%; background: radial-gradient(light-dark(#ffffff, #101a25) 45%, light-dark(#d5d9de, #26343f)); }

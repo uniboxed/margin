@@ -19,6 +19,7 @@
   .editor .tones { border: 0; background: none; }
   .editor .samples button { font-size: 14px; }
   .editor .ui-select { height: 24px; padding: 0 22px 0 6px; border: 1px solid var(--w-btn-edge); opacity: 1; background: var(--w-drop), var(--w-btn); font: 13px/1.2 var(--k-font); }
+  .editor label { min-height: 24px; }
   .editor .ui-check { width: 15px; height: 15px; padding: 0; border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); }
   .editor .ui-check::after { width: 4px; height: 8px; border-radius: 0; background: none; box-shadow: none; transition: none; }
   .editor .ui-check:checked::after { transform: rotate(40deg); }

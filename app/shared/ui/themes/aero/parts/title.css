@@ -7,7 +7,7 @@
 .aero .margin-sidebar .space-title.iconless .emoji { display: grid; place-items: center; }
 .aero .margin-sidebar .space-title.iconless .emoji::after { content: ""; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid color-mix(in srgb, var(--space-color) 70%, #000000); border-radius: 2px; background: linear-gradient(145deg, rgb(255 255 255 / 65%), rgb(255 255 255 / 0) 60%), var(--space-color); }
 .aero .margin-sidebar .title-chevron { position: relative; flex: none; display: grid; place-items: center; width: 17px; height: 26px; padding: 0; }
-.aero .margin-sidebar .title-chevron::after { content: ""; position: absolute; inset: 0 -4px 0 -3px; }
+.aero .margin-sidebar .title-chevron::before { content: ""; position: absolute; inset: 0 -4px 0 -3px; }
 /* The tree's triangle: open, a filled one pointing down and right; shut, an outline pointing right. */
 .aero .tri { position: relative; display: block; width: 9px; height: 9px; transform: rotate(0deg); }
 .aero .tri::before { content: ""; position: absolute; inset: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); background: light-dark(#3a4a5a, #c4d6e8); }
