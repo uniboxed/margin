@@ -58,4 +58,5 @@
 .arcadia.aqua .brief-page .settings-form .actions button { justify-self: stretch; height: auto; min-height: 24px; padding: 3px 12px 4px; font: 400 12.5px/17px var(--k-font); text-align: center; color: var(--gel-words); }
 .arcadia.aqua .brief-page .settings-form .actions .help { padding-top: 4px; font-size: 11.5px; line-height: 15px; }
 .arcadia.aqua .brief-page .settings-form > .help { margin: 0; padding: 0 0 6px; color: var(--k-fg); font-size: 13px; line-height: 18px; }
+.arcadia.aqua .brief-page .settings-form > .actions + .help { padding-top: 8px; }
 @media (max-width: 560px) { .arcadia.aqua .brief-page .settings-form .actions { grid-template-columns: minmax(0, 1fr); } }

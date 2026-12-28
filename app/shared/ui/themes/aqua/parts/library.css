@@ -62,9 +62,10 @@
 /* Spaces: the drawer is a window now, as wide as the room, its lights in a title bar of its own. */
 .aqua .library > .window-controls { position: absolute; z-index: 2; top: 7px; left: 13px; display: flex; margin: 0; visibility: hidden; opacity: var(--lib-wide, 0); }
 .arcadia.aqua:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed]) .library > .window-controls { visibility: visible; }
-.aqua .library::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 0; top: 6px; height: 38px; border-radius: 8px 8px 0 0; pointer-events: none; opacity: 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, var(--stripes), var(--body); box-shadow: inset 0 1px var(--rim), -1px 0 light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)), 0 -1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)); }
+.aqua .library::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 1px; top: 6px; height: 38px; border-radius: 8px 8px 0 0; pointer-events: none; opacity: 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, var(--stripes), var(--body); box-shadow: inset 0 1px var(--rim), -1px 0 light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)), 0 -1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)); }
 .arcadia.aqua:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed]) .library::after { opacity: var(--lib-wide, 0); }
 .arcadia.aqua.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.aqua.library-wide:not([m-sidebar-fixed]) .library::before { inset: 6px 1px var(--lib-end) 8px; border-radius: 8px 8px 0 0; clip-path: none; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 7px 20px rgb(0 0 0 / 48%); }
 .arcadia.aqua[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .aqua .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; overflow: auto hidden; overscroll-behavior: contain; background: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 26%)); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 4px rgb(0 0 0 / 22%); }
 /* (Its desktop is its own ground, which Margin draws in it.) */
@@ -97,7 +98,8 @@
 /* On the right. */
 .arcadia.aqua[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); background-position: 100% 0, 100% 0, 0 0; }
 .arcadia.aqua[data-side="right"] .library::before { left: 0; right: 8px; border-radius: 0 9px 9px 0; clip-path: inset(-1px -16px -16px 0); }
-.arcadia.aqua[data-side="right"] .library::after { left: 0; right: 8px; }
+.arcadia.aqua[data-side="right"] .library::after { left: 1px; right: 8px; }
+.arcadia.aqua[data-side="right"].library-wide:not([m-sidebar-fixed]) .library::before { inset: 6px 8px var(--lib-end) 1px; border-radius: 8px 8px 0 0; }
 .arcadia.aqua[data-side="right"] .library > .window-controls { left: 5px; }
 .arcadia.aqua[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 17px; }
 .arcadia.aqua[data-side="right"] .lib-main { left: 9px; right: 114px; }
