@@ -116,7 +116,14 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
   platinum: look('#6666cc', 0.38, '#5c5c62', '#1e1e24', 0.17),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
-  nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
+  // The workspace: the space's own hue at the slate's depth (--n-ground-light, --n-ground-dark: its look.css), or one color for every
+  // space (ui/theme-own-options.ts `workspace`, `display`). More of the space's color comes over it as over a dark ground in both.
+  nextstep: { space: '#555577', draw: (s, a, { tint: t, workspace, display }) => {
+    const dark = a === 'dark';
+    if (display) return { ground: hex(dark ? '#000000' : '#555555'), under: null };
+    const own = workspace === 'slate' ? (dark ? '#23233a' : '#555577') : workspace ? (dark ? '#262626' : '#555555') : rgbToHex(fromOklch(s, dark ? { L: 0.27, maxC: 0.045 } : { L: 0.46, maxC: 0.055 }));
+    return { ground: tinted(s, 0, own, t), under: null };
+  } },
   // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-more, and theirs in dark), or Ember's brown.
   beos: {
     space: '#4d85c0',

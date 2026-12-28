@@ -1,0 +1,16 @@
+<!-- Every menu: a black title with its name, then a raised cell for every command; no lines between, no pictures. -->
+<template m-part="menu">
+  <m-for each="menu.panels" as="panel">
+    <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+      <div class="nx-title" aria-hidden="true">{{panel.label}}</div>
+      <m-for each="panel.items" as="i">
+        <m-if test="i.separator">
+          <div class="menu-separator" role="separator"></div>
+          <m-else>
+            <button class="menu-item" role="menuitem" title="{{i.hint}}" m-attr:data-icon="{{i.icon}}" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-class:inert="{{i.inert}}" m-attr:aria-disabled="{{i.inert}}" m-action="menu.run" m-arg="{{i.id}}"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">{{i.label}}</span><m-if test="i.hasKeys"><span class="menu-keys">{{i.keys}}</span></m-if><svg class="nx-sub" viewBox="0 0 9 9" aria-hidden="true"><path class="l" d="M8.5 4.5L1.5 8"/><path class="o" d="M1.5 1L8.5 4.5"/><path class="k" d="M1.5 .5v8"/></svg></button>
+          </m-else>
+        </m-if>
+      </m-for>
+    </div>
+  </m-for>
+</template>

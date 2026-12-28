@@ -56,6 +56,7 @@ const FONT_NAMES: Record<string, string> = {
   Figtree: 'Figtree', PressStart2P: 'Press Start 2P', ArkPixel: 'Ark Pixel', Platinum: 'Platinum System, Platinum Views',
   UbuntuSans: 'Ubuntu Sans',
   NotoSans: 'Noto Sans',
+  WorkspaceSans: 'Workspace Sans',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);
 

@@ -1,0 +1,14 @@
+<!-- Render only with a host-confirmed update. These controls stay disabled until the app can tell us its policy and perform
+     a restart. -->
+<m-if test="updateAvailable">
+  <div class="release-slot">
+    <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+      <span class="nx-tbar" aria-hidden="true">New Version</span>
+      <div class="release-title">Margin is ready to update.</div>
+      <div class="release-controls">
+        <button class="nx-key" disabled aria-description="Unavailable">Automatic Updates</button>
+        <button class="restart nx-key" disabled aria-description="Unavailable">Restart</button>
+      </div>
+    </div>
+  </div>
+</m-if>
