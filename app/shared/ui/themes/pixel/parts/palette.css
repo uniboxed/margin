@@ -17,7 +17,7 @@
 .pixel .palette:not(:has(.result)) :is(.px-more, .results) { display: none; }
 .pixel .palette .results { box-sizing: border-box; flex: 0 1 auto; min-height: min(60px, 100%); max-height: calc(var(--rows) * 34px + 16px); margin: 10px 0 0 56px; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); }
 .pixel .palette .result { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 10px 0 24px; }
-.pixel .palette .result[role="option"]::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--accent); clip-path: var(--point); visibility: hidden; }
+.pixel .palette .result[role="option"]::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .palette .result[aria-selected="true"] { background: var(--k-select); color: var(--k-select-fg); }
 .pixel .palette .result[aria-selected="true"]::before { visibility: visible; }
 .pixel .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }

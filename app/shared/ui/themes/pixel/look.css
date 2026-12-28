@@ -25,8 +25,6 @@
   --edge-ink: light-dark(#2b2340, #5a549a);
   --inner: light-dark(#d5cbb8, #3b376b);
   --slot: light-dark(#e7dfcd, #15132e);
-  --k-active: color-mix(in srgb, var(--accent) 22%, var(--win));
-  --k-behind: color-mix(in srgb, var(--accent) 9%, var(--win));
   --k-surface: light-dark(#fffdf6, #151240);
   --k-surface-fg: light-dark(#2b2340, #f3f1fb);
   --k-surface-muted: light-dark(#655d7b, #b3afd6);
@@ -49,8 +47,6 @@
   /* A key to press: its face, a lip of 3 pt under it that goes when it's down. */
   --key: light-dark(#f1e9d6, #2c2866);
   --key-lip: inset 0 -3px 0 light-dark(rgb(43 35 64 / 16%), rgb(0 0 0 / 34%));
-  /* The space's color held dark enough for white words: the plate, a chosen key. */
-  --plate: oklch(from var(--space-color) min(l, .5) min(c, .16) h);
   --k-row: 32px;
   --k-gap: 0px;
   --k-r: 0px;
@@ -84,6 +80,14 @@
   --dither: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 4px 4px;
   font-synthesis: none;
   font-variant-ligatures: none;
+}
+/* What's mixed from the space's color, said again for the copy of a space sliding in, which has its own: the plate (dark
+   enough for white words; a chosen key too), the ▶ (dark enough by day on a yellow space), the rows' washes. */
+.arcadia.pixel, .arcadia.pixel .margin-sidebar .m-swipe-ghost {
+  --plate: oklch(from var(--space-color) min(l, .5) min(c, .16) h);
+  --tip: light-dark(oklch(from var(--accent) min(l, .62) c h), var(--accent));
+  --k-active: color-mix(in srgb, var(--accent) 22%, var(--win));
+  --k-behind: color-mix(in srgb, var(--accent) 9%, var(--win));
 }
 @media (prefers-contrast: more) {
   .arcadia.pixel { --edge-ink: light-dark(#000000, #ffffff); --inner: light-dark(#2b2340, #eceaf7); --k-active: color-mix(in srgb, var(--accent) 32%, var(--win)); }

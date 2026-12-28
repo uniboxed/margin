@@ -7,6 +7,7 @@
 .pixel .margin-sidebar .bar > .bar-button:active { background: var(--press); }
 .pixel .margin-sidebar .bar > .bar-button:active > svg { transform: translateY(2px); }
 .pixel .margin-sidebar .bar > .bar-button:focus-visible, .pixel .margin-sidebar .chip:focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.pixel .margin-sidebar .bar > .bar-button > svg.k-i { opacity: 1; transition: none; }
 .pixel .margin-sidebar .bar .archive { justify-self: start; }
 .pixel .margin-sidebar .bar .add { justify-self: end; }
 .pixel .margin-sidebar .bar .archive-icon.k-i { width: 24px; height: 24px; }

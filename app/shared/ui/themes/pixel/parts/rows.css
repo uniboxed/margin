@@ -6,7 +6,7 @@
 .pixel .margin-sidebar .pins { position: relative; }
 .pixel .margin-sidebar .pins:not(.expanded, .m-drop-end), .pixel .margin-sidebar .pins:not(.has) { display: none; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad) 0 20px; border-radius: 0; background: var(--row, none); font-size: var(--k-size); line-height: 20px; outline: none; }
-.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row)::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--accent); clip-path: var(--point); visibility: hidden; }
+.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row)::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row):hover::before { visibility: visible; opacity: .38; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).active::before { visibility: visible; opacity: 1; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--k-active); color: var(--k-fg); }
@@ -90,7 +90,7 @@
 
 /* A split: its panes in slots side by side in one row. */
 .pixel .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: var(--k-row); padding: 0 4px 0 18px; border-radius: 0; background: var(--row, none); font-size: var(--k-size); line-height: 20px; }
-.pixel .split-row::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--accent); clip-path: var(--point); visibility: hidden; }
+.pixel .split-row::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .split-row:hover::before { visibility: visible; opacity: .38; }
 .pixel .split-row.active { --row: var(--k-active); color: var(--k-fg); }
 .pixel .split-row.active::before { visibility: visible; opacity: 1; }
@@ -120,8 +120,8 @@
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .m-drop-into), .pixel.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .pixel.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin, .new-tab-row):hover:not(.active, .m-drop-before, .m-drop-after)::before { visibility: hidden; }
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
-.pixel .margin-sidebar :is(.m-drop-before::before, .m-drop-after::after) { content: ""; position: absolute; z-index: 1; visibility: visible; opacity: 1; left: 0; right: 0; width: auto; top: -1px; bottom: auto; height: 2px; clip-path: none; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
-.pixel .margin-sidebar .m-drop-after::after { top: auto; bottom: -1px; }
+.pixel .margin-sidebar .m-drop-before.m-drop-before::before, .pixel .margin-sidebar .m-drop-after.m-drop-after::after { content: ""; position: absolute; z-index: 1; visibility: visible; opacity: 1; left: 0; right: 0; width: auto; top: -1px; bottom: auto; height: 2px; clip-path: none; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
+.pixel .margin-sidebar .m-drop-after.m-drop-after::after { top: auto; bottom: -1px; }
 .pixel .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 2px; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
 .pixel .margin-sidebar .tabs.m-drop-into { box-shadow: 0 0 0 2px var(--drop); }
 .pixel .margin-sidebar .drop-hint { display: none; }

@@ -3,7 +3,7 @@ The bundled fonts. Margin never fetches one at run time: the runtime makes FontF
 ark-pixel-10.woff2       What's read: Ark Pixel Font, 10px, proportional, Latin, by TakWolf, release 2026.11.10
                          https://github.com/TakWolf/ark-pixel-font (ark-pixel-font-10px-proportional-ttf.woff2)
                          Changed for Margin, as its licence allows (it reserves no name): its Latin, Greek, Cyrillic, punctuation and
-                         arrows only; the word space one dot narrower; the signs it lacks drawn on its grid
+                         arrows only; the word space one dot narrower, the hyphen and the bullet as narrow as they are drawn; the signs it lacks drawn on its grid
                          (option, control, escape, delete, check, cross, minus, euro, rupee, a few of arithmetic);
                          named "Ark Pixel Margin".
 press-start-2p-*.woff2   The small labels: Press Start 2P, by CodeMan38, from Google Fonts on 2026-11-06, unmodified

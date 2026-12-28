@@ -1,5 +1,5 @@
 /* The space's name: a name plate as a dialogue box has, half over the window's frame. */
-.pixel .margin-sidebar .space-title { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px 0 8px; font-size: 20px; line-height: 24px; }
+.pixel .margin-sidebar .space-title { position: relative; z-index: 1; flex: none; container-type: inline-size; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px 0 8px; font-size: 20px; line-height: 24px; }
 .pixel .px-plate { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin: 0 auto 4px 0; padding: 0 8px; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; }
 .pixel .margin-sidebar .space-title .emoji { flex: none; font-size: 14px; line-height: 20px; text-shadow: 0 0 1px #000, 0 0 1px #000; }
 .pixel .margin-sidebar .space-title.iconless .emoji { display: none; }
@@ -19,3 +19,5 @@
 .pixel .margin-sidebar .space-title:has(.m-renaming) > :is(.title-chevron, .title-more) { display: none; }
 .pixel[m-starting] .space-title .title { width: 76px; height: 12px; background: rgb(255 255 255 / 30%); }
 .pixel[m-starting] .px-coins { visibility: hidden; }
+/* (A slim sidebar: the name before the count.) */
+@container (max-width: 172px) { .pixel .px-coins { display: none; } }

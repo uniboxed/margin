@@ -3,7 +3,7 @@
 .pixel .margin-sidebar .address { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 10px; border-radius: 0; background: var(--field); box-shadow: var(--edge), inset 0 4px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); color: var(--address-fg); font-size: var(--k-size); line-height: 20px; text-align: left; }
 .pixel .margin-sidebar .address:hover { background: var(--field-hover); }
 .pixel .margin-sidebar .address:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
-.pixel .px-prompt { flex: none; width: 8px; height: 14px; background: var(--accent); clip-path: var(--point); }
+.pixel .px-prompt { flex: none; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); }
 .pixel .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .margin-sidebar .address .hint { color: var(--muted); }
 .pixel .margin-sidebar .address-tools { position: absolute; top: 4px; right: 4px; display: flex; visibility: hidden; }
