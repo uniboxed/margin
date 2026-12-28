@@ -1,7 +1,5 @@
-Icons, from Material Design Icons 7.4.47, coloured by Margin, fetched once on
-2026-12-26 (npm package @mdi/svg). Margin never fetches them at run time:
-icons.svg holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 24 by 24: a shape in its
+color, its edge a darker one, a light at its upper left. The arrows, signs and
+player's marks take the ink of what they're on. None is Microsoft's.
 
-https://github.com/Templarian/MaterialDesign
-
-Licence (Apache License 2.0 (Pictogrammers)): LICENSE-MaterialDesignIcons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
