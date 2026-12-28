@@ -270,6 +270,7 @@ export class Stage {
         const top = on.getBoundingClientRect().top;
         const bar = [...document.querySelectorAll('m-page-toolbar')].map((b) => b.getBoundingClientRect()).find((r) => r.height > 0 && Math.abs(r.top - top) < 4);
         if (bar && on === area) el.style.top = `${bar.bottom - top}px`;
+        if (bar || on.hasAttribute('m-tools')) el.style.borderTopLeftRadius = el.style.borderTopRightRadius = '0';
         on.append(el);
       };
       if (runtime.vm.tab?.isApp || /^app:/.test(runtime.vm.tab?.url ?? '')) return put('', area);
