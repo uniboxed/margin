@@ -164,7 +164,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   carbon: [{ id: 'palette', name: 'Shade', sample: ['#ffffff', '#161616'], choices: [scheme(null, 'White and black'), scheme('soft', 'Two grays', swap({ '#ffffff': '#f4f4f4', '#f4f4f4': '#ffffff', '#161616': '#262626', '#262626': '#393939', '#333333': '#474747', '#393939': '#525252' }))] }, front('Gray')],
   shadcn: [{ id: 'palette', name: 'Base color', sample: ['#ececec', '#a3a3a3', '#27272a'], choices: [scheme(null, 'Neutral'), scheme('stone', 'Stone', greys(0.018, 65)), scheme('slate', 'Slate', greys(0.042, 257)), scheme('moss', 'Moss', greys(0.022, 145))] }, front('Gray')],
-  'one-ui': [{ id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.one-ui', 58, 20)] }, front('Gray')],
+  'one-ui': [{ id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.one-ui', 64, 20, '--u-small:.9')] }, front('Gray')],
   dots: [
     { id: 'dot', name: 'The dot', kind: 'accent', help: 'Beside the selected tab.', choices: [own(null, 'Red'), own('space', 'The space’s color')] },
     { id: 'letters', name: 'Names in', choices: [own(null, 'Dots'), own('plain', 'Plain letters', (css) => `${decl(css, ['--matrix'], () => 'var(--k-font)')}.dots .margin-sidebar :is(.space-title,.dots-word){font-weight:600}.dots .dots-status{font-size:12px}`)] },

@@ -1,0 +1,22 @@
+{
+  "sidebar": {
+    "[m-page-toolbar]": "Margin's toolbar over the page takes the page's own bar's place (parts/top.css): the list beside it stays as it is."
+  },
+  "title": {
+    ".iconless": "The large name stands alone, with no icon before it, so a space without one looks the same.",
+    "[data-sidebar]": "The name is the first thing of the list itself, wherever the list is.",
+    "[m-page-toolbar]": "The name is the first thing of the list itself, with the page's toolbar too."
+  },
+  "update": {
+    "prefers-reduced-motion": "Nothing in the update's card moves."
+  },
+  "bottom": {
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is dots in the text's color."
+  },
+  "library": {
+    "[aria-checked]": "Its colors to choose from are the space editor's (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is pale gray, its words Margin's ink; a site's color comes with the ink for it (--site-ink)."
+  }
+}
