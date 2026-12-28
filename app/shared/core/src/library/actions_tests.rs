@@ -234,6 +234,176 @@ fn ids_past_the_envs_are_the_cores_own() {
 }
 
 #[test]
+fn a_clear_closes_the_rows_the_list_shows_and_no_others() {
+    let web =
+        |url: &str, order: u32, used: u32| json!({ "url": url, "spaceId": "a", "order": order, "lastUsed": used });
+    let with = |mut v: Value, key: &str, to: &str| {
+        v[key] = json!(to);
+        v
+    };
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "pins": { "p-1": { "spaceId": "a", "url": "https://pin.example/" }, "p-2": { "spaceId": "a", "url": "https://docs.example/" } },
+        "favorites": { "fav-1": { "scope": "global", "url": "https://fav.example/" }, "fav-2": { "scope": "profile:x", "url": "https://other.example/" } },
+        "tabs": {
+            "t-pin": with(web("https://pin.example/deep", 1, 9), "pinnedBy", "p-1"),
+            "t-fav": with(web("https://fav.example/", 2, 8), "favoriteId", "fav-1"),
+            // (Drawn as the pin it's at, not as a row.)
+            "t-docs": web("https://docs.example/#top", 3, 7),
+            "t-1": web("https://one.example/", 4, 6),
+            "t-2": web("https://two.example/", 5, 5),
+            // (Another profile's favorite: this space doesn't show it.)
+            "t-3": web("https://other.example/", 6, 4),
+            // A split of a favorite's page and a tab: the favorite's stays, alone.
+            "t-4": web("https://four.example/", 7, 10),
+        },
+        "splits": { "spv-1": { "spaceId": "a", "axis": "horizontal", "panes": ["t-4", "t-fav"], "ratios": [0.5, 0.5] },
+                    "spv-2": { "spaceId": "a", "axis": "horizontal", "panes": ["t-1", "t-2"], "ratios": [0.5, 0.5] } },
+    }));
+    let out = run(&s, "clearToday", json!({ "windowId": 1 }), &[]);
+    assert_eq!(out.result, json!(["t-1", "t-2", "t-3", "t-4"]));
+    let gone =
+        |c: &str| out.changes.iter().filter(|x| x.collection() == c && matches!(x, Change::Deleted { .. })).count();
+    assert_eq!((gone("tabs"), gone("pins"), gone("favorites"), gone("splits")), (4, 0, 0, 2));
+    let asked: Vec<(&str, Value, bool)> = out
+        .requests
+        .iter()
+        .map(|r| (r["item"].as_str().unwrap(), r["next"].clone(), r.contains_key("whole") || r.contains_key("along")))
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("t-4", json!("t-fav"), false),
+            ("t-1", json!("t-pin"), true),
+            ("t-2", Value::Null, true),
+            ("t-3", json!("t-pin"), false),
+        ],
+        "its own pane that stays, else the one used last of those that stay"
+    );
+    assert_eq!(picks::after_clear(&s, "a", &CodePointOrder).map(|k| k.id.to_string()), Some("t-pin".into()));
+    let left = run(&s, "clearToday", json!({ "windowId": 1, "favoritesScope": "profile" }), &[]);
+    assert_eq!(
+        left.result,
+        json!(["t-1", "t-2", "t-3", "t-4"]),
+        "favorites each profile's: a pin's page stays all the same"
+    );
+}
+
+#[test]
+fn a_pin_or_a_folder_goes_to_another_space_with_its_pages() {
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } }, "windows": { "1": { "spaceId": "a" } },
+        "folders": { "f-1": { "spaceId": "a", "name": "One", "pos": 0 }, "f-2": { "spaceId": "a", "name": "Two", "parentId": "f-1", "pos": 0 },
+                     "f-b": { "spaceId": "b", "name": "B", "pos": 0 } },
+        "pins": {
+            "p-1": { "spaceId": "a", "url": "https://one.example/", "customTitle": "Uno", "folderId": "f-1", "pos": 1 },
+            "p-2": { "spaceId": "a", "url": "https://two.example/", "folderId": "f-2", "pos": 0 },
+            "p-3": { "spaceId": "a", "url": "https://three.example/", "folderId": null, "pos": 1 },
+            "p-b": { "spaceId": "b", "url": "https://two.example/", "folderId": null, "pos": 1 },
+        },
+        "tabs": {
+            "t-1": { "url": "https://one.example/deep", "spaceId": "a", "order": 1, "pinnedBy": "p-1" },
+            "t-2": { "url": "https://two.example/", "spaceId": "a", "order": 2, "pinnedBy": "p-2" },
+            "t-3": { "url": "https://three.example/", "spaceId": "a", "order": 3 },
+        },
+    }));
+    let of = |out: &Outcome, c: &str, id: &str| {
+        out.changes.iter().find(|x| x.collection() == c && x.id() == id).map(|x| x.to_json()["value"].clone())
+    };
+    let pin = run(&s, "moveToSpace", json!({ "pinId": "p-1", "spaceId": "b" }), &[]);
+    assert_eq!(pin.result, json!("p-1"));
+    let moved = of(&pin, "pins", "p-1").unwrap();
+    assert_eq!(
+        (&moved["spaceId"], &moved["folderId"], &moved["pos"], &moved["customTitle"]),
+        (&json!("b"), &Value::Null, &json!(2), &json!("Uno"))
+    );
+    let page = of(&pin, "tabs", "t-1").unwrap();
+    assert_eq!((&page["spaceId"], &page["pinnedBy"]), (&json!("b"), &json!("p-1")), "its open page with it");
+    // One at its address though never bound to it: the pin's all the same.
+    let page = of(&run(&s, "moveToSpace", json!({ "pinId": "p-3", "spaceId": "b" }), &[]), "tabs", "t-3").unwrap();
+    assert_eq!((&page["spaceId"], &page["pinnedBy"]), (&json!("b"), &json!("p-3")));
+    // Pinned there already: refused. Its own space, one that's gone: nothing.
+    let twice = run(&s, "moveToSpace", json!({ "pinId": "p-2", "spaceId": "b" }), &[]);
+    assert!(twice.ok && twice.result.is_null() && twice.changes.is_empty());
+    assert!(run(&s, "moveToSpace", json!({ "pinId": "p-1", "spaceId": "a" }), &[]).changes.is_empty());
+    assert!(!run(&s, "moveToSpace", json!({ "pinId": "p-1", "spaceId": "x" }), &[]).ok);
+    assert!(!run(&s, "moveToSpace", json!({ "folderId": "x", "spaceId": "b" }), &[]).ok);
+    // A folder with the folder in it; the page pinned there already is left out, its tab a tab where it is.
+    let folder = run(&s, "moveToSpace", json!({ "folderId": "f-1", "spaceId": "b" }), &[]);
+    assert_eq!(folder.result, json!("f-1"));
+    let (one, two) = (of(&folder, "folders", "f-1").unwrap(), of(&folder, "folders", "f-2").unwrap());
+    assert_eq!(
+        (&one["spaceId"], &one["pos"], &two["spaceId"], &two["parentId"]),
+        (&json!("b"), &json!(2), &json!("b"), &json!("f-1"))
+    );
+    assert_eq!(of(&folder, "pins", "p-1").unwrap()["folderId"], json!("f-1"));
+    assert_eq!(of(&folder, "pins", "p-2"), Some(Value::Null), "deleted");
+    assert_eq!(of(&folder, "tabs", "t-1").unwrap()["spaceId"], json!("b"));
+    let left = of(&folder, "tabs", "t-2").unwrap();
+    assert_eq!((&left["spaceId"], left.get("pinnedBy")), (&json!("a"), None));
+    // A selection of pins.
+    let group = json!({ "windowId": 1, "sourceSpace": "a", "spaceId": "b", "selection": [{ "pinId": "p-3" }, { "pinId": "p-1", "tabId": "t-1" }] });
+    let both = run(&s, "moveToSpace", group, &[]);
+    assert!(both.ok, "{:?}", both.error);
+    assert_eq!(
+        (&of(&both, "pins", "p-3").unwrap()["pos"], &of(&both, "pins", "p-1").unwrap()["pos"]),
+        (&json!(2), &json!(3))
+    );
+}
+
+#[test]
+fn a_favorite_or_pin_dropped_in_the_list_is_never_lost() {
+    let app = json!({ "kind": "app", "bundleId": "com.example.music", "name": "Music" });
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } }, "windows": { "1": { "spaceId": "a" } },
+        "favorites": {
+            "fav-shut": { "scope": "global", "url": "https://shut.example/", "title": "Shut", "customTitle": "Mine", "pos": 0 },
+            "fav-open": { "scope": "global", "url": "app://com.example.music", "title": "Music", "pos": 1, "target": app },
+        },
+        "pins": { "p-1": { "spaceId": "a", "url": "https://pin.example/", "title": "Pin", "customTitle": "Named", "folderId": null, "pos": 0 } },
+        "tabs": {
+            "t-1": { "url": "https://one.example/", "spaceId": "a", "order": 4, "lastUsed": 5, "selected": true },
+            "t-music": { "url": "app://com.example.music", "title": "Music", "spaceId": "b", "order": 1, "favoriteId": "fav-open", "target": app },
+        },
+    }));
+    let of = |out: &Outcome, c: &str, id: &str| {
+        out.changes.iter().find(|x| x.collection() == c && x.id() == id).map(|x| x.to_json()["value"].clone())
+    };
+    // Not open: a tab that isn't open, on top, with its name, never the one shown next by itself.
+    let out = run(&s, "removeFavorite", json!({ "favoriteId": "fav-shut", "keep": true, "windowId": 1 }), &["shut"]);
+    let tab = of(&out, "tabs", "t-shut").unwrap();
+    assert_eq!(
+        (&tab["customTitle"], &tab["order"], &tab["lastUsed"], &tab["spaceId"]),
+        (&json!("Mine"), &json!(5), &json!(0), &json!("a"))
+    );
+    let out = run(&s, "unpin", json!({ "pinId": "p-1", "keep": true }), &["pinned"]);
+    let tab = of(&out, "tabs", "t-pinned").unwrap();
+    assert_eq!((&tab["url"], &tab["customTitle"]), (&json!("https://pin.example/"), &json!("Named")));
+    // Open in another space: brought to this one's tabs.
+    let out = run(&s, "removeFavorite", json!({ "favoriteId": "fav-open", "keep": true, "windowId": 1 }), &[]);
+    let tab = of(&out, "tabs", "t-music").unwrap();
+    assert_eq!((&tab["spaceId"], tab.get("favoriteId")), (&json!("a"), None));
+    // Without `keep` (its menu's Remove): as before.
+    assert_eq!(run(&s, "removeFavorite", json!({ "favoriteId": "fav-shut" }), &[]).changes.len(), 2);
+    // On the pins: a pin there, its name, its app and its page with it.
+    let out = run(&s, "pinFavorite", json!({ "favoriteId": "fav-open", "beforeId": "p-1", "windowId": 1 }), &["music"]);
+    assert_eq!(out.result, json!("p-music"));
+    let (pin, tab) = (of(&out, "pins", "p-music").unwrap(), of(&out, "tabs", "t-music").unwrap());
+    assert_eq!(
+        (&pin["pos"], &pin["target"]["kind"], &of(&out, "pins", "p-1").unwrap()["pos"]),
+        (&json!(0), &json!("app"), &json!(1))
+    );
+    assert_eq!((&tab["spaceId"], &tab["pinnedBy"], tab.get("favoriteId")), (&json!("a"), &json!("p-music"), None));
+    let out = run(&s, "pinFavorite", json!({ "favoriteId": "fav-shut", "windowId": 1 }), &["shut"]);
+    assert_eq!(of(&out, "pins", "p-shut").unwrap()["customTitle"], json!("Mine"));
+    // The space has a pin at its address: it stays a favorite.
+    let mut again = values_of(&s, &Map::new());
+    again["pins"]["p-1"]["url"] = json!("https://shut.example");
+    let out = run(&lib(Value::Object(again)), "pinFavorite", json!({ "favoriteId": "fav-shut", "windowId": 1 }), &[]);
+    assert!(out.ok && out.result.is_null() && out.changes.is_empty());
+}
+
+#[test]
 fn a_requests_window_and_target_are_as_js_passes_them() {
     // A space's profile is kept as given (createSpace doesn't cut it; setSpaceProfile does, at 256): a new web item's
     // request names it whole, the item stores it cut (valuesOf's targetOf).

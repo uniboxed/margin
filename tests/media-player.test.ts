@@ -68,6 +68,9 @@ test('mini player: Margin.app\'s sources (a list, by the UI\'s numbers): the one
   assert.equal(buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(4, { playing: false, pausedAt: 1000 })] }, now: 1001 + PAUSE_GRACE_MS }).media, null, '…gone after');
   assert.equal(PAUSE_GRACE_MS, 30_000);
   assert.equal(selectBackgroundMedia([src(3)], { activeTabId: 3 }), null);
+  // Every page in sight, a split's panes, not only the one with the focus.
+  assert.equal(selectBackgroundMedia([src(3)], { activeTabId: 2, activeTabIds: [2, 3] }), null);
+  assert.equal(selectBackgroundMedia([src(3)], { activeTabIds: [2] })?.tabId, 3);
 });
 
 test('mini player: the copy\'s sources: a report pushed for its tab\'s window with its item; paused, 30 s on one timer, then gone; nothing scheduled while nothing is paused', () => {

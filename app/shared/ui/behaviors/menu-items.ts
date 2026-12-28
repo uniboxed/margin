@@ -9,8 +9,8 @@ import type { State } from '../../../../types/margin';
 import type { FavoriteRow, FolderRow, PinRow, SpaceView } from '../view-model.ts';
 import type { Selection } from './tab-selection.ts';
 import { commandKeys } from '../command-view.ts';
-import { FAVORITES_CAP, MAX_FOLDER_DEPTH, favoriteScopeOf, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
-import { normalizeUrl } from '../../../../extension/shared/view.ts';
+import { MAX_FOLDER_DEPTH, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
+import { favoriteRefusal, pinRefusal } from '../room.ts';
 import { layoutOf, panesLie, paneToward, treeOf } from '../../../../extension/shared/split-tree.ts';
 import { themeChoices, spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -125,8 +125,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     };
     for (const f of folders) to(group.loose ? 'Pin to' : 'Move to', f.emoji, destination(f), group.loose ? 'tab.pinAt' : 'pin.move', { folder: f.id });
     if (group.pinned && group.inFolder) add('Remove from Folder', 'pin.move', { folder: null });
-    if (group.loose) for (const sp of state.spaces ?? []) {
-      if (sp.id !== space.id) to('Move to', sp.emoji, sp.name, 'tab.moveToSpace', { space: sp.id });
+    if (group.loose || group.pinned) for (const sp of state.spaces ?? []) {
+      if (sp.id !== space.id) to('Move to', sp.emoji, sp.name, group.loose ? 'tab.moveToSpace' : 'pin.moveToSpace', { space: sp.id });
     }
     if (group.canSplit) add('Open in Split View', 'split.add', undefined, splitKeys(state.settings));
     separator();
@@ -142,9 +142,27 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   const shownPins: PinRow[] = flat
     ? flat.filter((p): p is PinRow => !p.isFolder)
     : pinned.flatMap((p) => (p.isFolder ? p.pins : [p]));
-  const scope = favoriteScopeOf(state as State, space?.id ?? null);
-  const scopeFavs = (state.favorites ?? []).filter((f) => (f.scope || 'global') === scope);
-  const canAddFav = (url: string) => !!url && scopeFavs.length < FAVORITES_CAP && !scopeFavs.some((f) => normalizeUrl(f.url) === normalizeUrl(url));
+  // Add to Favorites, drawn saying why where it can't (the grid is full).
+  const addFavorite = (url: string, action: string, arg: unknown) => {
+    if (!url) return;
+    const why = favoriteRefusal(state, space?.id, url);
+    item('Add to Favorites', action, arg, why ? { inert: true, hint: why } : {});
+  };
+  // A pin's or favorite's page beside the one in front: not for that one itself, Margin's own pages, or with none there.
+  const addSplit = (row: { active: boolean } | null, url: string, action: string, id: string) => {
+    const front = Object.values(state.tabs ?? {}).find((t) => t.active);
+    if (row?.active || !front || /^margin:/i.test(front.url) || /^margin:/i.test(url)) return;
+    item('Add to Split View', action, id);
+  };
+  const toSpaces = (own: string | undefined, action: string, arg: (space: string) => unknown, url?: string) => {
+    const others = (state.spaces ?? []).filter((sp) => sp.id !== own);
+    if (others.length) separator();
+    for (const sp of others) {
+      const why = url ? pinRefusal(state, sp.id, url) : null;
+      const { label, extra } = placed('Move to', sp.emoji, sp.name);
+      item(label, action, arg(sp.id), { ...extra, ...(why ? { inert: true, hint: why } : {}) });
+    }
+  };
   // Ask Smart Intelligence, about the page or app that's shown (the Mac app's, while Ask is on: docs/BRIEF.md): the active
   // row's menu, an open tab's, a pin's or a favorite's.
   const smart = smartState(state.settings);
@@ -166,6 +184,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Remove from Favorites', 'favorite.remove', fav.id);
       if (target.named !== false) item('Rename Favorite', 'favorite.rename', fav.id);
       if (isWeb) item('Copy URL', 'favorite.copyUrl', fav.id);
+      addSplit(shown, fav.url ?? '', 'split.addFavorite', fav.id);
       if (liveTab && shown?.tabId != null) {
         separator();
         if (isWeb) item(liveTab.muted ? 'Unmute Tab' : 'Mute Tab', 'tab.mute', shown.tabId);
@@ -193,6 +212,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const depth = folderDepth(state as State, folder.id, folder.spaceId);
       if (depth < MAX_FOLDER_DEPTH - 1) item('New Subfolder', 'folder.newIn', folder.id);
       if (folder.parentId) item('Move Out of Folder', 'folder.nest', { folder: folder.id, parent: null, before: null });
+      toSpaces(folder.spaceId, 'folder.moveToSpace', (sp) => ({ folder: folder.id, space: sp }));
       separator();
       const links = flat?.find((f): f is FolderRow => f.isFolder && f.id === folder.id)?.pins;
       if (links?.some(p => /^https?:\/\//i.test(p.url))) {
@@ -213,13 +233,15 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (shown?.drifted) item('Reset to Pinned URL', 'pin.reset', pin.id);
       if (shown?.drifted) item('Separate From Pinned Tab', 'pin.separate', pin.id);
       item('Unpin', 'tab.unpin', pin.id);
-      if (canAddFav(pin.url)) item('Add to Favorites', 'favorite.addPin', pin.id);
+      addFavorite(pin.url, 'favorite.addPin', pin.id);
       item('Rename Pin', 'pin.rename', pin.id);
       if (isWeb) item('Copy URL', 'pin.copyUrl', pin.id);
+      addSplit(shown ?? null, pin.url ?? '', 'split.addPin', pin.id);
       separator();
       for (const f of folders) if (f.id !== pin.folderId) place('Move to', f.emoji, destination(f), 'pin.move', { pin: pin.id, folder: f.id, before: null });
       if (shown?.folderId) item('Remove from Folder', 'pin.move', { pin: pin.id, folder: null, before: null });
       item('New Folder with Pin', 'folder.newWithPin', pin.id);
+      toSpaces(pin.spaceId, 'pin.moveToSpace', (sp) => ({ pin: pin.id, space: sp }), pin.url);
       if (liveTab && shown?.tabId != null) {
         separator();
         if (isWeb) item(liveTab.muted ? 'Unmute Tab' : 'Mute Tab', 'tab.mute', shown.tabId);
@@ -239,7 +261,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const isWeb = /^https?:\/\//i.test(url);
       if (live) ask(space?.today.find((t) => t.id === tabId), tabId as number, url);
       item('Pin Tab', 'tab.pin', tabId);
-      if (canAddFav(url)) item('Add to Favorites', 'favorite.add', tabId);
+      addFavorite(url, 'favorite.add', tabId);
       // Split View (docs/PEEK-SPLIT.md §4): a pane's own items; any other row (not one of Margin's own pages) is added to
       // the split of the item in front, or split with it (the row's menu is the chooser of what's added).
       const inSplit = splitOf(tabId);
@@ -413,9 +435,9 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
       group = 'folders'; title = 'Pin to Folder';
     } else if (action === 'pin.move' || action === 'folder.newWithPin') {
       group = 'folders'; title = 'Move to Folder';
-    } else if (action === 'tab.moveToSpace') {
+    } else if (/^(tab|pin|folder)\.moveToSpace$/.test(action)) {
       group = 'spaces'; title = 'Move to Space';
-    } else if (action.startsWith('split.') && action !== 'split.add') {
+    } else if (action.startsWith('split.') && !action.startsWith('split.add')) {
       group = 'split'; title = 'Split View';
     } else if (['tab.markdown', 'tab.easel', 'tab.duplicate', 'tab.unload', 'tab.mute'].includes(action)
         || action.startsWith('linkRules.')) {

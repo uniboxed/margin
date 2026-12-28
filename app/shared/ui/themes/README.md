@@ -952,15 +952,19 @@ host. Immutable: rows that didn't change are the same objects.
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
   `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
-  `splits[]` (`id`, `axis`, `active`, `panes[]` (with `audible`, `muted`, `sound` and `asleep`, as a row's), `ratios`, `count`, `title`) and `hasSplits`,
-  `today` (the other tabs, newest first), `hasToday`, `hasPinned`,
+  `splits[]` (`id`, `axis`, `active`, `panes[]` (each with `audible`, `muted`, `sound` and `asleep` as a tab's row), `ratios`,
+  `count`, `title`) and `hasSplits`,
+  `today` (the other tabs, newest first), `hasToday`, `canClear` (`today.clear` closes something, a split's tabs too:
+  what shows your Clear), `hasPinned`,
   `rows` and `hasRows` (the tab list as Arc draws it: `today` with each of `splits` one row in its newest pane's place,
   so a tab opened after a split is above it; `isSplit` tells them apart. Draw this list, not `splits` then `today`),
   `newTab.active`, `background` (the space's background as stored, null for none: Margin draws it, "A space's
   background" below).
 - `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`/`sound`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
 - `media` (the background mini player: null unless a tab not in front of this window is playing, or paused within the last 30 s; hosted Mac apps later): `title`, `subtitle`, `artwork` (a data URL, or null), `icon`, `letter`, `color`, `playing`, `paused`, `muted`, `sound` (its speaker's name and tooltip: "Mute Tab", "Unmute Tab"), `canPrev`, `canNext`.
-- `toast` (null unless showing; guarded): `id`, `text`.
+- `toast` (null unless showing; guarded): `id`, `text`, `action` (its one button's label, Margin's: `Undo`), `hasAction`. Draw
+  that button with `m-action="toast.run"` and give it `pointer-events: auto`; without one, Margin draws its own toast
+  whenever there's something to press.
 - `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `bare` (it needs no bar), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `split`, `copyUrl`, `close`, `back`, `forward`, `search`).
 - `address`: `url`, `host`, `preview`: what an address button shows, the tab's in front or, while a preview's card is up, that card's
   (`preview` true). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
@@ -1098,6 +1102,8 @@ else is ignored and logged.
   so the control can say so (Arcadia: "Back to Pinned URL", with ⌘ "Separate From Pinned Tab").
   A control's `data-help-kind` (a short lowercase word) is put on its tooltip as `m-kind`, for your CSS to draw it.
 - Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
+- `undo` takes the person's last change of the library back (a Clear, an unpin, a folder deleted, a row moved…), as ⌘Z does while
+  Margin has the keys. `toast.run` presses the toast's button.
 - `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
 - `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
   An empty string restores the theme's default folder icon.
@@ -1243,7 +1249,8 @@ Classes and variables Margin sets for you to style:
   of a solid colour, one that shows on it;
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
-  `m-drop-after`, `m-drop-into`, `m-drop-end` (where it lands), `m-landing`
+  `m-drop-after` (with `m-drop-beside` on a favorite's tile that has others at its sides: the line stands), `m-drop-into`,
+  `m-drop-end` (where it lands), `m-landing`
   (the original stays in the hit test at zero opacity as its copy
   glides in, so keep the row and its pointer events enabled);
 - `m-resizing` (the handle, and the root);

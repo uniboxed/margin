@@ -1,0 +1,367 @@
+//! Undo: the person's last changes of the library, each put back whole by one press (the toast's Undo, or ⌘Z while
+//! Margin has the keys). Kept in memory while Margin runs, beside the library ([`crate::library::Library`]), never in
+//! its set.
+//!
+//! - **What's kept** is what an action changed and nothing else: each record as it was before and as the action left it
+//!   ([`Record`]). Putting it back touches only those: a record the action removed comes back, one it made goes, and of
+//!   one it changed only the fields it changed, and only where they're still as it left them. So a title that came in,
+//!   or a tab opened since, stays.
+//! - **Which actions**: the ones [`words`] knows, asked by the person: the session marks those with `undo` in the
+//!   payload (session/ui.rs), so what Margin closes by itself (the auto-archive) is never offered. Any other action is
+//!   kept too when the page gives it words of its own (`undo: { words, group? }`): several requests with the same
+//!   `group` are one change, undone together.
+//! - **What it says** (`words`): what the toast shows. Empty for a change whose result is in sight or has its own way
+//!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
+//! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
+//!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
+
+use super::*;
+use crate::library::state::{Folder, state_of};
+
+/// The library's own action (never one of the rules' [`ACTION_NAMES`]): `{ windowId, id? }`, the last change undone, or
+/// the one with that id (the toast's).
+pub const UNDO: &str = "undo";
+/// The actions a person asks for that are undone (what each says: [`words`]); the session marks them (session/ui.rs).
+pub const TAKEN: &[&str] = &[
+    "addFavorite",
+    "addToSplit",
+    "clearToday",
+    "closeSplitPane",
+    "closeTab",
+    "createFolder",
+    "createSplit",
+    "deleteFolder",
+    "deleteSpace",
+    "moveFavorite",
+    "moveFolder",
+    "movePin",
+    "moveTab",
+    "moveTabToSpace",
+    "moveToSpace",
+    "nestFolder",
+    "orderSpaces",
+    "pinFavorite",
+    "pinTab",
+    "removeArchive",
+    "removeFavorite",
+    "renameFavorite",
+    "renameFolder",
+    "renamePin",
+    "renameTab",
+    "setFolderIcon",
+    "unpin",
+];
+/// The changes kept, at most.
+const KEPT: usize = 30;
+const WORDS_MAX: usize = 140;
+const GROUP_MAX: usize = 64;
+
+/// One record of the library's an action changed: its value before and after, none where it wasn't there.
+struct Record {
+    collection: &'static str,
+    id: String,
+    before: Option<Value>,
+    after: Option<Value>,
+}
+
+struct Entry {
+    id: u64,
+    window: Value,
+    words: String,
+    group: Option<String>,
+    at: f64,
+    /// The item that was in front in that window's space.
+    front: Option<String>,
+    records: Vec<Record>,
+}
+
+/// The changes that can be undone, the last one last.
+#[derive(Default)]
+pub struct Undo {
+    entries: Vec<Entry>,
+    last: u64,
+}
+
+impl Undo {
+    /// An action (its name, its payload) just done, before it's stored: kept when the person asked for it and it can be
+    /// undone. `before`: a record as it's stored now.
+    pub fn note(
+        &mut self,
+        s: &LibState,
+        (action, payload): (&str, &Value),
+        out: &Outcome,
+        before: &dyn Fn(&str, &str) -> Option<Value>,
+        at: f64,
+        compare: &dyn LocaleCompare,
+    ) {
+        let Some(asked) = payload.get("undo").and_then(Value::as_object) else { return };
+        if out.changes.is_empty() {
+            return;
+        }
+        let given = asked.get("words").and_then(Value::as_str).map(|w| js::slice16(js::trim(w), WORDS_MAX).to_owned());
+        let Some(words) = given.or_else(|| words(s, action, payload, out)) else { return };
+        let group = some_id(asked.get("group").and_then(Value::as_str)).map(|g| js::slice16(g, GROUP_MAX).to_owned());
+        let window = asked.get("window").filter(|w| w.is_i64()).cloned().unwrap_or(Value::Null);
+        let shown = window_space(s, window.as_i64().map(|w| w.to_string()).as_deref());
+        let front =
+            shown.and_then(|sp| kept::front_item_of(s.kept.values(), sp, None, compare)).map(|k| k.id.to_string());
+        let records = out.changes.iter().map(|c| Record {
+            collection: c.collection(),
+            id: c.id().to_owned(),
+            before: before(c.collection(), c.id()),
+            after: match c {
+                Change::Set { value, .. } => Some(value.clone()),
+                Change::Deleted { .. } => None,
+            },
+        });
+        if let Some(e) = self.entries.last_mut().filter(|e| group.is_some() && e.group == group) {
+            for r in records {
+                match e.records.iter_mut().find(|x| x.collection == r.collection && x.id == r.id) {
+                    Some(had) => had.after = r.after,
+                    None => e.records.push(r),
+                }
+            }
+            e.at = at;
+            return;
+        }
+        self.last += 1;
+        self.entries.push(Entry { id: self.last, window, words, group, at, front, records: records.collect() });
+        if self.entries.len() > KEPT {
+            self.entries.remove(0);
+        }
+    }
+
+    /// What a window's state says of it (its key `undo`, no braces around): the last change, none: nothing to undo.
+    pub fn text(&self) -> Option<String> {
+        let e = self.entries.last()?;
+        let at = crate::protocol::number(e.at).unwrap_or(Value::Null);
+        Some(format!("\"undo\":{}", json!({ "id": e.id, "window": e.window, "words": e.words, "at": at })))
+    }
+
+    /// The last change undone (or the one the payload's `id` names), on the library as it is now (`s`, its `values`): one
+    /// with nothing left to put back is passed over. Its result: null when nothing was undone.
+    pub fn perform(
+        &mut self,
+        s: &LibState,
+        values: &Map<String, Value>,
+        payload: &Value,
+        now: f64,
+        compare: &dyn LocaleCompare,
+    ) -> Outcome {
+        let empty = Map::new();
+        let p = payload.as_object().unwrap_or(&empty);
+        let mut cx = Cx { p, now, ids: Ids::new(Vec::new()), requests: Vec::new(), compare };
+        let named = p.get("id").filter(|v| !v.is_null()).map(Value::as_u64);
+        loop {
+            let at = match named {
+                Some(id) => self.entries.iter().position(|e| Some(e.id) == id),
+                None => self.entries.len().checked_sub(1),
+            };
+            let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
+            let mut next = put_back(s, &e, values, &cx);
+            if next.is_none() && named.is_none() {
+                continue;
+            }
+            if let (Some(after), Some(front)) = (&next, front_again(s, &e, &cx))
+                && let Some(k) = after.kept.get(front).cloned()
+            {
+                cx.push(item_request("activateTab", cx.window_id(), &k));
+                next = Some(used(after, front, cx.win().as_deref(), now));
+            }
+            let changes = next.map_or_else(Vec::new, |after| diff(s, &after));
+            let result = if changes.is_empty() { Value::Null } else { json!({ "id": e.id }) };
+            return Outcome { ok: true, result, error: None, changes, requests: cx.requests };
+        }
+        Outcome { ok: true, result: Value::Null, error: None, changes: Vec::new(), requests: Vec::new() }
+    }
+}
+
+/// The library with `e`'s records put back; none when none of them is to be.
+fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Option<LibState> {
+    let mut values = values.clone();
+    let here = |values: &Map<String, Value>, c: &str, id: &str| values.get(c).and_then(|l| l.get(id)).cloned();
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_owned();
+    // The pages archived then and out of the archive now: opened again since.
+    let mut opened: Vec<String> = e
+        .records
+        .iter()
+        .filter(|r| r.collection == "archive" && r.before.is_none() && here(&values, "archive", &r.id).is_none())
+        .filter_map(|r| r.after.as_ref().map(|a| text(a, "url")))
+        .collect();
+    let mut returned: Vec<(&'static str, &str)> = Vec::new();
+    let mut any = false;
+    for r in &e.records {
+        let now = here(&values, r.collection, &r.id);
+        let back = match (&r.before, &r.after, now) {
+            (None, _, Some(_)) => None,
+            (Some(before), None, None) => {
+                if r.collection == "tabs" {
+                    let url = text(before, "url");
+                    if let Some(i) = opened.iter().position(|u| *u == url) {
+                        opened.remove(i);
+                        continue;
+                    }
+                }
+                returned.push((r.collection, &r.id));
+                Some(before.clone())
+            }
+            (Some(before), Some(after), Some(now)) => {
+                let back = unchanged_back(before, after, &now);
+                if back == now {
+                    continue;
+                }
+                Some(back)
+            }
+            _ => continue,
+        };
+        any = true;
+        let list = values.entry(r.collection).or_insert_with(|| Value::Object(Map::new()));
+        let Some(list) = list.as_object_mut() else { continue };
+        match back {
+            Some(v) => {
+                list.insert(r.id.clone(), v);
+                list.sort_keys();
+            }
+            None => {
+                list.shift_remove(&r.id);
+            }
+        }
+    }
+    if !any {
+        return None;
+    }
+    let mut next = state_of(&values, cx.compare);
+    // (What came back, checked against what's there now: a space gone since, an address pinned again since.)
+    let home: Option<Str> = window_space(&next, cx.win().as_deref()).map(Str::from);
+    let came = |c: &str, id: &str| returned.iter().any(|(rc, rid)| *rc == c && *rid == id);
+    if let Some(home) = home {
+        let lost = |id: &Str| !has_space(&next, id);
+        let items: Vec<Rc<Item>> =
+            next.kept.values().filter(|k| came("tabs", &k.id) && lost(&k.space_id)).cloned().collect();
+        let pins = next.pins.iter().map(|p| match came("pins", &p.id) && lost(&p.space_id) {
+            true => Rc::new(Pin { space_id: home.clone(), folder_id: None, ..(**p).clone() }),
+            false => p.clone(),
+        });
+        let folders = next.folders.iter().map(|f| match came("folders", &f.id) && lost(&f.space_id) {
+            true => Rc::new(Folder { space_id: home.clone(), parent_id: None, ..(**f).clone() }),
+            false => f.clone(),
+        });
+        let (pins, folders) = (Rc::new(pins.collect()), Rc::new(folders.collect()));
+        (next.pins, next.folders) = (pins, folders);
+        for k in items {
+            let k = Rc::new(Item { space_id: home.clone(), ..(*k).clone() });
+            Rc::make_mut(&mut next.kept).insert(k.id.clone(), k);
+        }
+    }
+    let twice_pinned = |p: &Pin| {
+        came("pins", &p.id)
+            && s.pins.iter().any(|x| x.space_id == p.space_id && js::normalize_url(&x.url) == js::normalize_url(&p.url))
+    };
+    if next.pins.iter().any(|p| twice_pinned(p)) {
+        next.pins = Rc::new(next.pins.iter().filter(|p| !twice_pinned(p)).cloned().collect());
+    }
+    let twice_favorite = |f: &Favorite| {
+        came("favorites", &f.id)
+            && s.favorites.iter().any(|x| {
+                favorites::scope_of(x) == favorites::scope_of(f)
+                    && js::normalize_url(&x.url) == js::normalize_url(&f.url)
+            })
+    };
+    if next.favorites.iter().any(|f| twice_favorite(f)) {
+        next.favorites = Rc::new(next.favorites.iter().filter(|f| !twice_favorite(f)).cloned().collect());
+    }
+    Some(splits::settle_splits(&super::super::model::settle_bindings(&next)))
+}
+
+/// A record as it is now with what the action changed in it put back: each field it changed that's still as it left it.
+fn unchanged_back(before: &Value, after: &Value, now: &Value) -> Value {
+    let (Some(b), Some(a), Some(n)) = (before.as_object(), after.as_object(), now.as_object()) else {
+        return if same(Some(now), Some(after)) { before.clone() } else { now.clone() };
+    };
+    let mut out = n.clone();
+    for key in b.keys().chain(a.keys().filter(|k| !b.contains_key(*k))) {
+        if same(b.get(key), a.get(key)) || !same(n.get(key), a.get(key)) {
+            continue;
+        }
+        match b.get(key) {
+            Some(v) => out.insert(key.clone(), v.clone()),
+            None => out.shift_remove(key),
+        };
+    }
+    Value::Object(out)
+}
+
+/// The same value, a number whichever way it's written (`5`, `5.0`).
+fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (Some(Value::Number(a)), Some(Value::Number(b))) => a.as_f64() == b.as_f64(),
+        _ => a == b,
+    }
+}
+
+/// The item shown again once `e` is undone: the one in front when it was done, if that closed it, or if it changed the
+/// split that's on screen now. None: what's shown stays.
+fn front_again<'e>(s: &LibState, e: &'e Entry, cx: &Cx) -> Option<&'e str> {
+    let front = e.front.as_deref()?;
+    let closed = |r: &&Record| r.collection == "tabs" && r.id == front && r.before.is_some() && r.after.is_none();
+    if e.records.iter().any(|r| closed(&r)) {
+        return (!s.kept.contains_key(front)).then_some(front);
+    }
+    let shown = window_space(s, cx.win().as_deref()).and_then(|sp| front_of(s, sp, None, cx))?;
+    let panes = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
+    let holds = |l: Option<&Vec<Value>>| l.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)));
+    let changed = |r: &'e Record| {
+        let (before, after) = (panes(&r.before), panes(&r.after));
+        r.collection == "splits" && before != after && (holds(before) || holds(after))
+    };
+    e.records.iter().any(changed).then_some(front)
+}
+
+/// What an action's undo is offered with; none: an action that isn't undone, or that took nothing away.
+fn words(s: &LibState, action: &str, payload: &Value, out: &Outcome) -> Option<String> {
+    let gone = |c: &str| -> Vec<&str> {
+        let of = |x: &Change| x.collection() == c && matches!(x, Change::Deleted { .. });
+        out.changes.iter().filter(|x| of(x)).map(Change::id).collect()
+    };
+    let space = |key: &str| {
+        let id = payload.get(key).and_then(Value::as_str)?;
+        space_of(s, id).map(|sp| sp.name.to_string()).filter(|n| !n.is_empty())
+    };
+    let quiet = Some(String::new());
+    if !TAKEN.contains(&action) {
+        return None;
+    }
+    match action {
+        "closeTab" | "closeSplitPane" => match gone("tabs")[..] {
+            [] => None,
+            // (A page has ⇧⌘T too. An app hasn't.)
+            [one] => match s.kept.get(one).map(|k| &k.target) {
+                Some(LibTarget::App { name, .. }) => Some(format!("Closed {name}")),
+                _ => quiet,
+            },
+            ref many => Some(format!("Closed {} Tabs", many.len())),
+        },
+        "clearToday" => match gone("tabs").len() {
+            0 => None,
+            1 => Some("Closed 1 Tab".into()),
+            n => Some(format!("Closed {n} Tabs")),
+        },
+        "unpin" => match gone("pins").len() {
+            0 => None,
+            1 => Some("Unpinned Tab".into()),
+            n => Some(format!("Unpinned {n} Tabs")),
+        },
+        "removeArchive" => match gone("archive").len() {
+            0 => None,
+            1 => Some("Deleted Archived Tab".into()),
+            n => Some(format!("Deleted {n} Archived Tabs")),
+        },
+        "removeFavorite" => Some("Removed Favorite".into()),
+        "deleteFolder" => Some("Deleted Folder".into()),
+        "deleteSpace" => Some(space("spaceId").map_or_else(|| "Deleted Space".into(), |n| format!("Deleted “{n}”"))),
+        "moveTabToSpace" | "moveToSpace" => space("spaceId").map(|n| format!("Moved to {n}")).or(quiet),
+        // (A pinned page put in a split leaves the pinned area: the one part of it that isn't on screen.)
+        "addToSplit" | "createSplit" if !gone("pins").is_empty() => Some("Moved out of Pinned".into()),
+        _ => quiet,
+    }
+}

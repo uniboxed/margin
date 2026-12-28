@@ -36,7 +36,7 @@ form button:hover{background:color-mix(in srgb,var(--own-main,var(--m-go)) 88%,b
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
 section{padding:9px 5px;border-bottom:1px solid var(--m-wash);gap:4px}
 section button{font-size:12px;padding:5px}
-label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.78;line-height:1.4;border-radius:5px}
+label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.9;line-height:1.4;border-radius:5px}
 label:hover,label:focus-within{opacity:1}label:focus-within{outline:2px solid Highlight;outline-offset:1px}
 label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}
 label svg{flex:none;width:9px;height:9px;stroke-width:3}

@@ -70,7 +70,8 @@ export type UiState = {
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
      *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
-  toast?: { id: string, text: string } | null,
+  /** `action`: its one button's label (Undo), none without. */
+  toast?: { id: string, text: string, action?: string } | null,
   /** What's being downloaded, for the Library button's mark (behaviors/downloads.ts): how much of it, 0 to 1 (null: not known). */
   downloads?: { part: number | null } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
@@ -215,7 +216,10 @@ export type FolderCardView = {
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
+  /** As a tab's row. */
   audible: boolean, muted: boolean, sound: RowSound, asleep: boolean,
+  /** A tab of the list's (not a pin's or favorite's page, which Clear leaves open). */
+  loose: boolean,
 };
 export type SplitRow = {
   kind: 'split', isSplit: true, id: string, axis: 'horizontal' | 'vertical',
@@ -251,6 +255,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** Clear closes something: a tab's row, or a split with a tab of the list's in it. */
+  canClear: boolean,
   /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
   crowd: number,
   newTab: { active: boolean },
@@ -364,7 +370,8 @@ export type EditorView = {
 export type NoticeAction = { id: string, label: string, primary: boolean, danger: boolean };
 export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean };
 export type PromptView = NoticeView & { title: string };
-export type ToastView = { id: string, text: string };
+/** `action`: its one button's label (`toast.run` presses it), '' with none. */
+export type ToastView = { id: string, text: string, action: string, hasAction: boolean };
 export type MediaView = {
   id: string, source: 'tab' | 'app', tabId: number | string | null,
   title: string, subtitle: string, artwork: string | null, icon: string | null,
@@ -736,7 +743,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
   const notice = ui.notice ? noticeView(ui.notice) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
-  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140) } : null;
+  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140), action: String(ui.toast.action ?? '').slice(0, 24), hasAction: !!ui.toast.action } : null;
   const downloading = ui.downloads ? { part: ui.downloads.part ?? 0, unsure: ui.downloads.part == null } : null;
   const gesture = ui.gesture ? gestureView(ui.gesture) : null;
   // (Margin's own words: the name is the app's or the item's, as Margin.app says it.)
@@ -764,7 +771,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -832,6 +839,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // Combined Split View rows (Arc's single capsule row in the sidebar for 2–4 panes):
   const splitMemberIds = new Set<string>();
   const splits: SplitRow[] = [];
+  const listed = new Set(rawToday.map((t) => String(t.id)));
   // Each split's panes by both their ids (the pane's, its tab's), for its place in the list (`rows`).
   const membersOf = new Map<string, string[]>();
   // Open tabs by their Margin tab's id (a pane named so), indexed once a split asks (the first with an id, as find).
@@ -867,6 +875,7 @@ function fresh(input: ViewModelInput): ViewModel {
         muted: !!live?.muted,
         sound: soundOf(live),
         asleep: !!live?.sleeping,
+        loose: listed.has(String(tabId)),
       });
     });
     if (panes.length < 2) continue;
@@ -976,6 +985,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
     newTab: { active: !!view.newTab.active },
@@ -1169,7 +1179,9 @@ function fresh(input: ViewModelInput): ViewModel {
       pausedAt: null,
     });
   }
-  const eligible = backgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
+  // (Every pane of the split on screen is in sight, not just the one with the focus.)
+  const inSight = [current?.id, ...(splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
+  const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {

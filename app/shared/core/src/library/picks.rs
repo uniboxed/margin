@@ -4,9 +4,11 @@
 //! these; the state a Margin window draws says their answers ahead (`picks`, with the split's limits: [`text`]), so the
 //! page draws a click at once with the core's answer, never its own guess of it (app/shared/ui/picks.ts).
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::rc::Rc;
 
+use super::actions::loose_items;
 use super::js::LocaleCompare;
 use super::model::{kept, splits};
 use super::snapshot::write_str;
@@ -29,6 +31,12 @@ pub fn after_close<'s>(s: &'s LibState, k: &Item, compare: &dyn LocaleCompare) -
     split_next(s, &k.id).and_then(|id| s.kept.get(&id)).or_else(|| split_partner(s, k, compare))
 }
 
+/// `clearToday`'s next: the item used last of those that stay in the space (a pin's or favorite's, open as it was).
+pub fn after_clear<'s>(s: &'s LibState, space_id: &str, compare: &dyn LocaleCompare) -> Option<&'s Rc<Item>> {
+    let going: HashSet<&str> = loose_items(s, space_id, false).iter().map(|k| &*k.id).collect();
+    kept::front_item_of(s.kept.values().filter(|k| !going.contains(&*k.id)), space_id, None, compare)
+}
+
 /// The item shown once a whole split closes (its `panes`, the one in front first): its space's item used last but its
 /// panes (a pin's or Favorite's too, as after any close); none for a space with no other item.
 pub fn after_split_close<'s>(s: &'s LibState, panes: &[Rc<Item>], compare: &dyn LocaleCompare) -> Option<&'s Rc<Item>> {
@@ -48,7 +56,7 @@ pub fn split_next(s: &LibState, id: &str) -> Option<Str> {
 }
 
 /// What a Margin window's state says of them (its keys `picks` and `splitLimits`, no braces around): each space's item
-/// a switch shows (`spaces`), each item's next after its close (`afterClose`) and the one it's split with
+/// a switch shows (`spaces`) and the one shown once its tabs are cleared (`afterClear`), each item's next after its close (`afterClose`) and the one it's split with
 /// (`splitWith`), those with none left out; a pane's least size (the session's `PANE_LEAST`) and a split's most panes.
 /// Each space's two items used last are found once: the comparison is a total preorder and the first of equals is
 /// kept, so the item used last but `k` is the space's first unless `k` is it, then its second (the tests check it
@@ -84,6 +92,13 @@ pub fn text(s: &LibState, compare: &dyn LocaleCompare) -> String {
     for (sp, front, _) in &fronts {
         if let Some(front) = front {
             entry(&mut out, &mut first, sp, &front.id);
+        }
+    }
+    out.push_str("},\"afterClear\":{");
+    first = true;
+    for sp in s.spaces.iter() {
+        if let Some(next) = after_clear(s, &sp.id, compare) {
+            entry(&mut out, &mut first, &sp.id, &next.id);
         }
     }
     out.push_str("},\"afterClose\":{");

@@ -682,7 +682,8 @@ Each step its own branch, tests in both engines, the gate once before main.
   (⌥⌘N), New Space…, View Library, View Archive, Settings, each Settings category (Appearance, Themes, Tab, Browsing,
   App Settings, Link Rules, Edit Keyboard Shortcuts; one the platform's Settings doesn't draw is left out).
 - **Left out:** New Window (Margin.app's page couldn't ask for a window: the core's `ui_request` had no `newWindow`;
-  ⌘N and Margin's menu did it; in since step 6, below), Undo / Redo (no undo stack), Reset
+  ⌘N and Margin's menu did it; in since step 6, below), Undo / Redo (no undo stack then; one for the sidebar
+  since 2026-12-28, decisions/2026-12-28-undo-and-clear.md, ⌘Z and a toast's button), Reset
   Tab / Replace Pin (not asked; the sidebar's menus have them), Margin full screen (Chrome extension only, no UI there
   now), Arc's Notes, Easels, Boosts, extensions, Join meeting, Arc Max.
 - **The Actions scope** (Arc's `typeTravel`): **Tab with nothing typed** (as Tab enters a site's search; Tab again with

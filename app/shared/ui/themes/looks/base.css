@@ -219,6 +219,7 @@
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile.active { background: var(--k-active); box-shadow: var(--k-active-shadow); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile :is(.avatar, .avatar.app) { width: var(--k-icon, 16px); height: var(--k-icon, 16px); }
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .look-name { display: block; flex: 1; }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile > .fav-sound { position: relative; inset: auto; flex: none; width: 20px; height: 22px; }
 
 /* The spaces' names at the bottom (.look-names): up to four, whole (a long one cut at 96px); more, or no room for them
    (Margin says so, m-crowded), and they're Arcadia's icons again. */
@@ -270,6 +271,7 @@
 .look :is(.notice, .prompt) button:hover:not(.primary, .danger) { color: var(--k-select-fg); }
 .arcadia.look m-site-panel { border-radius: var(--k-r-card); }
 .look .toast-pill { border-radius: var(--k-r-card); }
+.look .toast-pill .toast-action { border-radius: min(var(--k-r-field), 13px); }
 .look :is(.mini-player, .mini-deck, .mini-card, .mini-player:has(.mini-card + .mini-card)::before) { border-radius: var(--k-r-card); }
 .look .mini-deck { clip-path: inset(0 round var(--k-r-card)); }
 .look .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 33px) 0 0 round var(--k-r-card)); }

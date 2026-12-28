@@ -593,11 +593,22 @@ fn the_uis_requests_routed() {
     set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.a", null]] } }));
     let n = s.number("a");
     let selection = json!({ "windowId": 1, "sourceSpace": "one", "selection": [{"tabId":"b"}, {"tabId":"c"}] });
-    assert_eq!(ui(&s, "closeTab", selection.clone())["payload"], selection, "leave the foreground item alone");
+    let mut marked = selection.clone();
+    marked["undo"] = json!({ "window": 1 });
+    assert_eq!(ui(&s, "closeTab", selection)["payload"], marked, "leave the foreground item alone");
     let r = ui(&s, "closeTab", json!({ "windowId": 1, "tabId": n, "nextTo": n, "hint": "x" }));
     assert_eq!(
         r,
-        json!({ "route": "perform", "action": "closeTab", "payload": { "windowId": 1, "tabId": "a", "nextTo": "a" } })
+        json!({ "route": "perform", "action": "closeTab", "payload": { "windowId": 1, "tabId": "a", "nextTo": "a", "undo": { "window": 1 } } }),
+        "the person's own: marked, so it can be undone"
+    );
+    // An edit that isn't undone: no mark, but with words of the page's own (one of its own that spans requests).
+    assert_eq!(ui(&s, "openPin", json!({ "pinId": "p" }))["payload"].get("undo"), None);
+    let own = json!({ "words": "Colors used in every space", "group": "g1", "window": 9, "more": 1 });
+    assert_eq!(
+        ui(&s, "renameSpace", json!({ "windowId": 2, "spaceId": "x", "undo": own }))["payload"]["undo"],
+        json!({ "window": 2, "words": "Colors used in every space", "group": "g1" }),
+        "its window the one that asked, whatever the page says"
     );
     assert_eq!(
         ui(&s, "pinTab", json!({ "tabId": 99 }))["payload"]["tabId"],

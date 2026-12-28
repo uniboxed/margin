@@ -12,6 +12,7 @@ use super::target::Target;
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
+use crate::library::actions::undo;
 
 /// Safari's default engine, Google's.
 pub const GOOGLE: &str = "https://www.google.com/search?client=safari&rls=en&q=%s&ie=UTF-8&oe=UTF-8";
@@ -153,7 +154,29 @@ impl Core {
         }
         let ok = || json!({ "route": "answer", "value": { "ok": true, "result": true } });
         let none = || json!({ "route": "none" });
-        let perform = |action: &str, p: Object| json!({ "route": "perform", "action": action, "payload": p });
+        // (An edit the person asked for, marked as theirs with its window: it can be undone, library/actions/undo.rs. What
+        // the session does by itself never is. `words`, `group`: the page's own, for one of its own that spans requests.)
+        let said = payload.remove("undo");
+        let mark = |action: &str| -> Option<Value> {
+            let word = |k: &str| said.as_ref().and_then(|u| json::string(u.get(k))).filter(|w| !w.is_empty());
+            let words = word("words");
+            if words.is_none() && !undo::TAKEN.contains(&action) {
+                return None;
+            }
+            let mut out = json!({ "window": window });
+            for (key, value) in [("words", words), ("group", word("group"))] {
+                if let Some(value) = value {
+                    out[key] = value.into();
+                }
+            }
+            Some(out)
+        };
+        let perform = |action: &str, mut p: Object| {
+            if let Some(mark) = mark(action) {
+                p.insert("undo".into(), mark);
+            }
+            json!({ "route": "perform", "action": action, "payload": p })
+        };
         match kind {
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
@@ -246,6 +269,8 @@ impl Core {
             // A row picked in the command bar, and Settings' "Clear what the command bar learned": the library
             // object's (library/learned.rs, beside its files, never in its set), through the edits' path.
             "palettePicked" | "paletteForget" => {}
+            // The person's last change undone (library/actions/undo.rs): the library object's too.
+            "undo" => {}
             // Margin's history (library/history.rs): the command bar's search of it, a row's ✕, Settings' Clear
             // History…: the library object's, through the edits' path. A visit is the session's only (visits.rs,
             // from a copy's push under its rules): never a page's.
@@ -309,9 +334,10 @@ impl Core {
                 self.call_flow(None, "openLauncher", args);
                 return none();
             }
-            "addFavorite" => {
+            "addFavorite" | "clearToday" => {
                 // (Which favorites it joins: the person's setting, whatever the page sent; the library takes the
-                // scope from it and the window's space (library.ts addFavorite), never a scope a page names.)
+                // scope from it and the window's space (library.ts addFavorite), never a scope a page names. Clear: the
+                // ones the sidebar shows, whose pages it leaves.)
                 let settings = self.ports.settings();
                 let scope = if settings.get("favoritesScope").and_then(Value::as_str) == Some("profile") {
                     "profile"

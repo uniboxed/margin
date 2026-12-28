@@ -36,7 +36,7 @@ section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
 strong,small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 span{flex:1;min-width:0}
 b{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:var(--m-r);background:color-mix(in srgb,var(--m-tint) 38%,var(--m-surface));font-size:18px}
-h3{font-size:12px;margin:16px 10px 6px;opacity:.75}
+h3{font-size:12px;margin:16px 10px 6px;opacity:.86}
 p{margin:15% 20px;text-align:center}
 footer{border-top:var(--m-edge)}
 dialog.docked[open]{display:flex;position:absolute;inset:0;margin:0;background:none;padding:0;color:inherit;--m-line:color-mix(in srgb,currentColor 11%,transparent)}
@@ -77,7 +77,7 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .empty strong{white-space:normal;font-size:15px;margin-bottom:6px}
 .empty small{white-space:normal;margin-bottom:14px}
 .empty button{margin:0 auto 6px;display:flex}
-.empty button:not(.primary){font-size:12px;opacity:.8}
+.empty button:not(.primary){font-size:12px;opacity:.9}
 .note{display:flex;align-items:center;gap:8px;margin:4px 2px 8px;padding:9px 11px;border-radius:9px;background:var(--m-line);font-size:12px;line-height:1.35}
 .note button{flex:none;font-size:12px;min-height:26px;padding:4px 8px;background:var(--m-surface)}
 `;

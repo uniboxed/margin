@@ -505,16 +505,6 @@ impl Core {
                 };
                 self.note(format!("{item}: the mini player's {command}: {how}"));
             }
-            "clearToday" => {
-                // (`as? [String]`: a list of strings only.)
-                let items: Vec<String> = json::array(r.body.get("items"))
-                    .filter(|l| l.iter().all(Value::is_string))
-                    .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
-                    .unwrap_or_default();
-                for item in items {
-                    self.close(&item, None).await;
-                }
-            }
             other => self.note(format!("{other}: nothing to host")),
         }
     }

@@ -11,6 +11,7 @@
 .arcadia.look .margin-sidebar .space-title .title-more svg.k-i { width: 16px; height: 16px; }
 .arcadia.look .margin-sidebar .title-chevron svg.k-i { width: 13px; height: 13px; }
 .arcadia.look .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; }
+.arcadia.look .margin-sidebar .fav-sound svg.k-i { width: 13px; height: 13px; }
 .arcadia.look .margin-sidebar .bar .archive-icon.k-i { opacity: 0.75; transition: opacity 150ms ease-out, transform 300ms cubic-bezier(.2, .85, .32, 1.35); }
 .arcadia.look .margin-sidebar .bar-button.archive:is(:hover, :focus-visible) .archive-icon { transform: translateY(-1.5px) rotate(-4deg); opacity: 1; }
 .arcadia.look .margin-sidebar .bar-button.archive:active .archive-icon { transform: scale(0.9); }

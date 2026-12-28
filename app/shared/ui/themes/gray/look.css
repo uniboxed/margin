@@ -107,7 +107,7 @@
 .gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { padding-left: 0 !important; border-radius: 0; }
 .gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) { padding: 3px 6px 4px; }
 .gray .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(min(var(--depth, 0) * 18px, 40%)); }
-.arcadia.look.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: auto; left: 13px; top: -13px; width: 15px; height: 27px; border: 1px dotted #808080; border-width: 0 0 1px 1px; pointer-events: none; }
+.arcadia.look.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile):not(.m-drag-ghost, .m-drop-before)::before { content: ""; position: absolute; inset: auto; left: 13px; top: -13px; width: 15px; height: 27px; border: 1px dotted #808080; border-width: 0 0 1px 1px; pointer-events: none; }
 .arcadia.look.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile::before { content: none; }
 .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile):hover:not(.active) { background: none; }
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active:not([m-selected]) { --row: transparent; background: none !important; color: var(--k-fg); }

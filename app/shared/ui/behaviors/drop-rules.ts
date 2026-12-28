@@ -4,15 +4,16 @@
 // does, and which action it runs. Pure: runs in Node.
 //
 // The rules (Arc's):
-// - a tab dropped on another space's chip moves there;
+// - a tab, a pin or a folder dropped on another space's chip moves there;
 // - in the tabs: a tab goes before or after the tab under the pointer (the
-//   browser's own order follows); a pin dropped there is unpinned (its tab
-//   stays open, as a tab);
+//   browser's own order follows); a pin or favorite dropped there is a tab
+//   from then on, open or not;
 // - in the pinned area: on a folder's row, its top quarter is before it and
 //   the rest into it (a folder dragged: its top half before, the rest after
 //   it and its pins); on a pin's row, before (top half) or after it, at its
 //   level; below the last row, the end of the top level. A tab dropped there
-//   is pinned in that place, a pin moves there, folders stay at the top level;
+//   is pinned in that place, and so is a favorite; a pin moves there, folders stay at the top level;
+// - in the favorites: a tab or pin becomes one, in the place pointed at;
 // - nowhere a row already is (a drop that wouldn't move it is no target);
 // - on the page (Margin's own window, docs/FLEX-SPLIT.md step 2): a tab beside the page shown, between two panes or
 //   in a pane's place, beside a pane on any side (where: ui/behaviors/split.ts dropAt, which says it as the
@@ -35,7 +36,7 @@ export type SplitDrop = { tab: number | string, split: string | null, nextTo: nu
 export type Target = { space: string }
   | { unpin: true }
   | { unfavorite: true }
-  | { favoriteAdd: true }
+  | { favoriteAdd: true, before: string | null }
   | { favoriteBefore: string | null }
   | { tab: number | string, side: 'before' | 'after' }
   | { into: string }
@@ -128,7 +129,7 @@ const after = (space: SpaceView | null | undefined, drag: Drag, folderId: null |
  * Whether a pin or folder put at `level` before `beforeId` stays where it is.
  * */
 export function stays(space: SpaceView | null | undefined, drag: Drag, level: string | null, beforeId: string | null) {
-  if (drag.kind === 'tab' || drag.groupPins) return false;
+  if (drag.kind === 'tab' || drag.kind === 'favorite' || drag.groupPins) return false;
   const ids = levelIds(space, level);
   const at = ids.indexOf(String(drag.id));
   return at >= 0 && (ids[at + 1] ?? null) === (beforeId ?? null);
@@ -142,7 +143,10 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
   if (!drag || !over || drag.kind === 'space') return null; // spaces don't move (no handler)
   if (over.zone === 'page') return drag.kind === 'tab' && over.drop.tab === drag.id ? { page: over.drop } : null;
   if (over.zone === 'favorites') {
-    if (drag.kind === 'tab' || drag.kind === 'pin') return { favoriteAdd: true };
+    if (drag.kind === 'tab' || drag.kind === 'pin') {
+      const at = over.favorite ? over.rows.indexOf(over.favorite) : -1;
+      return { favoriteAdd: true, before: at < 0 ? null : over.x < 0.5 ? over.favorite : over.rows[at + 1] ?? null };
+    }
     if (drag.kind !== 'favorite') return null;
     if (!over.favorite) {
       const last = over.rows.at(-1);
@@ -160,12 +164,10 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
     if (next === id) return null;
     return { favoriteBefore: next };
   }
-  if (drag.kind === 'favorite') {
-    return over.zone === 'tabs' ? { unfavorite: true } : null;
-  }
-  if (over.zone === 'space') return (drag.kind === 'tab' || drag.kind === 'split') && over.spaceId !== space?.id ? { space: over.spaceId } : null;
+  if (over.zone === 'space') return drag.kind !== 'favorite' && over.spaceId !== space?.id ? { space: over.spaceId } : null;
   if (over.zone === 'tabs') {
     if (drag.kind === 'pin') return { unpin: true };
+    if (drag.kind === 'favorite') return { unfavorite: true };
     if ((drag.kind !== 'tab' && drag.kind !== 'split') || over.tab == null) return null;
     const side = over.y < 0.5 ? 'before' : 'after';
     const at = over.rows.indexOf(over.tab);
@@ -219,21 +221,24 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
 
 /**
  * The action a drop at `where` runs (ui/actions.ts), as today's drop sends:
- * moveTabToSpace, unpin, moveTab, pinTab, movePin, moveFolder / nestFolder.
+ * moveTabToSpace, moveToSpace, unpin, moveTab, pinTab, movePin, pinFavorite, moveFolder / nestFolder.
  * */
 export function dropAction(drag: Drag, where: Target): { name: string, arg: any } {
   const w = (where as any);
   if (w.page) return { name: 'split.drop', arg: w.page };
   const tab = drag.tab ?? drag.id;
+  if (w.space && drag.kind === 'pin') return { name: 'pin.moveToSpace', arg: { pin: String(drag.id), space: w.space } };
+  if (w.space && drag.kind === 'folder') return { name: 'folder.moveToSpace', arg: { folder: String(drag.id), space: w.space } };
   if (w.space) return { name: 'tab.moveToSpace', arg: { tab, space: w.space } };
-  if (w.unpin) return { name: 'tab.unpin', arg: String(drag.id) };
-  if (w.unfavorite) return { name: 'favorite.remove', arg: String(drag.id) };
-  if (w.favoriteAdd) return drag.kind === 'pin' ? { name: 'favorite.addPin', arg: String(drag.id) } : { name: 'favorite.add', arg: drag.id };
+  if (w.unpin) return { name: 'pin.toTabs', arg: String(drag.id) };
+  if (w.unfavorite) return { name: 'favorite.toTabs', arg: String(drag.id) };
+  if (w.favoriteAdd) return drag.kind === 'pin' ? { name: 'favorite.addPinAt', arg: { pin: String(drag.id), before: w.before } } : { name: 'favorite.addAt', arg: { tab: drag.id, before: w.before } };
   if ('favoriteBefore' in w) return { name: 'favorite.move', arg: { favorite: String(drag.id), before: w.favoriteBefore ?? null } };
   if (w.tab != null) return { name: 'tab.move', arg: { tab, nextTo: w.tab, side: w.side } };
   const folder = w.into ?? w.folderId ?? null;
   const before = w.into ? null : w.beforeId ?? null;
   if (drag.kind === 'tab') return { name: 'tab.pinAt', arg: { tab: drag.id, folder, before } };
+  if (drag.kind === 'favorite') return { name: 'favorite.pinAt', arg: { favorite: String(drag.id), folder, before } };
   if (drag.kind === 'pin') return { name: 'pin.move', arg: { pin: String(drag.id), folder, before } };
   if (folder != null) return { name: 'folder.nest', arg: { folder: String(drag.id), parent: folder, before } };
   return { name: 'folder.move', arg: { folder: String(drag.id), before } };

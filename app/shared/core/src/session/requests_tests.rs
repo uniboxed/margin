@@ -408,9 +408,6 @@ fn closing_its_page_closed_the_next_one_shown_and_the_split_around_it_again() {
     assert_eq!(kinds(&seen), ["engine open", "engine parkShown", "engine open", "ask hostClose"]);
     assert_eq!(s.done()[0], "w1: closed");
     assert_eq!(s.core().open_item("w1"), None);
-    // Clear today: each closed, a list of strings only.
-    let out = s.input(&json!({ "type": "library", "request": { "type": "clearToday", "items": ["a2", 5] } }));
-    assert!(pump(&s, &world, out, &mut usual).is_empty());
     let out = s.input(&json!({ "type": "library", "request": { "type": "unknownKind" } }));
     pump(&s, &world, out, &mut usual);
     assert_eq!(s.done().last().map(String::as_str), Some("unknownKind: nothing to host"));

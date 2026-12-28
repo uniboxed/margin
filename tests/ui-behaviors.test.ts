@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { dropAction, dropTarget, levelIds, stays, type Drag, type Over, type Target } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem, type MenuTarget } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
-import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
+import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import { PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 
@@ -49,8 +49,9 @@ test('drop rules: selected pins move together even when the first pin is already
 test('drop rules: a tab on another space\'s chip moves there; nothing else drops on a chip', () => {
   assert.deepEqual(dropTarget(tab(14), { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
   assert.equal(dropTarget(tab(14), { zone: 'space', spaceId: 'home' }, space), null, 'its own space');
-  assert.equal(dropTarget(pin('pa'), { zone: 'space', spaceId: 'work' }, space), null);
-  assert.equal(dropTarget(folder('f1'), { zone: 'space', spaceId: 'work' }, space), null);
+  assert.deepEqual(dropTarget(pin('pa'), { zone: 'space', spaceId: 'work' }, space), { space: 'work' }, 'a pin and a folder go there as pins');
+  assert.deepEqual(dropTarget(folder('f1'), { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
+  assert.equal(dropTarget(pin('pa'), { zone: 'space', spaceId: 'home' }, space), null);
 });
 
 test('drop rules: in the tabs, before or after the tab there, never where it is already; a pin there is unpinned', () => {
@@ -122,7 +123,9 @@ test('drop rules: on a pin\'s row, before or after it at its level; below the la
 
 test('a drop\'s action: the background\'s message today\'s sidebar sends', () => {
   assert.deepEqual(dropAction(tab(14), { space: 'work' }), { name: 'tab.moveToSpace', arg: { tab: 14, space: 'work' } });
-  assert.deepEqual(dropAction(pin('pa'), { unpin: true }), { name: 'tab.unpin', arg: 'pa' });
+  assert.deepEqual(dropAction(pin('pa'), { unpin: true }), { name: 'pin.toTabs', arg: 'pa' });
+  assert.deepEqual(dropAction(pin('pa'), { space: 'work' }), { name: 'pin.moveToSpace', arg: { pin: 'pa', space: 'work' } });
+  assert.deepEqual(dropAction(folder('f1'), { space: 'work' }), { name: 'folder.moveToSpace', arg: { folder: 'f1', space: 'work' } });
   assert.deepEqual(dropAction(tab(12), { tab: 15, side: 'after' }), { name: 'tab.move', arg: { tab: 12, nextTo: 15, side: 'after' } });
   assert.deepEqual(dropAction(tab(14), { into: 'f1' }), { name: 'tab.pinAt', arg: { tab: 14, folder: 'f1', before: null } });
   assert.deepEqual(dropAction(tab(14), { folderId: null, beforeId: 'f1', row: folder('f1'), side: 'before' }), { name: 'tab.pinAt', arg: { tab: 14, folder: null, before: 'f1' } });
@@ -131,7 +134,7 @@ test('a drop\'s action: the background\'s message today\'s sidebar sends', () =>
   assert.deepEqual(dropAction(folder('f2'), { folderId: null, beforeId: 'f1' }), { name: 'folder.move', arg: { folder: 'f2', before: 'f1' } });
   // Each one passes the action checks against the state.
   const ctx = contextFromState(state);
-  for (const [drag, where] of [[tab(14), { space: 'work' }], [pin('pa'), { unpin: true }], [tab(12), { tab: 15, side: 'after' }], [tab(14), { into: 'f1' }], [pin('pd'), { into: 'f2' }], [folder('f2'), { folderId: null, beforeId: 'f1' }]] as [Drag, Target][]) {
+  for (const [drag, where] of [[tab(14), { space: 'work' }], [pin('pa'), { unpin: true }], [pin('pa'), { space: 'work' }], [folder('f1'), { space: 'work' }], [tab(12), { tab: 15, side: 'after' }], [tab(14), { into: 'f1' }], [pin('pd'), { into: 'f2' }], [folder('f2'), { folderId: null, beforeId: 'f1' }]] as [Drag, Target][]) {
     const { name, arg } = dropAction(drag, where);
     assert.equal(checkAction(name, arg, ctx).ok, true, name);
   }
@@ -141,14 +144,15 @@ const labels = (items: MenuItem[]) => items.map((i) => (i.separator ? '—' : i.
 const run = (items: MenuItem[]) => items.filter((i) => !i.separator).map((i) => [i.action, i.arg]);
 
 test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () => {
-  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Change Icon…', 'Close Folder', 'New Subfolder', '—', 'Copy All Links', 'New Easel from Folder', '—', 'Delete Folder (pins stay)']);
-  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.icon', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.copyLinks', 'f2'], ['folder.easel', 'f2'], ['folder.delete', 'f2']]);
+  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Change Icon…', 'Close Folder', 'New Subfolder', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Copy All Links', 'New Easel from Folder', '—', 'Delete Folder (pins stay)']);
+  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.icon', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.moveToSpace', { folder: 'f2', space: 'work' }], ['folder.moveToSpace', { folder: 'f2', space: 'side' }], ['folder.copyLinks', 'f2'], ['folder.easel', 'f2'], ['folder.delete', 'f2']]);
   assert.equal(menuItems({ kind: 'folder', id: 'f2' }, { state, space })[2].label, 'Open Folder', 'a closed one opens');
   // A pin in a folder, its tab open; a loose pin not open.
   const pa = menuItems({ kind: 'pin', id: 'pa' }, { state, space });
-  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
-  assert.deepEqual(run(pa), [['tab.unpin', 'pa'], ['favorite.addPin', 'pa'], ['pin.rename', 'pa'], ['pin.copyUrl', 'pa'], ['pin.move', { pin: 'pa', folder: 'f2', before: null }], ['pin.move', { pin: 'pa', folder: null, before: null }], ['folder.newWithPin', 'pa'], ['tab.mute', 11], ['tab.unload', 11], ['tab.close', 11]]);
-  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to Reading', 'Move to Projects', 'New Folder with Pin']);
+  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', 'Add to Split View', '—', 'Move to Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
+  assert.deepEqual(run(pa), [['tab.unpin', 'pa'], ['favorite.addPin', 'pa'], ['pin.rename', 'pa'], ['pin.copyUrl', 'pa'], ['split.addPin', 'pa'], ['pin.move', { pin: 'pa', folder: 'f2', before: null }], ['pin.move', { pin: 'pa', folder: null, before: null }], ['folder.newWithPin', 'pa'],
+    ['pin.moveToSpace', { pin: 'pa', space: 'work' }], ['pin.moveToSpace', { pin: 'pa', space: 'side' }], ['tab.mute', 11], ['tab.unload', 11], ['tab.close', 11]]);
+  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', 'Add to Split View', '—', 'Move to Reading', 'Move to Projects', 'New Folder with Pin', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side']);
   const t = menuItems({ kind: 'tab', id: 14 }, { state, space });
   assert.deepEqual(labels(t), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to Reading', 'Pin to Projects', 'New Folder with Tab', 'Rename Tab', '—', 'Copy URL', 'Copy as Markdown', 'Preview Tab', 'New Easel from Tab', 'Duplicate Tab', 'Mute Tab', 'Always Open nofav.example in This Space', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Sleep Tab', 'Close Tab']);
   assert.deepEqual(run(t), [['tab.pin', 14], ['favorite.add', 14], ['split.add', 14], ['tab.pinAt', { tab: 14, folder: 'f1', before: null }], ['tab.pinAt', { tab: 14, folder: 'f2', before: null }], ['folder.newWithTab', 14], ['tab.rename', 14],
@@ -322,4 +326,38 @@ test('m-fit: a bar is crowded only while its items overflow it laid out roomy', 
   assert.equal(overflows({ scrollWidth: 40, clientWidth: 0 }), false, 'hidden');
   // A column (a dock): its height.
   assert.deepEqual([200, 201].map((scrollHeight) => overflows({ scrollWidth: 50, clientWidth: 40, scrollHeight, clientHeight: 200 }, true)), [false, true]);
+});
+
+test('a pin\'s or favorite\'s page beside the one in front: its open page, else its address in a new pane; none where it can\'t', () => {
+  const state = smallState();
+  for (const t of Object.values(state.tabs)) t.active = t.id === 14;
+  Object.assign(state, { favorites: [{ id: 'fa', url: 'https://cal.example/', title: 'Calendar', scope: 'global', target: { kind: 'web', browser: 'safari', profile: null } }] });
+  Object.assign(state.tabs[11], { pinnedBy: 'pa' });
+  const request = (name: string, id: string, s = state) => requestFor(name, id, { state: s, ui: { windowId: W } });
+  assert.deepEqual(request('split.addPin', 'pa'), { kind: 'send', type: 'addToSplit', payload: { tabId: 11, windowId: W } });
+  const { url, title } = state.pins.find((p) => p.id === 'pd')!;
+  assert.deepEqual(request('split.addPin', 'pd'), { kind: 'send', type: 'newTab', payload: { windowId: W, url, title, split: true } }, 'not open: the pin stays a pin');
+  const web = { kind: 'web', browser: 'safari', profile: null };
+  assert.deepEqual(request('split.addFavorite', 'fa'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://cal.example/', title: 'Calendar', target: web, split: true } });
+  // Its page open in another space can't join this one's split: a new pane.
+  const kept = (spaceId: string) => ({ ...state, keptTabs: { 't-cal': { id: 't-cal', url: 'https://cal.example/', title: '', spaceId, favoriteId: 'fa' } } }) as unknown as typeof state;
+  assert.equal((request('split.addFavorite', 'fa', kept('work')) as { type: string }).type, 'newTab');
+  assert.deepEqual(request('split.addFavorite', 'fa', kept('home')), { kind: 'send', type: 'addToSplit', payload: { tabId: 't-cal', windowId: W } });
+  // The menu's: not for the page in front itself, nor beside one of Margin's own pages, nor with nothing in front.
+  const offers = (front: number | null, url?: string) => {
+    const s = structuredClone(state);
+    for (const t of Object.values(s.tabs)) { t.active = t.id === front; if (t.active && url) t.url = url; }
+    const vm = buildViewModel({ state: s, ui: { windowId: W } });
+    return menuItems(pin('pa'), { state: s, space: vm.space, favorites: vm.favorites }).some((i) => i.label === 'Add to Split View');
+  };
+  assert.deepEqual([offers(14), offers(11), offers(14, 'margin://settings'), offers(null)], [true, false, false, false]);
+});
+
+test('a page pinned in a space already isn\'t offered that space, and the menu says why', () => {
+  const state = smallState();
+  const { url } = state.pins.find((p) => p.id === 'pd')!;
+  state.pins.push({ ...state.pins[0], id: 'pw', spaceId: 'work', url });
+  const { space } = buildViewModel({ state, ui: { windowId: W } });
+  const to = menuItems(pin('pd'), { state, space }).filter((i) => i.action === 'pin.moveToSpace');
+  assert.deepEqual(to.map((i) => [i.arg.space, !!i.inert, i.hint ?? '']), [['work', true, 'Already Pinned'], ['side', false, '']]);
 });
