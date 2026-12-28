@@ -106,6 +106,7 @@
 .fluent a.lc-row:hover { background: var(--hover); }
 .fluent .lc-row :is(.fav, .avatar) { flex: none; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
 .fluent .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.fluent .lc-folder { --k-icon: 18px; }
 .fluent .lc-folder.open .w-shut { opacity: 0; }
 .fluent .lc-folder.open .w-ajar { opacity: 1; }
 .fluent .lc-split { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 0 0 10px; }
