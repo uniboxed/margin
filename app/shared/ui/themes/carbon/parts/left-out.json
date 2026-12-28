@@ -1,6 +1,5 @@
 {
   "sidebar": {
-    "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)",
     "[m-page-toolbar]": "The header stays across the window's top with the page's toolbar under it: nothing in the sidebar moves"
   },
   "top": {
