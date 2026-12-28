@@ -369,7 +369,7 @@ for (const [name, engine] of ENGINES) {
           }
           const manage = panel.locator('strong button').first();
           // (Windows Phone has it there at all times.)
-          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), id === 'metro' ? '1' : '0');
+          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), (id as string) === 'metro' ? '1' : '0');
           await panel.locator('.site-tiles').hover();
           assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '1');
           assert.equal(await manage.textContent(), 'Manage');
