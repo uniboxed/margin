@@ -208,7 +208,7 @@
             <m-if test="media.canNext">
               <button class="btn hl press tool mini-btn" aria-label="Next track" m-action="media.next"><svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2h2v8H8zM2 2h1v8H2zM3 3h1v6H3zM4 4h1v4H4zM5 5h1v2H5z"></path></svg></button>
             </m-if>
-            <button class="btn hl press tool mini-btn" aria-label="Mute or unmute" m-class:muted="{{media.muted}}" m-action="media.mute"><svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4h3v4H1zM4 3h2v6H4zM6 2h2v8H6zM9 4h1v4H9z"></path></svg></button>
+            <button class="btn hl press tool mini-btn" title="{{media.sound}}" aria-label="{{media.sound}}" m-class:muted="{{media.muted}}" m-action="media.mute"><svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4h3v4H1zM4 3h2v6H4zM6 2h2v8H6zM9 4h1v4H9z"></path></svg></button>
           </div>
         </div>
       </m-if>

@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -85,6 +85,16 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     pin('p7', 'Weeknight dal', 'https://breadnotes.example/dal', 'week', 0);
     pin('p8', 'Tomatoes, twice', 'https://breadnotes.example/tomatoes', 'week', 1);
     pin('p9', 'Ledger', 'app://example.ledger', undefined, 4, { target: { kind: 'app', bundleId: 'example.ledger', name: 'Ledger' } });
+  }
+  if (o.sound) {
+    // (Playing and muted, wherever a row has a speaker: a tab, a pin, a split's part.)
+    for (const [id, pin, muted] of [[118, 'p1', false], [119, 'p2', true]] as const) {
+      const p = s.pins.find((x: any) => x.id === pin);
+      s.tabs[id] = { id, windowId: 1, index: 200 - id, title: p.title, url: p.url, favIconUrl: '', active: false, lastActive: 200 - id, mid: `t-${id}`, pinnedBy: pin, audible: true, muted };
+      s.tabSpace[id] = 'home';
+    }
+    Object.assign(s.tabs[115], { audible: true });
+    Object.assign(s.tabs[116], { muted: true });
   }
   if (o.appInFront) {
     for (const t of Object.values(s.tabs as Record<string, any>)) t.active = false;
@@ -374,6 +384,7 @@ on('sidebar', 'sidebar', 'The sidebar', { library: full, ui: { media: MEDIA } },
 on('sidebar', 'sidebar-narrow', 'At its narrowest', { library: full, settings: { sidebarWidth: 160 }, ui: { media: MEDIA } }, SIDE);
 on('sidebar', 'sidebar-wide', 'At its widest', { library: full, settings: { sidebarWidth: 500 }, ui: { media: MEDIA } }, SIDE);
 on('sidebar', 'sidebar-tall', 'All of its rows', { library: full, size: [900, 1160] }, SIDE);
+on('sidebar', 'sidebar-sound', 'Playing and muted, and the player open', { library: { full: true, sound: true }, size: [900, 1160], ui: { media: [{ ...MEDIA[0], muted: true }, { ...MEDIA[0], id: 'tab:115', tabId: 115, title: 'Spacing in folders', subtitle: 'Forge', artwork: null }] } }, SIDE, async (s) => { await s.page.locator('.mini-player').hover(); });
 
 on('rows', 'row-hover', 'A tab under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('tab', 101));
 on('rows', 'row-pressed', 'A tab pressed', { library: full, size: [900, 1160] }, SIDE, async (s) => { await s.hover('tab', 101); await s.page.mouse.down(); });

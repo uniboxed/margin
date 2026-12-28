@@ -16,7 +16,7 @@
 .arcadia.look .margin-sidebar .bar-button.archive:active .archive-icon { transform: scale(0.9); }
 .arcadia.look .margin-sidebar .bar-button .nav-reload { transform-origin: 50% 50%; }
 .arcadia.look .mini-btn svg.k-i, .arcadia.look .mini-volume svg.k-i { width: 18px; height: 18px; }
-.look .mini-btn:not(.muted) .k-off, .look .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.look :is(.mini-btn, .row-sound):not(.muted) .k-off, .look :is(.mini-btn, .row-sound).muted .k-i:not(.k-off) { display: none; }
 
 /* Copied: the link goes, a check comes in its place, and they change back. */
 .arcadia.look :is(.margin-sidebar, .quick-copy) .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
