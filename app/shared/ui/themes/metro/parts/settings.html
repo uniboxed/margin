@@ -1,7 +1,12 @@
       <!-- A pivot: the page's small name, its headings in one line running off the edge, the one chosen first. -->
-      <main class="settings-page">
+      <main class="settings-page" m-class:searching="{{settingsTab.searching}}">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
-          <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <div class="settings-top">
+            <h1 class="settings-title">{{settingsTab.title}}</h1>
+            <m-if test="settingsTab.canSearch">
+              <label class="settings-search"><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"><!-- icon: search --><svg class="line-icon"></svg></label>
+            </m-if>
+          </div>
           <ul class="settings-categories">
             <m-for each="settingsTab.categories" as="c">
               <li>

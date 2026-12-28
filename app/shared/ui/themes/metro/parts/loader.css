@@ -6,7 +6,11 @@
 .arcadia.metro:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .metro:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .dots { display: none; }
 /* Margin's own over it: the way back to a window, a button of the phone's; "… is slow", a word in the bar's color. */
+/* (What happened is the card's; what to do about it and its button are a hand below.) */
 .metro > m-page-restore { padding-top: 268px; }
+.metro > m-page-restore[m-with-detail] { padding-top: 0; }
+.metro > m-page-restore[m-with-detail]::before { flex-basis: calc(50% + 100px); }
+.metro > m-page-restore > [m-restore-detail] { max-width: min(460px, 100% - 48px); color: var(--k-muted); font: 400 17px/1.353 var(--k-font); opacity: 1; }
 .metro > m-page-restore > [m-restore-action] { min-height: 40px; padding: 4px 20px; border: 2px solid currentColor; border-radius: 0; background: var(--k-page); box-shadow: none; color: var(--fg); font: 400 16px/1.375 var(--k-font); text-transform: lowercase; }
 .metro > m-page-restore > [m-restore-action]:hover { background: color-mix(in srgb, var(--fg) 10%, var(--k-page)); }
 .metro > m-page-restore > [m-restore-action]:active { background: var(--fill); border-color: var(--fill); color: #fff; }
@@ -41,6 +45,13 @@
 .metro m-pane-loader > m-pane-spinner { position: absolute; top: 10px; left: calc(50% - 16px); width: 4px; height: 4px; border: 0; border-radius: 0; background: var(--accent-ink); box-shadow: 8px 0 0 var(--accent-ink), 16px 0 0 var(--accent-ink), 24px 0 0 var(--accent-ink), 32px 0 0 var(--accent-ink); }
 .metro m-pane-loader:not([m-with-icon]) > m-pane-label { margin-top: 80px; }
 .metro m-pane-loader > m-pane-label { max-width: calc(100% - 32px); opacity: 1; }
+.metro m-pane > m-pane-unopened { gap: 14px; background: var(--k-page); color: light-dark(#000, #fff); font: 300 22px/1.364 var(--k-font); }
+.metro m-pane-unopened > m-pane-label { opacity: 1; }
+.metro m-pane-unopened > m-pane-detail { color: var(--k-muted); font: 400 15px/1.333 var(--k-font); opacity: 1; }
+.metro m-pane-unopened > m-pane-retry { min-height: 40px; padding: 4px 20px; border: 2px solid currentColor; border-radius: 0; background: none; font: 400 16px/1.375 var(--k-font); text-transform: lowercase; }
+.metro m-pane-unopened > m-pane-retry:hover { background: var(--k-hover); }
+.metro m-pane-unopened > m-pane-retry:active { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro m-pane-unopened > m-pane-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .metro m-pane-loader > m-pane-spinner, .metro > m-startup::after { animation: metro-dots-all 2.2s cubic-bezier(.1, .8, .9, .2) infinite; }
 }

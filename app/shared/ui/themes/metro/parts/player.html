@@ -34,7 +34,7 @@
                   <button class="mini-btn" aria-label="Next track" m-action="media.next"><!-- icon: next --><svg class="fill-icon"></svg></button>
                   <m-else><button class="mini-btn" disabled aria-label="Next track"><!-- icon: next --><svg class="fill-icon"></svg></button></m-else>
                 </m-if>
-                <button class="mini-btn mini-volume" aria-label="Mute or unmute" m-class:muted="{{track.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="fill-icon"></svg></button>
+                <button class="mini-btn mini-volume" data-help="{{track.sound}}" aria-label="{{track.sound}}" m-class:muted="{{track.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="fill-icon"></svg></button>
               </div>
               <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss"><!-- icon: close --><svg class="line-icon"></svg></button>
             </div>

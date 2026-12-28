@@ -4,7 +4,8 @@
     <!-- The panorama: this space's name, then the others', running off the edge. A swipe moves it apart from the list, slower. -->
     <div class="swipes pano">
       <!-- part: title -->
-      <m-editor class="editor-slot"></m-editor>
+      <!-- (Edited from the Library's Spaces: on the space's page there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
     </div>
 
     <!-- part: favorites -->
@@ -18,6 +19,9 @@
     <!-- part: player -->
 
     <!-- part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
 
     <!-- The application bar: the address, and under it the round buttons with the spaces between them. -->
     <!-- part: address -->

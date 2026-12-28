@@ -9,12 +9,12 @@
 .metro .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 0; background: light-dark(#000, #fff); color: light-dark(#fff, #000); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .metro .gesture::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--fill); transform: scaleX(var(--g)); transform-origin: 0 50%; }
 .metro .gesture svg.k-i { width: 26px; height: 26px; }
-.metro .gesture.pull { top: 0; left: calc(50% - 28px); transform: translateY(calc((var(--g) - 1) * 56px)); }
+.metro .gesture.pull { top: var(--gesture-top, 0px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 28px); transform: translateY(calc((var(--g) - 1) * 56px)); }
 .metro .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
 /* (Back and forward: a tile turned in on the page's edge.) */
-.metro .gesture.swipe { top: calc(50% - 28px); }
-.metro .gesture.swipe.back { left: 0; transform-origin: 0 50%; transform: perspective(300px) rotateY(calc((1 - var(--g)) * 84deg)); }
-.metro .gesture.swipe.forward { right: 0; transform-origin: 100% 50%; transform: perspective(300px) rotateY(calc((var(--g) - 1) * 84deg)); }
+.metro .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 28px); }
+.metro .gesture.swipe.back { left: var(--gesture-left, 0px); transform-origin: 0 50%; transform: perspective(300px) rotateY(calc((1 - var(--g)) * 84deg)); }
+.metro .gesture.swipe.forward { right: var(--gesture-right, 0px); transform-origin: 100% 50%; transform: perspective(300px) rotateY(calc((var(--g) - 1) * 84deg)); }
 .metro .gesture.swipe.forward svg.k-i { scale: -1 1; }
 .metro .gesture.armed { background: var(--fill); color: #fff; }
 .metro .gesture.armed::before { background: #fff; }

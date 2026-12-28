@@ -49,12 +49,14 @@
 .metro .lib-range { height: 32px; padding: 0; color: var(--muted); font-size: 20px; font-weight: 300; text-transform: lowercase; white-space: nowrap; }
 .metro .lib-range:hover { color: var(--fg); }
 .metro .lib-range.active { color: var(--accent-ink); font-weight: 400; }
-.metro :is(.lib-filter, .lib-range, .lib-row, .lc-row, .lc-edit):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .lib-main { outline: none; }
+.metro :is(.lib-filter, .lib-range, .lib-link, .lib-tool, .lib-further, .lc-row, .lc-edit, .lc-open, .lc-clear, .lc-more):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .metro .lib-list { flex: 1; min-height: 0; padding: 0 0 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .metro .lib-day { display: flex; align-items: end; box-sizing: border-box; height: 40px; margin: 0; padding: 0 var(--pad) 6px; color: var(--accent-ink); font-size: 17px; font-weight: 400; text-transform: lowercase; }
-.metro .lib-row { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 var(--pad); border-radius: 0; color: inherit; text-decoration: none; }
-.metro .lib-row:hover { background: var(--hover); }
-.metro .lib-row:active { background: var(--fill); color: #fff; }
+.metro .lib-row { display: flex; align-items: center; gap: 4px; height: 54px; padding: 0 calc(var(--pad) - 6px) 0 0; border-radius: 0; }
+.metro .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; padding-left: var(--pad); color: inherit; text-decoration: none; }
+.metro .lib-row:is(:hover, :focus-within) { background: var(--hover); }
+.metro .lib-row:has(> .lib-link:active) { background: var(--fill); color: #fff; }
 .metro .lib-row :is(.fav, .avatar) { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 9px; border-radius: 0; background: light-dark(#ececec, #fff); object-fit: contain; }
 .metro .lib-row .fav.app { padding: 2px; background: none; }
 .metro .lib-row .avatar.letter { padding: 0; background: var(--fill); color: #fff; font-size: 22px; font-weight: 300; text-transform: lowercase; }
@@ -62,10 +64,17 @@
 .metro :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .metro .lib-title { font-size: 19px; font-weight: 300; line-height: 1.263; text-transform: lowercase; }
 .metro .lib-sub { color: var(--muted); font-size: 13px; line-height: 1.308; }
-.metro .lib-row:active .lib-sub { color: inherit; }
+.metro .lib-link:active .lib-sub { color: inherit; }
 .metro .lib-tools { flex: none; display: none; }
-.metro .lib-row:hover .lib-tools { display: flex; }
+.metro .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.metro .library .lib-tool { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: inherit; }
+.metro .library .lib-tool:hover { background: var(--k-press); }
+.metro .library .lib-tool:active { background: var(--fill); color: #fff; }
 .metro .lib-tool svg.k-i { width: 20px; height: 20px; }
+.metro .lib-note { margin: 14px var(--pad) 8px; color: var(--muted); font-size: 14px; line-height: 1.357; }
+.metro .library .lib-further { margin-top: 16px; height: 40px; padding: 0 16px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--fg); font-size: 16px; text-transform: lowercase; }
+.metro .library .lib-further:hover { background: var(--hover); }
+.metro .library .lib-further:active { background: var(--fg); border-color: var(--fg); color: var(--k-page); }
 /* Nothing there yet: the words at the top, where the list would begin, as the phone's were. */
 .metro .lib-empty { display: flex; flex-direction: column; align-items: flex-start; padding: 6px var(--pad) 0; }
 .metro .lib-empty .li.k-i { display: none; }
@@ -95,7 +104,9 @@
 .metro .lib-card.active .lc-head { box-shadow: inset 0 0 0 3px var(--fg); }
 .metro .lc-emoji { position: absolute; left: 11px; top: 10px; font-size: 18px; line-height: 1.222; }
 .metro .lib-card.iconless .lc-emoji { display: none; }
-.metro .lc-name { flex: 1; min-width: 0; overflow: hidden; font-size: 28px; font-weight: 300; line-height: 1.286; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .lc-open { flex: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; color: inherit; text-decoration: none; }
+.metro .lc-head:has(> .lc-open:hover) { background: color-mix(in srgb, var(--card-fill) 86%, #000); }
+.metro .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 28px; font-weight: 300; line-height: 1.286; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
 .metro .lc-profile { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; gap: 4px; max-width: 60%; font-size: 14px; line-height: 1.429; text-transform: lowercase; }
 .metro .lc-profile svg.k-i { width: 16px; height: 16px; }
 .metro .lc-edit { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: #fff; }
@@ -112,8 +123,22 @@
 .metro .lc-folder { font-weight: 400; }
 .metro .lc-row .folder-icon { --k-icon: 18px; --k-mark: 14px; position: relative; flex: none; display: grid; place-items: center; background: var(--card-fill); color: #fff; }
 .metro .lc-row .folder-mark { position: static; font: 400 11px/1.636 var(--k-font); }
-.metro .lc-row .folder-icon:has(.folder-mark) i { display: none; }
-.metro .lc-split { flex: none; height: 30px; padding: 8px 10px 0; box-sizing: border-box; color: var(--muted); font-size: 14px; line-height: 1.429; }
+.metro .lc-folder:not(.open) .fold-front, .metro .lc-folder.open .fold-back, .metro .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.metro .lc-row .folder-icon svg.k-i.k-i { opacity: 1; }
+.metro .lc-folder.open .folder-icon { background: none; box-shadow: inset 0 0 0 2px var(--card-fill); color: inherit; }
+.metro .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 6px 4px 0 10px; box-sizing: border-box; color: var(--muted); font-size: 14px; line-height: 1.429; }
+.metro .library .lc-clear { height: 24px; padding: 0 6px; border-radius: 0; color: inherit; font-size: 14px; }
+.metro .library .lc-clear:hover { background: var(--hover); color: var(--fg); }
+.metro .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; color: var(--muted); }
+.metro .library .lc-foot > * { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 0; color: inherit; }
+.metro .library .lc-foot > :hover { background: var(--hover); color: var(--fg); }
+.metro .lc-foot svg.k-i { width: 20px; height: 20px; }
+.metro .lib-card .editor-slot:not(:empty) { flex: none; padding: 10px 3px 0; --fill: var(--card-fill); }
+/* A page moved among the others (Margin's drag): framed and over them; they make room. */
+.metro :is(.lc-move, .lc-head) { cursor: grab; }
+.metro.m-drag-space, .metro.m-drag-space * { cursor: grabbing; }
+.metro.m-drag-space .lib-card.m-dragging { z-index: 1; overflow: visible; background: var(--ground); outline: 3px solid var(--card-fill); }
+@media (prefers-reduced-motion: no-preference) { .metro.m-drag-space .lib-card:not(.m-dragging) { transition: transform 240ms var(--metro-out); } }
 
 .metro[data-side="right"] .library { left: auto; right: 0; box-shadow: inset 1px 0 0 var(--k-line); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .metro[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }

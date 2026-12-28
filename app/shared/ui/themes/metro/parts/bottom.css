@@ -1,12 +1,17 @@
 /* The application bar's buttons: round, outlined, the glyph the bar's own ink; pressed, full. "…" at the corner is the
    space's menu. The spaces are square marks between them. */
 .metro .margin-sidebar .bar { position: relative; flex: none; display: grid; --face: clamp(20px, calc((var(--width) - 160px) * .15 + 20px), 26px); --round: clamp(28px, calc((var(--width) - 160px) * .3 + 28px), 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) 24px; column-gap: clamp(3px, calc((var(--width) - 160px) * .2 + 3px), 8px); align-items: center; height: 54px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 6px) 0 var(--pad); background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); --hover: var(--box-hover); }
-.metro .margin-sidebar .bar .bar-button { display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; border: 2px solid currentColor; border-radius: 50%; color: var(--chrome-ink); }
+.metro .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; border: 2px solid currentColor; border-radius: 50%; color: var(--chrome-ink); }
 .metro .margin-sidebar .bar .bar-button::before { display: none; }
 .metro .margin-sidebar .bar .bar-button:hover { background: var(--box-hover); }
 .metro .margin-sidebar .bar .bar-button:is(:active, [aria-expanded="true"]) { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
 .metro .margin-sidebar .bar :is(.bar-button, .bar-more, .chip):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
-.metro .margin-sidebar .bar .bar-button svg.k-i { width: 18px; height: 18px; opacity: 1; transform: none; transition: none; }
+/* Something coming down: the Library's circle fills from its foot as it does. */
+.metro .margin-sidebar .receiving { position: absolute; inset: 0; border-radius: 50%; clip-path: circle(50%); pointer-events: none; }
+.metro .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--fill) 45%, var(--chrome)); transform-origin: 0 100%; transform: scaleY(var(--received, 0)); transition: transform 450ms linear; }
+.metro .margin-sidebar .receiving.unsure::before { transform: none; animation: metro-receiving 900ms ease-in-out infinite alternate; }
+@keyframes metro-receiving { from { opacity: .2; } }
+.metro .margin-sidebar .bar .bar-button svg.k-i { position: relative; width: 18px; height: 18px; opacity: 1; transform: none; transition: none; }
 .metro .margin-sidebar .bar .bar-more { display: grid; place-items: center; width: 28px; height: 36px; margin-left: -2px; padding: 0; color: inherit; }
 .metro .margin-sidebar .bar .bar-more:hover { background: var(--box-hover); }
 .metro .margin-sidebar .bar .bar-more:active { background: var(--fill); color: #fff; }
@@ -54,6 +59,7 @@
 .metro[m-starting] .spaces::before { content: ""; flex: none; width: 10px; height: 10px; margin-right: 52px; background: currentColor; opacity: .3; box-shadow: 26px 0 0 currentColor, 52px 0 0 currentColor; }
 @media (prefers-reduced-motion: reduce) {
   .metro .margin-sidebar .chip[m-hover-hint] .chip-tip { transition-duration: 0s; }
+  .metro .margin-sidebar .receiving::before { transition: none; animation: none !important; }
 }
 @media (prefers-color-scheme: dark) {
   .metro .margin-sidebar .chip:not(.active, :hover) .chip-icon { filter: saturate(.15) opacity(.85); }

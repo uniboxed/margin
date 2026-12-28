@@ -35,7 +35,8 @@
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "library": {
-    "[m-changed]": "a section's tile tips under the press; its sign has no motion of its own"
+    "[m-changed]": "a section's tile tips under the press; its sign has no motion of its own",
+    "[aria-checked]": "a space edited on its page is the space editor's part (space-editor.css)"
   },
   "progress": {
     "[data-sidebar]": "the dots run over the page's top edge wherever the sidebar is"

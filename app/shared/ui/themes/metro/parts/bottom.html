@@ -1,5 +1,5 @@
     <footer class="bar">
-      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon"></svg></button>
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if><!-- icon: library --><svg class="fill-icon archive-icon"></svg></button>
       <!-- Every space's mark while they fit, else (m-crowded) the one in front's and small squares; its name in a band over
            the bar after a moment. -->
       <nav class="spaces" aria-label="Spaces" m-fit="items">

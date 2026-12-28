@@ -52,9 +52,9 @@
 .metro .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 28px) / 2); right: calc(var(--pad) - 4px); visibility: hidden; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(var(--pad) + 22px); }
-.metro .margin-sidebar .row-sound .k-off, .metro .margin-sidebar .muted > .row-sound .k-i:not(.k-off) { display: none; }
-.metro .margin-sidebar .muted > .row-sound .k-off { display: block; }
-.metro .margin-sidebar .muted > .row-sound { color: var(--muted); }
+.metro .margin-sidebar .row-sound:not(.muted) .k-off, .metro .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+.metro .margin-sidebar .row-sound.muted { color: var(--muted); }
+.metro .margin-sidebar .row-sound.muted:active { color: #fff; }
 .metro .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound, .pin-home) { visibility: hidden; }
 .metro .margin-sidebar :is(.tab, .pin) > .title.m-renaming { margin-right: -22px; }
 .metro .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
@@ -119,7 +119,11 @@
   .metro .margin-sidebar .split-row.active .split-pane-btn.active > .avatar { box-shadow: 0 0 0 4px var(--fill); background: var(--fill); }
   .metro .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .metro .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
-  .metro .margin-sidebar .split-pane-btn > .row-sound { display: none; }
+  /* (Playing: the speaker beside the icon, the × still in the icon's place.) */
+  .metro .margin-sidebar .split-pane-btn:has(> .row-sound) { padding: 0 2px; }
+  .metro .margin-sidebar .split-pane-btn > .row-sound { width: 20px; margin-right: auto; }
+  .metro .margin-sidebar .split-pane-btn > .avatar:has(~ .row-sound) { margin-right: 2px; }
+  .metro .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 24px); }
 }
 
 /* A row under way, and where it would go: a stroke across the list. */

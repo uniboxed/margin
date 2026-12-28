@@ -1,0 +1,10 @@
+/* The files coming in, over the application bar: each a flat tile, the accent running along its foot. */
+@layer margin-downloads {
+  ul { gap: 6px; padding: 0 0 10px; }
+  .ui-card { border-radius: 0; background: var(--k-field); color: var(--k-fg); }
+  .ui-card:hover { background: var(--k-field-hover); }
+  .ui-title { font: 400 15px/20px var(--k-font); letter-spacing: 0; text-transform: none; }
+  .ui-note { color: var(--k-surface-muted); font-size: 13px; line-height: 17px; }
+  button { border-radius: 0; }
+  .ui-tool { width: 26px; height: 28px; }
+}

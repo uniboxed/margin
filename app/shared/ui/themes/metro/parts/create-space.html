@@ -5,7 +5,7 @@
         <h2 class="ns-title">new space</h2>
         <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
         <div class="ns-name">
-          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" maxlength="8" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus"></svg></span>
+          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus"></svg></span>
           <label class="ns-named"><span class="ns-label">name</span><input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false"></label>
         </div>
         <m-if test="newSpace.hasProfiles">
@@ -14,9 +14,13 @@
             <button class="ns-pick" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span>{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron"></svg></button>
           </div>
         </m-if>
-        <div class="ns-field ns-theme">
-          <span class="ns-label" aria-hidden="true">theme</span>
-          <button class="ns-pick" m-action="newSpace.theme"><span>Choose a Theme</span><!-- icon: chevron-right --><svg class="line-icon ns-chevron"></svg></button>
+        <div class="ns-field">
+          <span class="ns-label" aria-hidden="true">color</span>
+          <div class="swatches ns-colors" role="radiogroup" aria-label="Space color">
+            <m-for each="newSpace.colors" as="c">
+              <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+            </m-for>
+          </div>
         </div>
         <div class="ns-actions">
           <button class="ns-create" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create" aria-label="Create Space">create</button>
