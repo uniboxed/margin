@@ -77,12 +77,13 @@
       <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
         <!-- look: favorites -->
         <m-for each="favorites.items" as="fav">
-          <a class="favorite-tile" data-favorite-id="{{fav.id}}" title="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
+          <a class="favorite-tile" data-favorite-id="{{fav.id}}" data-help="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
             <m-if test="fav.icon">
               <img class="avatar" alt="" m-class:app="{{fav.isApp}}" m-icon="{{fav.icon}}">
               <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
             </m-if>
             <!-- look: favorite -->
+            <m-if test="fav.audible"><button class="fav-sound" data-help="Mute Tab" aria-label="Playing audio" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1ZM8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path></svg></button></m-if>
             <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
           </a>
         </m-for>
@@ -194,7 +195,7 @@
         <div class="today-split">
           <!-- look: today -->
           <span class="rule"></span>
-          <m-if test="space.hasToday"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear"><!-- icon: down --><svg class="line-icon clear-icon" viewBox="0 0 7.738 9.362" aria-hidden="true"><path d="M3.869 0.681V8.681M0.681 5.556L3.869 8.681L7.057 5.556"></path></svg>Clear</button></m-if>
+          <m-if test="space.canClear"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear"><!-- icon: down --><svg class="line-icon clear-icon" viewBox="0 0 7.738 9.362" aria-hidden="true"><path d="M3.869 0.681V8.681M0.681 5.556L3.869 8.681L7.057 5.556"></path></svg>Clear</button></m-if>
         </div>
 
         <div class="tabs" role="list" aria-label="Tabs" m-drop="tabs">

@@ -196,6 +196,10 @@ export type FolderCardView = {
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
+  /** As a tab's row. */
+  audible: boolean, muted: boolean, asleep: boolean,
+  /** A tab of the list's (not a pin's or favorite's page, which Clear leaves open). */
+  loose: boolean,
 };
 export type SplitRow = {
   kind: 'split', isSplit: true, id: string, axis: 'horizontal' | 'vertical',
@@ -231,6 +235,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** Clear closes something: a tab's row, or a split with a tab of the list's in it. */
+  canClear: boolean,
   /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
   crowd: number,
   newTab: { active: boolean },
@@ -705,7 +711,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -773,6 +779,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // Combined Split View rows (Arc's single capsule row in the sidebar for 2–4 panes):
   const splitMemberIds = new Set<string>();
   const splits: SplitRow[] = [];
+  const listed = new Set(rawToday.map((t) => String(t.id)));
   // Each split's panes by both their ids (the pane's, its tab's), for its place in the list (`rows`).
   const membersOf = new Map<string, string[]>();
   // Open tabs by their Margin tab's id (a pane named so), indexed once a split asks (the first with an id, as find).
@@ -804,6 +811,10 @@ function fresh(input: ViewModelInput): ViewModel {
           || !!(kept && kept.id === ui.switchingTo),
         ratio,
         percent: Math.round(ratio * 1000) / 10,
+        audible: !!live?.audible,
+        muted: !!live?.muted,
+        asleep: !!live?.sleeping,
+        loose: listed.has(String(tabId)),
       });
     });
     if (panes.length < 2) continue;
@@ -913,6 +924,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
     newTab: { active: !!view.newTab.active },
@@ -1103,7 +1115,9 @@ function fresh(input: ViewModelInput): ViewModel {
       pausedAt: null,
     });
   }
-  const eligible = backgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
+  // (Every pane of the split on screen is in sight, not just the one with the focus.)
+  const inSight = [current?.id, ...(splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
+  const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {

@@ -1858,6 +1858,22 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   border-radius: 50%;
   background: var(--accent);
 }
+/* Playing: the speaker in the corner across from the dot, a press mutes it. */
+.favorite-tile > .fav-sound {
+  all: unset;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+  border-radius: 5px;
+  color: var(--ink);
+}
+.favorite-tile > .fav-sound:hover { background: var(--hover); }
+.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.margin-sidebar .fav-sound svg { width: 13px; height: 8.5px; }
 .favorites.m-drop-into { outline: 2px solid var(--drop); outline-offset: -2px; border-radius: 11.5px; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
@@ -1941,6 +1957,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .split-pane-btn > .avatar { margin-inline: auto; }
   .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
+  /* (Playing: the speaker small beside the icon, the × still in the icon's place.) */
+  .margin-sidebar .split-pane-btn > .row-sound { width: 12px; margin: 0 auto 0 -6px; }
+  .margin-sidebar .split-pane-btn > .row-sound svg { width: 12px; height: 7.9px; }
+  .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 18px); }
 }
 .arcadia.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .arcadia.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
 .arcadia.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }

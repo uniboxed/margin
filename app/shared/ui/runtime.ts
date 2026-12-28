@@ -79,7 +79,7 @@ import { installBackgroundPicker } from './behaviors/background-picker.ts';
 import { createTickFeedback, feedbackSetting } from './picker/feedback.ts';
 import { pickerItemIds } from './picker/view.ts';
 import { createIntents } from './intents.ts';
-import { spaceFrontRow } from './picks.ts';
+import { afterClearRow, spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
@@ -1919,10 +1919,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       default: break;
     }
     // Rows closed: gone at once (ui/intents.ts), the row in front next worked out from what's drawn before.
-    const closing = name === 'tab.close' ? [arg] : name === 'today.clear' ? (vm?.space.today ?? []).map((t) => t.id) : [];
+    // (Clear: every row of the list, and a split's panes with it, what the core closes: a pin's or favorite's stays.)
+    const clearing = name === 'today.clear';
+    const closing = name === 'tab.close' ? [arg] : clearing ? (vm?.space.rows ?? []).flatMap((r) => (r.kind === 'split' ? r.panes.filter((p) => p.loose).map((p) => p.tabId) : [r.id])) : [];
     const before = closing.length ? viewState(host.getState()) : null;
     const request = send(type, payload);
-    for (const id of closing) intents.close(id, before, windowId(), request);
+    const after = clearing && vm ? afterClearRow(before, vm.space.id, windowId()) : undefined;
+    for (const id of closing) intents.close(id, before, windowId(), request, after);
     if (name === 'tab.move') return request;
     render();
     // (⌘D's toast waits for the answer: the new pin's id, or null, ui/shortcut-targets.ts togglePin.)

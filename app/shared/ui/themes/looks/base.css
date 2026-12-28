@@ -216,6 +216,7 @@
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile.active { background: var(--k-active); box-shadow: var(--k-active-shadow); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile :is(.avatar, .avatar.app) { width: var(--k-icon, 16px); height: var(--k-icon, 16px); }
 .look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .look-name { display: block; flex: 1; }
+.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile > .fav-sound { position: relative; inset: auto; flex: none; width: 20px; height: 22px; }
 
 /* The spaces' names at the bottom (.look-names): up to four, whole (a long one cut at 96px); more, or no room for them
    (Margin says so, m-crowded), and they're Arcadia's icons again. */
