@@ -708,13 +708,13 @@ fn the_browser_made_ready_its_four_steps() {
     // An unsupported setting: Safari, said in the log only.
     let (s, world, _) = session();
     world.out_of_sight.set(true);
-    pump(&s, &world, prepare(&s, json!("brave")), 10, &mut usual);
+    pump(&s, &world, prepare(&s, json!("vivaldi")), 10, &mut usual);
     assert!(
         world
             .lines
             .borrow()
             .iter()
-            .any(|l| l.text == "hosted: the default browser setting (brave) isn't supported yet: Safari")
+            .any(|l| l.text == "hosted: the default browser setting (vivaldi) isn't supported yet: Safari")
     );
     // Chrome or Edge: nothing made ready out of sight (its first item's show starts it), nothing asked of Safari.
     for name in ["chrome", "edge"] {

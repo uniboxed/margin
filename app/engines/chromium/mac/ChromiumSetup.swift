@@ -1,9 +1,9 @@
-// Chrome's and Edge's app side on the Mac (decisions/2026-12-18-browser-settings.md): what Settings › Browser says of
+// Chrome's, Edge's and Brave's app side on the Mac (decisions/2026-12-18-browser-settings.md): what Settings › Browser says of
 // each, read from the browser's own files (never written: the browser owns them) and from Margin's links, and the fixes
 // Margin can make for it. One row per browser (`ChromiumBrowser.all`, of app/engines/browsers); every check is the same for each.
 //
 // - Installed: LaunchServices knows its bundle id.
-// - Registered (`hostFile`): its NativeMessagingHosts/com.unibox.margin.json names a connector that exists and allows
+// - Registered (`hostFile`): the NativeMessagingHosts/com.unibox.margin.json it reads (Brave reads Chrome's) names a connector that exists and allows
 //   Margin's extension (margin-connector --install writes it: app/engines/chromium/src/lib.rs `host_files`).
 // - Margin added and on (`extension`): a profile in its `Local State` whose Preferences or Secure Preferences has
 //   Margin's extension id with no reason to be off. Any profile on: on.
@@ -17,10 +17,11 @@ nonisolated struct ChromiumBrowser: Sendable, Equatable {
     let short: String
     let bundle: String
     let folder: String // its data, under ~/Library/Application Support
+    let hosts: String // the folder it looks for host files under, there too (Brave's: Chrome's)
     let extensionsPage: String
 
     static let all = Browsers.of(engine: "chromium").compactMap { b in
-        b.data.map { ChromiumBrowser(id: b.id, name: b.app, short: b.name, bundle: b.bundle, folder: $0, extensionsPage: b.extensions ?? "") }
+        b.data.map { ChromiumBrowser(id: b.id, name: b.app, short: b.name, bundle: b.bundle, folder: $0, hosts: b.hosts ?? $0, extensionsPage: b.extensions ?? "") }
     }
     static func named(_ id: String) -> ChromiumBrowser? { all.first { $0.id == id } }
 
@@ -45,11 +46,12 @@ nonisolated enum ChromiumSetup {
     static func read(_ b: ChromiumBrowser, root: URL, connector: URL?) -> Files {
         let data = root.appendingPathComponent(b.folder)
         let (state, on) = extensionState(data: data)
-        return Files(hostFile: hostFile(data: data, connector: connector), extensionState: state, profilesOn: on)
+        return Files(hostFile: hostFile(data: root.appendingPathComponent(b.hosts), connector: connector), extensionState: state, profilesOn: on)
     }
 
     // Its host file: ok (names a connector that exists, this build's when it has one, and allows Margin's extension),
     // other (another connector that exists: another copy of Margin.app), missing (none, unreadable, or naming none).
+    // (`data`: the folder it looks in, `hosts`.)
     static func hostFile(data: URL, connector: URL?) -> String {
         hostFile(data.appendingPathComponent("NativeMessagingHosts/\(hostName).json"), allowed: ("allowed_origins", "chrome-extension://\(extensionId)/"), connector: connector)
     }

@@ -338,6 +338,10 @@ fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_li
     assert!(linked(Some("edge"), "p-e").is_empty());
     lib.put("imports", "done", json!({ "at": 1, "sets": ["chrome:p-c"] }));
     assert!(linked(Some("chrome"), "p-c").is_empty());
+    // A copy imported as Chrome's that says Brave now: its space Brave's, its set not asked for again.
+    lib.put("spaces", "chrome:p-c:h", json!({ "name": "Home", "order": 5, "browser": "chrome", "profile": "p-c" }));
+    assert!(linked(Some("brave"), "p-c").is_empty());
+    assert!(lib.lib.state().spaces.iter().any(|sp| &*sp.id == "chrome:p-c:h" && &*sp.browser == "brave"));
     // A browser that isn't one: nothing asked.
     assert!(linked(Some("vivaldi"), "p-f").is_empty());
 }

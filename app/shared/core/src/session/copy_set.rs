@@ -10,7 +10,7 @@ use serde_json::json;
 use super::exec::{Either, first_of};
 use super::{Command, Core, object};
 use crate::library::import;
-use crate::library::object::COPY_SET;
+use crate::library::object::{COPY_BROWSER, COPY_SET};
 
 /// How long a copy's answer is waited for (its storage read and the set made: well under a second).
 const WAIT: f64 = 10.0;
@@ -24,6 +24,11 @@ impl Core {
         let done = self.library.item("imports", "done");
         let sets = self.library.item("imports", "sets");
         if import::imported_in(done.as_ref(), sets.as_ref(), browser, profile) {
+            return;
+        }
+        // Imported when its browser went by another name (Brave's, `chrome`): that browser's from now on, not again.
+        if import::named_before(done.as_ref(), sets.as_ref(), browser, profile).is_some() {
+            self.perform(COPY_BROWSER, object(json!({ "browser": browser, "profile": profile })));
             return;
         }
         let Some(c) = self.rc() else { return };

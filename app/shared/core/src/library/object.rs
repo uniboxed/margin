@@ -150,6 +150,9 @@ pub const SITE_ICON: &str = "siteIconSeen";
 /// (session/copy_set.rs; a page's request of this name is refused): imported on its own ([`Library::import_set`]).
 /// Its counts, or null: imported already, or not a set.
 pub const COPY_SET: &str = "copySetImport";
+/// A copy linked as `browser` whose set was imported under another browser's name (`{ browser, profile }`), the session's
+/// only as [`COPY_SET`]: what the library has of it is that browser's from now on ([`Library::copy_browser`]).
+pub const COPY_BROWSER: &str = "copyBrowserIs";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
@@ -387,12 +390,17 @@ impl Library {
         if action == SITE_ICON {
             return self.site_icon(payload);
         }
-        if action == COPY_SET {
-            let counts = ImportSet::from_json(payload).and_then(|set| self.import_set(&set));
+        if action == COPY_SET || action == COPY_BROWSER {
+            let result = if action == COPY_SET {
+                ImportSet::from_json(payload).and_then(|set| self.import_set(&set)).map(|c| c.to_json())
+            } else {
+                let said = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or_default();
+                self.copy_browser(said("browser"), said("profile")).map(Value::from)
+            };
             return Performed {
                 outcome: actions::Outcome {
                     ok: true,
-                    result: counts.map_or(Value::Null, |c| c.to_json()),
+                    result: result.unwrap_or(Value::Null),
                     error: None,
                     changes: Vec::new(),
                     requests: Vec::new(),
@@ -704,6 +712,31 @@ impl Library {
         };
         self.log.borrow_mut().push(Note::note(line));
         Some(counts)
+    }
+}
+
+impl Library {
+    /// A copy linked as `browser` whose set was imported under another's name ([`import::named_before`]): its spaces, items,
+    /// pins and archive are that browser's now, its set counted imported under both names (an earlier Margin goes by
+    /// the first). How many records changed; None: nothing to do.
+    pub fn copy_browser(&self, browser: &str, profile: &str) -> Option<usize> {
+        let (done, sets) = (self.item("imports", "done"), self.item("imports", "sets"));
+        let from = import::named_before(done.as_ref(), sets.as_ref(), browser, profile)?;
+        let mut changes = import::renamed(&self.values(), from, browser, profile);
+        let n = changes.len();
+        let mut marks = sets.and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let mut mark = Map::new();
+        mark.insert("at".into(), crate::protocol::number(self.host.now()).unwrap_or(Value::Null));
+        mark.insert("was".into(), from.into());
+        marks.insert(import::set_key(browser, profile), Value::Object(mark));
+        changes.push(super::values::Change::Set {
+            collection: "imports",
+            id: "sets".into(),
+            value: Value::Object(marks),
+        });
+        self.commit(&changes);
+        self.log.borrow_mut().push(Note::note(format!("library: {from}:{profile} is {browser}'s: {n} changed")));
+        Some(n)
     }
 }
 

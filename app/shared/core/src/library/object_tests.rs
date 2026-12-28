@@ -592,6 +592,49 @@ fn a_copys_set_imported_once_by_its_own_marker_the_first_imports_sets_counted_it
     }
 }
 
+#[test]
+fn a_copy_whose_browser_margin_knows_by_name_now_keeps_its_spaces_and_items_as_that_browsers() {
+    // Brave's copies said `chrome` until Margin knew Brave: a set imported under that name, and what the person did since.
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let set = |profile: &str, space: &str| ImportSet {
+        browser: "chrome".into(),
+        profile: profile.into(),
+        values: json!({
+            "spaces": { "w": { "name": space, "emoji": "", "color": "", "order": 0 } },
+            "pins": { "p": { "spaceId": "w", "url": "https://pin.example/" } },
+            "tabs": { "t-1": { "url": "https://tab.example/", "spaceId": "w", "order": 0 } }
+        })
+        .as_object()
+        .cloned()
+        .unwrap(),
+    };
+    lib.import_set(&set("p-brave", "Brave's")).expect("imported");
+    lib.import_set(&set("p-chrome", "Chrome's")).expect("imported");
+    let count = |browser: &str, profile: &str| {
+        let text = Value::Object(lib.values()).to_string();
+        text.matches(&format!("\"browser\":\"{browser}\",\"profile\":\"{profile}\"")).count()
+    };
+    let (spaces, items) = (lib.state().spaces.len(), lib.state().kept.len());
+    let (of_brave, of_chrome) = (count("chrome", "p-brave"), count("chrome", "p-chrome"));
+    assert!(of_brave >= 4, "its space, its pin's and tab's targets, its tab's import note: {of_brave}");
+
+    // Its copy says `brave` now: everything of that profile is Brave's, Chrome's own left as it was.
+    assert_eq!(lib.copy_browser("brave", "p-brave"), Some(3), "the space, the pin, the tab");
+    assert_eq!((count("chrome", "p-brave"), count("brave", "p-brave")), (0, of_brave));
+    assert_eq!((count("chrome", "p-chrome"), count("brave", "p-chrome")), (of_chrome, 0));
+    assert_eq!((lib.state().spaces.len(), lib.state().kept.len()), (spaces, items), "nothing added, nothing gone");
+    let space = lib.state().spaces.iter().find(|s| &*s.name == "Brave's").cloned().expect("its space");
+    assert_eq!((&*space.browser, space.profile.as_deref()), ("brave", Some("p-brave")));
+    // Imported under both names: this Margin never asks for the set again, nor would the last one.
+    assert!(lib.set_imported("brave", "p-brave") && lib.set_imported("chrome", "p-brave"));
+    assert_eq!(lib.copy_browser("brave", "p-brave"), None, "once");
+    // Never for a copy never seen, a browser Margin doesn't know, or Safari (its profiles aren't the copy's own ids).
+    for (browser, profile) in [("brave", "p-new"), ("vivaldi", "p-chrome"), ("safari", "p-chrome")] {
+        assert_eq!(lib.copy_browser(browser, profile), None, "{browser} {profile}");
+    }
+}
+
 // ---- cost -------------------------------------------------------------------------------------------------------------
 
 fn median(runs: usize, mut f: impl FnMut(usize)) -> f64 {

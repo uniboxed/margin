@@ -359,6 +359,43 @@ pub fn imported_in(done: Option<&Value>, sets: Option<&Value>, browser: &str, pr
     first || sets.is_some_and(|s| s.get(&key).is_some())
 }
 
+/// A copy linked under a browser's name for the first time whose set was imported under another's: that name. (Brave's
+/// copies said `chrome` until Margin knew Brave. A copy the connector links makes its own profile id, one in all
+/// browsers, so the same id is the same copy.)
+pub fn named_before(done: Option<&Value>, sets: Option<&Value>, browser: &str, profile: &str) -> Option<&'static str> {
+    if !browsers::by_connector(browser) || imported_in(done, sets, browser, profile) {
+        return None;
+    }
+    let others = browsers::ALL.iter().map(|b| b.id).filter(|&id| id != browser && browsers::by_connector(id));
+    others.into_iter().find(|id| imported_in(done, sets, id, profile))
+}
+
+/// The library's records with that copy's browser called `to`, not `from`: every space, target and import note that names
+/// its profile. (Ids stay as they are.) Only the records that change.
+pub fn renamed(current: &Map<String, Value>, from: &str, to: &str, profile: &str) -> Vec<Change> {
+    fn with(v: &Value, from: &str, to: &str, profile: &str) -> Option<Value> {
+        let o = v.as_object()?;
+        let says = |key: &str, what: &str| o.get(key).and_then(Value::as_str) == Some(what);
+        let mut out = None;
+        if says("browser", from) && says("profile", profile) {
+            out.get_or_insert_with(|| o.clone()).insert("browser".into(), to.into());
+        }
+        for (k, v) in o {
+            if let Some(v) = with(v, from, to, profile) {
+                out.get_or_insert_with(|| o.clone()).insert(k.clone(), v);
+            }
+        }
+        out.map(Value::Object)
+    }
+    let of = |collection: &'static str| {
+        let records = current.get(collection).and_then(Value::as_object).into_iter().flatten();
+        records.filter_map(move |(id, v)| {
+            Some(Change::Set { collection, id: id.clone(), value: with(v, from, to, profile)? })
+        })
+    };
+    COLLECTIONS.into_iter().filter(|c| *c != "imports").flat_map(of).collect()
+}
+
 /// Whether a browser is one a set can be of (app/engines/browsers).
 pub fn known_browser(browser: &str) -> bool {
     browsers::known(browser)

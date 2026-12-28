@@ -23,14 +23,16 @@ const rows = table.slice(table.indexOf('pub const ALL: &[Browser]'), table.index
     return {
       id: field('id')!, name: field('name')!, engine: row.match(/engine: Engine::(\w+)/)![1].toLowerCase(), tabbed: /pages: Pages::Tabs/.test(row),
       bundles: [...bundles.matchAll(/"([^"]+)"/g)].map((m) => m[1]), macData: row.match(/mac: Some[\s\S]*?data: Some\("([^"]+)"\)/)?.[1] ?? null,
+      macHosts: field('hosts') ?? null,
     };
   });
 const ids = rows.map((r) => r.id);
 
-// Exactly a browser's id, or one of its apps' bundle ids, in quotes.
+// Exactly a browser's id, or one of its apps' bundle ids, in quotes; a host id's prefix too (`chrome:`; not Safari's, whose
+// own window the core's flows find by it).
 const named = (which: typeof rows) => {
   const dots = (s: string) => s.replaceAll('.', '\\.');
-  return new RegExp(`["'\`](?:${which.map((r) => r.id).join('|')})["'\`]|["'\`](?:${which.flatMap((r) => r.bundles).map(dots).join('|')})["'\`]`);
+  return new RegExp(`["'\`](?:${which.map((r) => r.id).join('|')})["'\`]|["'\`](?:${which.filter((r) => !r.tabbed).map((r) => r.id).join('|') || '-'}):["'\`]|["'\`](?:${which.flatMap((r) => r.bundles).map(dots).join('|')})["'\`]`);
 };
 const said = (found: ReturnType<typeof find>) => found.map((f) => `${f.file}:${f.line}: ${f.text}`).join('\n');
 
@@ -108,6 +110,9 @@ test('the copies of the lists agree', () => {
   // A Chromium browser Margin hosts has its host files written too (app/engines/chromium).
   const channels = [...read('app/engines/chromium/src/lib.rs').matchAll(/mac: Some\("([^"]+)"\)/g)].map((m) => m[1]);
   for (const r of rows.filter((x) => x.engine === 'chromium')) assert.ok(channels.includes(r.macData!), `${r.name}: ${r.macData}`);
+  // … in the folder it looks in: its own, or the one Settings reads too (the table's `hosts`).
+  const [, family, hosts] = read('app/engines/chromium/src/lib.rs').match(/own\.starts_with\("([^"]+)"\) \{ "([^"]+)" \}/)!;
+  for (const r of rows.filter((x) => x.engine === 'chromium')) assert.equal(r.macHosts, r.macData!.startsWith(family) ? hosts : null, `${r.name}: hosts`);
   // The names a copy of the extension gives itself to the app.
   const named = read('extension/shared/capabilities.ts').match(/export type BrowserName = ([^;]+);/)![1];
   assert.deepEqual([...named.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort(), [...ids].sort(), 'extension/shared/capabilities.ts BrowserName');

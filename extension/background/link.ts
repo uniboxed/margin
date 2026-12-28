@@ -261,7 +261,7 @@ const webSha256 = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.s
 // A message as it came (JSON from Margin.app, or a page's): an object whose fields each use checks.
 export type Said = Record<string, any>;
 // Where Margin.app listens, as it said (its port), and the link's secret and key.
-type KeptLink = { port: number, token: string, key: string, pid?: number };
+type KeptLink = { port: number, token: string, key: string, pid?: number, browser?: string };
 
 export function createLink({
   api,
@@ -409,6 +409,9 @@ export function createLink({
   let profileSure = false;
   // The browser's process, as Chrome's and Edge's relay says (none from Safari's handler).
   let browserPid: number | null = null;
+  // The browser this copy runs in, as the connector says it: by the app's own list, so an app older than this copy (the
+  // store updates one before the other) hears a name it knows, and the link goes on as before.
+  let browserSaid: string | null = null;
   const local = () => api.storage.local;
   const session = () => api.storage?.session;
   const listeners = new Set<any>();
@@ -624,6 +627,7 @@ export function createLink({
     const kept = got?.[SESSION_KEY];
     if (!validLink(kept)) return null;
     if (typeof kept.pid === 'number' && Number.isInteger(kept.pid) && kept.pid > 0) browserPid ??= kept.pid; // (kept with the link: a worker started again)
+    if (typeof kept.browser === 'string' && kept.browser) browserSaid ??= kept.browser;
     return kept;
   }
   // One try at a time. Asked for while one is under way, the link is asked for again as soon as
@@ -953,12 +957,12 @@ export function createLink({
     lastTheme = '';
     clearTimeout(goneTimer);
     goneTimer = null;
-    void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}) } })).catch(() => {});
+    void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}), ...(browserSaid ? { browser: browserSaid } : {}) } })).catch(() => {});
     setLast('linked', `on port ${at}`);
     const { origin, since } = copy();
     // The socket guard's sightings, said once to the app and then forgotten: sockets work here.
     const offBefore = hung ? `the socket guard found an unfinished socket in ${hung.count} Safari session${hung.count === 1 ? '' : 's'}, last at ${new Date(hung.at).toISOString()}` : null;
-    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
+    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
     if (hung) {
       hung = null;
       void Promise.resolve(local().remove(HUNG_KEY)).catch(() => {});
@@ -1410,8 +1414,9 @@ export function createLink({
   // The handler's answer: Safari's id for the profile kept; an answer with none (a handler that
   // gives none) means none will come, so nothing waits for one.
   async function heardFrom(reply: Said) {
-    // Chrome's and Edge's relay: the browser's process, for hello.
+    // The connector's (every browser's but Safari): the browser's process and its name, for hello.
     if (Number.isInteger(reply?.pid) && reply.pid > 0) browserPid = reply.pid;
+    if (typeof reply?.browser === 'string' && reply.browser) browserSaid = reply.browser;
     if (reply && typeof reply === 'object' && !('profile' in reply)) profileSure = true;
     await takeProfile(reply?.profile);
   }

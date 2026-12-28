@@ -8,6 +8,7 @@ export const PAGE_BROWSERS = [
   { id: 'safari', name: 'Safari', engine: 'webkit', tabbed: true },
   { id: 'chrome', name: 'Chrome', engine: 'chromium', tabbed: false },
   { id: 'edge', name: 'Edge', engine: 'chromium', tabbed: false },
+  { id: 'brave', name: 'Brave', engine: 'chromium', tabbed: false },
   { id: 'firefox', name: 'Firefox', engine: 'gecko', tabbed: false },
 ];
 

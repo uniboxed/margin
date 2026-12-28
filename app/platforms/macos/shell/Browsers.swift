@@ -14,6 +14,7 @@ nonisolated struct Browser: Sendable, Equatable {
     let bundles: [String] // the everyday edition's bundle id, then the others'
     let app: String // the app's whole name
     let data: String? // its data's folder, under ~/Library/Application Support
+    let hosts: String? // the folder it looks for Margin's host file under (most: its data's)
     let extensions: String? // its own page for its extensions
     var bundle: String { bundles[0] }
 
@@ -25,6 +26,7 @@ nonisolated struct Browser: Sendable, Equatable {
         connector = o["connector"] as? Bool == true
         app = o["app"] as? String ?? name
         data = o["data"] as? String
+        hosts = o["hosts"] as? String
         extensions = o["extensions"] as? String
     }
 }

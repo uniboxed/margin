@@ -5,7 +5,7 @@
 //   is the background's to hand off (handlers.ts newTabHandOff): back to the tab the person was on, Margin's palette
 //   over it, this tab closed; else the app's palette over this page. The page draws nothing.
 // - Otherwise (Margin.app not linked, or a window it doesn't draw: the person's own): a fresh new tab goes to the
-//   browser's own new tab (its engine's `ownNewTab`: Safari's start page, Chrome's new tab; Edge, none: left blank). Once a
+//   browser's own new tab (its engine's `ownNewTab`: Safari's start page, Chrome's new tab; Edge and Brave, none: left blank). Once a
 //   tab: what it goes to isn't this page, and this page loaded again in that tab isn't `fresh` (its history).
 // - Anything else (Back to it, a reload, a tab already on it as the app quits, `#launcher`, `#settings`, a page from a
 //   copy that's gone): blank, titled as any new tab. Never sent anywhere then (Back would come straight back here).

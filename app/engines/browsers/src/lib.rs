@@ -61,6 +61,8 @@ pub struct Mac {
     pub app: &'static str,
     /// Its data's folder, under ~/Library/Application Support (none: it isn't there).
     pub data: Option<&'static str>,
+    /// The folder whose `NativeMessagingHosts` it looks for Margin's host file in, when that isn't `data`.
+    pub hosts: Option<&'static str>,
     /// Its own page for its extensions, which Settings can open.
     pub extensions: Option<&'static str>,
 }
@@ -103,6 +105,7 @@ pub const ALL: &[Browser] = &[
             bundles: &["com.apple.Safari", "com.apple.SafariTechnologyPreview"],
             app: "Safari",
             data: None,
+            hosts: None,
             extensions: None,
         }),
         windows: None,
@@ -118,6 +121,7 @@ pub const ALL: &[Browser] = &[
             bundles: &["com.google.Chrome"],
             app: "Google Chrome",
             data: Some("Google/Chrome"),
+            hosts: None,
             extensions: Some("chrome://extensions"),
         }),
         windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
@@ -133,9 +137,31 @@ pub const ALL: &[Browser] = &[
             bundles: &["com.microsoft.edgemac"],
             app: "Microsoft Edge",
             data: Some("Microsoft Edge"),
+            hosts: None,
             extensions: Some("edge://extensions"),
         }),
         windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
+    },
+    Browser {
+        id: "brave",
+        name: "Brave",
+        engine: Engine::Chromium,
+        link: Link::Connector,
+        pages: Pages::Windows,
+        program: Some("brave"),
+        mac: Some(Mac {
+            bundles: &[
+                "com.brave.Browser",
+                "com.brave.Browser.beta",
+                "com.brave.Browser.nightly",
+                "com.brave.Browser.origin",
+            ],
+            app: "Brave Browser",
+            data: Some("BraveSoftware/Brave-Browser"),
+            hosts: Some("Google/Chrome"),
+            extensions: Some("brave://extensions"),
+        }),
+        windows: Some(Windows { exe: "brave.exe", data: &["BraveSoftware", "Brave-Browser", "User Data"] }),
     },
     Browser {
         id: "firefox",
@@ -148,6 +174,7 @@ pub const ALL: &[Browser] = &[
             bundles: &["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"],
             app: "Firefox",
             data: Some("Firefox"),
+            hosts: Some("Mozilla"),
             extensions: Some("about:addons"),
         }),
         windows: None,
@@ -233,7 +260,7 @@ mod tests {
     /// What libraries, settings and copies have saved and say (docs/PROTOCOL.md): these ids never change.
     #[test]
     fn the_ids_saved_so_far() {
-        for id in ["safari", "chrome", "edge", "firefox"] {
+        for id in ["safari", "chrome", "edge", "brave", "firefox"] {
             assert!(known(id), "{id}");
         }
         assert_eq!(DEFAULT, "safari");
@@ -243,7 +270,7 @@ mod tests {
     #[test]
     fn what_a_browser_does() {
         assert!(tabbed("safari") && !by_connector("safari"));
-        for id in ["chrome", "edge", "firefox"] {
+        for id in ["chrome", "edge", "brave", "firefox"] {
             assert!(!tabbed(id) && by_connector(id), "{id}");
         }
         // (One Margin doesn't know: neither, and called by the default's name.)
@@ -260,7 +287,10 @@ mod tests {
             ("Microsoft Edge Canary", "edge"),
             ("msedge.exe", "edge"),
             ("firefox", "firefox"),
-            ("Brave Browser", "chrome"),
+            ("Brave Browser", "brave"),
+            ("Brave Browser Nightly", "brave"),
+            ("brave.exe", "brave"),
+            ("Vivaldi", "chrome"),
             ("", "chrome"),
         ] {
             assert_eq!(of_program(program).id, id, "{program}");
@@ -270,8 +300,10 @@ mod tests {
     #[test]
     fn a_browsers_editions_on_the_mac() {
         assert_eq!(mac_bundle("chrome"), Some("com.google.Chrome"));
-        assert_eq!(mac_bundle("brave"), None);
-        for bundle in ["com.google.Chrome", "com.google.Chrome.canary", "com.microsoft.edgemac.Dev"] {
+        assert_eq!((mac_bundle("brave"), mac_bundle("vivaldi")), (Some("com.brave.Browser"), None));
+        for bundle in
+            ["com.google.Chrome", "com.google.Chrome.canary", "com.microsoft.edgemac.Dev", "com.brave.Browser.beta"]
+        {
             assert!(is_mac_app_of(Engine::Chromium, bundle), "{bundle}");
         }
         for bundle in ["com.apple.Safari", "org.mozilla.firefox", "com.google.drivefs", ""] {

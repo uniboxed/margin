@@ -32,7 +32,7 @@ fn mac_browsers() -> Vec<Value> {
         Some(json!({
             "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs,
             "connector": b.link == Link::Connector, "bundles": mac.bundles, "app": mac.app, "data": mac.data,
-            "extensions": mac.extensions,
+            "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions,
         }))
     };
     browsers::ALL.iter().filter_map(row).collect()

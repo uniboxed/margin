@@ -24,7 +24,7 @@ pub struct Browser {
     pub windows: Option<&'static str>,
 }
 
-/// Chrome and Edge, each with its channels, then Brave and Chromium. (Each family's channels share one registry
+/// Chrome, Edge and Brave, each with its channels, then Chromium. (Each family's channels share one registry
 /// key on Windows: the first of each names it.)
 pub const BROWSERS: &[Browser] = &[
     Browser {
@@ -56,6 +56,24 @@ pub const BROWSERS: &[Browser] = &[
         linux: Some("BraveSoftware/Brave-Browser"),
         windows: Some(r"Software\BraveSoftware\Brave-Browser"),
     },
+    Browser {
+        name: "Brave Beta",
+        mac: Some("BraveSoftware/Brave-Browser-Beta"),
+        linux: Some("BraveSoftware/Brave-Browser-Beta"),
+        windows: None,
+    },
+    Browser {
+        name: "Brave Nightly",
+        mac: Some("BraveSoftware/Brave-Browser-Nightly"),
+        linux: Some("BraveSoftware/Brave-Browser-Nightly"),
+        windows: None,
+    },
+    Browser {
+        name: "Brave Origin",
+        mac: Some("BraveSoftware/Brave-Origin"),
+        linux: Some("BraveSoftware/Brave-Origin"),
+        windows: None,
+    },
     Browser { name: "Chromium", mac: Some("Chromium"), linux: Some("chromium"), windows: Some(r"Software\Chromium") },
 ];
 
@@ -75,17 +93,29 @@ pub fn manifest(connector: &Path) -> String {
     text
 }
 
-/// The host files to write where host files are folders (the Mac, Linux): one in each browser's
-/// `NativeMessagingHosts` folder under `root` (~/Library/Application Support, or ~/.config), for each browser
-/// whose folder is there. `linux`: Linux's folder names, else the Mac's.
+/// The folder a browser looks for host files under on the Mac, by its own (`mac`): its own but for Brave's, every edition of
+/// which reads Chrome's (its source, and Brave 1.101.68 run with a host file in each: decisions/2026-12-27-brave.md).
+pub fn mac_hosts(own: &'static str) -> &'static str {
+    if own.starts_with("BraveSoftware/") { "Google/Chrome" } else { own }
+}
+
+/// The host files to write where host files are folders (the Mac, Linux): one in the `NativeMessagingHosts` folder each
+/// browser looks in, under `root` (~/Library/Application Support, or ~/.config), for each browser whose own folder is
+/// there; one looked in by two browsers, once. `linux`: Linux's folder names, else the Mac's.
 pub fn host_files(root: &Path, linux: bool) -> Vec<PathBuf> {
-    BROWSERS
-        .iter()
-        .filter_map(|b| if linux { b.linux } else { b.mac })
-        .map(|folder| root.join(folder))
-        .filter(|folder| folder.is_dir())
-        .map(|folder| folder.join("NativeMessagingHosts").join(format!("{HOST_NAME}.json")))
-        .collect()
+    let mut files = Vec::new();
+    for b in BROWSERS {
+        let Some(own) = (if linux { b.linux } else { b.mac }) else { continue };
+        if !root.join(own).is_dir() {
+            continue;
+        }
+        let hosts = if linux { own } else { mac_hosts(own) };
+        let file = root.join(hosts).join("NativeMessagingHosts").join(format!("{HOST_NAME}.json"));
+        if !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files
 }
 
 /// Each file written with `body` (its folder made), unless it says that already. The files written, or the
@@ -147,6 +177,19 @@ mod tests {
             2,
             "moved: written again"
         );
+    }
+
+    #[test]
+    fn braves_host_file_is_in_chromes_folder_on_the_mac_with_or_without_chrome_and_written_once() {
+        let root = tempfile::tempdir().unwrap();
+        let chromes = root.path().join("Google/Chrome/NativeMessagingHosts/com.unibox.margin.json");
+        fs::create_dir_all(root.path().join("BraveSoftware/Brave-Browser")).unwrap();
+        assert_eq!(host_files(root.path(), false), vec![chromes.clone()], "no Chrome on this Mac");
+        fs::create_dir_all(root.path().join("BraveSoftware/Brave-Browser-Nightly")).unwrap();
+        fs::create_dir_all(root.path().join("Google/Chrome")).unwrap();
+        assert_eq!(host_files(root.path(), false), vec![chromes], "one file for all three");
+        let own = root.path().join("BraveSoftware/Brave-Browser/NativeMessagingHosts/com.unibox.margin.json");
+        assert!(host_files(root.path(), true).contains(&own), "on Linux, its own");
     }
 
     #[test]

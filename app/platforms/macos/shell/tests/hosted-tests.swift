@@ -617,13 +617,13 @@ func preparedBrowserTests(_ library: Library) {
     do {
         // An unsupported setting: Safari, said.
         let r = rig()
-        let lines = prepare(r, "brave")
-        check("prepared: an unsupported default browser (brave): Safari, said once",
+        let lines = prepare(r, "vivaldi")
+        check("prepared: an unsupported default browser (vivaldi): Safari, said once",
               lines.filter { $0.contains("isn't supported yet: Safari") }.count == 1, "\(lines.filter { $0.contains("browser") })")
-        check("prepared: the setting's table: Safari, Chrome, Edge and Firefox, by their bundles",
+        check("prepared: the setting's table: Safari, Chrome, Edge, Brave and Firefox, by their bundles",
               DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier
               && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac")
-              && DefaultBrowser.resolve("firefox") == ("firefox", "org.mozilla.firefox"))
+              && DefaultBrowser.resolve("brave") == ("brave", "com.brave.Browser") && DefaultBrowser.resolve("firefox") == ("firefox", "org.mozilla.firefox"))
         hostRun { await r.engine.quitAll() }
     }
     do {

@@ -493,7 +493,7 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
   assert.deepEqual((saveField(choice, 'safari', { browserSetup: SETUP }) as Saved).payload.patch, { webBrowser: 'safari' });
   assert.equal(saveField(choice, 'edge', { browserSetup: SETUP }), null, 'not installed');
   assert.equal(saveField(choice, 'chrome', { browserSetup: SETUP }), null, 'the one chosen already');
-  assert.equal(saveField(choice, 'brave', { browserSetup: SETUP }), null, 'not one Margin hosts');
+  assert.equal(saveField(choice, 'vivaldi', { browserSetup: SETUP }), null, 'not one Margin hosts');
   assert.equal(categoryOf('webBrowser'), 'browser');
   // Its facts: only the kinds they should have; ids Margin's own, each once.
   const list = browserList({ browsers: [

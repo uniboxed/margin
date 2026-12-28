@@ -10,7 +10,7 @@ import { elapse } from './support/wait.ts';
 
 // Chrome's build, as detected (shared/capabilities.ts detect): its own scheme.
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p: string) => `chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
-const setAgent = (userAgent: string) => Object.defineProperty(globalThis, 'navigator', { value: { userAgent }, configurable: true });
+const setAgent = (userAgent: string, more: object = {}) => Object.defineProperty(globalThis, 'navigator', { value: { userAgent, ...more }, configurable: true });
 const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36';
 const MAC_EDGE = `${MAC_CHROME} Edg/153.0.0.0`;
 const WINDOWS_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36';
@@ -37,7 +37,7 @@ function area(initial: Record<string, any> = {}) {
 
 // Chrome's API as the relay helper answers it: a reply with the browser's process, then the link dispatched into
 // the lasting port (as Safari's dispatchMessage would deliver it).
-function chromium(app: any, { pid = 4242 } = {}) {
+function chromium(app: any, { pid = 4242, browser = 'chrome' as string | null } = {}) {
   const ports: any[] = [];
   const native: any[] = [];
   const api: any = {
@@ -56,7 +56,7 @@ function chromium(app: any, { pid = 4242 } = {}) {
       async sendNativeMessage(_: string, message: any) {
         native.push(message);
         if (message.type === 'wantLink') setTimeout(() => ports.at(-1)?.deliver(app.linkInfo(message.nonce)), 5);
-        return { ok: true, appOpen: true, launching: false, browser: 'chrome', pid };
+        return { ok: true, appOpen: true, launching: false, ...(browser ? { browser } : {}), pid };
       },
     },
     storage: { local: area(), session: area() },
@@ -75,7 +75,7 @@ const makeLink = (api: any) => createLink({
   WebSocket: globalThis.WebSocket, enabled: () => true, log: () => {}, timing: FAST,
 });
 
-test('Chrome\'s build: it links on the Mac and Windows only, and names Chrome or Edge', () => {
+test('Chrome\'s build: it links on the Mac and Windows only, and names Chrome, Edge or Brave', () => {
   assert.equal(capabilities.name, 'chrome');
   setAgent(MAC_CHROME);
   assert.equal(linksApp(), true);
@@ -89,6 +89,10 @@ test('Chrome\'s build: it links on the Mac and Windows only, and names Chrome or
   setAgent(WINDOWS_EDGE);
   assert.equal(linksApp(), true);
   assert.equal(browserName(), 'edge');
+  // (Brave's user agent is Chrome's: `navigator.brave` says it.)
+  setAgent(MAC_CHROME, { brave: {} });
+  assert.equal(linksApp(), true);
+  assert.equal(browserName(), 'brave');
   setAgent(LINUX_CHROME);
   assert.equal(linksApp(), false, 'not on Linux (no app there yet)');
   setAgent(MAC_CHROME);
@@ -115,10 +119,37 @@ test('a Chrome copy links from its service worker through the relay: hello says 
   }
 });
 
+test('a copy says the browser the connector names, the kept link\'s too; its own word only when none came', async () => {
+  // In Brave, by what the connector's list knows: `brave`; an older Margin.app's, whose list has no Brave: `chrome`, as
+  // that app takes it (a name it doesn't know would leave the copy unlinked); none said: its own word.
+  for (const [browser, want] of [['brave', 'brave'], ['chrome', 'chrome'], [null, 'brave']] as const) {
+    setAgent(MAC_CHROME, { brave: {} });
+    const app = await startFakeApp();
+    const api = chromium(app, { browser });
+    const first = makeLink(api);
+    let second: any = null;
+    try {
+      await first.start({ route: async () => ({ ok: true }) });
+      const hello = (await app.next('hello'))!;
+      assert.equal(hello.browser, want, `the connector said ${browser}`);
+      assert.equal(api.storage.session.data[SESSION_KEY].browser, browser ?? undefined, 'kept with the link');
+      second = makeLink(api);
+      await second.start({ route: async () => ({ ok: true }) });
+      const again = await app.next('hello', { from: app.received.indexOf(hello) + 1 });
+      assert.equal(again?.browser, want, 'a worker started again, from the kept link');
+    } finally {
+      second?.stop();
+      first.stop();
+      await app.close();
+      setAgent(MAC_CHROME);
+    }
+  }
+});
+
 test('a Chrome copy in Edge says edge; one started again links with its kept link and the process it kept', async () => {
   setAgent(MAC_EDGE);
   const app = await startFakeApp();
-  const api = chromium(app, { pid: 5151 });
+  const api = chromium(app, { pid: 5151, browser: 'edge' });
   const first = makeLink(api);
   let second: any = null;
   try {

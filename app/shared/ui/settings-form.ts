@@ -394,7 +394,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 }
 
 // ---- Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md) ----------------------------
-// The browser Margin opens web pages in (Safari, Chrome, Edge or Firefox), and for each one what it needs to work in Margin, as
+// The browser Margin opens web pages in (Safari, Chrome, Edge, Brave or Firefox), and for each one what it needs to work in Margin, as
 // Margin.app read it (`settings.browserSetup`, never kept: app/engines/<engine>/mac/): each need a
 // row saying whether it's met and, when it isn't and Margin can help, a button that does (`browser.fix`). The needs are
 // one table for every browser (BROWSER_NEEDS); a browser that doesn't have one (Safari: no host file, no toolbar setting

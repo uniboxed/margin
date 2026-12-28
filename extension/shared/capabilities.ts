@@ -42,7 +42,7 @@ export type Capabilities = {
   linksApp: () => boolean,
   browser: () => BrowserName,
 };
-export type BrowserName = 'safari' | 'chrome' | 'edge' | 'firefox';
+export type BrowserName = 'safari' | 'chrome' | 'edge' | 'brave' | 'firefox';
 
 // This build's (its engine's object itself, one binding in the bundle).
 export { capabilities };

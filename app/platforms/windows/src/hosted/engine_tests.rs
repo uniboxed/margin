@@ -745,6 +745,7 @@ fn an_edge_window_its_copy_didnt_make_fails_at_once() {
 fn a_browser_windows_host_id_said_as_the_log_says_hosts_never_its_profiles() {
     assert_eq!(said("host: edge:s-default opened (window 0x40)"), "host: edge:p8010 opened (window 0x40)");
     assert_eq!(said("edge:s-default#card: shown, chrome:s-default"), "edge:p8010#card: shown, chrome:p8010");
+    assert_eq!(said("firefox:s-default, brave:s-default#pane2"), "firefox:p8010, brave:p8010#pane2", "every browser's");
     assert_eq!(said(r#"{"shown":"edge:s-default"}"#), r#"{"shown":"edge:p8010"}"#);
     assert_eq!(
         said("host: app:calc parked (nodge:x)"),

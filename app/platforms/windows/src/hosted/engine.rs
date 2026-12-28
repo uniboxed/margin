@@ -116,14 +116,14 @@ pub fn said(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     'scan: while !rest.is_empty() {
-        for prefix in ["safari:", "chrome:", "edge:"] {
-            let at_word = out.chars().last().is_none_or(|c| !c.is_alphanumeric());
-            if at_word && rest.starts_with(prefix) {
-                let tail = &rest[prefix.len()..];
+        let at_word = out.chars().last().is_none_or(|c| !c.is_alphanumeric());
+        for id in margin_core::browsers::ALL.iter().map(|b| b.id) {
+            if at_word && let Some(tail) = rest.strip_prefix(id).and_then(|r| r.strip_prefix(':')) {
+                let its = id.len() + 1;
                 let n = tail
                     .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '#'))
                     .unwrap_or(tail.len());
-                out.push_str(&margin_core::session::host_id::logged(&rest[..prefix.len() + n]));
+                out.push_str(&margin_core::session::host_id::logged(&rest[..its + n]));
                 rest = &tail[n..];
                 continue 'scan;
             }

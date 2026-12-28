@@ -46,7 +46,7 @@ nonisolated enum GeckoSetup {
     }
 
     static func hostFile(root: URL, connector: URL?) -> String {
-        let file = root.appendingPathComponent("Mozilla/NativeMessagingHosts/\(ChromiumSetup.hostName).json")
+        let file = root.appendingPathComponent("\(browser.hosts ?? "Mozilla")/NativeMessagingHosts/\(ChromiumSetup.hostName).json")
         return ChromiumSetup.hostFile(file, allowed: ("allowed_extensions", extensionId), connector: connector)
     }
 

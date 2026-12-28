@@ -28,7 +28,7 @@ private func sharedListTests() {
     let operations = SessionRules.constants["engineOperations"] as? [String] ?? []
     check("the shell knows every operation the core asks of the window engine", !operations.isEmpty && Set(operations) == Set(EngineOperation.allCases.map(\.rawValue)), "\(operations)")
     let ids = Browsers.all.map(\.id)
-    check("the browsers read from the core's table, each with its app", ids == ["safari", "chrome", "edge", "firefox"] && Browsers.named("firefox")?.bundles.count == 3
+    check("the browsers read from the core's table, each with its app", ids == ["safari", "chrome", "edge", "brave", "firefox"] && Browsers.named("firefox")?.bundles.count == 3
           && Browsers.bundles.contains("org.mozilla.firefox") && Browsers.all.allSatisfy { !$0.app.isEmpty && !$0.name.isEmpty }, "\(ids)")
     check("every browser but the one with tabs of its own has a way to be started", Set(HostTarget.itemBrowsers.map(\.id)) == Set(Browsers.all.filter { !$0.tabbed }.map(\.id)))
 }

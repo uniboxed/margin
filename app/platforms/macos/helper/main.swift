@@ -21,6 +21,7 @@ func log(_ line: String) {
 // core; tests/one-table.test.ts checks the two agree).
 let browsers: Set<String> = ProcessInfo.processInfo.environment["MARGIN_HELPER_BROWSERS"].map { Set($0.split(separator: ",").map(String.init)) }
     ?? ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "com.microsoft.edgemac",
+        "com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly", "com.brave.Browser.origin",
         "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
 
 guard CommandLine.arguments.count == 1 else { exit(2) }

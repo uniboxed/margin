@@ -1,4 +1,4 @@
-// Settings › Browser's reads of Chrome's and Edge's files (ChromiumSetup.swift), against folders made here: a browser's
+// Settings › Browser's reads of Chrome's, Edge's and Brave's files (ChromiumSetup.swift), against folders made here: a browser's
 // Application Support as it keeps it (Local State's profiles, each one's Preferences and Secure Preferences, its
 // NativeMessagingHosts), never the person's.
 
@@ -56,8 +56,19 @@ func chromiumSetupTests() {
                                    files: .init(hostFile: "ok", extensionState: "on", profilesOn: 2))
     check("chromium setup: installed: every fact for the form",
           some["outside"] as? Bool == true && some["hostFile"] as? String == "ok" && some["extension"] as? String == "on" && some["profiles"] as? Int == 2)
-    check("chromium setup: the table: Chrome and Edge, their bundles as the core's",
-          ChromiumBrowser.all.map(\.id) == ["chrome", "edge"] && ChromiumBrowser.all.allSatisfy { HostTarget.itemBrowser($0.id)?.bundle == $0.bundle })
+    // Brave looks for host files in Chrome's folder: its own is never read.
+    let brave = ChromiumBrowser.named("brave")!, both = root.appendingPathComponent("two")
+    func host(_ folder: String, _ path: String) {
+        let url = both.appendingPathComponent("\(folder)/NativeMessagingHosts/\(ChromiumSetup.hostName).json")
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONSerialization.data(withJSONObject: ["name": ChromiumSetup.hostName, "path": path, "allowed_origins": ["chrome-extension://\(id)/"]]).write(to: url)
+    }
+    host(brave.folder, connector.path)
+    check("chromium setup: Brave: a host file in its own folder isn't one it reads", ChromiumSetup.read(brave, root: both, connector: connector).hostFile == "missing")
+    host(chrome.folder, connector.path)
+    check("chromium setup: Brave: registered by the one in Chrome's folder", ChromiumSetup.read(brave, root: both, connector: connector).hostFile == "ok" && brave.hosts == chrome.hosts)
+    check("chromium setup: the table: Chrome, Edge and Brave, their bundles as the core's",
+          ChromiumBrowser.all.map(\.id) == ["chrome", "edge", "brave"] && ChromiumBrowser.all.allSatisfy { HostTarget.itemBrowser($0.id)?.bundle == $0.bundle })
 
     chromiumExtensionTests(root.appendingPathComponent("two", isDirectory: true))
 }

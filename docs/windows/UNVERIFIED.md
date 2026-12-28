@@ -541,6 +541,16 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   timed again. The idle CPU and memory: **checked (2026-12-03, the e2e's `--budgets`, #95)** in `--hosted` against
   the restated budgets (docs/HOSTED-WINDOWS-CHROMIUM.md §5), a switch 15 ms.
 
+### Brave (its row in app/engines/browsers, 2026-12-27)
+
+Never run on Windows: the row's `brave.exe` and `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data` are from Brave's source.
+To see on a PC with Brave:
+
+- **Its host file.** By its source a Chromium-branded build reads `HKCU\Software\Chromium\NativeMessagingHosts`, then Chrome's
+  key, both of which `margin-connector --install` writes; Brave's own key, which it writes too, may never be read.
+- Its windows by the covered route (its top band's height, Shields and the wallet in it), and its frame class.
+- `--no-startup-window`, the profile's folder learned at its start, and what's left as Margin quits.
+
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
 **Seen on the PC (2026-12-01, feat/hosted-browser-window, Edge 158 on a throwaway profile):** an Edge space's item
