@@ -39,7 +39,7 @@ mod selection;
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 60] = [
+pub const ACTION_NAMES: [&str; 61] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -74,6 +74,7 @@ pub const ACTION_NAMES: [&str; 60] = [
     "orderSpaces",
     "pinTab",
     "removeAirTrafficRule",
+    "removeArchive",
     "removeFavorite",
     "removeFromSplit",
     "removeItem",
@@ -256,6 +257,7 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "moveTab" => move_tab(s, cx),
         "clearToday" => clear_today(s, cx),
         "restoreArchive" => restore_archive(s, cx),
+        "removeArchive" => remove_archive(s, cx),
         "restoreLastArchive" => restore_last_archive(s, cx),
         "pinTab" => pin_tab(s, cx),
         "unpin" => unpin(s, cx),
@@ -1139,9 +1141,15 @@ fn move_tab(s: &LibState, cx: &mut Cx) -> Done {
     Ok((next, Value::Bool(moved)))
 }
 
-/// LT:495 `clearToday`: the window's space's items to the archive (in their ids' order); the hosting closes their pages.
+/// LT:495 `clearToday`: the window's space's items (or `spaceId`'s, a card of the Library's Spaces) to the archive (in
+/// their ids' order); the hosting closes their pages.
 fn clear_today(s: &LibState, cx: &mut Cx) -> Done {
-    let Some(space_id) = some_id(window_space(s, cx.win().as_deref())) else { return Ok((s.clone(), json!([]))) };
+    let space_id = match cx.str("spaceId") {
+        Some(id) if !has_space(s, id) => return refuse("no such space"),
+        Some(id) => Some(id),
+        None => some_id(window_space(s, cx.win().as_deref())),
+    };
+    let Some(space_id) = space_id else { return Ok((s.clone(), json!([]))) };
     let mut closing: Vec<&Str> = s.kept.values().filter(|k| *k.space_id == *space_id).map(|k| &k.id).collect();
     closing.sort_by(|a, b| js::cmp16(a, b));
     let mut next = s.clone();
@@ -1193,6 +1201,19 @@ fn restore_entry(s: &LibState, archive_id: Option<&str>, cx: &mut Cx) -> Done {
     let next = used(&next, &id, w.as_deref(), cx.now);
     cx.push(request);
     Ok((next, json!({ "tabId": id })))
+}
+
+/// `removeArchive`: an archive entry gone (`archiveId`), or every one (`all`). Its page is still in the history.
+fn remove_archive(s: &LibState, cx: &mut Cx) -> Done {
+    if cx.get("all") == Some(&Value::Bool(true)) {
+        let mut next = s.clone();
+        next.archive = Default::default();
+        return done(next);
+    }
+    match cx.str("archiveId").and_then(|id| s.archive.iter().find(|a| *a.id == *id)) {
+        Some(entry) => done(kept::remove_archived(s, &entry.id)),
+        None => refuse("no such entry"),
+    }
 }
 
 /// LT:516 `restoreLastArchive` (⇧⌘T): the space's newest archive entry back (else the newest of all).
