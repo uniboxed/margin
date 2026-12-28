@@ -149,7 +149,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Favorites | Small, Normal, Large | the ten that draw them as tiles |
   | Corners | Square, Less, Normal, More | all but the seven square ones |
   | Space around the page | 0 to 28 px | the nine whose page can stand apart |
-  | Shadow around the page | None, Normal, Soft, Deep | all but 8-Bit, Mondrian, Windows 95 |
+  | Shadow around the page | None, Normal, Soft, Deep | all but 8-Bit, Mondrian, Windows 95, Macintosh |
   | Sidebar position | as in every theme, Left, Right | all |
   | Sidebar width | px, the same in every theme | all |
 
@@ -174,6 +174,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Windows 7 | Light across the glass |
   | Windows XP | Color scheme: Blue, Olive, Silver |
   | Windows 95 | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
+  | Macintosh | Screen: White, Phosphor, Portable. Desktop pattern: each space its own, or one for all. Icons: black and white, or in their colors |
 
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
