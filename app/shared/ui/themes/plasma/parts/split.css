@@ -1,13 +1,15 @@
 /* Two windows' worth in one: a splitter of 6 px, each pane with a line round it, and on the pane with the keys the line of a task in front (in
    the space's color, as every theme's is, deep enough to be seen on a white page). */
-.arcadia.plasma { --m-split-gap: 6px; }
-.arcadia.plasma m-pane { border-radius: 0; box-shadow: 0 0 0 1px var(--k-line); --m-pane-ground: var(--win); }
+.arcadia.plasma[data-sidebar] { --m-split-gap: 6px; --pane-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.plasma m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--win); }
 .arcadia.plasma m-pane[m-focused]::after { content: ""; position: absolute; z-index: 1; inset: 0; box-shadow: inset 0 3px light-dark(oklch(from var(--space-shown) min(l, .58) c h), oklch(from var(--space-shown) max(l, .7) c h)); pointer-events: none; }
 .arcadia.plasma m-divider { background: var(--k-page); }
 .arcadia.plasma m-divider::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% - 12px); width: 2px; height: 24px; border-radius: 1px; background: color-mix(in srgb, var(--k-muted) 70%, transparent); transform: none; transition: none; }
 .arcadia.plasma m-divider[m-axis="column"]::after { left: calc(50% - 12px); top: calc(50% - 1px); width: 24px; height: 2px; }
+.arcadia.plasma m-divider[m-band]::after { left: auto; right: 12px; }
 .arcadia.plasma m-divider:is(:hover, :focus-visible, [m-dragging]) { background: color-mix(in srgb, var(--accent) 45%, var(--k-page)); }
 .arcadia.plasma m-divider[m-dragging] { background: var(--accent); }
+.arcadia.plasma m-divider[m-band] m-band-title { right: 48px; }
 .arcadia.plasma m-band-title { color: var(--k-fg); font: 13px/18px var(--k-font); opacity: 1; }
 .arcadia.plasma m-drop-zone { border: 1px solid var(--accent); border-radius: 5px; background: var(--wash); transition: none; }
 .arcadia.plasma m-pane > m-pane-open { border-radius: 5px; background: var(--btn); color: var(--k-fg); box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgb(0 0 0 / 24%); }
