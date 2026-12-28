@@ -6,7 +6,7 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'dock';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -100,8 +100,22 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
+  ubuntu: [
+    // (Yaru's ten. What's behind white words, or is words, the theme works out from the one.)
+    { id: 'palette', name: 'Color', sample: ['#e95420'], choices: [scheme(null, 'Orange'), ...([['bark', 'Bark', '#787859'], ['sage', 'Sage', '#657b69'], ['olive', 'Olive', '#4b8501'], ['viridian', 'Viridian', '#03875b'], ['prussian', 'Prussian Green', '#308280'],
+      ['blue', 'Blue', '#0073e5'], ['purple', 'Purple', '#7764d8'], ['magenta', 'Magenta', '#b34cb3'], ['red', 'Red', '#da3450']] as const).map(([value, name, hex]) => scheme(value, name, swap({ '#e95420': hex })))] },
+    { id: 'dock', name: 'Dock', choices: [own(null, 'Along the whole edge'), own('floating', 'As long as its icons', (css) => `${css}${FLOATING}`)] },
+    { id: 'pattern', name: 'Wallpaper', help: 'A space’s own picture stays.', choices: [own(null, 'Aubergine'),
+      own('gray', 'Warm gray', (css) => decl(css, ['--u-wall'], (v) => v.replace(/linear-gradient\(118deg.*$/, 'linear-gradient(118deg,#2b2927 0%,#3b3835 28%,#6b655f 62%,#aea79f 100%)'))),
+      own('space', 'In the space’s color', (css) => decl(css, ['--u-wall'], (v) => v.replace(/linear-gradient\(118deg.*$/, 'linear-gradient(118deg,oklch(from var(--space-shown) .22 min(c,.07) h) 0%,oklch(from var(--space-shown) .36 min(c,.11) h) 34%,oklch(from var(--space-shown) .52 min(c,.15) h) 70%,oklch(from var(--space-shown) .68 min(c,.17) h) 100%)'))),
+      own('none', 'None', (css) => `${css}.arcadia.ubuntu{--frame-inset:0px;--frame-radius:0px}.arcadia.ubuntu :is(.wall,.card-edge){display:none}`)] },
+  ],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
 };
+/** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
+const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
+const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`
+  + `.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"],[data-sidebar="peek"]) .margin-sidebar>.dock{left:auto;right:10px}${DOCKED} .dock-fit{flex:0 1 auto}${DOCKED} .dock-fits{height:auto}`;
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
   return (css: string) => css.replace(/(\.arcadia\.fluent \.margin-sidebar::before\{[^}]*?background:)([^;}]*)/, (_, head, v: string) => head + (times ? v.replace(/(\d+)%(?=,\s*transparent\)|\))/g, (all, n) => (Number(n) < 20 ? `${Number(n) * times}%` : all)) : 'none'));

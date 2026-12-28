@@ -39,8 +39,8 @@
 .ubuntu .app-tile.easels { --tile: #c88800; }
 .ubuntu .app-tile.routing { --tile: #0073e5; }
 .ubuntu .app-tile.media { --tile: #7764d8; }
-.ubuntu .app-tile.downloads { --tile: #0e8420; }
-.ubuntu .app-tile.spaces { --tile: #e95420; }
+.ubuntu .app-tile.downloads { --tile: #0e8421; }
+.ubuntu .app-tile.spaces { --tile: #e95421; }
 .ubuntu .app-tile.boosts { --tile: #b34cb3; }
 .ubuntu .app-tile.archive { --tile: #8a5a3c; }
 @media (prefers-reduced-motion: no-preference) { .ubuntu .lib-section.active[m-changed] > .app-tile { animation: ubuntu-press 250ms var(--ease-out-cubic); } }
@@ -145,7 +145,7 @@
 .ubuntu .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 14px 24px 26px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 /* A workspace: its window on the wallpaper (the space's own background where it has one). */
 .ubuntu .lib-card { position: relative; flex: 1 0 250px; max-width: 330px; min-width: 0; height: 100%; max-height: 640px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; border-radius: 24px; font-size: 14px; }
-.ubuntu .lib-card:not([m-grounded]) { background: var(--card-ground, conic-gradient(from 0deg at 60% 58%, rgb(255 255 255 / 5%) 23.800deg, rgb(255 255 255 / 0%) 24deg 60.600deg, rgb(255 255 255 / 7%) 60.800deg 155.400deg, rgb(0 0 0 / 10%) 155.600deg 238deg, rgb(0 0 0 / 0%) 238.200deg), linear-gradient(118deg, #2c001e 0%, #5e2750 26%, #77216f 48%, #b13a45 72%, #e95420 100%)); }
+.ubuntu .lib-card:not([m-grounded]) { background: var(--card-ground, var(--u-wall)); }
 .ubuntu .lib-card.active { outline: 2px solid var(--u-orange); outline-offset: 3px; }
 .ubuntu .lc-window { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--u-side); color: var(--k-fg); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 10px rgb(0 0 0 / 40%); }
 .ubuntu .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; cursor: grab; }

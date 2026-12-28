@@ -5,7 +5,7 @@
 .ubuntu .ns-art { flex: none; display: flex; justify-content: center; height: 46px; }
 .ubuntu .ns-round {
   box-sizing: border-box; width: 44px; height: 44px; margin: 0 -4px; display: grid; place-items: center; border-radius: 22px; font-size: 21px; line-height: 1; color: #ffffff;
-  background: linear-gradient(color-mix(in srgb, var(--chip-color, #e95420) 88%, #ffffff), color-mix(in srgb, var(--chip-color, #e95420) 94%, #000000)); box-shadow: 0 1.500px 0 color-mix(in srgb, var(--chip-color, #e95420) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
+  background: linear-gradient(color-mix(in srgb, var(--chip-color, #e95421) 88%, #ffffff), color-mix(in srgb, var(--chip-color, #e95421) 94%, #000000)); box-shadow: 0 1.500px 0 color-mix(in srgb, var(--chip-color, #e95421) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
 }
 .ubuntu .ns-round:nth-child(2) { position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--u-side), inset 0 1px 0 rgb(255 255 255 / 42%); }
 .ubuntu .ns-round:nth-child(n+4) { display: none; }

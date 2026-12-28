@@ -17,7 +17,7 @@
         <div class="results" id="margin-results" role="listbox">
           <m-for each="palette.rows" as="r">
             <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
-            <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
+            <a class="result" role="option" data-id="{{r.id}}" m-attr:data-kind="{{r.kind}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
               <!-- One of Margin's commands: its icon, its words with a space's or a folder's name in a pill, its keys. -->
               <m-if test="r.isCommand">
                 <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>

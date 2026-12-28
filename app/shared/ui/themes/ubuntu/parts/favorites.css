@@ -1,7 +1,7 @@
 /* A favorite: an app's icon in a place of 60 px in the dock; round means space, square means app. */
 .ubuntu .favorites { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .ubuntu .favorites::after { content: ""; flex: none; width: calc(var(--u-app) - 4px); height: 1px; margin: 5px 0 7px; background: rgb(238 238 236 / 30%); }
-.ubuntu .favorite-tile, .ubuntu .dock-tile { position: relative; flex: none; box-sizing: border-box; width: min(60px, var(--u-dock) - 8px); height: var(--k-tile); display: grid; place-items: center; border-radius: 12px; color: var(--u-white); outline: none; }
+.ubuntu .favorite-tile, .ubuntu .dock-tile { position: relative; flex: none; box-sizing: border-box; width: calc(var(--u-dock-in, var(--u-dock)) - 8px); height: var(--k-tile); display: grid; place-items: center; border-radius: 12px; color: var(--u-white); outline: none; }
 .ubuntu :is(.favorite-tile, .dock-tile):hover { background: rgb(242 242 242 / 10%); }
 .ubuntu .dock-tile:active { background: rgb(238 238 238 / 26%); }
 .ubuntu .favorite-tile.active { background: rgb(238 238 238 / 20%); }

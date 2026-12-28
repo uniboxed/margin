@@ -11,12 +11,13 @@
   --k-base-light: #ebebeb;
   --k-base-dark: #2c2c2c;
   --k-own: 0%;
-  /* The accent, three ways (each ten times in theme-own-options): the dots, rings and folders; behind white words; as words. */
-  --u-orange: #e95420;
-  --u-accent-bg: #d64200;
-  --u-accent-fg: light-dark(#d33e00, #fe6837);
-  --u-go: #0e8420;                       /* the main button: green beside the orange, Yaru's own rule */
-  --k-accent: #d64200;
+  /* The accent, three ways, all from the one color (as Yaru works them out: the same color, darker or lighter until it's read):
+     the dots, rings and folders; behind white words; as words. The main button is green beside the orange, else the accent. */
+  --k-accent: #e95420;
+  --u-orange: var(--accent);
+  --u-accent-bg: oklch(from var(--accent) min(l, .5876 - .024 * clamp(0, min(h - 50, 215 - h), 1)) c h);
+  --u-accent-fg: light-dark(oklch(from var(--accent) min(l - .01, .5785 - .024 * clamp(0, min(h - 50, 215 - h), 1)) c h), oklch(from var(--accent) max(l, .6995) c h));
+  --u-go: oklch(from var(--accent) calc(.5343 + (min(l, .5876) - .5343) * clamp(0, max(h - 48, 28 - h), 1)) calc(.1665 + (c - .1665) * clamp(0, max(h - 48, 28 - h), 1)) calc(144.2551 + (h - 144.2551) * clamp(0, max(h - 48, 28 - h), 1)));
   --k-fg: light-dark(#3d3d3d, #f7f7f7);
   --k-muted: light-dark(#5d5d5d, #b4b4b4);
   --k-hover: light-dark(rgb(61 61 61 / 10%), rgb(247 247 247 / 9%));
@@ -47,7 +48,7 @@
   --k-r-card: 12px;
   --k-mark: 16px;
   --k-mark-s: 16px;
-  --drop: #e95420;
+  --drop: var(--u-orange);
   /* The window's own colours. */
   --u-side: light-dark(#ebebeb, #2c2c2c);
   --u-head: light-dark(#fafafa, #252525);
@@ -66,6 +67,11 @@
   --u-sys-field: #3a3a3a;
   --u-sys-on: rgb(242 242 242 / 17%);
   --u-sys-muted: #b9b9b9;
+  /* (Its orange a hair off the accent's: it stays when that is another.) */
+  --u-wall:
+    conic-gradient(from 0deg at 60% 58%, rgb(255 255 255 / 5%) 23.8deg, rgb(255 255 255 / 0%) 24deg 60.6deg, rgb(255 255 255 / 7%) 60.8deg 155.4deg, rgb(0 0 0 / 10%) 155.6deg 238deg, rgb(0 0 0 / 0%) 238.2deg 338.8deg, rgb(255 255 255 / 5%) 339deg),
+    linear-gradient(114deg, rgb(0 0 0 / 14%) 35.9%, rgb(0 0 0 / 0%) 36%),
+    linear-gradient(118deg, #2c001e 0%, #5e2750 26%, #77216f 48%, #b13a45 72%, #e95421 100%);
   /* Its shape: the panel, the dock, the wallpaper round the window, the window's header. */
   --k-strip: 32px;
   --k-lid: 46px;
@@ -74,8 +80,8 @@
   --k-page-top: var(--frame-inset);
   --k-inset: var(--frame-inset);
   --u-gap: var(--frame-inset);
-  --u-dock: 68px;
-  --u-app: 48px;
+  --u-dock: calc(var(--k-tile) + 8px);
+  --u-app: round(down, var(--k-tile) * .82, 4px);
   /* What Margin draws itself (parts/panels.css and its neighbours). */
   --own-paper: light-dark(#fafafa, #2c2c2c);
   --own-ink: var(--k-fg);
@@ -104,7 +110,7 @@
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--card-shift) + var(--width)); }
 /* As large as it goes: no wallpaper to see, no corners. */
 .arcadia.ubuntu[data-mode="fullscreen"] { --frame-inset: 0px; --frame-radius: 0px; }
-@media (max-width: 899px) { .arcadia.ubuntu { --frame-inset: 0px; --frame-radius: 0px; --u-dock: 60px; --u-app: 40px; --k-tile: 52px; } }
+@media (max-width: 899px) { .arcadia.ubuntu { --frame-inset: 0px; --frame-radius: 0px; --k-tile: 52px; } }
 
 /* ---- The desktop ------------------------------------------------------------------------------------------------------ */
 
@@ -113,10 +119,7 @@
 .ubuntu .wall { position: absolute; inset: 0; container-type: size; opacity: var(--k-ground); pointer-events: none; overflow: clip; }
 .ubuntu .wall > i {
   position: absolute;
-  background-image:
-    conic-gradient(from 0deg at 60% 58%, rgb(255 255 255 / 5%) 23.8deg, rgb(255 255 255 / 0%) 24deg 60.6deg, rgb(255 255 255 / 7%) 60.8deg 155.4deg, rgb(0 0 0 / 10%) 155.6deg 238deg, rgb(0 0 0 / 0%) 238.2deg 338.8deg, rgb(255 255 255 / 5%) 339deg),
-    linear-gradient(114deg, rgb(0 0 0 / 14%) 35.9%, rgb(0 0 0 / 0%) 36%),
-    linear-gradient(118deg, #2c001e 0%, #5e2750 26%, #77216f 48%, #b13a45 72%, #e95420 100%);
+  background-image: var(--u-wall);
   background-size: 100cqw 100cqh;
 }
 .ubuntu .wall-near { left: 0; top: 0; bottom: 0; width: var(--card-left); background-position: 0 0; }

@@ -18,9 +18,12 @@
 .ubuntu .launcher :is(.tile, .archive-row):hover { background: rgb(242 242 242 / 10%); }
 .ubuntu .launcher :is(.tile, .archive-row):active { background: var(--u-sys-on); }
 .ubuntu .launcher :is(.tile, .archive-row, button):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
-.ubuntu .launcher .tile .avatar { flex: none; box-sizing: border-box; width: 56px; height: 56px; padding: 12px; border-radius: 12px; background: #f7f7f7; object-fit: contain; }
-.ubuntu .launcher .tile .avatar.app { padding: 0; border-radius: 0; background: none; }
-.ubuntu .launcher .tile .avatar.letter { padding: 0; background: var(--letter, #5d5d5d); font-size: 24px; }
+.ubuntu .launcher .tile-plate { flex: none; display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 12px; background: #f7f7f7; }
+.ubuntu .launcher .tile-plate.own { overflow: visible; border-radius: 0; background: none; }
+/* (Large enough it fills the plate; a small one stands on it as it is.) */
+.ubuntu .launcher .tile-plate > .avatar { width: auto; height: auto; min-width: 32px; max-width: 100%; max-height: 100%; border-radius: 0; object-fit: contain; }
+.ubuntu .launcher .tile-plate > .avatar.app { width: 58px; height: 58px; max-width: none; max-height: none; }
+.ubuntu .launcher .tile .avatar.letter { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--letter, #5d5d5d); font-size: 24px; }
 .ubuntu .launcher .tile .title { width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; font-size: 13px; line-height: 17px; }
 .ubuntu .launcher .archive-section { display: flex; }
 .ubuntu .launcher .archive-section > h2 { flex: none; align-self: flex-start; width: 126px; box-sizing: border-box; }
