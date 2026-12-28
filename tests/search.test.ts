@@ -244,4 +244,9 @@ test('Safari\'s engines: the same search addresses as Margin.app\'s core (tests/
   const { readFileSync } = await import('node:fs');
   const v = JSON.parse(readFileSync(new URL('./fixtures/search-engines.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.entries(search.SAFARI_ENGINES).map(([id, e]) => [id, e.template(v.engines.find((x: { id: string }) => x.id === id).host)]), v.engines.map((e: { id: string, search: string }) => [e.id, e.search]));
+  // The ones Settings' "Search with" offers besides them, and all of them by name, Safari's first.
+  const more: { id: string, name: string, search: string }[] = v.more;
+  assert.deepEqual(Object.entries(search.MORE_ENGINES).map(([id, e]) => [id, e.name, e.template(new URL(more.find((x) => x.id === id)!.search).host)]), more.map((e) => [e.id, e.name, e.search]));
+  assert.deepEqual(search.SEARCH_WITH.map((e) => e.id), [...v.engines, ...more].map((e: { id: string }) => e.id));
+  assert.equal(search.searchQueryOf('https://search.brave.com/search?q=quiet+city&source=web'), 'quiet city', 'its results pages known as searches');
 });

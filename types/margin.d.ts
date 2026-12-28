@@ -157,6 +157,7 @@ export interface Favicon { data: string; href: string; at: number }
 export interface Shortcuts { nextTab: string; prevTab: string; nextSpace: string; prevSpace: string }
 export interface Settings {
   searchSuggestions?: boolean;
+  searchWith?: string;
   keepHistory?: boolean;
   nestWebTabs?: boolean;
   nestAppTabs?: boolean;

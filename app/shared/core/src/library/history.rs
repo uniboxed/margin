@@ -114,7 +114,7 @@ pub fn pick_key(key: &str) -> String {
 }
 
 /// Whether an address is a page of a search engine's results (shared/search.ts `searchEngineOf`'s hosts and paths:
-/// Google, Bing, DuckDuckGo, Ecosia, Yahoo), lowered in the bar as a tab of one is.
+/// Google, Bing, DuckDuckGo, Ecosia, Yahoo, Brave Search), lowered in the bar as a tab of one is.
 pub fn search_page(url: &str) -> bool {
     let Ok(u) = url::Url::parse(url) else { return false };
     let host = u.host_str().unwrap_or("");
@@ -129,7 +129,7 @@ pub fn search_page(url: &str) -> bool {
     if let Some(rest) = host.strip_prefix("www.google") {
         return tld(rest) && path == "/search";
     }
-    if host == "www.bing.com" || host == "www.ecosia.org" {
+    if host == "www.bing.com" || host == "www.ecosia.org" || host == "search.brave.com" {
         return path == "/search";
     }
     if host == "duckduckgo.com" {

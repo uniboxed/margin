@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppHost, suggestionsOf } from '../app/shared/ui/host-app.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
-import { settingsFields } from '../app/shared/ui/settings-form.ts';
+import { categoryOf, saveField, settingsFields } from '../app/shared/ui/settings-form.ts';
 import { rankPalette } from '../extension/shared/search.ts';
 import { indexedHomepage } from '../extension/shared/websites.ts';
 import { toStorage } from '../extension/shared/stored.ts';
@@ -65,15 +65,26 @@ test('the app host: nothing asked outside Margin\'s own window; a bad answer ign
   assert.deepEqual(suggestionsOf({ query: 'a', items: ['b'], engine: { id: 'Bad Id', name: 'x' } }), { query: 'a', items: ['b'], engine: null });
 });
 
-test('Settings: the suggestions switch in Margin.app\'s window, on unless turned off; the engine followed from Safari', () => {
+test('Settings: the suggestions switch in Margin.app\'s window, on unless turned off; the engine searches use, Safari\'s or the one chosen', () => {
   const field = (settings: any, features: any) => settingsFields(settings, features).find((f) => f.id === 'searchSuggestions');
   assert.equal(field({}, { appSearch: true })!.checked, true);
   assert.equal(field({ searchSuggestions: false }, { appSearch: true })!.checked, false);
   assert.equal(field({}, {}), undefined, 'not over a browser');
   const engine = (features: any) => settingsFields({}, features).find((f) => f.id === 'engine')!.label;
-  assert.match(engine({ appSearch: true }), /chosen in Safari/);
   assert.match(engine({ search: 'browser' }), /Chrome/);
   assert.equal(engine({}), 'Searches use Google.');
+  // Margin.app's: a choice, Safari's unless another is named (the core's list: tests/fixtures/search-engines.json).
+  const choice = (settings: any, os = 'mac') => settingsFields(settings, { appSearch: true }, { os }).find((f) => f.id === 'searchWith')!;
+  assert.ok(!settingsFields({}, { appSearch: true }).some((f) => f.id === 'engine'), 'one word on it, not two');
+  assert.ok(!settingsFields({}, {}).some((f) => f.id === 'searchWith'), 'not over a browser');
+  assert.deepEqual(choice({}).options.map((o) => o.label), ['Same as Safari', 'Google', 'Bing', 'DuckDuckGo', 'Ecosia', 'Yahoo', 'Brave Search']);
+  assert.deepEqual([choice({}).value, choice({ searchWith: 'brave' }).value, choice({ searchWith: 'nobody' }).value], ['safari', 'brave', 'safari']);
+  assert.match(choice({}).help!, /Safari › Settings › Search/);
+  assert.equal(choice({}, 'win').options[0].label, 'Automatic');
+  assert.doesNotMatch(choice({}, 'win').help!, /Safari/);
+  assert.deepEqual((saveField(choice({}), 'brave', {}) as any).payload.patch, { searchWith: 'brave' });
+  assert.deepEqual((saveField(choice({ searchWith: 'brave' }), 'safari', { searchWith: 'brave' }) as any).payload.patch, { searchWith: 'safari' });
+  assert.equal(categoryOf('searchWith'), 'browsing');
 });
 
 test('a directory match uses the existing request, stays below personal results, and survives an engine push', async () => {

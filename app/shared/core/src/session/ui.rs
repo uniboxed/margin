@@ -217,6 +217,7 @@ impl Core {
                 let typed = json::string(payload.get("query")).unwrap_or("");
                 let on = self.ports.settings().get("searchSuggestions").and_then(Value::as_bool) != Some(false);
                 let Some(window) = window else { return none() };
+                self.engine_in_use();
                 let ask = self.suggest.borrow_mut().ask(window, typed, on);
                 let mut result = json!({ "engine": self.engine_json(), "on": on });
                 // Independent of history and online suggestions. Only the local
@@ -398,15 +399,23 @@ impl Core {
         perform(kind, payload)
     }
 
-    /// A search's address: the engine macOS's record names (suggest.rs), else Google's, as Safari's default
-    /// (`search_url`). Never guessed.
+    /// The engine searches go to: the one Settings names (`searchWith`), else the one macOS's record does (suggest.rs).
+    fn engine_in_use(&self) -> Option<&'static suggest::Engine> {
+        let settings = self.ports.settings();
+        let chosen = settings.get("searchWith").and_then(Value::as_str).and_then(suggest::engine_named);
+        let mut suggest = self.suggest.borrow_mut();
+        suggest.choose(chosen);
+        suggest.engine()
+    }
+
+    /// A search's address: that engine's, else Google's, as Safari's default (`search_url`). Never guessed.
     pub(crate) fn search_address(&self, query: &str) -> String {
-        search_url(query, self.suggest.borrow().engine().map(|e| e.search))
+        search_url(query, self.engine_in_use().map(|e| e.search))
     }
 
     /// The palette's engine as the page takes it (`{ id, name }`; null: none known).
     fn engine_json(&self) -> Value {
-        self.suggest.borrow().engine().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
+        self.engine_in_use().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
     }
 
     /// macOS's web search record read (`Input::SearchEngine`): the engine it names, logged when it changes.

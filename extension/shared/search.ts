@@ -52,13 +52,25 @@ const SAFARI_ENGINES = {
     template: (host: string) => `https://${host}/search?ei=utf-8&fr=aaplw&p=%s`,
   },
 };
+// Engines Margin can search with that aren't Safari's (Settings' "Search with"; the core's the same: `MORE`).
+const MORE_ENGINES = {
+  brave: {
+    name: 'Brave Search',
+    host: /^search\.brave\.com$/,
+    path: /^\/search$/,
+    template: (host: string) => `https://${host}/search?q=%s`,
+  },
+};
+const ENGINES = { ...SAFARI_ENGINES, ...MORE_ENGINES };
+/** What Settings' "Search with" offers after "Same as Safari". */
+const SEARCH_WITH: readonly { id: string, name: string }[] = Object.freeze(Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })));
 const SAFARI_DEFAULT = Object.freeze({ id: 'google', name: 'Google', template: SAFARI_ENGINES.google.template('www.google.com') });
 
 // Which engine's site a URL is on (any search there), for diagnostics.
 function searchEngineOf(url: string) {
   try {
     const u = new URL(url);
-    return Object.values(SAFARI_ENGINES).find((e) => e.host.test(u.hostname) && e.path.test(u.pathname))?.name ?? null;
+    return Object.values(ENGINES).find((e) => e.host.test(u.hostname) && e.path.test(u.pathname))?.name ?? null;
   } catch {
     return null;
   }
@@ -72,7 +84,7 @@ const searchQueryOf = perText((url: string | null | undefined): string | null =>
   if (!url) return null;
   try {
     const u = new URL(url);
-    const engine = Object.entries(SAFARI_ENGINES).find(([, e]) => e.host.test(u.hostname) && e.path.test(u.pathname));
+    const engine = Object.entries(ENGINES).find(([, e]) => e.host.test(u.hostname) && e.path.test(u.pathname));
     if (!engine) return null;
     const words = (u.searchParams.get(engine[0] === 'yahoo' ? 'p' : 'q') ?? '').replace(/\s+/g, ' ').trim();
     return words || null;
@@ -770,6 +782,6 @@ function held(input: Parameters<typeof rankCandidates>[0], late: Set<string>) {
 
 export type { PaletteCtx };
 export {
-  SAFARI_ENGINES, SAFARI_DEFAULT, searchEngineOf, searchQueryOf, searchUrl, engineLabel,
+  SAFARI_ENGINES, SAFARI_DEFAULT, MORE_ENGINES, SEARCH_WITH, searchEngineOf, searchQueryOf, searchUrl, engineLabel,
   resolveInput, fuzzyScore, paletteItems, rankPalette, isSearchPage, commandMatch,
 };
