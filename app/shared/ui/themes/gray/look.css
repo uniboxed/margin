@@ -1,4 +1,4 @@
-/* Chicago: Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
+/* Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
    title, tabs as a tree, a taskbar. The grey and the navy are its own; the space's colour is in what floats. */
 .arcadia.gray {
   --space-default: #000080;
@@ -73,15 +73,13 @@
   --k-drag-x: 76px;
   --k-drag-w: calc(100vw - 76px);
 }
-.arcadia.gray[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.gray[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 90px); }
 .gray .card-edge { box-shadow: 0 0 0 1px var(--edge), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; border-radius: 0; box-shadow: var(--up), 3px 3px 9px rgb(0 0 0 / 32%); }
 /* The title bar and the toolbar. */
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { background: linear-gradient(90deg, light-dark(#000080, #15235c), light-dark(#1084d0, #2a6fb0)) no-repeat 3px 3px / calc(100% - 6px) 26px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
-.gray .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 11px; color: #fff; font-size: 13.5px; font-weight: 700; line-height: 26px; }
-.arcadia.gray[data-mode="windowed"] .look-caption { padding-left: 80px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; color: #fff; }
+.gray .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 80px; color: #fff; font-size: 13.5px; font-weight: 700; line-height: 26px; }
 .gray .margin-sidebar .top :is(.nav, .keep-open) { width: 32px; height: 30px; margin: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--k-fg); }
 .gray .margin-sidebar .top :is(.nav, .keep-open):active { box-shadow: var(--down); }
 .gray .margin-sidebar .top :is(.nav, .keep-open)::before { background: none; transform: none; }
@@ -121,15 +119,17 @@
 .gray .margin-sidebar .mini-player { --k-player: var(--up); margin-bottom: 6px; }
 .gray .margin-sidebar .mini-card { background: var(--face); color: var(--k-fg); }
 /* The taskbar. */
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar { grid-template-columns: 112px 34px minmax(0, 1fr) 34px; column-gap: 5px; padding: 2px 6px 0; background: var(--face); box-shadow: inset 0 1px var(--soft), inset 0 2px var(--hi); }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar .look-new { display: flex; height: 29px; padding: 0 8px; border-radius: 0; background: var(--face); box-shadow: var(--up); font-size: 13.5px; font-weight: 700; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-columns: 112px 34px minmax(0, 1fr) 34px; column-gap: 5px; padding: 2px 6px 0; background: var(--face); box-shadow: inset 0 1px var(--soft), inset 0 2px var(--hi); }
+/* (Its New Tab is there with Margin's toolbar over the page too: no row for it then either.) */
+.arcadia.gray[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .new-tab-row:not(.active) { display: none; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .look-new { display: flex; height: 29px; padding: 0 8px; border-radius: 0; background: var(--face); box-shadow: var(--up); font-size: 13.5px; font-weight: 700; }
 .arcadia.gray .margin-sidebar .bar .look-new:active { box-shadow: var(--down); }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar .bar-button { width: 34px; height: 29px; border-radius: 0; background: var(--face); box-shadow: var(--up); }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button { width: 34px; height: 29px; border-radius: 0; background: var(--face); box-shadow: var(--up); }
 .gray .margin-sidebar .spaces:not([m-crowded]) { justify-content: flex-start; gap: 4px; }
 .gray .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 0 1 150px; height: 29px; margin: 0; }
-.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 1 1 auto; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 1 1 auto; }
 .gray .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .look-name { font-size: 13px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 11px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 11px; }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0 !important; border-radius: 0 !important; background: var(--face); box-shadow: var(--up); }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip.active { font-weight: 700; }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: repeating-conic-gradient(var(--hi) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; box-shadow: var(--down); }

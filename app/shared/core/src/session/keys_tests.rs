@@ -78,8 +78,10 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
         app(&s, AppKey::Minimize, json!({ "kind": "other", "number": 77 })),
         json!({ "do": "minimizeOther", "number": 77 })
     );
+    // ⌘M over the page: Margin put away with it, never the page's window alone out of Margin.
+    assert_eq!(app(&s, AppKey::Minimize, hosted("app:com.x")), json!({ "do": "minimize", "window": 1 }));
     assert_eq!(
-        app(&s, AppKey::Minimize, hosted("app:com.x"))["done"],
+        app(&s, AppKey::Hide, hosted("app:com.x"))["done"],
         json!("in the window Margin hosts: nothing (it would take it out of Margin)")
     );
     assert_eq!(
@@ -103,6 +105,7 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
     world.windows.borrow_mut().clear();
     set(&s, json!({ "hostingWindow": { "del": [null] } }));
     assert_eq!(app(&s, AppKey::CloseTab, hosted("app:com.x"))["done"], json!("no Margin window: nothing"));
+    assert!(app(&s, AppKey::Minimize, hosted("app:com.x"))["done"].is_string());
     assert_eq!(
         KeyWindow::read(Some(&json!({ "kind": "hosted" }))),
         KeyWindow::Unread,

@@ -169,12 +169,7 @@ func marginWindowTests() {
     check("hosted: the fill covers what the theme draws over the hole", region.contains(CGPoint(x: 700, y: 300), in: windowed.size) && !region.contains(CGPoint(x: 1000, y: 700), in: windowed.size))
     check("hosted: no layout yet: the whole window is Margin's", CatchRegion.of(frame: windowed, slot: nil).all)
 
-    // ---- the buttons where the theme draws its window controls ----
-    let origins = MarginWindowGeometry.buttonOrigins(controls: CGRect(x: 6, y: 7, width: 60, height: 14), button: CGSize(width: 14, height: 16), step: 20)
-    check("hosted: the three buttons centred in the theme's box, their own step apart", origins == [CGPoint(x: 9, y: 6), CGPoint(x: 29, y: 6), CGPoint(x: 49, y: 6)], "\(origins)")
-    let narrow = MarginWindowGeometry.buttonOrigins(controls: CGRect(x: 10, y: 40, width: 30, height: 20), button: CGSize(width: 14, height: 14), step: 20)
-    check("hosted: a box narrower than the buttons: from its left", narrow.first == CGPoint(x: 10, y: 43), "\(narrow)")
-    check("hosted: no box (hidden in full screen): AppKit's own place", MarginWindowGeometry.buttonOrigins(controls: .zero, button: CGSize(width: 14, height: 14), step: 20).isEmpty)
+    // ---- where a drag moves it ----
     check("hosted: a drag region", MarginWindowGeometry.inDragRegion(CGPoint(x: 100, y: 10), [CGRect(x: 80, y: 0, width: 180, height: 28)])
           && !MarginWindowGeometry.inDragRegion(CGPoint(x: 100, y: 40), [CGRect(x: 80, y: 0, width: 180, height: 28)]))
 
@@ -188,6 +183,7 @@ func marginWindowTests() {
     check("hosted: New Tab is ⌘T", key(.newTab).map { $0 == ("t", .command) } == true)
     check("hosted: New Window is ⌘N", key(.newWindow).map { $0 == ("n", .command) } == true)
     check("hosted: Close Tab is ⌘W", key(.closeTab).map { $0 == ("w", .command) } == true)
+    check("hosted: Minimize is ⌘M, Margin's own (AppKit's is never enabled over the display)", key(.minimize).map { $0 == ("m", .command) } == true && MarginMenuAction.minimize.effect == .minimize)
     check("hosted: Toggle Sidebar is ⌃⌘S", key(.toggleSidebar).map { $0 == ("s", [.command, .control]) } == true)
     let items = bar.items.flatMap { $0.submenu?.items ?? [] }
     let fullScreen = items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }

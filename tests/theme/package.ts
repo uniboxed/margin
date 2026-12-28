@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
-import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
-import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../../scripts/build.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES, type Look } from '../../app/shared/ui/themes/packages.ts';
+import { builtinThemeCss, builtinThemeHtml, builtinThemeSource, minifyThemeCss, type Trial } from '../../scripts/build.ts';
+import { LOOK_SHAPES, shapeFor } from '../../scripts/look-parts.ts';
 
 export const ARCADIA = fileURLToPath(new URL('../../app/shared/ui/themes/arcadia/', import.meta.url));
 // The theme kit's example (skills/margin-theme/): a theme with a layout of its own, as anyone's imported one can be. Every
@@ -64,9 +65,9 @@ export function readTheme(dir = EXAMPLE): { manifest: string, html: string, css:
 }
 
 const folders = new Map<string, string>();
-/** A built-in theme's folder as a package anyone could pack: its own; a look on Arcadia's window put together in a new one. */
+/** A built-in theme's folder as a package anyone could pack: put together as it's built, in a new one. */
 export function themeFolder(id: string) {
-  if (!Object.hasOwn(ARCADIA_LOOKS, id)) return themeDir(id);
+  if (!PACKAGE_THEMES.includes(id)) return themeDir(id);
   let dir = folders.get(id);
   if (!dir) {
     dir = mkdtempSync(join(tmpdir(), `margin-${id}-`));
@@ -88,6 +89,18 @@ export function themeForPage(dir = EXAMPLE) {
   const t = readTheme(dir);
   const builtin = BUILTIN_DIRS.get(resolve(dir));
   return { ...t, css: builtin ? builtinThemeCss(builtin) : t.css, files: Object.fromEntries(Object.entries(t.files).map(([k, v]) => [k, v.toString('base64')])) };
+}
+
+/** Shapes of window a look can take (scripts/look-parts.ts LOOK_SHAPES), one or more at once, on a look with no design of
+ *  its own (the shared tokens and icons.svg are all it has), as a page's package. `more`: other flags with them. */
+export function shapesForPage(shapes: string[], more: Look = {}) {
+  const id = 'material', made = shapes.map((s) => shapeFor(id, s));
+  const trial: Trial = {
+    look: Object.assign({}, ...shapes.map((s) => LOOK_SHAPES[s].look), more),
+    own: { html: new Map(made.flatMap((m) => [...m.html])), css: new Map(made.flatMap((m) => [...m.css])) },
+    css: made.map((m) => m.rules).join('\n'),
+  };
+  return { ...themeForPage(themeDir(id)), html: builtinThemeHtml(id, trial), css: minifyThemeCss(builtinThemeSource(id, trial)) };
 }
 
 // The browser harness (tests/theme/harness.ts) as one plain script.

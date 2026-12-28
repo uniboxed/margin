@@ -431,7 +431,10 @@ fn add_window(r: &Rc<Runner>, id: i64, app: Rc<AppWindow>) -> Rc<MarginWindow<Wi
                     r.front_pid.set(Some(std::process::id()));
                     (r.msg.waker(KEYS))();
                 }
-                w.surface.focused.set(on);
+                // (Another window in front instead: the one it hosts maybe, which counts as it: `keys_front`.)
+                if on && !w.surface.focused.replace(true) {
+                    w.say_windows();
+                }
                 if on {
                     r.desk.front.set(Some(id));
                 } else if r.desk.front.get() == Some(id) {
@@ -2211,6 +2214,14 @@ impl Runner {
         let hosted = shown.is_some_and(|(hwnd, _)| hwnd as isize == self.front_hwnd.get());
         let front = super::keys::front(self.front_pid.get(), std::process::id(), hosted, open, self.on_desktop());
         let active = hosted_active(front);
+        // (In front, for its buttons' look: Margin's window, or the one what's in front is shown in.)
+        let in_front = self.desk.front.get().unwrap_or(self.engine_window.get());
+        for w in self.desk.windows.borrow().clone() {
+            let on = active && w.id == in_front;
+            if w.surface.focused.replace(on) != on {
+                w.say_windows();
+            }
+        }
         let os = WinKeys(hotkeys.clone());
         let mut registrar = Registrar { keys: &os, failed: Vec::new() };
         let was = self.keys.borrow().is_active();
@@ -2589,8 +2600,9 @@ impl Runner {
                     Heard::Ask { name, arg } => {
                         self.ui(&name, arg);
                     }
-                    // (As its close button: the command bar's Close Window.)
+                    // (As its close button: the theme's, and the command bar's Close Window.)
                     Heard::Close => w.surface.app.ask_close(),
+                    Heard::Minimize => w.surface.app.minimize(),
                     Heard::FullScreen => {
                         self.ui("toggleFullscreen", Map::from_iter([("windowId".to_owned(), Value::from(w.id))]));
                     }
