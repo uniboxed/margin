@@ -12,7 +12,7 @@
 .metro .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: #000; caret-color: var(--fill); font: inherit; font-size: 25px; font-weight: 300; line-height: 1.36; outline: none; }
 .metro .palette .query::placeholder { color: #666; opacity: 1; text-transform: lowercase; }
 .metro .palette .query::selection { background: var(--fill); color: #fff; }
-.metro .palette .site-pill { flex: none; display: flex; align-items: center; height: 38px; margin-left: -4px; padding: 0 12px; background: var(--site); color: var(--site-ink, #fff); font-size: 20px; font-weight: 300; white-space: nowrap; text-transform: lowercase; }
+.metro .palette .site-pill { flex: none; display: flex; align-items: center; height: 38px; margin-left: -4px; padding: 0 12px; background: color-mix(in srgb, var(--site) 88%, #000); color: var(--site-ink, #fff); font-size: 20px; font-weight: 300; white-space: nowrap; text-transform: lowercase; }
 .metro .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; color: #555; font-size: 15px; white-space: nowrap; }
 .metro .palette .site-hint kbd { padding: 1px 7px 2px; border: 2px solid #8a8a8a; color: #000; font: inherit; font-size: 13px; line-height: 1.308; text-transform: lowercase; }
 
@@ -27,7 +27,7 @@
 /* Its picture on a small white tile; Margin's own signs on the color itself. */
 .metro .palette .avatar { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; border-radius: 0; }
 .metro .palette img.avatar { padding: 8px; background: #fff; }
-.arcadia.metro .palette .result img.avatar.app { width: 36px; height: 36px; margin: 0; padding: 3px; border-radius: 0; background: none; }
+.arcadia.metro .palette .result img.avatar.app { width: 36px; height: 36px; margin: 0; padding: 5px; border-radius: 0; background: #fff; }
 .metro .palette .avatar.letter { background: rgb(255 255 255 / 22%); color: #fff; font-size: 22px; font-weight: 300; line-height: 1; text-transform: lowercase; }
 .metro .palette [aria-selected="true"] .avatar.letter { background: var(--fill); }
 .metro .palette .avatar.emoji { font-size: 20px; }
@@ -48,7 +48,7 @@
 .metro .palette .row-x { position: absolute; right: 56px; width: 28px; height: 28px; border-color: transparent; }
 .metro .palette .result:hover .badge:has(+ .row-x) { visibility: hidden; }
 .metro .palette .row-x svg { width: 16px; height: 16px; }
-.metro .palette .row-x:hover { border-color: currentColor; }
+.metro .palette .row-x:hover { border-color: currentColor; background: color-mix(in srgb, currentColor 16%, transparent); }
 
 .metro .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 0; background: none; }
 .metro .palette .cmd-icon img { width: 24px; height: 24px; filter: invert(1); }

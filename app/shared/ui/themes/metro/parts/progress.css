@@ -11,9 +11,10 @@
 .metro .gesture svg.k-i { width: 26px; height: 26px; }
 .metro .gesture.pull { top: 0; left: calc(50% - 28px); transform: translateY(calc((var(--g) - 1) * 56px)); }
 .metro .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
+/* (Back and forward: a tile turned in on the page's edge.) */
 .metro .gesture.swipe { top: calc(50% - 28px); }
-.metro .gesture.swipe.back { left: 0; transform: translateX(calc((var(--g) - 1) * 56px)); }
-.metro .gesture.swipe.forward { right: 0; transform: translateX(calc((1 - var(--g)) * 56px)); }
+.metro .gesture.swipe.back { left: 0; transform-origin: 0 50%; transform: perspective(300px) rotateY(calc((1 - var(--g)) * 84deg)); }
+.metro .gesture.swipe.forward { right: 0; transform-origin: 100% 50%; transform: perspective(300px) rotateY(calc((var(--g) - 1) * 84deg)); }
 .metro .gesture.swipe.forward svg.k-i { scale: -1 1; }
 .metro .gesture.armed { background: var(--fill); color: #fff; }
 .metro .gesture.armed::before { background: #fff; }

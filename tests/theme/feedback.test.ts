@@ -51,11 +51,11 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.ok((await ev(() => T.rtCount('.busy'))) > 0, 'rows marked');
           if (sel.loadingRoot) assert.ok((await ev((r) => T.rtClasses(r), sel.root))!.includes('loading'));
-          if (arcadiaBuilt(id)) {
-            // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
-            assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
-            // (Metro's rows are words alone.)
-            if ((id as string) !== 'metro') assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
+          // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
+          if (arcadiaBuilt(id)) assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
+          // (Metro's rows are words alone: no icon, nor a square for one.)
+          if (arcadiaBuilt(id) && (id as string) !== 'metro') {
+            assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
             // One with no icon yet: Arc's placeholder, a still square in the space's colour, no letter.
             assert.ok((await ev(() => T.rtCount('.busy .avatar.letter'))) > 0, 'a loading row with no icon in the fixture');
             // (A look's icons can be bigger than Arcadia's 16 px: the square a pixel in from an icon's edge.)

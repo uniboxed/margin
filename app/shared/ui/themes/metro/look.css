@@ -53,6 +53,8 @@
   --box-hover: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 18%));
   /* (What floats over a dark page has no shadow to show its edge.) */
   --float-edge: 0 0 0 1px light-dark(transparent, #4a4a4a);
+  /* (A pane's own edge: the page's color, over the room between two.) */
+  --pane-shadow: 0 0 0 1px var(--k-page);
   --metro-out: cubic-bezier(.1, .9, .2, 1);
   --metro-in: cubic-bezier(.7, 0, 1, .5);
 }

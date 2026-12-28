@@ -28,8 +28,14 @@
 .metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
 /* More than fit: small squares, and the one in front, or under the pointer, whole. (What the pointer opens, the one in front
    gives up, so nothing moves from under it.) */
-.metro .margin-sidebar .spaces[m-crowded] { gap: 0; }
-.metro .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 var(--slot, 11px); min-width: 0; }
+.metro .margin-sidebar .spaces[m-crowded] { justify-content: flex-start; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:first-of-type { margin-left: auto; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:last-of-type { margin-right: auto; }
+/* (More than fit even so: the marks run on past the edges, the one in front kept in sight.) */
+.metro .margin-sidebar .spaces[m-crowded]:not(:hover) { scroll-snap-type: x mandatory; }
+.metro .margin-sidebar .spaces[m-crowded] .chip.active { scroll-snap-align: center; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 var(--slot, 11px); min-width: 6px; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:first-child:nth-last-child(n+10), .metro .margin-sidebar .spaces[m-crowded] .chip:first-child:nth-last-child(n+10) ~ .chip { --mark: 4px; --slot: 6px; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 calc(var(--face) + 6px); }
 .metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active { flex: 0 1 var(--slot, 11px); }

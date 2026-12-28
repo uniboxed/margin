@@ -1,5 +1,5 @@
 /* Two or more pages at once: flat, a stroke in the room between them. */
-.metro m-pane { --m-pane-ground: var(--k-page); border-radius: 0; box-shadow: none; }
+.metro m-pane { --m-pane-ground: var(--k-page); border-radius: 0; box-shadow: var(--pane-shadow); }
 .metro m-divider { background: var(--k-page); }
 /* (Between the panes' own toolbars too: they're over the page area, the divider only in it.) */
 .metro[m-page-toolbar]:not([m-background]) m-divider:not([m-axis="column"]) { box-shadow: 0 -32px 0 var(--k-page); }
@@ -14,4 +14,4 @@
 .metro m-divider[m-band] { background: var(--chrome); color: var(--chrome-ink); }
 .metro m-divider[m-band]::after { left: auto; right: 14px; top: 50%; width: 36px; height: 4px; transform: translateY(-50%); background: var(--k-muted); }
 .metro m-divider[m-band]:is(:hover, :focus-visible, [m-dragging])::after { background: var(--fill); }
-.metro m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 3px var(--fill); pointer-events: none; }
+.metro m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 2px var(--fill); pointer-events: none; }
