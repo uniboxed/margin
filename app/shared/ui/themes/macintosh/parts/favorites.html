@@ -7,7 +7,7 @@
               <img class="avatar" alt="" m-class:app="{{fav.isApp}}" m-icon="{{fav.icon}}">
               <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
             </m-if>
-            <span class="fav-name"><span aria-hidden="true" m-rename="favorite">{{fav.title}}</span></span>
+            <span class="fav-name"><span m-rename="favorite">{{fav.title}}</span></span>
             <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if>
             <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
           </a>
