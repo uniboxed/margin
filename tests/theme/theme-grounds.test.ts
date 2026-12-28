@@ -74,8 +74,8 @@ for (const [name, engine] of ENGINES) {
             } else assert.equal(ours.under, null, `${at}: nothing painted on it`);
           }
         }
-        // More or less of the space's color, as chosen on the theme's page in the theme store (ui/theme-options.ts).
-        for (const tint of (themeOptions(theme.id).find((o) => o.id === 'tint')!.choices!.map((c) => c.value).filter((v) => v !== null) as ('none' | 'more' | 'most')[])) {
+        // More or less of the space's color, as chosen on the theme's page in the theme store (ui/theme-options.ts); MS-DOS has eight fixed ones and offers none.
+        for (const tint of ((themeOptions(theme.id).find((o) => o.id === 'tint')?.choices ?? []).map((c) => c.value).filter((v) => v !== null) as ('none' | 'more' | 'most')[])) {
           for (const [scheme, color] of [['light', '#1b2a6b'], ['dark', '#ffd23f']] as const) {
             await page.emulateMedia({ colorScheme: scheme });
             await ev(([s, c, id, own]) => {

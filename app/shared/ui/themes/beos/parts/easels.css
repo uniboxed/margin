@@ -1,0 +1,22 @@
+/* An Easel: a paint program's window, the board's paper white, its tools joined keys on a gray strip. */
+@layer margin-easels {
+  :host { background: none; }
+  .ui-window { position: relative; }
+  /* (An open one has no name of its own but the one typed in its bar: a window without a tab.) */
+  .ui-window:not(:has(header > strong)) { padding: 5px; background: var(--b-panel); }
+  .ui-window:not(:has(header > strong))::before { inset: 0; }
+  .ui-window:not(:has(header > strong)) .ui-bar { min-height: 42px; padding: 0 9px; }
+  /* All of them: Tracker's window of icons, a name under each. */
+  .grid { flex: 1; min-height: 0; margin: 9px; padding: 18px; gap: 14px 10px; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); background: var(--b-doc); box-shadow: 0 0 0 1px var(--b-l3); color: var(--b-doc-ink); }
+  .grid > button { align-items: center; gap: 3px; min-height: 0; padding: 8px 4px; border: 0; background: none; box-shadow: none; color: var(--b-doc-ink); text-align: center; }
+  .grid > button > strong { max-width: 100%; padding: 0 3px; font: 400 12px/16px var(--k-font); letter-spacing: 0; }
+  .grid > button > small { opacity: 1; color: var(--b-doc-dim); font: 11px/14px var(--k-font); }
+  .grid > button:hover > strong { background: var(--b-list); }
+  .grid > button:is(:active, :focus-visible) { outline: 0; background: none; }
+  .grid > button:is(:active, :focus-visible) > strong { background: var(--b-name); color: var(--b-name-ink); }
+  .ui-list { background: radial-gradient(var(--b-l1) 1px, transparent 1.25px) 0 0 / 22px 22px, var(--b-doc); }
+  nav { border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-frame); }
+  .ui-card { border-radius: 0; box-shadow: var(--b-frame); }
+  article.link > button { border-radius: 0; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  article.link > button:active { background: var(--b-l2); box-shadow: var(--b-down); }
+}

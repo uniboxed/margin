@@ -1,0 +1,7 @@
+<!-- bottom: an editor's status line: the Library as its first block with an arrow's end, how many tabs, New… at the right. -->
+    <footer class="bar">
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="line-icon archive-icon" viewBox="0 0 16 16"></svg><span class="bar-word">Library</span><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
+      <span class="bar-end" aria-hidden="true"></span>
+      <span class="tab-count" m-attr:data-n="{{space.tabCount}}"><span>{{space.tabCount}}</span> <span class="one">tab</span><span class="many">tabs</span></span>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 16 16"></svg></button>
+    </footer>

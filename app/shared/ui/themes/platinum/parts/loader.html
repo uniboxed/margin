@@ -1,0 +1,10 @@
+  <!-- A program starting: a small window with its picture, what's going on in words, and the pole turning under them. -->
+  <template m-part="page-loader">
+    <div class="opening pt-win" role="status">
+      <div class="pt-body">
+        <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"><m-else><!-- icon: window --><svg class="opening-icon" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-else></m-if></span>
+        <span class="opening-label">{{pageLoader.label}}</span>
+        <span class="opening-pole" aria-hidden="true"><i></i></span>
+      </div>
+    </div>
+  </template>

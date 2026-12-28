@@ -1,0 +1,34 @@
+/* A Boost: a side sheet of tonal cards; its gallery the same cards larger. */
+@layer margin-boosts {
+  .ui-bar { min-height: 56px; border-bottom: 0; background: none; }
+  .ui-title { padding-left: 4px; font-size: 20px; font-weight: 500; letter-spacing: 0; }
+  nav { padding: 0; background: none; box-shadow: none; }
+  .editor .ui-bar { height: 52px; min-height: 52px; padding: 0 6px; background: var(--sc-high); }
+  .editor .ui-title { font-size: 14px; font-weight: 600; }
+  .editor .ui-window { border-radius: 24px; }
+  .editor .ui-list article { border-radius: 20px; box-shadow: none; }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; stroke-width: 2; }
+  .editor .dismiss svg { width: 18px; height: 18px; padding: 0; border-radius: 0; background: none; }
+  .editor .dismiss path { stroke: currentColor; stroke-width: 2; }
+  .samples { gap: 2px; padding: 0; background: none; box-shadow: none; }
+  .samples .ui-tab, .samples .ui-tab:is(:first-child, :last-child) { min-height: 32px; border-radius: 8px; background: var(--panel-item); color: var(--on-surface-variant); }
+  .samples .ui-tab:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--panel-item)); }
+  .samples .ui-tab.ui-on, .samples .ui-tab[aria-pressed="true"] { border-radius: 16px; background: var(--primary); color: var(--on-primary); }
+  .tones .ui-tab, .tones .ui-tab:is(:first-child, :last-child) { background: none; }
+  .tones .ui-tab[aria-pressed="true"] { background: none; box-shadow: none; }
+  .tones .ui-tab[aria-pressed="true"] i { border-radius: 50%; box-shadow: 0 0 0 2px var(--sc-high), 0 0 0 4px var(--primary); }
+  .well { height: 40px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
+  .editor .tray .well { padding: 0; }
+  .editor .tray .well svg { flex: none; width: 20px; min-width: 20px; max-width: none; height: 20px; }
+  .well:not(:disabled):hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
+  .well.on { background: var(--primary); color: var(--on-primary); }
+  .field select { height: 32px; background: var(--drop), var(--sc-highest); }
+  .ui-foot { padding: 10px 12px 12px; border-top: 0; background: var(--sc-high); }
+  .ui-foot .ui-button { min-height: 40px; border-radius: 20px; }
+  .ui-foot .ui-danger { background: none; color: var(--danger); }
+  .gallery { gap: 12px; }
+  .gallery .ui-card { padding: 10px 10px 14px; border-radius: 20px; background: var(--panel-item); }
+  .gallery .ui-card:hover { outline: 0; background: color-mix(in srgb, var(--on-surface) 8%, var(--panel-item)); }
+  .gallery strong { border-radius: 14px; }
+}

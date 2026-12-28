@@ -1,0 +1,48 @@
+/* The bar over a quick window: a header bar, whose page it is in the middle, "Open in" as a split button, the window's round buttons
+   at the end; and the spaces' popover. */
+.arcadia.adwaita.quick-bar-root { --quick-row: 34; --quick-rows: 8; --quick-menu: 24; position: relative; font: 14px/20px var(--k-font); }
+.adwaita .quick-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: var(--sheet-bar); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--shade); }
+m-quick-bar .adwaita .quick-bar { padding-left: 9px; }
+.arcadia.adwaita.quick-bar-root svg.line-icon { flex: none; width: 16px; height: 16px; }
+m-quick-bar .adwaita .quick-lights { order: 3; display: flex; gap: 10px; margin: 0 4px 0 6px; }
+m-quick-bar .adwaita button.quick-light { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--k-field); box-shadow: none; color: inherit; }
+.arcadia.adwaita.quick-bar-root .quick-light svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
+m-quick-bar .adwaita button.quick-light::before, m-quick-bar .adwaita button.quick-light::after { content: none; }
+m-quick-bar .adwaita button.quick-light[m-hover] { background: var(--k-field-hover); }
+m-quick-bar .adwaita.blurred button.quick-light:not([m-hover]) svg { opacity: .55; }
+.adwaita .quick-field { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: min(34px, 100% - 6px); padding: 0 34px; border-radius: 9px; background: none; color: inherit; }
+.adwaita .quick-field[m-hover] { background: var(--k-hover); }
+.adwaita .quick-field:active { background: var(--k-press); }
+.adwaita .quick-profile { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 30%; color: var(--k-surface-muted); font-size: 12px; }
+.arcadia.adwaita.quick-bar-root .quick-profile svg.line-icon { width: 13px; height: 13px; }
+.adwaita .quick-host { min-width: 0; font-weight: 700; }
+.adwaita :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .quick-copy { position: absolute; right: 9px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; opacity: .7; }
+.adwaita .quick-copy > svg { position: absolute; }
+.arcadia.adwaita .quick-copy .k-copied { opacity: 0; }
+.adwaita .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(34px, 100% - 6px); overflow: hidden; border-radius: 9px; background: var(--fill); color: #ffffff; }
+.adwaita .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }
+.adwaita .quick-go button[m-hover] { background: rgb(255 255 255 / 12%); }
+.adwaita .quick-go button:active { background: rgb(0 0 6 / 20%); }
+.adwaita .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 14px; font-size: 14px; font-weight: 700; }
+.adwaita .quick-open b { font-weight: 800; }
+m-quick-bar .adwaita .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 400 13px/1 var(--k-font); opacity: 1; }
+.adwaita .quick-more { display: grid; place-items: center; width: 32px; }
+.adwaita .quick-go .quick-more { border-left: 1px solid rgb(255 255 255 / 30%); }
+.adwaita .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 256px; max-height: calc(100% - 8px); margin: 0; padding: 6px; overflow: hidden; border-radius: 15px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transform-origin: 90% 0; }
+.adwaita .quick-find { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 34px; padding: 0 0 0 9px; border-radius: 9px; background: var(--k-field); }
+.adwaita .quick-find:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.adwaita .quick-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .quick-find .quick-more { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; }
+.adwaita .quick-find .quick-more[m-hover] { background: var(--k-hover); }
+.adwaita .quick-find .quick-more svg { transform: scaleY(-1); }
+.adwaita .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.adwaita .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: left; }
+.adwaita .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: var(--k-select); }
+.adwaita .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--row-color, #77767b); color: #ffffff; font-size: 11px; }
+.adwaita .iconless > .quick-tile { width: 10px; height: 10px; margin: 0 5px; }
+.adwaita .quick-label { font-weight: 400; }
+.adwaita .quick-none { margin: 0; padding: 18px; font-weight: 700; text-align: center; }
+@media (max-width: 530px) { .adwaita :is(.quick-open kbd, .quick-profile) { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .adwaita .quick-bar-menu { animation: adwaita-in 150ms var(--out); } }

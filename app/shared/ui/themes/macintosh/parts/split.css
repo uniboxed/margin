@@ -1,0 +1,10 @@
+/* Two pages: two windows side by side, 6 px of desktop between them, the shadow of the one with the keys twice as thick. */
+.macintosh m-pane { --m-pane-ground: var(--wht); border-radius: 0; box-shadow: var(--win); }
+.macintosh m-divider { background: var(--wash), var(--desk, var(--p-desk)); }
+/* Two pages one over the other: where there's room between them, the lower one has its title bar, plain as a window's
+   without the keys. */
+.macintosh m-divider > m-band-title { left: 0; right: 0; top: auto; bottom: 1px; transform: none; box-sizing: border-box; height: 17px; padding: 1px 12px 0; background: var(--wht); box-shadow: 0 0 0 1px var(--blk); color: var(--blk); font: 700 16px/16px var(--k-font); text-align: center; opacity: 1; }
+.macintosh m-divider::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; background: var(--blk); opacity: 0; }
+.macintosh m-divider[m-axis="column"]::after { left: 0; top: calc(50% - 1px); width: 100%; height: 2px; }
+.macintosh m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; }
+.macintosh m-pane[m-focused] { box-shadow: 0 0 0 1px var(--blk), 0 0 0 2px var(--wht), 0 0 0 3px var(--blk); }

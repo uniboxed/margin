@@ -1,0 +1,66 @@
+/* A preview: a small window over the page, its title bar with what can be done with it, the close cell at its end. */
+.fluent .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius) 0 0 0; pointer-events: none; --preview-dim: rgb(0 0 0 / 30%); }
+.fluent .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; font: 400 14px/20px var(--k-font); }
+.fluent .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.fluent .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .fluent .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.fluent .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.fluent :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 8px; }
+.fluent .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 56px; }
+.fluent .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.fluent .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: fluent-in 83ms linear both; }
+.fluent .preview-backdrop.closing .preview-dim { animation: fluent-out 83ms linear both; }
+.fluent .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: var(--w-dialog-lift); transform-origin: 50% 45%; animation: fluent-window var(--w-fast) var(--w-in) both; }
+.fluent .preview-backdrop.closing .preview-card { animation: fluent-window-out 120ms linear both; }
+@keyframes fluent-window { from { opacity: 0; transform: scale(.94); } }
+@keyframes fluent-window-out { to { opacity: 0; transform: scale(.96); } }
+.fluent .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 0 0 6px; background: var(--w-base); color: var(--w-ink); pointer-events: auto; }
+.fluent .preview-host { flex: 1 1 0; min-width: 0; margin: 0 8px; padding: 5px 12px 6px; overflow: hidden; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control); white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.fluent .preview-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 38px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); cursor: default; }
+.arcadia.fluent .preview-btn svg.k-i { width: 17px; height: 17px; }
+.fluent .preview-btn:hover { background: var(--k-select); }
+.fluent .preview-btn:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .preview-btn:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.arcadia.fluent .preview-bar .preview-btn.primary { width: auto; min-width: 72px; height: 32px; margin: 0 0 0 6px; border-radius: 4px 0 0 4px; border: 0; background: var(--accent); color: var(--on-accent); }
+.arcadia.fluent .preview-bar .preview-btn.primary + .preview-more { width: 30px; height: 32px; margin-right: 8px; border-radius: 0 4px 4px 0; background: var(--accent); box-shadow: inset 1px 0 0 color-mix(in srgb, var(--on-accent) 35%, transparent); color: var(--on-accent); }
+.arcadia.fluent .preview-bar .preview-btn.primary:hover, .arcadia.fluent .preview-bar .preview-btn.primary + .preview-more:hover { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); }
+.arcadia.fluent .preview-more svg.k-i { width: 12px; height: 12px; }
+.fluent .preview-bar .preview-close { align-self: stretch; width: 46px; height: auto; border-radius: 0 8px 0 0; }
+.arcadia.fluent .preview-close svg.k-i { width: 13px; height: 13px; }
+.fluent .preview-bar .preview-close:hover { background: var(--w-red); color: #fff; }
+.fluent .preview-bar .preview-close:active { background: #c84031; color: #fff; }
+/* Its three buttons where it has no bar: one strip of cells beside its corner. */
+.fluent .preview-tools { position: absolute; left: calc(100% - var(--beside) + 11px); top: calc(12px - var(--m-bar-height, 0px)); display: grid; gap: 2px; padding: 4px; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); pointer-events: auto; animation: fluent-in 83ms linear both; }
+.fluent .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.fluent .preview-tools .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--w-ink); pointer-events: auto; cursor: default; }
+.arcadia.fluent .preview-tools .preview-round svg.k-i { width: 17px; height: 17px; }
+.fluent .preview-tools .preview-round:hover { background: var(--k-select); }
+.fluent .preview-tools .preview-round:first-child:hover { background: var(--w-red); color: #fff; }
+.fluent .preview-tools .preview-round:active { opacity: .8; }
+.fluent .preview-tools .preview-round:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.fluent .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.fluent .preview-backdrop.ready .preview-page { transition: background-color 83ms linear; }
+.fluent .preview-backdrop:not(.ready) .preview-page { background: var(--w-base); pointer-events: auto; }
+.fluent .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--w-base)); }
+.fluent .preview-backdrop.quick-tab .preview-page { display: none; }
+.fluent .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: conic-gradient(transparent 28%, var(--accent) 28.5%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); animation: fluent-spin 1s linear infinite; }
+.fluent .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* Quick Tab: the box to type in, what it finds under it. */
+.fluent .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--w-flyout); }
+.fluent .preview-backdrop.quick-tab .preview-bar { height: 56px; background: var(--w-flyout); padding-left: 12px; }
+.fluent .preview-field { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 34px; margin-right: 6px; padding: 0 14px 1px; border: 1px solid var(--accent); border-radius: 17px; outline: none; background: var(--w-input); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.fluent .preview-field::placeholder { color: var(--w-dim); }
+.fluent .quick-options { padding: 0 8px 8px; overflow-y: auto; background: var(--w-flyout); color: var(--w-ink); pointer-events: auto; }
+.fluent .quick-option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 4px; background: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); text-align: left; }
+.fluent .quick-option:hover { background: var(--k-select); }
+.fluent .quick-option.chosen { background: linear-gradient(var(--accent), var(--accent)) 0 50% / 3px 16px no-repeat, light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%)); }
+.fluent .quick-option :is(img, .quick-letter) { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; text-align: center; font-size: 12px; }
+.fluent :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent :is(.quick-site, .quick-source) { color: var(--w-dim); font: 400 12px/16px var(--k-font); }
+.fluent .quick-source { flex: none; margin-left: auto; }
+@media (max-width: 530px) { .fluent .preview-host { margin: 0 4px; padding-inline: 8px; } .arcadia.fluent .preview-bar .preview-btn.primary { min-width: 56px; margin-left: 2px; } }
+@media (prefers-reduced-motion: reduce) {
+  .fluent .preview-card { animation-name: fluent-in; }
+  .fluent .preview-backdrop.closing .preview-card { animation-name: fluent-out; }
+  .fluent .preview-backdrop.loading .preview-page::after { animation: none; }
+}

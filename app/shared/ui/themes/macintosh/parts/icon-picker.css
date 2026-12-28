@@ -1,0 +1,18 @@
+/* The icons to choose from: a field, a list with its scroll bar, the kinds as cells along the foot. */
+@layer margin-icon-picker {
+  .ui-window { width: 312px; font: 400 16px/20px var(--k-font); }
+  .ui-bar { height: auto; gap: 10px; padding: 7px 8px; border-bottom: 1px solid var(--blk); background: var(--wht); }
+  .ui-field { flex: 1; }
+  .ui-list { padding: 0 0 0 6px; scrollbar-width: auto; &::-webkit-scrollbar { display: block; } }
+  .ui-heading { padding: 8px 5px 0; color: var(--blk); font: 300 12px/14px var(--k-font); }
+  .icon { height: 34px; border-radius: 0; filter: grayscale(1); }
+  .ui-list:not([data-keys]) .icon:hover, .icon.on { background: var(--dotted-i); box-shadow: none; }
+  .icon.on { box-shadow: inset 0 0 0 1px var(--blk); }
+  .icon[aria-selected="true"], .icon:active { transform: none; background: var(--blk); color: var(--wht); }
+  .say { color: var(--blk); }
+  .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--blk); }
+  .ui-tab { flex: 1; height: 26px; border: 0; border-radius: 0; color: var(--blk); }
+  .ui-tab + .ui-tab { margin: 0; border-left: 1px solid var(--blk); }
+  .ui-tab:hover { background: var(--dotted); color: var(--blk); }
+  .ui-tab:is(.ui-on, :active) { background: var(--blk); color: var(--wht); }
+}

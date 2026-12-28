@@ -1,0 +1,23 @@
+/* Loading: a track of 130 in the double line under the window's bar, a black piece stepping along it. */
+.macintosh .loader { position: absolute; z-index: 1; top: -3px; left: round(down, calc(50% - 65px), 1px); width: 130px; height: 3px; overflow: hidden; background: var(--p-light); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia.macintosh:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia.macintosh.loading .loader { opacity: 1; visibility: visible; }
+.macintosh .loader-bar { position: absolute; top: 0; bottom: 0; left: -26px; width: 26px; background: var(--blk); }
+.arcadia.macintosh.loading .loader-bar { animation: mac-run 1s steps(6) infinite; }
+@keyframes mac-run { to { transform: translateX(156px); } }
+/* The trackpad's pull and swipes: a box from the edge, filling with the pattern as the fingers go. */
+.macintosh .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); pointer-events: none; }
+.macintosh .gesture::before { content: ""; position: absolute; inset: 0; background: var(--p-light); clip-path: inset(round(calc((1 - var(--g)) * 30px), 1px) 0 0); }
+.macintosh .gesture > svg { position: relative; width: 16px; height: 16px; padding: 2px; background: var(--wht); }
+.macintosh .gesture.pull { top: calc(12px + var(--gesture-top, 0px)); left: round(calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 16px), 1px); transform: translateY(round(calc((var(--g) - 1) * 48px), 1px)); }
+.macintosh .gesture.swipe { top: round(calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 16px), 1px); }
+.macintosh .gesture.swipe.back { left: calc(12px + var(--gesture-left, 0px)); transform: translateX(round(calc((var(--g) - 1) * 48px), 1px)); }
+.macintosh .gesture.swipe.forward { right: calc(12px + var(--gesture-right, 0px)); transform: translateX(round(calc((1 - var(--g)) * 48px), 1px)); }
+.macintosh .gesture.swipe.forward > svg { scale: -1 1; }
+.macintosh .gesture.armed, .macintosh .gesture.armed > svg { background: var(--blk); color: var(--wht); }
+.macintosh .gesture.armed::before { display: none; }
+.macintosh .gesture:is(.done, .leaving) { opacity: 0; transition: opacity 160ms steps(2); }
+@media (prefers-reduced-motion: reduce) {
+  .macintosh .gesture { transition: none; }
+  .arcadia.macintosh.loading .loader-bar { left: 0; width: 100%; background: var(--p-gray); animation: none; }
+}

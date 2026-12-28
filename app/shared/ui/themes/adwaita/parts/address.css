@@ -1,0 +1,49 @@
+/* The page's title, its site under it: a window's title in the middle of its header bar, a press on it to go elsewhere. Out over
+   the page, or with Margin's toolbar on, it's a search entry in the sidebar. */
+.adwaita .margin-sidebar .address-bar { position: relative; flex: none; height: 34px; margin: 0 0 8px; }
+.adwaita .margin-sidebar .address { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; padding: 0 12px; border-radius: 9px; background: var(--field); color: var(--fg); font-size: 14px; text-align: center; }
+.adwaita .margin-sidebar .address:hover { background: var(--field-hover); }
+.adwaita .margin-sidebar .address:active { background: var(--press); }
+.adwaita .margin-sidebar .address:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar .address > * { pointer-events: none; }
+.adwaita .margin-sidebar .address-bar > .adw-drag { display: none; }
+.adwaita .margin-sidebar .address :is(.host, .adw-title) { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .address .adw-title { display: none; font-weight: 700; }
+.adwaita .margin-sidebar .address .hint { color: var(--muted); }
+.adwaita .margin-sidebar .address-tools { position: absolute; top: 0; right: 0; display: flex; opacity: 0; visibility: hidden; transition: opacity 150ms var(--out), visibility 0s linear 150ms; }
+.adwaita .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; transition-delay: 0s; }
+.adwaita .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 72px; }
+.adwaita .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: var(--fg); }
+.adwaita .margin-sidebar .address-tool:hover { background: var(--hover); }
+.adwaita .margin-sidebar .address-tool:active { background: var(--press); }
+.adwaita .margin-sidebar .address-tool:focus-visible, .adwaita m-site-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar .address-tool svg.k-i { width: 16px; height: 16px; }
+.arcadia.adwaita m-site-tools button { border-radius: 9px; }
+.arcadia.adwaita m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--active); }
+.arcadia.adwaita[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
+.arcadia.adwaita[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 40px); }
+.arcadia.adwaita[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
+.arcadia.adwaita[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.adwaita.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { display: none; }
+@media (prefers-reduced-motion: reduce) { .adwaita .margin-sidebar .address-tools { transition: none; } }
+
+/* In the header bar: centered on the page while there's room, the tools beside Reload. (The bar's own box takes no presses: the
+   window's dragged by the two places beside the title.) */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding-right: var(--tools-room, 74px); color: var(--k-surface-fg); pointer-events: none; --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); }
+.arcadia.adwaita[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { --tools-room: calc(var(--tools-width) + 40px); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > .adw-drag { display: block; align-self: stretch; flex: 1 1 0px; min-width: 0; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > .adw-drag.before { flex: 1 999 calc(var(--tail) - 81px + var(--tools-room, 74px)); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > * { pointer-events: auto; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { flex: 0 1 460px; flex-direction: column; gap: 0; width: auto; min-width: 0; height: 39px; padding: 0 12px; background: none; }
+/* (Its tools have their own place: the title keeps to its middle under the pointer and with the keys.) */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar.address-bar.address-bar .address { padding: 0 12px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address:hover { background: var(--hover); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address:active { background: var(--press); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address .adw-title { display: block; line-height: 18px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address .host:not(.hint) { color: var(--muted); font-size: 12px; line-height: 15px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address .hint { font-weight: 700; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-tools { top: 6px; right: 0; opacity: 1; visibility: visible; }
+.arcadia.adwaita[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .address-bar .address-tools { right: calc(var(--tools-width) + 4px); }
+/* (In a browser's own window there are no window buttons: Reload and New Tab are the bar's end.) */
+.adwaita .margin-sidebar:has(> .top > .window-controls:empty) { --tail: 94px; --controls: 0px; --k-address: calc(100vw - var(--width) - 175px); }
+.arcadia.adwaita[data-side="right"] .margin-sidebar:has(> .top > .window-controls:empty) { --tail: 88px; --controls-r: 0px; --k-address: calc(100vw - var(--width) - 169px); }

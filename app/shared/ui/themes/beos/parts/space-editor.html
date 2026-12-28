@@ -1,0 +1,21 @@
+  <!-- What a space is, in the Deskbar under its name as Create a Space's panel is: a group etched into the gray. -->
+  <template m-part="space-editor">
+    <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
+      <div class="b-group"><span class="b-title" aria-hidden="true">{{editor.labels.title}}</span>
+        <div class="row ns-name">
+          <span class="ns-icon-box b-pop"><svg class="ns-plus" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0v10M0 5h10"/></svg><input class="emoji ns-emoji" type="text" m-input="space-emoji" placeholder=" " m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false"></span>
+          <input class="name b-field" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="swatches ns-colors" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+          <m-for each="editor.colors" as="c"><button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button></m-for>
+        </div>
+        <m-if test="editor.hasProfiles"><button class="theme-choice b-pop" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button></m-if>
+        <m-if test="editor.hasThemes"><button class="theme-choice b-btn" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button></m-if>
+      </div>
+      <div class="actions">
+        <button class="delete b-btn" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+        <button class="b-btn" m-action="editor.cancel">{{editor.labels.cancel}}</button>
+        <button class="primary b-btn def" m-action="editor.save">{{editor.labels.save}}</button>
+      </div>
+    </div>
+  </template>

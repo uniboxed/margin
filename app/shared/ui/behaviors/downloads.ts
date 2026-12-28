@@ -65,7 +65,7 @@ const GLYPHS = {
 };
 
 export function installDownloads(rt: Rt) {
-  const { doc, win } = rt;
+  const { doc } = rt;
   let list: Download[] = [];
   const hidden = new Set<string>(); // coming, its card closed: said again once it's done
   const leaving = new Map<string, ReturnType<typeof setTimeout>>();

@@ -1,10 +1,9 @@
-Icons, from Pixelarticons 2.4.2, each of their pixels a round dot, fetched
-once on 2026-12-26 (npm package pixelarticons). Margin never fetches them at
-run time: icons.svg holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: outlines
+one unit wide (1.15, so they hold their gray at 1x) with square ends, on half
+units, so at 16 points they're on whole ones. None is one of the system's own,
+nor from its icon theme.
 
-https://github.com/halfmage/pixelarticons
+The filled ones (folders, a space's round icon, the Library's seven, the nine
+dots) are in the theme's own HTML (parts/), drawn for Margin the same day.
 
-Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
-unpin, layout, split, detach, star-off, columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Pixelarticons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

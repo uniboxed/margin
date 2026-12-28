@@ -1,0 +1,58 @@
+/* Peek and the quick tab: a page in a card over the page, after Chrome's own preview tab: a top bar with round buttons, the
+   site between them, one filled button that opens it whole. The card rises, Material's way of opening over what's there. */
+.material .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius); pointer-events: none; --preview-dim: light-dark(rgb(0 0 0 / 38%), rgb(0 0 0 / 60%)); --beside: 64px; }
+.material .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 14px/20px var(--k-font); pointer-events: none; }
+.material .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
+.material .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .material .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.material .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.material :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 28px; }
+.material .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: material-fade 200ms linear both; }
+.material .preview-backdrop.closing .preview-dim { animation: material-gone 160ms linear both; }
+.material .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--on-surface); box-shadow: var(--elev-3); pointer-events: none; transform-origin: 50% 60%; animation: material-peek 400ms var(--emph) both; }
+.material .preview-backdrop.closing .preview-card { animation: material-gone 160ms linear both; }
+.material .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 60px; padding: 0 10px; background: var(--sc-high); pointer-events: auto; }
+.material .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border-radius: 20px; color: var(--on-surface-variant); font: 600 14px/20px var(--k-font); }
+.material .preview-btn:hover { background: var(--k-hover); color: var(--on-surface); }
+.material .preview-btn:active { border-radius: 12px; background: var(--k-press); }
+.material .preview-btn:focus-visible { outline: 3px solid var(--ring); outline-offset: -2px; }
+.arcadia.material .preview-btn svg.k-i { width: 22px; height: 22px; }
+.material .preview-btn.primary { width: auto; margin: 0 4px; padding: 0 20px; background: var(--primary); color: var(--on-primary); }
+.material .preview-btn.primary:hover { background: color-mix(in srgb, var(--on-primary) 9%, var(--primary)); color: var(--on-primary); }
+.material .preview-host { flex: 1 1 0; min-width: 0; padding: 0 10px; overflow: hidden; font-size: 16px; font-weight: 500; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.material .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 44px; padding: 0 20px; border: 0; border-radius: 22px; outline: none; background: var(--sc-highest); color: inherit; font: 450 15px/22px var(--k-font); }
+.material .preview-field::placeholder { color: var(--on-surface-variant); opacity: 1; }
+.material .preview-field:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+.material .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.material .preview-backdrop.ready .preview-page { transition: background-color 100ms linear; }
+.material .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.material .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 14px; background: var(--primary); animation: material-turn 3.2s infinite; }
+.material .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.material .preview-backdrop.quick-tab .preview-page { display: none; }
+.material .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.material .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.material .preview-backdrop.quick-tab .preview-bar { padding: 0 8px; }
+.material .quick-options { padding: 0 8px 8px; overflow-y: auto; background: var(--sc-high); pointer-events: auto; }
+.material .quick-option { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 24px; text-align: left; }
+.material .quick-option:hover { background: var(--k-hover); }
+.material .quick-option.chosen { background: var(--secondary-container); color: var(--on-secondary-container); }
+.material .quick-option img, .material .quick-letter { flex: none; width: 20px; height: 20px; border-radius: 6px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.material .quick-letter { background: var(--primary-container); color: var(--on-primary-container); }
+.material :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material .quick-name { font-weight: 500; }
+.material :is(.quick-site, .quick-source) { color: var(--on-surface-variant); font-size: 13px; }
+.material .quick-option.chosen :is(.quick-site, .quick-source) { color: inherit; }
+.material .quick-source { flex: none; margin-left: auto; font-weight: 500; }
+/* An app that hides its window's bar: the three buttons stand beside the card, a column of round tonal ones. */
+.material .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.material .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.material .preview-tools { position: absolute; left: calc(100% - var(--beside) + 12px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 8px; animation: material-fade 200ms linear both; }
+.arcadia.material .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.material .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.material .preview-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: var(--elev-1); pointer-events: auto; }
+.material .preview-round:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
+.material .preview-round:active { border-radius: 12px; background: color-mix(in srgb, var(--on-secondary-container) 14%, var(--secondary-container)); }
+.material .preview-round:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.arcadia.material .preview-round svg.k-i { width: 20px; height: 20px; }
+@media (max-width: 530px) { .material .preview-bar { gap: 2px; padding: 0 8px; } .material .preview-btn.primary { padding: 0 14px; } }
+@keyframes material-peek { from { opacity: 0; transform: translateY(5%) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .material .preview-card { animation-name: material-fade; } .material .preview-backdrop.ready .preview-page { transition: none; } .material .preview-backdrop.loading .preview-page::after { animation: none; } }

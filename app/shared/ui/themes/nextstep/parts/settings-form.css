@@ -1,0 +1,48 @@
+/* The fields: boxes with their title in the frame, side by side where there's room. */
+.nextstep .settings-form { color: var(--n-fg); font: 13px/18px var(--n-font); columns: 340px 2; column-gap: 16px; }
+/* (Each box in a line of its own: as a block, a column's end would put its last line, and the next box's title, in the other column.) */
+.nextstep .settings-form { margin-top: -11px; }
+.nextstep .setting-group { display: inline-block; width: calc(100% - 1px); vertical-align: top; margin: 11px 1px 15px 0; padding: 16px 15px 12px; }
+.nextstep .setting-group:not(:has(> .setting-rows)), .nextstep .group-label:empty { display: none; }
+.nextstep .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 172px); align-items: baseline; gap: 1px 7px; margin: 0; padding: 5px 0; }
+.nextstep .setting > .words { display: contents; }
+.nextstep .setting .label { grid-area: 1 / 1; text-align: right; overflow-wrap: anywhere; }
+/* (Its colon, two square points: Margin's words come as they are.) */
+.nextstep .setting:not(.nx-switch, .stacked) .label::after { content: ""; padding-right: 4px; background: linear-gradient(currentColor 2px, transparent 0 6px, currentColor 0) 2px 5px / 2px 8px no-repeat; }
+.nextstep .setting > :is(select, input, button) { grid-area: 1 / 2; align-self: center; }
+.nextstep .settings-form .help { grid-area: 2 / 2; color: var(--n-second); font-size: 12px; line-height: 15px; overflow-wrap: anywhere; }
+.nextstep .settings-form .help.error { color: light-dark(#7a0000, #ffb0b0); }
+.nextstep .setting.nx-switch { grid-template-columns: minmax(0, 1fr) 15px; }
+.nextstep .setting.nx-switch .label { text-align: left; }
+.nextstep .setting.nx-switch .help { grid-area: 2 / 1 / auto / span 2; padding-right: 30px; }
+.nextstep .setting.nx-switch > input { justify-self: end; }
+.nextstep .setting:not(.nx-switch, .info) + .setting.nx-switch { margin-top: 6px; padding-top: 10px; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) no-repeat; }
+.nextstep .setting.joined { padding-top: 0; }
+.nextstep .setting.stacked { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.nextstep .setting.stacked .label { text-align: left; }
+.nextstep .setting.info { display: flex; gap: 7px; color: var(--n-second); font-size: 12px; line-height: 16px; }
+.nextstep .setting.info.ready { color: var(--n-fg); font-size: 13px; line-height: 18px; }
+.nextstep .ready-mark { flex: none; width: 15px; height: 15px; background: var(--n-fg); mask: var(--p-check) center / 15px no-repeat; }
+.nextstep .setting.disabled :is(.label, .help) { color: var(--n-off); }
+.nextstep .settings-form select { width: 100%; max-width: none; }
+.nextstep .settings-form input.number { width: 66px; justify-self: start; }
+.nextstep .settings-form input.shortcut { width: 118px; justify-self: start; }
+.nextstep .settings-form input.shortcut.recording { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+.nextstep .settings-form input.color { -webkit-appearance: none; appearance: none; box-sizing: border-box; justify-self: start; width: 34px; height: 26px; padding: 5px 6px 6px 5px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); outline: none; }
+.nextstep .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.nextstep .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 0; box-shadow: inset 1px 1px 0 #555555, inset -1px -1px 0 #ffffff; }
+.nextstep .settings-form input.color:is(:hover, :focus-visible) { background: var(--n-hot); }
+.nextstep .settings-form textarea { height: auto; min-height: 66px; padding: 4px 7px; line-height: 18px; resize: vertical; }
+.nextstep .settings-form .setting-button { justify-self: start; min-width: 88px; max-width: 100%; white-space: normal; }
+.nextstep .settings-form .setting-button:active:enabled { background: var(--n-sel); }
+.nextstep .settings-form .setting-button:disabled { color: var(--n-off); }
+.nextstep .settings-form input.toggle:checked { color: var(--n-fg); }
+/* The Brief's page: its actions under each other, at the left. */
+.nextstep .brief-page .settings-form { columns: auto; margin-top: 0; }
+.nextstep .brief-page .settings-form .setting-group { display: block; width: auto; margin: 0 0 26px; padding: 16px 15px 12px; border: 1px solid var(--n-lo); font: 13px/18px var(--n-font); }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label { flex: 1 0 100%; text-align: left; }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label::after { content: none; }
+.nextstep .brief-page .setting-button { order: 1; white-space: nowrap; }
+.nextstep .brief-page .setting .help { order: 2; flex: 1 1 200px; }
+@media (max-width: 620px) { .nextstep .settings-form { columns: auto; } }

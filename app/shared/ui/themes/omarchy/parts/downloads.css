@@ -1,0 +1,17 @@
+/* The files coming in, over the status line: a row each, its line under it. */
+@layer margin-downloads {
+  :host { --download-r: 0px; border-top: 1px solid var(--o-hair); font: 400 13px/20px var(--k-font); }
+  :host(:empty) { border: 0; }
+  ul { gap: 0; padding: 4px; }
+  .ui-card { background: none; }
+  .ui-card:hover { background: var(--o-hover); }
+  .open { grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; min-height: 28px; padding: 4px 8px; }
+  .open > span { display: flex; gap: 10px; align-items: baseline; }
+  .open svg { width: 16px; height: 16px; opacity: 1; }
+  .ui-title { flex: 1; font-weight: 400; line-height: 20px; }
+  .ui-note { flex: none; line-height: 20px; }
+  .open .bar { height: 2px; margin-top: 2px; border-radius: 0; background: var(--o-hair); }
+  .tools { height: 28px; }
+  .ui-tool { border-radius: 0; }
+  :focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
+}

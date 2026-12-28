@@ -1,0 +1,73 @@
+/* The bottom edge, across the window: the strip of modules at the left, the spaces' tabs beside it. */
+.platinum .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: flex-end; gap: 14px; height: 26px; margin: 0 calc(-1 * var(--frame-inset)) calc(-1 * var(--frame-inset)); padding: 0; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { margin: 0; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: calc(var(--width) - 1px); right: 0; bottom: 0; height: calc(var(--k-foot) + var(--frame-inset)); }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: 0; right: calc(var(--width) - 1px); }
+.platinum .cs { flex: none; display: flex; align-items: stretch; height: 24px; }
+.platinum .cs > * { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; margin-left: -1px; padding: 0; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up); }
+.platinum .cs > .cs-tile { width: 16px; }
+.platinum .cs-tile i { width: 7px; height: 7px; background: var(--o-shade); box-shadow: -1px -1px 0 var(--o-rib1), 1px 1px 0 var(--o-hi); }
+.platinum .cs > .cs-arrow { width: 15px; background: var(--o-trk); box-shadow: inset 1px 1px var(--o-shade), inset -1px -1px var(--o-hi); }
+.platinum .cs-arrow svg { width: 9px; height: 9px; }
+.platinum .cs-arrow .flip { scale: -1 1; }
+.platinum .cs-n { stroke: var(--o-shade); }
+.platinum .cs-l { stroke: var(--o-face); }
+.platinum .cs > .cs-cap { width: 19px; border: 0; background: none; box-shadow: none; }
+.platinum .cs-cap-art { width: 19px; height: 24px; shape-rendering: crispEdges; }
+.platinum .cs-edge { fill: var(--o-line); }
+.platinum .cs-face { fill: var(--o-frame); }
+.platinum .cs-hi { fill: var(--o-hi); }
+.platinum .cs-lo { fill: var(--o-lo3); }
+.platinum .cs > .cs-mod { height: 24px; border-radius: 0; gap: 6px; width: 44px; color: var(--o-ink); }
+.platinum .cs > .add { width: 40px; }
+.platinum .cs-mod::before { content: none; }
+.platinum .cs-mod svg.k-i { flex: none; width: 16px; height: 16px; opacity: 1; transform: none; transition: none; rotate: none; }
+.platinum .cs :is(.cs-mod, .cs-tile):hover { background: var(--o-hover); }
+.platinum .cs :is(.cs-mod, .cs-tile):is(:active, [aria-expanded="true"]) { background: var(--o-on); box-shadow: var(--o-in); color: #ffffff; --i-n: #ffffff; --i-w: #ffffff; }
+.platinum .cs :is(.cs-mod, .cs-tile):focus-visible { z-index: 1; outline: 2px solid var(--o-ring); }
+/* Something coming in: the bar of a copy under the Library's drawing, as long as how much of it has come. */
+.platinum .receiving { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 4px; overflow: hidden; border: 1px solid var(--o-line); background: var(--o-trk); }
+.platinum .receiving::before { content: ""; position: absolute; inset: 0; background: var(--o-a2); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+.platinum .receiving.unsure::before { inset: 0 0 0 -20px; background: var(--o-pole); transform: none; animation: platinum-pole 600ms steps(10) infinite; }
+@media (prefers-reduced-motion: reduce) { .platinum .receiving.unsure::before { animation: none; } }
+
+/* The spaces: tabs of pop-up windows, square with nicked corners; the one in front taller, with ribs at both sides. */
+.platinum .spaces { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 6px; height: 28px; overflow: visible; }
+.platinum .chip { position: relative; isolation: isolate; flex: 0 0 auto; min-width: 34px; max-width: 180px; height: 23px; margin: 0; padding: 0; box-shadow: 1px 4px 0 0 rgb(0 0 0 / 50%); color: var(--o-ink); font: 12px/16px var(--o-bold); }
+.platinum .chip.active { height: 28px; }
+.platinum .chip::before, .platinum .chip::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.platinum .chip::before { inset: 0; background: var(--o-line); clip-path: polygon(0 100%, 0 2px, 1px 2px, 1px 1px, 2px 1px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 1px, calc(100% - 1px) 1px, calc(100% - 1px) 2px, 100% 2px, 100% 100%); }
+.platinum .chip::after { inset: 1px 1px 0; background: linear-gradient(var(--o-hi), var(--o-hi)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--o-hi), var(--o-hi)) 0 0 / 1px 100% no-repeat, linear-gradient(var(--o-lo2), var(--o-lo2)) 100% 1px / 1px 100% no-repeat, var(--o-frame); clip-path: polygon(0 100%, 0 1px, 1px 1px, 1px 0, calc(100% - 1px) 0, calc(100% - 1px) 1px, 100% 1px, 100% 100%); }
+.platinum .chip:not(.active):hover::after { background-color: var(--o-hover); }
+.platinum .chip:active::after { background: var(--o-on); }
+.platinum .chip:active { color: #ffffff; }
+.platinum .chip:focus-visible { outline: 0; }
+.platinum .chip:focus-visible .chip-face { outline: 2px solid var(--o-ring); outline-offset: -3px; }
+.platinum .chip.m-drop-into::after { background: var(--o-hl); }
+.platinum .chip-face { display: flex; align-items: center; justify-content: center; gap: 5px; height: 23px; padding: 1px 12px 0; }
+.platinum .chip.active .chip-face { height: 27px; padding: 0 12px; }
+.platinum .chip .pt-space { --c: var(--chip-color, var(--space-default)); }
+.platinum .chip.making .pt-space { --c: var(--space-color); }
+.platinum .chip.iconless .chip-icon { display: none; }
+.platinum .chip .look-name { display: block; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .chip-rib { display: none; flex: none; width: 14px; height: 12px; background: linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 2px; }
+.platinum .chip.active .chip-rib { display: block; }
+.arcadia.platinum[m-starting] .chip { visibility: hidden; }
+/* Too many for their names: their folders alone, then closer together. */
+.platinum .spaces[m-crowded] { gap: 1px; }
+.platinum .spaces[m-crowded] .chip { min-width: 20px; }
+.platinum .spaces[m-crowded] .chip-face { padding-inline: 2px; }
+.platinum .spaces[m-crowded] .chip:not(.making) { flex: 0 1 34px; }
+.platinum .spaces[m-crowded] :is(.look-name, .chip-rib) { display: none; }
+/* Its name in a help balloon while it isn't written. */
+.platinum .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 9px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; padding: 4px 9px 3px; border: 1px solid #000000; border-radius: 8px; background: #ffffff; box-shadow: 1px 1px 0 #000000; color: #000000; font: 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.platinum .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--o-bold); }
+.platinum .tip-profile { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: #555555; }
+.platinum .tip-keys { display: flex; color: #555555; }
+.platinum .chip:nth-of-type(n + 6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
+.platinum .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+/* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar { gap: 6px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > :is(.cs-arrow, .cs-cap) { display: none; }
+/* (A name comes up over the player too.) */
+.arcadia.look.look-foot.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; }

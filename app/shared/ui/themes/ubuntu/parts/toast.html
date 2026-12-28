@@ -1,0 +1,4 @@
+  <!-- A notification: a round sign, its words, its button. -->
+  <template m-part="toast">
+    <div class="toast-pill" role="status" aria-live="polite"><svg class="toast-sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.500 11.500v-4a3.500 3.500 0 0 1 7 0v4l1.500 1h-10zM8 4V2.500M6.800 14.500h2.400"></path></svg><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+  </template>

@@ -1,0 +1,150 @@
+.macintosh .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.macintosh .tabs-section { flex: 1; min-height: 0; padding: 0 0 66px; overflow: hidden scroll; overscroll-behavior: contain; scroll-padding-bottom: 66px; }
+.macintosh .tab-scroller { display: none; }
+.macintosh :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
+.macintosh .pins { margin-top: 4px; }
+/* (Folded, still there to be counted.) */
+.macintosh .pins:is(:not(.has), :not(.expanded)) { height: 0; margin: 0; overflow: hidden; visibility: hidden; }
+
+/* A row: 24, its picture 16 and 8 in, its name 7 after it. */
+.macintosh :is(.tab, .pin, .folder, .split-row) { position: relative; isolation: isolate; flex: none; display: flex; align-items: center; gap: 7px; height: var(--rh); padding: 0 6px 0 8px; border: 0; border-radius: 0; outline: 0; background: var(--wht); color: var(--blk); box-shadow: none; font: 400 var(--k-size)/16px var(--k-font); text-decoration: none; }
+.macintosh :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; }
+/* (An app's has air round it: bigger, so it looks as big.) */
+.macintosh :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.macintosh :is(.tab, .pin, .folder, .split-pane-btn) .title { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .pins :is(.pin.nested, .folder) { padding-left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
+.macintosh .tab.child-tab { padding-left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
+/* Under the pointer dotted, pressed a frame of two, with the keys of one; chosen it turns over. */
+.macintosh :is(.tab, .pin, .folder):hover { background: var(--dotted), var(--wht); }
+.macintosh :is(.tab, .pin, .folder):focus-visible { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh :is(.tab, .pin, .folder):is(:active, .m-pressed) { background: var(--wht); box-shadow: inset 0 0 0 2px var(--blk); }
+.macintosh :is(.tab, .pin).behind { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh :is(.tab, .pin):is(.active, [m-selected]) { background: var(--blk); color: var(--wht); box-shadow: none; }
+.macintosh :is(.tab, .pin):is(.active, [m-selected]):is(:hover, :focus-visible) { background: var(--dotted), var(--blk); }
+.macintosh :is(.tab, .pin):is(.active, [m-selected]):active { background: var(--blk); box-shadow: inset 0 0 0 2px var(--blk), inset 0 0 0 3px var(--wht); }
+.macintosh :is(.tab, .pin):is(.active, [m-selected]):not(.away) > .title { background-color: var(--blk); }
+/* (Shown in another window: an edge of the pattern.) */
+.macintosh :is(.tab, .pin).away.active { background: linear-gradient(var(--wht) 0 0) 50% 50% / calc(100% - 4px) calc(100% - 4px) no-repeat, var(--p-gray); color: var(--blk); }
+@media (prefers-contrast: more) { .macintosh :is(.tab, .pin)[m-selected]:not(.active) { box-shadow: inset 0 0 0 1px var(--blk), inset 0 0 0 2px var(--wht); } }
+/* Asleep: every other point of its picture. Loading with none yet: the watch in its place. */
+.macintosh :is(.tab, .pin, .split-pane-btn).asleep > .avatar { mask: var(--thin); }
+.macintosh :is(.tab, .pin).busy > .avatar.letter { color: transparent; border-color: transparent; background-color: var(--wht); }
+.macintosh :is(.tab, .pin).busy:is(.active, [m-selected]) > .avatar.letter { background-color: var(--blk); }
+.macintosh .mac-watch { position: absolute; left: 8px; top: calc((var(--rh) - 16px) / 2); width: 16px; height: 16px; pointer-events: none; }
+.macintosh .pin > .mac-watch { left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
+.macintosh .child-tab > .mac-watch { left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
+
+/* Its ×, only there under the pointer; the name ends before it. */
+.macintosh .margin-sidebar .icon { position: absolute; top: calc((var(--rh) - 24px) / 2); right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; visibility: hidden; }
+.arcadia.macintosh .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+.macintosh .margin-sidebar .icon:hover { background: linear-gradient(currentColor 0 0) 50% 0 / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 50% 100% / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 0 50% / 1px 14px no-repeat, linear-gradient(currentColor 0 0) 100% 50% / 1px 14px no-repeat; background-origin: content-box; padding: 4px; }
+.macintosh .margin-sidebar .icon:active { outline: 2px solid currentColor; outline-offset: -5px; }
+.macintosh .margin-sidebar .icon:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
+.macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
+/* Playing: a speaker before the name. */
+.macintosh .margin-sidebar .row-sound { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0 -5px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.arcadia.macintosh .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+.macintosh .row-sound:not(.muted) .k-off, .macintosh .row-sound.muted .k-i:not(.k-off) { display: none; }
+.macintosh .margin-sidebar .row-sound:hover { background: var(--dotted); }
+.macintosh .margin-sidebar .row-sound:active { outline: 2px solid currentColor; outline-offset: -2px; }
+.macintosh .margin-sidebar .row-sound:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
+
+/* Folders: the paper folder, its name heavy; open, it's filled with the pattern. */
+.macintosh .folder-toggle { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; height: 100%; }
+.macintosh .folder .title { font-weight: 700; }
+.macintosh .folder-icon { position: relative; flex: none; display: block; width: 16px; height: 16px; }
+.arcadia.macintosh .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 1; }
+.macintosh .folder:not(.open) .fold-front > svg, .macintosh .folder.open .fold-back > svg { visibility: hidden; }
+.macintosh .folder-mark { position: absolute; left: 0; top: 4px; width: 16px; font-size: 9px; font-style: normal; line-height: 10px; }
+.macintosh .folder.m-drop-into { background: var(--blk); color: var(--wht); }
+
+/* The dotted line between what's kept and today's; Clear stands on it while the pointer is in the window. */
+.macintosh .today-split { position: relative; z-index: 1; flex: none; height: 9px; background: var(--dot-h) 0 4px / 100% 1px no-repeat; }
+.macintosh .pins:not(.has) + *, .macintosh .pins-section:has(> .pins:not(.has)) + .today-split { background: none; }
+.macintosh .clear { position: absolute; right: 6px; top: -6px; isolation: isolate; display: none; align-items: center; height: 20px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); }
+.macintosh .clear-icon { display: none; }
+.macintosh .margin-sidebar:hover .clear, .macintosh.m-dragging .margin-sidebar .clear, .macintosh .clear:focus-visible { display: flex; }
+.macintosh.m-dragging .clear { pointer-events: none; }
+.macintosh .clear::before { content: ""; position: absolute; inset: 2px 0; z-index: -1; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .clear:is(:hover, :focus-visible)::before { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .clear:active { color: var(--wht); }
+.macintosh .clear:active::before { background: var(--blk); }
+.macintosh .clear:focus-visible { outline: 0; }
+
+/* New Tab: the list's push button; black while its box is open. */
+.macintosh .new-tab-row { position: relative; isolation: isolate; flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; height: 20px; margin: 4px 8px 6px; padding: 0 8px; border-radius: 0; outline: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
+.macintosh .new-tab-row::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); }
+.macintosh .new-tab-row .plus { display: none; }
+.macintosh .margin-sidebar .new-tab-row .title { flex: none; }
+.macintosh .new-tab-row .row-key:not([data-os="mac"]) { display: none; }
+.macintosh .new-tab-row:hover { box-shadow: inset 0 0 0 3px var(--wht), inset 0 0 0 4px transparent; background: linear-gradient(var(--blk) 0 0) 50% 1px / calc(100% - 4px) 1px no-repeat, linear-gradient(var(--blk) 0 0) 50% calc(100% - 1px) / calc(100% - 4px) 1px no-repeat, linear-gradient(var(--blk) 0 0) 1px 50% / 1px calc(100% - 4px) no-repeat, linear-gradient(var(--blk) 0 0) calc(100% - 1px) 50% / 1px calc(100% - 4px) no-repeat, var(--face); box-shadow: none; }
+.macintosh .new-tab-row:focus-visible::after { content: ""; position: absolute; inset: 3px; background: var(--dotted); }
+.macintosh .new-tab-row:is(.active, :active) { background: var(--face-on); color: var(--wht); }
+.macintosh .new-tab-row.behind { background: var(--face); }
+
+/* A split: one row in two, the pane in front turned over. */
+.macintosh .split-row { gap: 0; padding: 0; }
+.macintosh .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 7px; min-width: 0; height: 100%; padding: 0 6px 0 8px; border-radius: 0; outline: 0; container-type: inline-size; background: var(--wht); color: var(--blk); isolation: isolate; }
+.macintosh .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px; background: var(--dot-v); }
+.macintosh .split-pane-btn:hover { background: var(--dotted), var(--wht); }
+.macintosh .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 1px currentColor; }
+.macintosh .split-pane-btn:active { box-shadow: inset 0 0 0 2px var(--blk); }
+.macintosh .split-row.active .split-pane-btn:not(.active) { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .split-row.active .split-pane-btn.active { background: var(--blk); color: var(--wht); }
+.macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+.macintosh .margin-sidebar .split-pane-btn > .apart, .arcadia.macintosh[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.macintosh[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+@container (max-width: 56px) {
+  .macintosh .split-pane-btn > .title { display: none; }
+  .macintosh .split-pane-btn > .avatar { margin-inline: auto; }
+  .macintosh .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .macintosh .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+
+/* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
+.macintosh .pin.drifted > .avatar { z-index: 1; pointer-events: none; }
+.macintosh .pin-home { position: absolute; left: 4px; top: 0; bottom: 0; width: 24px; padding: 0; border: 0; border-radius: 0; background: none; }
+.macintosh .pin-home:is(:hover, :focus-visible) { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+.macintosh .pin-slash { flex: none; width: 5px; height: 11px; margin: 0 -2px; background: linear-gradient(currentColor 0 0) 4px 0 / 1px 3px no-repeat, linear-gradient(currentColor 0 0) 3px 3px / 1px 2px no-repeat, linear-gradient(currentColor 0 0) 2px 5px / 1px 1px no-repeat, linear-gradient(currentColor 0 0) 1px 6px / 1px 2px no-repeat, linear-gradient(currentColor 0 0) 0 8px / 1px 3px no-repeat; }
+.macintosh .pin-hint { position: absolute; left: 31px; right: 4px; top: calc(50% - 7px); overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.macintosh .pin-hint .apart, .arcadia.macintosh[m-command] .pin-hint .back { display: none; }
+.arcadia.macintosh[m-command] .pin-hint .apart { display: inline; }
+.macintosh .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.macintosh .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon, .row-sound) { visibility: hidden; }
+
+/* A name typed where it stands: a framed field, its words turned over. */
+.macintosh .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title.m-renaming { --mark: var(--mark-on); --mark-fg: var(--wht); margin: 0 0 0 -4px; padding: 1px 3px; background: var(--wht); color: var(--blk); box-shadow: inset 0 0 0 1px var(--blk); text-overflow: clip; }
+.macintosh .active > .title.m-renaming { box-shadow: none; }
+.macintosh .m-renaming[contenteditable] ~ .icon { display: none; }
+
+/* To the tab in front, when the list has left it: a filled arrow at the scroll bar. */
+.macintosh .scroll-jump { position: absolute; z-index: 3; right: 18px; display: grid; place-items: center; width: 24px; height: 20px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); color: var(--blk); }
+.macintosh .scroll-jump.up { top: 4px; }
+.macintosh .scroll-jump.down { bottom: 70px; }
+.macintosh .scroll-jump:hover { box-shadow: inset 0 0 0 1px var(--blk), 1px 1px 0 var(--blk); }
+.macintosh .scroll-jump:active { background: var(--blk); color: var(--wht); }
+.macintosh .scroll-jump:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--blk); }
+.arcadia.macintosh .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
+.macintosh .scroll-jump[hidden], .macintosh.m-dragging .scroll-jump, .macintosh .m-swipe-ghost .scroll-jump { display: none; }
+
+/* Dragged: only the dotted outlines of its picture and its name go along; a line of two shows the place. */
+.macintosh .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: none; box-shadow: none; opacity: 1; will-change: transform; }
+.macintosh .m-drag-ghost .avatar:not(.letter) { mix-blend-mode: normal; filter: grayscale(1) contrast(100); }
+.macintosh .m-drag-ghost :is(.icon, .row-sound, .pin-slash) { visibility: hidden; }
+.macintosh .m-drag-ghost .title { flex: 0 1 auto; padding: 1px 4px; background: var(--dotted-i), var(--wht); color: var(--blk); }
+.macintosh.m-dragging .margin-sidebar :is(.tab, .pin, .folder):hover:not(.active, [m-selected], .m-drag-ghost) { background: var(--wht); }
+.macintosh.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.macintosh.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 6px; }
+.macintosh .margin-sidebar .m-drop-before::before, .macintosh .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 2; left: 8px; right: 6px; width: auto; height: 2px; background: var(--blk); clip-path: none; pointer-events: none; }
+.macintosh .margin-sidebar .m-drop-before::before { top: -1px; bottom: auto; }
+.macintosh .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; }
+.macintosh .margin-sidebar .m-drop-beside.m-drop-before::before, .macintosh .margin-sidebar .m-drop-beside.m-drop-after::after { top: 2px; bottom: 2px; width: 2px; height: auto; right: auto; left: 0; }
+.macintosh .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: 0; }
+.macintosh .tabs.m-drop-into { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .drop-hint { display: none; }
+.macintosh.m-drag-tab .pins:not(.has) { height: var(--rh); margin: 4px 8px 0; visibility: visible; background: var(--dotted); }
+.macintosh.m-drag-tab .pins:not(.has) .drop-hint { display: block; font: 300 12px/14px var(--k-font); line-height: var(--rh); text-align: center; }
+/* Starting: the list's rows as they're about to be, dotted. */
+.arcadia.macintosh[m-starting] .tabs::after { content: ""; flex: none; height: 72px; margin: 4px 60px 0 8px; background: var(--dot-h) 0 4px / 100% 1px no-repeat, var(--dot-h) 0 19px / 100% 1px no-repeat, var(--dot-h) 0 28px / 80% 1px no-repeat, var(--dot-h) 0 43px / 80% 1px no-repeat, var(--dot-h) 0 52px / 60% 1px no-repeat, var(--dot-h) 0 67px / 60% 1px no-repeat; }

@@ -1,0 +1,84 @@
+/* The header bars. In the sidebar's: its button. Over the page: Back and Forward, the title (address.css) in the middle, Reload,
+   New Tab and the window's round buttons at the end. Icon buttons are flat until they're pointed at. */
+.adwaita .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; height: 47px; margin: 0; overflow: hidden; }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button, .look-new) { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 9px; background: none; color: var(--fg); isolation: auto; }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button)::before { content: none; }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button, .look-new):hover { background: var(--hover); }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button, .look-new):active { background: var(--press); }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button, .look-new):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar :is(.keep-open, .bar-button, .look-new) svg { opacity: 1; pointer-events: none; }
+.adwaita .margin-sidebar .top .look-word { display: none; }
+.arcadia.adwaita .margin-sidebar .top .look-new svg.k-i { width: 16px; height: 16px; }
+.adwaita .margin-sidebar .top > .spacer { flex: 1; align-self: stretch; height: auto; min-width: 0; }
+.adwaita .margin-sidebar .top > .look-new { display: none; }
+/* (In a narrow sidebar the room between them goes first, then their width, 19 px at the least. All are always there.) */
+.adwaita .margin-sidebar .top > :is(.keep-open, .nav) { flex: 0 1 34px; min-width: 19px; }
+/* Loading, Reload is Stop: one goes as the other comes. */
+.adwaita .margin-sidebar .nav > svg { grid-area: 1 / 1; }
+.adwaita .margin-sidebar .nav-stop { position: static; margin: 0; }
+.adwaita .margin-sidebar .nav:not(.loading) > .nav-stop, .adwaita .margin-sidebar .nav.loading > .nav-reload { opacity: 0; transform: scale(.7); }
+@media (prefers-reduced-motion: no-preference) { .adwaita .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 120ms var(--out), transform 120ms var(--out); } }
+
+/* The window's buttons: a sign on a grey disc of 24, and 34 to press where there's room. */
+.adwaita .window-controls { order: 9; flex: 0 1 auto; min-width: 72px; display: flex; align-items: center; justify-content: flex-end; gap: clamp(0px, 100% - 250px, 3px); height: 47px; margin: 0; padding: 0; color: var(--fg); }
+.adwaita .window-controls:empty { display: none; }
+.adwaita .adw-control { position: relative; flex: 0 1 34px; min-width: 24px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; }
+.adwaita .adw-control svg { display: block; width: min(24px, 100% - 3px); aspect-ratio: 1; border-radius: 50%; background: var(--field); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.adwaita .adw-control:hover svg { background: var(--field-hover); }
+.adwaita .adw-control:active svg { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+.adwaita .adw-control:focus-visible { outline: none; }
+.adwaita .adw-control:focus-visible svg { outline: 2px solid var(--ring); outline-offset: 1px; }
+.adwaita .window-controls[data-full] .grow, .adwaita .window-controls:not([data-full]) .shrink { display: none; }
+.adwaita .window-controls:not([data-front]) svg { opacity: .55; }
+.adwaita .window-controls:not([data-front]):hover svg { opacity: 1; }
+@media (prefers-contrast: more) { .adwaita .adw-control svg { box-shadow: inset 0 0 0 1px currentColor; } }
+.arcadia.adwaita.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { display: none; }
+.adwaita[data-side="right"] .toggle-icon { scale: -1 1; }
+
+/* Docked: the row runs across the window, over both panes. */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top {
+  grid-template-columns: var(--k-pad) 34px minmax(0, calc(var(--width) - 41px)) 7px 34px 34px minmax(0, 1fr) 34px 40px auto 7px; grid-template-rows: 0 var(--k-bar); justify-items: start;
+}
+/* The page's own header bar: white, a line under it. Behind another window it takes the page's grey, as every one does. */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--side-l); right: var(--side-r); background: var(--header); box-shadow: inset 0 -1px var(--shade), -1px 0 var(--k-line); pointer-events: none;
+}
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { box-shadow: inset 0 -1px var(--shade), 1px 0 var(--k-line); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top:not([data-front])::after { background: var(--k-page); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { grid-column: 2; margin: 0; width: 34px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { width: 34px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav { grid-column: 5; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav + .nav { grid-column: 6; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav + .nav + .nav { grid-column: 8; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { grid-column: 9; margin: 0; padding: 0; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-column: 10; justify-self: end; width: var(--controls); gap: 3px; margin: 0; }
+/* (On the page's header the ink is the header's, whatever the sidebar stands on.) */
+.arcadia.adwaita:not([data-side="right"]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls, .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.nav, .look-new) { color: var(--k-surface-fg); --hover: var(--k-hover); --press: var(--k-press); --field: var(--k-field); --field-hover: var(--k-field-hover); }
+/* Where the window's dragged here: along the top of the sidebar's bar, over its buttons and its name (the page's bar has its own,
+   either side of the title: parts/address.css). */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { top: 0; bottom: auto; left: 0; right: auto; width: var(--width); height: 6px; pointer-events: auto; }
+
+/* The sidebar on the right: the window's buttons are still at the right end, over it, its own button beside them. */
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { grid-template-columns: 7px 34px 34px minmax(0, 1fr) 34px 40px minmax(0, calc(var(--width) - 7px - 34px - var(--controls-r))) 34px var(--controls-r) 7px; }
+.arcadia.adwaita { --controls-r: clamp(72px, var(--width) - 88px, 102px); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: auto; right: 0; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav { grid-column: 2; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav + .nav { grid-column: 3; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav + .nav + .nav { grid-column: 5; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { grid-column: 6; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { grid-column: 8; justify-self: start; margin: 0; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-column: 9; width: 100%; gap: 0; }
+
+/* The Library open: the page's header bar goes with its page, as far as that moved. What's at its other end stays by the window's
+   buttons, the title keeps to the middle of what's left, and all of it goes under a Library as wide as the window. */
+.arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after,
+.arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav:not(.spacer + .nav + .nav + .nav)) { transform: translateX(var(--card-shift)); }
+.arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { padding-left: var(--card-shift); }
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .look-new, .top > .spacer + .nav + .nav + .nav, .address-tools) { transform: translateX(calc(-1 * var(--card-shift))); }
+/* (Margin places the site's own buttons with a transform: theirs is a `translate` beside it.) */
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar m-site-tools { translate: calc(-1 * var(--card-shift)) 0; }
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { padding-left: 0; padding-right: calc(var(--tools-room, 74px) + var(--card-shift)); }
+.arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .look-new, .address-bar) { opacity: calc(1 - var(--lib-wide)); }
+.arcadia.adwaita.library-wide:not([m-library-wide-slide], [m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .look-new, .address-bar) { visibility: hidden; }
+@media (max-width: 1000px) { .arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { opacity: max(0, calc(1 - 2 * var(--lib-p))); } }

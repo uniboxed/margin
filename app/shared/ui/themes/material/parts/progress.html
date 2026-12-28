@@ -1,0 +1,14 @@
+    <!-- A page loading: Material's wavy line running along the bar's foot. -->
+    <div class="loader"><div class="loader-bar"><svg viewBox="0 0 320 8" aria-hidden="true"><path d="M3 4q10-4.8 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 14 0"/></svg></div></div>
+    <!-- The trackpad's gestures on the page (pull to refresh at the top, back and forward at the sides): a round button that
+         comes in with the fingers, its ring filling, and is filled itself once letting go does it. Never takes the pointer. -->
+    <m-if test="gesture.pull">
+      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: reload --><svg class="line-icon" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"></path></svg>
+      </div>
+    </m-if>
+    <m-if test="gesture.swipe">
+      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
+      </div>
+    </m-if>

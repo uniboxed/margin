@@ -226,7 +226,8 @@ function inPage(css: string, own: OwnSurface): string {
 }
 
 // The cards in a page's place, drawn from the tokens of a built-in that says its ground (without: Margin's own, render.ts).
-const CARDS = `:is(m-pane-loader,m-pane-unopened,#margin-own){background:var(--own-paper);color:var(--own-ink);font-family:var(--own-font)}
+// (A pane's loader without the id's weight: a theme that draws it, as it does the page card's, has the word on its ground.)
+const CARDS = `m-pane>m-pane-loader,:is(m-pane-unopened,#margin-own){background:var(--own-paper);color:var(--own-ink);font-family:var(--own-font)}
 :is(m-pane-retry,m-page-restore>button,m-pane>m-pane-open,#margin-own){background:var(--own-button);color:var(--own-on-button);border:var(--own-button-edge);font-family:var(--own-font);&:is(:hover,[m-hover]){background:color-mix(in srgb,var(--own-on-button) 8%,var(--own-button))}&:active{background:color-mix(in srgb,var(--own-on-button) 14%,var(--own-button))}}
 :is(m-pane-retry,m-page-restore>button,#margin-own){border-radius:var(--own-button-r)}
 :is(m-pane>m-pane-open,#margin-own){border-radius:min(var(--own-button-r),11px)}

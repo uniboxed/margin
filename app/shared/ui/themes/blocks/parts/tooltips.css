@@ -1,0 +1,8 @@
+/* What a button does: a small white plane, its keys in a yellow cell at the end. */
+.blocks m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: min(300px, 100vw - 12px); min-height: 28px; padding: 3px 9px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 600 13px/18px var(--k-font); text-align: left; overflow-wrap: anywhere; box-shadow: 0 0 0 1px var(--rim); }
+.blocks m-tool-hint kbd { flex: none; align-self: stretch; display: grid; place-items: center; box-sizing: border-box; min-width: 24px; margin: -3px 0; padding: 0 6px; border: solid var(--line); border-width: 0 0 0 2px; border-radius: 0; background: var(--yellow); color: #0c0c0e; font: 700 12px/18px var(--k-font); white-space: nowrap; opacity: 1; }
+.blocks m-tool-hint kbd + kbd { margin-left: -8px; }
+.blocks m-tool-hint kbd:last-child { margin-right: -9px; }
+/* (A row's or a favorite's name, over its icon: black, as a label on the wall.) */
+.blocks m-tool-hint[m-kind="row"] { padding: 4px 10px; background: #0c0c0e; color: #ffffff; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .blocks m-tool-hint { animation: blocks-in 60ms linear; } }

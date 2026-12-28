@@ -1,0 +1,40 @@
+/* Media, Downloads and the pages visited: a table, each thing's sign in its first column. */
+@layer margin-activity {
+  :host { font: 600 14px/20px var(--k-font); }
+  .ui-bar { gap: 8px; }
+  .ui-tab { box-shadow: none; }
+  /* (Nothing yet: a yellow plane with one black block, and the words set large under it.) */
+  .empty { margin: 0; padding: 0 18px 18px; text-align: left; }
+  .empty::before { content: ""; display: block; height: 96px; margin: 0 -18px 20px; border-bottom: 6px solid var(--line); background: linear-gradient(var(--line), var(--line)) 64px 0 / 6px 100% no-repeat, linear-gradient(var(--red), var(--red)) 0 100% / 64px 38px no-repeat, linear-gradient(var(--line), var(--line)) 0 52px / 64px 6px no-repeat, var(--yellow); }
+  .empty strong { margin-bottom: 0; font: 400 22px/24px var(--display); letter-spacing: 0; }
+  .empty small { max-width: 300px; margin: 8px 0 16px; font: 500 14px/20px var(--k-font); }
+  .empty button { margin: 0 0 8px; }
+  .ui-heading { margin: 0; padding: 20px 14px 8px; border-bottom: 2px solid var(--line); font: 400 14px/18px var(--display); }
+  .ui-row { min-height: 54px; margin: 0; padding: 0 10px 0 0; gap: 14px; border-bottom: 2px solid var(--line); border-radius: 0; }
+  .ui-row:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-row:active { background: var(--yellow); color: #0c0c0e; }
+  .row, .row > button, .visit > button { border-radius: 0; }
+  b { flex: none; align-self: stretch; box-sizing: border-box; display: grid; place-items: center; width: 52px; height: auto; min-height: 52px; border: solid var(--line); border-width: 0 2px 0 0; border-radius: 0; background: var(--gray); color: var(--k-fg); box-shadow: none; font: 400 14px/18px var(--display); }
+  strong { font: 700 14px/19px var(--k-font); }
+  h3 { font: 400 14px/18px var(--display); }
+  small, .ui-note { margin-top: 0; color: var(--k-muted); font: 500 12px/16px var(--k-font); opacity: 1; }
+  .ui-tool { min-width: 30px; min-height: 30px; }
+  .ui-card { border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+  .grid { gap: 10px; padding: 12px; }
+  .grid > button > i { right: 0; bottom: 0; padding: 2px 6px; border-radius: 0; background: var(--yellow); color: #0c0c0e; font: 700 12px/16px var(--k-font); }
+  .note { border-radius: 0; background: var(--yellow); color: #0c0c0e; font: 600 14px/20px var(--k-font); }
+  .bar { height: 10px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); }
+  .bar i { border-radius: 0; background: var(--red); }
+  .docked { background: var(--paper); color: var(--k-fg); }
+  .docked .ui-window { border: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { padding: 12px; gap: 8px; border-bottom: 6px solid var(--line); background: var(--paper); color: var(--k-fg); }
+  .docked .ui-title { padding: 0; color: var(--k-fg); font: 400 18px/24px var(--display); }
+  .docked .ui-field { padding: 0 10px; }
+  .docked .ui-list { padding: 0; }
+  .docked .ui-button { min-height: 32px; padding: 0 12px; font: 700 13px/18px var(--k-font); }
+  .docked .ui-row { padding: 0 10px 0 0; font: 600 14px/20px var(--k-font); }
+  .docked b { width: 52px; height: auto; border-radius: 0; background: var(--gray); }
+  .docked .ui-heading { margin: 0; color: var(--k-fg); }
+  .docked .ui-foot { gap: 8px; padding: 12px; border-top: 2px solid var(--line); }
+  .docked :is(small, .ui-note) { color: var(--k-muted); }
+}

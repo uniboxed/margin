@@ -1,0 +1,81 @@
+/* The spaces: the title bar's top navigation, an item each, the one in front with the accent's short line under it. */
+.fluent .margin-sidebar .spaces { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-start; gap: 2px; min-width: 40px; height: 40px; margin-left: 6px; }
+.fluent .margin-sidebar .chip { position: relative; flex: none; display: block; box-sizing: border-box; min-width: 0; max-width: 148px; height: 36px; margin: 0; padding: 0; border-radius: 4px; color: var(--fg); font: 400 14px/20px var(--k-font); }
+.fluent .margin-sidebar .chip-face { position: relative; container-type: normal; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 100%; padding: 0 11px; border-radius: 4px; }
+.fluent .margin-sidebar .chip-face::before { content: none; }
+.fluent .margin-sidebar .chip:hover .chip-face { background: var(--hover); }
+.fluent .margin-sidebar .chip:active .chip-face { background: var(--press); }
+.fluent .margin-sidebar .chip:not(.active) .chip-name { color: var(--muted); }
+.fluent .margin-sidebar .chip:not(.active):hover .chip-name { color: var(--fg); }
+.fluent .margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleX(.3); transition: transform var(--w-fast) var(--w-in), opacity 83ms linear; }
+.fluent .margin-sidebar .chip.active .chip-face::after { opacity: 1; transform: none; }
+.fluent .margin-sidebar .chip-icon { position: static; flex: none; display: grid; place-items: center; min-width: 16px; font-size: 14px; line-height: 16px; filter: none; transition: none; }
+.fluent .margin-sidebar .chip.iconless .chip-icon { display: grid; }
+.fluent .margin-sidebar .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--chip-color, var(--muted)); }
+.fluent .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .margin-sidebar .chip:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.fluent .margin-sidebar .chip.m-drop-into { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--k-field-hover); }
+.fluent .margin-sidebar .chip.making { pointer-events: none; }
+.arcadia.fluent[m-starting] .spaces::before { content: ""; flex: none; width: 92px; height: 8px; margin: 0 12px; border-radius: 4px; background: var(--hover); }
+/* No room for the names: their icons; no room for those: smaller and smaller, the one in front whole. */
+.fluent .margin-sidebar .spaces[m-crowded] { gap: 0; }
+.fluent .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 34px; width: 34px; min-width: 0; }
+.fluent .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 34px; }
+.fluent .margin-sidebar .spaces[m-crowded] .chip-face { container-type: inline-size; padding: 0; }
+.fluent .margin-sidebar .spaces[m-crowded] .chip-name { display: none; }
+@container (max-width: 19px) { .fluent .margin-sidebar .chip .chip-icon { width: 5px; min-width: 0; height: 5px; border-radius: 50%; background: var(--muted); font-size: 0; color: transparent; text-shadow: none; } .fluent .margin-sidebar .chip.iconless .chip-icon::before { content: none; } }
+
+/* A space's name, its profile and its keys: a tooltip under it. */
+.fluent .margin-sidebar .chip .chip-tip { position: absolute; z-index: 6; left: 0; right: auto; top: calc(100% + 6px); bottom: auto; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; height: auto; min-height: 30px; padding: 4px 9px 6px; box-sizing: border-box; border: 0; border-radius: 4px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 12px/16px var(--k-font); white-space: nowrap; pointer-events: none; }
+.fluent .margin-sidebar .chip:not([m-hover-hint]) .chip-tip { display: none; } /* (Laid out, it would count as the row's overflow, which m-fit measures.) */
+.fluent .margin-sidebar .chip:nth-last-of-type(-n+3):nth-of-type(n+5) .chip-tip { left: auto; right: 0; }
+.fluent .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fluent .margin-sidebar .tip-profile { max-width: 120px; height: auto; padding: 0; overflow: hidden; border-radius: 0; background: none; color: var(--w-dim); font: inherit; text-overflow: ellipsis; }
+.fluent .margin-sidebar .tip-keys { display: flex; gap: 2px; }
+.fluent .margin-sidebar .tip-key { display: inline; min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--w-dim); font: inherit; }
+.fluent .margin-sidebar .chip[m-hover-hint] .chip-tip { animation: fluent-tip 1ms 470ms both; }
+@keyframes fluent-tip { from { visibility: hidden; } to { visibility: visible; } }
+
+/* The taskbar: a lighter layer on the window's Mica, a hairline above it. */
+.fluent .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: var(--k-foot); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; background: none; color: var(--fg); font: 400 12px/16px var(--k-font); }
+.fluent .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-top: 1px solid var(--k-line); background: light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 16%)); pointer-events: none; }
+.arcadia.fluent[m-background] .margin-sidebar .bar::before { background: none; }
+.arcadia.fluent.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 3; }
+.fluent .w-apps { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; height: 100%; }
+/* Its buttons: 40 pt, a drawing of 24 in each; under the pointer a lit plate with a line round it, smaller while it's pressed. */
+.fluent .margin-sidebar :is(.w-start, .bar .archive) { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--fg); }
+.fluent .margin-sidebar .bar .archive::before { content: none; }
+.fluent .margin-sidebar :is(.w-start, .bar .archive) svg { width: 24px; height: 24px; opacity: 1; transform: none; transition: transform var(--w-fast) var(--w-in); }
+.fluent .margin-sidebar :is(.w-start, .bar .archive):is(:hover, .on) { background: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%)); }
+.fluent .margin-sidebar :is(.w-start, .bar .archive):active { background: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%)); }
+.fluent .margin-sidebar :is(.w-start, .bar .archive):active svg { transform: scale(.84); }
+.fluent .margin-sidebar :is(.w-start, .bar .archive):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.fluent .w-start .start-pane { fill: light-dark(oklch(from var(--accent) calc(l + .16) c h), oklch(from var(--accent) calc(l - .1) c h)); }
+.fluent .w-start .start-page { fill: var(--accent); }
+.fluent .w-start .start-plus { fill: none; stroke: var(--on-accent); stroke-width: 1.9; stroke-linecap: round; }
+.fluent .w-library .lib-1 { fill: light-dark(#2b88d8, #5cb0f2); }
+.fluent .w-library .lib-2 { fill: light-dark(#17a398, #4fd0c4); }
+.fluent .w-library .lib-3 { fill: light-dark(#f2a33a, #ffc266); }
+.fluent .w-library .lib-line { fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; }
+.fluent .margin-sidebar .bar .receiving { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 20%, transparent); }
+.fluent .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.fluent .receiving.unsure::before { transform: scaleX(.4); animation: fluent-receiving 1.4s cubic-bezier(.4, 0, .6, 1) infinite; }
+@keyframes fluent-receiving { from { transform: translateX(-45%) scaleX(.4); } to { transform: translateX(105%) scaleX(.4); } }
+@media (prefers-reduced-motion: reduce) { .fluent .margin-sidebar .bar svg, .fluent .margin-sidebar .chip-face::after, .fluent .receiving::before { transition: none; animation: none !important; } .fluent .margin-sidebar .bar :active svg { transform: none !important; } }
+/* Across the window: the Library at the left end, the clock at the right, the apps in the middle of the whole. */
+.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: absolute; left: 6px; top: calc(50% - 20px); }
+.fluent .w-tray { position: absolute; right: 10px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; text-align: right; font: 400 12px/16px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* (Narrow: one row from its left, the clock away.) */
+@media (max-width: 620px) {
+  .fluent .w-tray { display: none; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { justify-content: flex-start; gap: 2px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: relative; left: auto; top: auto; }
+}
+/* Out over the page: the flyout's foot, its apps in rows above the Library and New Tab. */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { container-type: inline-size; flex-wrap: wrap; height: auto; min-height: 48px; padding: 4px 6px; align-items: flex-end; justify-content: flex-start; gap: 2px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { border-radius: 0 0 var(--float-radius) var(--float-radius); }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { flex: 1 1 0; align-items: flex-end; gap: 2px; height: auto; }
+@container (max-width: 200px) {
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .w-apps { display: contents; }
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorites { order: -1; flex: 1 0 100%; }
+}

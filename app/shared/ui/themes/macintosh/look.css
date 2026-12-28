@@ -1,31 +1,252 @@
-/* Macintosh's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Macintosh, 1984 (DESIGN.md): one bit. Every point is ink or paper: a pattern, a stripe or a dotted line where another
+   theme has a gray, and black and white turned over for what's chosen. What's here is what its parts (parts/) share:
+   the two values, the eight patterns, stepped corners, a push button, a window, a scroll bar. */
+
 .arcadia.macintosh {
   --space-default: #000000;
-  --k-font: Geneva, system-ui, sans-serif;
+  /* Ink and paper; at night they change places. */
+  --blk: light-dark(#000000, #ffffff);
+  --wht: light-dark(#ffffff, #000000);
+  /* One point of a tile, and the patterns made of them, 8 by 8 at most: whole points at any size of screen. */
+  --pt: conic-gradient(at 1px 1px, transparent 75%, var(--blk) 0);
+  --no: conic-gradient(at 1px 1px, transparent 75%, var(--wht) 0);
+  --p-gray: repeating-conic-gradient(var(--blk) 0 25%, var(--wht) 0 50%) 0 0 / 2px 2px;
+  --p-light: var(--pt) 0 0 / 4px 2px, var(--pt) 2px 1px / 4px 2px, var(--wht);
+  --p-dark: var(--no) 2px 0 / 4px 2px, var(--no) 0 1px / 4px 2px, var(--blk);
+  --p-dots: var(--pt) 0px 0px / 8px 8px, var(--pt) 4px 4px / 8px 8px, var(--wht);
+  --p-rain: var(--pt) 0px 0px / 8px 8px, var(--pt) 1px 1px / 8px 8px, var(--pt) 2px 2px / 8px 8px, var(--pt) 3px 3px / 8px 8px, var(--pt) 4px 4px / 8px 8px, var(--pt) 5px 5px / 8px 8px, var(--pt) 6px 6px / 8px 8px, var(--pt) 7px 7px / 8px 8px, var(--wht);
+  --p-brick: linear-gradient(var(--blk) 1px, transparent 0) 0 0 / 8px 4px, conic-gradient(at 1px 4px, transparent 75%, var(--blk) 0) 0px 0px / 8px 8px, conic-gradient(at 1px 4px, transparent 75%, var(--blk) 0) 4px 4px / 8px 8px, var(--wht);
+  --p-scale: conic-gradient(at 1px 2px, transparent 75%, var(--blk) 0) 0px 0px / 8px 8px, conic-gradient(at 1px 2px, transparent 75%, var(--blk) 0) 4px 4px / 8px 8px, var(--pt) 1px 2px / 8px 8px, var(--pt) 7px 2px / 8px 8px, var(--pt) 3px 6px / 8px 8px, var(--pt) 5px 6px / 8px 8px, conic-gradient(at 2px 1px, transparent 75%, var(--blk) 0) 2px 3px / 8px 8px, conic-gradient(at 2px 1px, transparent 75%, var(--blk) 0) 5px 3px / 8px 8px, conic-gradient(at 2px 1px, transparent 75%, var(--blk) 0) 1px 7px / 8px 8px, conic-gradient(at 2px 1px, transparent 75%, var(--blk) 0) 6px 7px / 8px 8px, var(--wht);
+  --p-tile: var(--pt) 0px 0px / 8px 8px, var(--pt) 0px 6px / 8px 8px, var(--pt) 1px 1px / 8px 8px, var(--pt) 1px 5px / 8px 8px, var(--pt) 2px 2px / 8px 8px, var(--pt) 2px 4px / 8px 8px, var(--pt) 3px 3px / 8px 8px, var(--pt) 4px 2px / 8px 8px, var(--pt) 4px 4px / 8px 8px, var(--pt) 5px 1px / 8px 8px, var(--pt) 5px 5px / 8px 8px, var(--pt) 6px 0px / 8px 8px, var(--pt) 6px 6px / 8px 8px, var(--pt) 7px 7px / 8px 8px, var(--wht);
+  /* (The desktop at night: every fourth point, or it would shimmer.) */
+  --p-desk: repeating-conic-gradient(light-dark(#000000, transparent) 0 25%, transparent 0 50%) 0 0 / 2px 2px, conic-gradient(at 1px 1px, transparent 75%, light-dark(transparent, #ffffff) 0) 0 0 / 4px 2px, conic-gradient(at 1px 1px, transparent 75%, light-dark(transparent, #ffffff) 0) 2px 1px / 4px 2px, var(--wht);
+  --stripes: repeating-linear-gradient(var(--blk) 0 1px, var(--wht) 1px 2px);
+  /* Every other point of a line, in the ink of what it's on; and a frame of four such lines. */
+  --dot-h: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 2px);
+  --dot-v: repeating-linear-gradient(currentColor 0 1px, transparent 1px 2px);
+  --dotted: var(--dot-h) 0 0 / 100% 1px no-repeat, var(--dot-h) 0 100% / 100% 1px no-repeat, var(--dot-v) 0 0 / 1px 100% no-repeat, var(--dot-v) 100% 0 / 1px 100% no-repeat;
+  /* Corners are steps: a push button's (2, 1), its frame, a desk accessory's (5, 3, 2, 1, 1), the ring round what the
+     Return key does (3 px, 1 px away). */
+  --s-2: polygon(0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px));
+  --s-2o: polygon(evenodd,0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px),0 2px,1px 3px,2px 3px,2px 2px,3px 2px,3px 1px,calc(100% - 3px) 1px,calc(100% - 3px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 3px,calc(100% - 1px) 3px,calc(100% - 1px) calc(100% - 3px),calc(100% - 2px) calc(100% - 3px),calc(100% - 2px) calc(100% - 2px),calc(100% - 3px) calc(100% - 2px),calc(100% - 3px) calc(100% - 1px),3px calc(100% - 1px),3px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 3px),1px calc(100% - 3px),1px 3px,0 2px);
+  --s-5: polygon(0 5px,1px 5px,1px 4px,1px 3px,2px 3px,2px 2px,3px 2px,3px 1px,5px 1px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 1px,calc(100% - 3px) 1px,calc(100% - 3px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 3px,calc(100% - 1px) 3px,calc(100% - 1px) 4px,calc(100% - 1px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 1px) calc(100% - 5px),calc(100% - 1px) calc(100% - 4px),calc(100% - 1px) calc(100% - 3px),calc(100% - 2px) calc(100% - 3px),calc(100% - 2px) calc(100% - 2px),calc(100% - 3px) calc(100% - 2px),calc(100% - 3px) calc(100% - 1px),calc(100% - 5px) calc(100% - 1px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 1px),3px calc(100% - 1px),3px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 3px),1px calc(100% - 3px),1px calc(100% - 4px),1px calc(100% - 5px),0 calc(100% - 5px));
+  --ring: polygon(evenodd,0 5px,1px 5px,1px 4px,1px 3px,2px 3px,2px 2px,3px 2px,3px 1px,5px 1px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 1px,calc(100% - 3px) 1px,calc(100% - 3px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 3px,calc(100% - 1px) 3px,calc(100% - 1px) 4px,calc(100% - 1px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 1px) calc(100% - 5px),calc(100% - 1px) calc(100% - 4px),calc(100% - 1px) calc(100% - 3px),calc(100% - 2px) calc(100% - 3px),calc(100% - 2px) calc(100% - 2px),calc(100% - 3px) calc(100% - 2px),calc(100% - 3px) calc(100% - 1px),calc(100% - 5px) calc(100% - 1px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 1px),3px calc(100% - 1px),3px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 3px),1px calc(100% - 3px),1px calc(100% - 4px),1px calc(100% - 5px),0 calc(100% - 5px),0 5px,3px 6px,4px 6px,4px 5px,5px 5px,5px 4px,6px 4px,6px 3px,calc(100% - 6px) 3px,calc(100% - 6px) 4px,calc(100% - 5px) 4px,calc(100% - 5px) 5px,calc(100% - 4px) 5px,calc(100% - 4px) 6px,calc(100% - 3px) 6px,calc(100% - 3px) calc(100% - 6px),calc(100% - 4px) calc(100% - 6px),calc(100% - 4px) calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) calc(100% - 4px),calc(100% - 6px) calc(100% - 4px),calc(100% - 6px) calc(100% - 3px),6px calc(100% - 3px),6px calc(100% - 4px),5px calc(100% - 4px),5px calc(100% - 5px),4px calc(100% - 5px),4px calc(100% - 6px),3px calc(100% - 6px),3px 6px,0 5px);
+  --dotted-i: repeating-linear-gradient(90deg, var(--blk) 0 1px, transparent 1px 2px) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--blk) 0 1px, transparent 1px 2px) 0 100% / 100% 1px no-repeat, repeating-linear-gradient(var(--blk) 0 1px, transparent 1px 2px) 0 0 / 1px 100% no-repeat, repeating-linear-gradient(var(--blk) 0 1px, transparent 1px 2px) 100% 0 / 1px 100% no-repeat;
+  /* Every other point of a thing, cut out of it: what's asleep, what can't be used. */
+  --thin: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+  --dim-word: repeating-conic-gradient(var(--blk) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+  /* A site's picture in one bit: gray, then black or white, then over the paper so that it turns with it. */
+  --bit: grayscale(1) contrast(100) invert(1);
+  --dither: conic-gradient(rgba(0, 0, 0, .2) 25%, rgba(255, 255, 255, .2) 0 50%, rgba(0, 0, 0, .43) 0 75%, rgba(255, 255, 255, .43) 0) 0 0 / 2px 2px;
+  /* (Turned over: a hair of see-through, or a selection is blended to gray.) */
+  --mark-on: color-mix(in srgb, var(--blk) 99.4%, transparent);
+  --s-1: polygon(0 1px, 1px 1px, 1px 0, calc(100% - 1px) 0, calc(100% - 1px) 1px, 100% 1px, 100% calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 100%, 1px 100%, 1px calc(100% - 1px), 0 calc(100% - 1px));
+  /* A scroll bar's hollow arrows, a point a step. */
+  --up: linear-gradient(var(--wht) 0 0) 8px 4px / 1px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 5px / 3px 1px no-repeat, linear-gradient(var(--wht) 0 0) 6px 6px / 5px 1px no-repeat, linear-gradient(var(--wht) 0 0) 5px 7px / 7px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 8px / 3px 4px no-repeat, linear-gradient(var(--blk) 0 0) 8px 3px / 1px 1px no-repeat, linear-gradient(var(--blk) 0 0) 7px 4px / 3px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 5px / 5px 1px no-repeat, linear-gradient(var(--blk) 0 0) 5px 6px / 7px 1px no-repeat, linear-gradient(var(--blk) 0 0) 4px 7px / 9px 1px no-repeat, linear-gradient(var(--blk) 0 0) 3px 8px / 11px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 9px / 5px 4px no-repeat;
+  --down: linear-gradient(var(--wht) 0 0) 8px 11px / 1px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 10px / 3px 1px no-repeat, linear-gradient(var(--wht) 0 0) 6px 9px / 5px 1px no-repeat, linear-gradient(var(--wht) 0 0) 5px 8px / 7px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 4px / 3px 4px no-repeat, linear-gradient(var(--blk) 0 0) 8px 12px / 1px 1px no-repeat, linear-gradient(var(--blk) 0 0) 7px 11px / 3px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 10px / 5px 1px no-repeat, linear-gradient(var(--blk) 0 0) 5px 9px / 7px 1px no-repeat, linear-gradient(var(--blk) 0 0) 4px 8px / 9px 1px no-repeat, linear-gradient(var(--blk) 0 0) 3px 7px / 11px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 3px / 5px 4px no-repeat;
+  --cross: linear-gradient(var(--accent) 0 0) 0px 0px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 0px 9px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 1px 1px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 1px 8px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 2px 2px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 2px 7px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 3px 3px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 3px 6px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 4px 4px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 4px 5px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 5px 4px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 5px 5px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 6px 3px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 6px 6px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 7px 2px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 7px 7px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 8px 1px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 8px 8px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 9px 0px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 9px 9px / 1px 1px no-repeat;
+  --tri: conic-gradient(from -45deg at 50% 100%, var(--blk) 90deg, transparent 0);
+  --face: linear-gradient(var(--wht) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat, linear-gradient(var(--wht) 0 0) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat, linear-gradient(var(--wht) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
+  --face-on: linear-gradient(var(--blk) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat, linear-gradient(var(--blk) 0 0) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat, linear-gradient(var(--blk) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
+  --win: 0 0 0 1px var(--blk), 1px 1px 0 1px var(--blk);
+  --rh: max(round(var(--k-row), 2px), calc(var(--k-size) * 1.16));
+  /* What the looks' shared rules read (looks/base.css). */
+  --k-font: Carouge, Geneva, system-ui, sans-serif;
   --k-tint: 0%;
+  --k-tint-dark: 0%;
+  /* The space's color over the desktop: none, till someone asks for it. */
+  --wash: linear-gradient(light-dark(color-mix(in srgb, var(--space-color) var(--k-tint), transparent), color-mix(in srgb, var(--space-color) var(--k-tint-dark), transparent)) 0 0);
   --k-base-light: #ffffff;
   --k-base-dark: #000000;
   --k-own: 0%;
-  --k-accent: light-dark(#000000, #ffffff);
-  --k-fg: light-dark(#000000, #ffffff);
-  --k-muted: light-dark(#000000, #ffffff);
-  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
-  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
-  --k-line: light-dark(#000000, #ffffff);
-  --k-field: light-dark(#ffffff, #000000);
-  --k-field-hover: light-dark(#ffffff, #000000);
-  --k-surface: light-dark(#ffffff, #000000);
-  --k-surface-fg: light-dark(#000000, #ffffff);
-  --k-surface-muted: light-dark(#000000, #ffffff);
-  --k-select: light-dark(#000000, #ffffff);
-  --k-select-fg: light-dark(#fff, #000);
-  --k-page: light-dark(#ffffff, #000000);
-  --k-page-card: light-dark(#ffffff, #000000);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-accent: var(--blk);
+  /* (What's said on it: the paper, or what reads on a color someone picked.) */
+  --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0);
+  --k-fg: var(--blk);
+  --k-muted: var(--blk);
+  --k-hover: transparent;
+  --k-press: transparent;
+  --k-active: var(--blk);
+  --k-active-fg: var(--wht);
+  --k-behind: transparent;
+  --k-line: var(--blk);
+  --k-field: var(--wht);
+  --k-field-hover: var(--wht);
+  --k-surface: var(--wht);
+  --k-surface-fg: var(--blk);
+  --k-surface-muted: var(--blk);
+  --k-surface-line: var(--blk);
+  --k-select: var(--blk);
+  --k-select-fg: var(--wht);
+  --k-page: var(--wht);
+  --k-page-card: var(--wht);
+  --k-shadow: 1px 1px 0 var(--blk);
+  --k-row: 24px;
+  --k-gap: 0px;
+  --k-row-pad: 8px;
+  --k-icon-gap: 7px;
+  --k-tile: 58px;
   --k-r: 0px;
   --k-r-field: 0px;
   --k-r-card: 0px;
-  --own-paper: light-dark(#ffffff, #000000); --own-ink: light-dark(#000000, #ffffff); --own-surface: light-dark(#ffffff, #000000); --own-line: light-dark(#000000, #ffffff);
-  --own-key: light-dark(#000000, #ffffff); --own-r: 0px; --own-font: Geneva, system-ui, sans-serif;
+  --k-size: 16px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-mark: 16px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 16px;
+  --k-switch: 12px;
+  --k-switch-h: 12px;
+  --k-switch-r: 0px;
+  --frame-radius: 0px;
+  --float-inset: 6px;
+  --pad: 0px;
+  --drop: var(--blk);
+  /* The window: the menu bar, the desktop seen as joints of 6 px, the page's window with its title and its bar. */
+  --k-strip: 20px;
+  --k-page-top: 7px;
+  --k-inset: 8px;
+  --k-lid: 44px;
+  /* What Margin draws itself. */
+  --own-paper: var(--wht); --own-ink: var(--blk); --own-line: var(--blk); --own-surface: var(--wht); --own-key: var(--accent); --own-on-key: var(--on-accent); --own-lift: 1px 1px 0 var(--blk); --own-r: 0px; --own-edge: 1px solid var(--blk); --own-font: var(--k-font);
+  --own-button: var(--wht); --own-on-button: var(--blk); --own-button-r: 0px; --own-button-edge: 1px solid var(--blk); --own-main: var(--accent); --own-on-main: var(--on-accent); --own-bar: var(--wht); --own-on-bar: var(--blk);
+  font: 400 16px/16px var(--k-font);
+  font-synthesis: none;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+}
+.arcadia.macintosh svg.k-i, .arcadia.macintosh .margin-sidebar svg { opacity: 1; }
+.macintosh :is(button, input, select, textarea) { font-synthesis: none; font-kerning: none; -webkit-font-smoothing: antialiased; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --card-left: calc(var(--width) + 6px + var(--card-shift)); --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
+/* Margin's toolbar over the page is the page's bar then: this one is only its title. */
+.arcadia.macintosh[m-page-toolbar] { --k-lid: 18px; }
+
+/* The desktop round the windows, in the space's pattern: one sheet with the page's place cut out, so its points meet
+   everywhere. A space's own background takes its place. */
+.macintosh .mac-desk {
+  --l: var(--card-left); --r: calc(100% - var(--card-far) + var(--k-slid, 0px)); --t: calc(var(--card-top) + var(--k-lid)); --b: calc(100% - var(--card-inset));
+  position: absolute; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--wash), var(--desk, var(--p-desk));
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--t), var(--r) var(--t), var(--r) var(--b), var(--l) var(--b), var(--l) var(--t));
+}
+.macintosh[data-side="right"] .mac-desk { --l: calc(var(--card-far) - var(--k-slid, 0px)); --r: calc(100% - var(--card-left)); }
+.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-desk { --t: var(--card-top); }
+.macintosh:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-desk { display: none; }
+.macintosh [data-pattern="#6c5ce7"] { --desk: var(--p-gray); }
+.macintosh .mac-desk[data-pattern="#6c5ce7"], .macintosh .launcher-ground[data-pattern="#6c5ce7"] { --desk: var(--p-desk); }
+.macintosh:has(> .mac-desk[data-pattern="#0984e3"]), .macintosh [data-pattern="#0984e3"] { --desk: var(--p-light); }
+.macintosh:has(> .mac-desk[data-pattern="#00b894"]), .macintosh [data-pattern="#00b894"] { --desk: var(--p-dark); }
+.macintosh:has(> .mac-desk[data-pattern="#fdcb6e"]), .macintosh [data-pattern="#fdcb6e"] { --desk: var(--p-dots); }
+.macintosh:has(> .mac-desk[data-pattern="#e17055"]), .macintosh [data-pattern="#e17055"] { --desk: var(--p-rain); }
+.macintosh:has(> .mac-desk[data-pattern="#d63031"]), .macintosh [data-pattern="#d63031"] { --desk: var(--p-brick); }
+.macintosh:has(> .mac-desk[data-pattern="#e84393"]), .macintosh [data-pattern="#e84393"] { --desk: var(--p-scale); }
+.macintosh:has(> .mac-desk[data-pattern="#636e72"]), .macintosh [data-pattern="#636e72"] { --desk: var(--p-tile); }
+/* The whole screen: its corners are cut in steps of 5, 3, 2, 1 and 1 points, as the glass had them. */
+.macintosh[data-mode="fullscreen"] { --cut: polygon(0 0, 5px 0, 5px 1px, 3px 1px, 3px 2px, 2px 2px, 2px 3px, 1px 3px, 1px 5px, 0 5px, 0 0, 100% 0, 100% 5px, calc(100% - 1px) 5px, calc(100% - 1px) 3px, calc(100% - 2px) 3px, calc(100% - 2px) 2px, calc(100% - 3px) 2px, calc(100% - 3px) 1px, calc(100% - 5px) 1px, calc(100% - 5px) 0, 0 0); }
+.macintosh[data-mode="fullscreen"] .mac-desk::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: #000; clip-path: var(--cut); transform: scaleY(-1); }
+.arcadia.macintosh[data-mode="fullscreen"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 4; height: 5px; background: #000; clip-path: var(--cut); pointer-events: none; }
+/* The page's window: its frame and the shadow of one point. */
+.macintosh .card-edge { box-shadow: var(--win); }
+/* Nothing open: the bare desktop. The box that puts the sidebar away stands at the end of the menu bar meanwhile. */
+.macintosh .mac-bare ~ .card-edge { box-shadow: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar > .lid { z-index: 3; background: none; box-shadow: none; clip-path: none; pointer-events: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar .strip .spacer { margin-right: 28px; }
+.macintosh .mac-bare ~ .margin-sidebar > .lid > :not(.lid-bar) { display: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar { border: 0; background: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar > :not(.mac-z) { visibility: hidden; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid .mac-z { top: -28px; pointer-events: auto; }
+.macintosh .page[m-resize-clipped]::after { box-shadow: var(--win); }
+
+/* A push button: 20 high, 59 wide at least; turned over while it's pressed. `.mb-go`: what the Return key does. */
+.macintosh .mb { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 59px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
+.macintosh .mb::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
+.macintosh .mb-go::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
+.macintosh .mb:enabled:active { background: var(--face-on); color: var(--wht); }
+.macintosh .mb:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+.macintosh .mb:is(:disabled, [aria-disabled="true"]) { color: transparent; background: var(--dim-word) text, var(--face); }
+/* A question's frame: 1 black, 2 white, 2 black. */
+.macintosh .mac-dlg { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: inset 0 0 0 2px var(--wht), inset 0 0 0 4px var(--blk); }
+/* A pop-up: 19 and its shadow, an arrow at its end. A field to write in. A pattern to choose: ringed when it's the one. */
+.macintosh .mac-pop { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 21px; padding: 0 28px 0 9px; border: 1px solid var(--blk); border-radius: 0; background: var(--tri) calc(100% - 9px) 50% / 11px 6px no-repeat, var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); font: 700 16px/18px var(--k-font); text-align: left; white-space: nowrap; }
+.macintosh .mac-pop:active { background: var(--blk); color: var(--wht); }
+.macintosh .mac-pop:is(:focus-visible, :focus-within) { outline: 1px solid var(--blk); outline-offset: -3px; }
+.macintosh .mac-field-in { box-sizing: border-box; min-width: 0; height: 22px; padding: 0 6px; border: 1px solid var(--blk); border-radius: 0; outline: 0; background: var(--wht); color: var(--blk); font: 400 16px/18px var(--k-font); user-select: text; }
+.macintosh .mac-field-in:focus { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .mac-field-in::placeholder { color: var(--blk); opacity: 1; }
+.macintosh .mac-tile { flex: none; width: 50px; height: 24px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--desk, var(--p-gray)); }
+.macintosh .mac-tile[aria-checked="true"] { outline: 2px solid var(--blk); outline-offset: 1px; }
+.macintosh .mac-tile:not([aria-checked="true"]):is(:hover, :focus-visible) { outline: 1px solid var(--blk); outline-offset: 1px; }
+/* A window's title bar: 17 and a line; six stripes on the one in front, its title in a gap. */
+.macintosh .mac-bar { position: relative; flex: none; display: flex; justify-content: center; height: 18px; padding: 0 28px; border-bottom: 1px solid var(--blk); background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
+.macintosh .mac-bar.on { background: linear-gradient(var(--wht) 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 100% / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--wht) 0 0) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(transparent 0 1px, var(--blk) 1px 2px), var(--wht); }
+.macintosh .mac-bar > .mac-title { position: relative; min-width: 0; height: 17px; padding: 1px 6px 0; overflow: hidden; background: var(--wht); text-overflow: ellipsis; }
+.macintosh .mac-box { position: absolute; top: -2px; display: grid; place-items: center; box-sizing: border-box; width: 27px; height: 20px; padding: 2px 0 1px; border: 0; background: none; color: var(--blk); }
+.macintosh .mac-box > svg { width: 11px; height: 11px; background: var(--wht); box-shadow: 0 0 0 1px var(--wht); }
+.macintosh .mac-box > .bp, .macintosh .mac-box:active > .bx { display: none; }
+.macintosh .mac-box:active > .bp { display: block; }
+.macintosh .mac-box:hover > .bx { box-shadow: inset 0 0 0 2px var(--blk), 0 0 0 1px var(--wht); }
+.macintosh .mac-box:focus-visible { outline: 0; }
+.macintosh .mac-box:focus-visible > svg { outline: 1px dotted currentColor; outline-offset: 1px; }
+.macintosh .mac-x { left: 0; }
+
+/* A site's picture: framed, a corner point off, in one bit; it turns over with what it's on. A letter in its place is ink. */
+.macintosh .avatar { box-sizing: border-box; padding: 0; border: 1px solid #000; border-radius: 0; background: #fff; object-fit: contain; clip-path: var(--s-1); filter: var(--bit); mix-blend-mode: difference; }
+.macintosh .avatar.app { padding: 0; border: 0; }
+.macintosh .avatar.letter { display: grid; place-items: center; padding: 0; border-color: currentColor; background: none; color: inherit; font: 700 16px/14px var(--k-font); filter: none; mix-blend-mode: normal; }
+
+/* A space's or a folder's own sign, often a picture in color: gray in four steps of a pattern two points wide, then black
+   or white as a site's. */
+.macintosh .mac-sign { position: relative; display: block; overflow: hidden; background: #fff; color: #000; font-style: normal; text-align: center; filter: var(--bit); mix-blend-mode: difference; }
+.macintosh .mac-sign::after { content: ""; position: absolute; inset: 0; background: var(--dither); }
+
+/* A scroll bar: 16 wide, hollow arrows at its ends; the pattern and a white box only when there's more to see. */
+.macintosh .mac-scroll::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }
+.macintosh .mac-scroll::-webkit-scrollbar-track { border-left: 1px solid var(--blk); background: var(--p-light); }
+.macintosh .mac-scroll::-webkit-scrollbar-track:disabled { background: var(--wht); }
+.macintosh .mac-scroll::-webkit-scrollbar-thumb { min-height: 16px; border: solid var(--blk); border-width: 1px 0 1px 1px; background: var(--wht); }
+.macintosh .mac-scroll::-webkit-scrollbar-thumb:active { background: var(--blk); }
+.macintosh .mac-scroll::-webkit-scrollbar-button { display: none; width: 16px; height: 16px; border: solid var(--blk); border-width: 0 0 1px 1px; background: var(--up), var(--wht); }
+.macintosh .mac-scroll::-webkit-scrollbar-button:vertical:end:increment { border-width: 1px 0 0 1px; background: var(--down), var(--wht); }
+.macintosh .mac-scroll::-webkit-scrollbar-button:vertical:start:decrement, .macintosh .mac-scroll::-webkit-scrollbar-button:vertical:end:increment { display: block; }
+.macintosh .mac-scroll::-webkit-scrollbar-button:active { box-shadow: inset 0 0 0 2px var(--blk); }
+
+/* What Margin draws itself (themes README): the same buttons, fields, boxes and scroll bars. */
+@layer margin-controls {
+  ::selection { background: var(--mark-on); color: var(--wht); }
+  select { appearance: none; box-sizing: border-box; height: 21px; padding: 0 28px 0 9px; border: 1px solid var(--blk); border-radius: 0; background: var(--tri) calc(100% - 9px) 50% / 11px 6px no-repeat, var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); font: 700 16px/18px var(--k-font); }
+  select:focus-visible { outline: 1px solid var(--blk); outline-offset: -3px; }
+  option { background: var(--wht); color: var(--blk); }
+  input[type="checkbox"] { appearance: none; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 4px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); }
+  input[type="checkbox"]:checked { background: var(--cross), var(--wht); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; box-sizing: border-box; height: 20px; padding: 2px 0; border: 0; background: linear-gradient(var(--blk) 0 0) 0 0 / 100% 1px no-repeat, linear-gradient(var(--blk) 0 0) 0 100% / 100% 1px no-repeat, linear-gradient(var(--blk) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--blk) 0 0) 100% 0 / 1px 100% no-repeat, var(--p-light); background-origin: content-box; background-clip: content-box; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; }
+  ::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }
+  ::-webkit-scrollbar-track { border-left: 1px solid var(--blk); background: var(--p-light); }
+  ::-webkit-scrollbar-thumb { min-height: 16px; border: solid var(--blk); border-width: 1px 0 1px 1px; border-radius: 0; background: var(--wht); }
+  ::-webkit-scrollbar-button { display: none; width: 16px; height: 16px; border: solid var(--blk); border-width: 0 0 1px 1px; background: var(--up), var(--wht); }
+  ::-webkit-scrollbar-button:vertical:end:increment { border-width: 1px 0 0 1px; background: var(--down), var(--wht); }
+  ::-webkit-scrollbar-button:vertical:start:decrement, ::-webkit-scrollbar-button:vertical:end:increment { display: block; }
+}
+@layer margin-panels {
+  .ui-window { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+  .ui-button { position: relative; isolation: isolate; box-sizing: border-box; min-height: 20px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); text-align: center; white-space: nowrap; }
+  .ui-button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
+  .ui-main::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
+  .ui-button:hover { background: var(--face); }
+  .ui-button:enabled:active { transform: none; background: var(--face-on); color: var(--wht); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+  .ui-button:disabled { opacity: 1; color: transparent; background: var(--dim-word) text, var(--face); }
+  .ui-tool { border-radius: 0; color: inherit; }
+  .ui-tool:hover { background: var(--dotted); }
+  .ui-tool:enabled:active { transform: none; background: var(--blk); color: var(--wht); }
+  .ui-tab { box-sizing: border-box; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); }
+  .ui-tab::before { content: none; }
+  .ui-tab:hover { background: var(--wht); box-shadow: inset 0 0 0 1px var(--blk); }
+  .ui-tab:is(.ui-on, :active) { background: var(--blk); box-shadow: none; color: var(--wht); font-weight: 700; }
+  .ui-field { box-sizing: border-box; height: 22px; min-height: 0; padding: 0 6px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; color: var(--blk); font: 400 16px/18px var(--k-font); }
+  .ui-field::placeholder { color: var(--blk); opacity: 1; }
+  .ui-field:is(:focus, :focus-visible) { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+  .ui-link { color: var(--blk); text-decoration: underline; }
+  .ui-danger { color: var(--blk); }
 }

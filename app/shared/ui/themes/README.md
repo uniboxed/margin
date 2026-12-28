@@ -4,7 +4,7 @@ A theme is HTML and CSS, no JavaScript. Margin's runtime (`app/shared/ui/`)
 renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
-default: the window in the space's colour) and sixteen looks on Arcadia's own window, each
+default: the window in the space's colour) and twenty-four looks on Arcadia's own window, each
 with parts of its own ("Margin's looks" below), among them `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3: every colour role worked out from
@@ -58,7 +58,8 @@ my-theme/
 
 Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
 Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
-Windows 7 (`aero`), Windows XP (`luna`) and Windows 95 (`gray`). A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Mac OS 9 (`platinum`), Macintosh, NeXTSTEP, BeOS, MS-DOS (`dos`), Windows 95 (`gray`), Windows XP (`luna`), Windows 7 (`aero`),
+Ubuntu, KDE Plasma (`plasma`) and Omarchy. A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.
@@ -841,7 +842,7 @@ the divider's colour and `--m-pane-ground` off and rounds each pane's window
 in the background's own cut, so the gaps and inner corners show the background
 (its colour, grain and picture) as the frame does; your colours come back
 without one, and while a slide brings your own ground in over it.
-All five built-in themes show how (each theme.css, "Split View").
+The built-in themes show how (Arcadia's theme.css, "Split View"; a look's `parts/split.css`).
 
 **Settings.** The `settings` part lays out Margin's form: `settingsForm.groups[]`,
 a card for each heading, in the order people change things (Margin's
@@ -984,7 +985,8 @@ host. Immutable: rows that didn't change are the same objects.
   whenever there's something to press.
 - `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `bare` (it needs no bar), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `split`, `copyUrl`, `close`, `back`, `forward`, `search`).
 - `address`: `url`, `host`, `preview`: what an address button shows, the tab's in front or, while a preview's card is up, that card's
-  (`preview` true). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
+  (`preview` true); `crumbs[]`: the same as a path of parts, the site first (each `label`, `last` on the page itself; a long path's
+  middle is `…`). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
 - `split` (null unless the active tab is inside a Split View): `id`, `axis`, `isHorizontal`, `isVertical`, `panes[]`, `dividers[]`, `canAddPane`, `labels`.
 - Each tab or pin row: `id`, `title`, `url`, `host`, `icon` (or `letter` on
   `color`; an app item's, in Margin.app: the installed app's icon, its name's

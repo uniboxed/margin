@@ -1,0 +1,25 @@
+/* Edit Theme Color: a bubble with its own header; the color's field as the wallpaper it paints. */
+@layer margin-picker {
+  :host { gap: 12px; width: 328px; padding: 0 14px 14px; }
+  .ui-window { border-radius: 16px; background: var(--k-surface); box-shadow: var(--k-shadow); }
+  .ui-bar { display: flex; margin: 0 -14px; padding: 0 11px 0 14px; border-radius: 16px 16px 0 0; }
+  .ui-title { text-align: center; padding-left: 24px; }
+  .ui-list { border-radius: 12px; background: radial-gradient(circle, light-dark(#d5d5d5, #454545) 1px, transparent 1.35px) 0 0 / 10px 10px, var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); }
+  [m-picker-empty] { color: var(--k-fg); }
+  .appearance button { width: 42px; height: 32px; }
+  .pm button { width: 34px; height: 34px; background: var(--own-button); }
+  .pm button:enabled:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .wheel { border-radius: 6px; background: var(--own-button); color: var(--k-fg); font-weight: 600; }
+  .swatches button { box-shadow: none; }
+  .swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--u-orange); }
+  .slider { height: 34px; border-radius: 6px; background: none; }
+  .slider path { stroke: var(--u-trough); stroke-width: 4; }
+  .slider [m-lit] { stroke: var(--u-accent-bg); opacity: 1; }
+  .slider [m-dim] { opacity: 1; }
+  [m-thumb] { width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 10px; background: #fcfcfc; box-shadow: 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 2px rgb(0 0 0 / 15%); }
+  [m-dot] { background: var(--u-orange); }
+  [m-dot]:not([m-on]) { background: var(--k-muted); opacity: .4; }
+  .foot { padding: 12px 0 0; }
+  .foot .all { background: none; color: var(--k-fg); }
+  .foot .all:enabled:hover { background: var(--k-hover); }
+}
