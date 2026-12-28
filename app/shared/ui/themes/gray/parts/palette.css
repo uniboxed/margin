@@ -35,7 +35,7 @@
 .gray .palette .avatar.emoji { font-size: 13px; line-height: 16px; }
 .gray .palette .search-glyph svg.k-i { width: 16px; height: 16px; }
 .gray .palette .cmd-icon img { width: 16px; height: 16px; }
-.arcadia.gray .palette [aria-selected="true"] .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
+.arcadia.gray .palette [aria-selected="true"] .cmd-icon img { filter: invert(1) hue-rotate(190deg) brightness(2.5); }
 .gray .palette :is(.title, .cmd-title, .detail, .badge, .cmd-chip-name) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gray .palette .title { flex: 0 1 auto; }
 .gray .palette .detail { flex: 0 100 auto; color: var(--quiet); }
@@ -59,7 +59,7 @@
 .gray .run-ok > * { grid-area: 1 / 1; }
 .gray .run-ok > :first-child:not(:last-child) { visibility: hidden; }
 @media (prefers-color-scheme: dark) {
-  .gray:not([m-appearance=light]) .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
+  .gray:not([m-appearance=light]) .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1) hue-rotate(190deg) brightness(2.5); }
 }
-.gray[m-appearance=dark] .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
+.gray[m-appearance=dark] .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1) hue-rotate(190deg) brightness(2.5); }
 @media (max-height: 420px) { .gray .run-top { display: none; } .gray .palette .search { padding-top: 10px; } .gray .palette .results { height: min(var(--rows) * var(--rh), 100vh - 180px); } }
