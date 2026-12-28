@@ -1,6 +1,6 @@
 /* A Boost: a small window of glass with its red cross, gray wells that are push buttons, its letters in a white box. */
 @layer margin-boosts {
-  .ui-window { padding: 0 5px 5px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 8px 26px rgb(0 0 0 / 44%); font: 13px/1.35 var(--k-font); }
+  .ui-window { padding: 0 5px 5px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / max(100%, 1100px) max(100%, 700px), var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 8px 26px rgb(0 0 0 / 44%); font: 13px/1.35 var(--k-font); }
   .ui-bar { min-height: 34px; height: auto; padding: 0 1px; border: 0; background: var(--w-veil), var(--frame); color: var(--w-glass-ink); }
   .editor .ui-bar { border-radius: 6px 6px 0 0; }
   .ui-title { color: var(--w-glass-ink); font: 13px/1.4 var(--k-font); text-shadow: var(--w-halo); letter-spacing: 0; }
@@ -22,6 +22,14 @@
   .editor .ui-check { width: 15px; height: 15px; padding: 0; border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); }
   .editor .ui-check::after { width: 4px; height: 8px; border-radius: 0; background: none; box-shadow: none; transition: none; }
   .editor .ui-check:checked::after { transform: rotate(40deg); }
+  .editor .tools { gap: 4px; }
+  .editor .tools .ui-button { min-height: 25px; padding: 0 5px; font: 12px/1.2 var(--k-font); }
+  /* Its gallery: one white sheet, the groups pressed in as they're chosen. */
+  aside { background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim); }
+  aside nav { padding: 0; border: 0; background: none; box-shadow: none; }
+  aside nav .ui-button[aria-pressed="true"] { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); color: var(--k-fg); }
+  .gallery .ui-card strong { border-radius: 0; box-shadow: 0 0 0 1px light-dark(#c3ced9, #0b1219); }
+  .gallery .ui-card b { font-weight: 400; }
   .ui-foot { border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); box-shadow: 0 0 0 1px var(--w-rim); }
   .gallery .ui-card { border: 1px solid transparent; border-radius: 3px; background: none; box-shadow: none; }
   .gallery .ui-card:hover { border-color: var(--w-hov-edge); background: var(--w-hov); }
