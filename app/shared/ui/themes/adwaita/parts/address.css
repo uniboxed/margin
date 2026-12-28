@@ -6,6 +6,7 @@
 .adwaita .margin-sidebar .address:active { background: var(--press); }
 .adwaita .margin-sidebar .address:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .margin-sidebar .address > * { pointer-events: none; }
+.adwaita .margin-sidebar .address-bar > .adw-drag { display: none; }
 .adwaita .margin-sidebar .address :is(.host, .adw-title) { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .adwaita .margin-sidebar .address .adw-title { display: none; font-weight: 700; }
 .adwaita .margin-sidebar .address .hint { color: var(--muted); }
@@ -27,12 +28,13 @@
 @media (prefers-reduced-motion: reduce) { .adwaita .margin-sidebar .address-tools { transition: none; } }
 
 /* In the header bar: centered on the page while there's room, the tools beside Reload. (The bar's own box takes no presses: the
-   window's dragged beside the title.) */
+   window's dragged by the two places beside the title.) */
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding-right: var(--tools-room, 74px); color: var(--k-surface-fg); pointer-events: none; --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); }
 .arcadia.adwaita[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { --tools-room: calc(var(--tools-width) + 40px); }
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar::before { content: ""; flex: 0 999 calc(var(--tail) - 81px + var(--tools-room, 74px)); }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > .adw-drag { display: block; align-self: stretch; flex: 1 1 0px; min-width: 0; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > .adw-drag.before { flex: 1 999 calc(var(--tail) - 81px + var(--tools-room, 74px)); }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar > * { pointer-events: auto; }
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { flex: 0 1 auto; flex-direction: column; gap: 0; width: auto; min-width: 0; max-width: 460px; height: 39px; padding: 0 12px; background: none; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { flex: 0 1 460px; flex-direction: column; gap: 0; width: auto; min-width: 0; height: 39px; padding: 0 12px; background: none; }
 /* (Its tools have their own place: the title keeps to its middle under the pointer and with the keys.) */
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar.address-bar.address-bar .address { padding: 0 12px; }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address:hover { background: var(--hover); }

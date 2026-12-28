@@ -1,12 +1,15 @@
     <!-- The address pill: the site of the tab in front; a click opens the command bar. Under the pointer, Arc's
          tools at its right: Copy URL, and Site Boosts. -->
     <div class="address-bar">
+      <!-- (Where the window's dragged: the bar either side of the title, never under it: the app knows only their boxes.) -->
+      <m-drag-region class="adw-drag before"></m-drag-region>
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <m-if test="address.host">
           <span class="adw-title">{{tab.title}}</span><m-if test="tab.isApp"><m-else><span class="host">{{address.host}}</span></m-else></m-if>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>
         </m-if>
       </button>
+      <m-drag-region class="adw-drag"></m-drag-region>
       <m-if test="address.host">
         <span class="address-tools">
           <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
