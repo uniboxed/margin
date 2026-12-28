@@ -17,10 +17,11 @@
 /* Playing: a small speaker at its picture's corner, across from the drop; a press mutes it. */
 .aqua .favorite-tile > .fav-sound { position: absolute; left: calc(50% - 25px); top: -1px; display: grid; place-items: center; width: 22px; height: 20px; padding: 0; border-radius: 4px; background: none; color: light-dark(#26272b, #f1f1f3); }
 .arcadia.aqua .margin-sidebar .fav-sound svg.k-i { width: 13px; height: 13px; }
+.aqua .fav-sound:not(.muted) .k-off, .aqua .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .aqua .favorite-tile > .fav-sound:hover { background: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 18%)); }
 .aqua .favorite-tile > .fav-sound:active { filter: brightness(.66); }
 .aqua .favorite-tile > .fav-sound:focus-visible { outline: 0; box-shadow: var(--glow); }
-.aqua .favorite-tile.audible::after { content: none; }
+.aqua .favorite-tile:is(.audible, .muted)::after { content: none; }
 .aqua .favorite-tile:focus-visible { outline: 0; }
 .aqua .favorite-tile:focus-visible > .fav-name { box-shadow: var(--glow); }
 .aqua .favorites.m-drop-into { outline: 2px solid var(--sel); outline-offset: -2px; border-radius: 4px; }

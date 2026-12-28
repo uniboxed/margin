@@ -7,8 +7,6 @@
 .arcadia.aqua m-divider:is(:hover, :focus-visible, [m-dragging])::after { background: var(--blue-gel); box-shadow: 0 0 0 1px var(--blue-edge); }
 .arcadia.aqua m-divider:focus-visible { outline: 0; }
 .arcadia.aqua m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px oklch(from var(--accent) light-dark(.46, .64) calc(c * .85) h), inset 0 0 0 2px oklch(from var(--accent) light-dark(.57, .74) calc(c * .85) h); pointer-events: none; }
-/* (Between two toolbars the bar goes on up to the title bar.) */
-.arcadia.aqua[m-page-toolbar] m-page > m-divider[m-axis="row"]::before { content: ""; position: absolute; inset: calc(-1 * var(--m-bar-height, 32px)) 0 100%; background: linear-gradient(90deg, var(--rim), transparent 3px, transparent calc(100% - 3px), var(--groove)), var(--body); }
 /* One window under another: its bar is a title bar, its name in the middle. */
 .arcadia.aqua m-divider[m-band] { background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); }
 .arcadia.aqua m-divider[m-band]::after { content: none; }
