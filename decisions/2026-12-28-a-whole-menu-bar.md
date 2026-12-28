@@ -11,6 +11,6 @@ Toggle Sidebar.
 - **Each shows the key Margin holds for it now** (`MarginMenu.setKeys`), Settings › Shortcuts' changes too. Toggle Sidebar said ⌃⌘S, which
   only the menu had: it's ⌥S everywhere, and ⌃⌘S is gone.
 - **Only what works.** Find, Print and the page's zoom are the hosted browser's, with no way to ask it for them yet, so they aren't there.
-  Minimize and Zoom are left out while Margin is on its own Desktop: its window can't be either.
+  Zoom is left out while Margin is on its own Desktop: its window can't be. Minimize is Margin's own there.
 - **Its windows have names** ("Work – Mail"), for the Window menu and VoiceOver. The panel's own title stays empty: Mission Control draws that.
 - **Its Dock icon's menu** has New Window and New Tab.

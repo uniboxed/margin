@@ -65,7 +65,7 @@
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-top: 78px; }
 .aqua .card-edge { box-shadow: 0 0 0 1px var(--edge); }
 /* Gel. */
-.aqua .margin-sidebar .top .nav { width: 32px; height: 32px; border: 1px solid var(--gel-edge); border-radius: 50%; background: var(--gel); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); color: var(--k-fg); }
+.aqua .margin-sidebar .top .nav { width: 32px; height: auto; aspect-ratio: 1; border: 1px solid var(--gel-edge); border-radius: 50%; background: var(--gel); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); color: var(--k-fg); }
 .aqua .margin-sidebar .top .spacer + .nav { border-color: #17459c; background: var(--blue-gel); color: #00143a; }
 .aqua .margin-sidebar .top .nav svg { scale: 0.86; }
 .aqua .margin-sidebar .top .nav::before { inset: 1px 5px auto; height: 44%; border-radius: 50%; background: linear-gradient(light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 30%)), light-dark(rgb(255 255 255 / 20%), rgb(255 255 255 / 4%))); transform: none; }

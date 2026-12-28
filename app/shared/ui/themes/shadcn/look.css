@@ -68,14 +68,14 @@
 .shadcn .margin-sidebar .space-title { display: grid; height: 48px; grid-template: 1fr 1fr / 32px minmax(0, 1fr) 24px; gap: 0 9px; padding: 7px 8px; color: var(--fg); font-size: 14px; font-weight: 600; line-height: 17px; }
 .shadcn .margin-sidebar .space-title > :is(.emoji, .title-chevron) { grid-area: 1 / 1 / 3 / 2; place-self: center; }
 .shadcn .margin-sidebar .space-title > .title { grid-area: 1 / 2; align-self: end; }
-.shadcn .margin-sidebar .space-title > .look-count { display: block; grid-area: 2 / 2; font-size: 12px; }
-.shadcn .margin-sidebar .space-title > .title-more { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+.shadcn .margin-sidebar .space-title > .look-count { display: block; grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.shadcn .margin-sidebar .space-title > .title-more { grid-area: 1 / 3 / 3 / 4; align-self: center; max-width: 100%; overflow: hidden; }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: calc(38px + var(--k-lead)); }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 38px; }
 .shadcn .margin-sidebar .space-title .emoji { width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--space-color) 14%, var(--k-field)); box-shadow: inset 0 0 0 1px var(--k-line); font-size: 15px; line-height: 32px; }
-/* (Beside the window's buttons there's room for the words alone.) */
-.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { grid-template-columns: 0 minmax(0, 1fr) 24px; }
-.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title > :is(.emoji, .title-chevron) { display: none; }
+/* (Beside the window's buttons there's room for the words alone, in the narrowest sidebar without the … as well.) */
+.arcadia.shadcn:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { grid-template-columns: 0 minmax(0, 1fr) clamp(0px, 100% - 60px, 24px); column-gap: 0; padding-right: 4px; }
+.arcadia.shadcn:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title > :is(.emoji, .title-chevron) { display: none; }
 .shadcn .margin-sidebar .folder > .folder-toggle > .title { font-weight: 500; }
 /* A folder's pins behind a line. */
 .shadcn .margin-sidebar .pins .pin.nested { box-shadow: -8px 0 0 -7px var(--k-line); }

@@ -69,7 +69,8 @@ Things to revisit. Remove an item once it's done.
   ⌘-click still show that browser's own window for about 0.2 s, and in Brave bring its last windows back
   (decisions/2026-12-27-a-pages-new-tab-in-chromium.md). Any other new tab no longer does.
 - **The browser's own window at ⌘,**: seen for about 50 ms before its settings are in Margin's small one (Brave, 2026-12-27; Chrome's way is the same).
-- **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
+- **The browser's find bar (⌘F) half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27): seen through Margin's toolbar since
+  2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
 - **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
@@ -100,8 +101,6 @@ Things to revisit. Remove an item once it's done.
   (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
-- **A preview card closes in the panel's colour, not its page's** (decisions/2026-12-27-the-preview-card-without-a-bar.md): a dark page's
-  turns light for the 0.15 s it takes. The extension would have to say the card's colour, as it does a tab's (`toolbarTint`).
 - **Small things left of a switch between spaces** (seen frame by frame, decisions/2026-12-27-the-next-space-in-its-own-theme.md): from
   Settings to an app, "Opening …" is white for two frames before the app fades in (within one theme too); from an empty space with no
   background to a split in another theme, the line between the panes has its colour at once, not with the slide; to a split, a 1 px line at that

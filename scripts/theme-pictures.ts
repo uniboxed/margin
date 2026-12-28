@@ -60,14 +60,7 @@ export async function stage(page: Page, id: string, shot: PictureShot, mode: Pic
   await page.evaluate(([css, pages, dark, split]) => {
     const style = document.head.querySelector('[data-sample]') ?? document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
     style.setAttribute('data-sample', '');
-    document.querySelectorAll('.sample-page,.sample-lights').forEach((e) => e.remove());
-    const lights = document.createElement('div');
-    lights.className = 'sample-lights';
-    lights.innerHTML = '<i></i><i></i><i></i>';
-    // (Where the theme says the window's own buttons go, as Margin.app places them: ui/host-app.ts chromeRects.)
-    const at = [...document.querySelectorAll('m-window-controls')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0 && r.height > 0);
-    if (at) Object.assign(lights.style, { left: `${at.left + Math.max(0, (at.width - 52) / 2)}px`, top: `${at.top + (at.height - 12) / 2}px` });
-    if (at) document.body.append(lights);
+    document.querySelectorAll('.sample-page').forEach((e) => e.remove());
     const area = document.querySelector('m-page') as HTMLElement | null;
     if (!area) return;
     const put = (html: string, on: Element) => {

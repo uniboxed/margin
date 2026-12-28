@@ -168,7 +168,7 @@ export function installCard(rt: Rt) {
     // waits for `peek.grown` only when it says `growing`, told at once when it won't grow here.)
     const fresh = !cur || !!cur.closing;
     if (cur?.closing && (motion || hold || shrinkWanted)) say('a card over one still going: its close stopped');
-    if (fresh) stopMotion();
+    if (fresh) { stopMotion(); pageColor = null; }
     const from = linkFrom(next.from);
     let growing = !fresh && !!cur?.growing;
     if (next.growing === true && fresh && from && !littleArc && canMove()) { growing = true; growWanted = true; }
@@ -341,6 +341,15 @@ export function installCard(rt: Rt) {
   // `--m-page-radius`: a theme's `<m-preview>` lays its dim over the page area alone with them. And its page's own colour, if
   // that's known (`m-page-under`, `--m-page-under`: ui/render.ts): a first card has the page behind it covered while Safari
   // makes its window, and that cover in the theme's loader's white was a flash round the card over a dark page.
+  // And the colour of the card's own page as it said it, while the card is at that site (`--m-peek-color`): what covers the page
+  // as the card closes. Without it a dark page turned into a light sheet for that moment.
+  let pageColor: { site: string, color: string } | null = null;
+  const siteOf = (url: unknown) => { try { return new URL(String(url)).origin; } catch { return ''; } };
+  function color(url: unknown, said: unknown) {
+    if (!rt.ui.peek || rt.ui.peek.littleArc || !siteOf(url) || typeof said !== 'string' || !/^#[0-9a-f]{6}$/.test(said)) return;
+    pageColor = { site: siteOf(url), color: said };
+    placePage();
+  }
   let placedKey = '';
   function placePage() {
     const root = view.rootElement() as HTMLElement | null;
@@ -348,7 +357,8 @@ export function installCard(rt: Rt) {
     const g = rt.ui.peek ? view.measure() : null;
     const tab = g ? rt.vm?.tab : null;
     const under = tab?.id != null && tab.url ? rt.host.toolbarTints?.get(tab.id, tab.url, false) ?? null : null;
-    const key = g ? JSON.stringify([g.insets, g.radius, under]) : '';
+    const its = g && pageColor?.site === siteOf(rt.ui.peek?.url) ? pageColor.color : null;
+    const key = g ? JSON.stringify([g.insets, g.radius, under, its]) : '';
     if (key === placedKey) return;
     placedKey = key;
     const names = ['left', 'top', 'right', 'bottom'] as const;
@@ -358,6 +368,7 @@ export function installCard(rt: Rt) {
     if (g) root.style.setProperty('--m-page-radius', `${g.radius}px`); else root.style.removeProperty('--m-page-radius');
     if (under) root.style.setProperty('--m-page-under', under); else root.style.removeProperty('--m-page-under');
     root.toggleAttribute('m-page-under', !!under);
+    if (its) root.style.setProperty('--m-peek-color', its); else root.style.removeProperty('--m-peek-color');
   }
 
   // ---- nothing of the page's place painted inside the card's page ----
@@ -465,7 +476,7 @@ export function installCard(rt: Rt) {
   }
 
   return {
-    show, close, expand, split, pick, openLittleArc, go, openAt,
+    show, color, close, expand, split, pick, openLittleArc, go, openAt,
     onInput(name: string, value: string) {
       if (name !== 'preview' || !rt.ui.peek?.littleArc) return;
       const query = String(value).slice(0, 2048);

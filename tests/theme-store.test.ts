@@ -54,7 +54,9 @@ test('which spaces use each theme: its own, else the profile\'s', () => {
 test('search finds a theme by its name, words, author, group or icons, accents or not; the name first', () => {
   const list = storeThemes(FEATURES);
   const ids = (find: string, more = {}) => shownThemes(list, { find, used: none, ...more }).map((t) => t.id);
-  assert.equal(ids('pix')[0], 'pixel');
+  assert.equal(ids('8-b')[0], 'pixel');
+  assert.equal(ids('windows xp')[0], 'luna');
+  assert.equal(ids('pix')[0], 'pixel', 'by its id, the name it had');
   assert.equal(ids('  ARCADIA ')[0], 'arcadia');
   assert.deepEqual(ids('bo'), ids('bó'));
   assert.ok(ids('ana').includes('dusk') && ids('cream').includes('paper'));
