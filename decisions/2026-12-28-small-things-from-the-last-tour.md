@@ -6,6 +6,7 @@ Seen while going through the app on the real screen.
 - **"Reload" at a right-click where Margin has no menu** (New Tab, the sidebar's empty part): WebKit's own, and it made Margin's page anew. In Margin's windows the page now refuses it (`ui/own-menus.ts`), but for a field's (Cut, Copy, Paste) and selected words'; the web view leaves out what still comes (`OverlayWebView.keepsMenu`). On Windows none came up already.
 - **The command bar half behind a preview card** in Ubuntu, KDE Plasma, Macintosh and Carbon, whose bars reach over its header or edge: its layer (`.palette-layer`, 5) lay under the card's (50) in every theme. It's 55 now, under a toast's 60.
 - **No icon for Phone, Notes, Books or Margin's own Settings in Macintosh:** its one-bit pictures were cut at half brightness, where a white sign on a yellow or a green tile is all white. They're cut at 0.82 now (`--bit-pic`), tried on 27 apps' icons: of some with a gray sign on black (Warp, Calculator) only the tile is left.
+- **Material: the mark of a space without an icon** had its pill's own green while the space was in front. It's in the pill's ink then.
 
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 
