@@ -39,14 +39,16 @@ type Kept = {
   /** How far the list, and the theme's page, are scrolled. */
   top: number, pageTop: number,
   turned: string | null, focus: string | null,
-  /** A theme being tried: the space it's drawn in, what that space had before (null: none of its own), and whether the
-   *  library says it yet. */
-  trying: { space: string, theme: string, before: string | null, seen: boolean } | null,
+  /** The themes being tried, by the space each is drawn in: what that space had before (null: none of its own), and
+   *  whether the library says it yet. */
+  trying: Map<string, { theme: string, before: string | null, seen: boolean }>,
+  /** Use in Every Space just pressed: the theme, and what each space it was given to had before. */
+  every: { theme: string, before: [space: string, theme: string | null][] } | null,
   images: Map<string, HTMLImageElement>,
 };
 const windows = new WeakMap<object, Kept>();
 const keptOf = (host: object): Kept => {
-  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: null, images: new Map() });
+  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: new Map(), every: null, images: new Map() });
   return windows.get(host)!;
 };
 
@@ -135,53 +137,84 @@ export function installThemeStore(rt: Rt) {
   const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
   function use(t: StoreTheme, space: { id: string, name?: string } | null = target()) {
     if (!space || !t.here) return;
-    if (kept.trying?.space === space.id) kept.trying = null;
+    kept.trying.delete(space.id);
     if (themeOf(spaces().find((s) => s.id === space.id) ?? null) === t.id || setTheme(space.id, t.id)) say(`${nameOf(space)} uses ${t.name} now.`);
     tryBar();
   }
 
   // ---- a theme tried ---------------------------------------------------------------------------------------------
   // It's used for real, so that a person can work in it: every page, as long as they like. Margin's own bar stays at the
-  // window's foot in that space until they keep it or put the one from before back.
+  // window's foot in that space until they keep it or put the one from before back. Each space has its own; one tried in
+  // a space not shown brings that space in front, where it's seen. Used in every space, the same bar offers Undo.
   let bar: HTMLElement | null = null;
   let barSays = '';
   function tryIt(t: StoreTheme, space = target()) {
     if (!space || !t.here) return;
-    const before = kept.trying?.space === space.id ? kept.trying.before : (space as { theme?: string }).theme ?? null;
+    const before = hadBefore(space);
     if (!setTheme(space.id, t.id)) return;
-    kept.trying = { space: space.id, theme: t.id, before, seen: false };
+    kept.trying.set(space.id, { theme: t.id, before, seen: false });
+    kept.every = null;
     say(`Trying ${t.name} in ${nameOf(space)}.`);
+    if (space.id !== rt.vm?.space?.id) {
+      kept.space = space.id;
+      rt.dispatch('space.switch', space.id, 'behavior');
+    }
     tryBar();
   }
-  function endTry(keep: boolean) {
-    const was = kept.trying;
+  /** The theme a space had of its own before the one it's trying, if it's trying one (null: none of its own). */
+  const hadBefore = (space: { id: string }) => (kept.trying.has(space.id) ? kept.trying.get(space.id)!.before : ownOf(space.id));
+  const ownOf = (space: string) => (spaces().find((s) => s.id === space) as { theme?: string } | undefined)?.theme ?? null;
+  function endTry(space: string, keep: boolean) {
+    const was = kept.trying.get(space);
     if (!was) return;
-    kept.trying = null;
-    if (!keep) setTheme(was.space, was.before);
+    kept.trying.delete(space);
+    if (!keep) setTheme(space, was.before);
     tryBar();
     refresh();
   }
-  function tryBar() {
-    const t = kept.trying;
-    const space = t && spaces().find((s) => s.id === t.space);
-    // (Its space gone, or another theme chosen for it elsewhere: there's nothing to put back.)
-    if (t) {
-      const its = (space as { theme?: string } | undefined)?.theme === t.theme;
-      if (!space || (t.seen && !its)) kept.trying = null; else t.seen ||= its;
+  function useEverywhere(t: StoreTheme) {
+    const others = spaces().filter((s) => themeOf(s) !== t.id || kept.trying.has(s.id));
+    const before = others.map((s): [string, string | null] => [s.id, hadBefore(s)]);
+    for (const s of others) use(t, s);
+    kept.every = { theme: t.id, before };
+    say(`Every space uses ${t.name} now.`);
+    tryBar();
+  }
+  function endEvery(keep: boolean) {
+    const was = kept.every;
+    kept.every = null;
+    // (Not one given another theme since. One the library hasn't told of yet still says what it had.)
+    if (was && !keep) for (const [space, before] of was.before) if (spaces().some((s) => s.id === space) && [was.theme, before].includes(ownOf(space))) setTheme(space, before);
+    tryBar();
+    refresh();
+  }
+  /** What the bar at the window's foot says and does now; null: no bar. */
+  function barNow() {
+    const named = (id: string) => storeThemes(features()).find((x) => x.id === id)?.name ?? id;
+    for (const [id, t] of kept.trying) {
+      // (Its space gone, or another theme chosen for it elsewhere: there's nothing to put back.)
+      const its = ownOf(id) === t.theme;
+      if (!spaces().some((s) => s.id === id) || (t.seen && !its)) kept.trying.delete(id); else t.seen ||= its;
     }
-    const shown = kept.trying && space && space.id === rt.vm?.space?.id ? space : null;
-    const words = shown ? `Trying ${storeThemes(features()).find((x) => x.id === t!.theme)?.name ?? t!.theme} in ${nameOf(shown)}` : '';
+    const space = spaces().find((s) => s.id === rt.vm?.space?.id);
+    const trying = space && kept.trying.get(space.id);
+    if (trying) return { of: space.id, words: `Trying ${named(trying.theme)} in ${nameOf(space)}`, back: 'Put Back', keep: 'Keep It', end: (keep: boolean) => endTry(space.id, keep) };
+    return kept.every ? { of: '', words: `Every space uses ${named(kept.every.theme)} now`, back: 'Undo', keep: 'Done', end: endEvery } : null;
+  }
+  function tryBar() {
+    const now = barNow();
+    const words = now ? `${now.of}:${now.words}` : '';
     // (The bar is over the page's foot: its last line is scrolled clear of it.)
     if (mount) store.classList.toggle('trying', !!words);
     if (words === barSays && (!words || bar?.isConnected)) return;
     barSays = words;
     bar?.remove();
     bar = null;
-    if (!words) return rt.panelChanged();
+    if (!now) return rt.panelChanged();
     bar = h('div', { 'data-theme-try': '' });
     bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;bottom:18px!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
-    panelRoot(bar, rt).append(h('style', {}, TRY_STYLE), h('div', { class: 'try', role: 'group', 'aria-label': words },
-      h('span', { role: 'status' }, words), h('button', { click: () => endTry(false) }, 'Put Back'), h('button', { class: 'go', click: () => endTry(true) }, 'Keep It')));
+    panelRoot(bar, rt).append(h('style', {}, TRY_STYLE), h('div', { class: 'try', role: 'group', 'aria-label': now.words },
+      h('span', { role: 'status' }, now.words), h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep)));
     view.rootElement()?.append(bar);
     rt.panelChanged();
   }
@@ -284,9 +317,9 @@ export function installThemeStore(rt: Rt) {
     const out: HTMLElement[] = [];
     const where = nameOf(space);
     const go = (key: string, label: string, name: string, click: () => void, main = false) => out.push(h('button', { class: main ? 'b go' : 'b', 'data-key': `${key}:${t.id}`, 'aria-label': name, click }, label));
-    const trying = kept.trying?.theme === t.id && kept.trying.space === space?.id;
+    const trying = !!space && kept.trying.get(space.id)?.theme === t.id;
     if (t.here && (!mine || trying)) go('use', trying ? 'Keep It' : `Use in ${where}`, `Use ${t.name} in ${where}`, () => use(t), true);
-    if (trying) go('back', 'Put Back', `Put back the theme ${where} had`, () => endTry(false));
+    if (trying) go('back', 'Put Back', `Put back the theme ${where} had`, () => endTry(space!.id, false));
     if (t.here && mine && !trying && page) out.push(h('span', { class: 'used now' }, tick(), `In use in ${where}`));
     if (t.here && !mine && page) go('try', 'Try It', `Try ${t.name} in ${where}`, () => tryIt(t));
     // (One of the store's not here yet is only ever tried first: Margin.app downloads it and draws it, and Use Theme in
@@ -467,7 +500,7 @@ export function installThemeStore(rt: Rt) {
       const mine = !!space && used.some((s) => s.id === space.id);
       const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${THEME_EXPORT}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
       const fresh = newSpaceTheme(rt.state?.settings, f);
-      const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, kept.trying]);
+      const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, [...kept.trying]]);
       if (key === at) return;
       const top = at ? body.scrollTop : 0;
       at = key;
@@ -508,7 +541,7 @@ export function installThemeStore(rt: Rt) {
     const all = [...by].flatMap(([id, list]) => list.map((s) => ({ ...s, theme: id })));
     const order = spaces().map((s) => all.find((x) => x.id === s.id)!).filter(Boolean);
     const others = order.filter((s) => s.theme !== t.id);
-    const everywhere = others.length > 1 && h('button', { class: 'b', 'data-key': 'every', click: () => { for (const s of others) use(t, s); say(`Every space uses ${t.name} now.`); } }, 'Use in Every Space');
+    const everywhere = others.length > 1 && h('button', { class: 'b', 'data-key': 'every', click: () => useEverywhere(t) }, 'Use in Every Space');
     const box = h('input', { type: 'checkbox', 'data-key': 'fresh', change: () => saveFresh(box.checked ? t.id : '') });
     box.checked = fresh === t.id;
     el.replaceChildren(h('h2', {}, 'Your spaces'),
