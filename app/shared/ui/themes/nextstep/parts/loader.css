@@ -10,7 +10,8 @@
 /* Its windows elsewhere, minimized or outside: the tile still, three dots at its corner, as an app that isn't running. */
 .arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { width: 12px; height: 2px; align-self: end; justify-self: start; margin: 0 0 6px 6px; background: linear-gradient(90deg, #ffffff 2px, transparent 0) 0 0 / 5px 2px; animation: none; }
 /* Margin's start: the same tile over the whole window; held up, what's wrong under it with two buttons. */
-.arcadia.nextstep > m-startup { background: var(--load-bg); color: var(--load-fg); }
+.arcadia.nextstep > m-startup { background: var(--ground); color: var(--n-fg); }
+.arcadia.nextstep > m-startup > [m-startup-stuck] { box-sizing: border-box; width: min(340px, 100% - 48px); padding: 16px 16px 12px; border: 1px solid #000000; background: var(--n-face); box-shadow: var(--n-cell); }
 .arcadia.nextstep > m-startup > [m-startup-spin] { display: none; }
 .arcadia.nextstep > m-startup [m-startup-action] { min-height: 24px; padding: 1px 14px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
 .arcadia.nextstep > m-startup [m-startup-action]:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; }
@@ -26,6 +27,7 @@
 @media (prefers-reduced-motion: reduce) { .nextstep .opening-mark::after, .arcadia.nextstep > m-startup::after, .arcadia.nextstep m-pane-loader > m-pane-spinner { animation: none; } }
 /* What stands in the page's place. */
 @layer margin-page-cards {
-  :host { background: var(--ground); color: var(--n-ground-fg); font: 13px/20px var(--n-font); }
+  :host > [m-slow-label] { padding: 4px 12px 6px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  :host > [m-restore-detail] { opacity: 1; color: var(--n-second); font: 13px/18px var(--n-font); }
   .ui-button { min-height: 24px; padding: 1px 14px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); opacity: 1; }
 }

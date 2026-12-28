@@ -1,12 +1,12 @@
 /* The fields: boxes with their title in the frame, side by side where there's room. */
 .nextstep .settings-form { color: var(--n-fg); font: 13px/18px var(--n-font); columns: 340px 2; column-gap: 16px; }
-.nextstep .setting-group { break-inside: avoid; margin: 0 1px 26px 0; padding: 14px 15px 12px; }
-.nextstep .setting-group:not(:has(> .setting-rows)) { height: 0; padding: 0; border-width: 1px 0 0; box-shadow: 0 1px 0 var(--n-hi); }
+.nextstep .setting-group { break-inside: avoid; margin: 0 1px 26px 0; padding: 16px 15px 12px; }
+.nextstep .setting-group:not(:has(> .setting-rows)), .nextstep .group-label:empty { display: none; }
 .nextstep .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 172px); align-items: baseline; gap: 1px 7px; margin: 0; padding: 5px 0; }
 .nextstep .setting > .words { display: contents; }
 .nextstep .setting .label { grid-area: 1 / 1; text-align: right; overflow-wrap: anywhere; }
 /* (Its colon, two square points: Margin's words come as they are.) */
-.nextstep .setting:not(.nx-switch, .stacked) .label::after { content: ""; display: inline-block; width: 2px; height: 8px; margin-left: 2px; background: linear-gradient(currentColor 2px, transparent 0 6px, currentColor 0); }
+.nextstep .setting:not(.nx-switch, .stacked) .label::after { content: ""; padding-right: 4px; background: linear-gradient(currentColor 2px, transparent 0 6px, currentColor 0) 2px 5px / 2px 8px no-repeat; }
 .nextstep .setting > :is(select, input, button) { grid-area: 1 / 2; align-self: center; }
 .nextstep .settings-form .help { grid-area: 2 / 2; color: var(--n-second); font-size: 12px; line-height: 15px; overflow-wrap: anywhere; }
 .nextstep .settings-form .help.error { color: light-dark(#7a0000, #ffb0b0); }
@@ -35,4 +35,12 @@
 .nextstep .settings-form .setting-button:active:enabled { background: var(--n-sel); }
 .nextstep .settings-form .setting-button:disabled { color: var(--n-off); }
 .nextstep .settings-form input.toggle:checked { color: var(--n-fg); }
+/* The Brief's page: its actions under each other, at the left. */
+.nextstep .brief-page .settings-form { columns: auto; }
+.nextstep .brief-page .settings-form .setting-group { margin: 0 0 26px; padding: 16px 15px 12px; border: 1px solid var(--n-lo); font: 13px/18px var(--n-font); }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label { flex: 1 0 100%; text-align: left; }
+.nextstep .brief-page .setting:not(.nx-switch, .stacked, .info) .label::after { content: none; }
+.nextstep .brief-page .setting-button { order: 1; white-space: nowrap; }
+.nextstep .brief-page .setting .help { order: 2; flex: 1 1 200px; }
 @media (max-width: 620px) { .nextstep .settings-form { columns: auto; } }

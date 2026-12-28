@@ -62,7 +62,7 @@
 .nextstep .nx-viewer { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 9px; border: 1px solid #000000; background: var(--n-face); container: nx-viewer / inline-size; }
 .nextstep .nx-tools { flex: none; display: flex; gap: 6px; height: 24px; margin: 7px 6px 0; }
 .nextstep .nx-status { flex: none; height: 24px; margin: 4px 8px 0; overflow: hidden; color: var(--n-second); font-size: 12px; line-height: 20px; white-space: nowrap; }
-.nextstep .nx-status .nx-one, .nextstep .nx-status[data-tabs="1"] > .nx-many { display: none; }
+.nextstep .nx-status .nx-one, .nextstep .nx-status[data-tabs="1"] > .nx-many, .nextstep .nx-status:not([data-tabs="0"]) > .nx-none, .nextstep .nx-status[data-tabs="0"] > :is(.nx-n, .nx-many) { display: none; }
 .nextstep .nx-status[data-tabs="1"] > .nx-one { display: inline; }
 .nextstep .nx-folders { counter-reset: nx-folder; }
 .nextstep .nx-folders:not(:has(i)) { display: none; }

@@ -77,7 +77,7 @@
 .nextstep .m-drag-ghost.active:is(.tab, .pin, .split-row) { background: var(--n-sel); }
 .arcadia.nextstep .margin-sidebar .m-drag-ghost .icon, .arcadia.nextstep.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .icon { visibility: hidden; }
 .arcadia.nextstep.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .m-drop-into) { box-shadow: none; }
-.nextstep .margin-sidebar :is(.m-drop-before::before, .m-drop-after::after, .pins.m-drop-end::after) { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 2px; border-radius: 0; background: light-dark(#000000, #ffffff); pointer-events: none; }
+.nextstep .margin-sidebar .m-drop-before::before, .nextstep .margin-sidebar .m-drop-after::after, .nextstep .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 2px; border-radius: 0; background: light-dark(#000000, #ffffff); pointer-events: none; }
 .arcadia.nextstep .margin-sidebar .m-drop-before::before { top: -1px; }
 .arcadia.nextstep .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
 .arcadia.nextstep .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: -1px; }

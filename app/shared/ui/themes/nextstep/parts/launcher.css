@@ -39,4 +39,5 @@
 .nextstep .launcher h1 { margin: 0 0 10px; font: 18px/24px var(--n-font); }
 /* The Brief's page: gray, as a panel. */
 .nextstep .brief-page { background: var(--n-face); color: var(--n-fg); font: 13px/20px var(--n-font); }
-.nextstep .brief-page h1 { font: 32px/38px var(--n-font); letter-spacing: 0; }
+.nextstep .brief-page header span { font: 13px/18px var(--n-font); letter-spacing: 0; text-transform: none; opacity: 1; color: var(--n-second); }
+.nextstep .brief-page h1 { margin: 0 0 26px; font: 24px/30px var(--n-font); letter-spacing: 0; }

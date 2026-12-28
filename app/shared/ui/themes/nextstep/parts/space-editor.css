@@ -10,11 +10,21 @@
 .nextstep .nx-solid:hover::placeholder { color: #000000; }
 .nextstep .nx-solid:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px var(--n-fg); }
 .nextstep .nx-solid:is(:active, [aria-expanded="true"]) { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+/* (One of the shelf's six solids is drawn as it is there, over its sign.) */
+.nextstep .nx-solid-box { position: relative; flex: none; }
+.nextstep .nx-lit { display: none; position: absolute; left: 10px; top: 5px; width: 40px; height: 40px; background: var(--solid) center / contain no-repeat; pointer-events: none; }
+.nextstep .nx-lit[data-mark="◆"] { display: block; --solid: var(--p-gem); }
+.nextstep .nx-lit[data-mark="●"] { display: block; --solid: var(--p-ball); }
+.nextstep .nx-lit[data-mark="▲"] { display: block; --solid: var(--p-pyr); }
+.nextstep .nx-lit[data-mark="■"] { display: block; --solid: var(--p-box); }
+.nextstep .nx-lit[data-mark="★"] { display: block; --solid: var(--p-star); }
+.nextstep .nx-lit[data-mark="○"] { display: block; --solid: var(--p-ring); }
+.nextstep .nx-solid:has(+ .nx-lit:is([data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"])) { color: transparent; }
 .nextstep .nx-insp-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nextstep .nx-insp-name .name { width: 100%; height: 24px; }
 /* The colours: wells, a black ring round the chosen one. */
 .nextstep .nx-wells { margin: 12px 0 2px; padding: 13px 8px 9px; }
-.nextstep .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(25px, 1fr)); gap: 2px; }
+.nextstep .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 2px; }
 .nextstep .swatch { position: relative; box-sizing: border-box; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 0; background: linear-gradient(var(--chip-color), var(--chip-color)) center / calc(100% - 8px) calc(100% - 8px) no-repeat, var(--n-face); box-shadow: var(--n-up); outline: none; }
 .nextstep .swatch::after { content: ""; position: absolute; inset: 4px; border: 1px solid #000000; }
 .nextstep .swatch:is(:hover, :focus-visible) { background-color: var(--n-hot); }

@@ -19,7 +19,9 @@
 .nextstep .palette .site-pill { background: none; }
 /* The site that's searched: a square of its own colour, as a site's icon stands here. */
 .nextstep .palette .site-pill .nx-pic { padding-top: 6px; }
-.nextstep .palette .site-pill u { display: block; width: 34px; height: 34px; margin: 0 auto; border-radius: 7px; background: var(--p-glass) center / 28px no-repeat, var(--site); box-shadow: 2px 2px 0 rgb(0 0 0 / 40%); }
+.nextstep .palette .site-pill[data-name="Actions"] .nx-pic { padding-top: 0; background: var(--p-gear) center / 40px no-repeat; }
+.nextstep .palette .site-pill[data-name="Actions"] u { display: none; }
+.nextstep .palette .site-pill:not([data-name="Actions"]) u { display: block; width: 34px; height: 34px; margin: 0 auto; border-radius: 7px; background: var(--p-glass) center / 28px no-repeat, var(--site); box-shadow: 2px 2px 0 rgb(0 0 0 / 40%); }
 .nextstep .nx-verb:empty { display: none; }
 .nextstep .nx-find { position: absolute; left: 12px; top: 112px; width: 64px; height: 64px; padding: 0 0 4px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 12px/14px var(--n-font); text-align: center; outline: none; }
 .nextstep .nx-find .nx-pic { display: block; width: 44px; height: 44px; margin: 0 auto; background: var(--p-glass) center / contain no-repeat; }
