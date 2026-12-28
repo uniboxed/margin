@@ -127,7 +127,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           if (apart && box.right - toggle.right < 32) visible.splice(0, visible.length, ...others, toggle);
           const before = (b: typeof visible[number], i: number) => i && Math.abs(visible[i - 1].y - b.y) <= 20 ? visible[i - 1].right : box.left;
           return {
-            labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
+            // (A look's bar has New Tab at its end; BeOS's tray has a key for the downloads, what plays and the Library too.)
+            labels: visible.map((b) => b.label).filter((l) => !['New Tab', 'Downloads', 'Jump to playing media', 'Library'].includes(l!)),
             hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest(own ? '.lid' : '.top, .toolbar') === bar),
             fits: visible.every((b, i) => b.left >= before(b, i) && b.right <= box.right),
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
