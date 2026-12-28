@@ -179,6 +179,20 @@ The size cap is 256 KB of CSS and of HTML as built, with 5% kept free. An owned 
 Library's are 76 KB). What isn't owned is Arcadia's: a class or a part changed in `arcadia/` or `looks/` reaches every look that
 doesn't own it, and a new function in Arcadia's part fails the check of each look that does until it has it too.
 
+## Seeing all of a theme
+
+`node scripts/theme-sheet.ts luna` draws every surface of a theme, light and dark, with no app and no screen: the window in
+each of its forms, every row's states, the Library, the command bar, the menus, Settings, the store, notices, splits, a
+space sliding in from another theme. A PNG each at 2x and sheets of them with their names, in `dist/theme-sheet/luna/`, in
+about twenty seconds (under a minute on a busy Mac).
+
+- `--only palette,settings`: some of them (a name, a group, or how a name begins); `--mode dark`; `--out <folder>`.
+- `--across settings`: those in all the built-in themes, side by side (`--themes luna,aqua`: in these).
+- `--list`: every surface, and what can't be drawn this way and why.
+
+What it draws is in `scripts/theme-surfaces.ts`: a new surface is one entry there. `tests/theme/theme-sheet.test.ts` fails when
+one no longer draws.
+
 ## A built-in's pictures
 
 The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
