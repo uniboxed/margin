@@ -71,8 +71,10 @@ for (const [name, engine] of ENGINES) {
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
         }
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
-        // (Beside the window's buttons, or under them where the look has a title bar.)
-        const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
+        // (Beside the window's buttons, or under them where the look has a title bar. The corner is the title bar's own, which
+        // starts beside the sidebar where the page is a window by itself.)
+        const bar = await page.evaluate(() => { const r = document.querySelector('.look-strip .strip')?.getBoundingClientRect(); return r?.width ? [Math.max(0, r.left), Math.min(innerWidth, r.right)] : [0, innerWidth]; });
+        const corner = side === 'left' ? now.toggle!.left - bar[0] : bar[1] - now.toggle!.right;
         const lead = await page.evaluate((side) => {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
