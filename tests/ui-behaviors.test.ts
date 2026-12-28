@@ -307,4 +307,6 @@ test('m-fit: a bar is crowded only while its items overflow it laid out roomy', 
   assert.equal(overflows({ scrollWidth: 223, clientWidth: 222 }), true);
   assert.equal(overflows({ scrollWidth: 0, clientWidth: 0 }), false, 'not laid out');
   assert.equal(overflows({ scrollWidth: 40, clientWidth: 0 }), false, 'hidden');
+  // A column (a dock): its height.
+  assert.deepEqual([200, 201].map((scrollHeight) => overflows({ scrollWidth: 50, clientWidth: 40, scrollHeight, clientHeight: 200 }, true)), [false, true]);
 });

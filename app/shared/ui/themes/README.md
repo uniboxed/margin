@@ -119,7 +119,7 @@ each control named for VoiceOver.
   hidden or out over the page (`[data-sidebar]`), on the right (`[data-side="right"]`), full screen or in a window
   (`[data-mode]`), a space sliding in (`.m-swipe-ghost`, `[m-space-blend…]`), and `prefers-contrast`,
   `prefers-reduced-motion`, `prefers-reduced-transparency`.
-- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip` or `foot` in
+- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip`, `foot`, `side` or `lid` in
   `packages.ts` they lay parts across the window whoever owns them ("Another shape of window", next).
 - The colour picker has no HTML in Arcadia: own `picker` to have one ("Edit Theme Color drawn by your theme").
 
@@ -140,9 +140,14 @@ node scripts/look-part.ts --shape luna title-bar   # its parts in luna/parts/, i
 | `menu-strip` | `strip: true` | a row of menus across its top, the address at the end |
 | `address-low` | | the sidebar in another order: the spaces at the top, the address at the bottom |
 | `rail` | | the favorites in a rail at the window's edge |
+| `dock` | `side: true` | a dock down the window's edge across from the sidebar, beyond the page |
+| `dock-near` | | the same dock at the window's near edge, beside the list |
+| `panel` | `foot: true` | a panel across the bottom: the favorites, the spaces, what plays, a clock |
+| `lid` | `lid: true` | a strip on the page's own box: Back, Forward, its title, the address, the window's buttons |
+| `boxes` | `lid: true` | the sidebar as separate boxes, the page a box of its own with its title on it |
 
-They go together (`strip` with `foot` is a title bar and a taskbar); `bar` is Arcadia's own top row and address across the top, so
-it's that or `strip`, and `foot` goes with either.
+They go together (`strip` with `foot` is a title bar and a taskbar, with `side` a panel and a dock); `bar` is Arcadia's own top row
+and address across the top, so it's that or `strip` and `lid`, and `foot` and `side` go with either.
 
 **A bar across the bottom**: `foot: true`, and how tall it is. Nothing else is needed: Arcadia's bottom row is laid there. Own
 `bottom` to put more in it; keep the class `bar`, right in the sidebar.
@@ -163,11 +168,51 @@ order. `--k-strip` is its height, `--k-page-top` the room between it and the pag
 ```
 
 Everything in `top` is laid out by the strip itself (a flex row), so `order` puts each where you like: the window's buttons at
-the right end are one rule. `m-window-controls` says where they go, and Margin.app puts them there.
+the right end are one rule.
 
 ```css
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
 ```
+
+**A column down the far edge** (a dock past the page): `side: true`, and a `<div class="side">` right in your `parts/sidebar.html`.
+`--k-side` is its width; it runs between the bars across the top and the bottom.
+
+```html
+<div class="side"><!-- part: favorites --><!-- part: bottom --></div>
+```
+
+At the *near* edge there's no flag: it's the sidebar's own first column (`dock-near`; the window's edge, dock, list, page), and its
+width is part of the sidebar's, so give `layout.sidebarMin` in theme.json that much more. A dock's favorites and spaces are Arcadia's
+parts, laid out in a column: `m-fit` marks a column of spaces `m-crowded` when it's too tall, as it does a row that's too wide.
+
+**A strip on the page's box** (its title bar): `lid: true`, and a `<div class="lid" m-resize-box="inset">` right in `parts/sidebar.html`.
+`--k-lid` is its height; it's as wide as the page and moves with it, and `top` in it is laid out as in a strip.
+
+```html
+<div class="lid" m-resize-box="inset"><span class="docked-only" aria-hidden="true">{{tab.title}}</span><!-- part: address --></div>
+```
+
+Its top corners are rounded, the page's under it not. With the window's buttons in it (`top` is), the Library needs none of its own:
+`--row-buttons: visible; --library-buttons: none; --buttons-top: -36px`, as in `lid/rules.css`. In a split it's over both pages; a page's own strip is `split`'s (rules only).
+`side` and `lid` need the list in a box of its own (`<div class="list" data-swipe-box>`), or a sliding space would be drawn over
+them; the build says so.
+
+**Boxes with the ground between them**: the sidebar has no ground of its own while it's docked, so wrap its parts in boxes in
+`parts/sidebar.html` and give each one a surface; `gap` on `.margin-sidebar` is what shows between them. `--k-inset` (with `strip`)
+is the ground round the page. `boxes` is one to start from.
+
+**Words that open menus** (a menu bar, or a column of them): any button, with an action Margin has. `docked-only` if it's a bar's.
+
+```html
+<button class="luna-word" aria-haspopup="menu" m-action="menu.open" m-arg="tab">Tab</button>
+```
+
+`menu.open` opens Margin's own menus under the word: `add` (new folder, space, Easel), `space` (the space in front's), `tab` (the
+open tab's, pin's or favorite's). Others open what they name: `library.open`, `settings.open`, `palette.open`, `tab.new`,
+`sidebar.toggle`, `tab.copyUrl`. A row of function keys is the same buttons across the bottom.
+
+**A clock**: `<time m-clock="time"></time>`, empty. `time` (10:24), `date` (Mon 28 Dec), `weekday` (Monday), `weekday-short` (Mon),
+`day` (28), each as the Mac writes it, so leave room for `10:24 AM`. Once a minute, and nothing runs while the window isn't shown.
 
 **The sidebar in another order**: `parts/sidebar.html` with its parts in the order you like, each once.
 
@@ -181,20 +226,23 @@ the right end are one rule. `m-window-controls` says where they go, and Margin.a
 
 What holds in all of them, and what your rules must leave so:
 
-- These bars are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
-  Hidden, the page has the whole window; out over it, the same parts are rows of the sidebar, so each must look right as one too.
+- The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
+  Hidden, the page has the whole window (none of them stay, a panel or a menu bar neither); out over it, the same parts are rows of the sidebar, so each must look right as one too.
   What only a bar shows (a title, a menu's word) has the class `docked-only`.
 - Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
   the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
-- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`
-  and `--k-foot`. Never move `.page` yourself.
-- The sidebar's button stays in the window's corner on the sidebar's side: it's there with the sidebar hidden too.
+- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
+  `--k-foot`, `--k-side` and `--k-lid`. Never move `.page` yourself.
+- With the Library open the page moves aside, in Margin's own window past the window's edge: the dock goes with it, and the strip
+  on the page is as wide as what still shows, so the window's buttons at its end stay in reach.
+- The sidebar's button stays in the window's corner on the sidebar's side (or on the page's strip): it's there with the sidebar
+  hidden too.
 - With the sidebar on the right the bars are still the whole window's. `--k-x` is the window's left edge from the sidebar's.
 - Leave a place that moves the window (`m-drag-region`, the `spacer` in `top`), with no button on it.
 
 ### What there is to work with
 
-- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot` (above), `title` (the space's name over the
+- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot`, `side`, `lid` (above), `title` (the space's name over the
   favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
   the space's background), `sites` (a tab marked by its site: `sameSite`).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
@@ -249,7 +297,7 @@ seen at rest may wait for an animation or the pointer ("Motion").
 
 ```sh
 node scripts/look-part.ts --check <id>                                   # what's lost, the size
-node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts, shape
+node --test tests/looks.test.ts tests/looks-parts.test.ts tests/look-options.test.ts   # its package, icons, ground, parts, shape, options' names
 MARGIN_TEST_LOOK=<id> node --test tests/theme/looks.test.ts              # its window in both engines, every button pressable
 MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its options; so for any test with themesInScope(
 ```
@@ -290,14 +338,32 @@ styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look'
 (`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
 one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
 
-So a part a look owns takes them from the same names: rows `var(--k-row)`, favorites `var(--k-tile)`, corners `border-radius` in px or
-`--k-r`, `--k-r-field`, `--k-r-card`, type `font` or `font-size` in px (or `--k-size`) in `var(--k-font)`, the accent `var(--accent)`, the page's
-room `--frame-inset`. Favorites keep `.favorite-tile` with an `.avatar` or `.fav` in it, and the page's shadow stays on `.page` and `.card-edge`.
+So a part a look owns keeps the names. One that lost one is told which, in which file and rule, and for which option:
+
+```sh
+node scripts/look-part.ts --check <id>                                  # at once (also in tests/look-options.test.ts)
+MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts   # drawn: that what's found is enough
+```
+
+| Option | What it finds |
+|---|---|
+| Text size | `font-size` and `font` in px under 24, `--k-size`. Not `rem`, a word, or px kept in a variable of your own; `em` follows its parent |
+| Font | text in `var(--k-font)`, or inherited. Another face (a title's, code's) stays |
+| Row height | heights made of `var(--k-row)`: the rows, and favorites that are rows |
+| Favorites | tiles as high as `var(--k-tile)`, with an `.avatar` or `.fav` in the `.favorite-tile` |
+| Corners | `border-radius` in px, or `var(--k-r)`, `var(--k-r-field)`, `var(--k-r-card)` |
+| Space around the page | `--frame-inset` in px, on `.arcadia.<id>`; the theme's own number is also in `GAPS` (`ui/theme-options.ts`) |
+| Shadow around the page | `.page` and, after it, `.card-edge` |
+| Accent color | `var(--accent)`; what the look starts it with is `--k-accent` |
+| Space's color in the window | `--k-tint` and `--k-tint-dark` in %, used as `var(--space-color) var(--k-tint)` |
+
+A variable worked out from one of these is as good (`--rh: round(var(--k-row), 2px)`). An option a new design has no use for is taken off
+the theme's list in `ui/theme-options.ts` (`SQUARE`, `LINED`, `FLAT`, `TILED`, `GAPS`), and one it now has is put on it.
 
 What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
 function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
 (`ui/theme-grounds.ts`) and on Margin's own panels in it: so a built-in writes its colors out (`#rrggbb`, `rgb()`), not as
-words. Every built-in has at least one option of its own.
+words. Every built-in has at least one option of its own; what each finds is in `scripts/look-options.ts` `OPTION_FINDS`.
 
 ## Making and importing a theme
 
@@ -1017,7 +1083,7 @@ else is ignored and logged.
 - The palette: `palette.open`, `palette.close`, `palette.run` (a row), `palette.forget` (a `deletable` row: its page
   gone from Margin's history; any other row: nothing).
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
-  opens it), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
+  opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
   Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New
   Split (where the host can make one), New Tab; each row's `keys` (`⌘T`) and `icon` (a glyph's name), and the menu's
   `arc`.
@@ -1070,7 +1136,8 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window |
 | `m-scroller` | `tabs` | your own scroller for the tab list: Margin sets `--m-scroller-top` and `--m-scroller-size` (px, in the list's box) for its knob and marks it `m-scrolling` while the list scrolls (0.9 s after the last scroll, or until the pointer comes onto `m-resize`) |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
-| `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia, as Arc: the space in front's icon, the others as dots) |
+| `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width, or its height where they're in a column (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia, as Arc: the space in front's icon, the others as dots) |
+| `m-clock` | `time`, `date`, `weekday`, `weekday-short`, `day` | on an empty `<time>`: Margin writes the time there as the system writes it, once a minute as it changes (nothing runs while the window isn't shown) |
 | `m-ground` | `float` | your sidebar's panel: while Margin's sidebar is hidden or out over the page (where the background is cut out for the page card), Margin draws the space's background inside it too, lined up with the window's, under its content and clipped to its corners (see "A space's background") |
 | `m-empty` | `never` | a double-click here never opens the palette (see below) |
 

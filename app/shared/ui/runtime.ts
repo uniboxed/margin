@@ -72,7 +72,9 @@ import { installPress } from './behaviors/press.ts';
 import { installTabSelection } from './behaviors/tab-selection.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
+import { frontRow } from './shortcut-targets.ts';
 import { installFit } from './behaviors/fit.ts';
+import { installClock } from './behaviors/clock.ts';
 import { emptySpot } from './empty.ts';
 import { installBackgroundPicker } from './behaviors/background-picker.ts';
 import { createTickFeedback, feedbackSetting } from './picker/feedback.ts';
@@ -2081,6 +2083,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
           if (!id) return false;
           return behaviors.menus.open({ kind: 'space', id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
         }
+        // The row in front's, whichever it is (a menu bar's "Tab"): the menu a right-click on it opens.
+        if (arg === 'tab') {
+          const row = frontRow(vm);
+          if (!row) return false;
+          return behaviors.menus.open({ kind: row.kind, id: row.id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
+        }
         // Create a Space's profiles: under its Profile chip, while it's open.
         if (arg === 'profile') {
           if (!ui.newSpace) return false;
@@ -2335,6 +2343,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     swipe: installSwipe(rt),
     empty: installEmpty(rt),
     fit: installFit(rt),
+    clock: installClock(rt),
     settings: installSettings(rt),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
     // Margin's theme store (margin://themes, Margin.app's own window: ui/theme-store/).

@@ -1,7 +1,7 @@
 // Whether a bar's items fit (M2.10, docs/ARC-SIDEBAR.md "The space switcher"): `m-fit="items"` marks the bar, and
 // Margin sets `m-crowded` on it while its items, laid out without it (the theme's roomy rules: Arcadia gives each space
-// at least 24 pt, as Arc does), would overflow its width. The theme draws the crowded bar its own way (Arcadia, as
-// Arc: the space in front's icon, the others as dots).
+// at least 24 pt, as Arc does), would overflow its width (its height, where the theme lays them out in a column). The
+// theme draws the crowded bar its own way (Arcadia, as Arc: the space in front's icon, the others as dots).
 // - Read with `m-crowded` taken off for the measurement and put back at once, in the same task: nothing is painted in
 //   between, so the bar never shows its roomy layout while it's crowded.
 // - Read when the bar is first drawn, when its items change (spaces came or went, one renamed or switched to: what's
@@ -13,8 +13,9 @@
 import type { Rt } from '../runtime.ts';
 import { hoverAttribute } from '../hover-marks.ts';
 
-/** The bar's items overflow it laid out roomy (the caller took `m-crowded` off). */
-export function overflows(el: { scrollWidth: number, clientWidth: number }): boolean {
+/** The bar's items overflow it laid out roomy (the caller took `m-crowded` off): its width, or a column's height. */
+export function overflows(el: { scrollWidth: number, clientWidth: number, scrollHeight?: number, clientHeight?: number }, column = false): boolean {
+  if (column) return el.clientHeight! > 0 && el.scrollHeight! > el.clientHeight!;
   return el.clientWidth > 0 && el.scrollWidth > el.clientWidth;
 }
 
@@ -44,7 +45,7 @@ export function installFit(rt: Rt) {
     if (!el.isConnected) return;
     const was = el.hasAttribute('m-crowded');
     if (was) el.removeAttribute('m-crowded');
-    if (overflows(el)) el.setAttribute('m-crowded', '');
+    if (overflows(el, rt.win!.getComputedStyle(el).flexDirection === 'column')) el.setAttribute('m-crowded', '');
   }
 
   return {

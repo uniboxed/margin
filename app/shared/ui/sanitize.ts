@@ -423,6 +423,8 @@ const BEHAVIORS: Record<string, string[]> = {
   'm-swipe': ['spaces'],
   // (Margin says when the bar's items don't fit at their roomy size: `m-crowded`, ui/behaviors/fit.ts.)
   'm-fit': ['items'],
+  // (The time, on a <time> with nothing in it: Margin writes it there, ui/behaviors/clock.ts.)
+  'm-clock': ['time', 'date', 'weekday', 'weekday-short', 'day'],
   'm-ground': ['float', 'space'],
   // (Never empty: a double-click there doesn't open the palette, ui/empty.ts. Only ever less of a theme empty: no other value.)
   'm-empty': ['never'],
@@ -775,6 +777,7 @@ function marginAttr(element: string, ns: string, name: string, value: string, ct
     default:
       if (Object.hasOwn(BEHAVIORS, name)) {
         if (name === 'm-input' && element !== INPUT_ELEMENT(value)) { drop(name, `only on <${INPUT_ELEMENT(value)}>`); return null; }
+        if (name === 'm-clock' && element !== 'time') { drop(name, 'only on <time>'); return null; }
         return BEHAVIORS[name].includes(value) ? [name, value] : (drop(name, `unknown ${name} value`), null);
       }
       drop(name, 'not one of Margin\'s attributes');

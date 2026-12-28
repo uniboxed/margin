@@ -82,6 +82,15 @@ test('m-empty: "never" kept on any element, every other value removed and report
   }
 });
 
+test('m-clock: on an empty <time> only, one of its kinds', () => {
+  assert.deepEqual(sanitizeTemplate(wrap('<time m-clock="time"></time><time m-clock="weekday-short"></time>')).removed, []);
+  for (const [html, name, why] of [['<span m-clock="time"></span>', '<span> m-clock', /only on <time>/], ['<time m-clock="seconds"></time>', '<time> m-clock', /unknown m-clock value/]] as const) {
+    const r = sanitizeTemplate(wrap(html));
+    assert.deepEqual(r.removed.map((x) => x.name), [name]);
+    assert.match(r.removed[0].reason, why);
+  }
+});
+
 test('entity-encoded and obfuscated javascript: links are removed, # links kept', () => {
   for (const href of ['&#106;avascript:x', 'java&#x09;script:x', 'JAVASCRIPT:x', ' #x', 'https://evil.test', '//evil.test', '#x y']) {
     const r = sanitizeTemplate(wrap(`<a href="${href}">x</a>`));

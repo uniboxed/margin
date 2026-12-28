@@ -1,0 +1,21 @@
+<!-- The sidebar as separate boxes with the window's ground between them, and the page a box of its own with its title on it. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="box">
+    <!-- part: top -->
+    <!-- part: address -->
+  </div>
+  <div class="box list" data-swipe-box>
+    <!-- part: favorites -->
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <!-- part: title -->
+      <m-editor class="editor-slot"></m-editor>
+      <!-- part: rows -->
+    </div>
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <!-- part: bottom -->
+  <div class="lid" m-resize-box="inset"><span class="lid-title docked-only" aria-hidden="true">{{tab.title}}</span></div>
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>
