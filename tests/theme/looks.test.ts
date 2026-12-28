@@ -47,8 +47,8 @@ for (const [name, engine] of ENGINES) {
         const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!; // (Macintosh has two: the page is a window by itself, with a title bar)
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        // (Each once: with a bar across the top the address is one of its buttons. Macintosh has two bars: the page is a window by itself.)
-        const pressed = [...new Set([...side.querySelectorAll('.top button, .lid .nav'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
+        // (Each once: with a bar across the top the address is one of its buttons. Macintosh and NeXTSTEP have two bars: the page is a window by itself.)
+        const pressed = [...new Set([...side.querySelectorAll('.top button, .lid :is(.nav, .window-button)'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
@@ -83,6 +83,8 @@ for (const [name, engine] of ENGINES) {
         }, side);
         // (MS-DOS has it in its panel's own frame, at the end of the line its name is in.)
         if (id === 'dos') assert.ok(now.toggle!.left > now.side!.left + wide / 2 && now.toggle!.right <= now.side!.right && now.toggle!.top < 48, `${at}: the sidebar's button in its own frame ${JSON.stringify([now.toggle, now.side])}`);
+        // (NeXTSTEP's sidebar is a window by itself: it's in that one's title bar.)
+        else if (id === 'nextstep') assert.ok(now.title && now.toggle!.left >= now.title.left && now.toggle!.right <= now.title.right && now.toggle!.top >= now.title.top && now.toggle!.bottom <= now.title.bottom, `${at}: the sidebar's button in its own title ${JSON.stringify([now.toggle, now.title])}`);
         else if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
         else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);

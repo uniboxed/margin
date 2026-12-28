@@ -53,7 +53,7 @@ for (const [name, engine] of ENGINES) {
         if (!r) return { action, count: 0 } as const;
         const x = r.left + r.width / 2, y = r.top + r.height / 2;
         return {
-          action, count: all.length, name: b.getAttribute('aria-label'), x, y, left: r.left, right: r.right, top: r.top, bottom: r.bottom, tab: b.tabIndex,
+          action, count: all.length, name: b.getAttribute('aria-label'), x, y, left: r.left, right: r.right, top: r.top, bottom: r.bottom, tab: b.tabIndex, bar: b.closest('.lid')?.getBoundingClientRect().left ?? 0,
           hit: b.contains(document.elementFromPoint(x, y)), dragged: drags.some(([dx, dy, w, h]) => x > dx && x < dx + w && y > dy && y < dy + h),
         };
       });
@@ -101,7 +101,9 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.rtDispatch('library.open'); });
         await page.waitForFunction(() => { const l = document.querySelector('.library'); return !!l && getComputedStyle(l).visibility === 'visible'; });
         const now = there(await read(page), `${side}, ${height} high, the Library open`, 'Exit Full Screen');
-        if (side === 'left') assert.deepEqual(now.map((b) => [b.x, b.y]), before.map((b) => [b.x, b.y]), `${height} high: as if the Library came in behind them`);
+        // (NeXTSTEP's miniaturize key is at the left end of the page's own title bar, which starts where the Library ends: as far from that.)
+        const from = (b: typeof now[number]) => (id === 'nextstep' && b.action === 'window.minimize' ? b.x - b.bar : b.x);
+        if (side === 'left') assert.deepEqual(now.map((b) => [from(b), b.y]), before.map((b) => [from(b), b.y]), `${height} high: as if the Library came in behind them`);
         const first = await page.evaluate(() => { const r = document.querySelector('.lib-section')!.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; });
         for (const b of now) assert.ok(b.y + 6 <= first.top || b.right <= first.left || b.left >= first.right, `${side}, ${height} high: ${b.action} over the Library's rail ${JSON.stringify([b, first])}`);
       }
