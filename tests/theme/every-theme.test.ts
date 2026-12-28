@@ -59,11 +59,11 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               const { view } = (window as any).__rt.runtime;
               return ['tab.activate', 'pin.open', 'favorite.open', 'split.focus'].flatMap((action) => (view.actionElements(action) as HTMLElement[]).filter((e) => e.getClientRects().length).map((e) => {
                 const b = e.matches('[role=button]') ? e : e.querySelector('[role=button]');
-                return { action, name: (b?.getAttribute('aria-label') || b?.textContent || '').trim(), hides: b === e && !!e.querySelector('button') && action !== 'favorite.open', open: b?.getAttribute('aria-current') === 'true' };
+                return { action, name: (b?.getAttribute('aria-label') || b?.textContent || '').trim(), hides: b === e && !!e.querySelector('button') && action !== 'favorite.open', open: b?.getAttribute('aria-current') === 'true', away: !b?.getClientRects().length || !!b.closest('[aria-hidden=true]') };
               }));
             });
             for (const action of ['tab.activate', 'pin.open', 'favorite.open', 'split.focus']) assert.ok(said.some((r) => r.action === action), `${action} drawn`);
-            assert.deepEqual(said.filter((r) => !r.name || r.hides), [], 'each a button by its name, none hiding its × from a screen reader');
+            assert.deepEqual(said.filter((r) => !r.name || r.hides || r.away), [], 'each a button by its name that a screen reader finds, none hiding its ×');
             assert.equal(said.filter((r) => r.open).length, 1, `one said to be open: ${JSON.stringify(said.filter((r) => r.open))}`);
             // (The command bar: the keys stay in its field, which names the row chosen.)
             await surface('palette-results').draw(stage);
