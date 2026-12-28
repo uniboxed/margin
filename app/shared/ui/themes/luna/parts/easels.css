@@ -3,7 +3,7 @@
 @layer margin-easels {
   .ui-bar { flex-wrap: wrap; height: auto; min-height: 0; gap: 5px 4px; padding: 0 7px 5px; background: var(--x-title) no-repeat 0 0 / 100% 28px, var(--x-face); box-shadow: var(--x-title-edge), inset 0 -1px var(--x-line); color: var(--x-ink); font: 12px var(--k-font); text-shadow: none; }
   header > input:first-of-type:not(:only-of-type), .editing header > input, header:not(:has(> strong)) > input { order: -1; flex: 1 0 100%; height: 28px; margin: 0 -4px; padding: 0 6px; border-color: transparent; background: none; color: #fff; font: 700 14px/27px var(--caption-font); text-shadow: var(--x-etch); }
-  header:not(:has(> strong)) > input:focus-visible { background: rgb(255 255 255 / 20%); box-shadow: none; border-color: rgb(255 255 255 / 60%); }
+  header:not(:has(> strong)) > input:focus-visible { background: rgb(0 20 90 / 35%); box-shadow: none; border-color: rgb(255 255 255 / 60%); }
   header:not(:has(> strong)) > input::placeholder { color: #fff; }
   header:has(> strong) > svg { order: -2; width: 18px; height: 28px; }
   .ui-title { order: -1; flex: 1 0 calc(100% - 40px); font: 700 14px/28px var(--caption-font); text-shadow: var(--x-etch); }
