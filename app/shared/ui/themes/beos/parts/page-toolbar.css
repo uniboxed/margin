@@ -3,6 +3,7 @@
 .arcadia.beos m-page-toolbar { --m-toolbar-background: var(--b-panel); --m-toolbar-color: var(--b-ink); --m-toolbar-radius: 0px; gap: 4px; padding: 0 8px 0 6px; border: 0; background-image: none; box-shadow: inset 1px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); font: 400 13px/20px var(--k-font); }
 .arcadia.beos[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) { gap: 4px; padding: 0 8px 0 6px; }
 .arcadia.beos[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div { display: contents; }
+.arcadia.beos[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div::before, .arcadia.beos[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div::after { content: none; }
 .arcadia.beos m-page-toolbar button { position: relative; flex: none; width: 27px; height: 26px; margin: 0; border-radius: 0; opacity: 1; color: var(--b-ink); font: inherit; transition: none; }
 .arcadia.beos m-page-toolbar button svg { width: 20px; height: 20px; opacity: 1; transition: none; }
 .arcadia.beos m-page-toolbar button:enabled:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }

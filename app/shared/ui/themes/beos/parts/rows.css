@@ -46,7 +46,6 @@
 
 /* Its close box, a tab's: always on the one in front, on another with the pointer or the keys, gray. */
 .beos .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 3px; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #000; outline: none; visibility: hidden; }
-.beos .margin-sidebar .icon > .bx { width: 14px; height: 14px; }
 .beos .margin-sidebar .icon:is(:hover, :focus-visible) > .bx > svg { opacity: 1; }
 .beos .margin-sidebar .icon:focus-visible > .bx { outline: 2px solid var(--b-focus); outline-offset: 1px; }
 .beos .margin-sidebar .icon:active > .bx > i:last-of-type { border-color: var(--b-x-lit) var(--b-x-line) var(--b-x-line) var(--b-x-lit); background: var(--b-x-c); }

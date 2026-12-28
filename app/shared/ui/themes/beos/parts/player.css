@@ -15,9 +15,10 @@
 .beos .mini-deck:has(> .mini-card + .mini-card) .mini-info::after { content: ""; flex: none; border: 3.5px solid transparent; border-top: 4px solid var(--b-ink); border-bottom: 0; }
 .beos .mini-art { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; object-fit: cover; }
 .beos .mini-art.letter { background: var(--letter, #505050); color: #fff; font-size: 11px; }
-.beos .mini-text { flex: 1; display: flex; gap: 6px; min-width: 0; }
-.beos :is(.mini-title, .mini-sub) { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.beos .mini-sub { flex-shrink: 4; font-weight: 400; }
+/* (Who plays it, only where its whole name has room beside the title.) */
+.beos .mini-text { flex: 1; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 18px; overflow: hidden; }
+.beos :is(.mini-title, .mini-sub) { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.beos .mini-sub { font-weight: 400; }
 .beos .mini-low { display: flex; gap: 6px; margin-top: 6px; }
 /* Green on black: which of the ones playing, in seven lines a digit. */
 .beos .b-lcd { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 7px; overflow: hidden; background: #000; box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-l4); color: #00d64a; font: 400 10px/11px var(--k-font); white-space: nowrap; }
@@ -41,6 +42,7 @@
 .beos .mini-btn { flex: none; display: grid; place-items: center; width: 30px; height: 28px; margin: 0 -1px 0 0; padding: 0; border: 0; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); outline: none; }
 .beos .mini-btn.mini-volume { margin: 0 0 0 7px; }
 .arcadia.beos .margin-sidebar .mini-btn svg.k-i { width: 14px; height: 14px; opacity: 1; }
+.arcadia.beos .margin-sidebar .mini-volume svg.k-i path:first-child { fill: currentColor; }
 .beos .mini-btn:enabled:hover { background: var(--b-shine); }
 .beos .mini-btn:enabled:active { background: var(--b-l2); box-shadow: var(--b-down); }
 .beos .mini-btn:enabled:active svg { transform: translate(1px, 1px); transition: none; }
