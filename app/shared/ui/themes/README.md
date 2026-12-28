@@ -239,7 +239,7 @@ seen at rest may wait for an animation or the pointer ("Motion").
 
 ```sh
 node scripts/look-part.ts --check <id>                                   # what's lost, the size
-node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts, shape
+node --test tests/looks.test.ts tests/looks-parts.test.ts tests/look-options.test.ts   # its package, icons, ground, parts, shape, options' names
 MARGIN_TEST_LOOK=<id> node --test tests/theme/looks.test.ts              # its window in both engines, every button pressable
 MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its options; so for any test with themesInScope(
 ```
@@ -266,14 +266,32 @@ styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look'
 (`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
 one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
 
-So a part a look owns takes them from the same names: rows `var(--k-row)`, favorites `var(--k-tile)`, corners `border-radius` in px or
-`--k-r`, `--k-r-field`, `--k-r-card`, type `font` or `font-size` in px (or `--k-size`) in `var(--k-font)`, the accent `var(--accent)`, the page's
-room `--frame-inset`. Favorites keep `.favorite-tile` with an `.avatar` or `.fav` in it, and the page's shadow stays on `.page` and `.card-edge`.
+So a part a look owns keeps the names. One that lost one is told which, in which file and rule, and for which option:
+
+```sh
+node scripts/look-part.ts --check <id>                                  # at once (also in tests/look-options.test.ts)
+MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts   # drawn: that what's found is enough
+```
+
+| Option | What it finds |
+|---|---|
+| Text size | `font-size` and `font` in px under 24, `--k-size`. Not `rem`, a word, or px kept in a variable of your own; `em` follows its parent |
+| Font | text in `var(--k-font)`, or inherited. Another face (a title's, code's) stays |
+| Row height | heights made of `var(--k-row)`: the rows, and favorites that are rows |
+| Favorites | tiles as high as `var(--k-tile)`, with an `.avatar` or `.fav` in the `.favorite-tile` |
+| Corners | `border-radius` in px, or `var(--k-r)`, `var(--k-r-field)`, `var(--k-r-card)` |
+| Space around the page | `--frame-inset` in px, on `.arcadia.<id>`; the theme's own number is also in `GAPS` (`ui/theme-options.ts`) |
+| Shadow around the page | `.page` and, after it, `.card-edge` |
+| Accent color | `var(--accent)`; what the look starts it with is `--k-accent` |
+| Space's color in the window | `--k-tint` and `--k-tint-dark` in %, used as `var(--space-color) var(--k-tint)` |
+
+A variable worked out from one of these is as good (`--rh: round(var(--k-row), 2px)`). An option a new design has no use for is taken off
+the theme's list in `ui/theme-options.ts` (`SQUARE`, `LINED`, `FLAT`, `TILED`, `GAPS`), and one it now has is put on it.
 
 What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
 function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
 (`ui/theme-grounds.ts`) and on Margin's own panels in it: so a built-in writes its colors out (`#rrggbb`, `rgb()`), not as
-words. Every built-in has at least one option of its own.
+words. Every built-in has at least one option of its own; what each finds is in `scripts/look-options.ts` `OPTION_FINDS`.
 
 ## Making and importing a theme
 

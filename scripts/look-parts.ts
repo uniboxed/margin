@@ -329,7 +329,8 @@ export function functionsOf(html: string): Map<string, string> {
   walk(parsed(html), {});
   return out;
 }
-const words = (html: string) => new Set([...elements(parsed(html))].flatMap((el) => el.attrs.filter(([n]) => n === 'class').flatMap(([, v]) => v.split(/\s+/))));
+/** Every class in a part's HTML. */
+export const classesOf = (html: string) => new Set([...elements(parsed(html))].flatMap((el) => el.attrs.filter(([n]) => n === 'class').flatMap(([, v]) => v.split(/\s+/))));
 
 /** The states a part's rules know: what the pointer, the keys, Margin (`[m-closing]`, `.m-drag-ghost`), the window
  *  (`[data-side]`, `.creating`) and the system say. */
@@ -367,7 +368,7 @@ export function lostBy(id: string, own: OwnParts = ownParts(id), left?: Record<s
       lost(part, what, `html has no ${what}${where ? ` (Arcadia's: ${where} of its ${part})` : ''}`);
     }
     for (const [what, where] of have) if (what.startsWith('!unnamed ') && !arcadias.has(what)) lost(part, what, `html: ${where}, does ${what.slice(9)} and has no name for VoiceOver (aria-label, or words of its own)`);
-    const has = words(html);
+    const has = classesOf(html);
     for (const name of FOUND[part] ?? []) if (!has.has(name)) lost(part, `class="${name}"`, `html has no class="${name}": Margin finds that element by it`);
   }
   const sheets = SHARED.map(themeText).join('\n');
