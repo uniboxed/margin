@@ -1,0 +1,5 @@
+/* (What stands in the page's place has its rules in loader.css, with the window it's drawn as; here, its buttons.) */
+@layer margin-page-cards {
+  .ui-note { color: inherit; }
+  .ui-button { min-width: 108px; }
+}

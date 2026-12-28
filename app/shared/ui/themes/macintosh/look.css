@@ -102,7 +102,8 @@
   --k-inset: 8px;
   --k-lid: 44px;
   /* What Margin draws itself. */
-  --own-paper: var(--wht); --own-ink: var(--blk); --own-surface: var(--wht); --own-line: var(--blk); --own-key: var(--blk); --own-r: 0px; --own-font: Carouge, Geneva, system-ui, sans-serif;
+  --own-paper: var(--wht); --own-ink: var(--blk); --own-line: var(--blk); --own-surface: var(--wht); --own-key: var(--blk); --own-on-key: var(--wht); --own-lift: 1px 1px 0 var(--blk); --own-r: 0px; --own-edge: 1px solid var(--blk); --own-font: Carouge, Geneva, system-ui, sans-serif;
+  --own-button: var(--wht); --own-on-button: var(--blk); --own-button-r: 0px; --own-button-edge: 1px solid var(--blk); --own-main: var(--blk); --own-on-main: var(--wht); --own-bar: var(--wht); --own-on-bar: var(--blk);
   font: 400 16px/16px var(--k-font);
   font-synthesis: none;
   font-kerning: none;
@@ -182,3 +183,44 @@
 .macintosh .mac-scroll::-webkit-scrollbar-button:vertical:end:increment { border-width: 1px 0 0 1px; background: var(--down), var(--wht); }
 .macintosh .mac-scroll::-webkit-scrollbar-button:vertical:start:decrement, .macintosh .mac-scroll::-webkit-scrollbar-button:vertical:end:increment { display: block; }
 .macintosh .mac-scroll::-webkit-scrollbar-button:active { box-shadow: inset 0 0 0 2px var(--blk); }
+
+/* What Margin draws itself (themes README): the same buttons, fields, boxes and scroll bars. */
+@layer margin-controls {
+  ::selection { background: var(--mark-on); color: var(--wht); }
+  select { appearance: none; box-sizing: border-box; height: 21px; padding: 0 28px 0 9px; border: 1px solid var(--blk); border-radius: 0; background: var(--tri) calc(100% - 9px) 50% / 11px 6px no-repeat, var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); font: 700 16px/18px var(--k-font); }
+  select:focus-visible { outline: 1px solid var(--blk); outline-offset: -3px; }
+  option { background: var(--wht); color: var(--blk); }
+  input[type="checkbox"] { appearance: none; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 4px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); }
+  input[type="checkbox"]:checked { background: var(--cross), var(--wht); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; box-sizing: border-box; height: 16px; border: 1px solid var(--blk); background: var(--p-light); }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; }
+  ::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }
+  ::-webkit-scrollbar-track { border-left: 1px solid var(--blk); background: var(--p-light); }
+  ::-webkit-scrollbar-thumb { min-height: 16px; border: solid var(--blk); border-width: 1px 0 1px 1px; border-radius: 0; background: var(--wht); }
+  ::-webkit-scrollbar-button { display: none; width: 16px; height: 16px; border: solid var(--blk); border-width: 0 0 1px 1px; background: var(--up), var(--wht); }
+  ::-webkit-scrollbar-button:vertical:end:increment { border-width: 1px 0 0 1px; background: var(--down), var(--wht); }
+  ::-webkit-scrollbar-button:vertical:start:decrement, ::-webkit-scrollbar-button:vertical:end:increment { display: block; }
+}
+@layer margin-panels {
+  .ui-window { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+  .ui-button { position: relative; isolation: isolate; box-sizing: border-box; min-height: 20px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); text-align: center; white-space: nowrap; }
+  .ui-button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
+  .ui-main::after { content: ""; position: absolute; inset: -4px; background: var(--blk); clip-path: var(--ring); pointer-events: none; }
+  .ui-button:hover { background: var(--face); }
+  .ui-button:enabled:active { transform: none; background: var(--face-on); color: var(--wht); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+  .ui-button:disabled { opacity: 1; color: transparent; background: var(--dim-word) text, var(--face); }
+  .ui-tool { border-radius: 0; color: inherit; }
+  .ui-tool:hover { background: var(--dotted); }
+  .ui-tool:enabled:active { transform: none; background: var(--blk); color: var(--wht); }
+  .ui-tab { box-sizing: border-box; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); }
+  .ui-tab::before { content: none; }
+  .ui-tab:hover { background: var(--wht); box-shadow: inset 0 0 0 1px var(--blk); }
+  .ui-tab:is(.ui-on, :active) { background: var(--blk); box-shadow: none; color: var(--wht); font-weight: 700; }
+  .ui-field { box-sizing: border-box; height: 22px; min-height: 0; padding: 0 6px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; color: var(--blk); font: 400 16px/18px var(--k-font); }
+  .ui-field::placeholder { color: var(--blk); opacity: 1; }
+  .ui-field:is(:focus, :focus-visible) { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+  .ui-link { color: var(--blk); text-decoration: underline; }
+  .ui-danger { color: var(--blk); }
+}

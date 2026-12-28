@@ -1,0 +1,45 @@
+/* Media, Downloads and the pages visited: a folder's window; in the Library what's in it: a field, a few to choose one of,
+   the days in the small face, pictures framed. Pictures keep their colors. */
+@layer margin-activity {
+  .ui-window { font: 400 16px/20px var(--k-font); }
+  .ui-title { font: 700 16px/20px var(--k-font); }
+  .ui-list { padding: 0; border-top: 3px double var(--blk); }
+  .row, .visit { border-radius: 0; }
+  .row:is(:hover, :focus-within) > button:not(:last-child) { background: none; }
+  .ui-row { border-radius: 0; font: 400 16px/18px var(--k-font); }
+  .ui-row:hover { background: var(--dotted); }
+  .ui-row:is(:active, :focus-visible) { outline: 0; background: var(--blk); color: var(--wht); }
+  .ui-row strong { font-weight: 400; }
+  .ui-heading { margin: 0; padding: 7px 10px 3px; opacity: 1; font: 300 12px/14px var(--k-font); }
+  .ui-note { opacity: 1; font: 300 12px/14px var(--k-font); }
+  b { width: 20px; height: 20px; border-radius: 0; background: none; font: 700 16px/16px var(--k-font); }
+  .visit img { width: 16px; height: 16px; border-radius: 0; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 2px 10px 10px; }
+  .ui-card { aspect-ratio: 4 / 3; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); }
+  .ui-card:hover { outline: 1px solid var(--blk); outline-offset: 0; }
+  .ui-card:is(:active, :focus-visible) { outline: 2px solid var(--blk); outline-offset: 1px; }
+  .ui-card > i { right: 3px; bottom: 3px; min-width: 0; height: 16px; padding: 0 4px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 300 12px/14px var(--k-font); }
+  .ui-card > em { opacity: 1; }
+  .bar { height: 8px; border: 1px solid currentColor; border-radius: 0; background: none; }
+  .bar i { border-radius: 0; background: var(--p-gray); }
+  .empty { margin: 14% 24px 0; }
+  .empty strong { font: 700 16px/20px var(--k-font); }
+  .empty small { font: 400 16px/20px var(--k-font); }
+  .empty .ui-button { display: inline-flex; opacity: 1; font: 700 16px/16px var(--k-font); }
+  .note { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--blk); border-radius: 0; background: none; font: 300 12px/14px var(--k-font); }
+  .ui-tab { flex: none; margin: 0 0 0 -1px; border-radius: 0; }
+  nav { padding: 6px 10px; border: 0; border-top: 1px solid var(--blk); }
+  .ui-foot { gap: 0; padding: 7px 10px; border-top: 1px solid var(--blk); }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-bar { gap: 6px 10px; padding: 6px 8px; border: 0; border-top: 1px solid var(--blk); background: none; }
+  .docked .ui-title { font: 700 16px/20px var(--k-font); }
+  .docked .ui-field { flex: 1 0 100%; padding: 0 6px; border: 1px solid var(--blk); background: var(--wht); }
+  .docked :is(.ui-button, .ui-tab) { min-height: 20px; height: 20px; padding: 0 10px; font: 700 16px/16px var(--k-font); }
+  .docked .ui-heading { margin: 0; }
+  .docked b { width: 20px; height: 20px; background: none; }
+  .docked .ui-row { padding: 3px 9px; font: 400 16px/18px var(--k-font); }
+  .docked .ui-list { padding: 0; }
+  .docked nav { padding: 6px 8px; gap: 10px; border-top: 1px solid var(--blk); }
+  .docked .ui-foot { padding: 7px 8px; border-top: 1px solid var(--blk); }
+  .docked .ui-foot output { padding: 0 0 6px; }
+}
