@@ -310,6 +310,8 @@
 .arcadia.dos .field { box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; outline: 0; background: var(--g-field); color: var(--g-field-ink); caret-color: #ffffff; caret-shape: underscore; font: 400 16px/20px var(--k-font); }
 .arcadia.dos .field:focus { background: #0000aa; box-shadow: inset 0 -2px #55ffff; }
 .arcadia.dos .field::selection { background: #55ffff; color: #000000; }
+/* (By light, fields on the panels' white are blue too: black words in white ones would lie in nothing.) */
+.dos :is(.new-space, .library) { --d-dos: light-dark(#0000aa, #000000); --d-dos-ink: #ffffff; --d-dos-dim: #aaaaaa; --d-dos-sign: #55ff55; --d-dos-mark: light-dark(#55ffff, var(--d-line)); }
 /* Signs in brackets where only Margin's words may stand: the brackets are one shape, the sign another. */
 .arcadia.dos .sh { position: relative; flex: none; box-sizing: border-box; width: 27px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--d-line); --sign: var(--d-sign); }
 .sh::before, .sh::after { content: ""; position: absolute; left: 0; top: 0; width: 27px; height: 20px; background: currentColor; clip-path: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px); }
@@ -464,7 +466,7 @@
   .ui-bar { display: none; }
   form { flex: none; gap: 0 9px; margin: 0 -2px; padding: 0 2px 20px; background: linear-gradient(var(--d-line), var(--d-line)) 0 calc(100% - 10px) / 100% 1px no-repeat; }
   .ui-field { flex: none; order: 2; width: 100%; background: var(--d-dos); color: var(--d-dos-ink); text-overflow: ellipsis; }
-  .ui-field:focus-visible, .ui-field:focus { box-shadow: inset 0 -2px var(--d-line); }
+  .ui-field:focus-visible, .ui-field:focus { box-shadow: inset 0 -2px var(--d-dos-mark, var(--d-line)); }
   .ui-field::placeholder { color: var(--d-dos-dim); }
   form .ui-field { order: 0; flex: 1 1 162px; width: auto; }
   form select { flex: 0 1 153px; height: 20px; border-radius: 0; background: var(--pick), var(--d-dos); color: var(--d-dos-ink); font: inherit; }
@@ -532,7 +534,7 @@
   .docked .ui-bar { display: contents; }
   .docked .ui-bar .ui-title { display: none; }
   .docked .ui-field { order: 3; flex: none; width: auto; margin: 0 2px; padding: 0 9px; background: var(--d-dos); color: var(--d-dos-ink); font: 400 16px/20px var(--k-font); }
-  .docked .ui-field:focus { box-shadow: inset 0 -2px var(--d-line); }
+  .docked .ui-field:focus { box-shadow: inset 0 -2px var(--d-dos-mark, var(--d-line)); }
   .docked .ui-field::placeholder { color: var(--d-dos-dim); }
   .docked :is(header, nav, .note) .ui-button { flex: none; min-height: 20px; margin: 0; padding: 0 9px; background: var(--s-word), var(--d-ground); box-shadow: none; color: var(--d-ink); font: 400 16px/20px var(--k-font); }
   .docked :is(header, nav, .note) .ui-button:enabled:is(:hover, :focus-visible) { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
