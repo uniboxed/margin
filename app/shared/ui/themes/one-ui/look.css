@@ -5,9 +5,9 @@
    (parts/) share. */
 .arcadia.one-ui {
   --space-default: #0381fe;
-  --k-font: Figtree, "One UI Sans", system-ui, sans-serif;
+  --k-font: Figtree, system-ui, sans-serif;
   --k-tint: 4%;
-  --k-tint-dark: 5%;
+  --k-tint-dark: 4%;
   --k-base-light: #f1f2f6;
   --k-base-dark: #0b0b0d;
   --k-fg: light-dark(#0a0a0c, #fafafc);
@@ -116,6 +116,6 @@
   .arcadia.one-ui { --pill-bg: light-dark(#ffffff, #1b1c20); --pill-shade: 0 0 0 1.5px light-dark(#0a0a0c, #fafafc); --own-edge: 1.5px solid light-dark(#0a0a0c, #fafafc); }
 }
 /* An app's or a site's picture on a dark or a light card: a rounded square, as every icon on the phone is. */
-.arcadia.one-ui :is(.avatar, .fav, .mini-art, .opening-icon):not(.app) { corner-shape: squircle; }
+.arcadia.one-ui .avatar:not(.app) { corner-shape: squircle; }
 .arcadia.one-ui .avatar.letter { background: var(--letter, var(--fill)); color: #ffffff; font-weight: 700; }
 .one-ui .card-edge { box-shadow: 0 2px 16px rgb(18 21 34 / 9%); }

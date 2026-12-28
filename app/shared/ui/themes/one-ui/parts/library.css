@@ -1,5 +1,5 @@
 /* The Library: the tablet's My Files. */
-.one-ui .library { --lib-split: 158px; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--fg); font: 500 14.5px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.one-ui .library { --lib-split: 170px; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--fg); font: 500 14.5px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
 .arcadia.one-ui:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.one-ui[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
@@ -9,7 +9,7 @@
 .one-ui .lib-rail .lib-back:hover { background: var(--hover); }
 .one-ui .lib-rail .lib-back:active { background: var(--press); }
 .one-ui .u-places { flex: none; display: flex; flex-direction: column; padding: 5px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
-.one-ui .lib-rail .lib-section { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 8px; border-radius: 19px; color: inherit; font-size: 13.5px; font-weight: 600; text-align: left; }
+.one-ui .lib-rail .lib-section { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 6px 0 7px; border-radius: 19px; color: inherit; font-size: 13.5px; font-weight: 600; text-align: left; }
 .one-ui .lib-rail .lib-section:hover { background: var(--k-hover); }
 .one-ui .lib-rail .lib-section:active { background: var(--k-press); }
 .one-ui .lib-rail .lib-section.active { background: var(--wash); color: var(--key); font-weight: 700; }

@@ -36,3 +36,4 @@
 @media (max-height: 400px) { .one-ui .mini-deck { max-height: 162px; } }
 .arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .mini-player { display: none; }
 @media (prefers-reduced-motion: no-preference) { .one-ui .mini-btn svg { transition: transform 220ms var(--spring); } .one-ui .mini-btn:active svg { transform: scale(.84); } }
+.arcadia.one-ui .mini-art:not(.app) { corner-shape: squircle; }

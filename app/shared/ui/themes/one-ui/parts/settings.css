@@ -12,7 +12,7 @@
 .one-ui .settings-categories { display: flex; flex-direction: column; }
 .one-ui .settings-categories > li { padding: 3px 6px; background: var(--k-page-card); }
 .one-ui .settings-categories > li:is(:first-child, :has(> [data-category="browsing"]), :has(> [data-category="brief"])) { border-top-left-radius: 24px; border-top-right-radius: 24px; padding-top: 6px; }
-.one-ui .settings-categories > li:is(:last-child, :has(> [data-category="tabs"]), :has(> [data-category="browser"])) { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; padding-bottom: 6px; }
+.one-ui .settings-categories > li:is(:last-child, :has(+ li > :is([data-category="browsing"], [data-category="brief"]))) { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; padding-bottom: 6px; }
 .one-ui .settings-categories > li:not(:first-child):is(:has(> [data-category="browsing"]), :has(> [data-category="brief"])) { margin-top: 12px; }
 .one-ui .settings-category { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 46px; padding: 0 12px; border-radius: 19px; color: inherit; font-size: 15px; font-weight: 600; line-height: 20px; text-align: left; }
 .one-ui .settings-category:hover { background: var(--k-hover); }

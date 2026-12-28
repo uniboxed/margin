@@ -2,7 +2,10 @@
    card over it. The field stays where it is while the card grows. */
 .one-ui .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
 .one-ui[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
-.one-ui .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(24 27 40 / 30%), rgb(0 0 0 / 56%)); }
+.one-ui .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
+/* (The whole window is dimmed, the list too, though a click there is still the list's.) */
+.one-ui .palette-layer .backdrop::before { content: ""; position: absolute; inset: 0 0 0 calc(-1 * var(--layer-left)); background: light-dark(rgb(24 27 40 / 30%), rgb(0 0 0 / 56%)); pointer-events: none; }
+.one-ui[data-side="right"] .palette-layer .backdrop::before { inset: 0 calc(-1 * var(--layer-left)) 0 0; }
 .one-ui .palette { --rows: 7; --on-site: var(--site-ink, #ffffff); position: absolute; bottom: max(14px, min(9%, 72px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column-reverse; box-sizing: border-box; width: min(620px, calc(100% + var(--layer-left) - 28px)); max-height: min(476px, calc(100% - 28px)); padding: 12px; overflow: hidden; direction: ltr; border-radius: 34px; background: light-dark(#f1f2f6, #1b1c20); color: var(--k-surface-fg); box-shadow: 0 14px 50px rgb(10 12 24 / 30%); font: 500 14.5px/20px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased; }
 .one-ui[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .one-ui .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 10px 0 18px; border-radius: 26px; background: light-dark(#ffffff, #303138); box-shadow: 0 1px 5px light-dark(rgb(18 21 34 / 8%), transparent); }
@@ -44,7 +47,6 @@
 .one-ui .palette .go-button { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; }
 .arcadia.one-ui .palette .arrow-icon.k-i { width: 18px; height: 18px; opacity: .6; }
 .one-ui .palette [aria-selected="true"] .go-button:not(.row-x) { background: var(--site, var(--fill)); color: var(--site-ink, #ffffff); }
-.one-ui .palette.dark-ink [aria-selected="true"] .go-button:not(.row-x) { color: var(--site-ink, #0a0a0c); }
 .arcadia.one-ui .palette [aria-selected="true"] .arrow-icon.k-i { opacity: 1; }
 .one-ui .palette .row-x { margin: 0; padding: 0; visibility: hidden; }
 .arcadia.one-ui .palette .row-x svg.k-i { width: 15px; height: 15px; }

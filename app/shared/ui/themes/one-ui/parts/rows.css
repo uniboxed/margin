@@ -102,7 +102,7 @@
 .one-ui .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: var(--k-row); padding: 3px; border-radius: 20px; color: var(--k-fg); font-size: 13.5px; font-weight: var(--k-weight); line-height: 20px; }
 .one-ui .split-row.active { background: var(--k-active); }
 .one-ui .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 9px 0 8px; border-radius: 17px; container-type: inline-size; outline: none; }
-.one-ui .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -6px; top: calc(50% - 8px); width: 3px; height: 16px; border-radius: 2px; background: light-dark(#c4c6ce, #5a5b65); contain: strict; }
+.one-ui .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -6px; top: calc(50% - 8px); width: 3px; height: 16px; border-radius: 2px; background: light-dark(#c4c6ce, #5a5b65); }
 .one-ui .split-pane-btn:hover { background: var(--k-hover); }
 .one-ui .split-pane-btn.m-pressed { background: var(--k-press); }
 .one-ui .split-row.active .split-pane-btn.active { background: light-dark(#ffffff, #4a4b54); font-weight: 700; }
@@ -156,3 +156,4 @@
 
 /* Starting: the card with its rows' places. */
 .arcadia.one-ui[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 14px 70px 94px 44px; border-radius: 6px; background: var(--k-press); box-shadow: 0 40px 0 var(--k-press), 0 80px 0 var(--k-press); }
+.arcadia.one-ui .fav:not(.app) { corner-shape: squircle; }

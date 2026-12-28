@@ -26,7 +26,9 @@
         </div>
       </nav>
       <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
-        <h2 class="lib-head" aria-hidden="true">{{library.label}}</h2>
+        <!-- (What Margin draws itself here, its Easels and its downloads, has its own large name.) -->
+        <m-if test="library.search"><h2 class="lib-head" aria-hidden="true">{{library.label}}</h2></m-if>
+        <m-if test="library.wide"><h2 class="lib-head" aria-hidden="true">{{library.label}}</h2></m-if>
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>

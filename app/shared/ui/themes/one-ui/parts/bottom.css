@@ -12,8 +12,8 @@
 
 /* The spaces: signs side by side, the one in front with its name on a pill of its color. */
 .one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 42px; overflow: hidden; border-radius: 21px; }
-.one-ui .margin-sidebar .chip { position: relative; flex: 0 1 44px; display: grid; min-width: 30px; height: 42px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
-.one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 100%; border-radius: 21px; pointer-events: none; }
+.one-ui .margin-sidebar .chip { position: relative; flex: 0 6 38px; display: grid; min-width: 28px; height: 42px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
+.one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; border-radius: 21px; pointer-events: none; }
 .one-ui .margin-sidebar .chip-face::before, .one-ui .margin-sidebar .chip-face::after { content: none; }
 .one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; font-size: 16px; line-height: 20px; filter: none; }
 .one-ui .margin-sidebar .chip .u-name { display: none; min-width: 0; overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
@@ -21,9 +21,11 @@
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-icon { opacity: 1; }
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--k-hover); }
 .one-ui .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
-.one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 46px; font-weight: 700; }
-.one-ui .margin-sidebar .chip.active .chip-face { padding: 0 15px 0 13px; background: var(--wash); color: var(--key); }
+.one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 42px; font-weight: 700; }
+.one-ui .margin-sidebar .chip.active .chip-face { padding: 0 13px 0 11px; background: var(--wash); color: var(--key); }
 .one-ui .margin-sidebar .chip.active .u-name { display: block; }
+/* (Five or more: no room for a name between them.) */
+.one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .u-name { display: none; }
 .one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .one-ui .margin-sidebar .chip.iconless:not(.active) .chip-face::after, .one-ui .margin-sidebar .chip.making .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 .one-ui .margin-sidebar .chip.making { pointer-events: none; }
