@@ -528,7 +528,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await bar.locator('.m-tool-title').textContent(), title);
           assert.equal(await bar.locator('svg,img').count(), 1, title + ' has just the link icon');
           assert.ok(await bar.locator('[data-tool=copy] svg').isVisible());
-          const seam = await bar.evaluate(el => {
+          // (Found and measured in one go: the bar is a new one once the hidden sidebar comes back, at any moment here.)
+          const seam = await page.evaluate(() => {
+            const el = document.querySelector('m-page-toolbar')!;
             const rect = el.getBoundingClientRect();
             const b = el.querySelector('.m-tool-title')!.getBoundingClientRect();
             return { bottom: rect.bottom, centerOffset: (b.left + b.right - rect.left - rect.right) / 2,
