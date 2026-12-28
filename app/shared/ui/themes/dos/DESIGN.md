@@ -59,6 +59,7 @@ signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
 | Playing, muted | `♫`, a speaker with a cross |
 | Loading | `│ / ─ \` in turn |
 | Dragged | a yellow line where it lands |
+| A field | white on blue; in the Library and Create a Space black by dark, blue by light |
 | Can't be used | gray, or the paper's own dim ink |
 | The page in front is out of sight | `[▲]` or `[▼]` in the line over or under the list, so it covers no name |
 | Where Enter goes (a question) | the yellow button; what deletes is red, and there Cancel is the yellow one |
