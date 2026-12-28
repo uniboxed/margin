@@ -6,7 +6,7 @@
       <header class="sp-head">
         <h2>{{picker.title}}</h2>
         <div class="sp-tabs" role="radiogroup">
-          <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-class:on="{{a.selected}}" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:aria-label="{{a.label}}">{{a.short}}</button></m-for>
+          <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-class:on="{{a.selected}}" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" title="{{a.label}}" m-attr:aria-label="{{a.label}}">{{a.short}}</button></m-for>
         </div>
       </header>
       <m-picker-field class="sp-field" m-variant="cells"></m-picker-field>

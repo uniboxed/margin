@@ -17,5 +17,8 @@
   "palette": {
     ".dark-ink": "The chosen row is a light grey, never the space's color, so its icon keeps its ink.",
     ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  },
+  "split": {
+    "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
   }
 }

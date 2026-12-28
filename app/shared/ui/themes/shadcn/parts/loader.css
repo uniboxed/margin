@@ -1,10 +1,12 @@
 /* While something opens: a tile, words under it, one small spinner (in the tile, or before the words when the tile has an icon). */
-.arcadia.shadcn > m-startup { background: var(--load-bg); color: var(--load-fg); font-family: var(--k-font); }
+.arcadia.shadcn > m-startup { background: var(--load-bg); color: var(--load-fg); font: 400 14px/20px var(--k-font); }
 .arcadia.shadcn > m-startup > [m-startup-spin] { display: none; }
 .arcadia.shadcn > m-startup [m-startup-action] { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font: 500 14px/20px var(--k-font); }
 .arcadia.shadcn > m-startup [m-startup-action="skip"] { background: var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-surface-fg); }
+.arcadia.shadcn > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 40px); }
+.arcadia.shadcn > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 96px); }
 .arcadia.shadcn > m-startup:has(> [m-startup-stuck])::after { animation: none; border-color: currentColor; opacity: .4; }
-.arcadia.shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: .94; }
+.arcadia.shadcn:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia.shadcn > m-page-picture { background: var(--frame); }
 .arcadia.shadcn > m-page-picture > [m-picture-label] { background: var(--soft); color: var(--k-surface-fg); }
 .shadcn .opening { justify-self: stretch; display: grid; justify-items: center; gap: 16px; font-family: var(--k-font); }

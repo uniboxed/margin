@@ -7,8 +7,8 @@
 .shadcn :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
 .shadcn .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: shadcn-fade 150ms ease-out both; }
 .shadcn .preview-backdrop.closing .preview-dim { animation: shadcn-out 150ms ease-in both; }
-.shadcn .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 25px 50px -12px rgb(0 0 0 / 40%); pointer-events: none; transform-origin: 50% 40%; animation: shadcn-in 150ms cubic-bezier(.2, .8, .2, 1) both; }
-.shadcn .preview-backdrop.closing .preview-card { animation: shadcn-out 150ms ease-in both; }
+.shadcn .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 25px 50px -12px rgb(0 0 0 / 40%); pointer-events: none; transform-origin: 50% 40%; animation: shadcn-preview-in 150ms cubic-bezier(.2, .8, .2, 1) both; }
+.shadcn .preview-backdrop.closing .preview-card { animation: shadcn-preview-out 150ms ease-in both; }
 .shadcn .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 52px; padding: 0 12px; border-bottom: 1px solid var(--k-surface-line); background: var(--k-surface); pointer-events: auto; }
 .shadcn .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; padding: 0; border-radius: 8px; color: var(--k-surface-muted); font: 500 14px/20px var(--k-font); }
 .shadcn .preview-btn:hover { background: var(--soft); color: inherit; }
@@ -22,9 +22,9 @@
 .shadcn .preview-field::placeholder { color: var(--k-surface-muted); opacity: 1; }
 .shadcn .preview-field:focus { border-color: var(--ring); }
 .shadcn .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.shadcn .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; } /* (the cover, off the window that came) */
 .shadcn .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
 .shadcn .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 10px); top: calc(50% - 10px); box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--k-surface-line); border-top-color: var(--k-surface-fg); border-radius: 50%; animation: shadcn-spin .9s linear infinite; }
-.shadcn .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 .shadcn .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 /* Quick Tab: its field alone, and what it finds under it. */
 .shadcn .preview-backdrop.quick-tab .preview-page { display: none; }
@@ -43,6 +43,8 @@
 .shadcn .quick-option:is(:hover, .chosen) .quick-source { background: light-dark(#ffffff, rgb(255 255 255 / 10%)); }
 /* No header of its own (the app hides the window's): its buttons beside the card. */
 .shadcn .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+/* Growing out of its link, whichever card it is: the whole page dimmed, its header with it. */
+.shadcn .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 .shadcn .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 8px; animation: shadcn-fade 150ms ease-out both; }
 .shadcn .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
 .shadcn .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 2px 5px rgb(0 0 0 / 16%); pointer-events: auto; }
@@ -51,4 +53,8 @@
 .shadcn .preview-round:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .arcadia.shadcn .preview-round svg.k-i { width: 16px; height: 16px; }
 @media (max-width: 530px) { .shadcn .preview-bar { gap: 2px; padding: 0 8px; } }
-@media (prefers-reduced-motion: reduce) { .shadcn .preview-card { animation-name: shadcn-fade; } .shadcn .preview-backdrop.loading .preview-page::after { animation: none; } }
+/* (Its motions end in the names Margin's own card has, which the tests go by.) */
+@keyframes shadcn-preview-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes shadcn-preview-out { to { opacity: 0; } }
+@keyframes shadcn-preview-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shadcn .preview-card { animation-name: shadcn-preview-fade-in; } .shadcn .preview-backdrop.ready .preview-page { transition: none; } .shadcn .preview-backdrop.loading .preview-page::after { animation: none; } }

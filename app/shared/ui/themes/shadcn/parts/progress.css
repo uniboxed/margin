@@ -10,11 +10,11 @@
 .shadcn .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 12px rgb(0 0 0 / 12%); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .shadcn .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--primary) calc(var(--g) * 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
 .shadcn .gesture svg.k-i { width: 18px; height: 18px; }
-.shadcn .gesture.pull { top: 14px; left: calc(50% - 20px); transform: translateY(calc((var(--g) - 1) * 44px)); }
+.shadcn .gesture.pull { top: 14px; left: calc(50% - 20px); transform: translateY(calc((var(--g) - 1) * 24px)); }
 .shadcn .gesture.pull svg { transform: rotate(calc(var(--g) * 300deg)); }
 .shadcn .gesture.swipe { top: calc(50% - 20px); }
-.shadcn .gesture.swipe.back { left: 14px; transform: translateX(calc((var(--g) - 1) * 54px)); }
-.shadcn .gesture.swipe.forward { right: 14px; transform: translateX(calc((1 - var(--g)) * 54px)); }
+.shadcn .gesture.swipe.back { left: 14px; transform: translateX(calc((var(--g) - 1) * 24px)); }
+.shadcn .gesture.swipe.forward { right: 14px; transform: translateX(calc((1 - var(--g)) * 24px)); }
 .shadcn .gesture.swipe.forward svg { scale: -1 1; }
 .shadcn .gesture.armed { background: var(--primary); color: var(--on-primary); }
 .shadcn .gesture.done { opacity: 0; transition: opacity 180ms ease-out 140ms; }

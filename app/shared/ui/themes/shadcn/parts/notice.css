@@ -10,4 +10,3 @@
 .shadcn .notice button.primary:is(:hover, :active) { background: color-mix(in srgb, var(--primary) 88%, var(--k-surface)); }
 .shadcn .notice button.danger:is(:hover, :active) { background: #c81e1e; }
 .shadcn .notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) { .shadcn .notice { animation: shadcn-in 140ms ease-out; } }

@@ -33,8 +33,8 @@
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { grid-template-columns: calc(16px + var(--k-lead)) repeat(3, var(--k-btn)) minmax(0, 1fr) auto var(--k-last); }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { top: auto; margin: 0 var(--k-pad) 0 0; }
 /* Where the window's dragged: the sidebar's part of the row (the switcher over it takes its own presses), and the header between
-   where you are and the tools at its end. */
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: calc(var(--k-pad) + var(--k-lead) + 32px); right: auto; width: calc(var(--width) - var(--k-pad) - var(--k-lead) - 32px); }
+   where you are and the tools at its end. (The first takes the pointer, or a double-click there is one on the sidebar's empty part.) */
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: calc(var(--k-pad) + var(--k-lead) + 32px); right: auto; width: calc(var(--width) - var(--k-pad) - var(--k-lead) - 32px); pointer-events: auto; }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: auto; right: 40px; width: calc(var(--width) - 40px); }
 /* (With the switcher in this row, only the strip over it.) */
 .arcadia.shadcn:is(:not([data-mode="windowed"]), [data-side="right"]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { top: calc(-1 * var(--k-caption)); bottom: auto; height: var(--k-caption); }

@@ -22,7 +22,7 @@ the grid below.
 |---|---|---|
 | sidebar and window | `#fafafa` | `#171717` |
 | page, header | `#ffffff` | `#0a0a0a` |
-| what floats | `#ffffff` | `#171717` |
+| what floats | `#ffffff` | `#1c1c1c` |
 | words, muted words | `#0a0a0a`, `#666666` | `#fafafa`, `#a1a1a1` |
 | under the pointer, in front | 4 % black, `#ebebeb` | 6 % white, `#2b2b2b` |
 | destructive | `#c70a10` | `#ff6467` |
