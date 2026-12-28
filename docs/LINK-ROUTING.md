@@ -164,7 +164,8 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   while a quick window has the keys (core shortcuts.rs `guards_quick_keys`: Safari's own Open File… everywhere else);
   ⌘↩ in its page too. Every other key is Safari's (⌘W closes it as Safari does). Safari's toolbar button of the
   first build (`action`) is gone.
-- **Kept on its window** (the follower, research below): every millisecond the window's composed transform
+- **Kept on its window** (the follower, research below): every millisecond while the window moves or may be about to (30 times a
+  second while it's still, 4 while it's hidden: `QuickBarPace`) the window's composed transform
   (`SLSGetCatenatedWindowTransform`, row 46 of PRIVATE-APIS.md) is the cheap gate; only while it changes is the
   window's drawn box read (the window list) and the bar's own transform set to lie over its top at its scale
   (`SLSSetWindowTransform` on Margin's panel, row 47). Moved by a drag of the bar (Accessibility moves the window: 1.6 ms

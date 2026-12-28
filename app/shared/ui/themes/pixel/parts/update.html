@@ -1,0 +1,14 @@
+
+    <!-- Only with an update the app says there is; its controls wait until the app can do them. -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title"><!-- icon: gift --><svg></svg><span>New Margin Version Available</span></div>
+          <div class="release-controls">
+            <button disabled aria-description="Unavailable">Automatic Updates</button>
+            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+          </div>
+        </div>
+      </div>
+    </m-if>
+

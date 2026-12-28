@@ -1,0 +1,55 @@
+/* A site's look changed: a narrow sign, white plates for what it does, the color's field a piece of map. */
+@layer margin-boosts {
+  dialog { background: rgb(20 23 27 / 42%); font: 500 14px/20px var(--k-font); }
+  .editor { background: none; padding: 10px; }
+  .editor .ui-window { width: min(216px, 100%); border-radius: 6px; background: linear-gradient(var(--t-sign) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); }
+  .editor .ui-bar { gap: 2px; height: 44px; min-height: 0; padding: 8px 5px 3px 6px; border: 0; background: linear-gradient(var(--t-sign) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; }
+  .editor .ui-bar .reset { order: 1; margin-left: auto; }
+  .editor .ui-bar .dismiss { order: 2; }
+  .editor .ui-bar button { width: 28px; height: 28px; min-height: 28px; border-radius: 3px; color: #ffffff; }
+  .editor .ui-bar .browse { flex: 0 1 auto; justify-content: flex-start; width: auto; padding: 0 8px; background: none; color: #ffffff; font: 600 16px/22px var(--k-font); }
+  .editor .ui-bar .browse:hover { background: #3b424b; }
+  .browse svg { opacity: 1; }
+  .editor .ui-bar .dismiss svg { width: 14px; height: 14px; padding: 0; border-radius: 0; background: none; }
+  .editor .ui-bar .dismiss path { stroke: currentColor; stroke-width: 2.4; }
+  .editor section { gap: 9px; padding: 5px 12px 12px; font-size: 14px; }
+  .editor article { border: 0; border-radius: 4px; background: linear-gradient(135deg, transparent 44%, #cbe3f1 44% 60%, transparent 60%), repeating-linear-gradient(#e1e3de 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, #e1e3de 0 1px, transparent 1px 24px), #f7f7f4; box-shadow: none; color: #14171b; }
+  .editor article i { width: 34px; height: 34px; border: 4px solid #14171b; border-radius: 50%; background: radial-gradient(circle, var(--accent) 6px, #ffffff 6.6px); box-shadow: none; }
+  .editor article i::after { top: 34px; right: 22px; width: 18px; height: 18px; border: 3px solid #14171b; border-radius: 50%; background: #ffffff; box-shadow: none; }
+  .editor .samples { padding: 3px; border-radius: 4px; background: #2a2f36; box-shadow: none; }
+  .editor .samples button { min-height: 28px; border-radius: 3px; color: #ffffff; }
+  .editor .samples button:hover { background: #3b424b; color: #ffffff; }
+  .editor .samples button.ui-on, .editor .samples button.ui-on:hover { background: #ffffff; color: #14171b; }
+  .editor .tones { margin-block: 0; padding: 0; background: none; }
+  .editor .tones i { border-radius: 50%; }
+  .editor .tones button.ui-on, .editor .tones button.ui-on:hover { background: none; box-shadow: inset 0 0 0 2px #ffffff; }
+  .editor .tray { gap: 8px; }
+  .editor .well { height: 34px; border: 0; border-radius: 4px; background: #2a2f36; color: #ffffff; font: 600 14px/20px var(--k-font); }
+  .editor .well:hover { background: #3b424b; }
+  .editor .well.on, .editor .well.on:hover { background: #ffffff; color: #14171b; }
+  .editor .well svg { width: 17px; height: 17px; }
+  .editor section > .field { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .editor section > .field .ui-select { width: 100%; opacity: 1; }
+  .editor .tools { gap: 6px; }
+  .editor .tools button { flex: 1; min-height: 28px; padding: 0 4px; font-size: 13px; }
+  .editor input[type="checkbox"] { width: 16px; height: 16px; padding: 0; border: 2px solid currentColor; border-radius: 3px; background: none; }
+  .editor input[type="checkbox"]:checked { background: currentColor; }
+  .editor input[type="checkbox"]::after { content: none; }
+  .editor .ui-foot { gap: 8px; padding: 10px 12px; border-top: 1px solid #3a4049; background: var(--t-sign); }
+  .editor .ui-foot button { min-height: 30px; font-size: 14px; }
+  .editor .ui-foot button:first-child { color: #ff9d99; }
+  .editor .ui-foot button:first-child:hover { background: var(--t-red); color: #ffffff; }
+  .editor small { font-size: 13px; line-height: 18px; }
+  .gallery-title { color: #ffffff; font: 600 19px/26px var(--k-font); }
+  aside { padding: 8px 16px 16px; }
+  aside nav { padding: 0; border: 0; background: none; box-shadow: none; }
+  .ui-window > .ui-foot { position: sticky; z-index: 1; bottom: 0; background: var(--t-sign); }
+  .ui-select { appearance: none; width: 100%; max-width: none; height: 32px; padding: 0 26px 0 10px; background: linear-gradient(45deg, transparent 50%, #ffffff 0) calc(100% - 15px) 50% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, #ffffff 0) calc(100% - 10px) 50% / 5px 5px no-repeat, #2a2f36; }
+  .ui-select:hover { background-color: #3b424b; }
+  article { border: 0; border-radius: 4px; background: #2a2f36; box-shadow: none; }
+  article i { border-radius: 50%; border: 5px solid #14171b; background: radial-gradient(circle, var(--accent) 10px, #ffffff 10.6px); }
+  .gallery .ui-card { gap: 4px; padding: 10px; border: 0; border-radius: 4px; background: #2a2f36; box-shadow: none; }
+  .gallery .ui-card:hover { outline: 2px solid #ffffff; background: #363c45; }
+  .gallery strong { border-radius: 2px; background: linear-gradient(#f7f7f4 0 0) 0 0 / 100% calc(100% - 6px) no-repeat, linear-gradient(var(--accent) 0 0) 0 100% / 100% 6px no-repeat; color: #14171b; font: 600 20px/42px var(--k-font); }
+  .gallery b { font-weight: 600; }
+}

@@ -27,7 +27,7 @@ for (const [name, engine] of ENGINES) {
     test(`${id}: a split's tree (a pane beside a column of two) in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
-        const height = ARCADIA_LOOKS[id]?.bar ? 900 : 800; // (a look with a bar across the window leaves its panes less of it)
+        const height = ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 900 : 800; // (a look with a bar, or a title bar and tools, across the window leaves its panes less of it)
         const context = await browser.newContext({ viewport: { width: 1280, height } });
         const page = await context.newPage();
         const errors: string[] = [];
@@ -95,7 +95,8 @@ for (const [name, engine] of ENGINES) {
         const before = await ev(() => T.rtPaneArrows());
         const hb = before.find((x) => x.id === b)!.height, hc = before.find((x) => x.id === c)!.height;
         const need = Math.round(hb + 40);
-        await ev(({ b, c, need }) => T.rtPaneMin({ [b]: [300, need], [c]: [300, 200] }), { b, c, need });
+        // (c's least small enough that b has the room it asks for, over a look's bar at the foot too.)
+        await ev(({ b, c, need }) => T.rtPaneMin({ [b]: [300, need], [c]: [300, 180] }), { b, c, need });
         const arrow = await eventually(async () => {
           const f = await ev(() => T.rtPaneArrows());
           const ab = f.find((x) => x.id === b)!.arrow;

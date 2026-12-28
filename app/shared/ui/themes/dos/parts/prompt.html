@@ -1,0 +1,14 @@
+<!-- Margin's questions: the question itself on a white strip in the frame's first line, the rest under it. -->
+<template m-part="prompt">
+  <div class="prompt-layer">
+    <div class="prompt gbox" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+      <div class="prompt-title">{{prompt.title}}</div>
+      <div class="prompt-text">{{prompt.text}}</div>
+      <div class="prompt-actions">
+        <m-for each="prompt.actions" as="a">
+          <button class="btn" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+        </m-for>
+      </div>
+    </div>
+  </div>
+</template>

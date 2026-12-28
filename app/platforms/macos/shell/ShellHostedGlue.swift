@@ -384,6 +384,7 @@ extension Shell {
             if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
             session?.windowClosed(id, quitting: quitting)
         }
+        session.onCallOver = { [weak windows] in windows?.sendStates() }
         let changed = session.onChange
         session.onChange = { [weak self] in
             changed?()

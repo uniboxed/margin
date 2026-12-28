@@ -1,0 +1,107 @@
+/* The Library: a window beside the page's, under the list's bar, which has rolled up (sidebar.css). */
+.arcadia.platinum:not([m-sidebar-fixed]) { --library-width: max(min(560px, 100vw - 200px), var(--width)); }
+.platinum .library { position: absolute; z-index: 1; top: calc(var(--o-gap) + 28px); left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 calc(var(--o-gap) + 6px) var(--o-gap) var(--o-gap); color: var(--o-ink); font: 12px/16px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: calc(var(--o-gap) + 28px); bottom: var(--k-foot); }
+.arcadia.platinum:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.platinum[data-side="right"] .library { left: auto; right: 0; padding-left: calc(var(--o-gap) + 6px); padding-right: var(--o-gap); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.platinum .library > .lib-controls { display: none; }
+.arcadia.platinum.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.platinum[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) -8px 0); }
+.arcadia.platinum[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 -8px calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.platinum .lib-win { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+.platinum .lib-far { margin-right: 2px; }
+.platinum .lib-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.arcadia.platinum[data-side="right"] .lib-body { flex-direction: row-reverse; }
+/* Its sections: bevel buttons, their names below. */
+.platinum .lib-rail { flex: none; box-sizing: border-box; width: 104px; display: flex; flex-direction: column; align-items: center; gap: clamp(3px, 1.5vh, 12px); padding: 12px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-right: 1px solid var(--o-line); box-shadow: var(--o-soft); }
+.arcadia.platinum[data-side="right"] .lib-rail { border: 0; border-left: 1px solid var(--o-line); }
+.platinum .lib-section { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100px; padding: 0; outline: 0; }
+.platinum .lib-section > .pt-bev { width: 52px; height: 36px; box-shadow: var(--o-up2); }
+.platinum .lib-label { max-width: 100%; padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/14px var(--k-font); }
+.platinum .lib-section:hover > .pt-bev { background: var(--o-hover); }
+.platinum .lib-section:is(.active, :active) > .pt-bev { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); }
+.platinum .lib-section:focus-visible > .pt-bev { outline: 2px solid var(--o-ring); }
+@media (max-height: 560px) { .platinum .lib-section > .pt-bev { height: 26px; } .platinum .lib-section .pt-big { width: 21px; height: 18px; } }
+.platinum .lib-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; outline: 0; background: var(--o-pane); }
+.platinum .lib-top { gap: 10px; height: 38px; padding: 0 12px; }
+.platinum .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; }
+.platinum .lib-search > input { flex: 1; }
+.platinum .lib-filter > svg { width: 16px; height: 16px; margin: -1px -1px 0 -3px; }
+.platinum .lib-filter:is(.active, [aria-expanded="true"]) { background: var(--o-hl); }
+/* When it was closed: option buttons in a row. */
+.platinum .lib-ranges { flex-wrap: wrap; gap: 2px 16px; min-height: 28px; padding: 3px 12px; }
+.platinum .lib-range { position: relative; display: flex; align-items: center; gap: 6px; height: 22px; padding: 1px 0 0; font: 12px/16px var(--o-bold); outline: 0; }
+.platinum .lib-range::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: -1px; border: 1px solid #000000; border-radius: 50%; background: radial-gradient(circle, transparent 3px, var(--o-face) 3.5px), var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
+.platinum .lib-range.active::before { background: radial-gradient(circle, #000000 2.6px, var(--o-face) 3.1px); }
+.platinum .lib-range:hover::before { background-color: var(--o-hover); }
+.platinum .lib-range:focus-visible { outline: 2px solid var(--o-ring); }
+/* The list by its columns. */
+.platinum .lib-head { flex: none; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 16px; }
+.platinum .lib-head > .pt-th:first-child { padding-left: 48px; }
+.platinum .lib-head > .pt-th:nth-child(2) { border-left: 1px solid var(--o-line); }
+.platinum .lib-head > i { padding: 0; border-left: 1px solid var(--o-line); }
+.platinum .lib-list { flex: 1; min-height: 0; background: var(--o-list); }
+.platinum .lib-day { display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 24px; margin: 0; padding: 1px 8px 1px 7px; border-bottom: 1px solid var(--o-rule); font: 12px/16px var(--o-bold); }
+.platinum .lib-row { position: relative; box-sizing: border-box; height: 24px; border-bottom: 1px solid var(--o-rule); }
+.platinum .lib-row:is(:hover, :focus-within) { background: var(--o-hover); }
+.platinum .lib-link { display: flex; align-items: center; gap: 7px; height: 100%; padding-left: 25px; outline: 0; }
+.platinum .lib-link:focus-visible { box-shadow: inset 0 0 0 2px var(--o-ring); }
+.platinum :is(.lib-row, .lc-row) :is(.fav, .avatar, .fav.app) { flex: none; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
+.platinum .lib-text { flex: 1; min-width: 0; display: flex; padding-top: 1px; }
+.platinum .lib-title { min-width: 0; padding-right: 10px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .lib-text { --name: calc((100% + 48px) * .5745 - 48px); }
+.platinum .lib-title { flex: 0 0 var(--name); margin: 0; }
+.platinum .lib-sub { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }
+.platinum .lib-link:active .lib-title { flex-basis: auto; max-width: var(--name); padding: 0 4px 0 3px; margin: 0 auto 0 -3px; background: var(--o-chip); color: var(--o-chip-ink); }
+.platinum .lib-tools { position: absolute; top: 1px; right: 3px; display: none; }
+.platinum .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.platinum .lib-tool { width: 26px; height: 21px; }
+.platinum .lib-tool + .lib-tool { margin-left: -1px; }
+.platinum .lib-note { flex: none; margin: 0; padding: 4px 12px 3px; border-top: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft); text-align: center; color: var(--o-ink); }
+.platinum .lib-empty { margin: auto; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 290px; text-align: center; }
+.platinum .lib-empty-title { font: 12px/16px var(--o-bold); }
+.platinum .lib-empty-text { margin: 0; text-wrap: pretty; }
+.platinum .lib-further { margin-top: 8px; }
+.platinum .lib-x { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; border: 1px solid #222222; background: linear-gradient(135deg, #999999 12%, #ffffff 92%); }
+/* Spaces: each a window on the desktop, in the order of their tabs. */
+.arcadia.platinum.library-wide .lib-main { background: var(--o-weave), var(--ground); }
+.platinum .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 18px 18px 20px; overflow-x: auto; overscroll-behavior: contain; }
+.platinum .lib-card { position: relative; flex: none; width: 250px; height: 100%; background: none; }
+.platinum .lib-card .pt-space { --c: var(--card-color, var(--space-default)); }
+.platinum .lib-card.iconless .lc-emoji { display: none; }
+.platinum .lc-win { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+.platinum .lib-card:not(.active) .lc-head { --o-rib1: transparent; --o-rib2: transparent; }
+.platinum .lc-head { cursor: grab; }
+.platinum .lc-open { display: flex; align-items: center; gap: 4px; min-width: 0; height: 16px; margin-top: -2px; font: 12px/16px var(--o-bold); outline: 0; }
+.platinum .lc-open:hover .lc-name { background: var(--o-hover); }
+.platinum .lc-open:focus-visible { outline: 2px solid var(--o-ring); }
+.platinum .lc-name { min-width: 0; padding: 1px 1px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .lc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.platinum .lc-strip { gap: 8px; height: 30px; padding: 0 7px; }
+.platinum .lc-profile { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }
+.platinum .lc-edit { margin-left: auto; }
+.platinum .lc-list { flex: 1; min-height: 0; background: var(--o-col); }
+.platinum .lc-row { position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: var(--k-row); padding: 0 8px 1px calc(9px + min(var(--depth, 0) * 18px, 40%)); border-bottom: 1px solid var(--o-rule); outline: 0; }
+.platinum a.lc-row:hover { background: var(--o-hover); }
+.platinum .lc-row:focus-visible { box-shadow: inset 0 0 0 2px var(--o-ring); }
+.platinum .lc-title { min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .lc-folder .folder-icon { position: relative; flex: none; width: 16px; height: 16px; }
+.arcadia.platinum .library .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.arcadia.platinum .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.platinum .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.platinum .lc-split { justify-content: space-between; padding: 0 0 1px 32px; }
+.platinum .lc-clear { height: 21px; margin-bottom: -1px; padding: 1px 8px 0; border: solid var(--o-line); border-width: 0 0 1px 1px; background: var(--o-head); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-lo2); font: 12px/16px var(--k-font); }
+.platinum .lc-clear:hover { background: var(--o-hover); }
+.platinum .lc-foot { justify-content: space-between; gap: 8px; height: 28px; padding: 0 5px 0 8px; border-top: 1px solid var(--o-line); border-bottom: 0; }
+.platinum .lc-move { flex: 1; height: 9px; background: var(--o-dots); cursor: grab; }
+.platinum .lc-more { width: 28px; height: 21px; }
+.platinum .lib-card.m-dragging { z-index: 1; opacity: .85; }
+.platinum.m-drag-space .lib-card { transition: transform 150ms steps(6); }
+.platinum.m-drag-space .lib-card.m-dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) { .platinum.m-drag-space .lib-card { transition: none; } }
+/* As narrow as the sidebar: the sections by their drawings alone. */
+.arcadia.platinum[m-sidebar-fixed] .lib-rail { width: 58px; }
+.arcadia.platinum[m-sidebar-fixed] .lib-section { width: 52px; }
+.arcadia.platinum[m-sidebar-fixed] .lib-section > .pt-bev { width: 40px; height: 32px; }
+.arcadia.platinum[m-sidebar-fixed] :is(.lib-label, .lib-filter, .lib-search > .pt-word, .lib-head) { display: none; }

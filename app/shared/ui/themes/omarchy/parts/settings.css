@@ -1,0 +1,45 @@
+/* An editor's window: the page's tile, its name as a block in the head, files at the left, a status line under both. */
+:where(.omarchy) .settings-page { box-sizing: border-box; display: grid; grid-template: 32px minmax(0, 1fr) 26px / 200px minmax(0, 1fr); height: 100%; background: var(--o-bg); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+.arcadia.omarchy.newtab .launcher-slot:has(> .settings-page, > .brief-page, > [data-theme-store]) { overflow: visible; box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
+:where(.omarchy) .settings-head { grid-column: 1 / -1; display: flex; align-items: flex-start; }
+:where(.omarchy) .settings-title { display: flex; align-items: center; gap: 8px; height: 26px; margin: 0; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; }
+.arcadia.omarchy .settings-page svg.k-i { flex: none; width: 16px; height: 16px; }
+:where(.omarchy) .settings-key { padding-left: 12px; color: var(--o-muted); line-height: 26px; }
+:where(.omarchy) .settings-nav { overflow-y: auto; overscroll-behavior: none; padding: 4px 4px 12px; border-right: 1px solid var(--o-hair); }
+:where(.omarchy) .settings-search { display: flex; align-items: center; gap: 8px; height: 28px; margin-bottom: 6px; padding: 0 8px 0 12px; border: 1px solid var(--o-line); background: var(--o-fill); }
+:where(.omarchy) .settings-search .o-slash { flex: none; fill: var(--o-cyan); }
+:where(.omarchy) .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: inherit; }
+:where(.omarchy) .settings-search input::placeholder { color: var(--o-muted); opacity: 1; text-overflow: ellipsis; }
+:where(.omarchy) .settings-search:hover { background: var(--o-hover); }
+:where(.omarchy) .settings-search:focus-within { border-color: var(--o-fg); }
+:where(.omarchy) .settings-categories { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+:where(.omarchy) .settings-category { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px; color: var(--o-fg); font: inherit; text-align: left; outline: none; }
+:where(.omarchy) .settings-category:hover { background: var(--o-hover); }
+:where(.omarchy) .settings-category:active { background: var(--o-press); }
+:where(.omarchy) .settings-category.selected { background: var(--o-hover); color: var(--o-ink); font-weight: 500; }
+:where(.omarchy) .settings-category.selected:hover { background: var(--o-cur); }
+:where(.omarchy) .settings-category:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
+:where(.omarchy) .category-icon { flex: none; display: grid; width: 16px; height: 16px; }
+:where(.omarchy) .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .settings-pane { --o-line-from: 1; overflow-y: auto; overscroll-behavior: none; padding: 4px 0 40px; }
+/* (Its name is in the files' list and the status line; said here for who listens.) */
+:where(.omarchy) .pane-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+:where(.omarchy) .pane-help { display: flex; margin: 0; padding: 6px 14px 6px 0; color: var(--o-muted); font-size: 12px; font-style: italic; line-height: 18px; counter-reset: line; }
+:where(.omarchy) .pane-help::before { content: counter(line); counter-increment: line; box-sizing: border-box; flex: none; width: 44px; padding-right: 14px; font-style: normal; text-align: right; }
+:where(.omarchy) .pane-help .o-hash { flex: none; height: 18px; margin-right: 7px; fill: currentColor; }
+:where(.omarchy) .pane-help span { max-width: 640px; }
+:where(.omarchy) .settings-status { grid-column: 1 / -1; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
+:where(.omarchy) .mode { height: 26px; padding: 0 8px 0 12px; background: var(--o-block); color: var(--o-bg); font-weight: 700; line-height: 26px; }
+:where(.omarchy) .mode-end { width: 9px; height: 26px; background: var(--o-block); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+:where(.omarchy) .status-page { padding-left: 10px; text-transform: lowercase; }
+:where(.omarchy) .settings-page:not(:has(input:not(.toggle):focus, textarea:focus)) .mode-insert, :where(.omarchy) .settings-page:has(input:not(.toggle):focus, textarea:focus) .mode-normal { display: none; }
+/* (A narrow tile: the files as signs alone; the search is its / until it's typed in, then over the file.) */
+:where(.omarchy) .launcher-slot:has(> .settings-page) { container: settings / inline-size; }
+@container settings (max-width: 620px) { :where(.omarchy) .settings-page { grid-template-columns: 162px minmax(0, 1fr); } }
+@container settings (max-width: 460px) {
+  :where(.omarchy) .settings-page { grid-template-columns: 44px minmax(0, 1fr); }
+  :where(.omarchy) .settings-nav { position: relative; z-index: 1; overflow: visible; }
+  :where(.omarchy) .category-label { display: none; }
+  :where(.omarchy) .settings-search { box-sizing: border-box; width: 36px; }
+  :where(.omarchy) .settings-search:focus-within { width: 220px; background: var(--o-bg); }
+}

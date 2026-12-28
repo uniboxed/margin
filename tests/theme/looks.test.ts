@@ -3,7 +3,7 @@
 // nothing taken out and all its fonts; the sidebar's button is in the window's corner, windowed or full screen, on
 // either side; every button of its top can be pressed, none of them where a drag moves the window; the page starts
 // under its bar, and with the sidebar hidden or Margin's toolbar on it's where a page is without one; the space's name
-// clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest.
+// clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest; Copy has one sign.
 // A look is held to the rest of what Arcadia is by the theme tests that take each theme in turn, when it's named
 // (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`. One look alone, while
 // working on it: MARGIN_TEST_LOOK=<id>.
@@ -44,16 +44,18 @@ for (const [name, engine] of ENGINES) {
       const read = () => page.evaluate(async () => {
         await T.rtFrames(2);
         const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
-        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
+        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!; // (Macintosh has two: the page is a window by itself, with a title bar)
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
+        // (Each once: with a bar across the top the address is one of its buttons. Macintosh has two bars: the page is a window by itself.)
+        const pressed = [...new Set([...side.querySelectorAll('.top button, .lid .nav'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b);
-        return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
+        // (Reload may stand in the address, as Files has it; MS-DOS has the three in the page's frame.)
+        const three = [...side.querySelectorAll('.top .nav, .address-bar .nav, .lid .nav')].map(box).filter((b) => b);
+        return { pressed, three, lid: box(side.querySelector('.lid')), capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 
@@ -71,13 +73,18 @@ for (const [name, engine] of ENGINES) {
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
         }
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
-        // (Beside the window's buttons, or under them where the look has a title bar.)
-        const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
+        // (Beside the window's buttons, or under them where the look has a title bar. The corner is the title bar's own, which
+        // starts beside the sidebar where the page is a window by itself; with a strip on the page's box, at its end by the sidebar.)
+        const bar = await page.evaluate(() => { const r = document.querySelector('.look-strip .strip')?.getBoundingClientRect(); return r?.width ? [Math.max(0, r.left), Math.min(innerWidth, r.right)] : [0, innerWidth]; });
+        const corner = (side === 'left' ? now.toggle!.left - bar[0] : bar[1] - now.toggle!.right) - (look.lid ? wide : 0);
         const lead = await page.evaluate((side) => {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
         }, side);
-        assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
+        // (MS-DOS has it in its panel's own frame, at the end of the line its name is in.)
+        if (id === 'dos') assert.ok(now.toggle!.left > now.side!.left + wide / 2 && now.toggle!.right <= now.side!.right && now.toggle!.top < 48, `${at}: the sidebar's button in its own frame ${JSON.stringify([now.toggle, now.side])}`);
+        else if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
+        else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
       }
@@ -87,7 +94,9 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-        assert.ok(hidden[0] <= 8 && hidden[1] <= 8 && hidden[2] >= W - 16 && hidden[3] >= H - 16, `hidden: no bar, the page all of the window (${hidden})`);
+        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it.)
+        const [beside, over, under] = id === 'dos' ? [9, 20, 15] : [8, 8, 8];
+        assert.ok(hidden[0] <= beside && hidden[1] <= over && hidden[2] >= W - 2 * beside && hidden[3] >= H - over - under, `hidden: no bar, the page all of the window (${hidden})`);
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
         // (It slides out: looked at again until it's there, as its address is measured a moment after it.)
         await eventually(async () => {
@@ -95,9 +104,17 @@ for (const [name, engine] of ENGINES) {
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read(), strip = await page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().height ?? 0);
+        const barred = await read(), strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
         assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+      }
+      // Copy, in the address and in Margin's toolbar: the link alone (or its word, in MS-DOS), its checkmark not drawn over it before it's copied.
+      // (The address's found by its name: a drawn button keeps no m-action.)
+      for (const [where, pageToolbar] of [['.address-tool[aria-label="Copy URL"]', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
+        await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar } } as any); }, pageToolbar);
+        await read();
+        const drawn = await page.locator(where).first().evaluate((el) => [...el.querySelectorAll('svg, svg > g[class^=mark], :scope > b')].filter((mark) => !mark.querySelector('g[class^=mark]') && getComputedStyle(mark).display !== 'none' && Number(getComputedStyle(mark).opacity) > 0).length);
+        assert.equal(drawn, 1, `${where}: one sign (${drawn})`);
       }
       assert.deepEqual(errors, []);
       await page.close();

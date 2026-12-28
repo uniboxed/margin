@@ -1,0 +1,31 @@
+  <!-- The space editor, under the space's name: the Information window of what's chosen: its sign, its name, a pattern for its
+       color, its profile, its theme. -->
+  <template m-part="space-editor">
+    <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
+      <div class="mac-bar on"><button class="mac-box mac-x" m-attr:aria-label="{{editor.labels.cancel}}" m-action="editor.cancel"><svg class="bx" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v9h-1zM10 1h1v9h-1zM0 10h11v1h-11z"></path></svg><svg class="bp" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v4h-1zM5 1h1v2h-1zM10 1h1v4h-1zM2 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM0 5h3v1h-3zM8 5h3v1h-3zM0 6h1v4h-1zM10 6h1v4h-1zM3 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v2h-1zM8 8h1v1h-1zM0 10h11v1h-11z"></path></svg></button><span class="mac-title">{{editor.labels.title}}</span></div>
+      <div class="editor-body">
+        <div class="row">
+          <span class="ed-sign mac-pop"><input class="emoji" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false"></span>
+          <input class="name mac-field-in" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+          <m-for each="editor.colors" as="c">
+            <button class="swatch mac-tile" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-attr:data-pattern="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
+        <div class="ed-rule"></div>
+        <m-if test="editor.hasProfiles">
+          <button class="theme-choice mac-pop" aria-haspopup="menu" m-action="menu.open" m-arg="profile"><span>{{editor.profileLabel}}</span></button>
+        </m-if>
+        <m-if test="editor.hasThemes">
+          <button class="theme-choice mb" m-action="themes.open" m-arg="{{editor.id}}"><span>{{editor.themeLabel}}</span></button>
+        </m-if>
+        <div class="row actions">
+          <button class="delete mb" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+          <span class="spacer"></span>
+          <button class="ed-cancel mb" m-action="editor.cancel">{{editor.labels.cancel}}</button>
+          <button class="primary mb mb-go" m-action="editor.save">{{editor.labels.save}}</button>
+        </div>
+      </div>
+    </div>
+  </template>

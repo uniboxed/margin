@@ -1,0 +1,24 @@
+/* A page on its way: a pill of dots over its top edge's middle, a red light running along them. */
+.dots .loader { position: absolute; z-index: 4; top: 4px; left: calc((var(--card-left) + 100% - var(--card-far)) / 2 - 63px); right: auto; overflow: hidden; box-sizing: border-box; width: 126px; height: 12px; border-radius: 6px; background: radial-gradient(circle, light-dark(#b9b9bf, #55555b) 1.9px, transparent 2.4px) 3px 3px / 8px 6px content-box var(--card); padding: 3px; box-shadow: 0 0 0 1px var(--k-line); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 200ms linear, visibility 0s linear 200ms; }
+.dots[data-side="right"] .loader { left: calc((var(--card-far) + 100% - var(--card-left)) / 2 - 63px); }
+.dots.loading .loader { visibility: visible; opacity: 1; transition: opacity 120ms linear; }
+.dots:is([m-page-state="loading"], [m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .loader { visibility: hidden; }
+.dots .loader .run { position: absolute; top: 3px; left: 3px; width: 24px; height: 6px; background: radial-gradient(circle, var(--red) 2.3px, transparent 2.8px) 0 0 / 8px 6px; }
+@keyframes dots-run { from { transform: translateX(-24px); } to { transform: translateX(120px); } }
+@media (prefers-reduced-motion: no-preference) { .dots.loading .loader .run { animation: dots-run 1.35s steps(18, end) infinite; } }
+@media (prefers-reduced-motion: reduce) { .dots .loader, .dots.loading .loader { transition: none; } .dots .loader .run { transform: translateX(48px); } }
+
+.dots .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 28px; background: var(--card); box-shadow: var(--line), 0 8px 24px rgb(0 0 0 / 22%); color: var(--k-fg); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.dots .gesture svg.k-i { width: 27px; height: 27px; }
+.dots .gesture.pull { top: calc(var(--gesture-top, 0px) + 10px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 28px); transform: translateY(calc((var(--g) - 1) * 66px)); }
+.dots .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 270deg)); }
+.dots .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 28px); }
+.dots .gesture.swipe.back { left: calc(var(--gesture-left, 0px) + 10px); transform: translateX(calc((var(--g) - 1) * 66px)); }
+.dots .gesture.swipe.forward { right: calc(var(--gesture-right, 0px) + 10px); transform: translateX(calc((1 - var(--g)) * 66px)); }
+.dots .gesture.swipe.forward svg.k-i { scale: -1 1; }
+.dots .gesture.armed { background: var(--turned); color: var(--on-turned); }
+.dots .gesture.done { opacity: 0; transition: opacity 200ms linear 160ms, translate 300ms var(--d-out); }
+.dots .gesture.swipe.back.done { translate: 24px 0; }
+.dots .gesture.swipe.forward.done { translate: -24px 0; }
+.dots .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .dots .gesture { transition: none; translate: none !important; } }

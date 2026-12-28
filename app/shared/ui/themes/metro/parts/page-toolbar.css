@@ -1,0 +1,41 @@
+/* The bar over the page, flat in the page's own color or the application bar's: plain signs, the address as words. */
+.metro m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--chrome)); --m-toolbar-color: var(--m-tab-ink, var(--chrome-ink)); padding: 0 8px; border-bottom: 0; font: 400 15px/1.333 var(--k-font); }
+/* (Each as high as the bar, to press.) */
+.metro m-page-toolbar > div { align-self: stretch; align-items: stretch; }
+.metro m-page-toolbar button { width: 36px; height: auto; align-self: stretch; border-radius: 0; }
+.metro m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 40px; }
+.metro m-page-toolbar button svg.k-i { width: 20px; height: 20px; }
+/* Copied: a check in the link's place for a moment. */
+.metro m-page-toolbar button[data-tool=copy] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.metro m-page-toolbar button[data-tool=copy] svg.k-i > g:nth-child(2), .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:first-child { opacity: 0; animation: none; }
+.metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; animation: none; }
+.metro m-page-toolbar button:enabled:active { background: var(--fill); color: #fff; }
+.metro m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 16%, transparent); }
+.metro m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.metro m-page-toolbar .m-tool-url { padding: 0 10px; background: none; font-size: 17px; font-weight: 300; }
+.metro[m-page-toolbar=compact] m-page-toolbar { padding: 0; }
+.metro[m-page-toolbar=compact] m-page-toolbar .m-tool-url { font-size: 16px; }
+.metro[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 28px; margin-right: -8px; }
+/* Reload and Stop in one place. */
+.metro m-page-toolbar .m-tool-stop { position: absolute; }
+.metro m-page-toolbar:not([m-loading]) .m-tool-stop, .metro m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+/* On a site made here: hazard bands no phone had, but the address says it's being worked on. */
+.metro m-page-toolbar[m-developer] { --m-toolbar-background: var(--fill); --m-toolbar-color: #fff; gap: 0; padding: 0 6px 0 0; }
+.metro m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 8px 0 14px; box-shadow: none; font: 500 13px ui-monospace, monospace; }
+.metro m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 32px; }
+.metro m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.metro m-page-toolbar[m-developer] button:enabled:active { background: #fff; color: var(--fill); }
+.metro m-page-toolbar button:disabled { opacity: .5; }
+@container (max-width: 680px) { .metro m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
+.metro m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { animation: metro-over 160ms var(--metro-out); }
+  .metro m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); transition: transform 280ms var(--metro-out); }
+}
+/* A pane's own bar, and the name over an app. */
+.metro m-chrome { font: 400 15px/1.333 var(--k-font); }
+.metro m-chrome-bar { gap: 10px; padding: 0 12px 0 16px; border-bottom: 0; background: var(--chrome); color: var(--chrome-ink); }
+.metro[m-background] m-chrome-bar { --muted: var(--k-surface-muted); }
+.metro m-chrome-title { font-size: 20px; font-weight: 300; text-transform: lowercase; }
+.metro m-chrome-host { padding: 0; background: none; color: var(--k-surface-muted); font-size: 14px; opacity: 1; }
+.metro[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }

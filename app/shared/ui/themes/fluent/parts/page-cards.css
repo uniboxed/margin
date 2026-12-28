@@ -1,0 +1,5 @@
+/* (What stands in the page's place: its ground and its ring are in loader.css; here, its words and buttons.) */
+@layer margin-page-cards {
+  .ui-note { color: inherit; font: 400 14px/20px var(--k-font); }
+  .ui-button { box-sizing: border-box; min-width: 120px; min-height: 32px; padding: 4px 12px 5px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); text-align: center; }
+}

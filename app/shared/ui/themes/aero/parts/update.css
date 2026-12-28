@@ -1,0 +1,8 @@
+/* The information bar's pale yellow, at the foot of the pane. */
+.aero .release-slot { flex: none; padding: 0; }
+.arcadia.aero .release-card { padding: 8px 9px 9px; border-top: 1px solid light-dark(#d9c98a, #0c151d); background: linear-gradient(light-dark(#fffef4, #3d3a26), light-dark(#fff8d2, #302e1d)); color: var(--k-fg); font: 13px/1.35 var(--k-font); }
+.aero .release-title { display: flex; align-items: center; gap: 7px; }
+.aero .release-title svg { flex: none; width: 18px; height: 18px; }
+.aero .release-controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.arcadia.aero .release-controls .w-button { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
+.aero .release-card:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }

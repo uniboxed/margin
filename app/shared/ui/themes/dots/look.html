@@ -1,0 +1,7 @@
+<!-- part: controls -->
+<!-- (The window's buttons: three dots, the first the red one. Under the pointer each comes apart into its sign, in dots too.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button window-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><circle class="whole" cx="6" cy="6" r="5"/><path class="sign" d="M2 2h.01M10 2h.01M6 6h.01M2 10h.01M10 10h.01"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><circle class="whole" cx="6" cy="6" r="5"/><path class="sign" d="M2 6h.01M6 6h.01M10 6h.01"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><circle class="whole" cx="6" cy="6" r="5"/><path class="sign grow" d="M6 2h.01M10 2h.01M10 6h.01M2 6h.01M2 10h.01M6 10h.01"/><path class="sign shrink" d="M6 2h.01M6 6h.01M2 6h.01M10 6h.01M6 10h.01"/></svg></button>
+</m-window-controls>

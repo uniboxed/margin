@@ -1,0 +1,36 @@
+/* Round widgets, up to four side by side; where there's more room than for a circle, pills. A dot at the edge says one is
+   open, the red one that it's in front. */
+.dots .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); margin: 0 0 8px; }
+.dots .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(5.5 * (var(--k-tile) + var(--k-tile-gap))); scrollbar-width: none; }
+.dots .margin-sidebar .favorite-tile { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: var(--k-tile); border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); cursor: default; text-decoration: none; }
+.dots .margin-sidebar .favorite-tile:hover { background: var(--k-field-hover); }
+.dots .margin-sidebar .favorite-tile .avatar { flex: none; width: 20px; height: 20px; margin: 0; }
+.dots .margin-sidebar .favorite-tile .avatar.app { width: 26px; height: 26px; margin: 0; }
+.dots .margin-sidebar .favorite-tile .avatar.letter { border-radius: 50%; font-size: 12px; }
+.dots .margin-sidebar .favorite-tile.muted .avatar { opacity: .5; }
+.dots .margin-sidebar .favorite-tile .look-name { display: none; }
+/* (One by itself has room for its name.) */
+.dots .margin-sidebar .favorite-tile:only-of-type { justify-content: flex-start; padding: 0 20px; }
+.dots .margin-sidebar .favorite-tile:only-of-type .look-name { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 500; }
+.dots .margin-sidebar .favorite-tile.open::after { content: ""; position: absolute; left: calc(50% - 2px); bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--k-muted); }
+.dots .margin-sidebar .favorite-tile.active { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.arcadia.dots .margin-sidebar .favorite-tile.active::after { content: ""; position: absolute; left: calc(50% - 3px); bottom: 4px; width: 6px; height: 6px; border-radius: 50%; background: #d71921; }
+.dots .margin-sidebar .favorite-tile:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.dots .margin-sidebar .favorite-tile .drift-dot { position: absolute; top: 7px; left: 50%; width: 10px; height: 2px; margin-left: -5px; background: radial-gradient(circle, var(--k-muted) 1px, transparent 1.2px) 0 0 / 4px 2px; }
+/* Playing: its speaker on the widget's shoulder. */
+.dots .margin-sidebar .favorite-tile > .fav-sound { position: absolute; z-index: 1; top: -3px; right: -3px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 12px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 13.5px; height: 13.5px; opacity: 1; }
+.dots .margin-sidebar .fav-sound:not(.muted) .k-off, .dots .margin-sidebar .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.dots .margin-sidebar .favorite-tile > .fav-sound:hover { background: var(--k-active); }
+.dots .margin-sidebar .favorite-tile > .fav-sound:active { background: var(--turned); color: var(--on-turned); }
+.dots .margin-sidebar .favorite-tile > .fav-sound:focus-visible { outline: var(--focus); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .margin-sidebar .favorite-tile { transition: transform 200ms var(--d-out); }
+  .dots .margin-sidebar .favorite-tile:active { transform: scale(.94); transition-duration: 60ms; }
+}
+.dots .margin-sidebar .favorites.m-drop-into { outline: 1.5px dashed var(--k-fg); outline-offset: 3px; border-radius: 26px; }
+.dots .favorites-drop { display: none; }
+.dots:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.dots .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; height: var(--k-tile); border: 1.5px dashed var(--k-muted); border-radius: 26px; background: var(--card); }
+.dots .favorites-drop.m-drop-into .favorites-drop-zone { border: 1.5px solid var(--k-fg); background: var(--k-active); }
+.dots.creating .margin-sidebar .favorites { display: none; }

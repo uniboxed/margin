@@ -1,0 +1,45 @@
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out): a window for each group, its
+       name on a plate over the frame; a line for each option, dots from its name to what it's set to, what it does under it. -->
+  <template m-part="settings">
+    <div class="settings-form">
+      <m-for each="settingsForm.groups" as="g">
+        <section class="setting-group" m-attr:data-group="{{g.id}}">
+          <m-if test="g.hasLabel"><h3 class="group-label">{{g.label}}</h3></m-if>
+          <m-if test="g.hasFields">
+            <div class="setting-rows">
+              <m-for each="g.fields" as="f">
+                <m-if test="f.isInfo">
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark"></svg></m-if><span>{{f.label}}</span></p>
+                  <m-else>
+                    <m-if test="f.isButton">
+                      <div class="setting" m-class:joined="{{f.joined}}">
+                        <span class="words">
+                          <m-if test="f.hasTitle"><span class="label">{{f.title}}</span><i class="px-dots" aria-hidden="true"></i></m-if>
+                          <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                        </span>
+                        <button class="setting-button" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+                      </div>
+                      <m-else>
+                        <label class="setting" m-class:disabled="{{f.disabled}}" m-class:stacked="{{f.isList}}" m-class:theme-own="{{f.fromTheme}}">
+                          <span class="words">
+                            <span class="label">{{f.label}}</span><i class="px-dots" aria-hidden="true"></i>
+                            <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                          </span>
+                          <m-if test="f.isToggle"><span class="px-switch"><input class="toggle" m-input="setting-toggle"><svg viewBox="0 0 32 11" aria-hidden="true"><path class="px-on" d="M4 4h1v3h-1zM4 3h3v1h-3zM4 7h3v1h-3zM6 4h1v3h-1zM8 3h1v1h-1zM8 5h1v3h-1zM8 4h2v1h-2zM10 5h2v1h-2zM11 3h1v2h-1zM11 6h1v2h-1z"></path><path class="px-off" d="M18 4h1v3h-1zM18 3h3v1h-3zM18 7h3v1h-3zM20 4h1v3h-1zM22 4h1v1h-1zM22 6h1v2h-1zM22 5h2v1h-2zM22 3h3v1h-3zM26 4h1v1h-1zM26 6h1v2h-1zM26 5h2v1h-2zM26 3h3v1h-3z"></path></svg></span></m-if>
+                          <m-if test="f.isChoice"><select class="choice" m-input="setting-choice"></select></m-if>
+                          <m-if test="f.isNumber"><input class="number" m-input="setting-number"></m-if>
+                          <m-if test="f.isColor"><input class="color" m-input="setting-color"></m-if>
+                          <m-if test="f.isShortcut"><input class="shortcut" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></m-if>
+                          <m-if test="f.isList"><textarea class="list" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></m-if>
+                        </label>
+                      </m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+              </m-for>
+            </div>
+          </m-if>
+        </section>
+      </m-for>
+    </div>
+  </template>

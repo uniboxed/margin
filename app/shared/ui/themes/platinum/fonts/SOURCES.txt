@@ -1,0 +1,13 @@
+Two bitmap faces, drawn square by square for this theme on 2026-12-28. Nothing
+here was downloaded, and no letter of Charcoal, Chicago, Geneva or any other
+face was traced or copied.
+
+platinum-system.woff2   Platinum System: titles, menus, buttons, labels (12 px, capitals 9 px high, stems 2 px)
+platinum-views.woff2    Platinum Views: lists, fields, running words (12 px, capitals 9 px high, stems 1 px)
+platinum-system.txt, platinum-views.txt   the drawings: a letter a line, its first row, a # a square
+
+Made from the drawings by: node scripts/platinum-fonts.ts (it puts the letters
+with accents together). Latin and Latin Extended; other scripts are drawn in
+the system's own face.
+
+Licence: CC0 1.0 (public domain dedication), see LICENSE-Platinum.txt

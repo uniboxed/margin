@@ -1,0 +1,72 @@
+{
+  "sidebar": {
+    "m-ground=\"float\"": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
+    "[m-background]": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
+    "[m-space-blend-background]": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
+    "[m-scrolling]": "the edge's line comes with the pointer on it alone, never beside the list's scroller",
+    "[m-sidebar-fixed]": "the Library is a popup over the window: nothing behind it moves or shrinks",
+    "[m-page-toolbar]": "the title bar is a row across the window, above the page's toolbar and with or without it"
+  },
+  "top": {
+    "[m-library-swipe]": "the window's buttons are in the title bar, away from the Library"
+  },
+  "address": {
+    "prefers-reduced-motion": "its tools change color alone, nothing moves"
+  },
+  "favorites": {
+    "[m-page-toolbar]": "the favorites are in the panel, under the window"
+  },
+  "title": {
+    "prefers-reduced-motion": "its chevron comes and turns at once, nothing moves",
+    "[data-sidebar]": "the title bar is a row across the window, above the page's toolbar and with or without it",
+    "[m-page-toolbar]": "the title bar is a row across the window, above the page's toolbar and with or without it"
+  },
+  "player": {
+    "prefers-reduced-motion": "its cards come at once, nothing moves",
+    ".paused": "its button says which with its sign, as strong in both"
+  },
+  "update": {
+    "prefers-reduced-motion": "its popup comes at once, nothing moves"
+  },
+  "bottom": {
+    "[m-list-more]": "the panel lies under the window, with its own edge: the list ends at the window's",
+    "[aria-expanded]": "the Library's blue line says it is open (its class \"up\"); + is in the toolbar",
+    "prefers-color-scheme": "the launcher's sign is one shape in one ink, light or dark"
+  },
+  "library": {
+    "[aria-checked]": "the colors on a space's card are the space's editor, drawn in space-editor.css",
+    "[m-background]": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
+    "[m-changed]": "the signs of its places stand still, as Breeze's do",
+    "[m-library-wide-slide]": "the popup takes its size at once, wide or not",
+    "[m-grounded]": "a space's card has the window's gray on its wallpaper, so its words are the window's too"
+  },
+  "progress": {
+    ".framed": "the line lies on the page's upper edge, with a frame or without"
+  },
+  "palette": {
+    ".dark-ink": "the chosen row is in the scheme's blue wash, whatever the site's color",
+    ".folder": "a folder's chip is told by its blue folder"
+  },
+  "notice": {
+    "[data-side]": "notifications come up over the panel's right end, whichever side the sidebar is on"
+  },
+  "launcher": {
+    ".open": "the button says it itself (aria-expanded), and what it opens is right under it"
+  },
+  "toast": {
+    "[data-side]": "notifications come up over the panel's right end, whichever side the sidebar is on"
+  },
+  "page-toolbar": {
+    "[m-background]": "the toolbar takes the page's color, never the space's"
+  },
+  "site-panel": {
+    "[m-pointed]": "a popup of the panel or the toolbar has no arrow",
+    ":hover": "its buttons are Margin's own, drawn with all of them in look.css (margin-controls)",
+    ":active": "its buttons are Margin's own, drawn with all of them in look.css (margin-controls)",
+    "[aria-expanded]": "Extensions has its chevron, and what it opens is right under it",
+    "prefers-reduced-motion": "it comes at once, nothing moves"
+  },
+  "split": {
+    "prefers-reduced-motion": "the line between two pages turns blue at once, nothing moves"
+  }
+}

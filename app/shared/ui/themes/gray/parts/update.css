@@ -1,0 +1,10 @@
+/* A new version: a button's height at rest, with the pointer or the keys a small window up from it. */
+.gray .release-slot { position: relative; z-index: 5; flex: none; height: 27px; margin: 0 0 6px; }
+.gray .release-card { position: absolute; bottom: 0; width: 100%; padding: 0; }
+.gray .release-title { padding: 0 8px; overflow: hidden; font-weight: 700; line-height: 26px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.gray .release-card:is(:hover, :focus-within) { padding: 3px; }
+.gray .release-card:is(:hover, :focus-within) .release-title { background: var(--navy); color: var(--navy-words); line-height: 22px; text-align: left; }
+.gray .release-controls { display: none; }
+.gray .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 6px; padding: 9px 7px 7px; }
+.arcadia.gray .release-controls svg.k-i { width: 16px; height: 16px; }
+.gray .release-card:focus-visible { outline: 1px dotted var(--words); outline-offset: -5px; }

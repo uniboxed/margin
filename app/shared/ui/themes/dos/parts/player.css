@@ -1,0 +1,25 @@
+/* What's playing in another tab: its section over the panel's foot. */
+:where(.dos) .mini-player { flex: none; container-type: inline-size; }
+:where(.dos) .mini-player > .sect { margin: 0; }
+:where(.dos) .mini-dismiss { display: none; flex: none; width: 27px; height: 20px; margin: 0 11px 0 0; padding: 0; border: 0; background: none; color: var(--d-line); font: inherit; text-align: left; }
+:where(.dos) .mini-player:hover .mini-dismiss, :where(.dos) .mini-dismiss:focus-visible { display: block; }
+:where(.dos) .mini-dismiss:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .mini-info { display: flex; align-items: center; box-sizing: border-box; width: calc(100% - 4px); height: 20px; margin: 0 2px; padding: 0 9px 0 10px; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
+:where(.dos) .mini-info:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .mini-info:active { background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .mini-art { flex: none; width: 16px; height: 16px; margin-right: 10px; object-fit: cover; image-rendering: pixelated; }
+:where(.dos) .mini-art.letter { background: var(--letter, #555555); color: #ffffff; line-height: 16px; text-align: center; }
+:where(.dos) .mini-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .mini-sub { display: none; }
+:where(.dos) .mini-controls { display: flex; gap: 18px; padding: 0 11px; }
+.arcadia.dos .mini-btn { display: flex; width: 36px; color: var(--d-line); }
+.arcadia.dos .mini-btn > svg.k-i { width: 16px; height: 16px; margin: 2px 1px; color: var(--d-sign); }
+.arcadia.dos .mini-btn:is(:hover, :focus-visible, :active):not(:disabled) { color: var(--d-hov-ink); }
+.arcadia.dos .mini-btn:active:not(:disabled) { color: var(--d-press-ink); }
+.arcadia.dos .mini-btn:is(:hover, :focus-visible, :active) > svg.k-i { color: inherit; }
+.arcadia.dos .mini-btn:disabled > svg.k-i { color: var(--d-off); }
+.arcadia.dos .mini-volume { width: 27px; margin-left: auto; overflow: visible; }
+.arcadia.dos .margin-sidebar .mini-volume svg.k-i { flex: none; margin: 2px -4px 0 -3px; }
+:where(.dos) .mini-volume:not(.muted) .k-off, :where(.dos) .mini-volume.muted .k-i:not(.k-off) { display: none; }
+.arcadia:where(.dos).creating .mini-player { display: none; }
+@container (max-width: 242px) { .arcadia.dos .mini-controls { gap: 0; } }

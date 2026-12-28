@@ -470,6 +470,28 @@ func hostedScenario() async {
   source.state["pins"] = pins
   source.onChange?()
   check("the source's change drawn", await waitJS(c.webView, "return document.body.innerText.includes('Renamed Site')"))
+  // ---- one change, however often it's said: sent once, before anything after it; the same state again: not at all ----
+  do {
+    func states(since mark: Int) -> Int { c.pushed.suffix(c.pushes - mark).filter { $0.contains(#""type":"state""#) }.count }
+    if !pins.isEmpty { pins[0]["title"] = "Renamed Twice" }
+    source.state["pins"] = pins
+    var mark = c.pushes
+    for _ in 0..<3 { source.onChange?() }
+    let waits = c.pushes == mark
+    c.push(#"{"type":"measure"}"#)
+    check("a change said three times in one turn: one state, before what's said next",
+          waits && c.pushes == mark + 2 && states(since: mark) == 1 && c.pushed.last == #"{"type":"measure"}"#, "\(c.pushed.suffix(4))")
+    check("…and drawn", await waitJS(c.webView, "return document.body.innerText.includes('Renamed Twice')"))
+    mark = c.pushes
+    source.onChange?()
+    _ = await js(c.webView, "return 1")
+    check("…the same state again: nothing sent", c.pushes == mark, "\(c.pushed.suffix(3))")
+    if !pins.isEmpty { pins[0]["title"] = "Renamed Site" }
+    source.state["pins"] = pins
+    source.onChange?()
+    check("a change waits for its number to be read: it has one by then, not drawn yet", states(since: mark) == 0 && c.layoutMark() != nil && states(since: mark) == 1)
+    _ = await waitJS(c.webView, "return document.body.innerText.includes('Renamed Site')")
+  }
 
   // ---- New Window ----
   windows.perform(.newWindow)

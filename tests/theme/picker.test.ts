@@ -413,7 +413,20 @@ for (const [engineName, engine] of ENGINES) {
       // Margin's panel.
       const OWN: Record<string, { variant: string, sliders: string[][] } | null> = {
         arcadia: null,
+        adwaita: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        aqua: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        beos: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        blocks: { variant: 'cells', sliders: [] },
         'my-theme': { variant: 'cells', sliders: [] },
+        dots: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },
+        macintosh: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        pixel: { variant: 'cells', sliders: [] },
+        shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        aero: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {
         for (const [id, dir, fonts] of THEMES) {

@@ -39,8 +39,11 @@ export function installScroll(rt: Rt) {
     const row = watched?.querySelector<HTMLElement>(ROW_SHOWN) ?? null;
     return row && row.getBoundingClientRect().height > 0 ? row : null;
   }
+  let waits = false; // (for a slide of the Library to be over: reading its boxes lays the page out once more in each frame of it)
   function arrows() {
     if (!watched || !up || !down) return;
+    waits = !!view.rootElement()?.hasAttribute('m-library-swipe');
+    if (waits) return;
     const row = watched.clientHeight < 76 ? null : shownRow();
     const r = row?.getBoundingClientRect(), box = watched.getBoundingClientRect();
     // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's.)
@@ -205,6 +208,8 @@ export function installScroll(rt: Rt) {
       if (pendingTop != null) apply(pendingTop);
       follow(vm);
     },
+    /** A slide of the Library is over. */
+    settled() { if (waits) arrows(); },
     /** Saved now (before a switch). */
     flush,
     /** The window's position asked for again (a page just shown: the page left may have saved it late). */

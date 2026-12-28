@@ -1,0 +1,13 @@
+    <!-- NetPositive's strip in the Deskbar, while the page has none of its own: the icon that copies the address, the field, the
+         site's own buttons. -->
+    <div class="address-bar">
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><m-if test="tab.icon"><img class="b-site" alt="" m-icon="{{tab.icon}}"></m-if><!-- icon: link+check --><svg class="line-icon copy-check"></svg></button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: controls --><svg class="line-icon"></svg></button>
+        </span>
+      </m-if>
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <m-if test="address.host"><span class="host">{{address.host}}</span><m-else><span class="host hint">Search or Enter URL…</span></m-else></m-if>
+      </button>
+    </div>

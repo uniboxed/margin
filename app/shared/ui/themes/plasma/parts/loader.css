@@ -1,0 +1,20 @@
+/* While something opens: its icon over the busy ring, and what's opening, on the page's own ground. */
+.arcadia.plasma :is(.page-loader, m-pane > m-pane-loader), .arcadia.plasma > :is(m-startup, m-page-restore) { --load-bg: var(--k-page); --load-fg: var(--k-fg); --load-tile: var(--btn); --load-ring: var(--k-fg); }
+.arcadia.plasma > m-startup { background: var(--load-bg); color: var(--load-fg); }
+.arcadia.plasma > m-startup > [m-startup-spin] { display: none; }
+.arcadia.plasma > m-startup [m-startup-action] { min-height: 32px; padding: 0 14px; border: 0; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); color: var(--k-fg); }
+.plasma .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
+.plasma .opening-mark, .arcadia.plasma > m-startup::before { content: ""; grid-area: 1 / 1; display: grid; place-items: center; width: 72px; height: 72px; }
+.plasma .opening-mark::after, .arcadia.plasma > m-startup::after, .arcadia.plasma m-pane-loader > m-pane-spinner { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 34px; height: 34px; border: 3px solid var(--groove); border-top-color: var(--accent); border-radius: 50%; background: none; animation: plasma-turn 900ms linear infinite; }
+.plasma .opening-mark.with-icon::after, .arcadia.plasma m-pane-loader[m-with-icon] > m-pane-spinner { width: 64px; height: 64px; }
+.plasma .opening-icon { grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
+.plasma .opening-label { position: absolute; top: calc(100% + 8px); max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--load-fg); font-size: 15px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.plasma:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { opacity: .6; }
+.arcadia.plasma:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { display: none; }
+.arcadia.plasma > m-page-picture { background: var(--k-page); }
+.arcadia.plasma > m-page-picture > [m-picture-label] { border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring); }
+.arcadia.plasma m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 72px "label" auto / minmax(0, auto); place-content: center; place-items: center; row-gap: 8px; background: var(--load-bg); color: var(--load-fg); font-weight: 400; }
+.arcadia.plasma m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 32px; height: 32px; }
+.arcadia.plasma m-pane-loader > m-pane-spinner { grid-area: mark; }
+.arcadia.plasma m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .plasma .opening-mark::after, .arcadia.plasma > m-startup::after, .arcadia.plasma m-pane-loader > m-pane-spinner { animation: none; } }

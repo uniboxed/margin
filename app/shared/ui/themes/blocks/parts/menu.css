@@ -1,0 +1,43 @@
+/* Menus: a column of cells with a line between each two, a heavy one between two groups. The one under the pointer or the keys is
+   blue, what it would take away red. */
+.blocks m-menu { --m-exit: 0; color: var(--k-fg); font: 600 13px/20px var(--k-font); }
+.blocks m-menu[m-closing] { --m-exit: 1; }
+.blocks .menu-slot:focus { outline: none; }
+.blocks .tab-menu { box-sizing: border-box; min-width: min(224px, 100vw - 8px); max-width: min(344px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: var(--l2) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.blocks .tab-menu.child { position: absolute; width: max-content; }
+.blocks m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .blocks m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.blocks m-menu[m-stacked] { visibility: hidden; }
+.blocks m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.blocks .tab-menu .menu-item { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 32px; padding: 0 12px 0 0; border: 0; border-radius: 0; background: var(--paper); color: inherit; font: inherit; text-align: left; white-space: nowrap; outline: none; }
+.blocks .tab-menu .menu-item + .menu-item { height: 34px; border-top: var(--l1) solid var(--line); }
+.blocks .tab-menu .menu-item > * { pointer-events: none; }
+.blocks .tab-menu .menu-label { flex: 1; min-width: 0; padding-left: 11px; overflow: hidden; text-overflow: ellipsis; }
+.blocks .tab-menu .menu-icon { flex: none; align-self: stretch; display: grid; place-items: center; width: 34px; border-right: var(--l1) solid var(--line); }
+.blocks .tab-menu .menu-icon:empty { display: none; }
+.blocks .tab-menu .menu-icon svg { width: 16px; height: 16px; }
+/* (More beside it: the wedge of three planes, as every arrow's head here.) */
+.blocks .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 12px; margin-left: 14px; background: linear-gradient(currentColor, currentColor) 0px 0px / 2px 12px no-repeat, linear-gradient(currentColor, currentColor) 2px 2px / 2px 8px no-repeat, linear-gradient(currentColor, currentColor) 4px 4px / 2px 4px no-repeat; }
+.blocks .tab-menu .menu-keys { flex: none; margin-left: 18px; color: var(--k-muted); }
+.blocks .tab-menu .menu-item.danger { color: var(--red-ink); }
+.blocks .tab-menu .menu-item.inert { color: var(--k-muted); background: var(--gray); }
+.blocks m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .blocks m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .blocks m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--blue); color: #ffffff; }
+.blocks m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) .menu-keys, .blocks m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) .menu-keys, .blocks m-menu[m-keyboard] .tab-menu .menu-item:focus .menu-keys { color: inherit; }
+.blocks m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover:not(.inert), .blocks m-menu[m-keyboard] .tab-menu .menu-item.danger:focus, .blocks m-menu .tab-menu .menu-item.confirming { background: var(--red); color: #ffffff; }
+.blocks m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--yellow); color: #0c0c0e; }
+.blocks .menu-separator { height: var(--l3); margin: 0; background: var(--line); }
+/* What + makes: tall cells, each sign on a plane of its own color, no two alike beside each other. */
+.blocks m-menu[m-creation] .tab-menu { position: relative; width: 236px; min-width: 0; max-height: none; }
+.blocks m-menu[m-creation] .menu-item { height: 44px; font-size: 14px; }
+.blocks m-menu[m-creation] .menu-item + .menu-item { height: 46px; }
+.blocks m-menu[m-creation] .menu-icon { width: 52px; border-right-width: var(--l2); background: var(--red); color: #ffffff; }
+.blocks m-menu[m-creation] .menu-item:nth-of-type(2n) .menu-icon { background: var(--yellow); color: #0c0c0e; }
+.blocks m-menu[m-creation] .menu-item:nth-of-type(3n) .menu-icon { background: var(--blue); color: #ffffff; }
+.blocks m-menu[m-creation] .menu-item:nth-of-type(4n) .menu-icon { background: var(--gray); color: var(--k-fg); }
+.blocks m-menu[m-creation] .menu-icon svg { width: 20px; height: 20px; }
+@media (max-height: 365px) { .blocks m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+@media (prefers-contrast: more) { .blocks .tab-menu .menu-keys { color: inherit; } }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks m-menu .tab-menu { transform-origin: 50% 0; animation: blocks-grow-y 90ms var(--slide); }
+  .blocks m-menu[m-creation]:not([m-below]) .tab-menu { transform-origin: 50% 100%; }
+  .blocks m-menu[m-closing] .tab-menu { animation: blocks-out 70ms linear both; }
+}

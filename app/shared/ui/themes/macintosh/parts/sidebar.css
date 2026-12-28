@@ -1,0 +1,70 @@
+.macintosh .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%; background: transparent; color: var(--blk); }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: calc(var(--k-strip) + 6px) 2px 7px 6px; }
+.arcadia.macintosh[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: 0; padding-right: 7px; padding-left: 1px; }
+/* The tabs' window: a frame of one point and its shadow. */
+.macintosh .finder { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--wht); }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .finder { border: 1px solid var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+.macintosh .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--wht); }
+.macintosh .mac-head { order: -3; flex: none; background: var(--wht); }
+.macintosh .downloads-slot { flex: none; }
+/* How much is in it: tabs, pins and folders, counted in the list itself, over a double line. */
+.macintosh .space-pane { counter-reset: pins folders; }
+.macintosh .pins > .pin:not(.nested) { counter-increment: pins; }
+.macintosh .pins > .folder { counter-increment: folders; }
+.macintosh .mac-facts { order: -2; flex: none; display: flex; gap: 8px; height: 20px; padding: 2px 8px 0; overflow: hidden; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 100% / 100% 1px no-repeat, var(--wht); background-position: 0 calc(100% - 1px); font: 300 12px/14px var(--k-font); white-space: nowrap; }
+.macintosh .mac-facts > span { flex: 0 1 auto; }
+.macintosh .mac-facts > .n-pins { margin-inline: auto; }
+.macintosh .n-pins::after { content: counter(pins); }
+.macintosh .n-folders::after { content: counter(folders); }
+.arcadia.macintosh.creating .margin-sidebar :is(.space-pane, .mac-facts) { display: none; }
+
+/* A space slides by whole points, its title, its facts and its list as one. */
+.macintosh .margin-sidebar.m-swiping .finder > [data-swipe-pane] { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 1px)); }
+.macintosh .margin-sidebar.m-settling .finder > [data-swipe-pane] { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+
+/* The menu bar: 19 and a line, across the window; an open menu's word is turned over. */
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--blk); background: var(--wht); color: var(--blk); }
+.macintosh .strip-menu { flex: none; height: 19px; padding: 1px 8px 0 7px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); white-space: nowrap; }
+.macintosh .strip-menu:active, .macintosh .strip[data-menu="add"] > .of-add, .macintosh .strip[data-menu="space"] > .of-space, .macintosh .strip:is([data-menu="tab"], [data-menu="pin"], [data-menu="favorite"]) > .of-tab { background: var(--accent); color: var(--on-accent); }
+.macintosh .strip:not([data-menu]) > .strip-menu:hover:not(:active) { background: var(--dotted); }
+.macintosh .strip-menu:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* The page's window: its title in the stripes, its bar, the double line. The page is under it. */
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--wht); color: var(--blk); box-shadow: var(--win); clip-path: inset(-2px -2px 0 -1px); }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .lid-bar.top { display: flex; overflow: visible; }
+.macintosh .lid-bar > .mac-box { z-index: 1; }
+.macintosh .lid-bar:is(.behind, .beside, .under) { background: var(--wht); }
+.macintosh .lid-bar:is(.behind, .beside, .under) > .mac-box { opacity: 0; }
+.macintosh .lid-bar > .mac-title { pointer-events: none; }
+.macintosh .lid-drag { position: absolute; inset: 0; }
+.macintosh .mac-z { right: 0; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .mac-z { position: absolute; right: 0; order: 0; }
+
+/* Out over the page: the same window with everything in it: the window's buttons on its title bar, the page's bar, the list. */
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border: 1px solid var(--blk); background: var(--wht); box-shadow: 1px 1px 0 var(--blk);
+  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 180ms steps(9), visibility 0s linear 180ms;
+}
+.arcadia.macintosh[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 180ms steps(9); }
+.arcadia.macintosh[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.macintosh[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.macintosh.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arcadia.macintosh .margin-sidebar { transition: none !important; } }
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-bar { position: absolute; z-index: 2; top: 0; right: 0; width: 27px; height: 17px; padding: 0; border: 0; background: none; }
+.arcadia.macintosh[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .lid-bar { display: none; }
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .finder { order: 2; }
+.arcadia.macintosh[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-strip { margin: 0 0 -1px; border: solid var(--blk); border-width: 1px 1px 0; }
+/* (Lined up with a background coming in with a slide: the ground is the sheet's, never this window's.) */
+.arcadia.macintosh[m-space-blend-appearance][m-background] .margin-sidebar { background-color: transparent; }
+
+/* The edge that sizes it: a dotted line down the joint while the pointer is there. */
+.macintosh .resizer { position: absolute; z-index: 3; top: 0; right: -8px; width: 10px; height: 100%; cursor: col-resize; touch-action: none; }
+.macintosh .resizer::after { content: ""; position: absolute; top: 6px; bottom: 7px; left: 3px; width: 2px; background: var(--blk); opacity: 0; }
+.macintosh .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia.macintosh[data-side="right"] .resizer { right: auto; left: -8px; }
+.arcadia.macintosh[data-side="right"] .resizer::after { left: 5px; }
+/* The Library comes in under the menu bar, where it was. */
+.arcadia.macintosh:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.finder, .resizer) { transform: translateX(round(calc(var(--lib-p) * 27px), 1px)); }
+.arcadia.macintosh[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.finder, .resizer) { transform: translateX(round(calc(var(--lib-p) * -27px), 1px)); }
+.arcadia.macintosh[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-strip { display: none; }

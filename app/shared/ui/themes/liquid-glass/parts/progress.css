@@ -1,0 +1,24 @@
+/* A page on its way: a thin bright line run along the card's top edge. */
+.liquid-glass .loader { position: absolute; left: calc(50% - 60px); top: 7px; width: 120px; height: 4px; overflow: hidden; border-radius: 2px; background: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 24%)); opacity: 0; visibility: hidden; pointer-events: none; }
+.liquid-glass .loader-bar { position: absolute; inset: 0 60% 0 0; border-radius: 2px; background: var(--accent); }
+.arcadia.liquid-glass.loading .loader { opacity: 1; visibility: visible; }
+@keyframes glass-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* The page pulled or swept with two fingers: a drop of glass in from the edge, the accent once letting go would do it. */
+.liquid-glass .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 21px; background: var(--k-surface); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.arcadia.liquid-glass .gesture svg.k-i { width: 20px; height: 20px; }
+.liquid-glass .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.liquid-glass .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
+.liquid-glass .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.liquid-glass .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 36px), -50%); }
+.liquid-glass .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 36px), -50%); }
+.liquid-glass .gesture.swipe.forward .line-icon { scale: -1 1; }
+.liquid-glass .gesture.armed { background: var(--blue); box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), var(--k-shadow); color: #ffffff; }
+.liquid-glass .gesture.done { opacity: 0; transition: opacity 200ms ease 160ms, translate 300ms ease; }
+.liquid-glass .gesture.swipe.back.done { translate: 28px 0; }
+.liquid-glass .gesture.swipe.forward.done { translate: -28px 0; }
+.liquid-glass .gesture.leaving { transition: opacity 160ms ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.liquid-glass.loading .loader-bar { animation: glass-run 1.1s cubic-bezier(.45, .1, .55, .9) infinite; }
+  .liquid-glass .gesture.pull.done .line-icon { animation: glass-turn 520ms linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .liquid-glass .gesture, .liquid-glass .gesture .line-icon { animation: none !important; transition: none; translate: none; } }

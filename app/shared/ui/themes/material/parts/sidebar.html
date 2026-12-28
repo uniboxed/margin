@@ -1,0 +1,32 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- The bar across the window: its buttons, the search bar, the window's own buttons. Over the page (the sidebar hidden) its
+         rows are the panel's first. -->
+    <div class="strip">
+      <!-- part: top -->
+      <!-- part: address -->
+      <span class="mat-where docked-only" aria-hidden="true">{{tab.title}}</span>
+      <m-drag-region class="mat-drag docked-only"></m-drag-region>
+    </div>
+    <div class="mat-beside">
+      <!-- The navigation rail: New Tab, the spaces, what can be made, the Library. -->
+      <div class="mat-rail">
+        <button class="mat-fab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" data-help="New Tab" aria-label="New Tab" m-action="tab.new"><!-- icon: plus --><svg class="mat-fab-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+        <!-- part: bottom -->
+      </div>
+      <div class="mat-pane">
+        <!-- part: favorites -->
+        <div class="mat-list" data-swipe-box>
+          <!-- part: create-space -->
+          <div class="space-pane">
+            <!-- part: title -->
+            <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+            <!-- part: rows -->
+          </div>
+        </div>
+        <!-- part: player -->
+        <!-- part: update -->
+        <div class="downloads-slot"></div>
+      </div>
+    </div>
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

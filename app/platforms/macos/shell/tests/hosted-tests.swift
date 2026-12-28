@@ -1197,6 +1197,21 @@ func hostedTests() {
     check("hosted: what Margin's window is pushed: the session's state, the profile's settings and site icons spliced in",
           ((drawnWhole?["openTabs"] as? JSONObject)?["tabs"] as? JSONObject)?.count == 3 && (drawnWhole?["settings"] as? JSONObject)?["sidebarPinnedOpen"] as? Bool == false
           && drawnWhole?["favicons"] is JSONObject && (drawnWhole?["spaces"] as? [Any])?.isEmpty == false, String(source.stateText().suffix(200)))
+    for (tabs, icons, size) in [(20, 20, 3000), (300, 60, 3000), (1300, 170, 24000)] { // TEMP-BENCH
+        let big = Library.open(dataRoot: tempFolder("bench-\(tabs)"), background: false)
+        var entries: [JSONObject] = [["collection": "spaces", "id": "home", "value": ["name": "Home", "order": 0] as JSONObject]]
+        for i in 0..<tabs { entries.append(["collection": "tabs", "id": "t-x\(i)", "value": ["title": "A page with a name \(i)", "url": "https://s\(i % icons).example/path/\(i)", "spaceId": "home", "lastUsed": Double(i), "order": i] as JSONObject]) }
+        for i in 0..<icons { entries.append(["collection": "siteIcons", "id": "https://s\(i).example", "value": ["data": "data:image/png;base64," + String(repeating: "A", count: size), "href": "", "at": 1.0] as JSONObject]) }
+        big.store(entries, at: 1.8e12)
+        let its = HostedSession(library: big, engine: engine, links: FakeHostedLinks())
+        let src = LibraryWindowSource(library: big, session: its, profileSource: DataSetWindowSource(data: DataSets(root: tempFolder("bench-p\(tabs)")), library: big, pick: { nil }))
+        func ms(_ f: () -> Int) -> (Double, Int) { var all: [Double] = [], n = 0; for _ in 0..<30 { let t = Diagnostics.now(); n = f(); all.append((Diagnostics.now() - t) * 1000) }; return (all.sorted()[15], n) }
+        let whole = ms { (#"{"seq":1,"type":"state","state":"# + src.stateText(window: 1, icons: true) + "}").utf8.count }
+        let bare = ms { (#"{"seq":1,"type":"state","state":"# + src.stateText(window: 1, icons: false) + "}").utf8.count }
+        let a = src.stateText(window: 1, icons: false), b = src.stateText(window: 1, icons: false)
+        let same = ms { a == b ? 1 : 0 }
+        print("BENCH \(tabs) tabs, \(icons) icons of \(size): whole \(whole), without icons \(bare), compared \(same)")
+    } // TEMP-BENCH
     let bNumber = session.number(ofItem: bItem)
     let mark3 = links.asked.count
     run { _ = source.perform("activateTab", ["windowId": 1, "tabId": bNumber, "hint": ["url": "https://b.example/"]]) }

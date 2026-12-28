@@ -4,7 +4,7 @@ A theme is HTML and CSS, no JavaScript. Margin's runtime (`app/shared/ui/`)
 renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
-default: the window in the space's colour) and sixteen looks on Arcadia's own window, each
+default: the window in the space's colour) and twenty-four looks on Arcadia's own window, each
 with parts of its own ("Margin's looks" below), among them `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3: every colour role worked out from
@@ -58,7 +58,8 @@ my-theme/
 
 Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
 Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
-Windows 7 (`aero`), Windows XP (`luna`) and Windows 95 (`gray`). A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Mac OS 9 (`platinum`), Macintosh, NeXTSTEP, BeOS, MS-DOS (`dos`), Windows 95 (`gray`), Windows XP (`luna`), Windows 7 (`aero`),
+Ubuntu, KDE Plasma (`plasma`) and Omarchy. A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.
@@ -325,6 +326,11 @@ about twenty seconds (under a minute on a busy Mac).
 
 What it draws is in `scripts/theme-surfaces.ts`: a new surface is one entry there. `tests/theme/theme-sheet.test.ts` fails when
 one no longer draws.
+
+`node scripts/theme-audit.ts luna` goes over the same surfaces and lists what can be measured: words too weak for their
+ground (under 4.5 to 1, or 3 for large ones), words cut off with nothing to say so or lying over each other, things past the
+window's edge, buttons covered, small to hit or without a name for a screen reader. `--only`, `--mode` as above; `--color
+'#e84393'` with the space in another color; `--json <file>`. A finding is a place to look, not a verdict. Two minutes for all of it.
 
 ## A built-in's pictures
 
@@ -836,7 +842,7 @@ the divider's colour and `--m-pane-ground` off and rounds each pane's window
 in the background's own cut, so the gaps and inner corners show the background
 (its colour, grain and picture) as the frame does; your colours come back
 without one, and while a slide brings your own ground in over it.
-All five built-in themes show how (each theme.css, "Split View").
+The built-in themes show how (Arcadia's theme.css, "Split View"; a look's `parts/split.css`).
 
 **Settings.** The `settings` part lays out Margin's form: `settingsForm.groups[]`,
 a card for each heading, in the order people change things (Margin's
@@ -850,6 +856,7 @@ A field has one of `isNumber`, `isToggle`, `isChoice`, `isList`, `isShortcut`,
 | `label` | its name; on a button, what the button says |
 | `title` (`hasTitle`) | a button's row: what the button is about, at its left |
 | `note` (`hasNote`) | the line under it: what just happened, else what the setting does; `error` when it's a problem |
+| `state` | a toggle's word, "On" or "Off", to write beside its switch |
 | `joined` | a button that belongs to the row above it (draw no line between the two) |
 | `isReady` | an information row that says something works (a check mark) |
 | `disabled`, `recording`, `fromTheme` | can't be used now; a shortcut waiting for its keys; one of the theme's own |
@@ -978,7 +985,8 @@ host. Immutable: rows that didn't change are the same objects.
   whenever there's something to press.
 - `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `bare` (it needs no bar), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `split`, `copyUrl`, `close`, `back`, `forward`, `search`).
 - `address`: `url`, `host`, `preview`: what an address button shows, the tab's in front or, while a preview's card is up, that card's
-  (`preview` true). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
+  (`preview` true); `crumbs[]`: the same as a path of parts, the site first (each `label`, `last` on the page itself; a long path's
+  middle is `…`). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
 - `split` (null unless the active tab is inside a Split View): `id`, `axis`, `isHorizontal`, `isVertical`, `panes[]`, `dividers[]`, `canAddPane`, `labels`.
 - Each tab or pin row: `id`, `title`, `url`, `host`, `icon` (or `letter` on
   `color`; an app item's, in Margin.app: the installed app's icon, its name's
@@ -1291,6 +1299,11 @@ Classes and variables Margin sets for you to style:
   transition that just ends back near its start for its last frame):
   `@keyframes my-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }` and
   `animation: my-settle var(--m-swipe-settle, 0s) forwards` (Arcadia does this);
+- what changes with every frame is one inherited variable on one element (`--m-swipe-offset` and `--m-pull` on the `m-swipe`
+  element, `--m-library-progress` on the root), so by itself it has everything in that element styled anew each time, a long list too.
+  Say it again as a constant on what's inside the parts you move (`.my-list { --m-swipe-offset: 0px; }` in the part that
+  slides) and nothing further in is touched. Arcadia's sheet does, under "What a slide changes with each frame". And no 3D
+  transform on anything in the rows: in WebKit it's a layer of its own, and in the copy beside the list every row after it is one too;
 - `--m-swipe-bleed: <left> <right>` (px; one value for both) on the `m-swipe` element: how far past its edges a space's
   slide shows (by default it's cut at them). For a sidebar drawn straight on the window's ground, its slot wider than
   the swiping part: out to the window's edge and the page card, so the rows aren't cut short of them, an empty strip
@@ -1313,7 +1326,7 @@ Classes and variables Margin sets for you to style:
   the Library past the last space, the pull and Create a Space past the first (draw the pull at the sidebar's left
   edge, `--m-pull` growing as the fingers move right);
 - `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or
-  key's slide with Arc's feel): how far it has come as drawn (0 to 1, every frame, on the slide's own curve) and its
+  key's slide with Arc's feel): how far it has come as drawn (0 to 1, on the slide's own curve, in fortieths) and its
   colour, for a ground that changes with the slide as Arc's does; `--m-space-blend-color` is unset for a space with no
   colour of its own (use your default then). Mix your ground toward the one coming in, e.g.
   `color-mix(in oklab, var(--space-color), var(--m-space-blend-color, <your default>) calc(var(--m-space-blend, 0) * 100%))`.
@@ -1327,7 +1340,9 @@ Classes and variables Margin sets for you to style:
   drawn by yours, and its own theme comes in over the window as it lands (`ui/next-space.ts`). (Margin for Windows, which has no
   such drawing of it ready, draws a built-in theme's own ground, `ui/theme-grounds.ts`, under yours meanwhile: the root has
   `m-space-blend-background` with a palette for it, kept until that theme is drawn.) Otherwise all are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
-  whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
+  whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The built-in themes
+  mostly don't mix theirs: Margin draws both grounds, one over the other (`m-space-blend-drawn` on the root, their `--ground`
+  clear), so that what's styled in a slide doesn't grow with the tabs. The copy of
   the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
   one). It lies in your document, under your root: what you mix from the space's colour at the root is resolved
   there, with this space's, and inherited so; declare it again on `.m-swipe-ghost` (under `m-space-blend-appearance`)

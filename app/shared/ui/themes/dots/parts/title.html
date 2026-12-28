@@ -1,0 +1,8 @@
+      <!-- The space's name in dots, how many tabs it has at the end; under the pointer the arrow that folds its pins, and its menu, take that place. -->
+      <div class="space-title" m-class:iconless="{{space.iconless}}">
+        <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
+        <span class="title" m-rename="space">{{space.name}}</span>
+        <span class="dots-count" aria-hidden="true">{{space.tabCount}}</span>
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><!-- icon: chevron-down --><svg class="line-icon title-chevron-icon"></svg></button>
+        <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><!-- icon: more --><svg class="fill-icon title-more-icon"></svg></button>
+      </div>

@@ -48,7 +48,6 @@ const CORNERS = { square: 0, less: 0.5, more: 1.6 } as const;
 // (Bigger type is titles, which are the theme's own size.)
 const TITLE = 24;
 const MOST_CORNER = 32;
-const TINTS = ['none', 'more', 'most'] as const;
 const SHADOWS = {
   none: 'none',
   soft: '0 0 0 .5px rgb(0 0 0/.1),0 2px 12px rgb(0 0 0/.18)',
@@ -56,25 +55,28 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
-const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
+const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 8, beos: 5 };
 const MOST_GAP = 28;
 /** Square all through (their corners are drawn so, a stepped one in Pixel's), so nothing to make rounder or squarer. */
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma', 'platinum', 'beos', 'omarchy', 'macintosh', 'dos']);
 /** No shadow of their own. */
-const FLAT = new Set(['material', 'luna']);
+const FLAT = new Set(['material', 'carbon', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero',
-  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'carbon', 'aqua', 'fluent',
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray',
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
-const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos']);
+
+/** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
+const CELLS = new Set(['dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
@@ -92,17 +94,17 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
     if (scheme) add('scheme', 'Light or dark', 'choice', { choices: pick('Automatic', ['light', 'Light'], ['dark', 'Dark'])([]), help: 'A space with a light or dark of its own keeps it.' });
     for (const o of ownOptions(id)) {
       add(o.id, o.name, o.kind ?? 'choice', { ...(o.help && { help: o.help }), choices: o.choices.map(({ value, name }) => {
-        const paint = value === null ? null : painted(id, { palette: value });
+        const paint = value === null ? null : painted(id, { [o.id]: value });
         return { value, name, ...(o.sample && { colors: o.sample.map((c) => paint?.(c) ?? c) }) };
       }) });
     }
     add('accent', 'Accent color', 'accent', { help: 'On buttons, switches and what’s chosen.', choices: OWN_ACCENT.has(id) ? [{ value: null, name: 'Theme’s own' }, { value: 'space', name: 'The space’s color' }] : [{ value: null, name: 'The space’s color' }] });
-    add('tint', 'Space’s color in the window', 'choice', { choices: pick('Normal', ['more', 'More'], ['most', 'Most'])(PLAIN_GROUND.has(id) ? [] : [['none', 'None']]) });
+    if (!CELLS.has(id)) add('tint', 'Space’s color in the window', 'choice', { choices: pick('Normal', ['more', 'More'], ['most', 'Most'])(PLAIN_GROUND.has(id) ? [] : [['none', 'None']]) });
     add('font', 'Font', 'choice', { choices: pick('Theme’s own', ...([['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']] as [string, string][]).filter(([f]) => f !== 'system' || !['arcadia', 'liquid-glass'].includes(id)))([]) });
   }
-  add('text', 'Text size', 'choice', { choices: pick('Normal', ['large', 'Large'], ['larger', 'Larger'])([['small', 'Small']]) });
+  if (!CELLS.has(id)) add('text', 'Text size', 'choice', { choices: pick('Normal', ['large', 'Large'], ['larger', 'Larger'])([['small', 'Small']]) });
   if (known) {
-    if (id !== 'blocks') add('rows', 'Row height', 'choice', { choices: pick('Normal', ['roomy', 'Roomy'])([['compact', 'Compact']]) });
+    if (id !== 'blocks' && !CELLS.has(id)) add('rows', 'Row height', 'choice', { choices: pick('Normal', ['roomy', 'Roomy'])([['compact', 'Compact']]) });
     if (TILED.has(id)) add('tiles', 'Favorites', 'choice', { choices: pick('Normal', ['large', 'Large'])([['small', 'Small']]) });
     if (!SQUARE.has(id)) add('corners', 'Corners', 'choice', { choices: pick('Normal', ['more', 'More'])([['square', 'Square'], ['less', 'Less']]) });
     if (id in GAPS) add('gap', 'Space around the page', 'px', { min: LEAST_GAP[id] ?? 0, max: MOST_GAP, own: GAPS[id] });
@@ -168,6 +170,8 @@ export function heldColor(space: Rgb, tint: Chosen['tint'], dark: boolean): Rgb 
 /** The same in a style sheet, of the color `space` (a `var()`). */
 const held = (space: string, tint: Chosen['tint'], dark: boolean) => (tint !== 'more' && tint !== 'most' ? space : `oklch(from ${space} ${dark ? `min(l, ${HELD.dark})` : `max(l, ${HELD.light})`} min(c, ${HELD.chroma}) h)`);
 const both = (space: string, tint: Chosen['tint']) => (tint !== 'more' && tint !== 'most' ? space : `light-dark(${held(space, tint, false)}, ${held(space, tint, true)})`);
+/** Looks whose desktop is dark in light mode too. */
+const DARK_DESK = new Set(['platinum']);
 const isDark = (hex: string) => oklchOf(hexToRgb(hex)!)[0] < 0.5;
 /** Material's many surfaces, each its own share: kept apart by as many times as much instead. */
 export const TONES = { none: 0, more: 2.2, most: 3.4 } as const;
@@ -242,6 +246,8 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       const strong = own ? under(own, 0.5) : 'color-mix(in srgb, var(--space-color) 78%, #000)';
       if (id === 'blocks') on(['--blue'], () => strong);
       if (id === 'luna') on(['--k-active'], () => strong);
+      // (Its one accent, as a border, as words and under them: dark enough on its light, light enough on its dark.)
+      if (id === 'omarchy') on(['--o-accent', '--o-ink', '--o-block'], () => accentOn(own));
     } else {
       on(['--accent'], () => own ?? 'var(--space-shown)');
       on(['--on-accent'], (v) => (own ? onto(own) : v));
@@ -268,10 +274,17 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       const more = id === 'material' ? (own: string) => round(Number(own) * TONES[t]) : share;
       on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d+)%/, (_, own) => `${more(own)}%`));
       if (id === 'material') on(['--sc-lowest', '--sc', '--sc-high', '--sc-highest'], (v) => v.replace(/(var\([\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${more(own)}%, ${plain}`));
-      on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark)} var(--k-tint${dark})`));
+      on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark || DARK_DESK.has(id))} var(--k-tint${dark})`));
     }
   }
   return out;
+}
+
+/** An accent to be read on a light and on a dark ground: `own`, else the space's color. */
+function accentOn(own: string | null): string {
+  if (!own) return 'light-dark(oklch(from var(--space-color) min(l,.48) min(c,.15) h),oklch(from var(--space-color) max(l,.76) min(c,.14) h))';
+  const [l, c, h] = oklchOf(hexToRgb(own)!);
+  return `light-dark(${rgbToHex(oklch(Math.min(l, 0.48), c, h))},${rgbToHex(oklch(Math.max(l, 0.76), Math.min(c, 0.14), h))})`;
 }
 
 /** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. */

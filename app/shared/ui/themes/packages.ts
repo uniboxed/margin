@@ -14,33 +14,33 @@
 // its own down the window's edge across from the sidebar, a dock; `lid`: a strip of its own on the page's box; `title`: the
 // space's name over the favorites; `rows`: favorites as rows with their names, up to six; `names`: spaces' names at the
 // bottom; `cards`: rows on cards of the look's own colour, whatever the space's background; `sites`: its tabs marked by
-// their sites.
-export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
+// their sites; `lozenge`: with Margin's toolbar over the page, its sidebar button is a Mac's lozenge at the far end of its title bar.
+export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean, lozenge?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
-  material: { cards: true },
-  pixel: { title: true },
-  blocks: { bar: true, cards: true },
-  crowd: { sites: true },
-  fluent: { bar: true, rows: true },
+  material: { strip: true, cards: true },
+  pixel: { cards: true },
+  blocks: { lid: true, cards: true },
+  crowd: { strip: true, sites: true },
+  fluent: { strip: true, foot: true },
   adwaita: { bar: true, title: true, rows: true, names: true },
-  carbon: { bar: true, title: true, rows: true, names: true },
-  shadcn: { bar: true, title: true, rows: true, names: true },
-  'one-ui': { title: true, names: true, cards: true },
-  dots: { title: true, cards: true },
+  carbon: { strip: true, cards: true },
+  shadcn: { bar: true, title: true, names: true },
+  'one-ui': { foot: true, lid: true, cards: true },
+  dots: { cards: true },
   metro: { title: true },
-  aqua: { bar: true, rows: true, names: true, cards: true },
-  aero: { bar: true, names: true, cards: true },
-  luna: { bar: true, foot: true, rows: true, names: true, cards: true },
+  aqua: { strip: true, foot: true, cards: true, lozenge: true },
+  aero: { strip: true, foot: true, rows: true, names: true, cards: true },
+  luna: { strip: true, foot: true, rows: true, names: true, cards: true },
   gray: { bar: true, foot: true, rows: true, names: true, cards: true },
-  omarchy: { cards: true },
-  ubuntu: { cards: true },
-  plasma: { cards: true },
-  platinum: { cards: true },
-  macintosh: { cards: true },
-  nextstep: { cards: true },
+  omarchy: { strip: true, cards: true },
+  ubuntu: { strip: true, lid: true, cards: true },
+  plasma: { strip: true, foot: true, cards: true },
+  platinum: { foot: true, lid: true, names: true, cards: true },
+  macintosh: { strip: true, lid: true, cards: true },
+  nextstep: { side: true, lid: true, cards: true },
   beos: { cards: true },
-  dos: { cards: true },
+  dos: { strip: true, foot: true, lid: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

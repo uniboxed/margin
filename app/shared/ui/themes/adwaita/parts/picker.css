@@ -1,0 +1,52 @@
+/* Edit Theme Color: a popover, its color plane as the color chooser's: strips from light to dark. */
+.adwaita .adw-picker { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 340px; max-height: calc(100vh - 16px); padding: 14px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 15px; background: light-dark(#fafafb, #36363a); color: var(--k-surface-fg); box-shadow: var(--k-shadow); font: 14px/20px var(--k-font); }
+.adwaita .adw-picker > * { flex: none; }
+.adwaita .adw-picker h2 { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; text-align: center; }
+.adwaita .adw-picker button { box-sizing: border-box; padding: 0; border: 0; background: none; color: inherit; font: 700 14px/20px var(--k-font); white-space: nowrap; }
+.adwaita .adw-picker button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.arcadia.adwaita .adw-picker svg.k-i { flex: none; width: 16px; height: 16px; }
+.adwaita .ap-toggles { flex: 1; display: flex; gap: 3px; box-sizing: border-box; height: 34px; padding: 3px; border-radius: 9px; background: var(--k-field); }
+.adwaita .adw-picker .ap-toggles button { flex: 1; height: 28px; padding: 0 8px; border-radius: 6px; }
+.adwaita .adw-picker .ap-toggles button:hover { background: var(--k-hover); }
+.adwaita .adw-picker .ap-toggles button.on { background: var(--toggle); box-shadow: var(--toggle-shadow); }
+.adwaita .ap-field { height: 168px; gap: 0 3px; }
+.adwaita .ap-field [m-cell] { border-radius: 0; }
+.adwaita .ap-field [m-cell]:nth-child(-n+16) { border-radius: 6px 6px 0 0; }
+.adwaita .ap-field [m-cell]:nth-last-child(-n+16) { border-radius: 0 0 6px 6px; }
+.adwaita .ap-field [m-knob] { width: 24px; height: 24px; padding: 3px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 6 / 14%), 0 2px 4px rgb(0 0 6 / 24%); }
+.adwaita .ap-field [m-knob]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.adwaita .ap-field [m-knob=key] { width: 32px; height: 32px; }
+.adwaita .ap-field [m-knob] > i { border-radius: 50%; }
+.adwaita .ap-field [m-picker-empty] { inset: auto; left: 50%; top: 50%; max-width: 240px; padding: 6px 12px; border-radius: 9px; background: var(--osd); color: #ffffff; font-size: 13px; line-height: 18px; white-space: nowrap; transform: translate(-50%, -50%); }
+.adwaita .ap-presets { display: flex; align-items: center; justify-content: space-between; }
+.adwaita .adw-picker .ap-round { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.adwaita .adw-picker .ap-round:hover { background: var(--k-hover); }
+.adwaita .adw-picker .ap-round.filled { background: var(--k-field); }
+.adwaita .adw-picker .ap-round.filled:hover { background: var(--k-field-hover); }
+.adwaita .adw-picker .ap-round:active { background: var(--k-press); }
+.adwaita .adw-picker button:disabled { opacity: .4; }
+.adwaita .adw-picker .ap-swatch { position: relative; width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 14%), rgb(255 255 255 / 16%)); }
+.adwaita .adw-picker .ap-swatch:hover { box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 14%), rgb(255 255 255 / 16%)), 0 0 0 3px var(--k-field); }
+.adwaita .adw-picker .ap-swatch.on { outline: 3px solid var(--link); outline-offset: 2px; }
+.adwaita .ap-list { border-radius: 12px; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 8%), transparent); }
+.adwaita .ap-row { display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 46px; padding: 6px 12px; }
+.adwaita .ap-row + .ap-row { border-top: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+.adwaita .ap-row.dropping { background: color-mix(in srgb, var(--link) 12%, transparent); box-shadow: inset 0 0 0 2px var(--link); }
+.adwaita .ap-name { flex: 1 0 auto; min-width: 0; margin-right: 6px; }
+.adwaita .ap-value { flex: none; width: 62px; overflow: hidden; color: var(--k-surface-muted); font-size: 12px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .ap-note { margin: 0; color: var(--k-surface-muted); font-size: 12px; line-height: 17px; }
+.adwaita .adw-picker .ap-btn { height: 34px; padding: 0 14px; overflow: hidden; border-radius: 9px; background: var(--k-field); text-overflow: ellipsis; }
+.adwaita .adw-picker .ap-btn.wide { flex: 1; min-width: 0; }
+.adwaita .adw-picker .ap-btn:hover { background: var(--k-field-hover); }
+.adwaita .adw-picker .ap-btn:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+.adwaita .adw-picker .ap-btn.suggested { flex: 1; background: var(--fill); color: #ffffff; }
+.adwaita .adw-picker .ap-btn.suggested:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .adw-picker footer { display: flex; gap: 12px; }
+.adwaita .adw-picker footer .ap-btn { flex: 1 1 0; padding: 0 4px; }
+.adwaita .adw-picker m-picker-slider { flex: 1 1 60px; min-width: 60px; height: 24px; color: var(--fill); }
+.adwaita .ap-row .ap-name:has(+ m-picker-slider) { flex: 0 0 92px; }
+.adwaita .adw-picker m-picker-slider [m-track] { height: 6px; border-radius: 3px; background: light-dark(rgb(0 0 6 / 15%), rgb(255 255 255 / 16%)); }
+.adwaita .adw-picker m-picker-slider [m-thumb] { border: 0; background: light-dark(#ffffff, #d2d2d2); box-shadow: 0 0 0 1px rgb(0 0 6 / 10%), 0 2px 4px rgb(0 0 6 / 20%); }
+.adwaita .adw-picker m-picker-slider:focus-visible { outline: none; }
+.adwaita .adw-picker m-picker-slider:focus-visible [m-thumb] { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .adw-picker { animation: adwaita-in 150ms var(--out); } }

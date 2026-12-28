@@ -1,0 +1,49 @@
+/* What's playing: a yellow plane, its keys in cells at the end. Under the pointer it grows upward: its whole name, who it's by,
+   and whatever else plays; the row itself stays where it is. */
+.blocks .mini-player { position: relative; z-index: 4; flex: none; container-type: inline-size; height: 44px; margin: 0; background: var(--yellow); }
+.blocks .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 0; max-height: min(276px, 80vh); padding: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.blocks .mini-card { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 92px; padding: 48px 0 0; border: solid var(--line); border-width: var(--l2) 0 0; border-radius: 0; background: linear-gradient(var(--line), var(--line)) 0 46px / 100% var(--l1) no-repeat, var(--song, var(--yellow)); color: #0c0c0e; }
+.blocks .mini-player svg { pointer-events: none; }
+.blocks .mini-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; height: auto; padding: 0; border-radius: 0; color: inherit; font-size: 14px; font-weight: 700; line-height: 18px; text-align: left; }
+.blocks .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: solid var(--line); border-width: 0 var(--l1) 0 0; border-radius: 0; background: var(--paper); object-fit: cover; }
+/* (No cover: the site's own icon, in the middle of its cell.) */
+.blocks .mini-art.bk-sitting { padding: 8px 7px; object-fit: contain; }
+.blocks .mini-art.letter { background: var(--letter, var(--blue)); color: #ffffff; font-size: 15px; line-height: 40px; }
+.blocks .bk-song { flex: 1; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .mini-text { position: absolute; left: 12px; right: 44px; top: 5px; height: 36px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.blocks .mini-title, .blocks .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; }
+.blocks .mini-sub { font-weight: 600; font-size: 13px; }
+.blocks .mini-controls { flex: none; display: flex; align-items: stretch; }
+.blocks .mini-btn { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: auto; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: none; color: inherit; }
+.arcadia.blocks .mini-btn svg.k-i { width: 14px; height: 14px; }
+.blocks .mini-btn:disabled { color: rgb(12 12 14 / 34%); pointer-events: none; }
+.blocks .mini-btn:not(.muted) .k-off, .blocks .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.blocks .mini-dismiss { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 46px; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: none; color: inherit; }
+.blocks .mini-dismiss svg.k-i { width: 12px; height: 12px; }
+.blocks .mini-card button:enabled:is(:hover, :focus-visible) { background: #ffffff; }
+.blocks .mini-card .mini-info:enabled:is(:hover, :focus-visible) { background: none; }
+.blocks .mini-info:hover .mini-title { text-decoration: underline 2px; text-underline-offset: 2px; }
+.blocks .mini-card button:enabled:active { background: #0c0c0e; color: var(--yellow); }
+.blocks .mini-card button:focus-visible { outline: 3px solid #1746a8; outline-offset: -3px; }
+.blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 44px) 0 0); overflow: clip; }
+.blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-card:first-child { background: linear-gradient(var(--line), var(--line)) 0 44px / 100% var(--l2) no-repeat, var(--song, var(--yellow)); }
+.blocks .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; pointer-events: none; }
+/* (A narrow sidebar: slimmer keys, and none that can't be pressed, so the name keeps a place.) */
+@container (max-width: 236px) {
+  .blocks .mini-btn { width: 26px; }
+  .blocks .mini-btn:disabled { display: none; }
+  .blocks .bk-song { padding: 0 6px; }
+}
+.blocks .mini-player:is(:hover, :has(:focus-visible)) .bk-song { visibility: hidden; }
+/* (Paused, it's asleep: gray, as a tab that is.) */
+.blocks .mini-card.paused { --song: var(--gray); color: var(--k-fg); }
+/* More of them: a second line over the first. */
+.blocks .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; border-top: var(--l1) solid var(--line); box-sizing: border-box; background: var(--yellow); pointer-events: none; }
+.blocks .mini-player:is(:hover, :has(:focus-visible))::before { opacity: 0; }
+@media (max-height: 480px) { .blocks .mini-deck { max-height: 184px; } }
+@media (max-height: 395px) { .blocks .mini-deck { max-height: 92px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { animation: blocks-deck 140ms var(--slide); }
+}
+@keyframes blocks-deck { from { clip-path: inset(calc(100% - 44px) 0 0); } to { clip-path: inset(0); } }
+.blocks.creating .margin-sidebar .mini-player { display: none; }

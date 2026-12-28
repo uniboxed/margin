@@ -174,7 +174,7 @@ export class Stage {
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
   static async open(browser: Browser, id: string, mode: Mode) {
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
-    context.setDefaultTimeout(5000);
+    context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
     const stage = new Stage(page, id, mode);
     page.on('pageerror', (e) => stage.errors.push(e.message));
@@ -190,6 +190,9 @@ export class Stage {
     return stage;
   }
   errors: string[] = [];
+  /** The part of the window the last picture kept (scripts/theme-audit.ts looks at it again), and what it found on a page of its own. */
+  kept: Box | null = null;
+  found: { what: string, path: string, words: string, note: string }[] = [];
   close() { return this.page.context().close(); }
 
   /** A page of its own, for what Margin.app draws in a panel or a window of its own: `width` by `height`, its picture. */
@@ -354,6 +357,7 @@ export class Stage {
       clip = { x, y, width: Math.min(view.width, Math.ceil(box[2] + m)) - x, height: Math.min(view.height, Math.ceil(box[3] + m)) - y };
       if (clip.width < 8 || clip.height < 8) throw new Error(`${crop.around.join(', ')} is outside the window`);
     }
+    this.kept = clip ?? { x: 0, y: 0, width: view.width, height: view.height };
     const png = await this.page.screenshot({ animations: 'disabled', caret: 'initial', ...(clip ? { clip } : {}) });
     if (this.errors.length) throw new Error(this.errors.splice(0).join('; '));
     return png;

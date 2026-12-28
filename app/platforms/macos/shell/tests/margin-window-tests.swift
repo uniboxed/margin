@@ -396,11 +396,14 @@ func marginWindowTests() {
     check("hosted source: …a setting changed here: made again", source.drawnText().contains(#""sidebarPinnedOpen":true"#), source.drawnText())
     // Site icons: a hosted page's, said by its copy (`hostIcon`, the library object's `siteIconSeen`), taken into the
     // library's set and drawn.
-    let made = source.textsMade
+    let made = source.textsMade, icons = source.iconsRev
     let png = "data:image/png;base64,iVBORw0KGgoAAAA="
     settingsLibrary.perform("siteIconSeen", ["origin": "https://a.test", "data": png, "href": ""])
     check("hosted source: …a hosted page's icon its copy said: taken and drawn",
-          source.drawnText().contains(#""favicons":{"https://a.test""#) && source.textsMade == made + 1, source.drawnText())
+          source.drawnText().contains(#""favicons":{"https://a.test""#) && source.textsMade == made, source.drawnText())
+    let bare = source.drawnText(icons: false)
+    check("hosted source: …the icons are others then, and the text without them is the settings alone",
+          source.iconsRev == icons + 1 && bare.hasPrefix(#""settings":{"#) && !bare.contains("favicons") && source.drawnText().hasPrefix(bare + ","), bare)
 
     // ---- a theme per space (2026-11-20): the theme of the space a window shows (the library's: the core's) ----
     do {

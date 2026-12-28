@@ -19,6 +19,25 @@ const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const script = harnessScript();
 
+/** How high a look's player is, where it's of its own: at rest, and with the pointer on it (1: its title always there). */
+const PLAYERS: Record<string, number[]> = {
+  shadcn: [38, 80],
+  'liquid-glass': [46, 46],
+  omarchy: [92, 88],
+  plasma: [46, 46],
+  metro: [64, 64],
+  aqua: [40, 40],
+  beos: [105, 105],
+  pixel: [36, 72],
+  aero: [84, 83],
+  dots: [80, 80],
+  dos: [60, 40],
+  fluent: [56, 96, 1],
+  macintosh: [56, 56],
+  platinum: [82, 82],
+  ubuntu: [60, 60],
+};
+
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
     test(`${id}: the background mini player in ${name}`, { skip: absent(engine) }, async () => {
@@ -48,16 +67,19 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
-          assert.equal(await page.locator('.mini-title').isVisible(), false);
+          // (A look's player can be of its own height, and one whose title is always there no taller under the pointer: at rest, open.)
+          // (Its title: there at rest too, where it's as high then; Windows 11's always, its other buttons coming up over it.)
+          const [strip, open] = PLAYERS[id] ?? [33, 66];
+          assert.equal(await page.locator('.mini-title').isVisible(), strip >= open || !!PLAYERS[id]?.[2]);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height];
           }));
           const compact = await controls();
           assert.equal(compact.length, 5);
-          assert.equal((await page.locator('.mini-player').boundingBox())!.height, 33);
+          assert.equal((await page.locator('.mini-player').boundingBox())!.height, strip);
           await page.locator('.mini-player').hover();
-          assert.equal((await page.locator('.mini-card').boundingBox())!.height, 66);
+          assert.equal((await page.locator('.mini-card').boundingBox())!.height, open);
           assert.deepEqual(await controls(), compact, 'expanding the title leaves every control under the pointer');
         }
         assert.equal(await ev(() => T.rtVisible('.mini-title')), true);

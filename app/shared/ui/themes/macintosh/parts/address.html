@@ -1,0 +1,24 @@
+    <!-- The page's bar, in cells: Back, Forward, Reload; the address as a framed field with Copy as its last cell (a click opens
+         the command bar); what the site offers (Margin's own, in .address-bar) and Split at the right. -->
+    <div class="mac-strip">
+      <button class="bar-button nav" data-help="Back" aria-label="Back" m-action="nav.back"><!-- icon: back --><svg class="nav-back" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+      <button class="bar-button nav" data-help="Forward" aria-label="Forward" m-action="nav.forward"><!-- icon: forward --><svg class="nav-forward" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+      <button class="bar-button nav" m-class:loading="{{tab.loading}}" m-attr:data-help="{{window.reloadLabel}}" m-attr:aria-label="{{window.reloadLabel}}" m-action="nav.reloadOrStop"><!-- icon: reload --><svg class="nav-reload" viewBox="0 0 16 16" aria-hidden="true"></svg><!-- icon: close --><svg class="nav-stop" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+      <div class="address-bar">
+        <div class="mac-field">
+          <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+            <m-if test="address.host">
+              <span class="host">{{address.host}}</span>
+              <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+            </m-if>
+          </button>
+          <m-if test="address.host">
+            <span class="address-tools">
+              <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="addr-link" viewBox="0 0 16 16" aria-hidden="true"></svg><!-- icon: check --><svg class="copy-check" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+              <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="addr-boost" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+            </span>
+          </m-if>
+        </div>
+      </div>
+      <m-if test="address.host"><button class="bar-button cell-split" data-help="Split View" aria-label="Split View" m-action="split.new"><!-- icon: split --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if>
+    </div>

@@ -1,0 +1,148 @@
+/* The Deskbar's rows: 24 each, joined, a light line over and a dark one under. They paint the panel themselves, so the bar
+   ends with its last row and the desktop shows under it. */
+.beos .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.beos .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.beos .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); border-right: 1px solid var(--b-edge); background: var(--b-panel); color: var(--b-ink); }
+.beos .margin-sidebar .tabs { border-bottom: 1px solid var(--b-edge); }
+.beos .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+.beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: var(--k-row); padding: 0 8px 0 9px; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-row); font: 400 var(--k-size)/18px var(--k-font); outline: none; }
+.beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-pane-btn) .title { flex: 0 1 auto; min-width: 0; margin-left: -3px; padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.beos .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 3px; font-size: 11px; }
+.beos .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar:not(.app) { box-shadow: 0 0 0 1px var(--b-rim); }
+.beos .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; box-shadow: none; }
+/* What's in a folder, or opened from another tab: set in, on a darker ground, a dark strip down its left. */
+.beos .margin-sidebar :is(.tab.child-tab, .pin.nested) { --d: var(--tab-depth, var(--depth, 1)); width: auto; margin: 0; padding-left: calc(9px + min(var(--d) * 19px, 40%)); background: linear-gradient(var(--b-kid-edge), var(--b-kid-edge)) no-repeat 0 0 / calc(var(--d) * 11px) 100% var(--b-kid); box-shadow: none; }
+.beos .margin-sidebar .pin.nested { --d: var(--depth, 1); }
+.beos .margin-sidebar .pins .folder { padding-left: calc(9px + min(var(--depth, 0) * 19px, 40%)); }
+.beos .margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 7px; }
+.arcadia.beos .margin-sidebar .folder-icon { position: relative; flex: none; width: 18px; height: 18px; margin: 0 -1px; }
+.arcadia.beos .margin-sidebar .folder-icon i, .arcadia.beos .margin-sidebar .folder.open .folder-icon i { position: static; transform: none; }
+.arcadia.beos .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: 0; width: 18px; height: 18px; transition: none; }
+.arcadia.beos .margin-sidebar .fold-front svg.k-i, .arcadia.beos .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.beos .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.beos .margin-sidebar .folder-mark { position: absolute; left: 4px; top: 7px; right: 0; bottom: auto; width: auto; height: auto; font: 8px/9px var(--k-font); text-align: center; }
+/* The triangle at the end: down while it's open. */
+.beos .margin-sidebar .folder::after, .arcadia.beos:not(.m-dragging) .margin-sidebar .folder:not(.m-drag-ghost)::after { content: ""; position: static; inset: auto; flex: none; margin: 0 3px 0 0; border: 4px solid transparent; border-left: 5px solid var(--b-tri); border-right: 0; pointer-events: none; }
+.beos .margin-sidebar .folder.open::after, .beos .margin-sidebar .tab:not(.child-tab):has(+ .child-tab)::after { content: ""; position: static; flex: none; margin: 0 1px 0 auto; border: 4px solid transparent; border-top: 5px solid var(--b-tri); border-bottom: 0; pointer-events: none; }
+.arcadia.beos:not(.m-dragging) .margin-sidebar .folder.open:not(.m-drag-ghost)::after { margin: 0 1px 0 0; border: 4px solid transparent; border-top: 5px solid var(--b-tri); border-bottom: 0; }
+
+.beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover { background: var(--b-face); box-shadow: inset 0 1px 0 var(--b-shine), inset 0 -1px 0 var(--b-l1); }
+.beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active { background: var(--b-l2); box-shadow: inset 0 1px 0 var(--b-l3), inset 0 -1px 0 var(--b-l1); }
+/* In front: yellow, its letters bold, a white line round its picture. */
+.beos .margin-sidebar :is(.tab, .pin, .new-tab-row).active { background: var(--b-tab); box-shadow: var(--b-front); color: var(--b-tab-ink); font-weight: 700; }
+.beos .margin-sidebar :is(.tab, .pin).active > .avatar:not(.app), .beos .margin-sidebar .split-pane-btn.active > .avatar:not(.app) { box-shadow: 0 0 0 1px #fff; }
+.beos .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--b-idle); box-shadow: inset 1px 1px 0 var(--b-idle-hi), inset -1px -1px 0 var(--b-idle-lo); color: var(--b-idle-ink); font-weight: 700; }
+.beos .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+/* (Its words a darker gray while it sleeps, its picture paler; still easy to read.) */
+.beos .margin-sidebar :is(.tab, .pin).asleep:not(.active, .behind) { color: var(--b-dim); }
+.beos .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .55; }
+.beos .margin-sidebar :is(.tab, .pin)[m-selected] > .title { background: var(--b-name); color: var(--b-name-ink); }
+.beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-pane-btn):focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 14px; border-radius: 0; background: repeating-linear-gradient(-45deg, var(--b-status) 0 4px, var(--b-status-lit) 4px 8px); box-shadow: inset 0 0 0 1px var(--b-l4); color: transparent; }
+@media (prefers-contrast: more) { .beos .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .beos .margin-sidebar .split-pane-btn.active { outline: 2px solid var(--b-l4); outline-offset: -2px; } }
+
+.arcadia.beos .margin-sidebar .new-tab-row .plus { flex: none; position: relative; width: 18px; height: 18px; margin: 0 -1px; }
+.arcadia.beos .margin-sidebar .new-tab-row .plus svg.k-i { width: 18px; height: 18px; opacity: 1; }
+
+/* Its close box, a tab's: always on the one in front, on another with the pointer or the keys, gray. */
+.beos .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 3px; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #000; outline: none; visibility: hidden; }
+.beos .margin-sidebar .icon:is(:hover, :focus-visible) > .bx > svg { opacity: 1; }
+.beos .margin-sidebar .icon:focus-visible > .bx { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+.beos .margin-sidebar .icon:active > .bx > i:last-of-type { border-color: var(--b-x-lit) var(--b-x-line) var(--b-x-line) var(--b-x-lit); background: var(--b-x-c); }
+.beos .margin-sidebar :is(.tab, .pin, .split-pane-btn):not(.active) > .icon { --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c); }
+.beos .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible), .active) > .icon { visibility: visible; }
+.beos .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible), .active):has(> .icon) { padding-right: 28px; }
+.beos .margin-sidebar .tab:is(:hover, :focus-visible, :has(> :focus-visible), .active)::after { display: none; }
+.beos .margin-sidebar .row-sound { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; outline: none; }
+.beos .margin-sidebar .row-sound::before { content: none; }
+.beos .margin-sidebar .row-sound:hover { background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); color: var(--b-ink); }
+.beos .margin-sidebar .row-sound:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -3px; }
+.beos .row-sound:not(.muted) .k-off, .beos .row-sound.muted .k-i:not(.k-off) { display: none; }
+.arcadia.beos .margin-sidebar .row-sound svg.k-i { width: 15px; height: 15px; pointer-events: none; }
+/* A name written where it stands: its letters turned over, as Tracker's, nothing round them, nothing moved. */
+.beos .margin-sidebar .m-renaming { --mark: var(--b-name); --mark-fg: var(--b-name-ink); }
+.beos .margin-sidebar .m-renaming[contenteditable] { flex: 1 1 auto; text-overflow: clip; }
+.beos .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
+.beos .margin-sidebar .pin[m-changed]:not(.open) { animation: none; }
+.beos .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: none; }
+
+/* The line over today's tabs: etched in the panel; Clear is on it while the pointer is in the bar. */
+.beos .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 11px; padding: 0 8px; border-right: 1px solid var(--b-edge); background: var(--b-panel); color: var(--b-ink); }
+.beos .margin-sidebar .today-split .rule { flex: 1; height: 2px; border-top: 1px solid var(--b-etch); background: var(--b-etch-lit); }
+.beos .margin-sidebar .clear { position: relative; z-index: 1; flex: none; display: none; height: 17px; margin: -3px -4px -3px 5px; padding: 0 5px; border: 0; border-radius: 0; background: var(--b-panel); color: var(--b-ink); font: 400 12px/17px var(--k-font); outline: none; }
+.beos .margin-sidebar .clear::before { content: ""; position: absolute; inset: -4px 0; }
+.beos .margin-sidebar:hover .clear, .arcadia.beos.m-dragging .margin-sidebar .clear, .beos .margin-sidebar .clear:focus-visible { display: block; }
+.arcadia.beos.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.beos .margin-sidebar .clear:hover { background: var(--b-face); box-shadow: 0 0 0 1px var(--b-l3); }
+.beos .margin-sidebar .clear:active { background: var(--b-l2); }
+.beos .margin-sidebar .clear:focus-visible { outline: 2px solid var(--b-focus); }
+
+/* A split: one row in as many parts, the pane with the keys yellow. */
+.beos .margin-sidebar .split-row { position: relative; flex: none; display: flex; align-items: stretch; gap: 0; height: var(--k-row); padding: 0; border-radius: 0; background: var(--b-panel); box-shadow: none; font: 400 var(--k-size)/18px var(--k-font); color: var(--b-ink); }
+.beos .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0 6px 0 9px; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-row); color: inherit; outline: none; container-type: inline-size; }
+.beos .margin-sidebar .split-pane-btn + .split-pane-btn { box-shadow: inset 1px 0 0 var(--b-l2), inset 2px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l1); }
+.beos .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: none; }
+.beos .margin-sidebar .split-pane-btn:hover { background: var(--b-face); }
+.beos .margin-sidebar .split-row.active .split-pane-btn { background: var(--b-idle); box-shadow: inset 1px 1px 0 var(--b-idle-hi), inset -1px -1px 0 var(--b-idle-lo); color: var(--b-idle-ink); font-weight: 700; }
+.beos .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--b-tab); box-shadow: var(--b-front); color: var(--b-tab-ink); }
+.beos .margin-sidebar .split-pane-btn > .icon { right: 1px; }
+.beos .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.beos .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 19px; }
+.beos .margin-sidebar .split-pane-btn > .apart, .arcadia.beos[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.beos[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+@container (max-width: 56px) {
+  .beos .margin-sidebar .split-pane-btn > .title { display: none; }
+  .beos .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .beos .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .beos .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+
+/* A pin away from its address: a slash after its picture, and the picture is the way back (with ⌘, the page out as a tab). */
+.beos .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.beos .margin-sidebar .pin .pin-home { position: absolute; left: calc(5px + min(var(--depth, 0) * 19px, 40%)); top: 0; bottom: 0; width: 24px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
+.beos .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
+.beos .margin-sidebar .pin .pin-home:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .margin-sidebar .pin-slash { flex: none; width: 1px; height: 14px; margin: 0 1px 0 -1px; border-radius: 0; background: currentColor; opacity: .7; transform: rotate(14deg); }
+.beos .margin-sidebar .pin-hint { position: absolute; left: calc(33px + min(var(--depth, 0) * 19px, 40%)); right: 4px; top: calc(50% - 9px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; font: 400 13px/18px var(--k-font); visibility: hidden; pointer-events: none; }
+.beos .margin-sidebar .pin-hint .apart, .arcadia.beos[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia.beos[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.beos .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.beos .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon, .row-sound) { visibility: hidden; }
+
+/* More rows than room: a thin strip with an arrow over or under the list, only where there are more behind it. A press on
+   the yellow piece in it goes to the tab in front, when that's where it is. */
+.beos .margin-sidebar .tab-scroller { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.beos .margin-sidebar .tab-scroller::before, .beos .margin-sidebar .tab-scroller::after {
+  content: ""; position: absolute; left: 0; right: 1px; height: 13px; border: 0; border-radius: 0; opacity: 1; transition: none; box-shadow: var(--b-row);
+  background: conic-gradient(from 135deg at 50% 0, var(--b-tri) 90deg, transparent 0) no-repeat 50% 4px / 10px 5px, var(--b-panel);
+}
+.beos .margin-sidebar .tab-scroller::before { top: 0; clip-path: inset(0 0 calc(13px - min(13px, var(--m-scroller-top, 0px) * 26)) 0); }
+.beos .margin-sidebar .tab-scroller::after { top: auto; bottom: 0; transform: scaleY(-1); visibility: hidden; }
+.arcadia.beos[m-list-more] .margin-sidebar .tab-scroller::after { visibility: visible; }
+.beos .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .beos .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.beos .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 20px); display: grid; place-items: center; width: 40px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; }
+.beos .margin-sidebar .scroll-jump.up { top: 0; align-items: start; }
+.beos .margin-sidebar .scroll-jump.down { bottom: 0; align-items: end; }
+.beos .scroll-jump .b-jump { display: block; width: 40px; height: 13px; background: conic-gradient(from 135deg at 50% 0, var(--b-tab-ink) 90deg, transparent 0) no-repeat 50% 4px / 10px 5px, var(--b-tab); box-shadow: var(--b-front); }
+.beos .scroll-jump.down .b-jump { transform: scaleY(-1); }
+.beos .scroll-jump:hover .b-jump { background-color: var(--b-tab-hi); }
+.beos .scroll-jump:focus-visible .b-jump { outline: 2px solid var(--b-focus); }
+.beos .margin-sidebar .scroll-jump[hidden], .arcadia.beos.m-dragging .scroll-jump, .beos .m-swipe-ghost .scroll-jump { display: none; }
+
+/* Dragged: a copy of the row under the pointer; where it would go, a blue line. */
+.beos .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { opacity: .8; box-shadow: 0 0 0 1px var(--b-edge); will-change: transform; transition: none; }
+.beos .m-drag-ghost .icon, .arcadia.beos.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):not(.active):hover > .icon { visibility: hidden; }
+.arcadia.beos.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .child-tab, .nested) { background: var(--b-panel); }
+.arcadia.beos .margin-sidebar .m-drop-before::before, .arcadia.beos .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; width: auto; height: 2px; border: 0; border-radius: 0; background: var(--b-focus); pointer-events: none; }
+.arcadia.beos .margin-sidebar .m-drop-before::before { top: -1px; bottom: auto; }
+.arcadia.beos .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.arcadia.beos .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; margin: 0; }
+.beos .margin-sidebar .folder.m-drop-into { background: var(--b-tab); box-shadow: var(--b-front); color: var(--b-tab-ink); }
+.beos .margin-sidebar .tabs.m-drop-into { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .margin-sidebar .drop-hint { display: none; }
+.arcadia.beos.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); background: var(--b-sunk); box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-hi); }
+.arcadia.beos.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--b-ink); line-height: var(--k-row); text-align: center; }
+.arcadia.beos[m-starting] .tabs::after { content: ""; flex: none; height: 96px; background: repeating-linear-gradient(var(--b-hi) 0 1px, var(--b-panel) 1px 23px, var(--b-l1) 23px 24px); }
+@media (prefers-reduced-motion: reduce) { .beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .icon) { transition: none; } }
+.arcadia.beos[data-side="right"] .margin-sidebar :is(.pins, .tabs, .today-split) { border-right: 0; border-left: 1px solid var(--b-edge); }
+.arcadia.beos[data-side="right"] .margin-sidebar .tab-scroller::before, .arcadia.beos[data-side="right"] .margin-sidebar .tab-scroller::after { left: 1px; right: 0; }

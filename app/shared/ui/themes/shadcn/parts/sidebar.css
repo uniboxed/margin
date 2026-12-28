@@ -1,0 +1,84 @@
+/* The sidebar's own box (a sidebar on the ground, no edge of its own), and the New Tab button at its top. */
+.shadcn .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%;
+  padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased;
+}
+.arcadia.shadcn[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+/* Hidden, or out over the page: a sheet, 8 px in as the page's card is. */
+.arcadia.shadcn:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: 12px;
+  outline: 1px solid var(--k-surface-line); outline-offset: -1px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 200ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms;
+}
+.arcadia.shadcn[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+/* (Over the framed page it lies right on the card, whose own line goes round them both.) */
+.arcadia.shadcn.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: none; box-shadow: 1px 0 0 var(--k-surface-line), 4px 0 12px rgb(0 0 0 / 8%); }
+.arcadia.shadcn.framed[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: -1px 0 0 var(--k-surface-line), -4px 0 12px rgb(0 0 0 / 8%); }
+.arcadia.shadcn[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.shadcn[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 200ms cubic-bezier(.32, .72, 0, 1); }
+.arcadia.shadcn.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .arcadia.shadcn .margin-sidebar { transition: none !important; } }
+/* Two spaces blended (a swipe between them): Margin draws the color under it. */
+.arcadia.shadcn[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia.shadcn:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none;
+}
+/* What a swipe moves. */
+.shadcn .margin-sidebar .space-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.shadcn .margin-sidebar.m-swiping { overflow: clip; }
+.shadcn .downloads-slot { flex: none; }
+.shadcn .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.shadcn .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.shadcn.creating .margin-sidebar :is(.space-pane, .shadcn-head) { display: none; }
+
+/* New Tab: an outline button, its key at the end. Room over it for the space's switcher, which slides with its space. */
+/* (On the right the switcher over it goes up into the window's row, whose buttons are at the window's other end.) */
+.shadcn .shadcn-head { position: relative; flex: none; height: 32px; margin: calc(var(--switch) + 6px) 0 8px; }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { margin-top: 6px; }
+.shadcn .shadcn-new {
+  display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 0 8px; overflow: hidden; box-sizing: border-box; width: 100%; height: 100%; padding: 0 5px 0 7px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--field); color: var(--fg); box-shadow: var(--xs); font-size: 14px; font-weight: 500; text-align: left;
+}
+/* (Where the name needs the room, its key gives way: it goes to a second line, out of sight.) */
+.shadcn .shadcn-new:hover { background: var(--field-hover); }
+.shadcn .shadcn-new:active { background: var(--active); box-shadow: none; }
+.shadcn .shadcn-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.shadcn .shadcn-new > * { pointer-events: none; }
+.shadcn .shadcn-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .shadcn-new .shadcn-word { flex: 1 1 auto; line-height: 30px; }
+.shadcn .shadcn-new .shadcn-kbd { background: var(--hover); color: var(--muted); }
+.shadcn .shadcn-new .shadcn-kbd:not([data-os="mac"]) { display: none; }
+
+/* The edge by the page, to drag: a hairline while it's under the pointer. */
+.shadcn .resizer { position: absolute; z-index: 2; top: 0; right: -4px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.shadcn .resizer::after { content: ""; position: absolute; top: 20px; bottom: 20px; right: 5px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transition: opacity 120ms ease-out; }
+.shadcn .resizer:hover::after, .shadcn .resizer.m-resizing::after { opacity: .28; }
+.arcadia.shadcn:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia.shadcn:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia.shadcn[data-side="right"] .resizer { right: auto; left: -4px; }
+.arcadia.shadcn[data-side="right"] .resizer::after { right: auto; left: 5px; }
+
+/* The Library coming in: the sidebar goes back a little under it. */
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px)); }
+.arcadia.shadcn[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }
+.arcadia.shadcn[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+.arcadia.shadcn.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
+.arcadia.shadcn.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { visibility: hidden; }
+
+/* An empty space's page: a dashed box in its middle. Only where Margin says there's nothing in the page's place, and there at once:
+   a space of this theme coming in over another's is drawn as it is at rest. */
+.arcadia.shadcn .shadcn-empty { display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--bg); }
+.arcadia.shadcn:not([m-page-state="empty"]) .shadcn-empty, .arcadia.shadcn[m-starting] .shadcn-empty, .shadcn m-launcher:has(> *) ~ .shadcn-empty { display: none; }
+.shadcn .shadcn-empty-box { display: flex; flex-direction: column; align-items: center; gap: 16px; box-sizing: border-box; width: min(100%, 384px); padding: 48px 24px; border: 1px dashed var(--k-surface-line); border-radius: 12px; }
+.shadcn .shadcn-empty-media { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--soft); }
+.arcadia.shadcn .shadcn-empty-media svg.k-i { width: 20px; height: 20px; }
+.shadcn .shadcn-empty strong { font-size: 16px; font-weight: 500; line-height: 24px; }
+.shadcn .shadcn-empty-new { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-surface); color: inherit; box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
+.arcadia.shadcn .shadcn-empty-new svg.k-i { width: 16px; height: 16px; }
+.shadcn .shadcn-empty-new:hover { background: var(--k-select); }
+.shadcn .shadcn-empty-new:active { background: var(--soft-hover); }
+.shadcn .shadcn-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* On a space's own colors the small words on a second ground (a count, a key, the other spaces' names) take the full ink. */
+.arcadia.shadcn[m-background] .margin-sidebar :is(.shadcn-count, .shadcn-new .shadcn-kbd, .spaces .chip) { color: var(--fg); }

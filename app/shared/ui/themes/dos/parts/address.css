@@ -1,0 +1,23 @@
+/* The command line: the prompt gray, the address white. (With Margin's toolbar over the page the address is there, and the
+   foot is the keys alone; Back, Forward and Reload are in it too.) */
+.arcadia.dos[m-page-toolbar] { --k-foot: var(--k-keys); }
+.arcadia.dos[m-page-toolbar] :is(.navs, .nav-room, .line-bottom > .short, .head-side > .nav) { display: none; }
+:where(.dos) .address-bar { position: relative; flex: none; width: 100%; height: 20px; }
+:where(.dos) .address-bar > .address { display: flex; box-sizing: border-box; width: 100%; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-dos-ink); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; }
+:where(.dos) .address:is(:hover, :focus-visible) { outline: 0; }
+:where(.dos) .address:is(:hover, :focus-visible) .host { background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .address:active .host { background: var(--d-dos-ink); color: var(--d-dos); }
+:where(.dos) .cli { flex: 0 1 auto; min-width: 45px; overflow: hidden; color: var(--d-dos-dim); }
+:where(.dos) .cli > .dir { text-transform: uppercase; }
+:where(.dos) .host { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .address .hint { color: var(--d-dos-dim); }
+:where(.dos) .address-tools { position: absolute; top: 0; right: 9px; display: flex; height: 20px; visibility: hidden; background: var(--d-dos); }
+:where(.dos) .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.arcadia:where(.dos)[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 9px); }
+.arcadia:where(.dos)[m-site-tools] .address-bar .address-tool.site { display: none; }
+:where(.dos) .address-tool { height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-dos-ink); font: inherit; white-space: nowrap; }
+:where(.dos) .address-tool:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .address-tool:active { background: var(--d-dos-ink); color: var(--d-dos); }
+:where(.dos) .address-tool > .ok { display: none; }
+:where(.dos) .address-tool[m-copied] > .ok { display: inline; }
+.arcadia:where(.dos) :is(m-site-tools) button:is([aria-expanded=true], [aria-busy=true]) { background: var(--d-hov); color: var(--d-hov-ink); }

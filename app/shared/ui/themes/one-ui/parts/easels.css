@@ -1,0 +1,23 @@
+/* An Easel: the notes app: white paper, its pens on a round bar floating low over it, its notes with soft round corners. */
+@layer margin-easels {
+  .ui-window { border-radius: 32px; font: 500 14.5px/1.4 var(--k-font); }
+  .ui-bar { background: var(--k-surface); }
+  .ui-title { font: 700 18px/1.35 var(--k-font); letter-spacing: 0; }
+  header output { font: 500 13px/1.35 var(--k-font); letter-spacing: 0; color: var(--k-surface-muted); opacity: 1; }
+  .more summary { border: 0; border-radius: 18px; }
+  .more > div { border: 0; border-radius: 24px; background: var(--k-surface); box-shadow: var(--k-shadow); }
+  .grid { gap: 14px; }
+  .grid button { border: 0; border-radius: 24px; box-shadow: none; }
+  .grid svg { width: 48px; height: 48px; }
+  .grid strong { font: 700 14.5px/1.4 var(--k-font); }
+  nav { gap: 2px; padding: 5px 8px; border: 0; border-radius: 26px; background: var(--k-surface); box-shadow: 0 5px 22px rgb(10 12 24 / 22%); }
+  nav button { min-height: 38px; border: 0; border-radius: 19px; font: 600 13.5px/1.2 var(--k-font); }
+  nav button:not(.swatch):hover { background: var(--k-hover); }
+  nav button:not(.swatch)[aria-pressed="true"] { background: var(--wash); box-shadow: none; color: var(--key); }
+  nav .swatch { width: 24px; min-height: 24px; margin: 5px; border: 0; border-radius: 50%; }
+  nav .swatch[aria-pressed="true"] { outline: 2.5px solid var(--key); outline-offset: 2.5px; }
+  article { border: 0; border-radius: 20px; box-shadow: 0 3px 12px rgb(18 21 34 / 16%); }
+  article textarea, article input { border-radius: 20px; }
+  figure, figure img { border-radius: 20px; }
+  .empty strong { font: 700 20px/1.35 var(--k-font); letter-spacing: 0; }
+}

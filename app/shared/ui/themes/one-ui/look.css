@@ -1,97 +1,132 @@
-/* One UI: the look of Samsung's phones on Arcadia's window (looks/base.css): the space's name big at the top, white cards of
-   tabs, everything you tap low down. The space's colour is its accent. */
+/* One UI (DESIGN.md): a Samsung tablet with its windows open. The ground is pale gray (black at night); on it lie big round
+   white cards in groups; a name is large and in the middle until the list goes under it, then small at the left. What's
+   pressed is low down: the address a pill floating over the list's foot, the taskbar's pills under everything, questions and
+   the command bar from the bottom edge. The page is a pop-up window, its handle on its bar. Here are the tokens its parts
+   (parts/) share. */
 .arcadia.one-ui {
   --space-default: #0381fe;
-  --k-font: Figtree, "SamsungOne", system-ui, sans-serif;
+  --k-font: Figtree, system-ui, sans-serif;
   --k-tint: 4%;
+  --k-tint-dark: 4%;
   --k-base-light: #f1f2f6;
   --k-base-dark: #0b0b0d;
   --k-fg: light-dark(#0a0a0c, #fafafc);
-  --k-muted: light-dark(#66676e, #a4a5ad);
+  --k-muted: light-dark(#62636b, #a4a5ad);
   --k-hover: light-dark(rgb(20 24 40 / 5%), rgb(255 255 255 / 8%));
-  --k-active: light-dark(rgb(20 24 40 / 4%), rgb(255 255 255 / 7%));
-  --k-line: light-dark(#e9e9ee, #2b2c31);
-  --card: light-dark(#fff, #1b1c20);
-  --k-field: light-dark(#fff, #1b1c20);
-  --k-field-hover: light-dark(#fafafc, #24252a);
-  --k-surface: light-dark(#fff, #202126);
-  --k-page: light-dark(#fbfbfd, #121316);
-  --k-shadow: 0 6px 24px rgb(26 29 43 / 18%);
+  --k-press: light-dark(rgb(20 24 40 / 10%), rgb(255 255 255 / 15%));
+  --k-active: light-dark(rgb(20 24 40 / 7%), rgb(255 255 255 / 11%));
+  --k-behind: light-dark(rgb(20 24 40 / 4%), rgb(255 255 255 / 6%));
+  --k-line: light-dark(#e6e7ec, #2f3036);
+  --card: light-dark(#ffffff, #1b1c20);
+  --k-field: light-dark(#eeeff3, #2b2c32);
+  --k-field-hover: light-dark(#e4e5eb, #36373e);
+  --k-surface: light-dark(#ffffff, #25262b);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: light-dark(#62636b, #b0b1b9);
+  --k-surface-line: light-dark(#e6e7ec, #3a3b42);
+  --k-select: light-dark(#eeeff3, #36373e);
+  --k-page: light-dark(#f1f2f6, #0b0b0d);
+  --k-page-card: light-dark(#ffffff, #1b1c20);
+  --k-shadow: 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 8%)), 0 8px 30px rgb(18 21 34 / 20%), 0 1px 4px rgb(18 21 34 / 8%);
   --k-row: 40px;
   --k-gap: 0px;
-  --k-r: 19px;
-  --k-folder: light-dark(#eda71c, #f6c255);
-  --k-mark: 22px;
-  --k-mark-s: 17px;
-  --k-mark-menu: 19px;
+  --k-row-pad: 11px;
+  --k-r: 18px;
   --k-r-field: 18px;
-  --k-switch: 44px;
-  --k-switch-h: 24px;
-  --k-knob: 20px;
-  --k-knob-h: 20px;
-  --k-r-card: 22px;
-  --k-size: 15px;
+  --k-r-card: 24px;
+  --k-size: 14.5px;
   --k-weight: 500;
   --k-active-weight: 700;
   --k-icon: 22px;
-  --k-icon-gap: 13px;
-  --k-row-pad: 11px;
+  --k-icon-gap: 12px;
+  --k-mark: 21px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 20px;
+  --k-tile: 44px;
   --k-sound: 1;
-  --pad: 12px; --buttons-top: 12px;
+  --k-switch: 46px;
+  --k-switch-h: 26px;
+  --k-knob: 20px;
+  --k-knob-h: 20px;
+  --k-knob-in: 3px;
+  --k-title-room: 104px;
+  --k-title-fg: var(--fg);
+  --k-foot: 66px;
+  --k-lid: 44px;
+  --pad: 12px;
+  /* How much of the window the sidebar takes at each side: what floats over the page stands in the page’s middle. */
+  --side-l: var(--width);
+  --side-r: 0px;
+  --buttons-top: 12px;
   --frame-inset: 12px;
-  --frame-radius: 28px;
-  --float-radius: 28px;
-  --k-tile: 46px;
-  --k-tile-gap: 4px;
-  --k-fav-end: 16px;
-  --k-fav-gap: 9px;
-  --k-title-room: 84px;
+  --frame-radius: 26px;
+  --k-corners: var(--card-radius);
+  --float-inset: 8px;
+  /* What floats lower than a card: the pills of the taskbar, the address, a sheet's edge. */
+  --pill-bg: light-dark(rgb(255 255 255 / 86%), rgb(42 43 49 / 88%));
+  --pill-shade: 0 3px 14px light-dark(rgb(18 21 34 / 11%), rgb(0 0 0 / 40%));
+  /* The Now Bar and a toast: dark in the light too. */
+  --now: light-dark(#23242b, #33343c);
+  --now-fg: #ffffff;
+  --now-muted: #c3c4cd;
+  --red: light-dark(#c62828, #ff8078);
+  --out: cubic-bezier(.22, .25, 0, 1);
+  --spring: cubic-bezier(.3, 1.35, .5, 1);
+  /* The small arrow of a field that opens a list, drawn as two strokes. */
+  --u-drop: linear-gradient(45deg, transparent calc(50% - 1px), currentcolor 0 calc(50% + 1px), transparent 0) right 20px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent calc(50% - 1px), currentcolor 0 calc(50% + 1px), transparent 0) right 14px center / 6px 6px no-repeat;
+  /* What Margin draws itself. */
+  --own-paper: light-dark(#f1f2f6, #17181b);
+  --own-ink: light-dark(#0a0a0c, #fafafc);
+  --own-line: light-dark(#e2e3e9, #33343a);
+  --own-surface: light-dark(#ffffff, #25262b);
+  --own-key: light-dark(#0b62d6, #8ab8ff);
+  --own-on-key: light-dark(#ffffff, #0a1526);
+  --own-lift: 0 8px 30px rgb(18 21 34 / 20%), 0 1px 4px rgb(18 21 34 / 8%);
+  --own-r: 24px;
+  --own-edge: 1px solid transparent;
+  --own-font: Figtree, system-ui, sans-serif;
+  --own-button: light-dark(#e4e5eb, #3a3b43);
+  --own-on-button: light-dark(#0a0a0c, #fafafc);
+  --own-main: light-dark(#0b62d6, #2a6fe0);
+  --own-on-main: #ffffff;
+  --own-button-r: 18px;
+  --own-button-edge: 0 solid transparent;
+  --own-bar: light-dark(#ffffff, #25262b);
+  --own-on-bar: light-dark(#0a0a0c, #fafafc);
 }
-.one-ui .margin-sidebar .top { margin-top: 12px; }
-.one-ui .margin-sidebar .address { padding-left: 16px; font-size: 14px; font-weight: 500; }
-.one-ui .margin-sidebar .address-tool { border-radius: 14px; }
-.one-ui .margin-sidebar .space-title { display: grid; grid-template: auto auto / minmax(0, 1fr) auto; align-content: end; gap: 2px 6px; padding: 0 8px 13px 12px; border-radius: 0; color: var(--k-title-fg, var(--fg)); font-size: 33px; font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
-.one-ui .margin-sidebar .space-title:hover { background: none; }
-.one-ui .margin-sidebar .space-title .emoji { display: none; }
-.one-ui .margin-sidebar .space-title > .title { grid-area: 1 / 1; padding-bottom: 2px; }
-.one-ui .margin-sidebar .space-title > .look-count { display: block; grid-area: 2 / 1; font-size: 14px; font-weight: 500; letter-spacing: 0; }
-.one-ui .margin-sidebar .space-title > :is(.title-more, .title-chevron) { width: 30px; height: 30px; border-radius: 15px; }
-.one-ui .margin-sidebar .space-title > .title-more { grid-area: 1 / 2; align-self: center; }
-.one-ui .margin-sidebar .space-title > .title-chevron { grid-area: 2 / 2; margin: -8px 0; }
-/* The cards. */
-.one-ui .margin-sidebar :is(.favorites, .pins.has.expanded, .tabs) { background: var(--card); border-radius: 24px; }
-.one-ui .margin-sidebar .favorites { padding: 8px 6px; }
-.one-ui .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 4px; }
-.one-ui .margin-sidebar .favorite-tile { border-radius: 18px; background: none; }
-.one-ui .margin-sidebar .favorite-tile:hover { background: var(--k-hover); }
-.one-ui .margin-sidebar .favorite-tile.active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.one-ui .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: none; }
-.one-ui .margin-sidebar .favorite-tile :is(.avatar, .avatar.app) { width: 32px; height: 32px; border-radius: 11px; }
-.one-ui .margin-sidebar .favorite-tile .avatar.letter { font-size: 16px; }
-.one-ui .margin-sidebar .tabs-section { padding-top: 0; }
-.one-ui .margin-sidebar :is(.tab, .pin) .avatar:not(.app) { border-radius: 7px; }
-.one-ui .margin-sidebar .folder-icon { margin-left: 0; }
-.one-ui .margin-sidebar .new-tab-row .plus { width: 22px; }
-.one-ui .margin-sidebar .today-split { height: 26px; padding: 0 12px; }
-.one-ui .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--k-muted)); font-size: 13px; font-weight: 600; }
-.one-ui .margin-sidebar .today-split .rule { visibility: hidden; }
-.arcadia.look.one-ui:not(.m-dragging) .margin-sidebar .tabs > :is(.tab, .new-tab-row):not(.m-drag-ghost) + .tab::before { inset: 0 12px auto 46px; height: 1px; background: var(--k-line); }
-.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row).active { color: light-dark(color-mix(in srgb, var(--accent) 78%, #000), color-mix(in srgb, var(--accent) 74%, #fff)); }
-@supports (color: oklch(from red min(l, 0.5) c h)) {
-  .one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row).active { color: light-dark(oklch(from var(--accent) min(l, 0.5) c h), oklch(from var(--accent) max(l, 0.78) c h)); }
+/* (Under its bar the page’s upper corners are square.) */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --k-corners: 0 0 var(--card-radius) var(--card-radius); }
+.arcadia.one-ui[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
+/* The accent's uses, each strong enough for what's read on it or in it, whatever the space's color: a fill under white
+   words (`--fill`), words and signs of its own (`--key`), a pale wash with words on it (`--wash`). Said wherever the accent is. */
+.arcadia.one-ui,
+.arcadia.one-ui[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+.arcadia.one-ui[m-space-blend-past][m-space-blend-appearance] .margin-sidebar,
+.arcadia.one-ui .margin-sidebar :is(.space-title, .editor, .pins, .today-split, .tabs) {
+  --fill: var(--accent);
+  --key: var(--accent);
+  --wash: color-mix(in srgb, var(--accent) 14%, transparent);
+  --ring: var(--key);
 }
-.arcadia.look.one-ui:not(.m-dragging) .margin-sidebar :is(.tab, .pin).active:not(.m-drag-ghost, :hover, :focus-visible)::after { inset: calc(50% - 4px) 14px auto auto; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.one-ui .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible) { padding-right: 30px; }
-.one-ui .margin-sidebar .icon { right: 8px; border-radius: 12px; }
-.one-ui .margin-sidebar .mini-player { margin: 8px 0 9px; }
-/* The foot: a pill to tap. */
-.one-ui .margin-sidebar .bar { grid-template-columns: 42px minmax(0, 1fr) 42px; height: 52px; margin: 0 0 12px; padding: 0 5px; border-radius: 26px; background: var(--card); box-shadow: 0 4px 18px rgb(26 29 43 / 14%); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); color: var(--k-fg); }
-.one-ui .margin-sidebar .bar .bar-button { width: 42px; height: 42px; border-radius: 21px; }
-.one-ui .margin-sidebar .bar .add { background: var(--accent); color: var(--on-accent); }
-.one-ui .margin-sidebar .bar .add .plus-icon { opacity: 1; }
-.one-ui .margin-sidebar .spaces { height: 42px; }
-.one-ui .margin-sidebar .spaces .chip { height: 42px; margin: 0; color: var(--k-muted); font-size: 14px !important; font-weight: 600; }
-.one-ui .margin-sidebar .spaces .chip .chip-face::before { inset: 0 !important; border-radius: 21px !important; }
-.one-ui .margin-sidebar .spaces .chip.active { color: var(--k-fg); }
-.one-ui .margin-sidebar .spaces .chip.active .chip-face::before { background: light-dark(#e8e9ee, #33343a); }
-.one-ui .card-edge { box-shadow: 0 1px 10px rgb(26 29 43 / 8%); }
+@supports (color: oklch(from red min(l, .5) c h)) {
+  .arcadia.one-ui,
+  .arcadia.one-ui[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+  .arcadia.one-ui[m-space-blend-past][m-space-blend-appearance] .margin-sidebar,
+  .arcadia.one-ui .margin-sidebar :is(.space-title, .editor, .pins, .today-split, .tabs) {
+    --fill: oklch(from var(--accent) clamp(.4, l, .55) c h);
+    --key: light-dark(oklch(from var(--accent) clamp(.3, l, .47) c h), oklch(from var(--accent) max(l, .8) min(c, .13) h));
+    --wash: light-dark(oklch(from var(--accent) .945 min(c, .035) h), oklch(from var(--accent) .33 min(c, .055) h));
+  }
+}
+.arcadia.one-ui { --on-accent: #ffffff; }
+/* (The list put away: the page has nearly all of the window.) */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame-inset: 8px; --frame-radius: 22px; }
+/* Over a picture or a color of the space's, its name and the clock are Margin's words for it. */
+@media (prefers-reduced-transparency: reduce) { .arcadia.one-ui { --pill-bg: light-dark(#ffffff, #2a2b31); } }
+@media (prefers-contrast: more) {
+  .arcadia.one-ui { --pill-bg: light-dark(#ffffff, #1b1c20); --pill-shade: 0 0 0 1.5px light-dark(#0a0a0c, #fafafc); --own-edge: 1.5px solid light-dark(#0a0a0c, #fafafc); }
+}
+/* An app's or a site's picture on a dark or a light card: a rounded square, as every icon on the phone is. */
+.arcadia.one-ui .avatar:not(.app) { corner-shape: squircle; }
+.arcadia.one-ui .avatar.letter { background: var(--letter, var(--fill)); color: #ffffff; font-weight: 700; }
+.one-ui .card-edge { box-shadow: 0 2px 16px rgb(18 21 34 / 9%); }

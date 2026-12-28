@@ -18,8 +18,9 @@ async function mount(page: Page, options: SpacesOptions = {}) {
   await page.evaluate(() => {
     const w = window as any;
     w.rootOf = (el: Element) => w.roots.get(el.firstElementChild) as ShadowRoot;
-    // (The openings a clip path leaves in the window: its shapes after the first, as either engine writes it back.)
-    const boxes = (clip: string) => clip.slice(clip.indexOf('"')).split(/M/).slice(2).map((shape) => {
+    // (The openings a clip path leaves in the window: its shapes after the first, as either engine writes it back. The thin
+    // ones in them are the edges of a focused pane, drawn for its ring: `rings`.)
+    const shapes = (clip: string) => clip.slice(clip.indexOf('"')).split(/M/).slice(2).map((shape) => {
       const xs: number[] = [], ys: number[] = [];
       for (const [, c, args] of `L${shape}`.matchAll(/([LHVAC])([^LHVACZ]*)/g)) {
         const v = (args.match(/-?[\d.]+/g) ?? []).map(Number);
@@ -28,15 +29,19 @@ async function mount(page: Page, options: SpacesOptions = {}) {
       }
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     });
+    const thin = ([l, t, r, b]: number[]) => r - l <= 4 || b - t <= 4, boxes = (clip: string) => (clip.startsWith('path') ? shapes(clip).filter((b) => !thin(b)) : null);
+    const rings = (clip: string) => (clip.startsWith('path') ? shapes(clip).filter(thin) : []);
     w.layers = () => [...document.querySelectorAll<HTMLElement>('margin-next-space')].map((el) => {
       const s = getComputedStyle(el), inner = el.firstElementChild as HTMLElement;
-      return { shown: s.visibility === 'visible', opacity: Math.round(Number(s.opacity) * 1000) / 1000, z: Number(s.zIndex) || 0, scheme: s.colorScheme, circle: el.style.clipPath, holes: inner.style.clipPath ? boxes(inner.style.clipPath) : null, text: w.rootOf(el).textContent?.replace(/\s+/g, ' ') ?? '' };
+      return { shown: s.visibility === 'visible' && !el.hasAttribute('m-ready'), ready: el.hasAttribute('m-ready'), rings: rings(inner.style.clipPath), opacity: Math.round(Number(s.opacity) * 1000) / 1000, z: Number(s.zIndex) || 0, scheme: s.colorScheme, circle: el.style.clipPath, holes: boxes(inner.style.clipPath), text: w.rootOf(el).textContent?.replace(/\s+/g, ' ') ?? '' };
     }).sort((a, b) => a.z - b.z);
     w.look = () => {
       const el = document.querySelector('[m-swipe="spaces"]')!;
       return {
         at: performance.now(), asked: w.app.asked.length, layouts: w.app.layouts.length, theme: w.marginApp.stats().themeDrawn as string, space: w.marginApp.shownSpace() as string,
-        page: Number(getComputedStyle(document.body).opacity), holes: document.body.style.clipPath ? boxes(document.body.style.clipPath) : null,
+        page: Number(getComputedStyle(document.body).opacity), holes: boxes(document.body.style.clipPath), rings: rings(document.body.style.clipPath),
+        ground: ((el) => (el ? boxes(getComputedStyle(el).clipPath) : null))(document.querySelector('html > margin-background')),
+        marked: el.querySelector('.chip.active')?.getAttribute('data-space-id') ?? null,
         own: [...el.querySelectorAll('.space-pane')].map((p) => ({ left: Math.round(p.getBoundingClientRect().left * 10) / 10, ghost: p.classList.contains('m-swipe-ghost'), text: p.textContent!.replace(/\s+/g, ' ').trim().slice(0, 60) })),
         layers: w.layers().filter((l: any) => l.shown),
       };
@@ -46,9 +51,9 @@ async function mount(page: Page, options: SpacesOptions = {}) {
 }
 type Box = [left: number, top: number, right: number, bottom: number];
 type Seen = {
-  at: number, asked: number, layouts: number, theme: string, space: string, page: number, holes: Box[] | null,
+  at: number, asked: number, layouts: number, theme: string, space: string, page: number, holes: Box[] | null, rings: Box[], ground: Box[] | null, marked: string | null,
   own: { left: number, ghost: boolean, text: string }[],
-  layers: { opacity: number, z: number, scheme: string, circle: string, holes: Box[] | null, text: string }[],
+  layers: { opacity: number, z: number, scheme: string, circle: string, holes: Box[] | null, rings: Box[], text: string }[],
 };
 /** The slide over, its space's own drawing in front, whole. */
 const inFront = (page: Page) => page.waitForFunction(() => { const on = (window as any).layers().filter((l: any) => l.shown); return on.length === 1 && on[0].opacity === 1 && document.body.style.opacity === '0'; }, undefined, WAIT);
@@ -83,7 +88,8 @@ async function sameAsDrawn(browser: Browser, spaces: Space[], page0: 'light' | '
     assert.equal((await page.evaluate(() => (window as any).layers().find((l: any) => l.shown))).scheme, own);
     // (Where a window of the app's stands the page is cut through: nothing there.)
     const shot = async () => decodePng(await page.screenshot({ animations: 'disabled', caret: 'hide', omitBackground: true }));
-    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+    // (As much of a colour as is seen: a nearly clear pixel's is written back in steps, ten of them at a tenth for one of the picture's.)
+    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[c] * a[3] - b[c] * b[3]) / 255), Math.abs(a[3] - b[3]));
     // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as what's over or under it changes.)
     const anew = () => page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
     await anew();
@@ -227,12 +233,19 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     }
     await lift(page);
     const frames = await play(page, 900), told = await page.evaluate(() => (window as any).app);
+    // The bar marks the space left as it slides, and the one slid to all through the blend, as at the end of a slide within one theme.
+    // (Marked in the frame it begins in, at an opacity of 0 still.)
+    const mark = frames.findIndex((s) => s.marked === 'work'), begins = frames.findIndex((s) => s.layers[0]?.opacity > 0);
+    assert.ok(mark > 5 && begins - mark >= 0 && begins - mark <= 2 && frames.every((s, i) => s.marked === (i < mark ? 'home' : 'work')), frames.map((s) => `${s.marked}@${s.layers[0]?.opacity}`).join(' '));
     // It settles as within one theme, and the last of that is the first of the blend: no wait between, none after.
     const first = frames.findIndex((s) => s.layers[0]?.opacity > 0), left = (s: Seen) => s.own.find((p) => p.ghost)!.left;
     assert.ok(left(frames[first]) <= 24, `nearly in as it begins: ${left(frames[first])}`);
     assert.ok(first * 16 <= 260, `within ${first * 16} ms of the lift`);
     const to = areaBox(told.layouts.at(-1));
     blends(frames, { from, to });
+    // (Margin draws the slide's two grounds: open where the card is, too, or this theme's color lay over the app's window.)
+    const under = frames.filter((s) => s.holes && s.ground);
+    assert.ok(under.length >= 10 && under.every((s) => s.ground![0].every((v, i) => Math.abs(v - s.holes![0][i]) < 0.6)), under.map((s) => `${s.ground} · ${s.holes}`).join('\n'));
     // The app: asked at once, the page's own area with the request as ever, its window following the card's every step.
     assert.deepEqual([told.asked.length, told.asked[0].spaceId, told.asked[0].layout], [1, 'work', null]);
     assert.deepEqual([told.follows.map((f: any) => f.on), !!told.follows[0].keep], [[true, false], true]);
@@ -366,6 +379,10 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     assert.ok(late >= 190 && late <= 300, `${late} ms after it was asked for, 200 of them the app's`);
     const on = frames.filter((s) => s.layers[0]?.opacity > 0 && s.layers[0].opacity < 1);
     for (const s of on) assert.deepEqual([s.holes!.length, s.layers[0].holes], [2, s.holes]);
+    // (The edges of the pane in front stay drawn in the drawing coming in, for its ring: it came on all at once at the end.)
+    // (As much of each as is over its window by then: all four sides once it's nearly there.)
+    const sides = on.map((s) => s.layers[0].rings.length);
+    assert.ok(sides.every((n) => n >= 2) && sides.at(-1)! >= 4, sides.join(' '));
     // (The line between them as wide all the way.)
     const gaps = new Set(on.map((s) => s.holes![1][0] - s.holes![0][2])), tops = on.map((s) => s.holes![0][1]);
     assert.ok(tops[0] < 20 && tops.at(-1)! > 55 && tops.every((y, i) => !i || y - tops[i - 1] <= 8), `the card goes there step by step: ${tops}`);

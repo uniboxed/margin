@@ -1,0 +1,13 @@
+:where(.omarchy) .toast-slot { position: fixed; top: calc(var(--card-top) + 8px); right: calc(var(--card-far) + 8px); z-index: 60; pointer-events: none; }
+.arcadia:where(.omarchy)[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 8px); }
+/* (A notice there: beside it, never over it.) */
+.arcadia:where(.omarchy) m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 438px); }
+.arcadia:where(.omarchy)[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 438px); }
+:where(.omarchy) .toast-pill { position: relative; display: flex; align-items: center; gap: 12px; width: min(420px, 100vw - 32px); min-height: 44px; padding: 8px 13px 10px; border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 700 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+:where(.omarchy) .toast-icon.k-i { flex: none; align-self: flex-start; width: 20px; height: 20px; margin-top: 2px; }
+:where(.omarchy) .toast-text { flex: 1; min-width: 0; }
+.arcadia.omarchy .toast-action { pointer-events: auto; min-height: 26px; margin: -1px -2px -1px 0; padding: 0 11px; }
+:where(.omarchy) .toast-pill::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--o-accent); transform-origin: 0 0; animation: omarchy-out var(--m-toast-ms, 4000ms) linear both; }
+@keyframes omarchy-out { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) { :where(.omarchy) .toast-pill { animation: arcadia-pop-show 180ms linear; } }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .toast-pill::after { content: none; } }

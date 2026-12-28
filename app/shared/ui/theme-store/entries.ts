@@ -81,7 +81,8 @@ export function shownThemes(list: readonly StoreTheme[], { group = 'all', find =
   const names = (t: StoreTheme) => [t.name, t.facts ? t.id : ''].map(words);
   const says = (t: StoreTheme) => words([...names(t), t.tagline, t.description, t.author, t.facts?.icons ?? '', t.facts?.letters ?? '', STORE_GROUPS.find((g) => g.id === t.group)?.name ?? ''].join('\n'));
   const out = list.filter((t) => (group === 'all' || (group === 'used' ? used.has(t.id) : t.group === group)) && (!typed.length || typed.every((w) => says(t).includes(w))));
-  const named = (t: StoreTheme) => typed.length && names(t).some((n) => n.startsWith(typed[0])) ? 0 : 1;
+  // The name typed (or a word in it: "XP") first, then a name that begins with the first word, then the rest.
+  const named = (t: StoreTheme) => names(t).some((n) => ` ${n}`.includes(` ${typed.join(' ')}`)) ? 0 : names(t).some((n) => n.startsWith(typed[0])) ? 1 : 2;
   const byName = (a: StoreTheme, b: StoreTheme) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1);
   if (sort === 'name') out.sort(byName);
   if (sort === 'used') out.sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id))); // (else as they were: the sort is stable)

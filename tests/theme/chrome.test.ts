@@ -335,19 +335,37 @@ for (const [name, engine] of ENGINES) {
         const panel = page.locator('m-site-panel');
         const toggle = page.locator('.keep-open, .side-toggle, .sidebar-toggle');
         const left = await toggle.boundingBox();
-        assert.ok(left && left.x < 320);
+        // (Ubuntu's window stands 10 px under its panel, this button in the header over its page. With the toolbar on that
+        // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
+        // (Omarchy's page is a tile: its border of 2 px over it, and 10 px round that where there's no strip.)
+        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? 10 : tiled ? 2 : 0;
+        const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
+        // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
+        assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
         const checkToggle = async (expected: NonNullable<typeof left>) => {
           assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
           const now = (await toggle.boundingBox())!;
-          // (A look with a bar across the window has none under the page toolbar: its toggle in the same corner of what's left.)
-          if (ARCADIA_LOOKS[id]?.bar) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= 10 && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
+          // (A look with a bar across the window, or a strip on the page's box, has none under the page toolbar: its toggle in the same corner of what's left.
+          // A strip's row of tools goes with it, its title bar stays: in that, beside the window's buttons where they're at that end.)
+          // (Or, at its far end, a Mac's lozenge: all of it takes the press.)
+          if (ARCADIA_LOOKS[id]?.lozenge) {
+            assert.ok(now.x + now.width > 1280 - 20 && now.x + now.width <= 1280 && now.y >= 0 && now.y + now.height <= 30, `the title bar's far end: ${JSON.stringify(now)}`);
+            assert.ok(now.width >= 28 && now.height >= 24, `${now.width} by ${now.height} to press`);
+            const taken = await page.evaluate((b) => [[b.x + 1, b.y + 1], [b.x + b.width - 1, b.y + 1], [b.x + 1, b.y + b.height - 1], [b.x + b.width - 1, b.y + b.height - 1]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.keep-open')), now);
+            assert.deepEqual(taken, [true, true, true, true], 'its every corner');
+          } else if (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= (ARCADIA_LOOKS[id]?.strip ? 100 : 10) && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
           else assert.deepEqual(now, expected, 'the same corner and hit target');
           assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
         };
         const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
-        const plainTop = ARCADIA_LOOKS[id]?.bar ? 8 : before.top;
+        // (One with a strip on the page's box: its page under what's left of that.)
+        // (GNOME's page goes to the window's edges.)
+        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
+        // (A strip stays over it, as tall as it is then.)
+        // (Macintosh's window under it keeps its title too.)
+        const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
         const corners = await page.evaluate(() => T.rtRadii()!);
         // (The page's bottom corners with the toolbar on: a look with a bar has them as with none.)
         const below = () => (ARCADIA_LOOKS[id]?.bar ? Array(2).fill(Math.max(...corners)) : corners.slice(2));
@@ -388,7 +406,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.equal(await dev.locator('small').innerText(), 'Off');
-          assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
+          // (Or a switch in the badge's place, as GNOME's rows have one: then the icon has no ground, and never dims.)
+          const plainIcon = await dev.locator('svg').evaluate(el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.opacity === '1'; });
+          if (!plainIcon) assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
             'the label and badge show state without a second switch');
         }
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
@@ -403,12 +423,12 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
         await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
         await frames(page);
-        await checkToggle(left);
+        await checkToggle(ubuntu ? await besideThree(left) : left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
-        assert.equal((await layout()).top, plainTop + 40);
+        assert.equal((await layout()).top, (await underStrip() ?? await plainTop()) + gap + 40);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join below Developer Mode');
         // (Its bar gone, the page of a look that rounds only the corners under it has all four round.)
-        if (!ARCADIA_LOOKS[id]?.bar) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
+        if (!ARCADIA_LOOKS[id]?.bar && !ubuntu) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
         if (arcadiaBuilt(id)) {
           assert.equal(await bar.locator('button:disabled').count(), 0, 'nothing in it that does nothing');
@@ -469,7 +489,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ sidebarSide: 'right' }));
         await frames(page);
         const right = await toggle.boundingBox();
-        assert.ok(right && right.x > 960);
+        // (One on the page's box has it at that box's end, beside the sidebar.)
+        assert.ok(right && right.x > (ubuntu ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
@@ -486,7 +507,8 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await urlHint.count(), 0);
         await bar.locator('[data-tool=copy]').click();
         assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: full }]);
-        await checkToggle(right);
+        // (Windows 95's title bar has the window's own buttons in that corner: its toggle right beside them.)
+        await checkToggle(ubuntu || String(id) === 'gray' ? await besideThree(right) : right);
         assert.deepEqual(await bar.locator('[data-tool=back], [data-tool=forward], [data-tool=reload]').evaluateAll(
           els => els.map(el => el.getAttribute('data-tool'))), ['back', 'forward', 'reload']);
         await toggle.click();
@@ -514,10 +536,12 @@ for (const [name, engine] of ENGINES) {
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
           if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
-          assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
+          // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
+          const top = ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
+          assert.ok(near(seam.bottom, top), `stable hosted inset: ${seam.bottom} ${top}`);
           if (content) {
-            const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
-            assert.ok(near(top, seam.bottom), title + ' ' + content + ' starts at ' + top + ', toolbar ends at ' + seam.bottom);
+            const from = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
+            assert.ok(near(from, seam.bottom), title + ' ' + content + ' starts at ' + from + ', toolbar ends at ' + seam.bottom);
           }
         };
         const topOfPage = (await layout()).top;
@@ -564,7 +588,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn ? before.top : plainTop;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

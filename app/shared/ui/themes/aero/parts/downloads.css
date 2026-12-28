@@ -1,0 +1,13 @@
+/* A file coming in, at the foot of the pane: the details pane's pale blue, and the green bar of a file being copied. */
+@layer margin-downloads {
+  :host { flex: none; font: 13px/1.3 var(--k-font); }
+  ul { gap: 0; padding: 0; }
+  .ui-card { border-top: 1px solid light-dark(#c3d3e4, #0c151d); border-radius: 0; background: linear-gradient(light-dark(#fbfdff, #26394b), light-dark(#e3eef9, #1b2a38)); color: var(--k-fg); }
+  .ui-card:hover { background: linear-gradient(light-dark(#ffffff, #2d4358), light-dark(#d9e9f8, #213345)); }
+  .open { border-radius: 0; padding: 7px 10px 9px; }
+  .ui-title { font-weight: 400; }
+  .ui-note { font-size: 12px; line-height: 15px; }
+  .ui-tool { border-radius: 3px; }
+  .bar { box-sizing: border-box; height: 11px; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 2px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); }
+  .bar i { border-radius: 0; background: var(--w-green); }
+}

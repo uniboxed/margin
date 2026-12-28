@@ -12,7 +12,7 @@ import { commandKeys } from '../command-view.ts';
 import { MAX_FOLDER_DEPTH, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { favoriteRefusal, pinRefusal } from '../room.ts';
 import { layoutOf, panesLie, paneToward, treeOf } from '../../../../extension/shared/split-tree.ts';
-import { themeChoices, spaceThemesOn } from '../space-theme.ts';
+import { spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
@@ -331,8 +331,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // Its place among the spaces, as the bottom bar and the Library show them (the Library's cards drag too).
       {
         const all = state.spaces!, at = all.indexOf(sp);
-        if (at > 0) item('Move Left', 'space.move', { space: sp.id, before: all[at - 1].id });
-        if (at < all.length - 1) item('Move Right', 'space.move', { space: sp.id, before: all[at + 2]?.id ?? null });
+        if (at > 0) item('Move Left', 'space.move', { space: sp.id, before: all[at - 1].id }, { icon: 'left' });
+        if (at < all.length - 1) item('Move Right', 'space.move', { space: sp.id, before: all[at + 2]?.id ?? null }, { icon: 'right' });
       }
       separator();
       item('New Space', target.creates ? 'newSpace.open' : 'space.new');

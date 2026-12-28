@@ -1,0 +1,27 @@
+/* A page loading: planes of the three colors pass along the line over the page. */
+.blocks .loader { position: absolute; z-index: 1; top: calc(-1 * var(--l3)); left: 0; right: 0; width: auto; height: var(--l3); overflow: hidden; visibility: hidden; pointer-events: none; }
+.arcadia.blocks:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; background: var(--line); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: calc(-1 * var(--l3)); }
+.blocks.loading .loader { visibility: visible; }
+.blocks .loader-bar { position: absolute; top: 0; bottom: 0; left: 0; width: 340px; background: linear-gradient(90deg, var(--yellow) 0 60px, var(--line) 60px 66px, var(--blue) 66px 150px, var(--line) 150px 156px, var(--red) 156px); }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks.loading .loader-bar { animation: blocks-pass 1.5s linear infinite; }
+}
+@keyframes blocks-pass { from { transform: translateX(-340px); } to { transform: translateX(100vw); } }
+
+/* The trackpad's pull and swipes: a plane that comes in with the fingers and fills with red; full, letting go does it. */
+.blocks .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 44px; height: 44px; overflow: clip; border: var(--l2) solid var(--line); box-sizing: border-box; background: var(--paper); color: var(--k-fg); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.blocks .gesture::before { content: ""; position: absolute; inset: 0; background: var(--k-press); transform: scaleY(var(--g)); transform-origin: 50% 100%; }
+.blocks .gesture svg.k-i { position: relative; width: 18px; height: 18px; }
+.blocks .gesture.pull { top: var(--gesture-top, 0px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 22px); transform: translateY(calc((var(--g) - 1) * 44px)); }
+.blocks .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 22px); }
+.blocks .gesture.swipe.back { left: var(--gesture-left, 0px); transform: translateX(calc((var(--g) - 1) * 44px)); }
+.blocks .gesture.swipe.forward { right: var(--gesture-right, 0px); transform: translateX(calc((1 - var(--g)) * 44px)); }
+.blocks .gesture.swipe.forward svg.k-i { scale: -1 1; }
+.blocks .gesture.armed { color: #ffffff; }
+.blocks .gesture.armed::before { background: var(--red); }
+.blocks .gesture.done { opacity: 0; transition: opacity 160ms linear 160ms, translate 200ms var(--slide); }
+.blocks .gesture.swipe.back.done { translate: 28px 0; }
+.blocks .gesture.swipe.forward.done { translate: -28px 0; }
+.blocks .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .blocks :is(.gesture, .gesture svg) { animation: none !important; transition: none; translate: none; } }

@@ -1,0 +1,9 @@
+  <!-- Something opening in the page's window: its picture hops as it did in the Dock, the bar's stripes turn, Margin's
+       words between them ("Opening Safari…"). -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+      <span class="opening-bar" aria-hidden="true"><i></i></span>
+    </div>
+  </template>

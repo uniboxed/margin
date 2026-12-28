@@ -1,0 +1,56 @@
+/* A site's card: a popover. Its actions as one linked row, its extensions as tiles, its settings a boxed list. */
+.arcadia.adwaita m-site-panel { --tool-bg: var(--k-surface); --tool-fg: var(--k-surface-fg); box-sizing: border-box; width: min(256px, 100vw - 12px); padding: 6px; overscroll-behavior: none; border-radius: 15px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 14px/20px var(--k-font); transform-origin: var(--tip) 0; }
+.arcadia.adwaita m-site-panel button { height: 32px; border-radius: 9px; font-size: 14px; font-weight: 400; }
+.arcadia.adwaita m-site-panel button[hidden] { display: none; }
+.arcadia.adwaita m-site-panel button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.adwaita m-site-panel [data-tool=extensions]::after { content: ""; width: 6px; height: 6px; margin: 0 3px 0 auto; border: solid currentColor; border-width: 2px 2px 0 0; opacity: .5; transform: rotate(45deg); }
+.arcadia.adwaita m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.adwaita m-site-panel.site-card { width: min(300px, 100vw - 12px); padding: 12px; background: light-dark(#fafafb, #36363a); }
+.arcadia.adwaita .site-card strong { flex: none; display: flex; align-items: center; height: 20px; margin: 15px 0 9px; padding: 0; opacity: 1; font-size: 14px; font-weight: 700; line-height: 20px; }
+.arcadia.adwaita .site-card strong button { width: auto; height: 26px; margin-left: auto; padding: 0 9px; font-size: 12px; font-weight: 700; }
+.arcadia.adwaita .site-card section { flex: none; display: grid; gap: 6px; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.adwaita .site-card .site-actions { grid-auto-flow: column; }
+.arcadia.adwaita .site-card .site-actions + .site-actions { margin-top: 6px; }
+.arcadia.adwaita .site-card :is(section, footer) button { justify-content: center; box-sizing: border-box; height: 40px; padding: 0; border-radius: 9px; background: var(--k-field); }
+.arcadia.adwaita .site-card .site-actions svg { width: 16px; height: 16px; }
+.arcadia.adwaita .site-card .site-actions button:disabled { opacity: .45; }
+.arcadia.adwaita .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.arcadia.adwaita .site-card .site-manage { grid-column: 1 / -1; font-weight: 700; }
+.arcadia.adwaita .site-tiles > div { position: relative; }
+.arcadia.adwaita .site-card .site-pin { font-size: 14px; font-weight: 700; }
+.arcadia.adwaita .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
+.arcadia.adwaita .site-card .site-tiles button[data-tool=pin] { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: light-dark(#e6e6e8, #55555a); color: var(--k-surface-fg); }
+.arcadia.adwaita .site-card .site-tiles button[data-tool=pin][aria-pressed=true] { background: var(--fill); color: #ffffff; }
+.arcadia.adwaita .site-tiles [data-tool=pin] svg { width: 10px; height: 10px; }
+.arcadia.adwaita .site-card button.site-setting { gap: 12px; height: 50px; margin: 0; padding: 0 12px; border-radius: 0; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); color: inherit; line-height: 18px; box-shadow: inset 0 -1px light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+.arcadia.adwaita .site-card button.site-setting:first-of-type { border-radius: 12px 12px 0 0; }
+.arcadia.adwaita .site-card button.site-setting:not(:has(~ .site-setting:not([hidden]))) { border-radius: 0 0 12px 12px; box-shadow: none; }
+.arcadia.adwaita .site-setting > * { pointer-events: none; }
+.arcadia.adwaita .site-setting small { padding: 0; opacity: 1; color: var(--k-surface-muted); font-size: 12px; line-height: 16px; }
+.arcadia.adwaita .site-setting svg { box-sizing: border-box; width: 16px; height: 16px; padding: 0; background: none; color: inherit; }
+/* (A setting that's on or off: a switch at its end, and that alone: its icon stays as it is.) */
+.arcadia.adwaita .site-setting[aria-pressed=false] svg { opacity: 1; }
+.arcadia.adwaita .site-card .site-setting[aria-pressed]::after { content: ""; flex: none; width: 40px; height: 24px; margin-left: auto; border: 0; border-radius: 12px; opacity: 1; transform: none; background: radial-gradient(circle 9px at 12px 12px, light-dark(#ffffff, #d2d2d2) 95%, transparent), light-dark(rgb(0 0 6 / 15%), rgb(255 255 255 / 18%)); }
+.arcadia.adwaita .site-card .site-setting[aria-pressed=true]::after { background: radial-gradient(circle 9px at 28px 12px, #ffffff 95%, transparent), var(--fill); }
+.arcadia.adwaita .site-card .site-setting:disabled { opacity: .5; }
+.arcadia.adwaita .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px -4px -4px; padding: 0; background: none; }
+.arcadia.adwaita .site-card .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding-left: 6px; font-weight: 700; }
+.arcadia.adwaita .site-host svg { width: 16px; height: 16px; }
+.arcadia.adwaita .site-card footer button { width: 34px; height: 34px; background: none; }
+.arcadia.adwaita .site-card .site-origin { padding: 9px 6px 0; color: var(--k-surface-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.arcadia.adwaita .site-card .site-origin[hidden] { display: none; }
+.arcadia.adwaita m-site-panel button:enabled:hover, .arcadia.adwaita m-site-panel button[aria-expanded=true] { background: var(--k-field-hover); }
+.arcadia.adwaita .site-card button.site-setting:enabled:hover { background: light-dark(#f7f7f8, rgb(255 255 255 / 11%)); }
+.arcadia.adwaita m-site-panel button:enabled:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+.arcadia.adwaita m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--link); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.adwaita m-site-panel { animation: adwaita-in 150ms var(--out); } }
+/* It points at its button. */
+.arcadia.adwaita m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(12px, var(--tip) - 6px, 100% - 24px); top: -5px; width: 12px; height: 12px; border-radius: 3px 0 0; background: inherit; box-shadow: -1px -1px 0 rgb(0 0 0 / 7%); transform: rotate(45deg); pointer-events: none; }
+/* (Said once more in its block, which is over the sheet: a pin that's in is the accent's.) */
+@layer margin-site-panel {
+  .ui-tool[data-tool="pin"] { border-radius: 50%; background: none; }
+  .ui-tool[data-tool="pin"].ui-on { background: none; color: var(--link); }
+  .site-tiles [data-tool="pin"] { background: light-dark(#e0e0e3, #55555a); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
+  .site-actions .ui-button, .site-tiles .ui-button { height: 40px; padding: 0; }
+}

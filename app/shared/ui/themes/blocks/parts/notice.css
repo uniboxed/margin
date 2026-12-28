@@ -1,0 +1,26 @@
+/* A notice: built onto the page's far top corner. A blue plane down its side, its words beside it, its close in a cell of the
+   corner, its answers cells along its foot. */
+.blocks m-notice { color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+.blocks .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: var(--card-far); display: grid; grid-template-columns: 34px minmax(0, 1fr) 40px; box-sizing: border-box; width: min(372px, 100vw - 24px); border: solid var(--line); border-width: 0 0 var(--l3) var(--l3); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.arcadia.blocks.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px)); }
+.blocks[data-side="right"] .notice { right: auto; left: var(--card-far); border-width: 0 var(--l3) var(--l3) 0; }
+.blocks[m-sidebar-fixed] .notice { top: 56px; right: 0; border-top-width: var(--l3); }
+.blocks .notice .bk-say { grid-row: 1 / span 2; border-right: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 100% / 100% var(--l2) no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 100% / 100% 34px no-repeat, var(--blue); background-position: 0 calc(100% - 34px), 0 100%, 0 0; }
+.blocks .notice .text { align-self: center; min-width: 0; min-height: 40px; box-sizing: border-box; padding: 14px 12px 14px 14px; text-wrap: pretty; }
+.blocks .notice .notice-close { align-self: start; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; min-height: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1) var(--l1); border-radius: 0; background: var(--paper); color: inherit; }
+.blocks .notice .notice-close svg.k-i { width: 12px; height: 12px; }
+.blocks .notice .notice-close:hover { background: var(--red); color: #ffffff; }
+.blocks .notice-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--l1); border-top: var(--l2) solid var(--line); background: var(--line); }
+.blocks .notice-actions button { flex: 1 1 auto; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/20px var(--k-font); }
+.blocks .notice-actions button:hover { background: var(--k-hover); }
+.blocks .notice-actions button.primary { flex-grow: 2; background: var(--blue); color: #ffffff; }
+.blocks .notice-actions button.primary:hover { background: #1f53c0; }
+.blocks .notice-actions button.danger { background: var(--red); color: #ffffff; }
+.blocks .notice-actions button.danger:hover { background: #b3120e; }
+.blocks .notice button:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .notice button:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
+.blocks .notice-actions button:is(.primary, .danger):focus-visible { outline-color: #ffffff; }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks .notice { animation: blocks-drop 140ms var(--slide); }
+  .blocks .notice .bk-say { transform-origin: 50% 0; animation: blocks-grow-y 200ms var(--slide) 60ms backwards; }
+}

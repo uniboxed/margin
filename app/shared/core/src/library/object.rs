@@ -398,6 +398,11 @@ impl Library {
         self.store.borrow_mut().written()
     }
 
+    /// Every save on disk now (`LibraryStore::flush`).
+    pub fn flush(&self) {
+        self.store.borrow().flush();
+    }
+
     /// The set's revision as the store writes it (`rev`), None: never stored.
     pub fn stored_rev(&self) -> Option<String> {
         self.store.borrow_mut().store_mut().load(&key()).map(|s| s.rev.clone())

@@ -1,0 +1,36 @@
+/* A menu: white with the finest stripes, let down square from its place, round at its foot; what's chosen is blue. */
+.aqua .tab-menu { min-width: min(196px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 5px 0; border-radius: 0 0 6px 6px; background: var(--stripes), light-dark(#fbfbfc, #36373c); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 85%)), 0 8px 20px rgb(0 0 0 / 36%); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.aqua .tab-menu.child { position: absolute; width: max-content; }
+.aqua m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .aqua m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.aqua m-menu[m-stacked] { visibility: hidden; }
+.aqua m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.aqua .menu-slot:focus { outline: none; }
+.aqua .tab-menu .menu-item { position: relative; display: flex; align-items: center; width: 100%; height: 24px; padding: 0 13px 1px 24px; border-radius: 0; outline: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; }
+.aqua .tab-menu .menu-item > * { pointer-events: none; }
+.aqua .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (No pictures beside the commands: those menus had none. A folder or a space has its own, before the words' line: what it's
+   drawn for is written with a space after it.) */
+.aqua .tab-menu .menu-icon { position: absolute; left: 5px; top: 4px; display: none; color: var(--k-folder); }
+.aqua .tab-menu :is(.menu-item[data-icon="group-folders"] > .menu-icon, .menu-icon[data-glyph*=" "]) { display: block; }
+.aqua .tab-menu .menu-icon svg { display: block; width: 15px; height: 15px; }
+.aqua .tab-menu .menu-item:is([aria-expanded=true], :hover, :focus):not(.inert) > .menu-icon { color: inherit; }
+.aqua .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; margin: 0 -4px 0 16px; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: currentColor; }
+.aqua .tab-menu .menu-item[data-icon=return] { font-weight: 700; }
+.aqua .tab-menu .menu-item.danger { color: light-dark(#b0201a, #ff9c93); }
+.aqua .tab-menu .menu-item.inert { color: light-dark(#6d6e74, #9b9ca3); }
+.aqua .tab-menu .menu-item.confirming { font-weight: 700; }
+.aqua .tab-menu .menu-keys { flex: none; margin-left: 22px; color: inherit; }
+.aqua m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .aqua m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .aqua m-menu[m-keyboard] .tab-menu .menu-item:focus { background: repeating-linear-gradient(rgb(255 255 255 / 9%) 0 1px, transparent 1px 2px), var(--sel); color: #ffffff; }
+.aqua m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--sel-line); color: #ffffff; }
+.aqua .menu-separator { height: 1px; margin: 6px 0; background: light-dark(#c9cad0, #17181a); box-shadow: 0 1px light-dark(#ffffff, rgb(255 255 255 / 10%)); }
+/* From the Dock's +: a round card with its point on the button. */
+.aqua m-menu[m-creation] .tab-menu { position: relative; overflow: visible; width: max-content; min-width: 190px; max-height: none; border-radius: 7px; }
+.aqua m-menu[m-creation] .tab-menu::after { content: ""; position: absolute; right: 8px; bottom: -8px; width: 16px; height: 8px; background: light-dark(#fbfbfc, #36373c); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+@media (max-height: 365px) {
+  .aqua m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
+  .aqua m-menu[m-creation] .tab-menu::after { display: none; }
+}
+.aqua m-menu[m-closing] .tab-menu { animation: aqua-gone 110ms linear both; }
+@keyframes aqua-gone { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aqua m-menu .tab-menu { animation: none !important; } }
+@media (prefers-contrast: more) { .aqua .tab-menu { box-shadow: 0 0 0 1px var(--k-fg); } }

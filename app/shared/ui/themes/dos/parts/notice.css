@@ -1,0 +1,12 @@
+/* A notice: 46 columns at the page's top corner away from the panel, clear of the page's toolbar. */
+.dos .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 20px); right: calc(var(--card-far) + 27px); display: block; width: min(414px, round(down, 100vw - 45px, 9px)); padding: 40px 36px 40px 27px; pointer-events: auto; overflow-wrap: anywhere; }
+:where(.dos) .notice > .text { display: block; }
+.arcadia.dos .notice > .notice-close { position: absolute; top: 0; left: 27px; }
+:where(.dos) .notice > .notice-actions { display: flex; flex-wrap: wrap; gap: 20px 18px; margin-top: 20px; }
+/* (Under the page's title line, and Margin's toolbar where it's on.) */
+.arcadia.dos.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 20px); }
+.arcadia:where(.dos)[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 9px); }
+.arcadia:where(.dos)[m-sidebar-fixed] .notice { top: 60px; right: 27px; }
+/* (Yellow is where the keys are: the main button gives it up to the one that has them.) */
+.arcadia.dos .notice-actions:has(.btn:focus) .btn.primary:not(:focus, :hover) { background: #ffffff; }
+.arcadia.dos .notice .btn.danger:not(:hover, :focus) { background: #aa0000; color: #ffffff; }

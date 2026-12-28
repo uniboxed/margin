@@ -1,31 +1,225 @@
-/* Omarchy's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Omarchy: a tiling desktop as the window. A wallpaper with a bar across the top and square tiles on it, one gap apart: the
+   sidebar, the page, what plays. One rule carries the look: what's in front has the 2 pt border in the accent; a choice in
+   a list is a light fill and the accent's words. Nothing else is bright, nothing is round, no control has a gradient.
+   DESIGN.md says what each part is modelled on.
+   Every color of the theme is here once, each hex its own (theme-own-options.ts paints the palettes by exchanging them),
+   worked out from sixteen by one rule: fill 4 %, hover 8 %, the row in front under the pointer 12 %, hairline 18 %, pressed
+   22 % of the text over the ground; a control's line at least 3 : 1; words at least 4.5 : 1 on a row under the pointer. */
 .arcadia.omarchy {
-  --space-default: #7aa2f7;
-  --k-font: ui-monospace, Menlo, monospace;
-  --k-tint: 0%;
-  --k-base-light: #e6e7ed;
-  --k-base-dark: #1a1b26;
+  --o-bg: light-dark(#fffcf0, #1a1b26);
+  --o-fg: light-dark(#100f0f, #a9b1d6);
+  --o-muted: light-dark(#64625e, #8c93b3);
+  --o-fill: light-dark(#f5f3e7, #20212d);
+  --o-hover: light-dark(#ece9de, #252734);
+  --o-cur: light-dark(#e2e0d5, #2b2d3b);
+  --o-press: light-dark(#cac8bf, #393c4d);
+  --o-hair: light-dark(#d4d1c8, #343646);
+  --o-line: light-dark(#93918b, #62667e);
+  --o-accent: light-dark(#205ea6, #7aa2f7);
+  --o-ink: light-dark(#215ea6, #7ba2f7);
+  --o-block: light-dark(#205fa6, #7aa1f7);
+  --o-red: light-dark(#b24339, #f7768e);
+  --o-redfill: light-dark(#b14339, #f6768e);
+  --o-green: light-dark(#616e2c, #9ece6a);
+  --o-yellow: light-dark(#7f6412, #e0af68);
+  --o-magenta: light-dark(#a04a76, #ad8ee6);
+  --o-cyan: light-dark(#2b726b, #449dab);
+  --o-blue: light-dark(#205ea5, #7aa2f6);
+  --o-s1: light-dark(#f3fff7, #112033);
+  --o-s2: light-dark(#fffef3, #3c3a61);
+  --o-s3: light-dark(#fff6ec, #725999);
+  --o-s4: light-dark(#fff0af, #c8678e);
+  --o-s5: light-dark(#fffa8c, #fd925d);
+  --o-sun: light-dark(#ffd028, #ffc44f);
+  --o-l1: light-dark(#eee4e5, #525689);
+  --o-l2: light-dark(#ddd1da, #3c3e63);
+  --o-l3: light-dark(#cdbed0, #272942);
+  --o-l4: light-dark(#bdacc7, #151825);
+  --o-idle: #595959aa;              /* a tile's border while it isn't in front */
+  --o-edge: 0 0 2px #1a1a1a80;
+  /* A list to choose from: its chevron, two strokes as the icons'. */
+  --o-tick: polygon(10% 53%, 24% 39%, 42% 57%, 76% 20%, 90% 34%, 42% 84%);
+  --o-pick: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 14px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 9px) 52% / 6px 6px no-repeat;
+  /* A terminal's spinner: two by four dots (a dot of the ground goes round over them: @keyframes omarchy-spin). */
+  --o-dot: linear-gradient(var(--o-ink) 0 0);
+  --o-dots: var(--o-dot) 4px 0 / 3px 3px no-repeat, var(--o-dot) 9px 0 / 3px 3px no-repeat, var(--o-dot) 4px 4px / 3px 3px no-repeat, var(--o-dot) 9px 4px / 3px 3px no-repeat, var(--o-dot) 4px 8px / 3px 3px no-repeat, var(--o-dot) 9px 8px / 3px 3px no-repeat, var(--o-dot) 4px 12px / 3px 3px no-repeat, var(--o-dot) 9px 12px / 3px 3px no-repeat;
+
+  /* The wallpaper as one color (the page's frame, Margin's own ground under a slide), and the space's color in it. */
+  --space-default: #7d7aa8;
+  --k-base-light: #e7dee1;
+  --k-base-dark: #404168;
+  --k-tint: 16%;
   --k-own: 0%;
-  --k-accent: light-dark(#2959aa, #7aa2f7);
-  --k-fg: light-dark(#343b58, #c0caf5);
-  --k-muted: light-dark(#565a6e, #8f97bb);
-  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
-  --k-active: light-dark(#c9d0e4, #2f3a5c);
-  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
-  --k-line: light-dark(#b4b5b9, #414868);
-  --k-field: light-dark(#dcdee6, #24283b);
-  --k-field-hover: light-dark(#dcdee6, #24283b);
-  --k-surface: light-dark(#dcdee6, #24283b);
-  --k-surface-fg: light-dark(#343b58, #c0caf5);
-  --k-surface-muted: light-dark(#565a6e, #8f97bb);
-  --k-select: light-dark(#c9d0e4, #2f3a5c);
-  --k-select-fg: var(--k-surface-fg);
-  --k-page: light-dark(#e6e7ed, #1a1b26);
-  --k-page-card: light-dark(#dcdee6, #24283b);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-accent: var(--o-accent);
+  --on-accent: var(--o-bg);
+
+  --k-font: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --k-fg: var(--o-fg);
+  --k-muted: var(--o-muted);
+  --k-hover: var(--o-hover);
+  --k-press: var(--o-press);
+  --k-active: var(--o-hover);
+  --k-active-fg: var(--o-ink);
+  --k-active-shadow: inset 0 0 0 2px var(--o-accent);
+  --k-behind: transparent;
+  --k-line: var(--o-hair);
+  --k-field: var(--o-fill);
+  --k-field-hover: var(--o-hover);
+  --k-surface: var(--o-bg);
+  --k-surface-fg: var(--o-fg);
+  --k-surface-muted: var(--o-muted);
+  --k-surface-line: var(--o-hair);
+  --k-shadow: var(--o-edge);
+  --k-select: var(--o-hover);
+  --k-select-fg: var(--o-ink);
+  --k-page: var(--o-bg);
+  --k-page-card: var(--o-fill);
+  --k-row: 28px;
+  --k-gap: 0px;
+  --k-row-pad: 8px;
+  --k-icon-gap: 8px;
+  --k-tile: 34px;
+  --k-tile-gap: 4px;
   --k-r: 0px;
   --k-r-field: 0px;
   --k-r-card: 0px;
-  --own-paper: light-dark(#e6e7ed, #1a1b26); --own-ink: light-dark(#343b58, #c0caf5); --own-surface: light-dark(#dcdee6, #24283b); --own-line: light-dark(#b4b5b9, #414868);
-  --own-key: light-dark(#2959aa, #7aa2f7); --own-r: 0px; --own-font: ui-monospace, Menlo, monospace;
+  --k-size: 13px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-mark: 16px;
+  --k-folder: var(--o-blue);
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --drop: var(--o-accent);
+  --danger: var(--o-red);
+  --m-toolbar-radius: 0px;
+
+  /* The tiles: a gap round each, 2 pt of border outside the page's own box. */
+  --frame-inset: 10px;
+  --frame-radius: 0px;
+  --float-inset: var(--frame-inset);
+  --float-radius: 0px;
+  --k-strip: 26px;
+  --k-page-top: calc(var(--frame-inset) + 2px);
+  --k-inset: calc(var(--frame-inset) + 2px);
+  --pad: 0px;
+  --o-w: 100vw;                     /* the bar's width: the window's */
+  --o-top: calc(var(--k-strip) + var(--frame-inset) + 2px); /* the sidebar's tile, inside its border */
+
+  /* Margin's own panels (ui/own-surfaces.ts). */
+  --own-paper: var(--o-bg); --own-ink: var(--o-fg); --own-surface: var(--o-fill); --own-line: var(--o-line);
+  --own-key: var(--o-accent); --own-r: 0px; --own-font: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --own-on-key: var(--o-bg); --own-edge: 1px solid var(--o-line); --own-lift: var(--o-edge); --own-main: var(--o-block); --own-on-main: var(--o-bg);
+  --own-button: var(--o-fill); --own-on-button: var(--o-fg); --own-button-r: 0px; --own-button-edge: 1px solid var(--o-line);
+
+  font: 13px/20px var(--k-font);
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-contrast: more) {
+  .arcadia.omarchy { --o-muted: var(--o-fg); --o-hair: var(--o-line); --o-line: var(--o-fg); --o-idle: var(--o-line); --k-muted: var(--o-fg); --k-surface-muted: var(--o-fg); --k-line: var(--o-line); --k-surface-line: var(--o-line); }
+}
+
+/* ---- where the tiles are ------------------------------------------------------------------------------------------ */
+
+.arcadia.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--frame-inset) + 2px + var(--width) + var(--card-shift)); }
+.arcadia.omarchy.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--frame-inset) + 2px); --card-inset: calc(var(--frame-inset) + 2px); --card-top: calc(var(--frame-inset) + 2px); }
+.arcadia.omarchy[data-sidebar="peek"], .arcadia.omarchy[data-sidebar="hidden"] { --o-w: 100%; --o-top: var(--k-strip); }
+/* (While the Library slides, the page's left is written from the sidebar's width alone.) */
+.arcadia.omarchy[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader, .wall) { left: calc(var(--frame-inset) + 2px + var(--width)); right: var(--card-far); transform: translateX(var(--card-shift)); }
+.arcadia.omarchy[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader, .wall) { left: var(--card-far); right: calc(var(--frame-inset) + 2px + var(--width)); transform: translateX(calc(-1 * var(--card-shift))); }
+
+/* The page's tile: its border lies outside the page's box, which stays clear for the window under it. */
+.arcadia.omarchy .page { box-shadow: none; }
+.arcadia.omarchy .page[m-resize-clipped]::before { box-shadow: 0 0 0 2px var(--o-accent), 0 0 0 100vmax var(--frame); }
+.arcadia.omarchy .page[m-resize-clipped]::after { box-shadow: none; }
+.arcadia.omarchy .card-edge { box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); transition: box-shadow 500ms cubic-bezier(0.23, 1, 0.32, 1); }
+.arcadia.omarchy .page[m-resize-clipped] ~ .card-edge,
+.arcadia.omarchy:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+/* Typed in the sidebar, or moved in it with the keys: the border is the sidebar's (sidebar.css), the page's goes quiet. */
+.arcadia.omarchy .margin-sidebar:has(:focus-visible:not(.m-renaming)) ~ .card-edge, .arcadia.omarchy[data-sidebar="peek"] .card-edge { box-shadow: 0 0 0 2px var(--o-idle), var(--o-edge); }
+@media (prefers-reduced-motion: reduce) { .arcadia.omarchy .card-edge { transition: none; } }
+
+/* The wallpaper: our own evening sky over four ridges, in the palette's colors, a little of the space's in it. It's as large
+   as the window and lies still; its box is the page's, which it leaves clear, so it's seen between the tiles. */
+:where(.omarchy) .wall { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); pointer-events: none; opacity: var(--k-ground); clip-path: polygon(evenodd, -100vw -100vh, 200vw -100vh, 200vw 200vh, -100vw 200vh, -100vw -100vh, calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px))); }
+.arcadia:where(.omarchy)[data-side="right"] .wall { left: var(--card-far); right: var(--card-left); }
+:where(.omarchy) .wall-in { position: absolute; top: calc(-1 * var(--card-top)); right: calc(-1 * var(--card-far)); width: 100vw; height: 100vh; background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-w5) 81%); }
+.arcadia:where(.omarchy)[data-side="right"] .wall-in { right: auto; left: calc(-1 * var(--card-far)); }
+:where(.omarchy) :is(.wall, m-divider) { --o-r1: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l1)); --o-r2: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l2)); --o-r3: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l3)); --o-r4: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l4)); --o-sky: min(60%, calc(var(--k-tint) * 1.75)); --o-w1: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s1)); --o-w2: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s2)); --o-w3: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s3)); --o-w4: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s4)); --o-w5: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s5)); }
+:where(.omarchy) .wall svg { display: block; width: 100%; height: 100%; }
+:where(.omarchy) .wall-sun { fill: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-sun)); }
+:where(.omarchy) .wall-1 { fill: var(--o-r1); }
+:where(.omarchy) .wall-2 { fill: var(--o-r2); }
+:where(.omarchy) .wall-3 { fill: var(--o-r3); }
+:where(.omarchy) .wall-4 { fill: var(--o-r4); }
+/* (The page past the window's edge while the Library is open, and on its way: the picture stays where it was.) */
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed]) .wall { right: calc(var(--card-far) - var(--card-shift)); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: calc(var(--card-shift) - var(--card-far)); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: auto; left: calc(var(--card-shift) - var(--card-far)); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall { translate: var(--m-library-offset, none); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { translate: calc(-1 * var(--m-library-offset, 0px)); }
+.arcadia:where(.omarchy)[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: calc(-1 * var(--card-far)); transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: auto; left: calc(-1 * var(--card-far)); transform: translateX(var(--card-shift)); }
+.arcadia:where(.omarchy):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
+/* An empty space is an empty workspace: the bare wallpaper, no page's tile (launcher.css); Settings has its own tile on it. */
+.arcadia.omarchy { isolation: isolate; }
+.arcadia.omarchy.newtab .wall { display: block; z-index: -1; clip-path: none; }
+
+/* ---- what every tile shares -------------------------------------------------------------------------------------------- */
+
+/* A push button: square, 30 high, a thin line; the sure one filled with the accent, the one that deletes with the red. */
+.arcadia.omarchy .o-b { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); box-shadow: none; color: var(--o-fg); font: 400 13px/20px var(--k-font); text-align: center; white-space: nowrap; cursor: default; outline: none; }
+.arcadia.omarchy .o-b:hover { background: var(--o-hover); }
+.arcadia.omarchy .o-b:active { background: var(--o-press); }
+.arcadia.omarchy .o-b:is(.primary, .danger) { border-color: transparent; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
+.arcadia.omarchy .o-b.danger { background: var(--o-redfill); }
+.arcadia.omarchy .o-b:is(.primary, .danger):hover { box-shadow: inset 0 0 0 1px var(--o-bg); }
+.arcadia.omarchy .o-b:is(.primary, .danger):active { box-shadow: inset 0 0 0 2px var(--o-bg); }
+.arcadia.omarchy .o-b:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
+.arcadia.omarchy .o-b:disabled { opacity: 0.42; }
+/* "…" after a menu's name: drawn, so it's nobody's word. */
+.arcadia:where(.omarchy) .o-more { flex: none; width: 8px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+
+/* ---- what Margin draws itself (themes README): square tiles, the same buttons, fields and rows ---------------------------- */
+
+@layer margin-controls {
+  ::selection { background: var(--o-press); }
+  input, textarea { caret-color: var(--o-accent); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; width: 14px; height: 14px; margin: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); }
+  input[type="checkbox"]:hover { background: var(--o-hover); }
+  input[type="checkbox"]:checked { border-color: var(--o-accent); background: var(--o-accent); }
+  input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--o-bg); clip-path: var(--o-tick); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--o-line) 0 0) 0 50% / 100% 2px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--o-accent); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-tabs, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card, .ui-switch { border-radius: 0; }
+  .ui-window { border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+  .ui-bar { gap: 4px; min-height: 34px; padding: 4px; border: 0; background: none; font-size: 13px; letter-spacing: 0; }
+  .ui-title { font-size: 13px; font-weight: 700; letter-spacing: 0; }
+  .ui-heading { color: var(--o-muted); font-size: 12px; font-weight: 400; opacity: 1; }
+  .ui-button { min-height: 26px; padding: 0 10px; border: 1px solid var(--o-line); background: var(--o-fill); box-shadow: none; color: var(--o-fg); font-size: 13px; font-weight: 400; transform: none; }
+  .ui-button:hover { background: var(--o-hover); }
+  .ui-button:active { background: var(--o-press); transform: none; }
+  .ui-main { border-color: transparent; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
+  .ui-main:hover { background: var(--o-block); box-shadow: inset 0 0 0 1px var(--o-bg); }
+  .ui-main:active { background: var(--o-block); box-shadow: inset 0 0 0 2px var(--o-bg); }
+  .ui-danger { color: var(--o-red); }
+  .ui-tool:hover, .ui-close:hover { background: var(--o-hover); }
+  .ui-tool:active, .ui-close:active { background: var(--o-press); transform: none; }
+  .ui-link { color: var(--o-ink); }
+  .ui-tab.ui-on { background: var(--o-hover); box-shadow: none; color: var(--o-ink); font-weight: 500; }
+  .ui-field, .ui-select { height: 28px; min-height: 0; padding: 0 9px; border: 1px solid var(--o-line); background: var(--o-fill); box-shadow: none; color: var(--o-fg); font-size: 13px; font-weight: 400; }
+  .ui-field:hover, .ui-select:hover { background: var(--o-hover); }
+  .ui-field::placeholder { color: var(--o-muted); opacity: 1; }
+  .ui-field:focus-visible { outline: 0; border-color: var(--o-fg); }
+  .ui-row:hover { background: var(--o-hover); }
+  .ui-row:active { background: var(--o-press); }
+  .ui-note { color: var(--o-muted); font-size: 12px; opacity: 1; }
+  .ui-foot { border-color: var(--o-hair); background: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-select:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
 }

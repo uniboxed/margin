@@ -1,0 +1,181 @@
+/* Beside the dock, in the window's place: the grid where the list was, Files after it, the page's header going on at its right.
+   Wide enough for both where the window is; the page keeps its room. */
+.arcadia.ubuntu { --library-width: max(var(--width), clamp(417px, 100vw - 400px, 780px)); --u-grid: 272px; }
+.arcadia.ubuntu[m-sidebar-fixed] { --library-width: var(--width); }
+.ubuntu .library {
+  position: absolute; z-index: 0; top: 0; bottom: 0; left: calc(var(--u-dock) + var(--u-gap)); box-sizing: border-box; width: calc(var(--library-panel, var(--library-width)) - var(--u-dock) - var(--u-gap)); --m-swipe-feel: dia;
+  display: grid; grid-template-columns: var(--u-grid) minmax(0, 1fr); overflow: hidden; border-radius: var(--frame-radius) 0 0 var(--frame-radius); background: var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased;
+}
+.arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: var(--card-top); bottom: var(--card-inset); }
+/* (Coming in from behind the dock: cut where the dock ends.) */
+.arcadia.ubuntu[m-library-swipe] .library { transform: translateX(calc((var(--lib-p) - 1) * 100%)); clip-path: inset(0 0 0 calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.ubuntu:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.ubuntu[data-side="right"] .library { left: auto; right: calc(var(--u-dock) + var(--u-gap)); grid-template-columns: minmax(0, 1fr) var(--u-grid); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
+.arcadia.ubuntu[data-side="right"][m-library-swipe] .library { transform: translateX(calc((1 - var(--lib-p)) * 100%)); clip-path: inset(0 calc((1 - var(--lib-p)) * 100%) 0 0); }
+
+/* The app grid: #222222 by day too. */
+.ubuntu .lib-side { min-height: 0; display: flex; flex-direction: column; background: var(--u-sys); color: var(--u-white); border-right: 1px solid var(--u-line); }
+.arcadia.ubuntu[data-side="right"] .lib-side { order: 1; border-right: 0; border-left: 1px solid var(--u-line); }
+.ubuntu .lib-bottom { flex: none; position: relative; display: flex; align-items: center; height: 46px; padding: 0 7px; }
+.ubuntu .lib-name { position: absolute; left: 44px; right: 44px; text-align: center; font-weight: 700; pointer-events: none; }
+.ubuntu .lib-back, .ubuntu .lib-new { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 6px; color: inherit; }
+.ubuntu .lib-back:hover { background: rgb(242 242 242 / 12%); }
+.ubuntu .lib-back:active { background: rgb(242 242 242 / 24%); }
+.arcadia.ubuntu .library :is(.lib-back, .lib-new, .lib-magnifier, .lib-root, .lib-filter, .lc-edit, .lc-foot) svg.k-i, .arcadia.ubuntu .library svg.lib-magnifier { flex: none; width: 16px; height: 16px; }
+.ubuntu .lib-rail { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(84px, 112px); gap: 4px; align-content: start; padding: 4px 12px 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ubuntu .lib-section { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0; border-radius: 16px; color: inherit; }
+.ubuntu .lib-section:hover { background: rgb(242 242 242 / 9%); }
+.ubuntu .lib-section:active { background: rgb(242 242 242 / 24%); }
+.ubuntu .lib-section.active { background: var(--u-sys-on); }
+.ubuntu .lib-label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.ubuntu .lib-section.active .lib-label { font-weight: 700; }
+.ubuntu .app-tile {
+  --tile: #5d5d5d; flex: none; width: 52px; height: 50px; margin-bottom: 2px; border-radius: 11px; color: #ffffff; background: linear-gradient(color-mix(in srgb, var(--tile) 86%, #ffffff), color-mix(in srgb, var(--tile) 94%, #000000));
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--tile) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%), inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+.ubuntu .app-tile > svg { display: block; width: 46px; height: 46px; margin: 2px 3px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.ubuntu .app-tile .on { color: var(--tile); }
+.ubuntu .app-tile.easels { --tile: #c88800; }
+.ubuntu .app-tile.routing { --tile: #0073e5; }
+.ubuntu .app-tile.media { --tile: #7764d8; }
+.ubuntu .app-tile.downloads { --tile: #0e8421; }
+.ubuntu .app-tile.spaces { --tile: #e95421; }
+.ubuntu .app-tile.boosts { --tile: #b34cb3; }
+.ubuntu .app-tile.archive { --tile: #8a5a3c; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .lib-section.active[m-changed] > .app-tile { animation: ubuntu-press 250ms var(--ease-out-cubic); } }
+@keyframes ubuntu-press { 40% { transform: scale(.86); } }
+
+/* Files: its header with the path bar. */
+.ubuntu .lib-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; outline: none; border-right: 1px solid var(--u-line); }
+.ubuntu .lib-top { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 8px; background: var(--u-head); border-bottom: 1px solid var(--u-line); }
+.ubuntu .lib-path { flex: 1 1 0; min-width: 0; height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 6px; background: var(--k-hover); white-space: nowrap; }
+.ubuntu .lib-root { flex: none; display: flex; align-items: center; gap: 6px; color: var(--k-muted); }
+.arcadia.ubuntu .library .lib-root svg.k-i { width: 14px; height: 14px; }
+.ubuntu .lib-path > i { flex: none; color: var(--k-muted); font-style: normal; }
+.ubuntu .lib-path > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--u-strong); font-weight: 700; }
+.ubuntu .lib-search { flex: 1 1 0; min-width: 0; height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 6px; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--k-muted); }
+.ubuntu .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--u-strong); font: inherit; }
+.ubuntu .lib-search input::placeholder { color: var(--k-muted); }
+.arcadia.ubuntu .library .window-controls { display: none; }
+/* (Over the whole window, or as wide as the window is: the window's own buttons are under it, so here they are again.) */
+.arcadia.ubuntu:is(.library-wide:not([data-side="right"]), [m-sidebar-fixed]):not([m-page-toolbar]) .library .lib-main .window-controls { flex: none; display: flex; align-items: center; margin-right: 1px; }
+/* (With the sidebar on the right they are over the list, which this covers: at the same place in this header.) */
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .window-controls { position: absolute; right: 9px; display: flex; align-items: center; }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .win-button { color: var(--u-white); }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .win-button > svg { background: rgb(242 242 242 / 12%); }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]):is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .lid .window-controls { visibility: hidden; }
+
+/* Its list: a line a tab, the address in a column of its own; the days as headings. */
+.ubuntu .lib-list { flex: 1; min-height: 0; padding: 4px 12px 12px; overflow: hidden auto; overscroll-behavior: contain; }
+.ubuntu .lib-day { box-sizing: border-box; height: 34px; margin: 0 0 4px; padding: 0 12px; display: flex; align-items: center; border-bottom: 1px solid var(--u-rule); color: var(--k-muted); font-size: 13px; font-weight: 600; }
+.ubuntu .lib-row { position: relative; box-sizing: border-box; height: 38px; display: flex; align-items: center; border-radius: 6px; }
+.ubuntu .lib-row:is(:hover, :focus-within) { background: var(--k-hover); }
+.ubuntu .lib-row:active { background: color-mix(in srgb, var(--u-orange) 20%, transparent); }
+.ubuntu .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: inherit; }
+.ubuntu .library :is(.fav, .avatar) { flex: none; width: 18px; height: 18px; border-radius: 3.500px; object-fit: contain; }
+.ubuntu .library .fav.app { width: 22px; height: 22px; margin: 0 -2px; border-radius: 0; }
+.ubuntu .lib-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); align-items: center; gap: 12px; }
+.ubuntu :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ubuntu .lib-title { color: var(--u-strong); }
+.ubuntu .lib-sub { color: var(--k-muted); }
+.ubuntu .lib-tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 2px; padding-left: 14px; opacity: 0; background: linear-gradient(90deg, transparent, var(--k-page) 12px); border-radius: 6px; }
+.ubuntu .lib-row:is(:hover, :focus-within) .lib-tools { opacity: 1; }
+.ubuntu .lib-tool { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 13px; background: var(--k-hover); }
+.ubuntu .lib-tool:hover { background: color-mix(in srgb, var(--k-fg) 20%, transparent); }
+.arcadia.ubuntu .library .lib-tool svg.k-i { width: 14px; height: 14px; }
+.ubuntu .lib-note { margin: 12px 14px 6px; text-align: center; color: var(--k-muted); font-size: 13px; }
+/* The foot: the filter, its ranges as one joined switch. */
+.ubuntu .lib-foot { flex: none; box-sizing: border-box; min-height: 58px; padding: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--u-line); }
+.ubuntu .lib-filter { height: 34px; padding: 0 14px 0 11px; display: flex; align-items: center; gap: 8px; border-radius: 6px; background: var(--k-hover); color: var(--u-strong); font-weight: 600; }
+.ubuntu .lib-filter:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .lib-filter[aria-expanded="true"] { background: var(--k-press); }
+.ubuntu .lib-filter.active { background: var(--u-accent-bg); color: #ffffff; }
+.ubuntu .lib-ranges { min-width: 0; display: flex; border-radius: 6px; background: var(--k-hover); }
+.ubuntu .lib-range { flex: 0 1 auto; min-width: 0; height: 34px; padding: 0 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 6px; font-weight: 600; }
+.ubuntu .lib-range:hover { background: var(--k-hover); }
+.ubuntu .lib-range.active { background: color-mix(in srgb, var(--k-fg) 22%, var(--k-page)); color: var(--u-strong); }
+/* Nothing in it. */
+.ubuntu .lib-empty { margin: auto; padding: 20px 24px 58px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--k-muted); }
+.arcadia.ubuntu .library .lib-empty svg.lib-sign { width: 72px; height: 72px; opacity: .55; }
+.ubuntu .lib-empty-title { margin-top: 14px; color: var(--u-strong); font-size: 20px; font-weight: 800; line-height: 26px; }
+.ubuntu .lib-empty-text { max-width: 280px; margin: 6px 0 0; text-wrap: balance; }
+.arcadia.ubuntu .library .lib-empty svg.lib-x { width: 14px; height: 14px; margin: 0 3px; vertical-align: -2px; }
+.ubuntu .lib-further { height: 34px; margin-top: 16px; padding: 0 16px; border-radius: 6px; background: var(--k-hover); color: var(--u-strong); font-weight: 600; }
+.ubuntu .lib-further:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .lib-further:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+.ubuntu .library :is(button, a):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+
+/* A narrow window: the grid one icon wide, a row's address under its title. */
+/* (On the right the window's buttons are beside Back.) */
+@media (max-width: 1099px) { .arcadia.ubuntu { --u-grid: 104px; } .arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) { --u-grid: 142px; } }
+@media (max-width: 1099px) {
+  .ubuntu .lib-name, .ubuntu .lib-path > i, .ubuntu .lib-root { display: none; }
+  .ubuntu .lib-rail { grid-template-columns: 1fr; grid-auto-rows: minmax(74px, 88px); padding: 4px 6px 8px; }
+  .ubuntu .lib-label { font-size: 12px; }
+  .ubuntu .lib-top { padding: 0 6px; }
+  .ubuntu .lib-list { padding: 4px 6px 8px; }
+  .ubuntu .lib-row { height: 46px; }
+  .ubuntu .lib-text { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ubuntu .lib-title { line-height: 18px; }
+  .ubuntu .lib-sub { font-size: 12px; line-height: 15px; }
+  .ubuntu .lib-tools { top: 10px; }
+}
+@media (max-height: 640px) { .ubuntu .lib-rail { grid-auto-rows: 70px; gap: 2px; } .ubuntu .lib-section { gap: 3px; } .ubuntu .app-tile { width: 42px; height: 40px; border-radius: 9px; } .ubuntu .app-tile > svg { width: 38px; height: 38px; margin: 1px 2px; } }
+/* A tile beside another app's window: icons only, the rows beside them. */
+.arcadia.ubuntu[m-sidebar-fixed] { --u-grid: 60px; }
+.arcadia.ubuntu[m-sidebar-fixed] :is(.lib-name, .lib-label, .lib-path > i, .lib-root) { display: none; }
+.arcadia.ubuntu[m-sidebar-fixed] .lib-rail { grid-template-columns: 1fr; grid-auto-rows: 52px; gap: 2px; padding: 4px; }
+.arcadia.ubuntu[m-sidebar-fixed] .app-tile { width: 38px; height: 36px; margin: 0; border-radius: 9px; }
+.arcadia.ubuntu[m-sidebar-fixed] .app-tile > svg { width: 34px; height: 34px; margin: 1px 2px; }
+.arcadia.ubuntu[m-sidebar-fixed] .lib-row { height: 46px; }
+.arcadia.ubuntu[m-sidebar-fixed] .lib-text { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.arcadia.ubuntu[m-sidebar-fixed] .lib-top { flex-wrap: wrap; height: auto; min-height: 46px; padding: 6px; gap: 6px; }
+.arcadia.ubuntu[m-sidebar-fixed] :is(.lib-path, .lib-search) { flex-basis: 100%; }
+
+/* Its Spaces: the overview, across the window; a sliver of the page stays at its end. */
+.arcadia.ubuntu:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.ubuntu[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.ubuntu[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide)))); }
+.arcadia.ubuntu.library-wide .lib-main { background: var(--u-sys); color: var(--u-white); border-color: #121212; }
+.arcadia.ubuntu.library-wide .lib-top { position: relative; justify-content: flex-end; background: none; border-color: transparent; }
+.arcadia.ubuntu.library-wide .lib-top { --k-fg: #f2f2f2; --k-hover: rgb(242 242 242 / 12%); }
+/* (The page's own header beside it: only its ground, in so narrow a strip.) */
+.arcadia.ubuntu.library-wide:not([m-sidebar-fixed], [m-page-toolbar]) .margin-sidebar > .lid { visibility: hidden; }
+.arcadia.ubuntu.library-wide .lib-path { position: absolute; left: 60px; right: 60px; justify-content: center; background: none; pointer-events: none; }
+.arcadia.ubuntu.library-wide :is(.lib-root, .lib-path > i) { display: none; }
+.arcadia.ubuntu.library-wide .lib-path > b { color: var(--u-white); font-size: 20px; font-weight: 800; line-height: 26px; }
+.ubuntu .lib-new:hover { background: rgb(242 242 242 / 12%); }
+.ubuntu .lib-new:active { background: rgb(242 242 242 / 24%); }
+.ubuntu .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 14px 24px 26px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* A workspace: its window on the wallpaper (the space's own background where it has one). */
+.ubuntu .lib-card { position: relative; flex: 1 0 250px; max-width: 330px; min-width: 0; height: 100%; max-height: 640px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; border-radius: 24px; font-size: 14px; }
+.ubuntu .lib-card:not([m-grounded]) { background: var(--card-ground, var(--u-wall)); }
+.ubuntu .lib-card.active { outline: 2px solid var(--u-orange); outline-offset: 3px; }
+.ubuntu .lc-window { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--u-side); color: var(--k-fg); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 10px rgb(0 0 0 / 40%); }
+.ubuntu .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; cursor: grab; }
+.ubuntu .lc-open { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border-radius: 6px; }
+.ubuntu .lc-emoji { flex: none; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(color-mix(in srgb, var(--card-color) 88%, #ffffff), color-mix(in srgb, var(--card-color) 94%, #000000)); color: #ffffff; font-size: 13px; line-height: 1; }
+.ubuntu .iconless .lc-emoji { font-size: 0; }
+.ubuntu .iconless .lc-emoji::after { content: ""; width: 9px; height: 9px; border-radius: 5px; background: #ffffff; }
+.ubuntu .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 700; }
+.ubuntu .lc-profile { flex: none; max-width: 90px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); font-size: 12px; }
+.ubuntu .lc-edit, .ubuntu .lc-foot > * { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--k-fg); }
+.ubuntu :is(.lc-open, .lc-edit, .lc-clear, a.lc-row, .lc-foot > *):hover { background: var(--k-hover); }
+.ubuntu :is(.lc-open, .lc-edit, .lc-clear, a.lc-row, .lc-foot > button):active { background: var(--k-press); }
+.ubuntu .lc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px 8px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ubuntu .lc-row { flex: none; box-sizing: border-box; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 24px, 40%)); border-radius: 6px; }
+.ubuntu .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.ubuntu .library .lc-row .folder-icon { width: 20px; height: 20px; margin: 0 -1px; } /* (as wide as an icon: the names in one line) */
+.ubuntu .lc-folder { font-weight: 600; }
+.ubuntu .lc-folder.open { color: var(--u-strong); }
+.ubuntu .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; height: 34px; margin-top: 6px; padding: 0 0 0 8px; border-top: 1px solid var(--u-rule); color: var(--k-muted); font-size: 13px; }
+.ubuntu .lc-list > .lc-split:first-child { margin-top: 0; border-top-color: transparent; }
+.ubuntu .lc-clear { height: 24px; padding: 0 8px; border-radius: 6px; color: var(--k-muted); font-size: 13px; }
+.ubuntu .lc-foot { flex: none; height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; border-top: 1px solid var(--u-rule); }
+.ubuntu .lc-move { cursor: grab; }
+/* A card moved among the others: it's over them, they make room. */
+@media (prefers-reduced-motion: no-preference) { .ubuntu .m-drag-space .lib-card, .ubuntu.m-drag-space .lib-card { transition: transform 200ms var(--ease-out-cubic); } }
+.ubuntu .lib-card.m-dragging, .ubuntu.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: 0 10px 30px rgb(0 0 0 / 50%); }
+@media (prefers-contrast: more) { .ubuntu .lib-row:is(:hover, :focus-within), .ubuntu .lib-section.active { outline: 2px solid currentColor; outline-offset: -2px; } }

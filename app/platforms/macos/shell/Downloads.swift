@@ -112,7 +112,7 @@ final class Downloads {
     private var subscription: Any?
     private var coming: [Progress] = []
     private var looking = false, again = false
-    private var timer: Timer?
+    private var timer: Timer?, still = 0 // how many looks found nothing new
     private var askedAt = Date.distantPast // a download link pressed in a page
 
     init(options: Options = Options()) {
@@ -187,7 +187,9 @@ final class Downloads {
     }
 
     private func took(_ now: [DownloadsSeen.Entry], in folder: URL) {
-        for change in seen.take(now, id: { UUID().uuidString }) {
+        let changes = seen.take(now, id: { UUID().uuidString })
+        still = changes.isEmpty ? still + 1 : 0
+        for change in changes {
             switch change {
             case .started(let item):
                 if inFront() || Date().timeIntervalSince(askedAt) < 30 { say(item, "running") } else { quiet.insert(item.id) }
@@ -205,9 +207,12 @@ final class Downloads {
         let running = seen.running.filter { !quiet.contains($0.id) }
         for item in running { say(item, "running") }
         // (The folder says nothing of a file growing in it.)
+        // (One that stands still, paused or its connection gone: looked at ten times less often until it goes on.)
+        let every = still > 20 ? options.tick * 10 : options.tick
         if running.isEmpty { timer?.invalidate(); timer = nil }
-        else if timer == nil {
-            timer = Timer.scheduledTimer(withTimeInterval: options.tick, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        else if timer?.timeInterval != every {
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         }
     }
 

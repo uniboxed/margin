@@ -1,0 +1,16 @@
+<!-- Every menu: right-click, a space's, a tab's, and +. (Words and
+     keys, as a text screen's are; only a space or a folder to go to has its own sign.) -->
+<template m-part="menu">
+  <m-for each="menu.panels" as="panel">
+    <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+      <m-for each="panel.items" as="i">
+        <m-if test="i.separator">
+          <div class="menu-separator" role="separator"></div>
+          <m-else>
+            <button class="menu-item" role="menuitem" title="{{i.hint}}" m-attr:data-icon="{{i.icon}}" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-class:inert="{{i.inert}}" m-attr:aria-disabled="{{i.inert}}" m-action="menu.run" m-arg="{{i.id}}"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">{{i.label}}</span><m-if test="i.hasKeys"><span class="menu-keys">{{i.keys}}</span></m-if></button>
+          </m-else>
+        </m-if>
+      </m-for>
+    </div>
+  </m-for>
+</template>

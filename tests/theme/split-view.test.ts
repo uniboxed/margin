@@ -11,6 +11,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
+import { ownParts } from '../../scripts/look-parts.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -127,13 +128,23 @@ for (const [name, engine] of ENGINES) {
         assert.equal(p.dividers[0].band, false, 'side by side: no toolbar band (Safari\'s toolbars rest under Margin\'s top frame)');
         assert.equal(p.dividers[0].cursor, 'col-resize');
         const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
-        assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
-        if (arcadiaBuilt(id)) {
+        // (BeOS's panes are windows with one frame: the tab over the focused one is yellow, the other's gray.)
+        if ((id as string) === 'beos') {
+          const tabs = await ev(() => [0, 1].map((i) => T.rtComputedNth('.b-pane-top .b-tab', i, 'background-image')));
+          assert.ok(tabs[0] && tabs[1] && tabs[0] !== tabs[1], `the focused pane's tab: ${tabs}`);
+        } else assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
+        if (arcadiaBuilt(id) && (id as string) !== 'beos') {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
-          assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
-          assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          // (A look that owns the split may draw it around the pane, in the gap: as wide. Omarchy's tiles all have a border:
+          // the others' is another color, as said above.)
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          else {
+            // (KDE Plasma's is a task's in front: a line of 3 px along its top.)
+            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          }
         }
         // Each pane a card of its own (2026-11-27): its edge on every side (the card's, where the card has one), the
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
@@ -637,7 +648,12 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.band && dv.height >= 52 && dv.height <= 60, `the band above pane ${i + 1}: ${dv.height}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
-          assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= dv.x - 20, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);
+          // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 44 there with its name ending before it. Macintosh's is a line across it, the name a title bar under that.)
+          // (Ubuntu's is in the gap of 10 px over the pane's own header, its name the width of that.)
+          const below = (id as string) === 'macintosh', gap = (id as string) === 'ubuntu', atEnd = ({ metro: 50, dots: 60 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
+          if (gap) assert.ok(dv.labelBox!.top >= dv.top + 10, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.top])}`);
+          if (below) assert.ok(dv.labelBox!.top > dv.y + 1, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.y])}`);
+          assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= grip, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);
           assert.ok(dv.labelColor && dv.labelColor !== dv.background, `its name readable: ${dv.labelColor} on ${dv.background}`);
         }
         assert.ok(p.panes[0].height > 0 && near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with the band between them: ${JSON.stringify(p.layout)}`);

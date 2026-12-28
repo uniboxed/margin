@@ -1,0 +1,22 @@
+    <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
+    <footer class="bar">
+      <!-- look: bar -->
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
+        <!-- icon: library --><svg class="fill-icon archive-icon"></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+      </button>
+      <!-- Arc's space switcher: every space's icon while they fit (each at least 24 pt), else (Margin's m-fit says so:
+           m-crowded) the space in front's icon and the others as dots; a dot under the pointer shows its icon, and
+           after a moment Arc's tooltip over the bar: the space's name and its key (Margin.app's ⌃1–9). Arc shows no
+           tooltip over the icons: no title here either (its name is its aria-label). -->
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><!-- look: chip --></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <!-- (Create a Space: the space being made, in front, as Arc's dock shows it.) -->
+        <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+      </nav>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+        <!-- icon: plus --><svg class="line-icon plus-icon"></svg>
+      </button>
+    </footer>

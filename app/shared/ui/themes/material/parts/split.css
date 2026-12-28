@@ -1,0 +1,13 @@
+/* Pages side by side, after Android's split screen: rounded cards, a short handle between them that grows as it's held, and the
+   one in front ringed in the accent. */
+.arcadia.material { --pane-shadow: none; }
+.arcadia.material m-pane { --m-pane-ground: var(--frame); border-radius: var(--card-radius); box-shadow: none; }
+.arcadia.material m-divider { background: var(--frame); }
+.arcadia.material m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 24px); width: 4px; height: 48px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 55%, transparent); transform: none; }
+.arcadia.material m-divider[m-axis="column"]::after { left: calc(50% - 24px); top: calc(50% - 2px); width: 48px; height: 4px; }
+.arcadia.material m-divider:hover::after { background: var(--fg); transform: none; }
+.arcadia.material m-divider:is(:focus-visible, [m-dragging])::after { background: var(--primary); transform: scale(1.5, 1.1); }
+.arcadia.material m-divider[m-axis="column"]:is(:focus-visible, [m-dragging])::after { transform: scale(1.1, 1.5); }
+.arcadia.material m-divider:focus-visible { outline: none; }
+.arcadia.material m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--primary); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.material m-divider::after { transition: transform 200ms var(--spring); } }

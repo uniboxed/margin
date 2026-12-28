@@ -1,31 +1,405 @@
-/* MS-DOS's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* MS-DOS's look on Arcadia's window (looks/base.css): one text screen of 9 by 20 pt cells, sixteen flat colors, one size
+   of letters. Everything starts and ends on a cell. (The facts and the measures: DESIGN.md.) */
 .arcadia.dos {
   --space-default: #0000aa;
-  --k-font: ui-monospace, Menlo, monospace;
-  --k-tint: 0%;
-  --k-base-light: #aaaaaa;
-  --k-base-dark: #0000aa;
-  --k-own: 0%;
-  --k-accent: light-dark(#0000aa, #ffff55);
-  --k-fg: light-dark(#000000, #ffffff);
-  --k-muted: light-dark(#2a2a2a, #d0d0ff);
-  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
-  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
-  --k-line: light-dark(#555555, #55ffff);
-  --k-field: light-dark(#aaaaaa, #0000aa);
-  --k-field-hover: light-dark(#aaaaaa, #0000aa);
-  --k-surface: light-dark(#aaaaaa, #0000aa);
-  --k-surface-fg: light-dark(#000000, #ffffff);
-  --k-surface-muted: light-dark(#2a2a2a, #d0d0ff);
-  --k-select: light-dark(#007a7a, #00aaaa);
-  --k-select-fg: light-dark(#fff, #000);
-  --k-page: light-dark(#aaaaaa, #0000aa);
-  --k-page-card: light-dark(#aaaaaa, #0000aa);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-font: "Text Mode", ui-monospace, Menlo, monospace;
+
+  /* The window's shape: the row of menus, the page's title row in its frame, the command line and the keys. */
+  --k-strip: 20px;
+  --k-lid: 20px;
+  --k-keys: 20px;
+  --k-foot: calc(20px + var(--k-keys));
+  --k-page-top: 0px;
+  --k-inset: 15px;
+  --frame-inset: 9px;
+  --frame-radius: 0px;
+  --float-inset: 9px;
+  --float-radius: 0px;
+  --pad: 7px;
+
+  /* The rows. */
+  --k-row: 20px;
+  --row-h: 20px;
+  --k-gap: 0px;
+  --k-row-pad: 9px;
+  --k-icon-gap: 10px;
+  --k-size: 16px;
+  --k-weight: 400;
+  --k-active-weight: 400;
   --k-r: 0px;
   --k-r-field: 0px;
   --k-r-card: 0px;
-  --own-paper: light-dark(#aaaaaa, #0000aa); --own-ink: light-dark(#000000, #ffffff); --own-surface: light-dark(#aaaaaa, #0000aa); --own-line: light-dark(#555555, #55ffff);
-  --own-key: light-dark(#0000aa, #ffff55); --own-r: 0px; --own-font: ui-monospace, Menlo, monospace;
+  --k-mark: 16px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 16px;
+
+  /* The screen's own black and white: the command line, the command box, a field being typed in. */
+  --d-dos: light-dark(#ffffff, #000000);
+  --d-dos-ink: light-dark(#000000, #ffffff);
+  --d-dos-dim: light-dark(#555555, #aaaaaa);
+  --d-dos-sign: light-dark(#008200, #55ff55);
+  --d-key-bg: light-dark(#aaaaaa, #00aaaa);
+  --d-key-ink: #000000;
+  /* A button on the panels' paper: white can't be seen on white. */
+  --d-btn: light-dark(#aaaaaa, #ffffff);
+
+  /* Menus and dialogs: gray in light and in dark. */
+  --g-paper: #aaaaaa;
+  --g-ink: #000000;
+  --g-hot: #840000;
+  --g-off: #555555;
+  --g-cur: #00aa00;
+  --g-field: #0000aa;
+  --g-field-ink: #ffffff;
+  --g-box: #00aaaa;
+  --g-strip: #ffffff;
+  --shade: rgb(0 0 0 / 76%);
+  --drop-shadow: 18px 20px 0 var(--shade);
+
+  /* Signs as shapes, for what a stylesheet may not write: a box to tick, a word's brackets, a check mark. */
+  --s-off: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px);
+  --s-on: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 9px 4px, 11px 4px, 11px 6px, 9px 6px, 9px 4px, 2px 4px, 9px 12px, 11px 12px, 11px 14px, 9px 14px, 9px 12px, 2px 4px, 14px 4px, 16px 4px, 16px 6px, 14px 6px, 14px 4px, 2px 4px, 14px 12px, 16px 12px, 16px 14px, 14px 14px, 14px 12px, 2px 4px, 10px 6px, 12px 6px, 12px 7px, 10px 7px, 10px 6px, 2px 4px, 10px 11px, 12px 11px, 12px 12px, 10px 12px, 10px 11px, 2px 4px, 13px 6px, 15px 6px, 15px 7px, 13px 7px, 13px 6px, 2px 4px, 13px 11px, 15px 11px, 15px 12px, 13px 12px, 13px 11px, 2px 4px, 10px 7px, 15px 7px, 15px 8px, 10px 8px, 10px 7px, 2px 4px, 10px 10px, 15px 10px, 15px 11px, 10px 11px, 10px 10px, 2px 4px, 11px 8px, 14px 8px, 14px 10px, 11px 10px, 11px 8px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px);
+  --s-open: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px);
+  --s-shut: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 4px 5px, 6px 5px, 6px 13px, 4px 13px, 4px 5px, 2px 4px);
+  --s-tick: polygon(evenodd, 4px 3px, 8px 3px, 8px 4px, 4px 4px, 4px 3px, 4px 4px, 6px 4px, 6px 12px, 4px 12px, 4px 4px, 4px 3px, 0 9px, 3px 9px, 3px 10px, 0 10px, 0 9px, 4px 3px, 1px 10px, 3px 10px, 3px 12px, 1px 12px, 1px 10px, 4px 3px, 2px 12px, 6px 12px, 6px 13px, 2px 13px, 2px 12px, 4px 3px, 3px 13px, 6px 13px, 6px 14px, 3px 14px, 3px 13px, 4px 3px);
+  --s-plus: polygon(evenodd, 3px 7px, 5px 7px, 5px 9px, 3px 9px, 3px 7px, 3px 10px, 5px 10px, 5px 12px, 3px 12px, 3px 10px, 3px 7px, 1px 9px, 7px 9px, 7px 10px, 1px 10px, 1px 9px, 3px 7px);
+  --s-word: linear-gradient(currentColor, currentColor) 2px 4px / 2px 10px no-repeat, linear-gradient(currentColor, currentColor) 2px 4px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) 2px 13px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 4px / 2px 10px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 4px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 13px / 4px 1px no-repeat;
+
+  /* The two pop-ups' frames as one value each, for what Margin draws itself in roots of its own. */
+  --gray-box: linear-gradient(#000000, #000000) 11px 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#000000, #000000) 14px 9px / 2px calc(100% - 21px) no-repeat, linear-gradient(#000000, #000000) right 11px top 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#000000, #000000) right 14px top 9px / 2px calc(100% - 21px) no-repeat,
+    linear-gradient(#000000, #000000) 50% 7px / calc(100% - 22px) 1px no-repeat, linear-gradient(#000000, #000000) 50% 9px / calc(100% - 28px) 1px no-repeat, linear-gradient(#000000, #000000) 50% calc(100% - 10px) / calc(100% - 22px) 1px no-repeat, linear-gradient(#000000, #000000) 50% calc(100% - 12px) / calc(100% - 28px) 1px no-repeat,
+    var(--g-paper);
+  --black-box: linear-gradient(#aaaaaa, #aaaaaa) 2px 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#aaaaaa, #aaaaaa) 5px 9px / 2px calc(100% - 21px) no-repeat, linear-gradient(#aaaaaa, #aaaaaa) right 2px top 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#aaaaaa, #aaaaaa) right 5px top 9px / 2px calc(100% - 21px) no-repeat,
+    linear-gradient(#aaaaaa, #aaaaaa) 50% 7px / calc(100% - 4px) 1px no-repeat, linear-gradient(#aaaaaa, #aaaaaa) 50% 9px / calc(100% - 10px) 1px no-repeat, linear-gradient(#aaaaaa, #aaaaaa) 50% calc(100% - 10px) / calc(100% - 4px) 1px no-repeat, linear-gradient(#aaaaaa, #aaaaaa) 50% calc(100% - 12px) / calc(100% - 10px) 1px no-repeat,
+    #000000;
+
+  /* What Arcadia's own parts and Margin's own panels take of it. */
+  --frame-own: var(--d-ground);
+  --frame-to: var(--frame-own);
+  --k-own: 0%;
+  --k-accent: light-dark(#0000aa, #55ffff);
+  --k-fg: var(--d-ink);
+  --k-muted: var(--d-dim);
+  --k-hover: var(--d-hov);
+  --k-press: var(--d-press);
+  --k-active: var(--d-cur);
+  --k-active-fg: var(--d-cur-ink);
+  --k-behind: transparent;
+  --k-line: var(--d-line);
+  --k-field: var(--d-dos);
+  --k-field-hover: var(--d-dos);
+  --k-field-fg: var(--d-dos-ink);
+  --k-surface: var(--g-paper);
+  --k-surface-fg: var(--g-ink);
+  --k-surface-muted: #2a2a2a;
+  --k-surface-line: #000000;
+  --k-select: var(--g-cur);
+  --k-select-fg: #000000;
+  --k-page: #aaaaaa;
+  --k-page-card: #aaaaaa;
+  --k-shadow: var(--drop-shadow);
+  --own-paper: #aaaaaa;
+  --own-ink: #000000;
+  --own-line: #000000;
+  --own-surface: #ffffff;
+  --own-key: #0000aa;
+  --own-on-key: #ffffff;
+  --own-lift: 9px 10px 0 #000000;
+  --own-r: 0px;
+  --own-edge: 0;
+  --own-font: "Text Mode", ui-monospace, Menlo, monospace;
+  --own-button: #ffffff;
+  --own-on-button: #000000;
+  --own-main: #ffff55;
+  --own-on-main: #000000;
+  --own-button-r: 0px;
+  --own-button-edge: 0;
+  --own-bar: #ffffff;
+  --own-on-bar: #000000;
+  /* On a gray box, what's chosen and what's pointed at; the panels in the Library take the paper's own (below). */
+  --p-ink: #000000;
+  --p-line: #000000;
+  --p-head: #000000;
+  --p-dim: #2a2a2a;
+  --p-cur: #000000;
+  --p-cur-ink: #ffffff;
+  --p-hov: #00aa00;
+  --p-hov-ink: #000000;
+  /* A list's arrow: a green cell at a field's end. */
+  --pick: linear-gradient(#000000, #000000) right 8px top 4px / 2px 10px no-repeat, linear-gradient(#000000, #000000) right 5px top 10px / 8px 1px no-repeat, linear-gradient(#000000, #000000) right 6px top 11px / 6px 1px no-repeat, linear-gradient(#000000, #000000) right 7px top 12px / 4px 1px no-repeat, linear-gradient(#00aa00, #00aa00) right 0 top 0 / 18px 20px no-repeat;
+
+  font: 400 16px/20px var(--k-font);
+  font-synthesis: none;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Papers ---------------------------------------------------------------------------------------------------------- */
+
+/* A space's color is its panel's paper: a text screen has eight, and Margin offers eight. In light mode the paper stays
+   white and the color goes to the frame, the titles and the bar. Blue is every other color's too. (On the root for the
+   window, and on each space's own part: two are there while one slides in.) */
+.dos, .dos [data-paper] {
+  --d-paper: light-dark(#ffffff, #0000aa);
+  --d-ground: var(--d-paper);
+  --d-ink: light-dark(#000000, #55ffff);
+  --d-line: light-dark(#0000aa, #55ffff);
+  --d-head: light-dark(#aa0000, #ffff55);
+  --d-strong: light-dark(#0000aa, #ffffff);
+  --d-dim: light-dark(#555555, #aaaaaa);
+  --d-off: light-dark(#aaaaaa, #5555ff);
+  --d-sign: light-dark(#008200, #55ff55);
+  --d-cur: light-dark(#0000aa, #55ffff);
+  --d-cur-ink: light-dark(#ffffff, #000000);
+  --d-hov: light-dark(#55ffff, #00aaaa);
+  --d-hov-ink: #000000;
+  --d-press: #000000;
+  --d-press-ink: #ffffff;
+  --d-many: light-dark(#aa0000, #ffff55);
+  --d-many-ink: light-dark(#ffffff, #000000);
+}
+/* Light letters on a strong paper: red, magenta, brown. */
+.dos:is([data-paper="#d63031"], [data-paper="#e84393"], [data-paper="#e17055"]), .dos :is([data-paper="#d63031"], [data-paper="#e84393"], [data-paper="#e17055"]) {
+  --d-ink: light-dark(#000000, #ffffff);
+  --d-strong: light-dark(#000000, #ffff55);
+  --d-dim: light-dark(#555555, #ffffff);
+  --d-off: light-dark(#aaaaaa, #ffffff);
+  --d-sign: light-dark(#008200, #ffffff);
+  --d-hov: light-dark(#aaaaaa, #00aaaa);
+}
+.dos[data-paper="#d63031"], .dos [data-paper="#d63031"] { --d-paper: light-dark(#ffffff, #aa0000); --d-line: light-dark(#aa0000, #ffffff); --d-cur: light-dark(#aa0000, #55ffff); }
+.dos[data-paper="#e84393"], .dos [data-paper="#e84393"] { --d-paper: light-dark(#ffffff, #aa00aa); --d-line: light-dark(#aa00aa, #ffffff); --d-cur: light-dark(#aa00aa, #55ffff); --d-head: light-dark(#aa00aa, #ffff55); }
+.dos[data-paper="#e17055"], .dos [data-paper="#e17055"] { --d-paper: light-dark(#ffffff, #aa5500); --d-line: light-dark(#aa5500, #ffffff); --d-cur: light-dark(#aa5500, #55ffff); --d-head: light-dark(#aa5500, #ffff55); }
+/* Black, its letters gray. */
+.dos[data-paper="#636e72"], .dos [data-paper="#636e72"] {
+  --d-paper: light-dark(#ffffff, #000000);
+  --d-ink: light-dark(#000000, #aaaaaa);
+  --d-line: light-dark(#000000, #aaaaaa);
+  --d-head: light-dark(#000000, #ffff55);
+  --d-strong: light-dark(#000000, #ffffff);
+  --d-off: light-dark(#aaaaaa, #555555);
+  --d-cur: light-dark(#000000, #aaaaaa);
+  --d-press: light-dark(#000000, #ffffff);
+  --d-press-ink: light-dark(#ffffff, #000000);
+}
+/* Black letters: green, cyan, gray; there "in front" is a black bar and the pointer a white one. */
+.dos:is([data-paper="#00b894"], [data-paper="#0984e3"], [data-paper="#fdcb6e"]), .dos :is([data-paper="#00b894"], [data-paper="#0984e3"], [data-paper="#fdcb6e"]) {
+  --d-ink: #000000;
+  --d-line: light-dark(#00aa00, #000000);
+  --d-head: light-dark(#005500, #000000);
+  --d-strong: light-dark(#005500, #000000);
+  --d-dim: light-dark(#555555, #000000);
+  --d-off: light-dark(#aaaaaa, #000000);
+  --d-sign: light-dark(#008200, #000000);
+  --d-cur: light-dark(#00aa00, #000000);
+  --d-cur-ink: light-dark(#000000, #ffffff);
+  --d-hov: light-dark(#55ffff, #ffffff);
+  --d-many: light-dark(#aa0000, #000084);
+  --d-many-ink: #ffffff;
+  --d-press: light-dark(#000000, #55ffff);
+  --d-press-ink: light-dark(#ffffff, #000000);
+}
+.dos[data-paper="#00b894"], .dos [data-paper="#00b894"] { --d-paper: light-dark(#ffffff, #00aa00); }
+.dos[data-paper="#0984e3"], .dos [data-paper="#0984e3"] { --d-paper: light-dark(#ffffff, #00aaaa); --d-line: light-dark(#00aaaa, #000000); --d-head: light-dark(#005555, #000000); --d-strong: light-dark(#005555, #000000); --d-cur: light-dark(#00aaaa, #000000); }
+.dos[data-paper="#fdcb6e"], .dos [data-paper="#fdcb6e"] { --d-paper: light-dark(#ffffff, #aaaaaa); --d-line: light-dark(#555555, #000000); --d-head: #000000; --d-strong: #000000; --d-cur: light-dark(#aaaaaa, #000000); }
+/* On a space's own background there is no paper: its letters and lines are Margin's for that background, its bars the
+   two turned round. */
+.arcadia.dos[m-background], .arcadia.dos[m-background] .space-pane:not(.m-swipe-ghost), .arcadia.dos[m-space-blend-background] .m-swipe-ghost {
+  --d-paper: transparent;
+  --d-ground: var(--m-bg);
+  --d-ink: var(--m-fg);
+  --d-line: var(--m-fg);
+  --d-head: var(--m-fg);
+  --d-strong: var(--m-fg);
+  --d-dim: var(--m-fg);
+  --d-off: var(--m-fg-2, var(--m-fg));
+  --d-sign: var(--m-fg);
+  --d-cur: var(--m-fg);
+  --d-cur-ink: var(--m-bg);
+  --d-hov: color-mix(in srgb, var(--m-fg) 24%, transparent);
+  --d-hov-ink: var(--m-fg);
+  --d-press: var(--m-fg);
+  --d-press-ink: var(--m-bg);
+  --d-many: var(--m-fg);
+  --d-many-ink: var(--m-bg);
+}
+
+/* ---- Lines ----------------------------------------------------------------------------------------------------------- */
+
+/* The set's lines, drawn instead of typed: its letters are 16 pt high and a row 20, so typed ones would have gaps. A
+   double line is two of 1 pt with 1 pt between, at 7 and 9 pt down its row (at the sides 2, 1, 2); a single one is at 9.
+   They run between the words, never behind them. */
+.dos .ln, .dos .ln1 { display: block; flex: 1 1 0; min-width: 9px; height: 20px; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+.dos .ln { background: linear-gradient(var(--d-line), var(--d-line)) 0 7px / 100% 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+
+/* A sign in brackets, three cells: `[■]`. The brackets in the line's color, the sign green. */
+.dos .sg { flex: none; display: block; box-sizing: border-box; width: 27px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--d-line); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; }
+.dos .sg > b { color: var(--d-sign); }
+.dos :is(i, b) { font-style: normal; font-weight: inherit; }
+.dos .sg:hover { background: var(--d-hov); color: var(--d-hov-ink); }
+.dos .sg:active { background: var(--d-press); color: var(--d-press-ink); }
+.dos .sg:is(:hover, :active) > b { color: inherit; }
+.dos .sg:focus-visible { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.dos .sg:focus-visible > b { color: inherit; }
+.dos .sg:disabled { background: none; color: var(--d-line); }
+.dos .sg:disabled > * { color: var(--d-off); }
+
+/* The one letter of a drive: C is the first space's. A one-cell window on the alphabet, moved by the space's number. */
+.dos .drive { display: inline-block; vertical-align: top; width: 9px; height: 20px; overflow: hidden; }
+.dos .drive > i { display: block; width: max-content; transform: translateX(calc(var(--i, 0) * -9px)); }
+
+/* Site pictures at 16 pt, unsmoothed; with none, a block of the site's color and its letter. */
+.dos .avatar, .dos img.avatar.app { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 0; object-fit: contain; image-rendering: pixelated; }
+.dos .avatar.letter { display: block; background: var(--letter, #555555); color: #ffffff; font: inherit; font-size: 16px; line-height: 16px; text-align: center; text-transform: uppercase; overflow: hidden; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .dos .avatar.letter { color: oklch(from var(--letter, #555555) calc((0.67 - l) * 1000) 0 0); } }
+
+.dos .key { display: inline; }
+.dos .margin-sidebar:is(:not([data-keys]), [data-keys=""]) .key { display: none; }
+
+/* ---- Pop-ups ---------------------------------------------------------------------------------------------------------- */
+
+/* Two kinds: black where you type (the command box, a folder's card), gray where you choose (menus, dialogs). Each is a
+   whole number of cells with its frame drawn in its outermost ones: a double line (`--b-x` in from the side), or a single
+   one round a menu. Its shadow falls two columns right and one row down. */
+.dos .tbox { --b-line: #aaaaaa; --b-paper: #000000; --d-line: #aaaaaa; --d-sign: #55ff55; --d-off: #555555; --d-hov: #00aaaa; --d-hov-ink: #000000; --d-press: #ffffff; --d-press-ink: #000000; --on-bar: #000000; color-scheme: dark; color: #aaaaaa; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .dos .tbox { --on-bar: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); } }
+.dos .gbox { --b-line: #000000; --b-paper: var(--g-paper); --b-x: 9px; --d-line: #000000; --d-sign: #000000; --d-off: var(--g-off); --d-hov: var(--g-cur); --d-hov-ink: #000000; --d-press: #000000; --d-press-ink: #ffffff; color: var(--g-ink); }
+.dos :is(.tbox, .gbox) {
+  position: relative; box-sizing: border-box; border: 0; border-radius: 0; box-shadow: var(--drop-shadow); font: 400 16px/20px var(--k-font); text-align: left;
+  background:
+    linear-gradient(var(--b-line), var(--b-line)) calc(var(--b-x, 0px) + 2px) 7px / 2px calc(100% - 17px),
+    linear-gradient(var(--b-line), var(--b-line)) calc(var(--b-x, 0px) + 5px) 9px / 2px calc(100% - 21px),
+    linear-gradient(var(--b-line), var(--b-line)) right calc(var(--b-x, 0px) + 2px) top 7px / 2px calc(100% - 17px),
+    linear-gradient(var(--b-line), var(--b-line)) right calc(var(--b-x, 0px) + 5px) top 9px / 2px calc(100% - 21px),
+    linear-gradient(var(--b-line), var(--b-line)) 50% 7px / calc(100% - 2 * var(--b-x, 0px) - 4px) 1px,
+    linear-gradient(var(--b-line), var(--b-line)) 50% 9px / calc(100% - 2 * var(--b-x, 0px) - 10px) 1px,
+    linear-gradient(var(--b-line), var(--b-line)) 50% calc(100% - 10px) / calc(100% - 2 * var(--b-x, 0px) - 4px) 1px,
+    linear-gradient(var(--b-line), var(--b-line)) 50% calc(100% - 12px) / calc(100% - 2 * var(--b-x, 0px) - 10px) 1px,
+    var(--b-paper);
+  background-repeat: no-repeat;
+}
+/* A single line through a pop-up, joined to its frame at both sides. */
+.dos .hair { flex: none; height: 20px; margin: 0 calc(-1 * var(--rule-out, 2px)); background: linear-gradient(var(--b-line), var(--b-line)) 0 9px / 100% 1px no-repeat; }
+/* A pop-up's name stands in its frame's first line, on a bar of its own. */
+.dos .box-name { flex: none; display: block; width: max-content; max-width: calc(100% - 36px); height: 20px; margin: 0 auto; padding: 0 9px; background: var(--accent); color: var(--on-bar); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dos .gbox > .box-name { background: var(--g-strip); color: #000000; }
+/* A list's bar in a black box, and the words over it. */
+.dos .tbox .heads { color: #ffff55; }
+/* Where you type: the VGA's underline cursor. (An engine that can't draw it at the letters has its own thin one there; before
+   the first letter it's ours, on and off as often as a VGA's: 2.2 times a second.) */
+.dos .typed { position: relative; flex: 1; min-width: 0; display: flex; height: 20px; }
+.dos .typed > input { flex: 1; width: 100%; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: none; color: #ffffff; font: inherit; caret-color: #ffffff; caret-shape: underscore; }
+.dos .typed > .cursor { position: absolute; left: 0; top: 16px; width: 9px; height: 2px; background: #ffffff; opacity: 0; pointer-events: none; }
+.dos .typed > input:focus:placeholder-shown { caret-color: transparent; }
+.dos .typed > input:focus:placeholder-shown ~ .cursor { opacity: 1; animation: dos-cursor 457ms steps(1, end) infinite; }
+@keyframes dos-cursor { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dos .typed > input:focus:placeholder-shown ~ .cursor { animation: none; } }
+.dos :is(.tbox, .gbox) ::selection { background: #aaaaaa; color: #000000; }
+.dos ::placeholder { opacity: 1; color: #aaaaaa; }
+
+/* A button: a white block a row high, its shadow half a row down and a cell over; pressed it moves onto its shadow. The one
+   Enter presses is yellow; what can't be taken back is red. */
+.arcadia.dos .btn { flex: none; box-sizing: border-box; height: 20px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: var(--on-paper, #ffffff); box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); white-space: nowrap; }
+.arcadia.dos .btn.btn.primary { background: #ffff55; }
+.arcadia.dos .btn.btn:hover { background: #55ffff; }
+.arcadia.dos .btn.btn:focus-visible, .arcadia.dos .btn.btn:focus { outline: 0; background: #ffff55; }
+.arcadia.dos .btn.btn.confirming { background: #aa0000; color: #ffff55; }
+.arcadia.dos .btn:active { translate: 9px 10px; box-shadow: none; }
+.arcadia.dos .btn.btn:disabled { translate: none; background: #aaaaaa; box-shadow: none; color: #555555; }
+/* A field: white on blue. */
+.arcadia.dos .field { box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; outline: 0; background: var(--g-field); color: var(--g-field-ink); caret-color: #ffffff; caret-shape: underscore; font: 400 16px/20px var(--k-font); }
+.arcadia.dos .field:focus { background: #0000aa; box-shadow: inset 0 -2px #55ffff; }
+.arcadia.dos .field::selection { background: #55ffff; color: #000000; }
+/* (By light, fields on the panels' white are blue too: black words in white ones would lie in nothing.) */
+.dos :is(.new-space, .library) { --d-dos: light-dark(#0000aa, #000000); --d-dos-ink: #ffffff; --d-dos-dim: #aaaaaa; --d-dos-sign: #55ff55; --d-dos-mark: light-dark(#55ffff, var(--d-line)); }
+/* Signs in brackets where only Margin's words may stand: the brackets are one shape, the sign another. */
+.arcadia.dos .sh { position: relative; flex: none; box-sizing: border-box; width: 27px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--d-line); --sign: var(--d-sign); }
+:where(.dos) .sh::before, :where(.dos) .sh::after { content: ""; position: absolute; left: 0; top: 0; width: 27px; height: 20px; background: currentColor; clip-path: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px); }
+:where(.dos) .sh::after { background: var(--sign); }
+:where(.dos) .sh-back::after { clip-path: polygon(evenodd, 11px 7px, 13px 7px, 13px 8px, 11px 8px, 11px 7px, 11px 11px, 13px 11px, 13px 12px, 11px 12px, 11px 11px, 11px 7px, 10px 8px, 12px 8px, 12px 9px, 10px 9px, 10px 8px, 11px 7px, 10px 10px, 12px 10px, 12px 11px, 10px 11px, 10px 10px, 11px 7px, 9px 9px, 16px 9px, 16px 10px, 9px 10px, 9px 9px, 11px 7px); }
+:where(.dos) .sh-on::after { clip-path: polygon(evenodd, 12px 7px, 14px 7px, 14px 8px, 12px 8px, 12px 7px, 12px 11px, 14px 11px, 14px 12px, 12px 12px, 12px 11px, 12px 7px, 13px 8px, 15px 8px, 15px 9px, 13px 9px, 13px 8px, 12px 7px, 13px 10px, 15px 10px, 15px 11px, 13px 11px, 13px 10px, 12px 7px, 9px 9px, 16px 9px, 16px 10px, 9px 10px, 9px 9px, 12px 7px); }
+:where(.dos) .sh-down::after { clip-path: polygon(evenodd, 12px 4px, 14px 4px, 14px 11px, 12px 11px, 12px 4px, 12px 13px, 14px 13px, 14px 14px, 12px 14px, 12px 13px, 12px 4px, 10px 11px, 16px 11px, 16px 12px, 10px 12px, 10px 11px, 12px 4px, 11px 12px, 15px 12px, 15px 13px, 11px 13px, 11px 12px, 12px 4px); }
+:where(.dos) .sh-up::after { clip-path: polygon(evenodd, 12px 4px, 14px 4px, 14px 5px, 12px 5px, 12px 4px, 12px 7px, 14px 7px, 14px 14px, 12px 14px, 12px 7px, 12px 4px, 11px 5px, 15px 5px, 15px 6px, 11px 6px, 11px 5px, 12px 4px, 10px 6px, 16px 6px, 16px 7px, 10px 7px, 10px 6px, 12px 4px); }
+:where(.dos) .sh-split::after { clip-path: polygon(evenodd, 9px 6px, 16px 6px, 16px 7px, 9px 7px, 9px 6px, 9px 13px, 16px 13px, 16px 14px, 9px 14px, 9px 13px, 9px 6px, 9px 7px, 10px 7px, 10px 13px, 9px 13px, 9px 7px, 9px 6px, 12px 7px, 13px 7px, 13px 13px, 12px 13px, 12px 7px, 9px 6px, 15px 7px, 16px 7px, 16px 13px, 15px 13px, 15px 7px, 9px 6px); }
+:where(.dos) .sh-box::after { clip-path: polygon(evenodd, 10px 7px, 15px 7px, 15px 14px, 10px 14px, 10px 7px); }
+:where(.dos) .sh-x::after { clip-path: polygon(evenodd, 9px 7px, 11px 7px, 11px 8px, 9px 8px, 9px 7px, 9px 13px, 11px 13px, 11px 14px, 9px 14px, 9px 13px, 9px 7px, 14px 7px, 16px 7px, 16px 8px, 14px 8px, 14px 7px, 9px 7px, 14px 13px, 16px 13px, 16px 14px, 14px 14px, 14px 13px, 9px 7px, 10px 8px, 12px 8px, 12px 9px, 10px 9px, 10px 8px, 9px 7px, 10px 12px, 12px 12px, 12px 13px, 10px 13px, 10px 12px, 9px 7px, 13px 8px, 15px 8px, 15px 9px, 13px 9px, 13px 8px, 9px 7px, 13px 12px, 15px 12px, 15px 13px, 13px 13px, 13px 12px, 9px 7px, 11px 9px, 14px 9px, 14px 12px, 11px 12px, 11px 9px, 9px 7px); }
+.arcadia.dos .br { position: relative; flex: none; box-sizing: border-box; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--d-ink); font: inherit; white-space: nowrap; }
+:where(.dos) .br::before, :where(.dos) .br::after { content: ""; position: absolute; top: 0; left: 0; width: 9px; height: 20px; background: var(--d-line); clip-path: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px); }
+:where(.dos) .br::after { left: auto; right: 0; clip-path: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 4px 5px, 6px 5px, 6px 13px, 4px 13px, 4px 5px, 2px 4px); }
+.arcadia.dos :is(.sh, .br):is(:hover, :focus-visible, [m-hover]) { --sign: currentColor; outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia.dos :is(.sh, .br):active { --sign: currentColor; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .br:is(:hover, :focus-visible, [m-hover], :active)::before, :where(.dos) .br:is(:hover, :focus-visible, [m-hover], :active)::after { background: currentColor; }
+.arcadia.dos .sh:is(.sh-back, .sh-on):not(.can) { --sign: var(--d-off); background: none; color: var(--d-line); }
+
+/* (Set into a pop-up's frame: on its paper.) */
+.arcadia.dos .gbox > .sh:not(:hover, :focus-visible, :active) { background: var(--b-paper); }
+
+/* Empty space: a text screen's desktop, one dot in four blue, on gray. */
+.dos .desk { background: conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; }
+
+/* ---- What Margin draws itself -------------------------------------------------------------------------------------------- */
+
+/* Its dialogs are gray boxes like the menus and Settings; what stands in the Library is on the Library's own paper. */
+@layer margin-controls {
+  ::selection { background: #55ffff; color: #000000; }
+  input, textarea { caret-color: currentColor; caret-shape: underscore; }
+  select, input, textarea { border-radius: 0; font: 400 16px/20px var(--k-font); }
+  select { -webkit-appearance: none; appearance: none; height: 20px; min-height: 20px; margin: 0; padding: 0 27px 0 9px; border: 0; background: var(--pick), #0000aa; box-shadow: none; color: #ffffff; text-overflow: ellipsis; }
+  select:hover { color: #55ffff; }
+  select:focus-visible { outline: 0; color: #ffff55; }
+  option { background: #0000aa; color: #ffffff; }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; flex: none; width: 27px; height: 20px; margin: 0; border: 0; background: none; color: inherit; font: 400 16px/20px var(--k-font); }
+  input[type="checkbox"]::before { content: ""; display: block; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-off); }
+  input[type="checkbox"]:checked::before { clip-path: var(--s-on); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:focus-visible { outline: 0; background: #ffff55; color: #000000; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 20px; border: 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 8px / 100% 1px no-repeat, linear-gradient(var(--p-line), var(--p-line)) 0 10px / 100% 1px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 9px; height: 16px; border: 0; border-radius: 0; background: var(--p-ink); box-shadow: none; }
+  input[type="range"]:focus-visible { outline: 0; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { background: #ffff55; box-shadow: 0 0 0 2px #000000; }
+  ::-webkit-scrollbar { width: 9px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #00aaaa; }
+  ::-webkit-scrollbar-thumb { min-height: 20px; border: 0; border-radius: 0; background: #000000; box-shadow: none; }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card, .ui-switch { border-radius: 0; letter-spacing: 0; transition: none; }
+  .ui-window { border: 0; background: var(--g-paper); color: var(--p-ink); box-shadow: var(--drop-shadow); font: 400 16px/20px var(--k-font); }
+  .ui-bar { min-height: 20px; border: 0; background: none; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
+  .ui-title { color: var(--p-ink); font: 400 16px/20px var(--k-font); }
+  .ui-heading { color: var(--p-head); font: 400 16px/20px var(--k-font); opacity: 1; }
+  .ui-close, .ui-tool { box-shadow: none; background: none; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
+  .ui-close:hover, .ui-tool:enabled:hover { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-tool:enabled:active, .ui-close:active { background: #000000; color: #ffffff; transform: none; }
+  .ui-tool.ui-on { background: var(--p-cur); color: var(--p-cur-ink); }
+  /* A white block with its shadow half a row down and a cell over; yellow under the keys, pressed onto its shadow. */
+  .ui-button { height: 20px; min-height: 20px; margin: 0 9px 10px 0; padding: 0 18px; border: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); }
+  .ui-main { background: #ffff55; color: #000000; }
+  .ui-danger { background: #aa0000; color: #ffffff; }
+  .ui-button:enabled:hover { background: #55ffff; color: #000000; }
+  .ui-button:enabled:focus-visible { outline: 0; background: #ffff55; color: #000000; }
+  .ui-button:enabled:active { translate: 9px 10px; box-shadow: none; transform: none; }
+  .ui-button:disabled { opacity: 1; background: #aaaaaa; box-shadow: none; color: #555555; }
+  .ui-tool:disabled { opacity: 1; color: #555555; }
+  .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-close:focus-visible { outline: 0; background: #ffff55; color: #000000; }
+  /* A few to choose one of: words side by side, the chosen one's on a bar. */
+  .ui-tabs { gap: 0; padding: 0; background: none; box-shadow: none; }
+  .ui-tab { height: 20px; min-height: 20px; margin: 0; padding: 0 9px; border: 0; background: none; box-shadow: none; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
+  .ui-tab:hover { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-tab.ui-on { background: var(--p-cur); color: var(--p-cur-ink); font-weight: 400; box-shadow: none; }
+  .ui-field { height: 20px; min-height: 20px; padding: 0 9px; border: 0; background: #0000aa; box-shadow: none; color: #ffffff; font: 400 16px/20px var(--k-font); }
+  .ui-field:focus-visible, .ui-field:focus { outline: 0; box-shadow: inset 0 -2px #55ffff; }
+  .ui-field::placeholder { color: #aaaaaa; opacity: 1; }
+  .ui-link { background: none; color: #0000aa; font: 400 16px/20px var(--k-font); text-decoration: underline; }
+  .ui-link:is(:hover, :focus-visible) { outline: 0; background: #0000aa; color: #ffffff; }
+  .ui-row { border: 0; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
+  .ui-row:hover { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-row:hover .ui-note { color: inherit; }
+  .ui-note { color: var(--p-dim); font: 400 16px/20px var(--k-font); opacity: 1; }
+  .ui-card { border: 0; background: var(--g-box); box-shadow: none; color: #000000; font: 400 16px/20px var(--k-font); }
+  .ui-foot { border: 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; box-shadow: none; }
+  .ui-switch { width: 27px; height: 20px; padding: 0; background: none; color: inherit; font: 400 16px/20px var(--k-font); }
+  .ui-switch::after { content: ""; display: block; width: 27px; height: 20px; margin: 0; border-radius: 0; background: currentColor; box-shadow: none; clip-path: var(--s-off); }
+  .ui-switch.ui-on { background: none; }
+  .ui-switch.ui-on::after { margin: 0; clip-path: var(--s-on); }
+  .ui-switch:focus-visible { outline: 0; background: #ffff55; color: #000000; }
 }

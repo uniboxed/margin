@@ -1,0 +1,22 @@
+/* The station's name: its line's round badge, the name as large as the sign allows. */
+.crowd .space-title { position: relative; flex: none; display: flex; align-items: center; min-width: 0; height: 34px; border-radius: var(--k-r-field); color: #ffffff; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: calc(var(--width) - 40px); max-width: 34vw; margin: 0 6px 0 2px; }
+.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: auto; max-width: 24vw; margin: 0 14px 0 0; }
+.crowd .space-title:is(:hover, :focus-within) { background: rgb(255 255 255 / 14%); }
+.crowd .space-title .emoji { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 9px 0 4px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 16px/26px var(--k-font); }
+.crowd .space-title:not(.iconless) .emoji { font: 14px/26px system-ui, sans-serif; }
+.crowd .space-title .title-chevron { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #ffffff; color: #14171b; opacity: 0; }
+.crowd .space-title:hover .title-chevron, .crowd .space-title .title-chevron:focus-visible { opacity: 1; }
+.crowd .space-title .title-chevron svg { width: 16px; height: 16px; opacity: 1; }
+.crowd .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.crowd .space-title .title { flex: 1; min-width: 0; overflow: hidden; font: 700 20px/28px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.crowd .space-title .title-more { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 4px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; opacity: 0; }
+.crowd .space-title .title-more svg { width: 16px; height: 16px; opacity: 1; }
+.crowd .space-title:hover .title-more, .crowd .space-title .title-more:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
+.crowd .space-title .title-more:hover { background: rgb(255 255 255 / 20%); }
+.crowd .space-title :is(.title-chevron, .title-more):active { background: #c9ccc7; color: #14171b; }
+.crowd .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--t-out); outline-offset: 1px; }
+.crowd .space-title .m-renaming { --mark: #ffffff; --mark-fg: #14171b; text-overflow: clip; caret-color: var(--t-out); }
+@media (max-width: 520px) { .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title-more { display: none; } }
+/* (Before its name is known: an empty badge.) */
+.arcadia.crowd[m-starting] .space-title .emoji { background: var(--t-sign-2); }
