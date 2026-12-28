@@ -62,6 +62,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate(() => T.rtDispatch('library.close'));
       });
 
+      await t.test('coming still: a press opens the Library on its Downloads, and nothing else', async () => {
+        await page.evaluate(() => { T.rtDispatch('library.section', 'archive'); T.rtDispatch('library.close'); });
+        await cards.locator('.open').click();
+        await page.locator('[data-library-content] [data-coming]').waitFor();
+        assert.deepEqual(await page.evaluate(() => [T.rtVmFull().library, [...document.querySelectorAll('[data-activity]')].every((e) => !!e.closest('.library')), (window as any).__rt.runtime.vm.library.section]), [true, true, 'downloads']);
+        await page.evaluate(() => T.rtDispatch('library.close'));
+      });
+
       await t.test('done: a press opens it, and the card goes; Show in Finder; one cancelled goes without a word', async () => {
         await say({ id: 'x', title: 'Report.pdf', state: 'done', size: 48_000_000 });
         assert.equal(await cards.locator('small').textContent(), 'Downloaded · 48 MB');

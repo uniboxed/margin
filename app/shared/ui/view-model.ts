@@ -723,7 +723,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // the sidebar was).
   // (Before the first data, Keep open isn't known yet: the launcher keeps the sidebar beside it, its skeleton the start's
   // look, as it always has.)
-  const sidebar = ui.pageOutside || ui.sidebarDocked && !pageAlone ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+  // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long.)
+  const sidebar = ui.pageOutside || ui.sidebarDocked && !pageAlone || ui.library?.open ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
   const windowId = ui.windowId ?? null;
   const mode = ui.mode ?? 'inpage';
   const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';

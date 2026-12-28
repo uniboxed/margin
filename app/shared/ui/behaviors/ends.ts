@@ -35,7 +35,6 @@ export function installEnds(rt: Rt) {
   // (`keys`: not a swipe's, which takes none.)
   function openLibrary({ keys = true } = {}) {
     rt.behaviors.menus?.close();
-    rt.behaviors.peek?.bringOut('page');
     if (rt.ui.editor) rt.behaviors.editor?.cancel();
     focusLibrary = keys;
     rt.setUi({ library: { ...lib(), open: true, peek: false, query: '' }, newSpace: null });

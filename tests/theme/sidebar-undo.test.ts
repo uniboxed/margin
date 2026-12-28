@@ -89,6 +89,22 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
         await ev(() => T.rtClosePalette());
       });
 
+      // (Closed to the page around it: a key there names the panel alone, never its field.)
+      if (id === 'arcadia') await t.test('⌘Z in the theme store\'s search is the field\'s own', async () => {
+        await ev(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'windowed', appWindow: true, settings: { sidebarPinnedOpen: true }, platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any); T.rtSetUi({ themesPage: true } as any); });
+        await page.locator('[data-theme-store]').waitFor();
+        await said('', 21);
+        await ev(() => T.rtSentClear());
+        const at = await ev(() => (window as any).__rt.runtime.themeStoreParts().querySelector('[type=search], input').getBoundingClientRect().toJSON());
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+        await page.keyboard.type('blue');
+        await page.keyboard.press('Meta+z');
+        assert.deepEqual(await asked('undo'), [], 'in its field');
+        await ev(() => (window as any).__rt.runtime.themeStoreParts().activeElement.blur());
+        await page.keyboard.press('Meta+z');
+        assert.equal((await asked('undo')).length, 1, 'beside it');
+      });
+
       if (id === 'arcadia') {
         const favorites = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `fav-${i}`, scope: 'global', url: `https://fav${i}.example/`, title: `Favorite ${i}`, pos: i }));
         // A tab's row picked up and brought to a point.

@@ -744,6 +744,8 @@ export type Cover = {
    *  moment, the app's), the circle as it starts. False: none running, or the cover gone first. */
   underway?(): Promise<boolean>,
   end(): void,
+  /** The number of the picture asked for last (`show`): whoever ends one knows it's still theirs. */
+  up?(): number,
 };
 
 /** The card handed over to our frame: its look read, the card quieted, the frame drawn at its look in the page (nothing

@@ -47,6 +47,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: true }], 'the app lets its own shortcuts go'));
       await page.keyboard.press('Escape');
       await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: false }], 'and has them again'));
+      // One that's refused says why; the next one, taken, leaves nothing of it.
+      await page.keyboard.press('Enter');
+      const wrong = form.locator('.settings-form :is(.error, [class*="error"])');
+      await page.keyboard.press('Meta+c');
+      await eventually(async () => assert.ok(await wrong.count() > 0, 'refused, and said'));
+      await page.keyboard.press('Meta+Alt+Shift+u');
+      await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: false }]));
+      assert.equal(await wrong.count(), 0, 'nothing left of the one before');
       await shortcut.evaluate((el) => (el as HTMLElement).blur());
       await eventually(async () => assert.equal(await keys(), false, 'nothing of it with the focus: the keys go back'));
       assert.deepEqual(errors, []);

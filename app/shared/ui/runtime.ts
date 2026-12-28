@@ -2026,6 +2026,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         pending.settings = { patch: { sidebarPinnedOpen: payload.patch.sidebarPinnedOpen }, until: Date.now() + PENDING_MS };
         behaviors.peek?.reset();
         ui = { ...ui, sidebar: null };
+        // (Hidden: the Library in its place goes too, or it would keep it docked.)
+        if (!payload.patch.sidebarPinnedOpen) behaviors.ends?.closeLibrary();
         break;
       case 'media.toggle': case 'media.prev': case 'media.next': case 'media.mute': case 'media.focus': {
         const m = mediaTarget(info);
@@ -2064,6 +2066,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // were): this window's, never saved.
   function pageAlone(on: boolean) {
     behaviors.peek?.reset();
+    if (on) behaviors.ends?.closeLibrary();
     setUi({ fullPage: on, sidebar: null });
     return true;
   }

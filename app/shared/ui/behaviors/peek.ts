@@ -15,9 +15,9 @@
 // which the host reports with hide()), and a moment after a space switch by
 // key ('flash').
 //
-// What's opened in the sidebar itself brings a hidden one out first (`bringOut`: the command bar's New Space, Library,
-// Rename Tab, New Folder…): it was opened out of sight, its field with no keys. The Library and Create a Space keep it
-// out until they close, a name or a space's card until it's done.
+// What's opened in the sidebar itself brings a hidden one out first (`bringOut`: the command bar's New Space, Rename Tab,
+// New Folder…): it was opened out of sight, its field with no keys. Create a Space keeps it out until it closes, a name
+// or a space's card until it's done. The Library, wider than the sidebar, docks it as long as it's open (view-model.ts).
 //
 // Where the page gets the pointer's events rather than the UI (a page under
 // the in-page host's shadow root; the browser's page area under the app's
@@ -39,7 +39,7 @@ export function installPeek(rt: Rt) {
   let hideTimer: Timer | null = null;
   let flashTimer: Timer | null = null;
   let drawnZone = '';
-  // Out for the Library or Create a Space: asked for, then open, and gone with it.
+  // Out for Create a Space: asked for, then open, and gone with it.
   let page: 'asked' | 'open' | null = null;
 
   // The zone's size in Margin's pixels; positions come in the page's (rt.scale). Read once, again only after the window's
@@ -50,6 +50,8 @@ export function installPeek(rt: Rt) {
   const zonePx = () => (zone ??= V.revealZone({ outerWidth: win.outerWidth, outerHeight: win.outerHeight, screenWidth: win.screen?.width ?? 0, screenHeight: win.screen?.height ?? 0 }));
   rt.listen(win, 'resize', () => { zone = null; });
   const hidden = () => rt.vm?.window.sidebar === 'hidden';
+  // Docked for the Library alone: hidden again as it closes.
+  const forLibrary = () => !!rt.ui.library?.open && !rt.vm?.window.pinnedOpen && !rt.vm?.window.pageOutside && !(rt.host as { sidebarDocked?: boolean }).sidebarDocked;
   // (marked: each has its behaviors. Each as it is with the sidebar on its side: ui/sidebar-side.ts.)
   const edges = () => view.marked('m-peek').map((el) => edgeOn(view.behaviorOf(el)!.attrs['m-peek'], rt.themeInfo.layout, rt.vm?.window.side ?? 'left'));
   const size = () => {
@@ -68,13 +70,16 @@ export function installPeek(rt: Rt) {
   /** whether it's out */
   function showFor(why: 'hover' | 'toggle' | 'flash'): boolean {
     if (!hidden() && reason == null) return false; // docked (Keep open): nothing to bring out
+    out(why);
+    return true;
+  }
+  function out(why: 'hover' | 'toggle' | 'flash') {
     clearTimeout(hideTimer);
     hideTimer = null;
     // Toggled out, it stays toggled; hovered or flashed, a toggle takes it over.
     if (reason !== 'toggle' || why === 'toggle') reason = why;
     if (why !== 'flash') stopFlash();
-    if (rt.vm?.window.sidebar !== 'peek') rt.setUi({ sidebar: 'peek' });
-    return true;
+    if (rt.ui.sidebar !== 'peek') rt.setUi({ sidebar: 'peek' });
   }
   const show = () => showFor('hover');
   function hide() {
@@ -84,6 +89,7 @@ export function installPeek(rt: Rt) {
     reason = page = null;
     if (rt.ui.sidebar === 'peek') rt.setUi({ sidebar: null });
   }
+  function reset() { clearTimeout(hideTimer); hideTimer = null; stopFlash(); reason = page = null; }
   // Waits while the sidebar is busy, and hides once that's done if the
   // pointer is still away (show cancels).
   function scheduleHide() {
@@ -127,7 +133,7 @@ export function installPeek(rt: Rt) {
       // Keep open turned on while it's out: it docks.
       if (vm.window.pinnedOpen && rt.ui.sidebar === 'peek') { reason = page = null; clearTimeout(hideTimer); hideTimer = null; stopFlash(); rt.setUi({ sidebar: null }); return; }
       if (page) {
-        if (rt.ui.library?.open || rt.ui.newSpace) page = 'open';
+        if (rt.ui.newSpace) page = 'open';
         else if (page === 'open') return void hide();
       }
       const px = `${zonePx()}px`;
@@ -162,16 +168,18 @@ export function installPeek(rt: Rt) {
     hide,
     /** Something in the sidebar is about to open: a hidden sidebar out for it, one that's there left as it is. */
     bringOut(what: 'page' | 'edit') {
-      if (!hidden()) return;
-      if (what === 'page') { page = 'asked'; showFor('toggle'); } else { showFor('hover'); scheduleHide(); }
+      // (Create a Space from the Library: the sidebar docked for that one goes with it.)
+      if (what === 'page' && (hidden() || forLibrary())) { page = 'asked'; out('toggle'); }
+      if (what === 'edit' && hidden()) { out('hover'); scheduleHide(); }
     },
     /**
      * The show/hide key: with Keep open on, it turns it off (the sidebar
      * goes); out over the page, it goes back; else it comes out until the
-     * key again, Escape or a click on the page.
+     * key again, Escape or a click on the page. The Library goes with it.
      */
     toggle() {
       if (rt.vm?.window.pinnedOpen) return rt.dispatch('sidebar.toggle', undefined, 'behavior');
+      if (forLibrary()) { reset(); rt.setUi({ sidebar: null }); return rt.behaviors.ends?.closeLibrary(); }
       if (reason) return void hide();
       showFor('toggle');
     },
@@ -183,7 +191,7 @@ export function installPeek(rt: Rt) {
       flashTimer = setTimeout(() => { flashTimer = null; if (reason === 'flash') hide(); }, ms);
     },
     /** Out of peek without a delay (Keep open turned on or off). */
-    reset() { clearTimeout(hideTimer); hideTimer = null; stopFlash(); reason = page = null; },
+    reset,
     reason: () => reason,
     busy: () => false,
     destroy() { clearTimeout(hideTimer); stopFlash(); },

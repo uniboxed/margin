@@ -142,7 +142,9 @@ export function installSettings(rt: SettingsHost) {
   }
   function stop() {
     held = '';
-    if (rt.ui.recording) rt.setUi({ recording: null });
+    // (What was wrong with a combination goes with it.)
+    const id = rt.ui.recording;
+    if (id) rt.setUi({ recording: null, settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [id]: undefined } });
   }
   function keep(el: Element, combo: string) {
     if (rt.ui.settingsUndo?.shortcuts) rt.setUi({ settingsUndo: { ...rt.ui.settingsUndo, shortcuts: undefined } });

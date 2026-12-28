@@ -1219,9 +1219,10 @@ function chooseTransition() {
   if (stats.transitions.length > 20) stats.transitions.shift();
   return style;
 }
+let coverUp = 0;
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
-  show: () => { const asked = post('cover', { step: 'show' }); startEarly(); return asked.then((up) => {
+  show: () => { coverUp++; const asked = post('cover', { step: 'show' }); startEarly(); return asked.then((up) => {
     if (up === true && !coverWarm && usesEffects(transitionChosen())) { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
     return up === true ? true : up === 'none' ? 'none' : false;
   }, () => 'none' as const); },
@@ -1234,6 +1235,7 @@ const appCover: Cover = {
   },
   underway: () => post('cover', { step: 'underway' }).then((yes) => yes === true, () => false),
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
+  up: () => coverUp,
 };
 const coverAsked = () => !!host?.appWindow;
 function motionWanted(): boolean {

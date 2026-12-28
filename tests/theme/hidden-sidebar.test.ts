@@ -54,11 +54,45 @@ for (const [name, engine] of ENGINES) test(`what opens in a hidden sidebar bring
       await page.keyboard.press('Escape');
       await becomes('hidden');
     });
-    await t.test('the Library: out as long as it is open', async () => {
+    // (The Library's own box, whatever the theme calls it: the one with its section's search or cards in it, seen.)
+    const library = () => page.evaluate(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('.library')].find((e) => e.getClientRects().length);
+      if (!el) return 'not drawn';
+      const box = el.getBoundingClientRect(), look = getComputedStyle(el);
+      return look.visibility === 'visible' && box.width > 150 && box.right > 100 && box.left < innerWidth - 100 ? 'seen' : `${look.visibility}, ${Math.round(box.left)} to ${Math.round(box.right)}`;
+    });
+    await t.test('the Library: the sidebar docked as long as it is open, and drawn', async () => {
+      for (const from of ['hidden', 'out under the pointer', 'toggled out']) {
+        await mount();
+        if (from === 'out under the pointer') { await page.mouse.move(2, 400); await becomes('peek'); await page.mouse.move(60, 400); }
+        if (from === 'toggled out') { await page.evaluate(() => T.rtSidebarKey()); await becomes('peek'); }
+        await page.evaluate(() => T.rtDispatch('library.open'));
+        assert.equal(await side(), 'open', from);
+        assert.equal(await library(), 'seen', from);
+        await page.mouse.move(1000, 500, { steps: 3 });
+        await elapse(400, 'longer than a hovered sidebar stays');
+        assert.equal(await library(), 'seen', `${from}: the pointer over the page`);
+        await page.evaluate(() => T.rtDispatch('library.close'));
+        await becomes(from === 'toggled out' ? 'peek' : 'hidden');
+      }
+    });
+    await t.test('the show/hide key takes the Library with the sidebar', async () => {
+      for (const pinned of [false, true]) {
+        await mount(pinned);
+        await page.evaluate(() => T.rtDispatch('library.open'));
+        assert.equal(await library(), 'seen');
+        await page.evaluate(() => T.rtSidebarKey());
+        await becomes('hidden');
+        assert.equal(await page.evaluate(() => T.rtVmFull().library), false);
+      }
+    });
+    await t.test('Create a Space from the Library: the sidebar still out for it', async () => {
       await mount();
       await page.evaluate(() => T.rtDispatch('library.open'));
+      await page.evaluate(() => T.rtDispatch('newSpace.open'));
       assert.equal(await side(), 'peek');
-      await page.evaluate(() => T.rtDispatch('library.close'));
+      assert.equal(await field(), 'new-space-name');
+      await page.keyboard.press('Escape');
       await becomes('hidden');
     });
     await t.test('Rename Tab: out until the name is saved', async () => {

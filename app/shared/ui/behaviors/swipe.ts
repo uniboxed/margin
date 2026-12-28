@@ -246,9 +246,9 @@ export function installSwipe(rt: Rt) {
     const hidden = rt.vm?.window.sidebar === 'hidden';
     if (at < 0 || spaces.length < 2 || !rt.vm?.ready || (hidden && !ahead) || rt.ui.library?.open || rt.ui.newSpace) return;
     prepared = freshPrepared() ?? { vm: rt.vm, state: rt.host.getState(), made: new Map() };
-    const { made } = prepared;
+    const { made } = prepared, beside = [spaces[at - 1]?.id, spaces[at + 1]?.id];
     let drew = false;
-    for (const id of [spaces[at - 1]?.id, spaces[at + 1]?.id]) {
+    for (const id of beside) {
       if (hidden || !id || ends(id) || made.has(id)) continue;
       // At rest, at most one sidebar between paints. If a touch intervenes,
       // it only needs to make the missing side.
@@ -258,10 +258,10 @@ export function installSwipe(rt: Rt) {
     }
     // (Then each of another theme in its own, to come in over this one: ui/next-space.ts. Not at the touch: it isn't seen
     // until the slide is nearly over.)
-    if (ahead) for (const id of [spaces[at - 1]?.id, spaces[at + 1]?.id]) {
+    if (ahead) for (const id of beside) {
       if (!id || ends(id)) continue;
       if (drew) return prepareAhead();
-      drew = !!rt.next?.early(id);
+      drew = !!rt.next?.early(id, beside);
     }
     if (ahead) rt.next?.warmUp();
     if (ahead) rt.next?.readThemes(spaces.map((sp, i) => ({ id: sp.id, far: Math.abs(i - at) })).sort((a, b) => a.far - b.far).map((sp) => sp.id));
@@ -497,7 +497,8 @@ export function installSwipe(rt: Rt) {
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
     if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
-    if (s.peeked) { rt.behaviors.scroll?.settled?.(); rt.later(fill, FILL_MS); }
+    if (s.peeked) rt.behaviors.scroll?.settled?.();
+    if (view.seenOnly) rt.later(fill, FILL_MS); // (one the swipe before this one asked for too: it waited for this)
     if (!s.el.hasAttribute('m-pull-leaving')) setPull(s, 0);
     s.el.classList.remove('m-swiping', 'm-settling');
     s.el.style.removeProperty('--m-swipe-offset');

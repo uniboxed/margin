@@ -4,6 +4,7 @@
 // that something is coming and how much of it (`downloading`), never a file's name. With the sidebar out of sight, a
 // toast says one has started and one is done. The Library's Downloads (activity.ts) shows the same ones over its files.
 import { panelRoot } from '../panel-root.ts';
+import { arcadiaBuilt } from '../themes/packages.ts';
 import type { Rt } from '../runtime.ts';
 
 export type Download = { id: string, title: string, done: boolean, part: number | null, size: number };
@@ -130,9 +131,12 @@ export function installDownloads(rt: Rt) {
 
   async function open(d: Download, reveal: boolean) {
     if (!d.done) {
-      // (Coming still: where it's shown whole.)
-      rt.dispatch('library.section', 'downloads', 'behavior');
-      if (!rt.vm?.library.open) rt.dispatch('library.open', undefined, 'behavior');
+      // (Coming still: where it's shown whole, the Library's Downloads; a theme whose Library has none, the panel.)
+      if (rt.ui.library?.open || !arcadiaBuilt(rt.themeInfo.id)) rt.dispatch('library.section', 'downloads', 'behavior');
+      else {
+        rt.behaviors.ends.section('downloads');
+        rt.dispatch('library.open', undefined, 'behavior');
+      }
       return;
     }
     const res = await rt.host.send('downloads', reveal ? { reveal: d.id } : { open: d.id }).catch(() => null);

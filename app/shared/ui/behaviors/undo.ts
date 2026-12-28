@@ -6,6 +6,7 @@
 //
 // A change of a behavior's own that spans several requests is one undo when each says so in its payload:
 // `rt.send(type, { …, undo: { group: 'an id', words: 'What the toast says' } })`.
+import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
 /** An undo's toast stays this long (longer while the pointer is on it). */
@@ -38,7 +39,8 @@ export function installUndo(rt: Rt) {
   }
 
   const typing = (e: Event) => {
-    const at = e.composedPath()[0];
+    // (In one of Margin's own panels, closed to this: what has the keys in it. The theme store's search.)
+    const to = e.composedPath()[0], at = to instanceof rt.win.Element ? panelAt(to)?.activeElement ?? to : to;
     return at instanceof rt.win.Element && !!at.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
   };
   const onKey = (e: KeyboardEvent) => {

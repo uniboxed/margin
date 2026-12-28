@@ -553,13 +553,13 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
       w.webkit.messageHandlers.margin.postMessage = (m: any) => {
         if (m.op !== 'cover') return own(m);
         w.cover.push([m.step, m.style ?? null, Math.round(performance.now())]);
-        return new Promise((r) => setTimeout(() => r(true), ({ show: 40, underway: 300, reveal: 900 } as Record<string, number>)[m.step] ?? 0));
+        return new Promise((r) => setTimeout(() => r(true), ({ show: 40, underway: 800, reveal: 1700 } as Record<string, number>)[m.step] ?? 0));
       };
     });
     await hold(page);
     await drag(page, 1);
     await lift(page);
-    const frames = await play(page, 1600);
+    const frames = await play(page, 2600);
     const steps = (await page.evaluate(() => (window as any).cover)) as [string, string | null, number][], at = (step: string) => steps.find((s) => s[0] === step)![2];
     // (Cut where the card stands from the start.)
     assert.deepEqual([...new Set(steps.map((s) => s[0]))].filter((s) => s !== 'warm'), ['show', 'cut', 'reveal', 'underway', 'end']);
@@ -567,7 +567,12 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     const up = frames.filter((s) => s.layers[0]?.opacity > 0), tops = up.filter((s) => s.holes).map((s) => [s.at, s.holes![0][1]]);
     assert.ok(up.every((s) => s.layers[0].opacity === 1), 'whole from the first');
     assert.ok(tops.filter(([t]) => t < at('underway') + 280).every(([, y]) => y === tops[0][1]), 'the card stays while the picture stands');
-    assert.ok(new Set(tops.map(([, y]) => y)).size >= 8, 'then goes to its place');
+    // (In 300 ms from there, seen all the way: its clock had begun with the picture's, and it stood still, then jumped.)
+    const ways = tops.filter(([t]) => t >= at('underway') + 280).map(([, y]) => y);
+    assert.ok(new Set(ways).size >= 8, 'then goes to its place');
+    const jump = Math.max(...ways.slice(1).map((y, i) => Math.abs(y - ways[i]))), whole = Math.abs(ways.at(-1)! - ways[0]);
+    assert.ok(jump <= whole / 3, `no jump: ${jump} of ${whole}`);
+    assert.ok(at('end') - at('reveal') >= 1690, `the picture comes apart to its end: ended after ${at('end') - at('reveal')} ms`);
     await play(page, 600);
     await nothingLeft(page, 'work', 'luna');
   }),

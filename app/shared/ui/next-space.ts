@@ -158,7 +158,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   let warm: Layer | null = null, near = false, coolTimer: ReturnType<typeof setTimeout> | null = null;
   let sheet: CSSStyleSheet | null = null;
   let turn = 0; // (which of the two names is next)
-  let pictured = false; // the app's picture is over the window
+  let pictured = 0; // the app's picture over the window, by its number (`Cover.up`); 0: none of this one's
 
   const features = () => (host.platform as { features?: Record<string, any> }).features;
   const active = (state: any): string | null => state?.activeSpaceByWindow?.[host.windowId as number] ?? null;
@@ -324,6 +324,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (on) ahead(); else coolTimer = setTimeout(cool, COOL_MS);
   };
   doc.addEventListener('pointerover', pointed, { capture: true, passive: true });
+  doc.defaultView?.addEventListener('resize', unpicture);
   doc.documentElement.addEventListener('pointerleave', pointed, { passive: true });
   function cool() { if (warm) hide(warm); }
   /** Nothing goes on, the neighbours are drawn: the one used last is painted. */
@@ -360,16 +361,16 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   const kept = (id: string, theme: string) => layers.find((l) => l.space === id && l.theme.id === theme) ?? null;
   const used = (layer: Layer) => { layers.splice(layers.indexOf(layer), 1); layers.unshift(layer); };
   /** The space `id` drawn ahead, while somebody's there. Whether it was drawn now (kept from before, it's brought up to date
-   *  as it's needed). */
-  function early(id: string): boolean {
+   *  as it's needed). `beside`: the ones drawn ahead now, each of which keeps its own. */
+  function early(id: string, beside: readonly (string | undefined)[] = []): boolean {
     const theme = dropTimer && otherTheme(id), it = theme && themeFor(theme);
     if (!theme || !it) return false;
     const layer = kept(id, theme);
     if (layer?.theme === it) { used(layer); return false; }
-    return !!drawing(id);
+    return !!drawing(id, beside);
   }
   /** The drawing of the space `id` in its own theme, up to date; null: its theme isn't read yet, or is the page's. */
-  function drawing(id: string | null | undefined): Layer | null {
+  function drawing(id: string | null | undefined, beside: readonly (string | undefined)[] = []): Layer | null {
     const themeId = otherTheme(id);
     const theme = themeId && themeFor(themeId);
     if (!id || !theme) return null;
@@ -379,7 +380,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       // (Those of the page's own theme go first; then one of the same theme shows this space instead; then the one used
       // longest ago makes room.)
       for (const l of [...layers]) if (l.theme.id === live().theme && !l.shown) drop(l);
-      const spare = layers.length >= LAYERS + stack.length ? layers.filter((l) => !l.shown) : [];
+      const spare = layers.length >= LAYERS + stack.length ? layers.filter((l) => !l.shown && !beside.includes(l.space)) : [];
       const again = spare.reverse().find((l) => l.theme === theme);
       if (again) {
         again.space = id;
@@ -563,14 +564,14 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
 
   // ---- on its way ----
 
-  let first = false; // (the clock starts with the first frame, as the browser's own of its animations does)
+  let first = false, began = 0; // (the clock starts with the first frame, as the browser's own of its animations does)
   function step() {
     frame = 0;
     const now = performance.now(), top = aim ?? stack[stack.length - 1];
     if (!top) return;
     if (first) {
       first = false;
-      const late = now - top.at;
+      const late = now - began;
       for (const l of stack) l.at += late;
       if (way) way.at += late;
       for (const e of [rims.old, rims.next]) if (e) e.at += late;
@@ -585,6 +586,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     cancelAnimationFrame(frame);
     clearTimeout(timer!);
     first = true;
+    began = performance.now();
     frame = doc.defaultView!.requestAnimationFrame(step);
     timer = setTimeout(arrive, ms + 250); // (a window given no frames)
   }
@@ -613,8 +615,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     held = false;
     host.holdLayout(false);
   }
-  /** Nothing over the page any more. */
-  function rest() {
+  /** Nothing over the page any more. `picture`: but the app's, which goes by itself once it has all come apart. */
+  function rest({ picture: stays = false } = {}) {
     cancelAnimationFrame(frame);
     clearTimeout(timer!);
     clearTimeout(wholeTimer!);
@@ -632,14 +634,16 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     unhold();
     if (wasHeld) remeasure(); // (its last layout before the follow is over)
     moved();
-    unpicture();
+    if (!stays) unpicture();
     tell(null);
     while (layers.length > LAYERS) drop(layers[layers.length - 1]);
   }
   function unpicture() {
     if (!pictured) return;
-    pictured = false;
-    picture?.end();
+    // (Another in its place meanwhile, whoever asked for it: that one stays.)
+    const mine = picture?.up?.() === pictured;
+    pictured = 0;
+    if (mine) picture!.end();
   }
 
   /** The slide settles toward the space `id`: its drawing up to date and painted, out of sight still. */
@@ -691,6 +695,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       clearTimeout(timer!);
       const how = less() ? 'fade' : style();
       if (picture && !['fade', 'circle', 'off'].includes(how)) return void takeApart(layer, how);
+      unpicture();
       const to = measure(layer.runtime), from = measure(null);
       if (how === 'circle' && from && to) {
         const c = revealCircle(cardBox(from), cardBox(to), to.container);
@@ -712,21 +717,25 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
 
   // One of the app's effects (CoverEffects.swift): its picture of the theme before goes up, this one stands whole under it,
   // and the picture is taken apart. The card keeps its place, the picture's own, until about half of that has come apart,
-  // then goes to its own (moved at once, or once it had all gone, it was seen in the other theme: 2026-12-09).
+  // then goes to its own (moved at once, or once it had all gone, it was seen in the other theme: 2026-12-09). The rest of
+  // the picture comes apart over the page drawn in the new theme meanwhile (`release`).
   async function takeApart(layer: Layer, how: string) {
-    const up = await picture!.show().catch(() => false);
-    if (aim !== layer || whole) { if (up === true) picture!.end(); return; }
+    const asked = picture!.show(), mine = picture!.up?.() ?? 1;
+    const up = await asked.catch(() => false);
+    pictured = up === true ? mine : 0;
+    if (aim !== layer || whole) return unpicture();
     const from = measure(null), to = measure(layer.runtime), ms = BLEND_MS;
-    pictured = up === true;
     move(to, ms, pictured ? Infinity : undefined);
     bring(layer, 1, pictured ? 0 : ms);
     if (pictured) conceal(true);
+    if (pictured && !way && from) picture!.cut({ ...cardBox(from), radii: Array(4).fill(from.outer.radius) }); // (the card stays where it is)
     cameIn?.(layer.runtime);
     go(pictured ? WHOLE_MAX_MS : ms);
     if (!pictured) return;
     const circle = from && to ? revealCircle(cardBox(from), cardBox(to), to.container) : { x: 0, y: 0, r0: 0, r1: 0 };
-    const mine = picture!.reveal(circle, revealDuration(how), how).then(unpicture, unpicture);
-    await Promise.race([picture!.underway?.().catch(() => false), mine]);
+    const over = () => { if (pictured === mine) unpicture(); };
+    const gone = picture!.reveal(circle, revealDuration(how), how).then(over, over);
+    await Promise.race([picture!.underway?.().catch(() => false), gone]);
     if (aim !== layer || whole || !way) return;
     way.at = performance.now();
     go(ms);
@@ -735,7 +744,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** What's over the page goes back, from as far in as it is: the page's own drawing is under it. */
   function back() {
     if (taken) return rest();
-    if (!aim) { if (!stack.length) for (const l of layers) if (l !== warm) hide(l); return; }
+    if (!aim) { unpicture(); if (!stack.length) for (const l of layers) if (l !== warm) hide(l); return; }
     const most = Math.max(...stack.map((l) => inAt(l)));
     aim = null;
     whole = false;
@@ -802,21 +811,21 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       else if (!aim) for (const l of layers) if (!stack.includes(l) && l !== warm) hide(l);
     },
     /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
-    still() { if (stack.length) rest(); },
+    still() { if (stack.length) rest(); else unpicture(); },
     /** The theme on its way in, or whole, over the page: its id; null: none. */
     get theme() { return aim?.theme.id ?? null; },
     get whole() { return whole; },
     /** What the page's own drawing, made anew in the theme `theme`, takes the place of: true, it's in front and stays until
      *  `release`; anything else over the page goes. */
     taking(theme: string) {
-      if (!aim || !whole || aim.theme.id !== theme) { if (stack.length) rest(); return false; }
+      if (!aim || !whole || aim.theme.id !== theme) { if (stack.length) rest(); else unpicture(); return false; }
       clearTimeout(wholeTimer!);
       taken = true;
       conceal(false);
       unhold();
       return true;
     },
-    release: rest,
+    release: () => rest({ picture: true }),
     /** The app's holes for the space it has switched to: a split's windows are there with them. */
     groundHoles(list: readonly PageBox[], fill: boolean) {
       windows = list;
@@ -838,6 +847,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       clearTimeout(coolTimer!);
       pageDark?.removeEventListener?.('change', schemeChanged);
       doc.removeEventListener('pointerover', pointed, true);
+      doc.defaultView?.removeEventListener('resize', unpicture);
       doc.documentElement.removeEventListener('pointerleave', pointed);
       for (const type of presses) doc.removeEventListener(type, pressed, true);
       for (const l of [...layers]) drop(l);
