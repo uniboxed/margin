@@ -5,6 +5,6 @@ holds the ones it draws, their paths joined and rounded.
 https://gitlab.gnome.org/Teams/Design/icon-development-kit
 
 Drawn for Margin instead: layout, split, detach, close-pane, move, restore,
-undo, redo, pip, open, box, oval, window, top.
+undo, redo, pip, open, box, oval, window, top, columns, rows, main, stacked.
 
 Licence (CC0 1.0): LICENSE-GnomeIcons.txt

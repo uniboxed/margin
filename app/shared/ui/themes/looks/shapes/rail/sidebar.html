@@ -1,0 +1,24 @@
+<!-- The favorites as a rail at the sidebar's outer edge. What a sideways swipe moves stays in its own box beside it
+     (data-swipe-box), so a space never slides over the rail. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <!-- part: top -->
+  <!-- part: address -->
+  <div class="beside">
+    <div class="rail">
+      <!-- part: favorites -->
+    </div>
+    <div class="list" data-swipe-box>
+      <!-- part: create-space -->
+      <div class="space-pane">
+        <!-- part: title -->
+        <m-editor class="editor-slot"></m-editor>
+        <!-- part: rows -->
+      </div>
+    </div>
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <div class="downloads-slot"></div>
+  <!-- part: bottom -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>

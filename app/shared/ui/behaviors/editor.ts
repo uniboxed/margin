@@ -46,7 +46,7 @@ export function installEditor(rt: Rt) {
 
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (!rt.ui.editor || e.isComposing) return;
-    const inEditor = isEditorField(e.target) || !!view.rootElement()?.querySelector('m-editor')?.contains((e.target as Node));
+    const inEditor = isEditorField(e.target) || !!(e.target as Element).closest?.('m-editor');
     if (!inEditor) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'Enter' && isEditorField(e.target)) { e.preventDefault(); api.save(); }

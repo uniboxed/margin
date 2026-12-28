@@ -73,6 +73,40 @@ test('split view, UI: a pane\'s menu has Separate, Swap, Stacked, and Separate A
   assert.ok(menuItems({ kind: 'tab', id: 2 }, { state: stacked, space: vm.space }).some((i) => i.label === 'Side by Side'));
 });
 
+test('split view, UI: from three panes a pane\'s menu moves that pane, only the ways there is one beside it; each line its own icon, the layout in use marked', () => {
+  const menu = (id: number, split: Partial<SplitGroup> & { tree?: SplitNode }, kind: 'tab' | 'pane' = 'pane') => {
+    const s = splitState(split, [row(4)]);
+    return menuItems({ kind, id }, { state: s, space: buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } }).space }).filter((i) => String(i.action).startsWith('split.'));
+  };
+  const moves = (list: ReturnType<typeof menu>) => list.filter((i) => i.action === 'split.swapPanes').map((i) => [i.label, i.arg.a, i.arg.b]);
+  const marked = (list: ReturnType<typeof menu>) => list.filter((i) => i.keys === '✓').map((i) => i.label);
+  const three = { panes: ['t-1', 't-2', 't-3'], ratios: [0.3333, 0.3333, 0.3333] };
+  assert.deepEqual(moves(menu(3, three)), [['Move Left', 2, 1]], 'the last pane\'s own menu: never the first two');
+  assert.deepEqual(moves(menu(2, three, 'tab')), [['Move Left', 1, 0], ['Move Right', 1, 2]]);
+  assert.deepEqual(moves(menu(1, { ...three, axis: 'vertical' })), [['Move Down', 0, 1]]);
+  assert.equal(menu(3, three).some((i) => i.action === 'split.swap'), false);
+  // (As they lie: the main pane beside two stacked ones, two rows of two.)
+  const beside = (first: string, rest: string[]): SplitNode => ({ axis: 'horizontal', kids: [first, { axis: 'vertical', kids: rest, ratios: [0.5, 0.5] }], ratios: [0.6, 0.4] });
+  const main = { ...three, tree: beside('t-1', ['t-2', 't-3']) };
+  assert.deepEqual(moves(menu(3, main)), [['Move Left', 2, 0], ['Move Up', 2, 1]]);
+  const line = (...kids: string[]): SplitNode => ({ axis: 'horizontal', kids, ratios: [0.5, 0.5] });
+  const grid = { axis: 'vertical' as const, panes: ['t-1', 't-2', 't-3', 't-4'], ratios: [0.25, 0.25, 0.25, 0.25], tree: { axis: 'vertical', kids: [line('t-1', 't-2'), line('t-3', 't-4')], ratios: [0.7, 0.3] } as SplitNode };
+  assert.deepEqual(moves(menu(4, grid)), [['Move Left', 3, 2], ['Move Up', 3, 1]]);
+  for (const list of [menu(2, three), menu(3, main), menu(4, grid)]) {
+    const icons = list.map((i) => i.icon ?? i.action);
+    assert.equal(new Set(icons).size, icons.length, icons.join());
+  }
+  assert.deepEqual(marked(menu(1, three)), ['Arrange in Columns']);
+  assert.deepEqual(marked(menu(1, { ...three, axis: 'vertical' })), ['Arrange in Rows']);
+  assert.deepEqual(marked(menu(1, grid)), ['Arrange in a Grid']);
+  assert.deepEqual(marked(menu(1, main)), ['Make This the Main Pane']);
+  assert.deepEqual(marked(menu(2, main)), [], 'another pane is the main one');
+  assert.deepEqual(marked(menu(1, splitOfTwo)), []);
+  // (None of the four: nothing said.)
+  assert.deepEqual(marked(menu(1, { ...grid, tree: { axis: 'vertical', kids: ['t-1', { axis: 'horizontal', kids: ['t-2', 't-3', 't-4'], ratios: [0.3, 0.3, 0.4] }], ratios: [0.5, 0.5] } })), []);
+});
+const splitOfTwo: Partial<SplitGroup> = {};
+
 test('split view, UI: layouts and moves (docs/FLEX-SPLIT.md step 4): a split of three\'s menu arranges it; swapPanes and arrange are checked and sent', () => {
   const two = splitState();
   const vm2 = buildViewModel({ state: two, ui: { windowId: 1, tabId: 1 } });

@@ -1,0 +1,20 @@
+<!-- A title bar: the space's name in the middle, the window's buttons at its right end, the sidebar's button at the left. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="strip">
+    <!-- part: top -->
+    <span class="strip-title docked-only" aria-hidden="true">{{space.name}}</span>
+  </div>
+  <!-- part: address -->
+  <!-- part: favorites -->
+  <!-- part: create-space -->
+  <div class="space-pane">
+    <!-- part: title -->
+    <m-editor class="editor-slot"></m-editor>
+    <!-- part: rows -->
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <div class="downloads-slot"></div>
+  <!-- part: bottom -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>

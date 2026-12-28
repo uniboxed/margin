@@ -213,7 +213,10 @@ export const ACTIONS = Object.freeze({
   // step 4), and a split arranged as a layout (`main`: the main pane's tab, for 'main').
   'split.swapPanes': Object.freeze({ split: 'split', a: 'pane-index', b: 'pane-index' }),
   'split.arrange': Object.freeze({ split: 'split', preset: Object.freeze(['columns', 'rows', 'grid', 'main']), main: 'tab?' }),
+  // The window's three buttons (`window` in the view model says what each does now). `minimise`: its name until
+  // 2026-12-28, a theme's own that says it kept working.
   'window.close': 'none',
+  'window.minimize': 'none',
   'window.minimise': 'none',
   'window.fullscreen': 'none',
   // A Margin window of its own (the command bar's New Window: margin-core library/commands.rs), as ⌘N makes it.
@@ -496,8 +499,9 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   | window, as ⌘N; an extension:  |                                         |
 // |                    |                   | the browser's)                |                                         |
 // | window.close       | none              | host (the app's window)       |                                         |
-// | window.minimise    | none              | host (the app's window)       |                                         |
-// | window.fullscreen  | none              | host (the app's window)       |                                         |
+// | window.minimize    | none              | host (the app's window; `window.minimise` too) |                        |
+// | window.fullscreen  | none              | host (the app's window), or   | where the app always covers the display: |
+// |                    |                   | local: the page alone         | ui/runtime.ts `pageAlone`                |
 // | settings.open      | none              | openLauncher                  | { windowId }                            |
 // | themes.open        | none, or space id | openMarginPage                | { windowId, page: 'themes' }            |
 // | notice.run         | notice item id    | local: the host's (the notice's button), then it closes |              |
@@ -635,8 +639,8 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'nav.back': case 'nav.forward': case 'nav.reload': case 'nav.stop':
       return { kind: 'host', name, fallback: { type: NAV[name], payload: { windowId } } };
     case 'window.new': return send('newWindow', { windowId, fromWindowId: windowId });
-    case 'window.close': case 'window.minimise': case 'window.fullscreen':
-      return { kind: 'host', name };
+    case 'window.close': case 'window.minimize': case 'window.fullscreen': return { kind: 'host', name };
+    case 'window.minimise': return { kind: 'host', name: 'window.minimize' };
     case 'palette.run': {
       const action = row?.action;
       if (!action) return { kind: 'none', reason: 'palette.run: no such row' };
