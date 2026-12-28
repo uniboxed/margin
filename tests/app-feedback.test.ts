@@ -323,6 +323,13 @@ test('the overlay\'s notices: a pushed kind drawn in Margin\'s words; its button
   assert.equal(n.push({ type: 'notice', kind: 'make me say this' }), false, 'only Margin\'s kinds: no words from the link');
 });
 
+test('the note about Safari\'s new tabs: Don\'t show again turns its switch off in Margin\'s own Settings too', () => {
+  const { n, shown, sent } = overlayNotices();
+  const press = (action: string) => { n.push({ type: 'notice', kind: 'new-tab-setting', tabId: 12 }); n.run({ id: shown.at(-1)!.id, action }); return sent.splice(0); };
+  assert.deepEqual(press('ok').map(([type]) => type), ['noticeAction']);
+  assert.deepEqual(press('never'), [['noticeAction', { notice: 'new-tab-setting', action: 'never', tabId: 12 }], ['updateSettings', { patch: { newTabHint: false } }]]);
+});
+
 test('the overlay\'s notices: one about a tab\'s page goes once another tab is in front; a switch\'s goes by itself; the newest takes the place', () => {
   let front = 12;
   const { n, shown, timers } = overlayNotices(() => front);

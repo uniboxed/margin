@@ -266,10 +266,10 @@ fn margins_page_feature_settings_told_to_a_copy_at_its_link_and_to_every_copy_li
     // A change to another setting: nothing; to one of them: every copy linked told.
     *world.settings.borrow_mut() = json!({ "blockGestures": true, "theme": "noir", "neverSleepSites": ["a.example"] });
     assert!(said(s.input(&json!({ "type": "settingsChanged" }))).is_empty());
-    *world.settings.borrow_mut() = json!({ "blockGestures": false, "swipeNavigation": true });
+    *world.settings.borrow_mut() = json!({ "blockGestures": false, "swipeNavigation": true, "newTabHint": false });
     let mut told = said(s.input(&json!({ "type": "settingsChanged" })));
     told.sort_by(|a, b| a.0.cmp(&b.0));
-    let want = json!({ "blockGestures": false, "swipeNavigation": true });
+    let want = json!({ "blockGestures": false, "swipeNavigation": true, "newTabHint": false });
     assert_eq!(told, [("s-default".to_string(), want.clone()), ("s-work".to_string(), want)]);
 }
 

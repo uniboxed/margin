@@ -10,9 +10,17 @@ use serde_json::{Map, Value};
 use super::{Command, Core, object};
 use crate::browsers;
 
-/// The settings a copy's pages read (extension/content/trackpad.ts, core.ts, peek.ts; sleep's never-sleep list).
-pub const PAGE_SETTINGS: [&str; 6] =
-    ["blockGestures", "pullToRefresh", "swipeNavigation", "autoPeekPins", "neverSleepSites", "siteBoosts"];
+/// The settings a copy's pages read (extension/content/trackpad.ts, core.ts, peek.ts; sleep's never-sleep list; the
+/// note about Safari's new tabs, engines/webkit/safari/newtab-hint.ts).
+pub const PAGE_SETTINGS: [&str; 7] = [
+    "blockGestures",
+    "pullToRefresh",
+    "swipeNavigation",
+    "autoPeekPins",
+    "neverSleepSites",
+    "siteBoosts",
+    "newTabHint",
+];
 
 /// The page-feature settings of Margin's (`settings`: the drawn ones), only those it has.
 pub fn page_settings(settings: &Value) -> Value {
