@@ -146,6 +146,10 @@
 .arcadia.platinum.m-drag-tab .pins:not(.has) { display: block; box-sizing: border-box; height: var(--k-row); border: 2px dotted var(--o-ink); }
 .arcadia.platinum.m-drag-tab .pins:not(.has) .drop-hint { display: block; line-height: calc(var(--k-row) - 4px); text-align: center; }
 
+/* A narrow list: + alone in its header, Clear beside it. */
+@container (max-width: 196px) { .platinum .new-tab-row > .title { display: none; } .platinum :is(.pl-pinned, .today-split) { padding-left: 26px; } .platinum .pl-pinned > .pt-tri { left: 5px; } }
+@container (max-width: 150px) { .platinum .today-split > .clear { padding-inline: 4px; } }
+
 /* Back to the tab in front: a bevel over the list's end. */
 .platinum .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 22px); width: 28px; height: 24px; }
 .platinum .scroll-jump.up { top: 26px; }

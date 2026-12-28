@@ -69,3 +69,5 @@
 /* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar { gap: 6px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > :is(.cs-arrow, .cs-cap) { display: none; }
+/* (A name comes up over the player too.) */
+.arcadia.look.look-foot.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; }
