@@ -760,8 +760,8 @@ private func safariEnds() {
         r.world.personQuits(r.its)
         let t0 = r.world.clock
         r.ends(p)
-        check("Safari gone, its page on the way: said soon, not after the whole wait",
-              { if case .failed(.window, _)? = p.result { true } else { false } }() && r.world.clock - t0 < 1 && r.loading.last == "", "\(p.result as Any) after \(r.world.clock - t0) s")
+        check("Safari gone, its page on the way: said soon, not after the whole wait, and as that: never that it didn't answer",
+              p.result == .failed(.ended, "quit while it was starting") && r.world.clock - t0 < 1 && r.loading.last == "", "\(p.result as Any) after \(r.world.clock - t0) s")
         r.open("page")
         r.shows("Safari gone: ...there at its next pick", "page")
     }
