@@ -5,6 +5,7 @@
 // - a window's AXToolbar has its buttons, a group with the address field, and after it a group whose last pop-up button is
 //   Extensions, whatever its language calls it, and the others the extensions pinned there, each called by its name with what
 //   it may do on the page on a line of its own;
+// - Brave's has its Shields' and Rewards' buttons in the address field's group (Brave 1.101, 2026-12-27);
 // - its menu is a window of the browser's own, a button in it for each extension, called by the extension's name, and over a
 //   site by what it may do there too (Chrome's "Reader, Ask on every visit. …", Edge 159's "Reader Allowed only when clicked").
 
@@ -18,7 +19,8 @@ nonisolated struct ChromiumTools: PageBrowserTools {
 
     func extensions(copy: String, pid: pid_t) -> [BrowserExtension]? { ChromiumExtensions.enabled(browser, copy: copy) }
     func press(_ its: BrowserExtension?, of all: [BrowserExtension], pid: pid_t, window: Int) async -> Int? {
-        await Self.ax.open(its?.name, of: all.map(\.name), pid: pid, window: window)
+        if let its, its == ChromiumExtensions.shields { return await Self.ax.openInAddress(its.name, pid: pid, window: window) }
+        return await Self.ax.open(its?.name, of: all.map(\.name), pid: pid, window: window)
     }
     func opensLast(copy: String) -> Bool { ChromiumExtensions.opensLast(browser, copy: copy) }
     func newWindow(pid: pid_t, window: Int) async -> Bool { await Self.ax.newWindow(pid: pid, window: window) }
@@ -51,6 +53,10 @@ nonisolated final class ChromiumToolbarAX: BrowserToolbarAX, @unchecked Sendable
         }
         return nil
     }
+    // A window by its number, one just made too.
+    private func itsWindow(_ app: AXUIElement, _ n: Int, since t0: Date) -> AXUIElement? {
+        front(app) { $0 == n } ?? (Date().timeIntervalSince(t0) > 0.1 ? windows(app).first { number($0) == n } : nil)
+    }
     // The Extensions button, and before it the ones of the extensions the person pinned in the browser itself.
     private func extensionsButtons(_ window: AXUIElement) -> (menu: AXUIElement, pinned: [AXUIElement])? {
         guard let bar = toolbar(under: window) else { return nil }
@@ -76,8 +82,7 @@ nonisolated final class ChromiumToolbarAX: BrowserToolbarAX, @unchecked Sendable
             let app = app(pid), t0 = Date()
             var buttons: (menu: AXUIElement, pinned: [AXUIElement])?
             while buttons == nil, Date().timeIntervalSince(t0) < 1 { // (a window just made)
-                let its = front(app) { $0 == window } ?? (Date().timeIntervalSince(t0) > 0.1 ? windows(app).first { number($0) == window } : nil)
-                buttons = its.flatMap { extensionsButtons($0) }
+                buttons = itsWindow(app, window, since: t0).flatMap { extensionsButtons($0) }
                 if buttons == nil { usleep(15_000) }
             }
             if let its, let own = buttons?.pinned.filter({ Self.calls(self.name($0), its, of: all) }), own.count == 1, press(own[0]) { return 0 }
@@ -107,6 +112,21 @@ nonisolated final class ChromiumToolbarAX: BrowserToolbarAX, @unchecked Sendable
                 usleep(20_000)
             }
             return menu
+        }
+    }
+
+    /// The button called `its` in the address field pressed (Brave's Shields): 0, as for a pinned extension's; nil: not there.
+    func openInAddress(_ its: String, pid: pid_t, window: Int) async -> Int? {
+        await act { [self] in
+            let app = app(pid), t0 = Date()
+            while Date().timeIntervalSince(t0) < 1 { // (a window just made)
+                if let bar = itsWindow(app, window, since: t0).flatMap({ toolbar(under: $0) }),
+                   let button = kids(bar).filter({ role($0) == "AXGroup" }).lazy.flatMap({ [self] in find(under: $0, deep: 4) { $1 == "AXPopUpButton" && Self.calls(self.name($0), its) } }).first {
+                    return press(button) ? 0 : nil
+                }
+                usleep(15_000)
+            }
+            return nil
         }
     }
 

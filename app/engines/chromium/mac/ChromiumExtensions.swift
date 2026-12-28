@@ -14,6 +14,10 @@ nonisolated enum ChromiumExtensions {
     static let prefix = "chrome-extension:"
     static var support: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true) }
 
+    /// Brave's Shields: what it blocks on a site. Listed and pinned as an extension is, by the id of Brave's own part for it;
+    /// its button is in the address field (ChromiumToolbar.swift), and called so in every language.
+    static let shields = BrowserExtension(id: prefix + "mnojpmjdmbbfmejpflffifhffcmidifd", name: "Brave Shields", waits: 4)
+
     static func isId(_ id: String) -> Bool { bare(id) != nil }
     private static func bare(_ id: String) -> String? {
         guard id.hasPrefix(prefix), case let its = id.dropFirst(prefix.count), its.count == 32, its.allSatisfy({ ("a"..."p").contains($0) }) else { return nil }
@@ -24,7 +28,7 @@ nonisolated enum ChromiumExtensions {
     /// not readable. `copy`: the id Margin's copy in it goes by.
     static func enabled(_ browser: ChromiumBrowser, copy: String, root: URL = support) -> [BrowserExtension]? {
         guard let dir = profile(browser, copy: copy, root: root), let all = entries(dir) else { return nil }
-        return all.compactMap { id, entry -> BrowserExtension? in
+        return (browser.isBrave ? [shields] : []) + all.compactMap { id, entry -> BrowserExtension? in
             guard id != ChromiumSetup.extensionId, isId(prefix + id), ChromiumSetup.enabled(entry), ![5, 10].contains(entry["location"] as? Int ?? 0),
                   let (manifest, folder) = manifest(id, entry, dir) else { return nil }
             let actions = ["action", "browser_action", "page_action"].compactMap { manifest[$0] as? [String: Any] }
@@ -35,17 +39,21 @@ nonisolated enum ChromiumExtensions {
     }
 
     /// Whether that profile is set to open the last windows again as the browser starts ("Continue where you left off", alone or
-    /// with pages of its own). In the signed file where the person set it.
+    /// with pages of its own). In the signed file where the person set it; nothing set: as the browser does by itself.
     static func opensLast(_ browser: ChromiumBrowser, copy: String, root: URL = support) -> Bool {
-        guard let dir = profile(browser, copy: copy, root: root) else { return false }
-        return ["Preferences", "Secure Preferences"].contains { file in
-            let its = (ChromiumSetup.json(dir.appendingPathComponent(file))?["session"] as? [String: Any])?["restore_on_startup"] as? Int
-            return its == 1 || its == 6
+        guard let dir = profile(browser, copy: copy, root: root) else { return browser.isBrave }
+        let set = ["Preferences", "Secure Preferences"].compactMap { file in
+            (ChromiumSetup.json(dir.appendingPathComponent(file))?["session"] as? [String: Any])?["restore_on_startup"] as? Int
         }
+        return set.isEmpty ? browser.isBrave : set.contains(1) || set.contains(6)
     }
 
     /// Its toolbar icon, from whichever profile has it: the same picture in all.
     static func icon(_ id: String, root: URL = support) -> SafariExtensionIcons.Icon? {
+        guard id != shields.id else { // (Brave's own picture for it: its app's)
+            let app = ChromiumBrowser.all.first(where: \.isBrave).flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundle) }
+            return app.flatMap { SafariExtensionIcons.render(NSWorkspace.shared.icon(forFile: $0.path)) }
+        }
         guard let id = bare(id) else { return nil }
         for browser in ChromiumBrowser.all {
             for dir in ChromiumSetup.profiles(data: root.appendingPathComponent(browser.folder)) {

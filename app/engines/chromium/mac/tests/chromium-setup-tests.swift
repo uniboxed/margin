@@ -127,6 +127,20 @@ private func chromiumExtensionTests(_ root: URL) {
     check("chromium extensions: a copy no profile has, with Margin on in two: not known, never a guess", names("copy-three") == nil)
     write("Default/Preferences", ["extensions": ["settings": [id("a"): entry("Only here")]]])
     check("chromium extensions: ...on in one alone: that one", names("copy-three")?.count == 4)
+    // Brave: its Shields first in the list, and a start that goes on where it was until the person says otherwise.
+    let brave = ChromiumBrowser.named("brave")!, its = root.appendingPathComponent(brave.folder + "/Default/Preferences")
+    func says(_ session: [String: Any]) {
+        write(its.path, ["session": session, "extensions": ["settings": [margin: ["location": 4], id("a"): entry("Only here")]]])
+        write(root.appendingPathComponent(brave.folder + "/Local State").path, ["profile": ["info_cache": ["Default": ["name": "One"]]]])
+    }
+    check("chromium extensions: Brave never run: not known, its start its own", ChromiumExtensions.enabled(brave, copy: "copy-brave", root: root) == nil && ChromiumExtensions.opensLast(brave, copy: "copy-brave", root: root))
+    says([:])
+    let list = ChromiumExtensions.enabled(brave, copy: "copy-brave", root: root)
+    check("chromium extensions: Brave's Shields before its extensions, and only Brave's", list?.map(\.name) == ["Brave Shields", "Only here"] && list?.first == ChromiumExtensions.shields && !(two ?? []).contains(ChromiumExtensions.shields))
+    check("chromium extensions: ...by an id the toolbar may ask for and pin", SafariTool.extensionID(ChromiumExtensions.shields.id) && ChromiumExtensions.isId(ChromiumExtensions.shields.id))
+    check("chromium profile: Brave goes on where it was with nothing set", ChromiumExtensions.opensLast(brave, copy: "copy-brave", root: root))
+    says(["restore_on_startup": 5])
+    check("chromium profile: ...and not once the person set a new tab", !ChromiumExtensions.opensLast(brave, copy: "copy-brave", root: root))
     // Its icon, from any profile that has it; never a file outside its folder.
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()

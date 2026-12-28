@@ -24,6 +24,9 @@ nonisolated struct ChromiumBrowser: Sendable, Equatable {
         b.data.map { ChromiumBrowser(id: b.id, name: b.app, short: b.name, bundle: b.bundle, folder: $0, hosts: b.hosts ?? $0, extensionsPage: b.extensions ?? "") }
     }
     static func named(_ id: String) -> ChromiumBrowser? { all.first { $0.id == id } }
+    // Brave has what the others don't: its Shields, from a button in its address field (ChromiumExtensions `shields`), and
+    // "Continue where you left off" until the person sets another start.
+    var isBrave: Bool { id == "brave" }
 
     // How Margin starts one for its web items' windows: with none of its own.
     static func started(_ b: Browser) -> HostTarget.ItemBrowser {
