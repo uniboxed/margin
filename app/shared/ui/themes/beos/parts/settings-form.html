@@ -13,7 +13,7 @@
                   <m-else>
                     <m-if test="f.isButton">
                       <div class="setting" m-class:joined="{{f.joined}}">
-                        <span class="label"><m-if test="f.hasTitle">{{f.title}}</m-if></span>
+                        <span class="label"><m-if test="f.hasTitle">{{f.title}}:</m-if></span>
                         <span class="b-set"><button class="setting-button b-btn" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button><m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if></span>
                       </div>
                       <m-else>

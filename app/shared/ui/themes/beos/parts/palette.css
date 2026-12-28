@@ -54,7 +54,7 @@
 .beos .palette .result.disabled > * { opacity: .5; }
 @media (prefers-color-scheme: dark) { .arcadia.beos:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
 .arcadia.beos[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
-.beos .b-count::before { content: counter(b-n) " items"; }
-.beos .b-table:not(:has([role="option"] ~ [role="option"])):has([role="option"]) .b-count::before { content: "1 item"; }
+.beos .b-num::before { content: counter(b-n); }
+.beos .b-table:not(:has([role="option"] ~ [role="option"])):has([role="option"]) .b-many { display: none; }
 @media (max-width: 560px) { .beos .palette :is(.b-open, .b-big, .b-tell) { display: none; } }
 @media (max-height: 430px) { .beos .palette { top: 8px; max-height: calc(100% - 16px); } }

@@ -111,8 +111,8 @@
 .beos .lc-foot > button:active { background: var(--b-l2); box-shadow: var(--b-down); }
 .beos .lc-foot > button:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -4px; }
 .beos :is(.lc-move, .lc-head) { cursor: grab; }
-.beos .m-drag-space .lib-card { transition: transform 200ms cubic-bezier(.2, .8, .3, 1); }
-.beos .m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; outline: 3px solid #ffcb00; }
-@media (prefers-reduced-motion: reduce) { .beos .m-drag-space .lib-card { transition: none; } }
+.beos.m-drag-space .lib-card { transition: transform 200ms cubic-bezier(.2, .8, .3, 1); }
+.beos.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; outline: 3px solid #ffcb00; }
+@media (prefers-reduced-motion: reduce) { .beos.m-drag-space .lib-card { transition: none; } }
 .arcadia.beos[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.beos[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }

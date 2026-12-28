@@ -28,3 +28,4 @@
 .beos .launcher .settings { padding: 12px 9px; }
 .beos .launcher .settings h1 { margin: 0 0 10px; font: 700 13px/18px var(--k-font); }
 .beos .brief-page { background: var(--b-panel); }
+.beos .launcher:has(:is(.tile-item, .archive-item)):not(:has(.tile-item ~ .tile-item, .archive-item ~ .archive-item)):not(:has(.tile-item):has(.archive-item)) .b-many { display: none; }

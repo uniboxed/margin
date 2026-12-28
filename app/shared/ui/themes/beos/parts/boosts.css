@@ -1,0 +1,13 @@
+/* The Boost editor: a narrow window of tools, its samples in sunken wells. */
+@layer margin-boosts {
+  .ui-window { font: 12px/16px var(--k-font); }
+  .dismiss { order: -1; }
+  .dismiss svg { padding: 0; background: none; }
+  .samples { gap: 1px; padding: 0; background: none; box-shadow: none; }
+  .samples button { border-radius: 0; }
+  .well { height: 34px; border-radius: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); }
+  .row > button { min-height: 24px; padding: 0 12px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .row > button:active { background: var(--b-l2); box-shadow: var(--b-down); }
+  article, .gallery button, .gallery strong { border-radius: 0; }
+  small { opacity: 1; color: var(--b-dim); }
+}

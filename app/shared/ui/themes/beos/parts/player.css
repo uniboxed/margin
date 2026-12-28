@@ -26,17 +26,8 @@
 .beos .b-seg .on, .beos .mini-card:nth-child(1) :is(.sb, .sc), .beos .mini-card:nth-child(2) :is(.sa, .sb, .sg, .se, .sd), .beos .mini-card:nth-child(3) :is(.sa, .sb, .sg, .sc, .sd), .beos .mini-card:nth-child(4) :is(.sf, .sg, .sb, .sc), .beos .mini-card:nth-child(5) :is(.sa, .sf, .sg, .sc, .sd), .beos .mini-card:nth-child(6) :is(.sa, .sf, .sg, .se, .sd, .sc), .beos .mini-card:nth-child(7) :is(.sa, .sb, .sc), .beos .mini-card:nth-child(8) :is(.sa, .sb, .sc, .sd, .se, .sf, .sg), .beos .mini-card:nth-child(9) :is(.sa, .sb, .sc, .sd, .sf, .sg) { stroke: #00d64a; }
 .beos .b-say { display: flex; flex-direction: column; }
 .beos .b-say i { font-style: normal; }
-.beos .mini-deck:has(> .mini-card:nth-child(2):last-child) .of::after { content: "of 2"; }
-.beos .mini-deck:has(> .mini-card:nth-child(3):last-child) .of::after { content: "of 3"; }
-.beos .mini-deck:has(> .mini-card:nth-child(4):last-child) .of::after { content: "of 4"; }
-.beos .mini-deck:has(> .mini-card:nth-child(5):last-child) .of::after { content: "of 5"; }
-.beos .mini-deck:has(> .mini-card:nth-child(6):last-child) .of::after { content: "of 6"; }
-.beos .mini-deck:has(> .mini-card:nth-child(7):last-child) .of::after { content: "of 7"; }
-.beos .mini-deck:has(> .mini-card:nth-child(8):last-child) .of::after { content: "of 8"; }
-.beos .mini-deck:has(> .mini-card:nth-child(9):last-child) .of::after { content: "of 9"; }
-.beos .is::after { content: "playing"; }
-.beos .mini-card.muted .is::after { content: "muted"; }
-.beos .mini-card.paused .is::after { content: "paused"; }
+.beos .of b { display: none; font-weight: 400; }
+.beos .mini-deck:has(> .mini-card:nth-child(2):last-child) .of b:nth-child(1), .beos .mini-deck:has(> .mini-card:nth-child(3):last-child) .of b:nth-child(2), .beos .mini-deck:has(> .mini-card:nth-child(4):last-child) .of b:nth-child(3), .beos .mini-deck:has(> .mini-card:nth-child(5):last-child) .of b:nth-child(4), .beos .mini-deck:has(> .mini-card:nth-child(6):last-child) .of b:nth-child(5) { display: inline; }
 /* Three joined keys, and the sound apart. */
 .beos .mini-controls { flex: none; display: flex; }
 .beos .mini-btn { flex: none; display: grid; place-items: center; width: 30px; height: 28px; margin: 0 -1px 0 0; padding: 0; border: 0; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); outline: none; }

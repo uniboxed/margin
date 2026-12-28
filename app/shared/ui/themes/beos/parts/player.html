@@ -20,7 +20,7 @@
                 <span class="mini-text"><span class="mini-title">{{track.title}}</span><m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if></span>
               </button>
               <div class="mini-low">
-                <span class="b-lcd" aria-hidden="true"><svg class="b-seg" viewBox="0 0 20 14"><path class="on" d="M1.5 1h5M7 1.5v5M7 7.5v5M1.5 13h5M1 7.5v5M1 1.5v5"/><path d="M1.5 7h5"/><path class="sa" d="M11.5 1h5"/><path class="sb" d="M17 1.5v5"/><path class="sc" d="M17 7.5v5"/><path class="sd" d="M11.5 13h5"/><path class="se" d="M11 7.5v5"/><path class="sf" d="M11 1.5v5"/><path class="sg" d="M11.5 7h5"/></svg><span class="b-say"><i class="of"></i><i class="is"></i></span></span>
+                <span class="b-lcd" aria-hidden="true"><svg class="b-seg" viewBox="0 0 20 14"><path class="on" d="M1.5 1h5M7 1.5v5M7 7.5v5M1.5 13h5M1 7.5v5M1 1.5v5"/><path d="M1.5 7h5"/><path class="sa" d="M11.5 1h5"/><path class="sb" d="M17 1.5v5"/><path class="sc" d="M17 7.5v5"/><path class="sd" d="M11.5 13h5"/><path class="se" d="M11 7.5v5"/><path class="sf" d="M11 1.5v5"/><path class="sg" d="M11.5 7h5"/></svg><span class="b-say"><i class="of"><b>of 2</b><b>of 3</b><b>of 4</b><b>of 5</b><b>of 6</b></i><m-if test="track.playing"><i>playing</i><m-else><i>paused</i></m-else></m-if></span></span>
                 <div class="mini-controls">
                   <m-if test="track.canPrev">
                     <button class="mini-btn" aria-label="Previous track" m-action="media.prev"><!-- icon: prev --><svg class="fill-icon"></svg></button>
