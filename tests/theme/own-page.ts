@@ -98,7 +98,8 @@ export async function openOwn(page: Page, view: OwnView) {
     }
     case 'picker': {
       await go('space.editBackground', await page.evaluate(() => __rt.runtime!.vm!.space.id));
-      const panel = page.locator('margin-background-picker .panel');
+      // (A theme can draw its own, `background-picker`: that one then.)
+      const panel = page.locator('margin-background-picker .panel, m-picker');
       await panel.waitFor();
       return panel;
     }
