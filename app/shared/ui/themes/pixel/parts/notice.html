@@ -1,7 +1,7 @@
   <!-- A notice: someone at the page's corner has something to say. A sign, the words, what closes it; the answers in a row. -->
   <template m-part="notice">
     <div class="notice" role="status">
-      <svg class="px-sign" viewBox="0 0 12 12" aria-hidden="true"><path class="px-ink" d="M1 1h10v7H7v4H5V8H1z"></path><path class="k-gold" d="M2 2h8v5H2zM6 8h0z"></path><path class="px-ink" d="M5 2h2v3H5zM5 6h2v1H5z"></path></svg>
+      <svg class="px-sign" viewBox="0 0 12 12" aria-hidden="true"><path class="px-ink" d="M1 1h10v7H7v4H5V8H1z"></path><path class="k-gold" d="M2 2h8v5H2zM6 8h0z"></path><path class="px-say" d="M5 2h2v3H5zM5 6h2v1H5z"></path></svg>
       <span class="text">{{notice.text}}</span>
       <button class="notice-close" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><!-- icon: close --><svg></svg></button>
       <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">

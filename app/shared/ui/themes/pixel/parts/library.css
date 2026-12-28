@@ -31,6 +31,7 @@
 .pixel .lib-bottom svg.k-i { width: 18px; height: 18px; }
 /* The open section: a window. */
 .pixel .lib-main { position: absolute; top: 12px; bottom: 12px; left: calc(var(--lib-split) + 2px); right: 14px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; padding: 6px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --icon: var(--k-muted); color: var(--k-fg); }
+.pixel .lib-main:focus { outline: none; }
 .pixel .lib-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 6px 8px; }
 .pixel .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; box-sizing: border-box; background: var(--slot); box-shadow: inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); }
 .pixel .lib-search svg.k-i { flex: none; width: 18px; height: 18px; }

@@ -1,0 +1,5 @@
+/* What stands in a page's place while there's none: its button is a key, its words the menu's. */
+@layer margin-page-cards {
+  .ui-button { min-height: 32px; padding: 0 12px 3px; }
+  .ui-note { color: var(--k-surface-muted); }
+}

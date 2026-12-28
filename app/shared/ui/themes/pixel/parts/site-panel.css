@@ -39,3 +39,12 @@
 .pixel .site-card .site-origin { white-space: normal; overflow-wrap: anywhere; padding: 10px 4px 4px; }
 .pixel .site-card .site-origin[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .pixel m-site-panel { animation: pixel-open 100ms steps(3, start); transform-origin: 50% 0; } }
+/* (Over what's said of every panel's buttons: an extension lies in a slot, not on a key.) */
+@layer margin-site-panel {
+  .ui-title { font: 400 15px/20px var(--k-font); }
+  .ui-heading { font: 400 8px/16px var(--tiny); }
+  .site-tiles > div > button:first-child { background: var(--slot); box-shadow: inset 0 0 0 2px var(--k-surface-line), inset 0 5px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); }
+  .site-tiles > div > button:first-child:enabled:hover { background: var(--k-select); }
+  .ui-tool[data-tool=pin]:enabled:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+  .ui-row:enabled:is(:hover, [aria-expanded=true]) { background: var(--k-select); }
+}

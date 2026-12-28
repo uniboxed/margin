@@ -4,7 +4,8 @@
 .pixel[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 16px); }
 .pixel[m-sidebar-fixed] .notice { top: 56px; }
 .pixel .px-sign { width: 24px; height: 24px; shape-rendering: crispEdges; }
-.pixel .px-sign .px-ink { fill: light-dark(#2b2340, #0b0a1e); }
+.pixel .px-sign .px-ink { fill: var(--k-surface-fg); }
+.pixel .px-say { fill: #2b2340; }
 .pixel .notice .text { align-self: center; min-width: 0; text-wrap: pretty; }
 .pixel .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .pixel .notice .notice-close { display: grid; place-items: center; width: 24px; min-height: 24px; height: 24px; padding: 0; background: none; box-shadow: none; }
