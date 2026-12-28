@@ -10,8 +10,8 @@ the grid below.
   group, badges and keys; 13/18 for help; 16/24 and 18/28 at 600 for headings; 24/32 at 600 for a page's title. No spaced
   letters, no capitals.
 - **Grid**: 4 px. The window's edge, the sidebar's padding and a row's padding are 8; a card's and a dialog's 16 to 24. Rows are 32
-  high (2 between them), menu items 32, fields and big buttons 36, small ones 32, ghost icon buttons 30, the page's header 48.
-  Nothing pressed is smaller than 24.
+  high (2 between them), menu items 32, fields and big buttons 36, small ones 32, ghost icon buttons 30, the window's own
+  buttons 24, the page's header 48. Nothing pressed is smaller than 24 (20 across in a sidebar at its narrowest).
 - **Corners**: 5 a key, 6 a menu's item, 8 a row, a button and a field, 10 a group's box, 12 the page and a dialog, 14 the
   command menu. What's inside a box is rounder by its padding less.
 - **Lines**: 1 px, black at 10 % or white at 11 %. A line parts things; a shadow only lifts what floats.
@@ -47,6 +47,7 @@ What pops up fades in from 96 % of its size in 120 to 150 ms and only fades goin
 | Part | From |
 |---|---|
 | the window: a quiet shell, the page a card 8 px in with its own header | [Sidebar, `variant="inset"`](https://ui.shadcn.com/docs/components/sidebar), [blocks sidebar-08](https://ui.shadcn.com/blocks/sidebar) |
+| the window's buttons | Button, outline, at its smallest icon size (`icon-xs`): 24, corners of 6, a 12 px sign, 4 apart. In muted ink; all three in full with the pointer on any, close in the destructive red; with another window in front, no fill and half the ink |
 | the space's name | that block's team switcher: a tile, a name, what's under it, up and down arrows |
 | New Tab, with its key | [Button, outline](https://ui.shadcn.com/docs/components/button), [Kbd](https://ui.shadcn.com/docs/components/kbd) |
 | favorites | [Button Group](https://ui.shadcn.com/docs/components/button-group) |
@@ -59,6 +60,7 @@ What pops up fades in from 96 % of its size in 120 to 150 ms and only fades goin
 | what's asked, what's told, what's said | [Alert Dialog](https://ui.shadcn.com/docs/components/alert-dialog), [Alert](https://ui.shadcn.com/docs/components/alert), [Sonner](https://ui.shadcn.com/docs/components/sonner) |
 | Create a Space, a space edited, Settings | [Field](https://ui.shadcn.com/docs/components/field), [Input Group](https://ui.shadcn.com/docs/components/input-group), [Select](https://ui.shadcn.com/docs/components/select), [Switch](https://ui.shadcn.com/docs/components/switch), [Card](https://ui.shadcn.com/docs/components/card) |
 | the New Tab page | Input Group, [Item](https://ui.shadcn.com/docs/components/item), [Table](https://ui.shadcn.com/docs/components/table) |
+| an empty space's page | Empty, outlined: a dashed box, its tile, one line and an outline button |
 | the Library | the sidebar's menu, Table, Tabs for the time, [Empty](https://ui.shadcn.com/docs/components/empty), Card |
 | the color picker | [Popover](https://ui.shadcn.com/docs/components/popover), [Slider](https://ui.shadcn.com/docs/components/slider), a chart of swatches as on [Colors](https://ui.shadcn.com/colors) |
 | a link's preview, Quick Tab | [Dialog](https://ui.shadcn.com/docs/components/dialog) with the window's header |

@@ -30,6 +30,8 @@
 .shadcn .shadcn-control:hover { background: var(--field-hover); }
 .shadcn .window-controls .shadcn-close:hover { border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
 .shadcn .shadcn-control:active { background: var(--press); }
+/* (Red on a space's own colors may not be read: filled there.) */
+.arcadia.shadcn[m-background] .window-controls .shadcn-close:hover { border-color: transparent; background: var(--danger); color: light-dark(#ffffff, #171717); }
 .shadcn .shadcn-control:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--fg); }
 .shadcn .window-controls:not([data-front], :hover) .shadcn-control { background: none; box-shadow: none; }
 .shadcn .window-controls:not([data-front], :hover) .shadcn-control svg { opacity: .5; }
