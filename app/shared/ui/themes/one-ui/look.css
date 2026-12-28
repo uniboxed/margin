@@ -54,6 +54,9 @@
   --k-foot: 66px;
   --k-lid: 44px;
   --pad: 12px;
+  /* How much of the window the sidebar takes at each side: what floats over the page stands in the page’s middle. */
+  --side-l: var(--width);
+  --side-r: 0px;
   --buttons-top: 12px;
   --frame-inset: 12px;
   --frame-radius: 26px;
@@ -88,6 +91,7 @@
   --own-bar: light-dark(#ffffff, #25262b);
   --own-on-bar: light-dark(#0a0a0c, #fafafc);
 }
+.arcadia.one-ui[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
 /* The accent's uses, each strong enough for what's read on it or in it, whatever the space's color: a fill under white
    words (`--fill`), words and signs of its own (`--key`), a pale wash with words on it (`--wash`). Said wherever the accent is. */
 .arcadia.one-ui,

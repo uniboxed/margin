@@ -6,9 +6,10 @@
 .one-ui .prompt-text:empty { display: none; }
 .one-ui .prompt-actions { display: flex; flex-wrap: wrap; gap: 2px 0; margin-top: 18px; overflow: hidden; }
 .one-ui .prompt button { position: relative; flex: 1 1 auto; box-sizing: border-box; min-width: 100px; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--k-surface-fg); font-size: 15.5px; font-weight: 700; line-height: 20px; }
-/* (The line belongs to a button's left edge; the first of a line has it outside, where it's cut off.) */
+/* (The line is at a button's left edge: the one that does it stands last, so the first of the others has none, unless it's alone.) */
 .one-ui .prompt button::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: -1px; width: 1.5px; background: var(--k-surface-line); }
-.one-ui .prompt button:first-child::before { content: none; }
+.one-ui .prompt button:is(:first-child, .primary:first-child + :last-child, .danger:first-child + :last-child)::before { content: none; }
+.one-ui .prompt button:is(.primary, .danger):first-child:not(:last-child)::before { content: ""; }
 .one-ui .prompt button:hover { background: var(--k-select); }
 .one-ui .prompt button:active { background: light-dark(#dfe0e8, #474852); }
 .one-ui .prompt button.primary { order: 1; color: var(--key); }

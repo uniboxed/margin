@@ -50,4 +50,5 @@
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
   .site-actions .ui-button { height: 44px; padding: 0; }
   .site-tiles .ui-button { height: 48px; padding: 0; }
+  .site-tiles > .ui-button:not(.site-manage) { justify-self: center; width: 48px; border-radius: 18px; corner-shape: squircle; }
 }

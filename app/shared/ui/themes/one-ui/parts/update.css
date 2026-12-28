@@ -3,8 +3,8 @@
 .one-ui .release-card:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
 .one-ui .release-title { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; line-height: 20px; }
 .one-ui .u-badge { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f0642a; }
-.one-ui .release-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
-.one-ui .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--k-field); color: var(--k-fg); font-size: 13px; font-weight: 700; }
+.one-ui .release-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.one-ui .release-controls button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--k-field); color: var(--k-fg); font-size: 13px; font-weight: 700; }
 .one-ui .release-controls button.restart { background: var(--fill); color: #ffffff; }
 .one-ui .release-controls button:disabled { opacity: 1; background: var(--k-field); color: var(--k-muted); }
 .arcadia.one-ui .release-controls svg.k-i { width: 14px; height: 14px; }
