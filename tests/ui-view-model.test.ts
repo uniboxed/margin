@@ -305,10 +305,10 @@ test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and
   // Each asked for in the UI: there.
   assert.equal(vm.menu!.label, 'Tab');
   assert.deepEqual(vm.editor!.labels, { title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
-  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
+  assert.deepEqual(vm.notice, { id: 'fs', text: 'Margin works in full screen.', closeLabel: 'Close', hasActions: true, actions: [{ id: 'go', label: 'Full screen', primary: true, danger: false }, { id: 'no', label: 'Not now', primary: false, danger: false }] });
   assert.deepEqual([vm.prompt!.title, vm.prompt!.text, vm.prompt!.actions.map((a) => a.label)], ['Install Margin.app', 'Margin needs its app on the Mac.', ['Install']]);
   const plain = build(state, { notice: { id: 'n', text: 'Hi' } });
-  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false });
+  assert.deepEqual(plain.notice, { id: 'n', text: 'Hi', actions: [], hasActions: false, closeLabel: 'Close' });
   assert.equal(plain.prompt, null);
 });
 

@@ -823,8 +823,9 @@ else is ignored and logged.
   menu and the command bar open the store too, so a theme without the button
   still lets a space have its own.)
 - Notices and prompts: `notice.run`, `prompt.run` (one of their buttons),
-  `notice.close`, `prompt.close` (a notice that asks something, such as Margin's
-  Restart Safari, closed this way is answered "Not now").
+  `notice.close`, `prompt.close` (a notice that asks something once, closed this
+  way, is answered "Not Now"). Draw a close on a notice, named
+  `{{notice.closeLabel}}`: Escape closes it too.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
   then closes the Library); a row restores its tab with `archive.restore`.

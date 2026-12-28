@@ -334,7 +334,7 @@ export type EditorView = {
   labels: { title: string, name: string, emoji: string, colors: string, theme: string, save: string, cancel: string },
 };
 export type NoticeAction = { id: string, label: string, primary: boolean, danger: boolean };
-export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean };
+export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean, closeLabel: string };
 export type PromptView = NoticeView & { title: string };
 export type ToastView = { id: string, text: string };
 export type MediaView = {
@@ -1234,7 +1234,7 @@ function noticeView(n: any): NoticeView {
   const actions = (Array.isArray(n.actions) ? n.actions : []).slice(0, 4).map((a: { id?: unknown, label?: unknown, primary?: unknown, danger?: unknown } | null, i: number) => ({ // (the host's: anything)
     id: String(a?.id ?? `a${i}`), label: String(a?.label ?? ''), primary: !!a?.primary, danger: !!a?.danger,
   }));
-  return { id: String(n.id), text: String(n.text ?? ''), actions, hasActions: actions.length > 0 };
+  return { id: String(n.id), text: String(n.text ?? ''), actions, hasActions: actions.length > 0, closeLabel: 'Close' };
 }
 
 /** A gesture's view (GestureView). */

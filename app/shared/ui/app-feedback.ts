@@ -8,7 +8,10 @@ import { NOTICES, fillNotice, isNotice, switchFailure } from '../../../extension
 
 /**
  * One notice at a time, in the theme's guarded `notice` part with Margin's
- * words (shared/notices.ts): the newest takes the place of the one before.
+ * words (shared/notices.ts). A question stays until it's answered, closed or
+ * its time is over, the next one waiting its turn; a plain message gives way to
+ * whatever comes, and waits behind a question no longer than it would have
+ * stood itself. One that `yields` stands aside for any other and comes back.
  * It goes when one of its buttons is pressed (`run`: the copy is told, as
  * `noticeAction`), after its time, or, for a notice about one tab's page,
  * once that tab has been the window's tab in front and no longer is
@@ -19,47 +22,63 @@ import { NOTICES, fillNotice, isNotice, switchFailure } from '../../../extension
  * front now, if known. `local(kind, action)`: a button of one of the
  * overlay's own notices (shared/notices.ts `local`), which never goes to the copy.
  * */
-export function createAppNotices({ show, send, frontTab = () => null, local = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }: {
+export function createAppNotices({ show, send, frontTab = () => null, local = () => {}, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now }: {
   show: (notice: { id: string, text: string, actions: { id: string, label: string, primary?: boolean }[] } | null) => void,
   send: (type: string, payload: Record<string, any>) => unknown,
   frontTab?: () => number | null,
   local?: (kind: string, action: string, values?: Record<string, unknown>) => void,
   setTimer?: (fn: () => void, ms: number) => any,
   clearTimer?: (timer: any) => void,
+  now?: () => number,
 }) {
-  let current: { id: string, kind: string, tabId: number | null, front: boolean, values?: Record<string, unknown> } | null = null;
+  type Up = { id: string, kind: string, tabId: number | null, front: boolean, values?: Record<string, unknown> };
+  let current: Up | null = null;
+  // What waits its turn, in the order it came: `until`, a plain message's end (it's stale after that).
+  let waiting: { kind: string, tabId: number | null, values?: Record<string, unknown>, until: number }[] = [];
   let timer: unknown = null; // (setTimer's)
   let count = 0;
+  const question = (kind: string) => NOTICES[kind].actions.some((a) => a.id !== 'ok');
   const viewOf = (c: { id: string, kind: string, values?: Record<string, unknown> }) => ({ id: c.id, text: fillNotice(NOTICES[c.kind].text, c.values), actions: NOTICES[c.kind].actions.map((a) => ({ ...a, label: fillNotice(a.label, c.values) })) });
-  function clear(redraw = true) {
+  // Gone: the next one's turn, else none.
+  function clear() {
     clearTimer(timer);
     timer = null;
     const had = current;
     current = null;
-    if (had && redraw) show(null);
+    waiting = waiting.filter((w) => w.until > now() && (w.tabId == null || frontTab() == null || frontTab() === w.tabId));
+    const at = Math.max(0, waiting.findIndex((w) => !NOTICES[w.kind].yields));
+    const [next] = waiting.splice(at, 1);
+    if (next) up(next.kind, next.tabId, next.values);
+    else if (had) show(null);
   }
-  // An overlay's own question gone unanswered (its time out, closed, another in its place, the overlay gone): its
-  // `expires` action told, so whoever asked never waits on it (shared/notices.ts).
-  function unanswered(c: { kind: string, values?: Record<string, unknown> } | null) {
+  // An overlay's own question let go by the person (its time out, closed): its `expires` action told.
+  function unanswered(c: Up | null) {
     const words = c ? NOTICES[c.kind] : null;
     if (c && words?.local && words.expires) local(c.kind, words.expires, c.values);
   }
-  function put(kind: unknown, tabId: unknown = null, values?: Record<string, unknown>) {
-    if (!isNotice(kind)) return false;
-    const words = NOTICES[(kind as string)];
-    const before = current;
-    clear(false);
-    unanswered(before);
+  function up(kind: string, tabId: number | null, values?: Record<string, unknown>) {
+    clearTimer(timer);
     const id = `${kind}#${++count}`;
-    const tab = words.tab && Number.isInteger(tabId) ? (tabId as number) : null;
-    current = { id, kind: (kind as string), tabId: tab, front: tab != null && frontTab() === tab, ...(values ? { values } : {}) };
+    current = { id, kind, tabId, front: tabId != null && frontTab() === tabId, ...(values ? { values } : {}) };
     show(viewOf(current));
     timer = setTimer(() => {
       if (current?.id !== id) return;
       const had = current;
       clear();
       unanswered(had);
-    }, words.ms);
+    }, NOTICES[kind].ms);
+  }
+  function put(kind: unknown, tabId: unknown = null, values?: Record<string, unknown>) {
+    if (!isNotice(kind)) return false;
+    const its = kind as string, words = NOTICES[its];
+    const tab = words.tab && Number.isInteger(tabId) ? (tabId as number) : null;
+    waiting = waiting.filter((w) => w.kind !== its);
+    const wait = (w: { kind: string, tabId: number | null, values?: Record<string, unknown> }) => { waiting.push({ ...w, until: question(w.kind) ? Infinity : now() + NOTICES[w.kind].ms }); };
+    if (current && current.kind !== its) {
+      if (words.yields || question(current.kind) && !NOTICES[current.kind].yields) { wait({ kind: its, tabId: tab, values }); return true; }
+      if (NOTICES[current.kind].yields) wait(current);
+    }
+    up(its, tab, values);
     return true;
   }
   return {
@@ -94,11 +113,11 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
       const { kind, tabId, values } = current;
       if (arg.closed === true) {
         const had = current;
-        clear(false);
+        clear();
         unanswered(had);
         return true;
       }
-      clear(false);
+      clear();
       // The overlay's own: its buttons are the overlay's (`local`); the copy hears nothing.
       if (NOTICES[kind].local) local(kind, String(arg.action ?? ''), values);
       else void send('noticeAction', { notice: kind, action: String(arg.action ?? ''), ...(tabId != null ? { tabId } : {}) });
@@ -111,9 +130,9 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
     /** Which notice is up, and about which tab. */
     get current() { return current ? { kind: current.kind, tabId: current.tabId } : null; },
     destroy: () => {
-      const had = current;
-      clear(false);
-      unanswered(had);
+      clearTimer(timer);
+      current = null;
+      waiting = [];
     },
   };
 }

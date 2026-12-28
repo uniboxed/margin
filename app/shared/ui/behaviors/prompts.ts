@@ -26,6 +26,12 @@ export function installPrompts(rt: Rt) {
     const next = event.shiftKey ? (index <= 0 ? choices.length - 1 : index - 1) : (index + 1) % choices.length;
     choices[next].focus();
   }, true);
+  // A notice: Escape closes it, once nothing nearer took the key.
+  rt.listen(rt.win, 'keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !rt.vm?.notice || rt.vm.prompt || rt.ui.palette.open || rt.ui.menu || rt.ui.editor) return;
+    event.preventDefault();
+    rt.dispatch('notice.close', undefined, 'behavior');
+  });
   return {
     afterRender(vm: ViewModel) {
       if (!vm.prompt) {
