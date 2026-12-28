@@ -420,6 +420,7 @@ for (const [engineName, engine] of ENGINES) {
         metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         pixel: { variant: 'cells', sliders: [] },
         shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        aero: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {
         for (const [id, dir, fonts] of THEMES) {

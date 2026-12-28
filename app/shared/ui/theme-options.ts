@@ -55,7 +55,7 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
 const MOST_GAP = 28;
@@ -63,11 +63,11 @@ const MOST_GAP = 28;
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'aero']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero', 'metro', 'shadcn', 'aqua',
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'aqua',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',

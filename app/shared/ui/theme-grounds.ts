@@ -108,7 +108,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),
   metro: look('#3e8bff', 0, '#ffffff', '#000000'),
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
-  aero: look('#4a9bd6', 0.4, '#e2f0fa', '#0b141d', 0.3),
+  aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
   omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),

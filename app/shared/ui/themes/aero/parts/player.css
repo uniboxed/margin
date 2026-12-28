@@ -1,0 +1,35 @@
+/* The details pane: pale blue, a picture, a name and what it's from, the round button between its two neighbours. */
+.arcadia.aero .mini-player { --card: linear-gradient(light-dark(#fbfdff, #26394b), light-dark(#e9f2fb, #1d2d3c) 60%, light-dark(#dce9f6, #192633)); position: relative; z-index: 4; flex: none; height: 84px; margin: 0; border-radius: 0; box-shadow: none; color: var(--k-fg); font: 13px/1.3 var(--k-font); }
+.aero .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(252px, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-top: 1px solid light-dark(#c3d3e4, #0c151d); box-shadow: inset 0 1px 0 light-dark(#ffffff, #34495d); }
+.aero .mini-card { position: relative; flex: none; box-sizing: border-box; height: 83px; padding: 7px 9px 0; border: 0; border-radius: 0; background: var(--card); color: inherit; }
+.aero .mini-card + .mini-card { border-bottom: 1px solid light-dark(#c3d3e4, #0c151d); }
+.aero .mini-info { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 18px 0 0; border-radius: 2px; text-align: left; }
+.aero .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1px solid light-dark(#8fa3b7, #0a1219); border-radius: 2px; background: light-dark(#ffffff, #0f1923); object-fit: cover; box-shadow: 0 1px 3px rgb(0 0 0 / 24%); }
+.aero .mini-art.small { padding: 9px; object-fit: contain; }
+.aero .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 0) 50%), var(--letter, var(--accent)); color: #ffffff; font: 600 17px/1 var(--k-font); }
+.aero .mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aero :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; }
+.aero .mini-title { color: var(--k-fg); }
+.aero .mini-sub { color: var(--k-muted); font-size: 12px; }
+.aero .mini-info:hover .mini-title { color: var(--w-link); text-decoration: underline; }
+.aero .mini-controls { display: flex; align-items: center; justify-content: center; gap: 3px; height: 38px; }
+.aero .mini-btn { flex: none; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 3px; color: light-dark(#2a4b70, #cfe3f6); }
+.aero .mini-btn svg { grid-area: 1 / 1; width: 13px; height: 13px; pointer-events: none; }
+.aero .mini-btn:enabled:is(:hover, :focus-visible) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+.aero .mini-btn:enabled:active { background: var(--w-btn-down); }
+.aero .mini-btn:disabled { color: light-dark(#a3b1c0, #56697c); }
+.aero .mini-play { width: 32px; height: 32px; margin: 0 2px; border: 1px solid light-dark(#1b4d85, #050b12); border-radius: 50%; background: radial-gradient(74% 52% at 50% 102%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e6fb, #7ba4d2), light-dark(#6aa3e2, #3b6ca6) 47%, light-dark(#17579f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; }
+.aero .mini-play:enabled:is(:hover, :focus-visible) { border-color: light-dark(#1b4d85, #050b12); background: radial-gradient(84% 62% at 50% 102%, light-dark(#c9fbff, #92e8ff), rgb(141 240 255 / 0)), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b6ee, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6)); }
+.aero .mini-volume svg { width: 16px; height: 16px; }
+.aero .mini-btn:not(.muted) .k-off, .aero .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.aero .mini-dismiss { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 2px; color: var(--k-muted); opacity: 0; }
+.aero .mini-dismiss svg { width: 9px; height: 9px; pointer-events: none; }
+.aero .mini-card:is(:hover, :focus-within) .mini-dismiss { opacity: 1; }
+.aero .mini-dismiss:is(:hover, :focus-visible) { background: var(--w-red) 50% / 16px 16px no-repeat; color: #ffffff; }
+.aero :is(.mini-info, .mini-btn, .mini-dismiss):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -1px; }
+.aero .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; }
+.aero .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+/* (More behind it: their edges over it, the list ending above them.) */
+.aero .mini-player:has(.mini-card + .mini-card) { margin-top: 6px; }
+.aero .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; inset: -5px 8px auto; height: 5px; border: 1px solid light-dark(#c3d3e4, #0c151d); border-bottom: 0; border-radius: 2px 2px 0 0; background: light-dark(#eef4fa, #26394b); }
+.arcadia.aero.creating .margin-sidebar .mini-player { display: none; }
