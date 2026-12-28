@@ -14,9 +14,9 @@
 .chip.m-drop-into { background: var(--d-many); color: var(--d-many-ink); }
 .spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; min-width: 18px; overflow: hidden; }
 .spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
-.spaces[m-crowded] .chip:not(.active) > .chip-face::before { content: none; }
+.spaces[m-crowded] .chip:not(.active) > .chip-face::before { flex: none; }
+.spaces[m-crowded] .chip:not(.active) > .chip-face::after { content: none; }
 .spaces[m-crowded] .chip.active { flex: 0 1 auto; min-width: 18px; }
-.spaces[m-crowded] .chip:first-child:not(.active) { margin-left: 9px; }
 /* (The one being made: the next letter.) */
 .making:nth-child(2) { --i: 1; } .making:nth-child(3) { --i: 2; } .making:nth-child(4) { --i: 3; } .making:nth-child(5) { --i: 4; } .making:nth-child(6) { --i: 5; }
 .making:nth-child(7) { --i: 6; } .making:nth-child(8) { --i: 7; } .making:nth-child(9) { --i: 8; } .making:nth-child(10) { --i: 9; } .making:nth-child(11) { --i: 10; } .making:nth-child(12) { --i: 11; }

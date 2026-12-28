@@ -37,7 +37,7 @@
 /* The page in front by its whole name on two lines, its site at the right of the second. */
 .status { position: relative; flex: none; box-sizing: border-box; height: 60px; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; overflow: hidden; color: var(--d-ink); overflow-wrap: anywhere; }
 .status .st-room { float: right; width: 0; height: 20px; }
-.status .st-site { float: right; clear: right; max-width: 60%; height: 20px; padding-left: 9px; overflow: hidden; color: var(--d-dim); white-space: nowrap; text-overflow: ellipsis; }
+.status .st-site { float: right; clear: right; max-width: 72%; height: 20px; padding-left: 9px; overflow: hidden; color: var(--d-dim); white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.creating .status { display: none; }
 @media (max-height: 620px) { .status { display: none; } }
 

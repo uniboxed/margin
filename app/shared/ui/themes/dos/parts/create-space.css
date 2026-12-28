@@ -7,7 +7,7 @@
 .ns-field { flex: none; display: flex; height: 20px; background: var(--d-dos); color: var(--d-dos-ink); }
 .ns-name { margin-top: 40px; padding: 0 9px; gap: 9px; }
 .ns-icon-box { position: relative; flex: none; display: flex; width: 36px; }
-.ns-icon-box > .ns-plus { position: absolute; left: 9px; color: #55ff55; pointer-events: none; }
+.ns-icon-box > .ns-plus { position: absolute; left: 14px; color: var(--d-dos-sign); pointer-events: none; }
 .ns-emoji { box-sizing: border-box; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: center; caret-color: transparent; cursor: default; }
 .ns-emoji::selection { background: transparent; }
 .ns-emoji:not(:placeholder-shown) ~ .ns-plus { display: none; }
@@ -37,9 +37,10 @@
 }
 .swatch:focus-visible { outline: 0; }
 .ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; }
-.ns-actions { flex: none; display: flex; flex-wrap: wrap; gap: 20px 18px; margin: 40px 0; }
+.ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; margin: 40px 0; padding-right: 9px; }
+.arcadia.dos .ns-actions .btn { padding: 0 9px; }
 
-.ns-create:not(.ready) { background: #aaaaaa; color: #555555; box-shadow: none; }
+.arcadia.dos .ns-create.btn:not(.ready) { background: #aaaaaa; color: #555555; box-shadow: none; }
 
 /* Pulled past the last space: a + out of the frame's side. */
 .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }

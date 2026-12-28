@@ -74,7 +74,7 @@
 .dos .lib-search input::placeholder { color: var(--d-dos-dim); }
 
 /* Nothing in it yet. */
-.lib-empty { margin: auto; padding: 20px 27px; max-width: 420px; text-align: center; }
+.lib-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; margin: 0 auto; padding: 20px 27px; max-width: 420px; text-align: center; }
 .lib-empty-title { display: block; margin-bottom: 20px; font: inherit; color: var(--d-strong); }
 .lib-empty-text { margin: 0 0 20px; color: var(--d-ink); }
 .lib-x { padding: 0 9px; color: var(--d-sign); }

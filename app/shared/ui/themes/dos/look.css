@@ -37,8 +37,11 @@
   --d-dos: light-dark(#ffffff, #000000);
   --d-dos-ink: light-dark(#000000, #ffffff);
   --d-dos-dim: light-dark(#555555, #aaaaaa);
+  --d-dos-sign: light-dark(#008200, #55ff55);
   --d-key-bg: light-dark(#aaaaaa, #00aaaa);
   --d-key-ink: #000000;
+  /* A button on the panels' paper: white can't be seen on white. */
+  --d-btn: light-dark(#aaaaaa, #ffffff);
 
   /* Menus and dialogs: gray in light and in dark. */
   --g-paper: #aaaaaa;
@@ -297,12 +300,13 @@
 /* A button: a white block a row high, its shadow half a row down and a cell over; pressed it moves onto its shadow. The one
    Enter presses is yellow; what can't be taken back is red. */
 .arcadia.dos .btn { flex: none; box-sizing: border-box; height: 20px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); white-space: nowrap; }
-.arcadia.dos .btn.primary { background: #ffff55; }
-.arcadia.dos .btn:hover { background: #55ffff; }
-.arcadia.dos .btn:focus-visible, .arcadia.dos .btn:focus { outline: 0; background: #ffff55; }
-.arcadia.dos .btn.confirming { background: #aa0000; color: #ffff55; }
+.arcadia.dos :is(.new-space, .library) .btn { background: var(--d-btn); }
+.arcadia.dos .btn.btn.primary { background: #ffff55; }
+.arcadia.dos .btn.btn:hover { background: #55ffff; }
+.arcadia.dos .btn.btn:focus-visible, .arcadia.dos .btn.btn:focus { outline: 0; background: #ffff55; }
+.arcadia.dos .btn.btn.confirming { background: #aa0000; color: #ffff55; }
 .arcadia.dos .btn:active { translate: 9px 10px; box-shadow: none; }
-.arcadia.dos .btn:disabled { translate: none; background: #aaaaaa; box-shadow: none; color: #555555; }
+.arcadia.dos .btn.btn:disabled { translate: none; background: #aaaaaa; box-shadow: none; color: #555555; }
 /* A field: white on blue. */
 .arcadia.dos .field { box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; outline: 0; background: var(--g-field); color: var(--g-field-ink); caret-color: #ffffff; caret-shape: underscore; font: 400 16px/20px var(--k-font); }
 .arcadia.dos .field:focus { background: #0000aa; box-shadow: inset 0 -2px #55ffff; }
@@ -452,6 +456,7 @@
   .say { color: #aaaaaa; font: inherit; }
   .groups { padding: 10px 0; background: none; }
   .groups button { width: 27px; height: 20px; padding: 0; color: #000000; }
+  .groups button:is([aria-selected=true], [aria-pressed=true], .on, .ui-on) { color: #ffffff; }
 }
 /* In the Library: on its paper, in its frame: the list as a Full view's, a name and what's told of it beside it, the line
    to search in at the foot. */
@@ -479,8 +484,9 @@
   .item small, section small, section label { position: absolute; left: 57%; top: 0; max-width: 43%; margin: 0; font: inherit; opacity: 1; }
   strong { font-weight: 400; }
   .ui-tool { min-width: 18px; height: 20px; padding: 0 5px; }
-  .ui-foot { order: 1; gap: 10px 9px; margin: 0 -2px; padding: 20px 2px 0; }
+  .ui-foot { order: 1; gap: 10px 9px; margin: 0 -2px; padding: 20px 11px 10px; }
   .ui-foot .ui-button { flex: none; }
+  .ui-foot .ui-button:enabled:not(.ui-main, :hover, :focus-visible) { background: var(--d-btn); }
   .empty { gap: 20px; }
   .empty svg { display: none; }
   .empty strong { color: var(--d-strong); font: inherit; letter-spacing: 0; }
@@ -518,6 +524,7 @@
   .empty { margin: 100px 18px 0; }
   .empty strong { margin: 0 0 20px; color: var(--d-strong); font: inherit; }
   .empty small { margin: 0 0 20px; font: inherit; }
+  .docked .empty .ui-button:enabled:not(.ui-main, :hover, :focus-visible) { background: var(--d-btn); }
   .empty .ui-button { margin: 0 auto 20px; opacity: 1; font: 400 16px/20px var(--k-font); }
   .note { gap: 9px; margin: 0; padding: 0 9px 20px; border-radius: 0; background: none; font: inherit; }
   .docked { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); color: var(--d-ink); }
@@ -559,7 +566,10 @@
   .ui-tool { width: 18px; height: 20px; border-radius: 0; color: inherit; }
 }
 @layer margin-easels {
-  .ui-bar { padding: 10px 18px 0; background: linear-gradient(#000000, #000000) 0 100% / 100% 1px no-repeat; }
+  .link > button { height: 20px; min-height: 20px; padding: 0 9px; border-radius: 0; background: #ffffff; box-shadow: none; color: #000000; font: 400 16px/20px var(--k-font); }
+  .link > button:is(:hover, :focus-visible) { outline: 0; background: #ffff55; }
+  .ui-bar .ui-button { margin: 0 9px 0 0; }
+  .ui-bar { padding: 10px 18px 10px; background: linear-gradient(#000000, #000000) 0 100% / 100% 1px no-repeat; }
   .ui-list { background: conic-gradient(from 270deg at 1px 1px, #555555 90deg, transparent 0) 0 0 / 18px 20px, #aaaaaa; }
   .ui-foot { background: none; }
   nav { border: 0; border-radius: 0; background: #aaaaaa; box-shadow: inset 0 0 0 2px #000000, 9px 10px 0 #000000; }
@@ -574,12 +584,14 @@
   .dismiss svg { padding: 0; background: none; }
   .dismiss path { stroke: currentColor; }
   .samples { gap: 0; padding: 0; background: none; box-shadow: none; }
+  nav { border: 0; background: none; box-shadow: none; }
   label, small { font: 400 16px/20px var(--k-font); }
-  .field { gap: 6px; }
+  .field { gap: 6px; justify-content: stretch; }
   label:not(.well, .field) { gap: 6px; white-space: nowrap; }
   label:not(.well) > select { flex: 1; max-width: none; }
   .tray { gap: 18px; margin-bottom: 8px; padding-right: 9px; }
   .tray > .ui-button { margin: 0; padding: 0; }
+  .field select { width: 100%; }
   .field:not(:focus-within) select { opacity: 1; }
   .ui-foot { padding: 20px 17px; }
 }

@@ -1,5 +1,5 @@
 /* What's playing in another tab: its section over the panel's foot. */
-.mini-player { flex: none; }
+.mini-player { flex: none; container-type: inline-size; }
 .mini-player > .sect { margin: 0; }
 .mini-dismiss { display: none; flex: none; width: 27px; height: 20px; margin: 0 11px 0 0; padding: 0; border: 0; background: none; color: var(--d-line); font: inherit; text-align: left; }
 .mini-player:hover .mini-dismiss, .mini-dismiss:focus-visible { display: block; }
@@ -22,4 +22,4 @@
 .arcadia.dos .margin-sidebar .mini-volume svg.k-i { flex: none; margin: 2px -4px 0 -3px; }
 .mini-volume:not(.muted) .k-off, .mini-volume.muted .k-i:not(.k-off) { display: none; }
 .arcadia.creating .mini-player { display: none; }
-@container (max-width: 242px) { .mini-controls { gap: 0; } }
+@container (max-width: 242px) { .arcadia.dos .mini-controls { gap: 0; } }
