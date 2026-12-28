@@ -72,6 +72,10 @@
   .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: relative; left: auto; top: auto; }
 }
 /* Out over the page: the flyout's foot, its apps in rows above the Library and New Tab. */
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { height: auto; min-height: 48px; padding: 4px 6px; align-items: flex-end; justify-content: flex-start; gap: 2px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { container-type: inline-size; flex-wrap: wrap; height: auto; min-height: 48px; padding: 4px 6px; align-items: flex-end; justify-content: flex-start; gap: 2px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { border-radius: 0 0 var(--float-radius) var(--float-radius); }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { flex: 1; align-items: flex-end; gap: 2px; height: auto; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { flex: 1 1 0; align-items: flex-end; gap: 2px; height: auto; }
+@container (max-width: 200px) {
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .w-apps { display: contents; }
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorites { order: -1; flex: 1 0 100%; }
+}

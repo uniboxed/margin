@@ -33,8 +33,8 @@
 .fluent .mini-player::after { content: ""; position: absolute; inset: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--w-stroke-flyout), var(--w-lift); pointer-events: none; }
 .fluent .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -5px 8px 8px; border-radius: 8px; background: var(--w-flyout); box-shadow: 0 0 0 1px var(--w-stroke-flyout); pointer-events: none; }
 .fluent .mini-player:is(:hover, :has(:focus-visible))::before, .fluent .mini-player:is(:hover, :has(:focus-visible))::after { opacity: 0; }
+.fluent .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { background: var(--frame); }
 .fluent .mini-player:is(:hover, :has(:focus-visible)) .mini-card { box-shadow: inset 0 0 0 1px var(--w-stroke-flyout); }
-@container (max-width: 1px) { .fluent .mini-text { display: none; } }
 @media (max-height: 480px) { .fluent .mini-deck { max-height: 196px; } }
 @media (max-height: 340px) { .fluent .mini-deck { max-height: 96px; } }
 @media (prefers-reduced-motion: no-preference) {

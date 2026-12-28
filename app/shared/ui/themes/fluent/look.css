@@ -139,7 +139,9 @@
 .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--frame-radius) 0 0 0; }
 .arcadia.fluent[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 var(--frame-radius) 0 0; }
 .fluent .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
-.arcadia.fluent:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+/* (Hidden or out: on the page itself, so the flyout lies over it.) */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+.arcadia.fluent.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { outline: 1px solid var(--k-line); }
 /* Out over the page: a flyout. */
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--w-stroke-flyout); box-shadow: 0 8px 16px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 34%)); }
 .arcadia.fluent .resizer::after { top: 0; bottom: 0; right: 4px; width: 2px; border-radius: 0; background: var(--accent); }
