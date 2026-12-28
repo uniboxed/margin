@@ -79,7 +79,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   fluent: [front('Gray'), { id: 'lights', name: 'Color wash', choices: [own('off', 'Off', wash(0)), own(null, 'Normal'), own('strong', 'Strong', wash(2))] }],
   adwaita: [
     { id: 'header', name: 'Header bar', choices: [own(null, 'White'), own('gray', 'Like the sidebar', (css) => decl(css, ['--header'], () => 'transparent'))] },
-    { id: 'button', name: 'New Tab button', choices: [own(null, 'In the accent color'), own('plain', 'Plain', (css) => `${css}.adwaita .margin-sidebar .top .look-new{background:var(--k-field);color:var(--k-fg);font-weight:600}.adwaita .margin-sidebar .top .look-new:hover{background:var(--k-field-hover)}`)] },
+    { id: 'button', name: 'New Tab button', choices: [own(null, 'Plain'), own('accent', 'In the accent color', (css) => `${css}.adwaita .margin-sidebar .top .look-new,.adwaita .margin-sidebar .top .look-new:hover{background:var(--fill);color:#ffffff}`)] },
     front('Gray'),
   ],
   carbon: [{ id: 'palette', name: 'Shade', sample: ['#ffffff', '#161616'], choices: [scheme(null, 'White and black'), scheme('soft', 'Two grays', swap({ '#ffffff': '#f4f4f4', '#f4f4f4': '#ffffff', '#161616': '#262626', '#262626': '#393939', '#333333': '#474747', '#393939': '#525252' }))] }, front('Gray')],
