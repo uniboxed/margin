@@ -1593,19 +1593,20 @@ test('clipPathBox: the box a clip-path leaves, read against the border box', () 
 });
 
 // Settings › Browser's buttons (decisions/2026-12-18-browser-settings.md): asked of Margin.app in its own window only,
-// a browser's name and one of the three fixes, nothing else from the page.
+// a browser's name (or Margin's own) and one of the fixes, nothing else from the page.
 test("the app host in Margin's own window: Settings › Browser's fixes asked of the app, only as they should be", async () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window' }), post: b.post });
   assert.equal(host.platform.features.browserChoice, true);
   assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'extensions', path: '/etc' }), true);
   assert.equal(host.perform('browser.fix', { browser: 'edge', action: 'quit' }), true);
+  assert.equal(host.perform('browser.fix', { browser: 'margin', action: 'access' }), true);
   for (const bad of [{ browser: 'chrome', action: 'rm -rf' }, { browser: '../x', action: 'quit' }, { action: 'quit' }, null]) {
     assert.equal(host.perform('browser.fix', bad), false, JSON.stringify(bad));
   }
   await Promise.resolve();
   assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]),
-    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }]]);
+    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }], ['browser.fix', { browser: 'margin', action: 'access' }]]);
   const overlay = createAppHost({ hello: hello(), post: bridge().post });
   assert.equal(overlay.platform.features.browserChoice, false, 'over a browser: no Browser category');
   assert.equal(overlay.perform('browser.fix', { browser: 'chrome', action: 'quit' }), false);

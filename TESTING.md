@@ -1227,19 +1227,32 @@ Install the build once, then **quit and reopen Safari** (an earlier copy of Marg
 - [ ] ⌘T with the address bar focused, on Safari's own Start Page or a PDF: a new tab with Margin's palette opens (Margin's ⌘T shortcut, app-wide).
 - [ ] ⌃⌘← (previous space) still works on web pages; ⌃⌘→ everywhere.
 
-## The set-up window (2026-10-28)
+## Setting Margin up (2026-12-28)
 
-Run `scripts/make-xcode.sh`, then Run in Xcode (the reports need the packaged app; turn off a temporary copy of Margin).
+Settings › Browser is the one page for it; the set-up window of 2026-10-28 is gone (`decisions/2026-12-28-set-up-in-settings.md`).
 
-- [ ] The window opens titled "Set up Margin", fits the screen, can be resized and minimized, and keeps its place after ⌘H and back.
-- [ ] Turn Margin off and on in Safari's Extensions: the first step follows within a few seconds; "Open Safari Settings" opens Margin's page there.
-- [ ] Load a page in Safari: "every website" turns done or to do to match Edit Websites… (change it, load a page within a minute: it follows).
-- [ ] "Test: ⌘N, then +": with both new-window and new-tab settings on Margin it says "It works." and the step is done; with "New tabs open with" on Homepage, it fails naming the new-tab setting; on Start Page, it times out naming it.
-- [ ] Quit and reopen Safari: the new windows and tabs step is to do again until a new window and tab open Margin's page.
-- [ ] "Test: press ⌘T in Safari": with the App Shortcut set, passes; without it, fails ("Safari opened a new tab…") when new tabs open Margin. Clicking Safari's + afterwards leaves ⌘T done.
-- [ ] Quit the app, use Safari a while, reopen it and run a test at once: it still hears Safari.
-- [ ] "Copy “New Tab”" and "Copy Karabiner rule" put the text on the clipboard; "Open Keyboard Settings" opens Keyboard settings.
-- [ ] Dark mode looks right.
+- [ ] A new person's first start (an empty library): the sidebar is docked with the card for their space in it, its name selected. Without Margin's permission from macOS, Settings › Browser is open beside it.
+- [ ] Its first row says whether Margin may show apps and pages; Open System Settings opens Privacy & Security (up to 27.2 at Accessibility). Once it's given and Margin is in front again, the row has its check mark.
+- [ ] Margin › Set Up Margin… opens the same page. Holding Option as Margin opens changes nothing.
+- [ ] Safari's row says whether Margin works on every website, once Margin in Safari has said so. Its button opens Safari's Extensions settings, in front of Margin.
+
+## After Margin ends by itself (2026-12-28)
+
+`kill -9` the Margin.app that runs from Applications, with Notes and two Safari pages opened in it, a form half filled in on one of them.
+
+- [ ] Opened again (or by itself, as the extension asks for its link): its window is there, with what was shown last. Notes still runs, and is shown at its row's click as it was left.
+- [ ] Each page is shown in the window it was in, the form as it was, nothing loaded again. The other page's row closes its tab.
+- [ ] No window of Notes' or Safari's lies over Margin meanwhile, or is left on the Desktop.
+- [ ] Killed again within two minutes: Notes and Safari quit, and start anew when picked.
+
+## The menu bar (2026-12-28)
+
+- [ ] With a page shown and the pointer at the display's top edge: File, Edit, View, Tabs, Spaces, Window, Help. Each item does what its key does; Back, Forward, Reload and Copy Address are gray with an app or nothing shown. Spaces lists them by name, the one shown ticked.
+- [ ] Help's search field finds them. Services has the system's.
+- [ ] A key changed in Settings › Shortcuts is the menu's too. View › Toggle Sidebar shows ⌥S.
+- [ ] Margin › About Margin opens over Margin's window.
+- [ ] Two windows (⌘N): the Window menu names each by its space and what it shows.
+- [ ] The Dock icon's menu, from another app: New Window and New Tab, with a window open and with none.
 
 ## A tab Safari hasn't loaded (2026-10-29)
 

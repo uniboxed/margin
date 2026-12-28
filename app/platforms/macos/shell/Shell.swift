@@ -233,6 +233,7 @@ final class Shell: ExtensionLinkDelegate {
         if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
         link.start()
         if !options.harness {
+            hearsSafariSetup()
             briefSettings.readCalendar = { await BriefCalendar.upcoming() }
             briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
                                          spaces: Set(library.spaces().map(\.id)))

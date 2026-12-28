@@ -398,6 +398,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 }
 
 // ---- Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md) ----------------------------
+// All Margin needs to work, on one page: a new person's first start opens it beside their space's card, and so does the
+// menu bar's Set Up Margin… (decisions/2026-12-28-set-up-in-settings.md). First Margin's own permission, then:
 // The browser Margin opens web pages in (Safari, Chrome, Edge, Brave or Firefox), and for each one what it needs to work in Margin, as
 // Margin.app read it (`settings.browserSetup`, never kept: app/engines/<engine>/mac/): each need a
 // row saying whether it's met and, when it isn't and Margin can help, a button that does (`browser.fix`). The needs are
@@ -412,13 +414,24 @@ export type BrowserFacts = {
   hostFile?: 'ok' | 'missing' | 'other',
   /** Margin is added to it from a file (Firefox's .xpi), not from a folder. */
   fromFile?: boolean,
+  /** Margin in it may run on every website (Safari's, as its copy said it last). */
+  sites?: boolean,
+};
+/** Margin's own permission to place other apps' windows (`browserSetup.access`): given, or where macOS keeps it. */
+export const ACCESS_KINDS = ['on', 'accessibility', 'protection'] as const;
+export type Access = typeof ACCESS_KINDS[number];
+export const accessOf = (settings: any): Access | null => { const a = settings?.browserSetup?.access; return (ACCESS_KINDS as readonly unknown[]).includes(a) ? a : null; };
+const ACCESS_WORDS: Record<Access, string> = {
+  on: 'Margin may show your apps and pages in its window.',
+  accessibility: 'Margin can’t show your apps and pages yet: macOS asks for your permission first. In System Settings, open Privacy & Security, then Accessibility, and turn on Margin.',
+  protection: 'Margin can’t show your apps and pages yet: macOS asks for your permission first. In System Settings, open Privacy & Security, then System & App Protection Override, and allow Margin for every app.',
 };
 export const BROWSER_CHOICE = 'webBrowser';
 export const BROWSER_GROUP = 'browserGroup:';
 export const BROWSER_NEED = 'browserNeed:';
 export const BROWSER_FIX = 'browserFix:';
 const BROWSER_IDS = /^[a-z]{2,12}$/;
-const FIX_ACTIONS = ['register', 'extensions', 'quit'] as const;
+const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access'] as const;
 export type BrowserFix = typeof FIX_ACTIONS[number];
 
 type Need = {
@@ -453,6 +466,12 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
     fix: { action: 'extensions', label: 'Open {short}’s Extensions page' },
   },
   {
+    id: 'sites', applies: (b) => b.sites != null, ok: (b) => b.sites === true,
+    okText: 'Margin works on every website in {short}.',
+    notText: () => 'Margin isn’t allowed on every website in {short} yet. In {short}’s Settings, open Extensions, select Margin, choose Edit Websites, and allow it on all of them.',
+    fix: { action: 'extensions', label: 'Open {short}’s Extension Settings' },
+  },
+  {
     id: 'outside', applies: (b) => b.outside != null, ok: (b) => b.outside !== true,
     okText: '{short} isn’t open outside Margin.',
     notText: () => '{short} is open outside Margin. Quit it so Margin can open it: Margin opens it when it shows a page.',
@@ -480,7 +499,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !BROWSER_IDS.test(b.id) || out.some((o) => o.id === b.id)) continue;
     const facts: BrowserFacts = { id: b.id, name: typeof b.name === 'string' ? b.name : b.id, installed: b.installed === true };
     if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
     const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
     if (ext) facts.extension = ext;
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
@@ -498,6 +517,12 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
   const said = (s.browserSetup as { chosen?: unknown }).chosen;
   const chosen = browsers.find((b) => b.id === said) ?? browsers[0];
   const out: SettingsField[] = [];
+  const access = accessOf(s);
+  if (access) {
+    const id = `${BROWSER_FIX}margin:access`;
+    out.push(field({ id: `${BROWSER_NEED}margin:access`, kind: 'info', label: `${access === 'on' ? '✓' : '✗'} ${ACCESS_WORDS[access]}`, error: access !== 'on' }));
+    if (access !== 'on') out.push(field({ id, kind: 'button', label: 'Open System Settings', status: status[id]?.text ?? '', error: !!status[id]?.error }));
+  }
   out.push(field({
     id: BROWSER_CHOICE, kind: 'choice', label: 'Open web pages in',
     help: 'New tabs in every space open in this browser. Tabs you already have stay in the browser they opened in. Only installed browsers can be chosen.',

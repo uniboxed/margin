@@ -113,7 +113,30 @@ for (const [name, engine] of ENGINES) test(`a new person's first start: the side
       return { field: !!el.closest('m-editor'), selected: el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0) === el.value && el.value !== '', inView: box.left >= 0 && box.width > 0 };
     });
     assert.deepEqual(card, { field: true, selected: true, inView: true });
-    // (Kept, by the settings' usual way: the next start has it too.)
+    // (Nothing said of its permission, or given: nothing to set up. Kept, by the settings' usual way: the next start has it too.)
+    assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((r: any) => r.type === 'openLauncher').length), 0);
     assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((r: any) => r.type === 'updateSettings').map((r: any) => r.payload)), [{ patch: { sidebarPinnedOpen: true } }]);
+  } finally { await browser.close(); }
+});
+
+for (const [name, engine] of ENGINES) test(`what Margin still needs is open beside a new person's card, and by the menu bar's Set Up Margin…, ${name}`, { skip: absent(engine) }, async () => {
+  const browser = await engine.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(scaled(5000));
+    await mountOverlay(page);
+    const state: any = stored(false);
+    state.settings = { ...state.settings, sidebarPinnedOpen: false, browserSetup: { chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true }], access: 'accessibility' } };
+    await page.evaluate((state) => (window as any).send('state', { state }), state);
+    const opened = () => page.evaluate(() => (window as any).requests.filter((r: any) => r.type === 'openLauncher').map((r: any) => r.payload));
+    await page.evaluate(() => (window as any).send('command', { name: 'edit-space', spaceId: 'home' }));
+    await page.waitForFunction(() => document.activeElement?.closest('m-editor'));
+    assert.equal((await opened()).length, 1, 'Settings, at what it needs');
+    await page.evaluate(() => (window as any).send('command', { name: 'set-up' }));
+    assert.equal((await opened()).length, 2);
+    // (Settings as it's drawn in the page area then: at its Browser page, the permission first.)
+    await page.evaluate(() => { const w = window as any; w.send('marginPage', { page: 'settings' }); w.send('pageHosted', { on: false }); w.send('pageState', { state: 'empty' }); });
+    await page.waitForFunction(() => /Margin can’t show your apps and pages yet/.test(document.body.innerText));
+    assert.match(await page.evaluate(() => document.body.innerText), /Open System Settings/);
   } finally { await browser.close(); }
 });

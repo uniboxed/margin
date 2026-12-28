@@ -22,7 +22,7 @@ export const capabilities: Capabilities = {
   sidePanels: false,
   ownPagesOver: () => false,
   ownPageMoves: () => true,
-  // Margin's Mac app (its set-up window) hears from the extension
+  // Margin's Mac app (its Settings › Browser) hears from the extension
   // (onboarding.ts, here; native messaging).
   nativeApp: true,
   // Trackpad swipe back/forward and pinch-for-all-tabs can be blocked

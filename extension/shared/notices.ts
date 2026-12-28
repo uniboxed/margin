@@ -36,8 +36,7 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
   },
   // A new tab from nothing opened the same web page twice (background/
   // newtab-hint.ts): Safari's "New tabs open with" isn't Margin (Safari sets
-  // it back when it turns Margin off). The set-up window checks the same
-  // setting (app/platforms/macos/startup/ViewController.swift), in the same words.
+  // it back when it turns Margin off).
   'new-tab-setting': {
     text: 'If a new tab opened this page instead of Margin’s: in Safari Settings › General, set “New tabs open with” to Margin. Safari sets it back when it turns Margin off.',
     actions: [{ id: 'ok', label: 'OK' }, { id: 'never', label: 'Don’t show again' }],
@@ -126,6 +125,29 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
   'browser-outside': {
     text: '{browser} is already open outside Margin. To show its pages here, Margin has to quit it and start its own. {browser}’s own windows close, and typed text and downloads there are lost. Your tabs in Margin stay.',
     actions: [{ id: 'quit', label: 'Quit {browser}', primary: true }, { id: 'later', label: 'Not now' }],
+    ms: 30000,
+    tab: false,
+    local: true,
+  },
+  // Margin opened over the person's Desktop instead of on one of its own (app/platforms/macos/shell/OwnDesktop.swift `Reason`):
+  // why, for the three they can do something about, each said once until it has had one again.
+  'desktop-permission': {
+    text: 'Margin opened over your Desktop because it may not use Mission Control, which gives it a Desktop of its own. In System Settings, open Privacy & Security, then System & App Protection Override, and allow Margin for every app.',
+    actions: [{ id: 'access', label: 'Open System Settings', primary: true }, { id: 'later', label: 'Not Now' }],
+    ms: 30000,
+    tab: false,
+    local: true,
+  },
+  'desktop-shared': {
+    text: 'Margin opened over your Desktop because your displays share their Desktops. To give Margin one of its own, turn on “Displays have separate Spaces” in Desktop & Dock settings, then log out and back in.',
+    actions: [{ id: 'desktop', label: 'Open System Settings', primary: true }, { id: 'later', label: 'Not Now' }],
+    ms: 30000,
+    tab: false,
+    local: true,
+  },
+  'desktop-full': {
+    text: 'Margin opened over your Desktop because macOS has no room for another one. Close a Desktop you don’t need in Mission Control, then quit Margin and open it again.',
+    actions: [{ id: 'ok', label: 'OK', primary: true }],
     ms: 30000,
     tab: false,
     local: true,

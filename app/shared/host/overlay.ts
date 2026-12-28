@@ -35,7 +35,7 @@ import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
-import { storeKey, storeWords } from '../ui/settings-form.ts';
+import { accessOf, storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
@@ -89,6 +89,8 @@ const notices = createAppNotices({
     if (kind === 'safari-restart') void host?.send('safariRestart', { action: action === 'restart' ? 'restart' : 'later' });
     // A page's browser open outside Margin (margin-core session/outside.rs): quit as Settings › Browser's button does it.
     if (kind === 'browser-outside' && action === 'quit') host?.perform?.('browser.fix', { browser: values?.id, action: 'quit' });
+    // Why Margin has no Desktop of its own: the page of System Settings that helps.
+    if (kind.startsWith('desktop-') && (action === 'access' || action === 'desktop')) host?.perform?.('browser.fix', { browser: 'margin', action });
     // Margin's links from other apps (margin-core session/links.rs): a rule's link moved back to the space it was opened
     // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
     // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
@@ -96,6 +98,11 @@ const notices = createAppNotices({
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
 });
+/** Settings, at one of its categories. */
+function openSettings(category: string) {
+  runtime?.dispatch('settings.category', category, 'behavior');
+  runtime?.dispatch('settings.open', undefined, 'behavior');
+}
 // How far a gesture has gone: eased every frame into --gesture-live (ui/gesture-motion.ts), the UI not drawn again.
 const gestureMotion = createGestureMotion({ apply: (value) => document.documentElement.style.setProperty('--gesture-live', value.toFixed(3)) });
 const gestures = createGestureFeedback({
@@ -1755,12 +1762,16 @@ function onMessage(msg: any) {
       // space editor for the person to name (the UI's own editor, as a new space opens in it). In a sidebar that stays:
       // hidden, as it is by default, a new person's first look was an empty window (this start alone: kept as they leave it).
       else if (msg.name === 'edit-space' && host?.appWindow && typeof msg.spaceId === 'string') {
-        if (!(host.getState() as any)?.settings?.sidebarPinnedOpen) runtime?.dispatch('sidebar.toggle', undefined, 'behavior');
+        const settings = (host.getState() as any)?.settings;
+        if ((accessOf(settings) ?? 'on') !== 'on') openSettings('browser'); // (what Margin needs, beside it)
+        if (!settings?.sidebarPinnedOpen) runtime?.dispatch('sidebar.toggle', undefined, 'behavior');
         runtime?.dispatch('space.edit', msg.spaceId, 'behavior');
       }
       // Margin's own window, the palette's Settings while it hosted (HostedSession.swift openLauncher): its launcher is
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
+      // The menu bar's Set Up Margin…, and Help › Keyboard Shortcuts.
+      else if ((msg.name === 'set-up' || msg.name === 'keyboard-shortcuts') && host?.appWindow) openSettings(msg.name === 'set-up' ? 'browser' : 'keyboard');
       else if (msg.name === 'copy-url') runtime?.dispatch('tab.copyUrl', undefined, 'behavior');
       else if (msg.name === 'focus-address') {
         const cur = runtime?.vm?.tab;
@@ -1858,6 +1869,7 @@ function onMessage(msg: any) {
       if (msg.kind === 'safari-restart') notices.say(msg.kind);
       // (A page's browser open outside Margin: `id`, the browser its Quit is for.)
       if (msg.kind === 'browser-outside') notices.say(msg.kind, { browser: msg.browser, id: msg.id });
+      if (typeof msg.kind === 'string' && msg.kind.startsWith('desktop-')) notices.say(msg.kind);
       // (A link from another app a rule opened in another space, and the question whether Margin should be the default
       // browser: margin-core session/links.rs.)
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });

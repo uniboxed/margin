@@ -1,7 +1,7 @@
 // Margin's extension handler: the extension's native messages
 // (browser.runtime.sendNativeMessage, extension/engines/webkit/safari/onboarding.ts) about what it
-// sees in Safari are passed on to Margin's app (its set-up window,
-// ViewController.swift) as a distributed notification, while the app is open.
+// sees in Safari are passed on to Margin's app (Settings › Browser,
+// ShellBrowsers.swift `hearsSafariSetup`) as a distributed notification, while the app is open.
 // Both are sandboxed and share no storage; a notification's string object is
 // what a sandboxed process may send (other apps on the Mac could listen too:
 // it's only event names and whether Margin may run everywhere). The reply
@@ -50,7 +50,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
         let appOpen = !NSRunningApplication.runningApplications(withBundleIdentifier: marginAppIdentifier).isEmpty
 
-        // Only what the extension sends for the set-up window (a status or an
+        // Only what the extension sends about its place in Safari (a status or an
         // event), and a copy's wantLink (with nothing but its nonce).
         let body = message as? [String: Any]
         var passOn: [String: Any]?
