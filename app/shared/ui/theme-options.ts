@@ -61,17 +61,20 @@ const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
 const MOST_GAP = 28;
 /** Square all through (their corners are drawn so, a stepped one in Pixel's), so nothing to make rounder or squarer. */
-const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua']);
+const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
+  'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
 const LINED = new Set(['pixel', 'blocks', 'gray']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero']);
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero',
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray']);
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray',
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
-const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray']);
+const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;

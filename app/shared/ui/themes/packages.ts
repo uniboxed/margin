@@ -33,6 +33,14 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   aero: { bar: true, names: true, cards: true },
   luna: { bar: true, foot: true, rows: true, names: true, cards: true },
   gray: { bar: true, foot: true, rows: true, names: true, cards: true },
+  omarchy: { cards: true },
+  ubuntu: { cards: true },
+  plasma: { cards: true },
+  platinum: { cards: true },
+  macintosh: { cards: true },
+  nextstep: { cards: true },
+  beos: { cards: true },
+  dos: { cards: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
@@ -41,7 +49,9 @@ export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeo
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts): what each is like. Ids never change: spaces keep them.
 export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: '8-Bit',
   blocks: 'Mondrian', crowd: 'Transit Map', fluent: 'Windows 11', adwaita: 'GNOME', carbon: 'IBM Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
-  dots: 'Dot Matrix', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95' });
+  dots: 'Dot Matrix', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95',
+  omarchy: 'Omarchy', ubuntu: 'Ubuntu', plasma: 'KDE Plasma', platinum: 'Mac OS 9',
+  macintosh: 'Macintosh', nextstep: 'NeXTSTEP', beos: 'BeOS', dos: 'MS-DOS' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';

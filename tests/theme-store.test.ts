@@ -60,7 +60,7 @@ test('search finds a theme by its name, words, author, group or icons, accents o
   assert.equal(ids('  ARCADIA ')[0], 'arcadia');
   assert.deepEqual(ids('bo'), ids('bó'));
   assert.ok(ids('ana').includes('dusk') && ids('cream').includes('paper'));
-  assert.ok(ids('retro').length >= 3, 'a group\'s name');
+  assert.ok(ids('linux').length >= 3, 'a group\'s name');
   assert.deepEqual(ids('dusk warm'), ['dusk'], 'every word');
   assert.deepEqual(ids('zzzz'), []);
   assert.equal(ids('').length, list.length);

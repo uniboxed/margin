@@ -1,0 +1,31 @@
+/* Macintosh's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.macintosh {
+  --space-default: #000000;
+  --k-font: Geneva, system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #000000;
+  --k-own: 0%;
+  --k-accent: light-dark(#000000, #ffffff);
+  --k-fg: light-dark(#000000, #ffffff);
+  --k-muted: light-dark(#000000, #ffffff);
+  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
+  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
+  --k-line: light-dark(#000000, #ffffff);
+  --k-field: light-dark(#ffffff, #000000);
+  --k-field-hover: light-dark(#ffffff, #000000);
+  --k-surface: light-dark(#ffffff, #000000);
+  --k-surface-fg: light-dark(#000000, #ffffff);
+  --k-surface-muted: light-dark(#000000, #ffffff);
+  --k-select: light-dark(#000000, #ffffff);
+  --k-select-fg: light-dark(#fff, #000);
+  --k-page: light-dark(#ffffff, #000000);
+  --k-page-card: light-dark(#ffffff, #000000);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --own-paper: light-dark(#ffffff, #000000); --own-ink: light-dark(#000000, #ffffff); --own-surface: light-dark(#ffffff, #000000); --own-line: light-dark(#000000, #ffffff);
+  --own-key: light-dark(#000000, #ffffff); --own-r: 0px; --own-font: Geneva, system-ui, sans-serif;
+}
