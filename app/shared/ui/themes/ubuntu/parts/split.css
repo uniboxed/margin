@@ -1,0 +1,22 @@
+/* A split: windows tiled on the list's gray, 10 px apart and from the window's edge; the one in front has an orange edge. */
+.arcadia.ubuntu { --m-split-gap: 10px; --pane-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 55%)), 0 1px 3px rgb(0 0 0 / 22%); }
+.arcadia.ubuntu m-pane { border-radius: 8px; box-shadow: var(--pane-shadow); --m-pane-ground: var(--u-side-shown, var(--u-side)); --folder-tint: var(--space-shown); }
+.arcadia.ubuntu m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--u-orange); pointer-events: none; }
+.arcadia.ubuntu m-divider { background: var(--u-side-shown, var(--u-side)); }
+.arcadia.ubuntu m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 18px); width: 4px; height: 36px; border-radius: 2px; background: var(--k-fg); opacity: .22; }
+.arcadia.ubuntu m-divider[m-axis="column"]::after { left: calc(50% - 18px); top: calc(50% - 2px); width: 36px; height: 4px; }
+.arcadia.ubuntu m-divider:hover::after { opacity: .5; }
+.arcadia.ubuntu m-divider:is(:focus-visible, [m-dragging])::after { background: var(--u-orange); opacity: 1; }
+.arcadia.ubuntu m-divider:focus-visible { outline: 0; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.ubuntu m-divider::after { transition: opacity 100ms ease-out; } }
+/* One under another: the strip over the lower one is its header, its name in the middle. */
+.arcadia.ubuntu m-divider[m-band]::before { content: ""; position: absolute; inset: 10px 0 0; border-radius: 8px 8px 0 0; background: var(--u-head); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 55%)); }
+.arcadia.ubuntu m-divider[m-band]::after { top: 3px; }
+.arcadia.ubuntu m-divider > m-band-title { left: 14px; right: 14px; top: calc(50% + 5px); color: var(--u-strong); font: 700 14px/20px var(--k-font); text-align: center; opacity: 1; }
+/* Round all of them the same gray: the page's place is that much smaller, its room the window's own. */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) { top: calc(var(--card-top) + var(--k-lid) + 10px); right: calc(var(--card-far) + 10px); bottom: calc(var(--card-inset) + 10px); left: calc(var(--card-left) + 10px); border-radius: 8px; box-shadow: 0 0 0 10px var(--u-side-shown, var(--u-side)); }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) { left: calc(var(--card-far) + 10px); right: calc(var(--card-left) + 10px); }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) ~ .card-edge::after { content: ""; visibility: visible; position: absolute; inset: 0; border: 10px solid var(--u-side-shown, var(--u-side)); border-radius: inherit; }
+.arcadia.ubuntu[data-mode="fullscreen"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) ~ .card-edge { display: block; }
+.arcadia.ubuntu[m-background] .page:has(> m-page[m-split]) { box-shadow: none; }
+.arcadia.ubuntu[m-background] .page:has(> m-page[m-split]) ~ .card-edge::after { content: none; }

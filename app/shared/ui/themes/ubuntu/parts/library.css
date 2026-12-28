@@ -59,6 +59,8 @@
 .ubuntu .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--u-strong); font: inherit; }
 .ubuntu .lib-search input::placeholder { color: var(--k-muted); }
 .arcadia.ubuntu .library .window-controls { display: none; }
+/* (Over the whole window, or as wide as the window is: the window's own buttons are under it, so here they are again.) */
+.arcadia.ubuntu:is(.library-wide, [m-sidebar-fixed]):not([m-page-toolbar]) .library .lib-main .window-controls { flex: none; display: flex; align-items: center; margin-right: 1px; }
 
 /* Its list: a line a tab, the address in a column of its own; the days as headings. */
 .ubuntu .lib-list { flex: 1; min-height: 0; padding: 4px 12px 12px; overflow: hidden auto; overscroll-behavior: contain; }
@@ -132,6 +134,9 @@
 .arcadia.ubuntu[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide)))); }
 .arcadia.ubuntu.library-wide .lib-main { background: var(--u-sys); color: var(--u-white); border-color: #121212; }
 .arcadia.ubuntu.library-wide .lib-top { position: relative; justify-content: flex-end; background: none; border-color: transparent; }
+.arcadia.ubuntu.library-wide .lib-top { --k-fg: #f2f2f2; --k-hover: rgb(242 242 242 / 12%); }
+/* (The page's own header beside it: only its ground, in so narrow a strip.) */
+.arcadia.ubuntu.library-wide:not([m-sidebar-fixed], [m-page-toolbar]) .margin-sidebar > .lid { visibility: hidden; }
 .arcadia.ubuntu.library-wide .lib-path { position: absolute; left: 60px; right: 60px; justify-content: center; background: none; pointer-events: none; }
 .arcadia.ubuntu.library-wide :is(.lib-root, .lib-path > i) { display: none; }
 .arcadia.ubuntu.library-wide .lib-path > b { color: var(--u-white); font-size: 20px; font-weight: 800; line-height: 26px; }
