@@ -1,0 +1,35 @@
+/* The software shop of the desktop: a header with the search in the middle, the groups as words under it, boxed options. */
+@layer margin-theme-store {
+  :host { background: var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); }
+  .ui-title { flex: none; font: 800 24px/30px var(--k-font); letter-spacing: 0; }
+  .top { padding: 16px 26px 10px; background: none; }
+  .top { border-bottom: 1px solid transparent; }
+  .top.under { border-bottom-color: var(--u-rule); }
+  .pick, .find input { height: 34px; border-radius: 6px; }
+  .pick { background: var(--own-button); font-weight: 600; }
+  .pick:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .pick select { height: 34px; background: none; }
+  .find input { width: 220px; padding-left: 34px; }
+  .seg { border-radius: 6px; }
+  .seg button { height: 34px; padding: 0 13px; border-radius: 6px; }
+  .groups button { height: 32px; padding: 0 11px; border-radius: 6px; color: var(--k-fg); font-weight: 473; }
+  .groups button:hover { background: var(--k-hover); }
+  .groups button[aria-pressed="true"] { background: var(--k-active); color: var(--u-strong); font-weight: 700; }
+  .b { min-height: 34px; padding: 0 15px; border-radius: 6px; }
+  .pic, .face, .big { border-radius: 12px; }
+  .face, .big { box-shadow: 0 0 0 1px var(--u-card-line), 0 2px 6px rgb(0 0 0 / 14%); }
+  .back .b { min-height: 30px; padding: 0 12px; border-radius: 6px; }
+  .cap b { color: var(--u-strong); font-size: 14px; font-weight: 700; }
+  .th span { border-radius: 8px; }
+  .th[aria-pressed="true"] { color: var(--u-strong); font-weight: 700; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 5px var(--u-accent-bg); }
+  .head h1 { font-size: 30px; font-weight: 800; line-height: 38px; }
+  .one h2, .foot h2 { color: var(--u-strong); font-size: 14px; font-weight: 700; }
+  .crumb { height: 34px; padding: 0 12px 0 8px; border-radius: 6px; color: var(--k-fg); }
+  .crumb:hover { background: var(--k-hover); }
+  .opts { border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); }
+  .opt { min-height: 48px; padding: 8px 14px; border-color: var(--u-card-line); }
+  .opt:first-child { border-top: 0; }
+  .opt small { color: var(--k-muted); font-size: 12px; line-height: 16px; }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--u-orange); }
+}

@@ -1,0 +1,25 @@
+/* The site's panel: a bubble, as every menu: what's on is lit, what the page can do in boxed rows. */
+@layer margin-site-panel {
+  :host { width: min(300px, 100vw - 12px); padding: 12px; border-radius: 16px; background: var(--k-surface); color: var(--k-fg); box-shadow: var(--k-shadow); font: 473 14px/20px var(--k-font); }
+  .ui-bar { display: none; }
+  .ui-heading { padding: 12px 4px 6px; font: 700 13px/20px var(--k-font); }
+  section.site-actions { gap: 6px; }
+  .site-actions button { height: 40px; padding: 0; background: var(--k-hover); color: var(--k-fg); }
+  .site-actions button:enabled:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  .site-actions button:enabled:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+  .site-tiles .ui-button { min-height: 36px; }
+  .ui-row { width: 100%; height: 34px; padding: 0 10px; border-radius: 10px; background: none; }
+  .ui-row:enabled:hover { background: var(--k-hover); }
+  .ui-row:enabled:active { background: var(--k-press); }
+  button.site-setting { gap: 12px; height: 52px; padding: 0 10px; border-radius: 10px; font-size: 14px; font-weight: 473; }
+  .site-setting small { padding: 0; color: var(--k-muted); font-size: 12px; line-height: 16px; }
+  .site-setting svg { width: 32px; height: 32px; box-sizing: border-box; padding: 8px; border-radius: 16px; background: var(--k-hover); color: var(--k-fg); }
+  .site-setting[aria-pressed="true"] { color: inherit; }
+  .site-setting[aria-pressed="true"] svg { background: var(--u-accent-bg); color: #ffffff; }
+  .site-setting[aria-pressed="false"] svg { opacity: 1; }
+  .ui-tool { height: 34px; border-radius: 10px; }
+  .ui-tool[aria-pressed="true"] { color: var(--u-accent-fg); }
+  .ui-foot { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid var(--u-rule); }
+  .site-host { height: 34px; padding: 0 12px; border-radius: 6px; background: var(--k-hover); color: var(--k-fg); }
+  hr { margin: 8px 4px; background: var(--u-rule); }
+}
