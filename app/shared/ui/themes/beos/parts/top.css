@@ -42,6 +42,8 @@
 .beos :is(.look-caption, .look-drag) { display: none; }
 
 .arcadia.beos[data-side="right"] .margin-sidebar .top { border-right: 0; border-left: 1px solid var(--b-edge); }
-.arcadia.beos[data-side="right"] .b-tray { left: 7px; right: 2px; }
+.arcadia.beos[data-side="right"] .b-tray { left: 7px; right: 2px; padding: 0 4px 0 8px; }
+/* (On the right the sidebar's button is in that corner of the window, as on the left.) */
+.arcadia.beos[data-side="right"] .b-tray > .keep-open { order: 1; }
 .arcadia.beos[data-side="right"] .margin-sidebar .top::after { right: auto; left: 1px; }
 .arcadia.beos[data-side="right"] .toggle-icon { scale: -1 1; }
