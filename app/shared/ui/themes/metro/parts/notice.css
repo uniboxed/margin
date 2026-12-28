@@ -1,0 +1,19 @@
+/* A notice: a block flush in the page's top corner, under the page's toolbar, in the application bar's color with the accent
+   down its start: its words, a close, its buttons in a row. Never wider than the page, so never on the window's buttons. */
+.metro .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: var(--card-far); z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; width: clamp(200px, 100vw - var(--card-left) - var(--card-far), 400px); padding: 14px 12px 14px 24px; border-radius: 0; background: var(--chrome); box-shadow: inset 6px 0 0 var(--fill), var(--float-edge); color: var(--chrome-ink); font: 400 17px/1.353 var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.metro[data-side="right"] .notice { --from: -28px; right: auto; left: var(--card-far); }
+/* (A window as wide as the sidebar has no page: below the row its buttons are in.) */
+.metro[m-sidebar-fixed] .notice { top: 44px; width: min(400px, 100vw); }
+.metro .notice .text { align-self: center; text-wrap: pretty; }
+.metro .notice button { min-width: 104px; min-height: 38px; padding: 4px 16px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--chrome-ink); font-size: 16px; line-height: 1.25; text-transform: lowercase; }
+.metro .notice .notice-close { align-self: start; display: grid; place-items: center; min-width: 0; width: 30px; min-height: 30px; margin-top: -4px; padding: 0; border: 0; }
+.metro .notice .notice-close svg.k-i { width: 18px; height: 18px; }
+.metro .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.metro .notice .notice-actions button { flex: 0 1 auto; }
+.metro .notice button:hover { background: var(--box-hover); }
+.metro .notice button.primary { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro .notice button.danger { background: #c4161c; border-color: #c4161c; color: #fff; }
+.metro .notice button:is(.primary, .danger):hover { box-shadow: inset 0 0 0 30px rgb(0 0 0 / 16%); }
+.metro .notice button:active { background: var(--chrome-ink); border-color: var(--chrome-ink); box-shadow: none; color: var(--chrome); }
+.metro .notice button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .metro .notice { animation: metro-notice 260ms var(--metro-out); } }

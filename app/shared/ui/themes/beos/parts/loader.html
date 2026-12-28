@@ -1,0 +1,8 @@
+  <!-- An app that is starting: its icon, what is under way, and the pole. -->
+  <template m-part="page-loader">
+    <div class="opening b-win" role="status">
+      <m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"><m-else><!-- icon: window --><svg class="opening-icon"></svg></m-else></m-if>
+      <span class="opening-label">{{pageLoader.label}}</span>
+      <span class="opening-mark b-pole" aria-hidden="true"></span>
+    </div>
+  </template>

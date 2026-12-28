@@ -1,0 +1,61 @@
+/* The new tab's page: a Finder window's inside, white, its toolbar striped. */
+.aqua .launcher { display: flex; flex-direction: column; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: 0 0 24px; background: var(--list); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.aqua .launcher > * { flex: none; }
+.aqua .search-field { position: sticky; z-index: 1; top: 0; display: flex; justify-content: center; padding: 14px 24px 15px; border-bottom: 1px solid var(--groove); background: var(--stripes), var(--body); }
+.aqua .launcher-query { width: min(520px, 100%); height: 28px; padding: 0 14px 0 34px; border: 0; border-radius: 14px; outline: 0; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)); color: var(--k-fg); font: 400 14px/20px var(--k-font); }
+.aqua .launcher-query::placeholder { color: var(--k-muted); }
+.aqua .launcher-query:focus { box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)), var(--glow); }
+.arcadia.aqua .search-field svg.k-i { position: relative; z-index: 1; flex: none; width: 15px; height: 15px; margin: 7px -26px 0 11px; color: var(--k-muted); pointer-events: none; }
+/* Large icons on white, a name under each; the one pressed goes dark, its name's ground blue. */
+.aqua .pins-tiles { padding: 18px 24px 22px; }
+.aqua .pins-tiles h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.aqua .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 6px; margin: 0; padding: 0; list-style: none; }
+.aqua .tile { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 4px 2px; border-radius: 0; color: inherit; }
+.aqua .launcher .tile .avatar, .aqua .launcher .tile img.avatar.app { width: 48px; height: 48px; margin: 0; border-radius: 9px; object-fit: contain; }
+.aqua .launcher .tile .avatar:not(.app) { padding: 5px; border-radius: 12px; }
+.aqua .launcher .tile .avatar.letter { display: grid; place-items: center; width: 38px; height: 38px; margin: 5px; padding: 0; border-radius: 8px; background: linear-gradient(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%) 49%, transparent 51%), var(--letter-ground); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; font: 700 19px/1 var(--k-font); }
+.aqua .tile .title { max-width: 100%; padding: 1px 7px 2px; overflow: hidden; border-radius: 9px; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .tile:hover .title { background: var(--k-hover); }
+.aqua .tile:is(:active, :focus-visible) { outline: 0; }
+.aqua .tile:is(:active, :focus-visible) .title { background: var(--sel); color: #ffffff; }
+.aqua .tile:active .avatar { filter: brightness(.6); }
+/* A list: its header gel, its rows banded. */
+.aqua .archive-section { margin: 0 24px; }
+.aqua .arch-head { display: flex; height: 20px; background: var(--head); box-shadow: inset 0 0 0 1px var(--edge); font: 400 11px/20px var(--k-font); }
+.aqua .arch-head > * { margin: 0; padding: 0 10px; font: inherit; }
+.aqua .arch-head > h2 { flex: 1; background: var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge); color: var(--blue-words); }
+.aqua .arch-head > span { flex: 0 0 104px; }
+.aqua .archive-list { margin: -1px 0 0; padding: 1px; list-style: none; box-shadow: inset 0 0 0 1px var(--edge); }
+.aqua .archive-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 0 0 9px; border-radius: 0; color: inherit; }
+.aqua .archive-item:nth-child(even) .archive-row { background: var(--band); }
+.aqua .archive-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
+.aqua .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 26%), transparent 46%), var(--letter-ground); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: #ffffff; font: 700 10px/1 var(--k-font); }
+.aqua .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .archive-row .when { flex: 0 0 95px; box-sizing: border-box; padding-left: 1px; color: var(--k-muted); white-space: nowrap; }
+.aqua .archive-item .archive-row:hover { background: var(--k-hover); }
+.aqua .archive-item .archive-row:is(:active, :focus-visible) { outline: 0; background: var(--selected); color: #ffffff; }
+.aqua .archive-row:is(:active, :focus-visible) .when { color: inherit; }
+.aqua .archive-more { height: 24px; margin: 12px 0 0; padding: 0 16px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); }
+.aqua .archive-more:active { background: var(--gel-down); }
+.aqua .archive-more:focus-visible { outline: 0; box-shadow: var(--glow); }
+/* Settings under them, in a browser's own tab: a triangle folds them. */
+.aqua .launcher .settings { width: min(640px, 100% - 48px); margin: 18px auto 0; }
+.aqua .launcher .settings h1 { margin: 0 0 10px; font: 700 14px/18px var(--k-font); }
+.aqua .settings-summary button { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px 0 0; background: none; color: inherit; font: inherit; }
+.aqua .settings-summary button::before { content: ""; width: 0; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: light-dark(#5b5c62, #b9bac1); }
+.aqua .settings-summary button[aria-expanded="true"]::before { transform: rotate(90deg); }
+.aqua .settings-summary button:focus-visible { outline: 0; box-shadow: var(--glow); }
+/* A space's Brief: a pane of its own on the striped ground, its groups under each other, a button's words beside it. */
+.arcadia.aqua .brief-page { padding: 26px clamp(16px, 5cqi, 48px) 40px; background: var(--stripes), var(--body); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.arcadia.aqua .brief-page > * { max-width: 640px; }
+.arcadia.aqua .brief-page header { display: flex; align-items: baseline; gap: 10px; padding: 0 4px 12px; }
+.arcadia.aqua .brief-page h1 { order: -1; margin: 0; font: 700 22px/28px var(--k-font); letter-spacing: 0; }
+.arcadia.aqua .brief-page header span { color: var(--k-muted); font: 400 13px/18px var(--k-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.aqua .brief-page .settings-form { padding: 16px 20px 20px; border-radius: 5px; background: light-dark(rgb(0 0 0 / 3.5%), rgb(0 0 0 / 14%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 42%)), 0 1px var(--rim); }
+/* (What it says is longer than a setting's name: one column, all of it from the same line.) */
+/* (Its parts as Settings' are: one line, after the name, and only the name bold.) */
+.arcadia.aqua .brief-page .settings-form .setting-group { margin: 0; padding: 0; border: 0; font: 400 13px/18px var(--k-font); }
+.arcadia.aqua .brief-page .settings-form .setting:not(.check, .info) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.arcadia.aqua .brief-page .settings-form .setting:not(.check) > :is(.label, .control, .help) { grid-column: 1; text-align: left; }
+.arcadia.aqua .brief-page .settings-form :is(.setting.check, .setting.info) { padding-left: 0; }
+.arcadia.aqua .brief-page .settings-form .setting.info { color: var(--k-fg); font-size: 13px; line-height: 18px; }

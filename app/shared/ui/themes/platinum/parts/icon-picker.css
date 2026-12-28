@@ -1,0 +1,7 @@
+/* The icons to choose from: Key Caps, a grid of keys under a field. */
+@layer margin-icon-picker {
+  .ui-bar { display: block; height: auto; min-height: 0; padding: 8px; background: var(--o-face); box-shadow: var(--o-soft); }
+  .ui-field { width: 100%; }
+  .ui-list { background: var(--o-pane); }
+  .ui-tool { margin: 0 -1px -1px 0; box-shadow: var(--o-up); }
+}

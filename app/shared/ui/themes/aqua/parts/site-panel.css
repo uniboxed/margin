@@ -1,0 +1,55 @@
+@layer margin-site-panel {
+  /* The site's card: a small striped panel. Its tools clear drops, its settings with a drop that is blue while they are on;
+     the extensions and the copy list plain menus. */
+  & { --tip-line: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 85%)); width: min(230px, 100vw - 12px); padding: 0 0 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 8px 8px 0 0; background: var(--stripes), light-dark(#fbfbfc, #36373c); box-shadow: 0 0 0 1px var(--tip-line), 0 8px 20px rgb(0 0 0 / 34%); color: var(--k-fg); font: 400 13px/18px var(--k-font); transform-origin: var(--tip) 0; }
+  & button { height: 26px; border-radius: 0; font: inherit; }
+  & button[hidden] { display: none; }
+  & button svg { width: 14px; height: 14px; }
+  &:not(.site-card) button:enabled:is(:hover, :focus-visible) { outline: 0; background: repeating-linear-gradient(rgb(255 255 255 / 9%) 0 1px, transparent 1px 2px), var(--sel); color: #ffffff; }
+  & [data-tool=extensions]::after { content: ""; margin-left: auto; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: currentColor; }
+  &.site-card { width: min(270px, 100vw - 12px); padding: 0 14px 12px; background: var(--stripes), var(--body); }
+  .ui-bar { flex: none; margin-bottom: 5px; }
+  &.site-card > header { margin: 0 -14px 12px; }
+  & > header > b { margin-right: 22px; }
+  & > header > button { width: 14px; height: 14px; border-radius: 50%; }
+  & > header > button svg { width: 8px; height: 8px; }
+  /* A group's heading, a line after it. */
+  &.site-card strong { flex: none; display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; padding: 0; font: 700 12.5px/16px var(--k-font); opacity: 1; }
+  &.site-card strong::after { content: ""; flex: 1; height: 1px; background: var(--groove); box-shadow: 0 1px var(--rim); }
+  &.site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  &.site-card .site-actions { grid-auto-flow: column; }
+  &.site-card .site-actions + .site-actions { margin-top: 8px; }
+  &.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  &.site-card .site-manage { grid-column: 1 / -1; }
+  .site-tiles > div { position: relative; }
+  &.site-card :is(section, footer) button { justify-content: center; padding: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
+  &.site-card section button { min-width: 0; height: 24px; }
+  &.site-card .site-tiles button:not([data-tool=pin], .site-manage) { height: 32px; border-radius: 6px; }
+  &.site-card .site-actions svg { width: 14px; height: 14px; }
+  &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: var(--gel-down); }
+  &.site-card button:enabled:hover { background-color: transparent; }
+  &.site-card button:disabled { opacity: 1; color: var(--k-muted); }
+  &.site-card button:disabled svg { opacity: .5; }
+  &.site-card .site-pin { font-size: 15px; font-weight: 700; }
+  &.site-card .site-pin m-ext-icon { width: 18px; height: 18px; }
+  &.site-card .site-tiles button[data-tool=pin] { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  &.site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -4px; }
+  .site-tiles [data-tool=pin] svg { width: 9px; height: 9px; }
+  .site-tiles button[data-tool=pin][aria-pressed=false] { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
+  /* A setting: its drop, its name, what it is now under it. */
+  &.site-card button.site-setting { gap: 9px; height: 40px; padding: 0 2px; border-radius: 0; background: none; box-shadow: none; color: var(--k-fg); font: 400 12.5px/16px var(--k-font); text-align: left; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { padding: 0; color: var(--k-muted); font: 400 11px/14px var(--k-font); opacity: 1; }
+  &.site-card .site-setting svg { box-sizing: border-box; flex: none; width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); opacity: 1; }
+  &.site-card .site-setting[aria-pressed=true] svg { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  &.site-card .site-setting[aria-pressed]::after { content: none; }
+  &.site-card .site-setting:enabled:hover { background: var(--k-hover); }
+  &.site-card .site-setting:enabled:active { background: var(--k-press); }
+  &.site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 11px; border-top: 1px solid var(--groove); box-shadow: inset 0 1px var(--rim); }
+  &.site-card .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; font: 400 11.5px/16px var(--k-font); }
+  .site-host svg { flex: none; width: 13px; height: 13px; }
+  &.site-card footer button { width: 34px; height: 24px; }
+  &.site-card .site-origin { padding: 8px 2px 2px; white-space: normal; overflow-wrap: anywhere; }
+  &.site-card .site-origin[hidden] { display: none; }
+  &.site-card button:focus-visible { outline: 0; box-shadow: var(--glow); }
+}

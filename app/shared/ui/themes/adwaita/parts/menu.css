@@ -1,0 +1,37 @@
+/* Every menu: a popover. Words alone, 32 high, 6 in from its edge; keys dimmed at the end. "+" has the arrow that says where from. */
+.adwaita .menu-slot:focus { outline: none; }
+.adwaita .tab-menu { box-sizing: border-box; min-width: min(200px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 15px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.adwaita .tab-menu.child { position: absolute; width: max-content; }
+.adwaita m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
+.adwaita m-menu[m-stacked] { visibility: hidden; }
+.adwaita m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.adwaita .tab-menu .menu-item { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 12px; border-radius: 9px; outline: none; font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; }
+.adwaita .tab-menu .menu-item > * { pointer-events: none; }
+.adwaita .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (No pictures beside the words, as in GNOME's own: only a folder's or a space's own mark, which tells one from another.) */
+.adwaita .tab-menu .menu-icon { display: none; }
+.adwaita .tab-menu .menu-item:is([data-icon$="moveToSpace"], [data-icon$="openIn"], [data-icon$="pinAt"], [data-icon="pin.move"]) .menu-icon:not(:empty) { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 13px; }
+.adwaita .tab-menu .menu-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.adwaita .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px 0 8px; border: solid currentColor; border-width: 2px 2px 0 0; border-radius: 1px; opacity: .45; transform: rotate(45deg); }
+.adwaita .tab-menu .menu-item[data-icon=return] { font-weight: 700; }
+.adwaita .tab-menu .menu-keys { flex: none; margin-left: 12px; color: var(--k-surface-muted); }
+.adwaita .tab-menu .menu-item.inert { opacity: .5; }
+.adwaita m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .adwaita m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .adwaita m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
+.adwaita m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: light-dark(rgb(0 0 6 / 17%), rgb(255 255 255 / 19%)); }
+.adwaita .tab-menu .menu-item.danger { color: var(--danger); }
+.adwaita .tab-menu .menu-item.danger .menu-keys { color: inherit; opacity: .8; }
+.adwaita .tab-menu .menu-item.confirming { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 700; }
+.adwaita .menu-separator { height: 1px; margin: 6px -6px; background: var(--k-surface-line); }
+.adwaita m-menu[m-creation] .tab-menu { min-width: 208px; margin: 4px 0; }
+@media (max-height: 620px) { .adwaita .tab-menu .menu-item { height: 28px; } }
+@media (prefers-contrast: more) { .adwaita .tab-menu .menu-keys { color: inherit; } .adwaita .tab-menu { outline: 1px solid var(--k-surface-line); } }
+.adwaita m-menu .tab-menu { animation: adwaita-in 150ms var(--out); }
+.adwaita m-menu .tab-menu.child { transform-origin: 0 24px; }
+.adwaita m-menu[m-closing] .tab-menu { animation: adwaita-out 120ms var(--out) both; }
+.adwaita m-menu[m-closing] { --m-exit: 1; }
+@media (prefers-reduced-motion: reduce) { .adwaita m-menu .tab-menu { animation: none !important; } }
+/* "+": its popover points at its button. */
+.adwaita m-menu[m-creation]::after { content: ""; position: absolute; right: 10px; bottom: -2px; width: 12px; height: 12px; border-radius: 0 0 3px; background: var(--k-surface); box-shadow: 1px 1px 0 rgb(0 0 0 / 7%), 2px 2px 4px rgb(0 0 0 / 6%); transform: rotate(45deg); pointer-events: none; }
+.adwaita m-menu[m-creation][m-below]::after { top: -2px; bottom: auto; border-radius: 3px 0 0; box-shadow: -1px -1px 0 rgb(0 0 0 / 7%); }
+.adwaita m-menu[m-creation][m-closing]::after { animation: adwaita-out 120ms var(--out) both; }
+@media (prefers-reduced-motion: reduce) { .adwaita m-menu[m-creation]::after { animation: none !important; } }

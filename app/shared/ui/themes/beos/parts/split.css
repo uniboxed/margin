@@ -1,0 +1,23 @@
+/* Two windows that touch: each pane with its own frame of five lines, its tab over it (window.css); the one with the keys has the
+   yellow tab. The line between them is their two frames, and moves them. */
+.arcadia.beos { --m-split-gap: 10px;
+  --b-frame-out: 0 0 0 1px var(--b-l2), -1px -1px 0 1px var(--b-l3), 1px 1px 0 1px var(--b-shine), 0 0 0 3px var(--b-panel), -1px -1px 0 3px var(--b-shine), 1px 1px 0 3px var(--b-l3), -1px -1px 0 4px var(--b-l2), 1px 1px 0 4px var(--b-l4); }
+.beos m-pane { --m-pane-ground: var(--b-panel); border-radius: 0; box-shadow: var(--b-frame-out); }
+.beos m-pane[m-focused]::after { content: none; }
+.beos m-page[m-split] ~ .card-edge > .b-page-frame { display: none; }
+.beos m-divider { background: none; color: var(--b-ink); font: 700 12px/16px var(--k-font); }
+.beos m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 34px; margin: -17px 0 0 -3px; border-radius: 0; background: var(--b-face); box-shadow: 0 0 0 1px var(--b-l4), inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l2); transform: none; transition: none; opacity: 0; pointer-events: none; }
+.beos m-divider[m-axis="column"]::after { width: 34px; height: 6px; margin: -3px 0 0 -17px; }
+.beos m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; background: var(--b-tab); transform: none; }
+.beos m-divider:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos m-divider[m-band] { background: var(--ground); }
+.beos m-divider > m-band-title { left: -5px; right: auto; top: auto; bottom: 4px; box-sizing: border-box; max-width: calc(50% - 30px); height: 24px; padding: 0 18px; transform: none; background: var(--b-idle); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-idle-hi), inset -2px 0 0 var(--b-idle-lo); color: var(--b-idle-ink); font: 700 13px/24px var(--k-font); opacity: 1; }
+.beos m-divider:has(+ m-pane[m-focused]) > m-band-title { background: var(--b-tab); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); }
+.beos m-pane > m-pane-open { border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); opacity: 1; }
+.beos m-pane > m-pane-open:is(:hover, [m-hover]) { transform: none; }
+.beos m-pane > m-pane-unopened { border-radius: 0; background: var(--b-panel); color: var(--b-ink); font: 13px/18px var(--k-font); }
+.beos m-pane-unopened > m-pane-retry { min-width: 76px; height: 24px; padding: 0 14px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 12px/22px var(--k-font); }
+.beos m-pane-unopened > m-pane-retry:hover { background: var(--b-shine); }
+.beos m-pane-unopened > m-pane-retry:active { background: var(--b-l2); box-shadow: var(--b-down); }
+.beos m-pane-unopened > m-pane-retry:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -5px; box-shadow: var(--b-up); }
+.beos m-drop-zone { border: 0; border-radius: 0; background: repeating-conic-gradient(var(--b-tab) 0 25%, transparent 0 50%) 0 0 / 2px 2px; box-shadow: inset 0 0 0 2px var(--b-tab); opacity: .85; }

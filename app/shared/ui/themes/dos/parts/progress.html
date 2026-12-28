@@ -1,0 +1,10 @@
+<!-- A page loading: the frame's last line says so, a block of six cells running along it. (Margin knows that a page loads,
+     not how far.) -->
+<div class="loader"><i class="ld-end">[</i><span class="ld-track"><span class="loader-bar"></span></span><i class="ld-end">]</i><span class="ld-word">Loading {{address.host}}</span></div>
+<!-- The trackpad's gestures on the page (pull to refresh, swipe back and forward): a block with its sign. -->
+<m-if test="gesture.pull">
+  <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">[↻]</div>
+</m-if>
+<m-if test="gesture.swipe">
+  <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}"><span class="g-back">[←]</span><span class="g-fwd">[→]</span></div>
+</m-if>

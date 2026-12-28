@@ -1,0 +1,8 @@
+<!-- What stands in the page's place while an app or a page opens: a gray box on the desktop, its picture and Margin's words,
+     a block running along under them. -->
+<template m-part="page-loader">
+  <div class="opening gbox" role="status">
+    <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+    <span class="opening-label">{{pageLoader.label}}</span>
+  </div>
+</template>

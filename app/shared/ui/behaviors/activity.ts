@@ -383,7 +383,6 @@ export function installActivity(rt: Rt) {
         const box = el('div');
         box.className = 'empty';
         const [title, text] = query ? ['No matches', ''] : pages && off ? ['Nothing here yet!', 'Keep history is off in Settings, so Margin doesn’t remember these pages.']
-          : visits ? ['Nothing here yet!', 'Pages you visit will appear here.']
           : visits ? ['Nothing here yet!', 'Pages you visit will appear here.'] : !downloads ? ['Nothing here yet!', 'Pages playing video or audio will appear here.']
           : pages ? ['Nothing here yet!', 'Pages you download a file from will appear here.'] : ['Nothing here yet!', 'Come back after you’ve found some cool stuff to save.'];
         box.append(el('strong', title), el('small', text));

@@ -1,0 +1,7 @@
+  <!-- The page's place while an app or a page opens: what opens, a thin white ring under it, Margin's words. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+    </div>
+  </template>

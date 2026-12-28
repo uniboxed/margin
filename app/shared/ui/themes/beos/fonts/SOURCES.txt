@@ -1,0 +1,14 @@
+Bundled fonts, from dot colon's release of Nacelle 1.00 (by Sora Sagano), fetched
+once on 2026-12-28. Margin never fetches them at run time: the runtime makes
+FontFace objects from these bytes.
+
+https://dotcolon.net/fonts/nacelle/
+https://dotcolon.net/files/fonts/nacelle_100.zip
+
+nacelle-regular-latin.woff2   nacelle-regular-latin-ext.woff2   Nacelle-Regular.otf
+nacelle-bold-latin.woff2      nacelle-bold-latin-ext.woff2      Nacelle-Bold.otf
+
+Cut to the letters of Latin and Latin Extended and packed as woff2 (fonttools
+4.69.1, pyftsubset), nothing redrawn; the ranges are theme.json's.
+
+Licence (SIL Open Font License 1.1), the text from that archive: OFL-Nacelle.txt

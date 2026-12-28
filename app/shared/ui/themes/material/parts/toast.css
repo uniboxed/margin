@@ -1,0 +1,13 @@
+/* Material's snackbar: at the bottom, over the page's middle, in the inverse of its surface. */
+.material .toast-slot { position: fixed; z-index: 60; left: var(--card-left); right: var(--card-far); bottom: calc(var(--card-inset) + 20px); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
+.material[data-side="right"] .toast-slot { left: var(--card-far); right: var(--card-left); }
+.arcadia.material[m-sidebar-fixed] .toast-slot { left: 0; right: 0; }
+.material .toast-pill { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: min(288px, 100%); max-width: min(520px, 100%); min-height: 48px; padding: 6px 20px; border-radius: 16px; background: var(--inverse); box-shadow: var(--elev-3); color: var(--on-inverse); font: 500 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.material .toast-pill:has(.toast-action) { padding-right: 8px; }
+.material .toast-text { flex: 1; min-width: 0; padding: 8px 0; }
+.material .toast-action { flex: none; box-sizing: border-box; min-height: 36px; padding: 0 14px; border-radius: 18px; color: var(--inverse-key); font-size: 14px; font-weight: 700; line-height: 20px; white-space: nowrap; pointer-events: auto; }
+.material .toast-action:hover { background: color-mix(in srgb, var(--inverse-key) 14%, transparent); }
+.material .toast-action:active { border-radius: 11px; background: color-mix(in srgb, var(--inverse-key) 22%, transparent); }
+.material .toast-action:focus-visible { outline: 3px solid var(--inverse-key); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) { .material .toast-pill { animation: material-rise 300ms var(--emph); } }
+@keyframes material-rise { from { opacity: 0; transform: translateY(28px) scale(.92); } }

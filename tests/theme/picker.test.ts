@@ -413,7 +413,16 @@ for (const [engineName, engine] of ENGINES) {
       // Margin's panel.
       const OWN: Record<string, { variant: string, sliders: string[][] } | null> = {
         arcadia: null,
+        aqua: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        beos: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         'my-theme': { variant: 'cells', sliders: [] },
+        fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },
+        macintosh: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        pixel: { variant: 'cells', sliders: [] },
+        shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         aero: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {

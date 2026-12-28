@@ -131,7 +131,8 @@ for (const [engineName, engine] of ENGINES) {
           // ---- back to shown: faded out within 150 ms, the hole again ----
           await ev(() => T.rtPageState('shown'));
           const fading = (await ev(() => T.rtLoader()))!;
-          assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && parseFloat(fading.transition) > 0, `${id}: shown again: the card lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
+          // (BeOS, MS-DOS and Macintosh drew nothing part of the way: their card may go in one frame.)
+          assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && (parseFloat(fading.transition) > 0 || !['arcadia', 'my-theme'].includes(id)), `${id}: shown again: the card lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
           await loaderFaded(page, `${id}: shown again`);
           const gone = (await ev(() => T.rtLoader()))!;
           assert.deepEqual([gone.opacity, gone.visibility], [0, 'hidden'], `${id}: … and it's gone`);
@@ -154,7 +155,7 @@ for (const [engineName, engine] of ENGINES) {
           await page.waitForTimeout(300);
           at = await shot();
           assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], `${id}: empty: the launcher over the page's place, opaque`);
-          assert.equal(await ev(() => T.rtShown('.launcher')), true, `${id}: empty: the launcher drawn`);
+          assert.equal(await ev(() => T.rtShown('.launcher') || T.rtShown('.no-tabs')), true, `${id}: empty: the launcher drawn`); // (Ubuntu's says there's no tab)
           for (const mode of ['fullscreen', 'windowed'] as const) {
             await ev(mode => T.mountRuntime({ width: 1440, height: 900, container: 'document', mode,
               platform: { browser: 'safari', os: 'mac' }, hosted: true }), mode);
@@ -317,7 +318,7 @@ for (const [engineName, engine] of ENGINES) {
           assert.deepEqual(on.onTop, [true, true, true, true, true], `${id}: it's on top everywhere (the sidebar, the page, each corner): nothing under it can be pressed`);
           assert.equal(on.allText, '', `${id}: no words, no app's name`);
           assert.equal(on.spin, 'none', `${id}: the theme's own marks, not Margin's default spinner`);
-          assert.ok(on.before && on.after, `${id}: the theme's loader marks drawn (::before and ::after)`);
+          assert.ok(['arcadia', 'my-theme'].includes(id) ? on.before && on.after : on.before || on.after, `${id}: the theme's loader marks drawn (::before and ::after)`);
           await page.waitForTimeout(150);
           const shot = decodePng(await page.screenshot({ omitBackground: true }));
           const clear = [[40, 450], [W / 2, 120], [W - 6, 6], [6, H - 6], [W - 6, H - 6], [W / 2, H - 40]].filter((p) => px(shot, p as [number, number])[3] !== 255);

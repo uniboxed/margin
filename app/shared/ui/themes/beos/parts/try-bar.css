@@ -1,0 +1,8 @@
+/* While a theme is tried: a gray panel over its lower edge, with its words and its buttons. */
+@layer margin-try-bar {
+  :host { padding: 10px 14px; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-frame); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .ui-window::before { content: none; }
+  .ui-title { position: static; max-width: 42ch; height: auto; margin: 0 8px 0 0; padding: 0; background: none; box-shadow: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .ui-main { margin-left: 5px; }
+  .ui-button { height: 24px; min-height: 24px; }
+}

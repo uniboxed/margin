@@ -1,0 +1,14 @@
+Three bitmap faces, drawn point by point for this theme on 2026-12-28. Nothing
+here was downloaded, and no letter of Chicago, Geneva or any other face was
+traced or copied.
+
+Carouge12Heavy.woff2   titles, menus, buttons, folders (16 px, stems 2 px)
+Carouge12.woff2        rows, text, the address (16 px, stems 1 px)
+Carouge9.woff2         names under pictures, facts, small notes (12 px)
+carouge-*.txt          the drawings: a letter as a grid of points
+
+One point of a drawing is one px, so they're set at 16 and 12 px only. Latin
+with its accents and the keys' signs; other scripts are drawn in the system's
+own face.
+
+Licence: CC0 1.0 (public domain dedication), see LICENSE-Carouge.txt

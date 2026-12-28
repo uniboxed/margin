@@ -52,8 +52,12 @@ const ICON_SETS: Record<string, string> = {
 };
 const FONT_NAMES: Record<string, string> = {
   Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
-  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex',
-  Figtree: 'Figtree', PressStart2P: 'Press Start 2P', PixelifySans: 'Pixelify Sans',
+  Doto: 'Doto', Geist: 'Geist', Go: 'Go', GoogleSansFlex: 'Google Sans Flex',
+  Figtree: 'Figtree', PressStart2P: 'Press Start 2P', ArkPixel: 'Ark Pixel', Platinum: 'Platinum System, Platinum Views',
+  UbuntuSans: 'Ubuntu Sans',
+  NotoSans: 'Noto Sans',
+  WorkspaceSans: 'Workspace Sans',
+  BlockZone: 'BlockZone',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);
 
@@ -71,7 +75,7 @@ export function builtinFacts(id: string): ThemeFacts | null {
     id, name: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id, tagline: m.tagline, description: m.description, author: m.author, version: m.version,
     group: THEME_GROUPS.find((g) => (g.themes as readonly string[]).includes(id))!.id,
     icons: listed(licence, /icons\/LICENSE-(\w+)\.txt/g, ICON_SETS)[0] ?? 'Drawn for it',
-    letters: listed(licence, /fonts\/OFL-(\w+)\.txt/g, FONT_NAMES).join(', ') || 'Your system’s',
+    letters: listed(licence, /fonts\/(?:OFL|LICENSE)-(\w+)\.txt/g, FONT_NAMES).join(', ') || 'Your system’s',
     licence,
     sides: themeSides(m.layout), widths: [m.layout.sidebarMin, m.layout.sidebarMax], width: m.layout.sidebarDefault,
   };

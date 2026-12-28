@@ -1,0 +1,12 @@
+/* The viewer's bar: the space's name in the middle, light gray always (this window never takes the keys). */
+.nextstep .margin-sidebar .space-title { position: relative; flex: none; height: 22px; padding: 0 42px; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); font-weight: 700; line-height: 21px; text-align: center; }
+.nextstep .margin-sidebar .space-title .title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .margin-sidebar .space-title .nx-wb { position: absolute; top: 3px; }
+.nextstep .margin-sidebar .space-title .keep-open { left: 3px; }
+.nextstep .margin-sidebar .space-title .title-more { right: 3px; }
+.nextstep .margin-sidebar .space-title .title-chevron { right: 21px; }
+.nextstep .margin-sidebar .space-title :is(.title-more, .title-chevron) { opacity: 0; }
+.nextstep .margin-sidebar .space-title:is(:hover, :focus-within) :is(.title-more, .title-chevron), .nextstep .margin-sidebar .space-title .title-chevron[aria-expanded="false"] { opacity: 1; }
+.nextstep .title-chevron:not([aria-expanded="false"]) .shut, .nextstep .title-chevron[aria-expanded="false"] .open { display: none; }
+.nextstep .margin-sidebar .space-title .m-renaming ~ .nx-wb { visibility: hidden; }
+.arcadia.nextstep[m-starting] .space-title .title { width: 76px; height: 8px; margin: 7px auto; background: var(--n-lo); }

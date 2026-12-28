@@ -1,0 +1,7 @@
+  <!-- A page on its way: Material's loading indicator (a shape that keeps changing) with the app's icon in it, Margin's words under it. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+    </div>
+  </template>

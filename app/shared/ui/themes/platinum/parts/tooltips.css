@@ -1,0 +1,5 @@
+/* Help balloons: white in the light and in the dark, one hard line, one more at the right and below. */
+.arcadia.platinum m-tool-hint { position: fixed; z-index: 2147483632; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 26px; padding: 5px 10px 4px; border: 1px solid #000000; border-radius: 8px; background: #ffffff; box-shadow: 1px 1px 0 #000000; color: #000000; font: 12px/16px var(--k-font); text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.arcadia.platinum m-tool-hint kbd { display: inline; min-width: 0; height: auto; margin-left: 7px; padding: 0; background: none; color: #4a4a4a; font: 12px/16px var(--o-bold); white-space: nowrap; }
+.arcadia.platinum m-tool-hint[m-kind="row"] { min-height: 26px; padding: 5px 10px 4px; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.platinum m-tool-hint { animation: none; } }

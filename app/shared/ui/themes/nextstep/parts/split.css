@@ -1,0 +1,20 @@
+/* Split View: one window under one title bar; every page has its own strip, dark for the one with the keys, and a bar with a
+   dimple between them. */
+.arcadia.nextstep { --m-split-gap: 9px; }
+.arcadia.nextstep m-pane { --m-pane-ground: var(--n-face); --pane-line: #000000; border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+.arcadia.nextstep m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 2px light-dark(#555555, #c4c4d2); pointer-events: none; }
+.arcadia.nextstep m-divider { background: var(--n-face); box-shadow: inset 1px 0 0 var(--n-hi), inset -1px 0 0 var(--n-lo); }
+.arcadia.nextstep m-divider[m-axis="column"] { box-shadow: inset 0 1px 0 var(--n-hi), inset 0 -1px 0 var(--n-lo); }
+.arcadia.nextstep m-divider::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 70% 70%, #ffffff 2.2px, #555555 2.8px); }
+.arcadia.nextstep m-divider:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
+.arcadia.nextstep m-divider:focus-visible { box-shadow: inset 0 0 0 2px #000000; }
+.arcadia.nextstep m-divider[m-dragging] { background: var(--n-sel); }
+/* (Over a page that stands under another the bar is as high as the browser's own toolbar: the dimple in its upper part, the
+   lower page's strip with its name along its foot.) */
+.arcadia.nextstep m-divider > m-band-title { left: 0; right: 0; top: auto; bottom: 0; box-sizing: border-box; height: 22px; padding: 2px 8px 0; border-top: 1px solid #000000; background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); font: 700 13px/18px var(--n-font); text-align: center; opacity: 1; transform: none; }
+.arcadia.nextstep m-divider[m-band]::after { top: calc((100% - 22px) / 2 - 4px); }
+/* An app wider than its place: the arrow that opens it, a raised key. */
+.arcadia.nextstep m-pane > m-pane-open { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); opacity: 1; transform: none; transition: none; }
+.arcadia.nextstep m-pane > m-pane-open:is(:hover, [m-hover]) { background: var(--n-hot); color: #000000; transform: none; }
+.arcadia.nextstep m-pane > m-pane-open:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.arcadia.nextstep m-drop-zone { border-radius: 0; background: rgb(255 255 255 / 35%); box-shadow: inset 0 0 0 1px #000000, inset 0 0 0 3px #ffffff; }

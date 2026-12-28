@@ -1,0 +1,92 @@
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-attr:data-front="{{window.focused}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-class:has-split="{{split}}" m-class:has-buttons="{{window.buttons}}" m-style:--space-color="{{space.color}}">
+  <!-- The page's place. Its spread shadow is the desktop round it. -->
+  <m-page class="page" m-resize-box="inset"></m-page>
+  <m-page-loader class="page-loader" m-resize-box="inset"></m-page-loader>
+  <m-launcher class="launcher-slot" m-resize-box="inset"></m-launcher>
+  <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
+
+  <!-- look: ground -->
+  <!-- part: sidebar -->
+
+  <!-- part: library -->
+
+  <!-- The page's window: its frame of five lines round the page, and its tab over them (the page itself is never drawn on).
+       In a split each pane has a frame and a tab of its own. -->
+  <div class="card-edge" m-resize-box="inset">
+    <i class="b-frame b-page-frame" aria-hidden="true"></i>
+    <!-- The window's three buttons, alone in the corner while the sidebar is away. -->
+    <m-if test="window.buttons">
+      <span class="b-stub alone">
+        <m-window-controls class="window-controls b-wins" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+          <button class="b-box" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button>
+          <button class="b-box" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><span class="bx m"><i></i><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 9.5h4"/></svg></span></button>
+          <button class="b-box" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><span class="bx z"><i></i><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path class="grow" d="M4.5 2v5M2 4.5h5"/><path class="shrink" d="M2 4.5h5"/></svg></span></button>
+        </m-window-controls>
+      </span>
+    </m-if>
+    <m-if test="split">
+      <div class="b-tabs split" m-class:column="{{split.isVertical}}">
+        <m-for each="split.dividers" as="line"><i></i></m-for>
+        <m-for each="split.panes" as="pane">
+          <div class="b-pane-top" m-style:--share="{{pane.percent}}">
+            <span class="b-tab" m-class:front="{{pane.active}}">
+              <button class="b-box" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button>
+              <button class="b-name" m-action="split.focus" m-arg="{{pane.tabId}}">{{pane.title}}</button>
+            </span>
+            <m-drag-region class="b-desk"></m-drag-region>
+          </div>
+        </m-for>
+      </div>
+      <m-else>
+        <div class="b-tabs">
+          <div class="b-pane-top">
+            <span class="b-tab">
+              <m-if test="tab"><button class="b-box" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{tab.id}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button></m-if>
+              <m-if test="tab.title"><b>{{tab.title}}</b><m-else><b>New Tab</b></m-else></m-if>
+              <!-- Bigger: the page over the whole desktop, the sidebar away; and back. -->
+              <button class="b-box zoom" data-help="Hide or show the sidebar" aria-label="Page over the whole window" m-action="sidebar.toggle"><span class="bx z"><i></i><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2v5M2 4.5h5"/></svg></span></button>
+            </span>
+            <m-drag-region class="b-desk"></m-drag-region>
+            <m-if test="tab.icon"><img class="b-strip-icon" alt="" m-icon="{{tab.icon}}"></m-if>
+          </div>
+        </div>
+      </m-else>
+    </m-if>
+    <!-- part: progress -->
+  </div>
+
+  <!-- part: palette -->
+
+  <m-menu class="menu-slot"></m-menu>
+  <m-folder-card></m-folder-card>
+  <m-notice class="notice-slot"></m-notice>
+  <m-prompt class="prompt-slot"></m-prompt>
+
+  <!-- part: menu -->
+
+  <!-- part: folder-card -->
+
+  <!-- part: space-editor -->
+
+  <!-- part: notice -->
+
+  <!-- part: prompt -->
+
+  <!-- part: loader -->
+
+  <!-- part: launcher -->
+
+  <!-- part: settings-form -->
+
+  <m-preview class="preview-slot"></m-preview>
+  <m-toast class="toast-slot"></m-toast>
+
+  <!-- part: toast -->
+
+  <!-- part: preview -->
+
+  <!-- look: own -->
+  <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- part: quick-bar -->
+</div>

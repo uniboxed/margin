@@ -9,6 +9,7 @@
 /* (An app put away or in another window: its picture faded, what's said as clear as ever.) */
 .arcadia.aero:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) :is(m-page-loader, .page-loader) { opacity: 1; }
 .arcadia.aero:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 0.6; }
+.arcadia.aero > m-page-restore > [m-restore-detail] { color: var(--w-head); font: 13px/1.4 var(--k-font); opacity: 1; }
 .arcadia.aero m-page-restore > [m-restore-action] { height: 27px; padding: 0 14px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1 var(--k-font); }
 .arcadia.aero m-page-restore > [m-restore-action]:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
 .arcadia.aero m-page-restore > [m-restore-action]:active { background: var(--w-btn-down); }

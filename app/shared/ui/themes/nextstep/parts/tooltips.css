@@ -1,0 +1,5 @@
+/* A tooltip: white, a black line round it, small words, no bevel; its key a letter after them. */
+.arcadia.nextstep m-tool-hint { position: fixed; z-index: 2147483632; display: flex; align-items: center; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 20px; box-sizing: border-box; padding: 0 7px 1px; border: 1px solid #000000; border-radius: 0; background: #ffffff; box-shadow: none; color: #000000; font: 12px/17px var(--n-font); overflow-wrap: anywhere; pointer-events: none; }
+.arcadia.nextstep m-tool-hint kbd { margin-left: 9px; padding: 0; background: none; color: #000000; font: 12px/17px var(--n-keys); white-space: nowrap; }
+/* A row's: its name in a black strip, as over the Dock's tiles. */
+.arcadia.nextstep m-tool-hint[m-kind="row"] { border-color: #000000; background: #000000; box-shadow: inset 1px 1px 0 #aaaaaa; color: #ffffff; font-size: 11px; line-height: 15px; }

@@ -1,0 +1,25 @@
+/* A page on its way: the turning stripes, in the title bar beside the page's name. */
+.aqua .loader { position: absolute; left: 50%; top: 3px; width: 110px; height: 10px; margin-left: -55px; overflow: hidden; border-radius: 5px; background: var(--list); box-shadow: 0 0 0 1px var(--edge); opacity: 0; visibility: hidden; pointer-events: none; }
+.aqua .loader-bar { position: absolute; inset: 0 -32px 0 0; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 8%) 48%, transparent 52%, rgb(255 255 255 / 30%)), repeating-linear-gradient(135deg, #5b9ae8 0 8px, #d6e8fc 8px 16px); background-size: auto, 32px 100%; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: auto; right: 12px; top: calc(12px - var(--k-strip)); width: 84px; margin: 0; visibility: hidden; }
+.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { right: 42px; }
+.arcadia.aqua.loading .loader, .arcadia.aqua.loading:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { opacity: 1; visibility: visible; }
+/* The page pulled or swept with two fingers: a drop of gel in from the edge, blue once letting go would do it. */
+.aqua .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--gel-words); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.arcadia.aqua .gesture svg.k-i { width: 19px; height: 19px; }
+.aqua .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.aqua .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
+.aqua .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.aqua .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 36px), -50%); }
+.aqua .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 36px), -50%); }
+.aqua .gesture.swipe.forward .line-icon { scale: -1 1; }
+.aqua .gesture.armed { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 80%), rgb(255 255 255 / 18%) 88%, transparent), var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--blue-words); }
+.aqua .gesture.done { opacity: 0; transition: opacity 200ms ease 160ms, translate 300ms ease; }
+.aqua .gesture.swipe.back.done { translate: 28px 0; }
+.aqua .gesture.swipe.forward.done { translate: -28px 0; }
+.aqua .gesture.leaving { transition: opacity 160ms ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.aqua.loading .loader-bar { animation: aqua-barber 900ms linear infinite; }
+  .aqua .gesture.pull.done .line-icon { animation: aqua-spin 520ms linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .aqua .gesture, .aqua .gesture .line-icon { animation: none !important; transition: none; translate: none; } }

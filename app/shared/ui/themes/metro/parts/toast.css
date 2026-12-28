@@ -1,0 +1,13 @@
+/* A toast: a band of the accent over the page's top, in from above; its button (Undo) at the end. */
+.metro .toast-slot { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px)); left: var(--card-left); right: var(--card-far); z-index: 60; overflow: hidden; pointer-events: none; }
+.metro[data-side="right"] .toast-slot { left: var(--card-far); right: var(--card-left); }
+/* (Never over a notice: along the page's foot then.) */
+.metro m-notice:not(:empty) ~ .toast-slot { top: auto; bottom: var(--card-inset); }
+.metro .toast-pill { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 6px 12px 6px 20px; border-radius: 0; background: var(--fill); color: #fff; font: 400 17px/1.412 var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.metro .toast-text { flex: 1; min-width: 0; padding: 5px 0; }
+.metro .toast-pill .toast-action { flex: none; min-width: 88px; min-height: 34px; padding: 2px 14px; border: 2px solid #fff; border-radius: 0; background: none; color: #fff; font: inherit; font-size: 16px; line-height: 1.25; text-transform: lowercase; cursor: default; pointer-events: auto; }
+.metro .toast-pill .toast-action:hover { background: rgb(0 0 0 / 22%); }
+.metro .toast-pill .toast-action:active { background: #fff; color: var(--fill); }
+.metro .toast-pill .toast-action:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .metro .toast-pill { animation: metro-fall 300ms var(--metro-out); } .metro m-notice:not(:empty) ~ .toast-slot .toast-pill { animation-name: metro-lift; } }
+@keyframes metro-lift { from { transform: translateY(100%); } }

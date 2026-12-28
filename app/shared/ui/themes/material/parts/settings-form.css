@@ -1,0 +1,51 @@
+/* A group of settings: a surface a row, 2 px apart, the group's ends rounder (Android's own). */
+.material .settings-form { color: var(--on-surface); font: 15px/22px var(--k-font); }
+.material .setting-group + .setting-group { margin-top: 24px; }
+.material .group-label { margin: 0 0 10px 4px; color: var(--primary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.material .setting-rows { display: flex; flex-direction: column; gap: 2px; border-radius: 22px; overflow: clip; }
+.material .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; box-sizing: border-box; min-height: 64px; margin: 0; padding: 12px 18px 12px 20px; border-radius: 6px; background: var(--k-page-card); }
+.material .setting.joined { min-height: 0; margin-top: -10px; padding-top: 0; }
+.material .setting.stacked { flex-direction: column; align-items: stretch; gap: 10px; }
+.material .setting.disabled > * { opacity: .5; }
+.material .setting.info { justify-content: flex-start; gap: 12px; min-height: 0; background: none; color: var(--on-surface-variant); font-size: 13.5px; line-height: 19px; text-wrap: pretty; }
+.material .setting.info.ready { background: var(--k-page-card); color: inherit; font-size: 15px; line-height: 22px; }
+/* (After a line of words with no surface, and before one, the list has its ends again.) */
+.material .setting.info:not(.ready) + .setting:not(.info), .material .setting.info:not(.ready) + .setting.ready { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.material .setting:is(.ready, :not(.info)):has(+ .setting.info:not(.ready)) { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+.arcadia.material .settings-form svg.ready-mark { flex: none; width: 22px; height: 22px; color: var(--primary); }
+.material .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.material .settings-form .label { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.material .settings-form .help { color: var(--on-surface-variant); font-size: 13.5px; line-height: 19px; text-wrap: pretty; }
+.material .settings-form .help.error { color: var(--danger); }
+.material .settings-form ::placeholder { color: var(--on-surface-variant); opacity: 1; }
+.material .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 0; border-radius: 12px; outline: none; background: var(--sc-highest); color: var(--on-surface); box-shadow: none; font: inherit; font-size: 14px; }
+.material .settings-form :is(select, input, textarea):focus-visible, .material .settings-form input.recording { box-shadow: inset 0 0 0 2px var(--ring); }
+.material .settings-form select { -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: min(56%, 260px); height: 40px; padding: 0 34px 0 16px; border-radius: 20px; background: var(--drop), var(--sc-highest); font-weight: 500; text-overflow: ellipsis; cursor: default; }
+.material .settings-form select:hover { background: var(--drop), color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest)); }
+.material .settings-form input.number { flex: none; width: 88px; height: 40px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.material .settings-form input.shortcut { flex: none; width: 140px; height: 40px; padding: 0 12px; font-weight: 600; text-align: center; cursor: default; }
+.material .settings-form input.shortcut.recording { background: var(--primary-container); color: var(--on-primary-container); }
+.material .settings-form input.color { flex: none; width: 56px; height: 36px; padding: 4px; border-radius: 18px; cursor: default; }
+.material .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.material .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 14px; }
+.material .settings-form textarea { width: 100%; min-height: 84px; padding: 12px 16px; border-radius: 16px; line-height: 20px; resize: vertical; }
+/* The switch, its check in the thumb. */
+.material .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; display: block; width: 52px; height: 32px; margin: 0; padding: 0; border-radius: 16px; background: var(--sc-highest); box-shadow: inset 0 0 0 2px var(--k-knob-off); cursor: default; }
+.material .settings-form input.toggle::before { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; margin: 0; border: 0; border-radius: 50%; background: var(--k-knob-off); box-shadow: none; transform: scale(.667); }
+.material .settings-form input.toggle::after { content: ""; position: absolute; top: 9px; left: 34px; box-sizing: border-box; width: 7px; height: 12px; margin: 0; border: solid var(--primary); border-width: 0 2px 2px 0; border-radius: 0; background: none; opacity: 0; transform: rotate(42deg) scale(.5); }
+.material .settings-form input.toggle:checked { background: var(--primary); box-shadow: none; }
+.material .settings-form input.toggle:checked::before { background: var(--on-primary); transform: translateX(20px); }
+.material .settings-form input.toggle:checked::after { opacity: 1; transform: rotate(42deg); }
+.material .settings-form input.toggle:hover::before { box-shadow: 0 0 0 8px var(--k-hover); }
+.material .settings-form input.toggle:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.material .setting-button { flex: none; box-sizing: border-box; max-width: 60%; height: 40px; padding: 0 20px; overflow: hidden; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); font: 600 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.material .setting-button:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
+.material .setting-button:active { border-radius: 12px; }
+.material .setting-button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.material .setting-button:disabled { background: var(--sc-highest); color: var(--on-surface); opacity: .5; }
+@media (prefers-contrast: more) { .material .setting { box-shadow: inset 0 0 0 1px var(--k-knob-off); } }
+@media (prefers-reduced-motion: no-preference) {
+  .material .settings-form input.toggle::before { transition: transform 240ms var(--spring); }
+  .material .settings-form input.toggle::after { transition: opacity 120ms linear, transform 240ms var(--spring); }
+  .material .setting-button { transition: border-radius 220ms var(--spring); }
+}

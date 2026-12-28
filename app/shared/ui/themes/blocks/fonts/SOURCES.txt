@@ -10,3 +10,8 @@ familjen-grotesk-latin.woff2       https://fonts.gstatic.com/s/familjengrotesk/v
 Licence (SIL Open Font License 1.1), from the google/fonts repository:
 OFL-FamiljenGrotesk.txt            https://raw.githubusercontent.com/google/fonts/main/ofl/familjengrotesk/OFL.txt
 Copyright 2021 The Familjen Grotesk Project Authors (https://github.com/Familjen-Sthlm/Familjen-Grotesk)
+
+margin-planes.woff2                Margin Planes, the headings' face: drawn for Margin on 2026-12-28, capitals, figures and
+                                   a little punctuation, each a few upright rectangles on a grid 13 high (bars 3 thick);
+                                   small letters are drawn as capitals. What it lacks is in Familjen Grotesk.
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

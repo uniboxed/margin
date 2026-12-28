@@ -1,0 +1,42 @@
+/* The theme store: a folder's window, its name in the stripes; the kinds a row of cells, the themes framed pictures in their own
+   colors with their names under them. */
+@layer margin-theme-store {
+  :host { font: 400 16px/20px var(--k-font); }
+  .s-bar { position: relative; flex: none; display: flex; justify-content: center; height: 18px; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--wht) 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 100% / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--wht) 0 0) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(transparent 0 1px, var(--blk) 1px 2px), var(--wht); }
+  .s-bar h1 { height: 17px; padding: 1px 6px 0; background: var(--wht); font: 700 16px/16px var(--k-font); }
+  .s-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 7px 10px; border-bottom: 1px solid var(--blk); }
+  .s-gap { flex: 1; }
+  .s-kinds { flex: none; padding: 7px 10px; border-bottom: 3px double var(--blk); }
+  .s-kinds:empty, .s-tools:not(:has(button, select, input)), .pick > svg { display: none; }
+  .s-kinds:empty + .body { border-top: 1px double var(--blk); }
+  .pick, .seg, .face, .big, .th, .th span, .back, .sw, .ink, .any, .crumb { border-radius: 0; }
+  .pick { height: 21px; background: none; gap: 7px; }
+  .pick:hover { background: none; }
+  .pick i { margin: 0; padding: 0; color: var(--blk); }
+  .pick select { height: 21px; }
+  .find > svg { left: 5px; z-index: 1; opacity: 1; }
+  .find input { padding-left: 25px; }
+  .seg { gap: 0; padding: 0; background: none; }
+  .seg button, .groups button { height: 20px; margin: 0 0 0 -1px; padding: 0 9px; }
+  .groups { gap: 5px 0; margin: 0; padding-left: 1px; }
+  .seg { padding-left: 1px; }
+  .body { padding: 14px 16px 40px; background: var(--wht); }
+  .face, .big, .th span { border-radius: 0; box-shadow: 0 0 0 1px var(--blk); }
+  .card:hover .face { box-shadow: 0 0 0 1px var(--blk), 0 0 0 2px var(--wht), 0 0 0 4px var(--blk); }
+  .cap { padding-top: 7px; border-radius: 0; }
+  .cap b { justify-self: start; max-width: 100%; padding: 0 3px; font: 700 16px/18px var(--k-font); }
+  .card:hover .cap b { background: var(--blk); color: var(--wht); }
+  .cap .line, .used, .soft, .th, .facts dt, .opt small { color: var(--blk); font: 300 12px/14px var(--k-font); }
+  .cap .line { padding: 1px 3px 0; }
+  .th[aria-pressed="true"] { font-weight: 300; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 1px var(--blk), 0 0 0 2px var(--wht), 0 0 0 4px var(--blk); }
+  .head h1 { font: 700 16px/20px var(--k-font); }
+  .head p, .lead { font: 400 16px/20px var(--k-font); color: var(--blk); }
+  .one h2, .foot h2 { font: 700 16px/20px var(--k-font); }
+  .ui-row { min-height: 40px; border-color: var(--blk); }
+  .ink { width: 20px; height: 16px; box-shadow: inset 0 0 0 1px var(--blk); }
+  .sw[aria-pressed="true"], .any[data-on] { box-shadow: 0 0 0 2px var(--blk); }
+  .any { height: 20px; background: none; box-shadow: 0 0 0 1px var(--blk); color: var(--blk); }
+  .link, .undo { color: var(--blk); border-radius: 0; }
+  .line.no { color: var(--blk); font-weight: 700; }
+}

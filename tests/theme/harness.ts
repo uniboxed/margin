@@ -639,7 +639,10 @@ const withRuntime = Object.assign(T, {
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
-    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: loader.textContent ?? '' } : null };
+    // (The words it says: a part of it only for the eye, a window's title bar drawn over them, isn't said.)
+    const said = loader?.cloneNode(true) as Element | undefined;
+    said?.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: said?.textContent ?? '' } : null };
   },
   // Margin's start screen (ui/runtime.ts followStartup): the page `loading` as Margin starts (host.pageStarting), held
   // up with `stuck` (host.pageStuck; null: not), drawn again. Answers `<m-startup>`'s box, what's on top at a few points
@@ -1065,6 +1068,7 @@ const withRuntime = Object.assign(T, {
   // The page card's state as the theme's root has it now (`m-page-state`).
   rtPageStateNow() { return rt.runtime!.view.rootElement()?.getAttribute('m-page-state') ?? null; },
   rtComputed(selector: string, prop: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
+  rtComputedNth(selector: string, nth: number, prop: string) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
   // Whether an element is drawn: in the layout, not hidden, not transparent.
   // Drawn, whatever its opacity this instant: for what blinks or fades, which rtVisible would call hidden in the moment
   // it's faded out.
@@ -1487,12 +1491,19 @@ const withRuntime = Object.assign(T, {
     });
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, height: r.height, classes: [...row.classList], parts: controls.filter((c) => c.action === 'split.focus'), controls: controls.filter((c) => c.action !== 'split.focus') };
   },
-  // Another space than the one shown: its id, and where its button in the bottom bar is.
+  // Another space than the one shown: its id, and where its button is (in the bottom bar, or its name beside the title,
+  // which the sidebar's edge may cut off: a place on it that shows, the middle first).
   rtOtherChip() {
     const spaceId = rt.runtime!.vm!.spaces.find((s) => !s.active)!.id;
-    const el = [...rt.target.querySelectorAll('[m-drop], a, button')].find((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
-    const b = el?.getBoundingClientRect();
-    return b ? { id: spaceId, x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
+    const all = [...rt.target.querySelectorAll('[m-drop], a, button')].filter((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
+    for (const el of all) {
+      const b = el.getBoundingClientRect();
+      for (const along of [1 / 2, 1 / 4, 1 / 8, 1 / 16]) {
+        const x = b.left + b.width * along, y = b.top + b.height / 2;
+        if (el.contains(rt.target.elementFromPoint(x, y))) return { id: spaceId, x, y };
+      }
+    }
+    return null;
   },
   // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
   // as `split:<id>`, by where each is on the screen.

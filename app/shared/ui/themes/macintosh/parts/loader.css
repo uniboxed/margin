@@ -1,0 +1,40 @@
+/* A page opening: the wristwatch in the middle of the window, Margin's words under it. The hand goes round in quarters. */
+.macintosh .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
+.macintosh .opening-mark { grid-area: 1 / 1; position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
+.macintosh .mac-time { display: block; }
+.macintosh .mac-time > :is(.h0, .h1, .h2, .h3) { opacity: 0; animation: mac-hand 1.2s steps(1) infinite; }
+.macintosh .mac-time > .h1 { animation-delay: .3s; }
+.macintosh .mac-time > .h2 { animation-delay: .6s; }
+.macintosh .mac-time > .h3 { animation-delay: .9s; }
+@keyframes mac-hand { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
+.macintosh .opening-icon { display: none; }
+.macintosh .opening-label { position: absolute; top: calc(100% + 10px); max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--blk); font: 400 16px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.macintosh[m-page-state] .opening-label { color: var(--blk); font-weight: 400; }
+/* Put away, or in another window: no watch, its picture in a dotted frame. */
+.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { background: var(--dotted-i); }
+.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark.with-icon > .mac-time { display: none; }
+.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .mac-time > * { animation: none; }
+.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { display: block; width: 32px; height: 32px; object-fit: contain; filter: var(--bit); mix-blend-mode: difference; }
+.arcadia > m-page-picture { background: var(--p-desk); }
+.arcadia > m-page-picture > [m-picture-label] { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); }
+/* Margin's start, and a pane of a split: Margin's own boxes, with a track instead of the watch: a black piece steps along it. */
+.arcadia.macintosh > m-startup, .arcadia.macintosh m-pane > m-pane-loader { background: var(--wht); color: var(--blk); font: 400 16px/20px var(--k-font); }
+.arcadia.macintosh > m-startup > [m-startup-spin] { display: none; }
+.arcadia.macintosh > m-startup::before, .arcadia.macintosh m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 132px; height: 14px; border: 1px solid var(--blk); background: var(--p-light); }
+.arcadia.macintosh > m-startup::after { content: ""; grid-area: 1 / 1; width: 26px; height: 12px; margin-right: 104px; background: var(--blk); animation: mac-track 1s steps(4) infinite; }
+@keyframes mac-track { to { transform: translateX(104px); } }
+.arcadia.macintosh > m-startup [m-startup-action] { position: relative; isolation: isolate; min-width: 59px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); box-shadow: none; font: 700 16px/16px var(--k-font); }
+.arcadia.macintosh > m-startup [m-startup-action]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); }
+.arcadia.macintosh > m-startup [m-startup-action]:active { background: var(--face-on); color: var(--wht); }
+.arcadia.macintosh m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "icon" auto "mark" 14px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; }
+.arcadia.macintosh m-pane > m-pane-loader::before { grid-area: mark; }
+.arcadia.macintosh m-pane-loader > img[m-pane-icon] { grid-area: icon; filter: var(--bit); mix-blend-mode: difference; }
+.arcadia.macintosh m-pane-loader > m-pane-spinner { grid-area: mark; width: 26px; height: 12px; margin-right: 104px; border: 0; border-radius: 0; background: var(--blk); animation: mac-track 1s steps(4) infinite; }
+.arcadia.macintosh m-pane-loader[m-with-icon] > m-pane-spinner { width: 26px; height: 12px; }
+.arcadia.macintosh m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font: 400 16px/20px var(--k-font); }
+@media (prefers-reduced-motion: reduce) {
+  .macintosh .mac-time > * { animation: none !important; }
+  .macintosh .mac-time > .h1 { opacity: 1; }
+  .arcadia.macintosh > m-startup::after, .arcadia.macintosh m-pane-loader > m-pane-spinner { width: 130px; margin: 0; background: var(--p-gray); animation: none; }
+  .arcadia.macintosh m-pane-loader[m-with-icon] > m-pane-spinner { width: 130px; }
+}

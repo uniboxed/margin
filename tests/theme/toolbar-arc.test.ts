@@ -183,6 +183,29 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
+  test('the site\'s panel hangs from an address at the top and stands on one at the window\'s bottom, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      await mount(page, 1200);
+      await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
+      const panel = page.locator('m-site-panel'), address = page.locator('.address-bar');
+      const opened = async () => {
+        await page.locator('m-site-tools [data-tool=controls]').click();
+        await panel.waitFor();
+        const at = (await panel.boundingBox())!, bar = (await address.boundingBox())!;
+        await page.keyboard.press('Escape');
+        return { top: at.y, bottom: at.y + at.height, bar: [bar.y, bar.y + bar.height] };
+      };
+      const hung = await opened();
+      assert.ok(hung.top >= hung.bar[1], `under it: ${JSON.stringify(hung)}`);
+      // (As a look with its address at the foot of the sidebar has it.)
+      await page.addStyleTag({ content: '.address-bar { position: fixed !important; left: 8px; bottom: 120px; z-index: 9; width: 230px; }' });
+      const stood = await opened();
+      assert.ok(stood.bottom <= stood.bar[0] && stood.top >= 6, `over it, in the window: ${JSON.stringify(stood)}`);
+    } finally { await browser.close(); }
+  });
+
   test('one press of a browser\'s control at a time: a second one is no error, one while the extensions are read waits for them, in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

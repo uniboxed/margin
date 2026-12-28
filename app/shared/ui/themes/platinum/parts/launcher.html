@@ -1,0 +1,69 @@
+  <!-- A new tab: the bare desktop, Find on it, the pins as icons on the desktop as disks were, what was archived in a list window. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher">
+      <div class="desk-windows">
+        <m-if test="launcher.canSearch"><section class="desk-find pt-win">
+          <div class="pt-bar" aria-hidden="true"><span class="pt-rib"></span><span class="pt-name"><!-- icon: search --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>Find</span></span><span class="pt-rib"></span></div>
+          <div class="pt-body"><div class="search-field"><span class="pt-word" aria-hidden="true">Find:</span><input class="launcher-query pt-field" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off"></div></div>
+        </section></m-if>
+        <m-if test="launcher.hasArchive">
+          <section class="archive-section pt-win">
+            <div class="pt-bar" aria-hidden="true"><span class="pt-rib"></span><h2 class="pt-name"><!-- icon: archive --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>Recently archived</span></h2><span class="pt-rib"></span></div>
+            <div class="pt-body">
+              <div class="archive-head" aria-hidden="true"><span class="pt-th">Name</span><span class="pt-th pt-sorted">Archived</span></div>
+              <ul class="archive-list">
+                <m-for each="launcher.archive" as="a">
+                  <li class="archive-item">
+                    <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                      <m-if test="a.icon"><img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else></m-if>
+                      <span class="title">{{a.title}}</span>
+                      <span class="when">{{a.ago}}</span>
+                    </a>
+                  </li>
+                </m-for>
+              </ul>
+              <m-if test="launcher.more"><div class="archive-foot pt-strip"><button class="archive-more pt-btn" m-action="launcher.more">{{launcher.moreLabel}}</button></div></m-if>
+            </div>
+          </section>
+        </m-if>
+        <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+        <m-if test="launcher.hasSettings">
+          <section class="settings pt-win" m-class:open="{{launcher.settingsOpen}}">
+            <div class="pt-body">
+              <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+              <m-if test="launcher.canSearch"><div class="settings-summary"><button class="pt-btn" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open">Settings</button></div></m-if>
+              <m-settings class="settings-slot"></m-settings>
+            </div>
+          </section>
+        </m-if>
+      </div>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2>Pinned</h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

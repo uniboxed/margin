@@ -8,7 +8,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Harness } from './harness.ts';
 import { closeOwn, mountOwn, openOwn, OWN_VIEWS, ownPage, readOwn, type OwnView } from './own-page.ts';
-import { harnessScript, themesInScope } from './package.ts';
+import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 
 declare const T: Harness;
@@ -40,8 +40,9 @@ for (const [engineName, engine] of ENGINES) {
             if (!store) await closeOwn(page);
           }
         }
+        const picker = await page.locator('m-picker').count() > 0; // (Edit Theme Color drawn by the theme: its buttons are picker-part.test.ts's)
         await page.close();
-        return { controls, wrong, errors };
+        return { controls, wrong, errors, picker };
       };
       const model = await every('arcadia');
       for (const view of VIEWS) if (view !== 'tooltip') assert.ok(model.controls.get(view)!.size > 1, `${view} has its controls`);
@@ -53,8 +54,7 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(theme, async () => {
             const it = theme === 'arcadia' ? model : await every(theme);
             // (In Luna the theme's page is another theme's, with its own options.)
-            // (A color editor of the theme's own turns “Texture” into buttons and “Texture amount”.)
-            for (const [view, all] of model.controls) if (theme !== 'luna' || view !== 'store-theme') assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c) && !(view === 'picker' && [...it.controls.get(view)!].some((own) => own.startsWith(`${c} `)))), [], `${view} has every control`);
+            for (const [view, all] of model.controls) if ((theme !== 'luna' || view !== 'store-theme') && (view !== 'picker' || !it.picker)) assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
             assert.deepEqual(it.wrong, []);
             assert.deepEqual(it.errors, []);
           });
@@ -77,8 +77,9 @@ for (const [engineName, engine] of ENGINES) {
         await mountOwn(page, id, { shown: 'picker' });
         const panel = await openOwn(page, 'picker'), box = (await panel.boundingBox())!;
         assert.ok(box.y >= 0 && box.y + box.height <= 420, `${id}: ${Math.round(box.y)} to ${Math.round(box.y + box.height)}`);
-        assert.equal(Math.round((await panel.locator('.field').boundingBox())!.height), 250, id);
-        await panel.locator('.done').click(); // (scrolled to, as by a wheel or Tab)
+        // (Windows 95 has its own, with a field of its own height.)
+        if (id !== 'gray') assert.equal(Math.round((await panel.locator('.field').boundingBox())!.height), 250, id);
+        await panel.getByRole('button', { name: 'Done', exact: true }).click(); // (scrolled to, as by a wheel or Tab)
         await panel.waitFor({ state: 'detached' });
         await page.close();
         assert.deepEqual(errors, []);

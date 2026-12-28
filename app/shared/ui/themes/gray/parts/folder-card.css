@@ -1,0 +1,14 @@
+.gray .folder-card { display: flex; flex-direction: column; width: min(300px, 100vw - 16px); max-height: min(380px, 100vh - 16px); }
+.gray .folder-find { flex: none; padding: 6px 5px; }
+.gray .folder-find .g-field { width: 100%; }
+.gray .folder-find input::placeholder { color: var(--grayed); }
+.gray .folder-tabs { min-height: 0; margin: 0 5px 5px; padding: 2px; overflow-x: hidden; }
+.gray .folder-tab { display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; padding: 0 5px; border-radius: 0; text-align: left; }
+.gray .folder-tab > .avatar { flex: none; width: 16px; height: 16px; }
+.gray .folder-words { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.gray .folder-words > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gray .folder-words > span { flex: 1 1 58%; }
+.gray .folder-words > small { flex: 0 1 auto; max-width: 42%; color: var(--quiet); font-size: 11px; }
+.gray .folder-tab[m-chosen] { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .folder-tab[m-chosen] small { color: inherit; }
+.gray .folder-none { margin: 0 5px 5px; padding: 14px; text-align: center; color: var(--quiet); }

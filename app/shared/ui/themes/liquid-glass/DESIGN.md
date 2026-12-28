@@ -1,0 +1,108 @@
+# Liquid Glass
+
+The Mac of macOS 26 and 27. Everything floats: the space's own light lies under the whole window, the sidebar is one pane of
+glass over it, and on the pane stand a few clear capsules. Every shape, icon and picture here is our own.
+
+## The one idea
+
+**One pane, a few drops.** The light is the space's colour and two neighbours of it. The pane lets it through. What you press
+is a drop of clear glass on the pane, and the list goes out under the drops at both ends. Nothing is painted into pages: the
+page is a rounded card 8 from the window's edge.
+
+It is not Mac OS X (gel and stripes, nothing seen through), and not Arcadia (one colour, one card, no layers).
+
+## Glass, and how little of it
+
+- Two drawings from one sheet. Plain first: clear fills, bright rims, soft shadows, with no blur at all. Then, in Margin's own
+  window on macOS 26 and later, one block at the end of `look.css` puts the system's glass in their place.
+- At most seven panes at once: the sidebar's, its four or five capsules, and one thing that floats (the command bar has two).
+  Never one to a row, never glass on glass that moves.
+- The kinds are regular for the pane and what floats, `-subdued` for the capsules: nearest to the Mac's own at half tint.
+- A glass element is cut to its box and has no shadow past it, since the system's glass grows to cover all it paints.
+- Increase Contrast: solid panes with a dark line round them, no glass. Reduce Transparency: solid fills, no glass.
+
+## Type
+
+The system's font. Weight says what a word is; size changes little.
+
+| Where | Size/line, weight |
+| --- | --- |
+| A page's title (Settings, Brief, a new tab's settings) | 26/32, 700 |
+| The space's name, the fields of the command bar and a new tab | 20/26, 700 and 450 |
+| A section of the Library, a new tab's headings | 17/22, 700 |
+| A panel's title, a question | 15/20, 700 |
+| The command bar's rows, a page on its way | 14/20, 450 and 500 |
+| Rows, menus, buttons, settings | 13/18, 450 to 590 |
+| What explains, times, tips, small buttons | 12/16, 450 to 600 |
+| A second line under a name, keys | 11/14 |
+
+## Spacing and corners
+
+Corners go in steps, each one its own distance inside the next, so that curves run side by side.
+
+| What | Corner |
+| --- | --- |
+| The pane, a card over the page, a dialog | 22 to 26 |
+| The page | 18 |
+| Fields, buttons, the foot, the player | half their height |
+| Menus | 15, their rows 9, their margin 6 |
+| Rows of the list | 11 |
+
+The pane stands 8 from the window's edge, what's in it 10 from the pane's, capsules 8 from each other. A row is 32 high and
+2 from the next, its icon 17, 9 from its words. The list goes 26 under the drops and fades there.
+
+## Colours
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `--panel-fill` | white 52% | `#24252b` 58% |
+| `--glass` | white 68% to 46% | white 15% to 9% |
+| `--k-active`, the lens | white 86% | white 19% |
+| `--sheet`, what floats | `#f8f8fb` | `#2b2b31` |
+| `--k-page`, `--k-page-card` | `#f5f5f8`, `#ffffff` | `#18191c`, `#27282d` |
+| `--k-fg`, `--k-muted` | black 87%, 64% | white 94%, 70% |
+| `--blue` | the Mac's accent, dark enough for white words | the same |
+| `--danger` | `#c4162a` | `#ff7b74` |
+
+The space's colour is the light. The accent is for what's chosen and for the one main button.
+
+## States
+
+| | |
+| --- | --- |
+| Under the pointer | A little darker (lighter by night), the same shape |
+| Pressed | Twice that; a picture in a round button shrinks a little and springs back |
+| In front | The lens: a clear drop with a bright rim |
+| Chosen in a menu, the command bar, Settings | The accent, white words |
+| Focus | A soft ring of the accent, 3 wide; inside its box in the sidebar |
+| Off | A third as strong, or not there where its room is needed (the player) |
+| Edited in place | The same words at the same place, nothing round them |
+
+## Motion
+
+Only `transform` and `opacity`. One spring, `--spring`, which goes 1% past its end and settles.
+
+- A menu fades in, 90 ms, and out, 130. The one from + grows from its button, 240.
+- A card over the page grows from 96%, 300 ms. A dialog, a toast and a notice move into place, 260.
+- A switch's drop runs across, 320. The + turns to a ×.
+- A page on its way: a ring turns round its icon, once a second.
+- With Reduce Motion nothing moves; what comes is there.
+
+## What each part is modelled on
+
+| Part | Model |
+| --- | --- |
+| Sidebar, page | A [sidebar](https://developer.apple.com/design/human-interface-guidelines/sidebars) of macOS 26: inset, the window's light going on behind it |
+| Glass | Apple's [materials](https://developer.apple.com/design/human-interface-guidelines/materials) and [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass): glass for controls and navigation, never for content |
+| Back, forward, reload | A [toolbar](https://developer.apple.com/design/human-interface-guidelines/toolbars)'s group: three in one capsule |
+| Window buttons | The Mac's three lights, ours with some of the space's colour; their signs with the pointer near |
+| Spaces, Library, + | A floating tab bar, the one in front under a lens |
+| Player | Music's capsule: picture, words, controls in one line |
+| Command bar | Spotlight in macOS 26: one large capsule, its results on a pane under it |
+| Menus | [Menus](https://developer.apple.com/design/human-interface-guidelines/menus) with their icons at the left |
+| Settings | System Settings: a floating sidebar, coloured square icons, inset cards, capsule pop-ups, wide switches |
+| Questions | An [alert](https://developer.apple.com/design/human-interface-guidelines/alerts): words at the left, buttons stacked, full width |
+| Notice | A notification with its buttons under it |
+| The site's card | Control Center: tiles, and discs filled while a thing is on |
+| Library | The Finder's and Photos' sidebar with its sections, the content on cards |
+| New tab | Safari's start page: a field, tiles, an inset list |

@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
+import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themeDir, themesInScope } from './package.ts';
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
@@ -39,6 +39,8 @@ const script = harnessScript();
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, [], ['.margin-sidebar'], null, '.margin-sidebar'],
   ['my-theme', EXAMPLE, [], [], null, null],
+  // (Mac OS X's sidebar out over the page is a striped window of its own: the space's colors stay on the desktop.)
+  ['aqua', themeDir('aqua'), [], ['.margin-sidebar'], null, null],
 ] as const);
 
 const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' };
@@ -76,6 +78,10 @@ for (const [engineName, engine] of ENGINES) {
           const shot = async () => decodePng(await page.screenshot({ animations: 'disabled' }));
           const layout = async () => (await ev(() => T.rtLayouts())).at(-1)!;
 
+          // A look whose sidebar is a solid window of its own (Mac OS 9's, KDE Plasma's …): the background is the desktop
+          // round it, its words are on the window's own gray (their contrast is theme-audit's). Told by what's drawn.
+          let solid = false;
+
           await mount();
           await page.emulateMedia({ colorScheme: 'light', reducedMotion: null, contrast: null });
 
@@ -111,6 +117,21 @@ for (const [engineName, engine] of ENGINES) {
             // window has its own frame there, or the page to its edge: the sidebar's edge, beside its rows.)
             const at = isLook ? [2, H - 260] : [W - 2, H - 2];
             const ground = await ev(([x, y]) => T.rtBackgroundAt(x, y), at);
+            if (isLook && id !== 'arcadia') {
+              const shows = async (points: number[][]) => {
+                const want = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
+                return points.filter(([x, y], i) => want[i] && close(px(x, y), (want[i]!.match(/\d+/g) ?? []).map(Number))).length / points.length;
+              };
+              const bar = (await ev(() => T.rtRect('.margin-sidebar')))!;
+              const grid = (x0: number, y0: number, x1: number, y1: number, d: number) => { const out: number[][] = []; for (let y = y0; y < y1; y += d) for (let x = x0; x < x1; x += d) out.push([Math.round(x), Math.round(y)]); return out; };
+              solid = await shows(grid(bar.left + 2, bar.top + 2, bar.right - 2, bar.bottom - 2, 9)) < 0.2;
+              // (Then it shows round the windows: at the window's rim, or between them.)
+              if (solid) {
+                const out = grid(1, 1, W - 1, H - 1, 4).filter(([x, y]) => x < l.left || x > W - l.right || y < l.top || y > H - l.bottom);
+                assert.ok(await shows(out) > 0.02, `the background seen round its windows: ${await shows(out)} of what isn't the page`);
+                return;
+              }
+            }
             assert.ok(ground && close(px(at[0], at[1]), (ground.match(/\d+/g) ?? []).map(Number)), `the ground at ${at}: ${px(at[0], at[1])} vs ${ground}`);
           });
 
@@ -138,7 +159,7 @@ for (const [engineName, engine] of ENGINES) {
           });
 
           await tt.test('the text on the ground is Margin\'s', async () => {
-            for (const sel of onGround) {
+            for (const sel of solid ? [] : onGround) {
               const color = await ev((s) => { const el = __rt.target.querySelector(s); return el ? getComputedStyle(el).color : null; }, sel);
               assert.equal(color && hex(color), (await ev(() => T.rtVars(['--m-fg'])))!['--m-fg'], `${sel}: --m-fg`);
             }
@@ -261,6 +282,7 @@ for (const [engineName, engine] of ENGINES) {
               await mount('document', { sidebarPinnedOpen: false });
               await set(GRAINY);
               const hidden = await ev(() => T.rtBackground());
+              if (solid) return; // (nothing of it in a window with a ground of its own)
               assert.ok(hidden.float, 'drawn in the panel while it\'s hidden (ready as it comes out)');
               assert.equal(await ev((sel) => getComputedStyle(document.querySelector(sel)!.querySelector('margin-background')!).visibility, floatGround), 'hidden', 'hidden with it');
               await ev(() => __rt.runtime!.sidebar.show('toggle'));

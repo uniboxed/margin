@@ -11,6 +11,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
+import { ownParts } from '../../scripts/look-parts.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -132,8 +133,12 @@ for (const [name, engine] of ENGINES) {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
-          assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
-          assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          // (A look that owns the split may draw it around the pane, in the gap: as wide.)
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && !/ 0px 0px 0px 2px/.test(p.panes[1].ring), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          else {
+            assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          }
         }
         // Each pane a card of its own (2026-11-27): its edge on every side (the card's, where the card has one), the
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
@@ -637,7 +642,10 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.band && dv.height >= 52 && dv.height <= 60, `the band above pane ${i + 1}: ${dv.height}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
-          assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= dv.x - 20, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);
+          // (Windows Phone's grip is at the band's end, 36 wide. Macintosh's is a line across it, the name a title bar under that.)
+          const below = (id as string) === 'macintosh', grip = (id as string) === 'metro' ? dv.left + dv.width - 50 : below ? dv.left + dv.width : dv.x - 20;
+          if (below) assert.ok(dv.labelBox!.top > dv.y + 1, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.y])}`);
+          assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= grip, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);
           assert.ok(dv.labelColor && dv.labelColor !== dv.background, `its name readable: ${dv.labelColor} on ${dv.background}`);
         }
         assert.ok(p.panes[0].height > 0 && near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with the band between them: ${JSON.stringify(p.layout)}`);

@@ -116,7 +116,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const boost = page.locator('[data-boosts]');
         await openBoost();
         if (arcadiaBuilt(id)) {
-          assert.equal(await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth), 184);
+          const wide = await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth);
+          assert.ok(id === 'arcadia' ? wide === 184 : wide >= 170 && wide <= 260, `the editor's width: ${wide}`); // (a look's own, with its system's letters)
           for (const name of ['Zap', 'Code']) assert.equal(await boost.getByRole('button', { name, exact: true }).count(), 0, name + ': nothing that does nothing');
           assert.equal(await boost.locator('button:disabled').count(), 0);
           assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);

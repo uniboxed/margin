@@ -1,0 +1,15 @@
+  <!-- A question of Margin's: Be's alert over the window. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt b-win b-alert" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <svg aria-hidden="true" class="b-sign" viewBox="0 0 32 32"><polygon points="17,30 22,30 31,21 26,21" fill="#000" opacity=".38"/><polygon points="3,23 17,30 17,17.5 3,10.5" fill="#ffcb00" /><polygon points="17,30 26,21 26,8.5 17,17.5" fill="#b98900" /><polygon points="3,10.5 17,17.5 26,8.5 12,1.5" fill="#ffe680" /><polyline points="3,10.5 17,17.5 26,8.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="0.8"/><polyline points="17,17.5 17,30" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="0.8"/><polygon points="3,23 17,30 26,21 26,8.5 12,1.5 3,10.5" fill="none" stroke="#000" stroke-linejoin="round"/><g transform="matrix(1 .5 0 1 3 10.5)"><path d="M5.7 1.5h2.7l-.5 6.3H6.2z" fill="#000"/><rect x="5.8" y="8.9" width="2.5" height="2.2" fill="#000"/></g></svg>
+        <div class="prompt-title">{{prompt.title}}</div>
+        <div class="prompt-text">{{prompt.text}}</div>
+        <div class="prompt-actions">
+          <m-for each="prompt.actions" as="a">
+            <button class="b-btn" m-class:primary="{{a.primary}}" m-class:def="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

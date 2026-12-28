@@ -1,0 +1,71 @@
+<!-- The empty page: the workspace itself, with Find or Open on it: the field, the space's pins as pictures on a shelf, what was
+     archived last in a sunken list, and Settings. -->
+<template m-part="launcher">
+  <m-if test="launcher.brief">
+    <main class="brief-page">
+      <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+      <m-settings class="settings-slot"></m-settings>
+    </main>
+  <m-else>
+  <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings). -->
+  <m-if test="settingsTab">
+    <!-- part: settings -->
+  <m-else>
+  <main class="launcher">
+    <div class="nx-open" m-class:nx-behind="{{palette.open}}">
+      <span class="nx-pbar2" aria-hidden="true">Find or Open</span>
+      <m-if test="launcher.canSearch"><div class="search-field">
+        <span class="nx-glass" aria-hidden="true"></span>
+        <input class="launcher-query nx-field" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+      </div><m-else><m-if test="launcher.settingsPage"><m-else>
+      <!-- (Margin.app's own empty page has no field and no lists: the panel is there with the way to them.) -->
+      <div class="nx-ways"><span class="nx-glass" aria-hidden="true"></span><button class="nx-ask" aria-label="Search or enter address" m-action="palette.open">Search or Enter URL…</button></div>
+      <div class="nx-doors"><button class="nx-key" m-action="library.open">Library</button><button class="nx-key" m-action="palette.open">Open…</button></div>
+      </m-else></m-if></m-else></m-if>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2>Pinned</h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <span class="nx-pin"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if></span>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section">
+          <h2>Recently archived</h2>
+          <ul class="archive-list">
+            <m-for each="launcher.archive" as="a">
+              <li class="archive-item">
+                <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                  <m-if test="a.icon"><img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else></m-if>
+                  <span class="title">{{a.title}}</span>
+                  <span class="when">{{a.ago}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+          <m-if test="launcher.more"><button class="archive-more nx-key" m-action="launcher.more">{{launcher.moreLabel}}</button></m-if>
+        </section>
+      </m-if>
+      <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><div class="settings-summary"><button class="nx-key" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open">Settings</button></div></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+    </div>
+  </main>
+  </m-else>
+  </m-if>
+  </m-else>
+  </m-if>
+</template>

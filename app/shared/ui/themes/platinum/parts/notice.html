@@ -1,0 +1,13 @@
+  <!-- A note: a small palette at the page's corner, pale yellow, its words, its buttons in a row, a box that closes it. -->
+  <template m-part="notice">
+    <div class="notice pt-pal" role="status">
+      <div class="pt-pal-bar"><button class="notice-close pt-box" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"></button></div>
+      <div class="pt-pal-body">
+        <svg class="note-mark pt-px" viewBox="0 -.5 17 15" aria-hidden="true"><path class="p-n" stroke-width="1" d="M1 0h15M0 1h1m15 0h1M0 2h1m6 0h3m6 0h1M0 3h1m6 0h3m6 0h1M0 4h1m15 0h1M0 5h1m5 0h4m6 0h1M0 6h1m6 0h3m6 0h1M0 7h1m6 0h3m6 0h1M0 8h1m6 0h3m6 0h1M0 9h1m5 0h5m5 0h1M0 10h1m15 0h1M1 11h4m3 0h8M4 12h1m2 0h1M4 13h1m1 0h1M4 14h2"></path><path class="p-w" stroke-width="1" d="M1 1h15M1 2h6m3 0h6M1 3h6m3 0h6M1 4h15M1 5h5m4 0h6M1 6h6m3 0h6M1 7h6m3 0h6M1 8h6m3 0h6M1 9h5m5 0h5M1 10h15M5 11h3M5 12h2M5 13h1"></path></svg>
+        <span class="text">{{notice.text}}</span>
+        <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">
+          <button class="pt-btn" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+        </m-for></div></m-if>
+      </div>
+    </div>
+  </template>

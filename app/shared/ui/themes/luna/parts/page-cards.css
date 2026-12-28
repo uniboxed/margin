@@ -1,0 +1,6 @@
+/* What stands in the page's place: white paper, a yellow note for a slow browser, the welcome screen's blue as it starts. */
+@layer margin-page-cards {
+  .ui-note { color: inherit; }
+  &:where(m-pane-loader, m-pane-unopened) { background: var(--k-page); }
+  &:where(m-page-slow) > [m-slow-label] { padding: 3px 9px 4px; border: 1px solid var(--x-tip-edge); border-radius: 0; background: var(--x-tip); color: var(--x-tip-ink); font: 12px/1.4 var(--k-font); }
+}

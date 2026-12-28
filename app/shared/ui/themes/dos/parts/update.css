@@ -1,0 +1,8 @@
+.release-slot { flex: none; }
+.release-card { margin: 0 2px; padding: 0 9px; background: var(--d-hov); color: var(--d-hov-ink); outline: 0; }
+.release-card:focus-visible { background: var(--d-cur); color: var(--d-cur-ink); }
+.release-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.release-controls { display: none; }
+.release-card:is(:hover, :focus-visible, :focus-within) .release-controls { display: block; }
+.release-controls > button { display: block; width: 100%; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.release-controls > .restart { background: var(--d-dos); color: var(--d-dos-dim); padding: 0 9px; }

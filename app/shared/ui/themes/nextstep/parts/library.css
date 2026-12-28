@@ -1,0 +1,317 @@
+/* The Library: a second File Viewer in the sidebar's place, the page going aside for it. */
+.nextstep .library {
+  position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 9px 0 0; background: var(--ground); color: var(--n-fg); font: 13px/20px var(--n-font);
+  --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); -webkit-font-smoothing: antialiased;
+}
+.arcadia.nextstep .library { --l-top: 162px; --l-foot: 52px; --l-side: 164px; }
+.arcadia.nextstep:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.nextstep[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - max(56px, var(--k-side))); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.nextstep.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.nextstep[m-background].library-wide:not([m-sidebar-fixed]):not([m-page-slides]) .library { background: var(--m-bg); }
+.arcadia.nextstep[m-background][m-page-slides] .library { background: transparent; }
+.arcadia.nextstep[data-side="right"] .library { left: auto; right: 0; padding: 0 0 0 9px; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.nextstep[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.nextstep .nx-lib { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; border: solid #000000; border-width: 0 1px 1px 0; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) 0 100% / 100% 9px no-repeat, var(--n-face); container: nx-lib / inline-size; timeline-scope: --nx-found; }
+.nextstep .nx-lbar { position: relative; height: 22px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; font-weight: 700; line-height: 21px; text-align: center; }
+.nextstep .nx-lbar:not([data-front]) { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
+.nextstep .nx-lname { display: block; margin: 0 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .nx-lbar .nx-wb { position: absolute; z-index: 1; top: 3px; right: 3px; }
+.nextstep .nx-lbar .window-controls { display: none; }
+/* (The page's own bar has the window's three buttons; a sidebar standing beside an app has them here.) */
+.arcadia.nextstep[m-sidebar-fixed] .nx-lbar .window-controls { display: contents; }
+.arcadia.nextstep[m-sidebar-fixed] .nx-lbar .nx-lclose { display: none; }
+.nextstep .nx-lbar .nx-lw-min { left: 3px; right: auto; }
+.nextstep .nx-lbar .nx-lw-full { right: 22px; }
+/* The path. */
+.nextstep .nx-path { position: absolute; left: 8px; right: 8px; top: 62px; display: flex; align-items: flex-start; box-sizing: border-box; height: 92px; padding: 7px 0 0 12px; overflow: hidden; background: var(--n-list); box-shadow: var(--n-well); }
+.nextstep .nx-path::after { content: ""; position: absolute; left: 2px; right: 1px; bottom: 1px; height: 18px; border-top: 1px solid #000000; background: var(--n-grain); box-shadow: inset 1px 1px 0 var(--n-g2), inset -1px -1px 0 var(--n-g2); }
+.nextstep .nx-path .nx-place { width: 116px; }
+.nextstep .nx-path > .nx-sub { margin: 20px 14px 0; }
+.nextstep .nx-p-files { --pic: var(--p-files); }
+.nextstep .nx-p-easel { --pic: var(--p-easel); }
+.nextstep .nx-p-route { --pic: var(--p-route); }
+.nextstep .nx-p-media { --pic: var(--p-media); }
+.nextstep .nx-p-down { --pic: var(--p-down); }
+.nextstep .nx-p-spaces { --pic: var(--p-gem); }
+.nextstep .nx-p-brush { --pic: var(--p-brush); }
+.nextstep .nx-p-cycle { --pic: var(--p-cycle); }
+/* The browser: one sunken well, each column with its scroller at the left. */
+.nextstep .nx-columns { position: absolute; left: 8px; right: 8px; top: var(--l-top); bottom: var(--l-foot); background: var(--n-list); box-shadow: var(--n-well); }
+.nextstep .nx-columns .nx-second { left: 136px; border-left: 1px solid #000000; }
+.nextstep .nx-columns .nx-second > i { inset: 1px; }
+@supports (animation-timeline: --x) {
+  .nextstep .nx-columns .nx-second > i, .nextstep .nx-columns .nx-second > i::before { animation-timeline: --nx-found; }
+}
+.nextstep .lib-rail { position: absolute; z-index: 1; left: 30px; top: calc(var(--l-top) + 2px); bottom: calc(var(--l-foot) + 1px); width: 114px; overflow: hidden auto; scrollbar-width: none; }
+.nextstep .lib-section { display: flex; align-items: center; width: 100%; height: 22px; padding: 0 5px 0 7px; border: 0; border-radius: 0; background: none; color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; outline: none; }
+.nextstep .lib-section > svg.k-i { display: none; }
+.nextstep .lib-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lib-section:hover { box-shadow: var(--n-cell); }
+.nextstep .lib-section:is(.active, :active) { background: var(--n-sel); box-shadow: none; color: var(--n-sel-fg); --n-sk: #000000; --n-so: #555555; --n-sl: #aaaaaa; }
+.nextstep .lib-section:focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .lib-section.active:focus-visible { box-shadow: inset 0 0 0 2px #000000; }
+.nextstep .lib-back { position: absolute; z-index: 1; left: 8px; bottom: 18px; min-width: 72px; }
+/* What the open section has. */
+.nextstep .lib-main { --l-x: var(--l-side); --l-y: calc(var(--l-top) - 21px); position: absolute; inset: 23px 0 0; outline: none; pointer-events: none; }
+.nextstep .lib-main > * { pointer-events: auto; }
+.nextstep .lib-top { position: absolute; left: 11px; right: 8px; top: 5px; display: flex; align-items: center; gap: 7px; }
+.nextstep .lib-top .nx-field { flex: 1; }
+.nextstep .lib-filter { flex: none; min-width: 84px; }
+.nextstep .lib-filter.active { background-color: var(--n-sel); color: #000000; }
+.nextstep .lib-ranges { position: absolute; z-index: 2; right: 8px; top: 7px; width: 128px; border: 1px solid #000000; background: var(--n-face); }
+.nextstep .lib-range { display: block; width: 100%; height: 20px; padding: 0 7px 2px; border: 0; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/17px var(--n-font); text-align: left; outline: none; }
+.nextstep .lib-range:last-child { height: 19px; border-bottom: 0; }
+.nextstep .lib-range:is(:hover, :focus-visible, .active) { background: var(--n-sel); color: #000000; }
+.nextstep .lib-range.active { font-weight: 700; }
+.nextstep .lib-list, .nextstep .lib-spaces, .nextstep .lib-empty { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: calc(var(--l-foot) + 1px); }
+.nextstep .lib-list { overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; scroll-timeline: --nx-found block; }
+.nextstep .lib-day { box-sizing: border-box; height: 22px; margin: 0; padding: 1px 8px 0; overflow: hidden; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0) 8px 19px / calc(100% - 16px) 2px no-repeat; color: var(--n-second); font: 12px/18px var(--n-font); white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lib-row { position: relative; height: 22px; }
+.nextstep .lib-link { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px; color: inherit; line-height: 20px; outline: none; }
+.nextstep .library :is(.fav, .avatar) { flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; border-radius: 3px; background-color: transparent; object-fit: contain; }
+.nextstep .library .avatar.letter { display: grid; place-items: center; background: var(--letter, #555555); color: #ffffff; font: 700 11px/16px var(--n-font); }
+.nextstep .library .fav.app { border-radius: 0; }
+.nextstep .lib-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lib-sub { display: none; flex: 0 9 auto; min-width: 0; margin-left: 12px; overflow: hidden; color: var(--n-second); white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lib-row:hover .lib-link { padding-right: 44px; box-shadow: var(--n-cell); }
+.nextstep .lib-link:active { background: var(--n-sel); color: #000000; }
+.nextstep .lib-link:focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .lib-tools { position: absolute; right: 5px; top: 3px; display: flex; gap: 4px; opacity: 0; }
+.nextstep .lib-row:is(:hover, :focus-within) .lib-tools { opacity: 1; }
+.nextstep .lib-tool::before { inset: -3px -2px; }
+.nextstep .lib-note { margin: 0; padding: 6px 8px; color: var(--n-second); font-size: 12px; line-height: 16px; }
+.nextstep .lib-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 18px 12%; text-align: center; }
+.nextstep .lib-empty-title { font-size: 18px; font-weight: 400; line-height: 24px; }
+.nextstep .lib-empty-text { margin: 0; color: var(--n-second); font-size: 12px; line-height: 16px; text-wrap: balance; }
+.nextstep .lib-x { display: inline-block; width: 15px; height: 15px; margin: 0 2px; vertical-align: -4px; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; fill: none; stroke: #000000; stroke-width: 2; }
+.nextstep .lib-further { margin-top: 10px; }
+/* Spaces: a column each: its solid on a plate, its pins and folders, today's tabs; its two keys at the foot. */
+.nextstep .lib-spaces { display: flex; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.nextstep .lib-card { --solid: var(--p-gem); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 208px; height: 100%; border-right: 1px solid #000000; background: var(--n-list); }
+.nextstep .lib-card:nth-of-type(8n+2) { --solid: var(--p-ball); }
+.nextstep .lib-card:nth-of-type(8n+3) { --solid: var(--p-pyr); }
+.nextstep .lib-card:nth-of-type(8n+4) { --solid: var(--p-box); }
+.nextstep .lib-card:nth-of-type(8n+5) { --solid: var(--p-can); }
+.nextstep .lib-card:nth-of-type(8n+6) { --solid: var(--p-cone); }
+.nextstep .lib-card:nth-of-type(8n+7) { --solid: var(--p-ring); }
+.nextstep .lib-card:nth-of-type(8n+8) { --solid: var(--p-star); }
+.nextstep .lib-card[data-mark="◆"] { --solid: var(--p-gem); }
+.nextstep .lib-card[data-mark="●"] { --solid: var(--p-ball); }
+.nextstep .lib-card[data-mark="▲"] { --solid: var(--p-pyr); }
+.nextstep .lib-card[data-mark="■"] { --solid: var(--p-box); }
+.nextstep .lib-card[data-mark="★"] { --solid: var(--p-star); }
+.nextstep .lib-card[data-mark="○"] { --solid: var(--p-ring); }
+.nextstep .lib-card:not(.iconless, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .chip-icon { display: block; font-weight: 400; }
+.nextstep .lib-card:not(.iconless, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .nx-plate::before { display: none; }
+.nextstep .lc-head { position: relative; flex: none; height: 76px; border-bottom: 1px solid var(--n-lo); box-shadow: 0 1px 0 var(--n-hi); cursor: grab; }
+/* (The space's own colour, in a small well.) */
+.nextstep .nx-well2 { position: absolute; left: 6px; top: 6px; width: 20px; height: 15px; background: var(--card-color); box-shadow: inset 1px 1px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 #000000; }
+.nextstep .lc-open { display: block; width: 100px; margin: 0 auto; padding-top: 6px; color: inherit; line-height: 15px; text-align: center; outline: none; }
+.nextstep .lc-name { display: inline-block; max-width: 100%; height: 16px; margin-top: 1px; padding: 0 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lc-open:hover .nx-plate { box-shadow: var(--n-cell); }
+.nextstep .lib-card.active .nx-plate, .nextstep .lib-card.active .lc-name, .nextstep .lc-open:active .nx-plate { background: var(--n-sel); color: var(--n-sel-fg); }
+.nextstep .lc-open:focus-visible .nx-plate { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .library .lc-edit { position: absolute; right: 6px; top: 6px; }
+.nextstep .lc-profile { position: absolute; right: 6px; bottom: 5px; max-width: 48px; overflow: hidden; color: var(--n-second); font-size: 11px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .library .editor-slot { flex: none; }
+.nextstep .lc-list { flex: 1; min-height: 0; padding: 2px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.nextstep .lc-row { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px 0 calc(7px + min(var(--depth, 0) * 18px, 40%)); color: inherit; line-height: 20px; outline: none; }
+.nextstep a.lc-row:hover { box-shadow: var(--n-cell); }
+.nextstep a.lc-row:active { background: var(--n-sel); color: #000000; }
+.nextstep a.lc-row:focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
+.nextstep .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .lc-folder .folder-icon { position: relative; flex: none; width: 16px; height: 16px; margin: 0; color: #000000; }
+.nextstep .lc-folder .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.nextstep .lc-folder.open .fold-back svg.k-i, .nextstep .lc-folder:not(.open) .fold-front svg.k-i { opacity: 0; }
+.nextstep .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.nextstep .lc-split { display: flex; align-items: center; gap: 8px; height: 20px; padding: 0 8px; color: var(--n-second); font-size: 12px; line-height: 20px; }
+.nextstep .lc-split .nx-line { flex: 1; }
+.nextstep .lc-clear { flex: none; height: 17px; padding: 0 8px 2px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 11px/14px var(--n-font); opacity: 0; outline: none; }
+.nextstep .lib-card:is(:hover, :focus-within) .lc-clear { opacity: 1; }
+.nextstep .lc-clear:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; }
+.nextstep .lc-foot { flex: none; display: flex; justify-content: space-between; padding: 5px 6px 6px; border-top: 1px solid var(--n-lo); box-shadow: inset 0 1px 0 var(--n-hi); }
+.nextstep .lc-foot > * { display: grid; place-items: center; width: 30px; height: 22px; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); outline: none; }
+.nextstep .lc-foot > :is(:hover, :focus-visible) { background: var(--n-grain-hover); color: #000000; }
+.nextstep .lc-foot > :active { background: var(--n-sel); box-shadow: var(--n-down); }
+.nextstep .lc-foot svg.k-i { width: 16px; height: 16px; }
+.nextstep .lc-move { cursor: grab; }
+.nextstep .m-drag-space .lib-card.m-dragging, .nextstep.m-drag-space .lib-card.m-dragging { z-index: 1; outline: 1px solid #000000; }
+.arcadia.nextstep[m-changed] .library { color: var(--n-fg); }
+/* Room enough: the address beside the name. */
+@container nx-lib (min-width: 470px) { .nextstep .lib-sub { display: block; } }
+/* Slim (beside an app): the sections a row of keys with their signs, one column under it. */
+@container nx-lib (max-width: 400px) {
+  .nextstep .nx-path, .nextstep .nx-columns > .nx-strip:not(.nx-second) { display: none; }
+  .nextstep .nx-columns { top: 90px; }
+  .nextstep .nx-columns .nx-second { left: 2px; border-left: 0; }
+  .nextstep .lib-rail { left: 8px; right: 8px; top: 60px; bottom: auto; display: flex; width: auto; height: 24px; }
+  .nextstep .lib-section { flex: 1; justify-content: center; height: 24px; padding: 0; background: var(--n-face); box-shadow: var(--n-up); }
+  .nextstep .lib-section > svg.k-i { display: block; width: 16px; height: 16px; }
+  .nextstep .lib-section.active { box-shadow: var(--n-down); }
+  .nextstep .lib-section > :is(.lib-label, .nx-sub) { display: none; }
+  .nextstep .lib-main { --l-x: 30px; --l-y: 69px; }
+}
+/* Low windows: no path. */
+@media (max-height: 560px) {
+  .arcadia.nextstep .library { --l-top: 62px; }
+  .nextstep .nx-path { display: none; }
+}
+/* Easels, Link Routing and Boosts in it (Margin draws them): the search on top, the list in the last column, the keys at the foot. */
+@layer margin-library-panels {
+  :host { display: block; padding: 0; overflow: hidden; color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .ui-bar { display: none; }
+  .ui-field, .ui-select { width: auto; }
+  input[type="search"], input[type="search"]:hover { position: absolute; left: 11px; right: 8px; top: 7px; border: 0 solid transparent; border-left-width: 31px; background: var(--p-glass) 0 50% / 23px no-repeat border-box, var(--n-field) padding-box; }
+  form { position: absolute; z-index: 1; left: var(--l-x); right: 9px; top: var(--l-y); box-sizing: border-box; height: 58px; padding: 6px 8px; flex-wrap: wrap; gap: 3px; background: var(--n-face); box-shadow: inset 0 -1px 0 #000000; }
+  form .ui-field { flex: 1 1 100%; }
+  form select { flex: 1; }
+  form .ui-main { flex: none; min-height: 22px; padding: 0 12px 2px; }
+  form ~ .ui-list { top: calc(var(--l-y) + 58px); }
+  .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; overflow: hidden auto; scrollbar-width: none; background: none; }
+  output { position: absolute; left: 8px; right: 230px; bottom: 11px; color: var(--n-second); font-size: 12px; line-height: 15px; }
+  .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 90px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
+  footer button { flex: none; }
+  footer small { max-width: 100%; font-size: 12px; line-height: 15px; text-align: right; }
+  .item { gap: 8px; min-height: 40px; padding: 3px 8px; border-radius: 0; font: 13px/17px var(--n-font); }
+  .item i { width: 32px; height: 32px; border-radius: 0; background: none; color: var(--n-fg); }
+  .item svg { width: 28px; height: 28px; }
+  :host([data-library-content="easels"]) .item i { background: var(--p-easel) center / 32px no-repeat; }
+  /* (Easels as this system's icon view: the picture, its name and what's on it below.) */
+  :host([data-library-content="easels"]) .ui-list:not(:has(.empty)) { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 6px 2px; padding: 8px 4px; }
+  :host([data-library-content="easels"]) .ui-list > p { grid-column: 1 / -1; }
+  :host([data-library-content="easels"]) .item { flex-direction: column; gap: 3px; min-width: 0; padding: 4px 4px 6px; text-align: center; }
+  :host([data-library-content="easels"]) .item > :last-child { flex: none; width: 100%; min-width: 0; }
+  :host([data-library-content="easels"]) .item i { width: 58px; height: 46px; border-radius: 6px; background-size: 40px; }
+  :host([data-library-content="easels"]) .item small { white-space: normal; font-size: 11px; line-height: 14px; }
+  :host([data-library-content="boosts"]) .item i { background: var(--p-brush) center / 32px no-repeat; }
+  :host(:is([data-library-content="easels"], [data-library-content="boosts"])) .item svg { display: none; }
+  .item small { margin: 0; font-size: 12px; line-height: 15px; }
+  .item:hover { background: none; box-shadow: var(--n-cell); }
+  .item:is(:focus-visible, :active) { outline: 0; background: var(--n-sel); color: #000000; --n-second: #444444; }
+  section.ui-row { min-height: 42px; padding: 3px 8px; border: 0; box-shadow: inset 0 -1px 0 var(--n-lo), 0 1px 0 var(--n-hi); }
+  strong { font-weight: 400; }
+  label { color: var(--n-second); opacity: 1; }
+  .ui-switch { position: relative; width: 15px; height: 15px; min-height: 0; margin: 0 5px; padding: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); }
+  .ui-switch::before { content: ""; position: absolute; inset: -5px; }
+  .ui-switch::after { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; border-radius: 0; background: var(--n-fg); box-shadow: none; mask: var(--p-check) center / 15px no-repeat; opacity: 0; }
+  .ui-switch.ui-on { background: var(--n-face); }
+  .ui-switch.ui-on::after { opacity: 1; }
+  .ui-switch:focus-visible { outline: 2px solid var(--n-fg); outline-offset: 1px; }
+  .ui-tool { min-width: 24px; height: 22px; padding: 0 7px 2px; font: 16px/18px var(--n-font); }
+  .empty { gap: 4px; padding: 0 16px 10%; }
+  .empty::before { content: ""; width: 56px; height: 56px; margin-bottom: 6px; background: var(--p-easel) center / contain no-repeat; }
+  :host([data-library-content="routing"]) .empty::before { background-image: var(--p-route); }
+  :host([data-library-content="boosts"]) .empty::before { background-image: var(--p-brush); }
+  .empty svg { display: none; }
+  .empty strong { font: 18px/24px var(--n-font); letter-spacing: 0; }
+  .empty small { color: var(--n-second); font-size: 12px; line-height: 16px; }
+}
+/* Downloads and Media in it and by themselves, an Easel, the Boost editor, what comes in at the viewer's foot. */
+@layer margin-activity {
+  .ui-list { background: var(--n-list); box-shadow: var(--n-well); margin: 0 8px; padding: 2px; }
+  .ui-row { min-height: 22px; }
+  .ui-row:is(:hover, .row:hover > *) { background: none; box-shadow: var(--n-cell); }
+  .ui-row:is(:focus-visible, :active) { outline: 0; background: var(--n-sel); color: #000000; --n-second: #444444; }
+  .ui-row strong { font-weight: 400; }
+  .ui-row b { border-radius: 0; background: none; color: var(--n-fg); font-weight: 400; }
+  .ui-heading { margin: 0; padding: 1px 8px 0; box-sizing: border-box; height: 22px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0) 8px 19px / calc(100% - 16px) 2px no-repeat; color: var(--n-second); font: 12px/18px var(--n-font); }
+  .ui-tool { min-height: 20px; height: 20px; padding: 0 6px; }
+  .bar { height: 8px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
+  .bar i { border-radius: 0; background: var(--n-fg); }
+  .grid { gap: 4px; }
+  .grid > button { border-radius: 0; overflow: visible; background: #ffffff; padding: 4px; box-shadow: inset 0 0 0 1px #000000, 2px 2px 0 rgb(0 0 0 / 40%); }
+  .grid > button > img { position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+  .grid > button:is(:focus-visible, :active) { outline: 3px solid var(--n-sel); outline-offset: 0; }
+  .grid > button > i { border-radius: 0; background: #000000; }
+  .docked .ui-window { display: block; overflow: hidden; border: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { display: block; position: static; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--n-fg); }
+  .docked .ui-title { display: none; }
+  .docked .ui-field, .docked .ui-field:hover { position: absolute; left: 11px; right: 8px; top: 7px; width: auto; border: 0 solid transparent; border-left-width: 31px; background: var(--p-glass) 0 50% / 23px no-repeat border-box, var(--n-field) padding-box; }
+  .docked .ui-bar .ui-button { position: absolute; z-index: 1; right: 8px; top: 6px; min-height: 24px; height: 24px; padding: 1px 9px 3px; }
+  .docked .ui-bar:has(.ui-button:not([hidden])) .ui-field { right: 80px; }
+  .docked .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: none; background: none; box-shadow: none; }
+  .docked nav { position: absolute; z-index: 1; left: var(--l-x); right: 9px; bottom: 53px; padding: 4px 6px; gap: 3px; border: 0; background: var(--n-face); box-shadow: inset 0 1px 0 #000000, inset 0 2px 0 var(--n-hi); }
+  .docked nav:not([hidden]) ~ .ui-list { bottom: 88px; }
+  .docked nav small { font-size: 12px; }
+  .docked nav button { padding: 1px 7px 3px; }
+  .docked .row > button:first-child { gap: 8px; min-height: 36px; padding: 2px 8px; font: 13px/17px var(--n-font); }
+  .docked section small { margin: 0; color: var(--n-second); font-size: 12px; line-height: 15px; }
+  .docked .ui-row b { width: 26px; height: 28px; }
+  .docked .ui-heading { margin: 0; }
+  .docked .grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); padding: 6px; }
+  .docked .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 90px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
+  .docked .ui-foot .ui-button { flex: 0 1 auto; min-width: 36px; padding: 1px 7px 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .docked footer output { position: absolute; right: 0; bottom: 26px; padding: 0; color: var(--n-second); }
+  .empty { margin: 0; padding: 40px 10px 12px; text-align: center; }
+  .empty strong { font: 18px/24px var(--n-font); white-space: normal; }
+  .docked section .empty small, .empty small { margin: 0 0 12px; color: var(--n-second); white-space: normal; }
+  .empty button { max-width: 100%; margin: 0 auto 5px; padding: 1px 8px 3px; }
+  .empty button:not(.primary) { font-size: 13px; opacity: 1; }
+}
+@layer margin-downloads {
+  ul { gap: 1px; padding: 0 0 5px; }
+  .ui-card { border: 1px solid #000000; background: var(--n-face); box-shadow: var(--n-cell); }
+  .ui-card:hover { background: var(--n-face); }
+  .open { padding: 4px 7px 5px; column-gap: 7px; border-radius: 0; font: 13px/17px var(--n-font); }
+  .ui-title { color: var(--n-fg); font: 13px/17px var(--n-font); }
+  .ui-note { color: var(--n-second); font-size: 11px; line-height: 14px; }
+  .bar { height: 8px; margin-top: 4px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
+  .bar i { border-radius: 0; background: var(--n-fg); }
+  .tools { height: 38px; gap: 0; }
+  .ui-tool { width: 24px; height: 22px; border-radius: 0; }
+}
+@layer margin-easels {
+  .ui-window { border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  .ui-bar { justify-content: flex-start; height: 35px; min-height: 35px; padding: 4px 8px; border-bottom: 1px solid #000000; background: var(--n-face); box-shadow: inset 1px 1px 0 var(--n-hi), inset 0 -1px 0 var(--n-lo); color: var(--n-fg); }
+  .ui-title { flex: 1; color: var(--n-fg); }
+  .ui-bar .ui-field { flex: 1; font-size: 13px; font-weight: 700; }
+  .ui-list { background: var(--ground); }
+  .ui-list.grid { background: var(--n-list); box-shadow: var(--n-well); margin: 8px; padding: 18px; }
+  .grid button { border: 1px solid #000000; background: #ffffff; box-shadow: 3px 3px 0 rgb(0 0 0 / 40%); color: #000000; --n-second: #444444; }
+  .grid button:is(:hover, :focus-visible) { background: #ffffff; color: #000000; outline: 3px solid var(--n-sel); outline-offset: 2px; }
+  .grid svg { color: #000000; }
+  .grid strong { font: 18px/22px var(--n-font); }
+  figure, article { border: 1px solid #000000; border-radius: 0; box-shadow: 3px 3px 0 rgb(0 0 0 / 40%); }
+  article > .ui-button, article.link > button { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 12px/18px var(--n-font); }
+  .ui-foot { box-shadow: none; }
+  nav { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  nav .ui-tool { height: 30px; min-height: 30px; border-radius: 0; }
+  .swatch { width: 24px; height: 24px; min-height: 24px; margin: 3px 1px; border: 4px solid var(--n-face); border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .swatch[aria-pressed="true"] { border-color: var(--n-sel); outline: 0; }
+  .empty { color: #ffffff; }
+  .empty strong { color: #ffffff; font: 18px/24px var(--n-font); letter-spacing: 0; }
+  .empty svg { color: #ffffff; opacity: 1; }
+  .grid .empty, .grid ~ .empty { color: var(--n-second); }
+  .more > div { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; box-shadow: none; }
+  .more summary { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .sharing { background: var(--n-face); }
+}
+@layer margin-boosts {
+  .ui-window { border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  .ui-bar { justify-content: center; height: 22px; min-height: 22px; padding: 0 22px; background: #000000; }
+  .ui-bar .browse { flex: 0 1 auto; width: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ui-bar .reset { position: absolute; left: 3px; top: 1px; width: 20px; }
+  .ui-bar button:not(.dismiss) { height: 20px; min-height: 20px; padding: 0 4px; background: none; box-shadow: none; color: #ffffff; }
+  .ui-bar button:not(.dismiss):is(:hover, :focus-visible) { background: #555555; color: #ffffff; }
+  .ui-title { color: #ffffff; }
+  .dismiss { width: 15px; height: 15px; }
+  .dismiss svg { padding: 0; background: none; border-radius: 0; }
+  .dismiss path { stroke: #000000; stroke-width: 4; }
+  article { border: 0; border-radius: 0; background: var(--n-list); box-shadow: var(--n-well); }
+  article i, article i::after { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .samples { gap: 0; padding: 2px; border-radius: 0; background: var(--n-list); box-shadow: var(--n-well); }
+  .samples button { border-radius: 0; background: none; box-shadow: none; color: var(--n-fg); }
+  .samples button:hover { background: none; box-shadow: var(--n-cell); }
+  .samples button.ui-on { background: var(--n-sel); box-shadow: none; color: #000000; }
+  .tones i { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .well { height: 30px; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .well.on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+  main { overflow-x: hidden; }
+  aside .row > button { flex: none; min-height: 24px; padding: 1px 12px 3px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  aside .row > button:hover { background: var(--n-hot); color: #000000; }
+  .tools { gap: 4px; }
+  .tools button { flex: 1 1 100%; font-size: 13px; }
+  .gallery button, section > article { border: 1px solid #000000; border-radius: 0; box-shadow: none; }
+  .ui-foot { background: var(--n-face); }
+}

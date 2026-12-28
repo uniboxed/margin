@@ -1,0 +1,45 @@
+/* The theme store: a gallery. Each theme's picture hung in a black frame, its name under it on the wall, everything to choose a
+   cell. */
+@layer margin-theme-store {
+  :host { background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+  .ui-bar { padding: 16px 24px 12px; border: 0; background: var(--k-page); color: var(--k-fg); }
+  .ui-bar.under { border-bottom: 6px solid var(--line); }
+  .ui-title { font: 400 22px/26px var(--display); }
+  .head h1 { font: 400 44px/48px var(--display); letter-spacing: 0; }
+  .head p, .lead { font: 500 15px/22px var(--k-font); }
+  h2, h3 { font: 400 22px/26px var(--display); letter-spacing: 0; }
+  .ui-select { background: none; }
+  .ui-select select { min-height: 34px; height: 34px; padding: 0 38px 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--arrow), var(--paper); }
+  .ui-select select:hover { background: var(--arrow), var(--k-hover); }
+  .ui-select > svg { display: none; }
+  .ui-select i { margin: 0; padding: 0 8px 0 0; }
+  .find input { height: 34px; padding: 0 10px 0 34px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); }
+  .find > svg { z-index: 1; opacity: 1; }
+  .groups { gap: 0; }
+  .groups button { height: 34px; border-radius: 0; font-weight: 700; }
+  .groups button:hover:not(.ui-on) { background: var(--k-hover); }
+  .groups button.ui-on { background: var(--red); color: #ffffff; }
+  .ui-tabs { gap: 2px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); }
+  .ui-tabs button { height: 30px; padding: 0 12px; border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); font-weight: 700; }
+  .ui-tabs button:hover { background: var(--k-hover); }
+  .ui-tabs button.ui-on { background: var(--red); color: #ffffff; }
+  .ui-card { border: 4px solid var(--line); border-radius: 0; box-shadow: none; }
+  .grid { gap: 32px 24px; padding: 2px; }
+  .cap { padding-top: 12px; border-radius: 0; }
+  .cap b { font: 700 15px/20px var(--k-font); }
+  .ui-heading { padding: 6px 0; font: 400 14px/18px var(--display); }
+  .foot h2 { padding: 0; }
+  .back .ui-button { border-radius: 0; }
+  .th, .th span { border-radius: 0; }
+  .opt { min-height: 52px; border: 0; border-top: 2px solid var(--line); border-radius: 0; }
+  .spaces li { border: 0; border-bottom: 2px solid var(--line); border-radius: 0; }
+  .foot { border-top: 6px solid var(--line); }
+  .sw, .ink, .dot, .any { border-radius: 0; }
+  .ink { width: 24px; height: 24px; box-shadow: inset 0 0 0 2px var(--line); }
+  .chips .ink { width: 12px; height: 16px; box-shadow: none; }
+  .chips .ink + .ink { margin-left: 0; }
+  .sw:hover .ink { transform: none; }
+  .sw[aria-pressed=true], .any[data-on] { box-shadow: inset 0 0 0 3px var(--red); }
+  .any { padding: 0 10px; background: var(--paper); }
+  .crumb { height: 32px; margin-left: 0; border-radius: 0; color: var(--k-fg); font-weight: 700; }
+}
