@@ -9,11 +9,11 @@
 /* The two arrows: to the space before and the one after; dotted at the end of them. */
 .macintosh .mac-step { width: 23px; }
 .macintosh .mac-step.before::before, .macintosh .mac-step.after::before { content: ""; position: absolute; }
-.macintosh .step { position: absolute; inset: 0; display: none; place-items: center; padding: 0; border: 0; border-radius: 0; background: var(--wht); color: var(--blk); }
+.macintosh :is(.step, .step-end) { position: absolute; inset: 0; display: none; place-items: center; padding: 0; border: 0; border-radius: 0; background: var(--wht); color: var(--blk); }
 .macintosh .mac-step.before > .step:has(+ .step.at), .macintosh .mac-step.after > .step.at + .step { display: grid; }
-.macintosh .mac-step.before > .step.at:first-child, .macintosh .mac-step.after > .step.at:last-child { display: grid; pointer-events: none; color: var(--blk); mask: var(--thin); }
-.macintosh.creating .mac-step > .step:last-child { display: grid; }
-.macintosh.creating .mac-step.after > .step:last-child { pointer-events: none; mask: var(--thin); }
+.macintosh .mac-step.before:has(> .step.at:nth-child(2)) > .step-end, .macintosh .mac-step.after:has(> .step.at:last-child) > .step-end { display: grid; mask: var(--thin); }
+.macintosh.creating .mac-step.before > .step:last-child, .macintosh.creating .mac-step.after > .step-end { display: grid; }
+.macintosh.creating .mac-step.after > .step-end { mask: var(--thin); }
 .macintosh .step:hover { background: var(--dotted), var(--wht); }
 .macintosh .step:active { background: var(--blk); color: var(--wht); }
 .macintosh .step:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
