@@ -15,7 +15,6 @@
 .arcadia.omarchy .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; }
 .favorite-tile > .fav-sound:hover { background: var(--o-press); }
 .favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
-.fav-sound:not(.muted) .k-off, .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .favorites.m-drop-into { outline: 2px solid var(--o-accent); outline-offset: -2px; }
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
