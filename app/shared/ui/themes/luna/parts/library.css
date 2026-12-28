@@ -1,18 +1,17 @@
 /* The Library: Explorer's side bar. Its strip, the column of places, the section shown as a white list in groups. */
 .arcadia.luna .library {
   position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; box-sizing: border-box;
-  display: grid; grid-template: 40px minmax(0, 1fr) / 102px minmax(0, 1fr);
+  display: grid; grid-template: 27px minmax(0, 1fr) / 102px minmax(0, 1fr);
   width: var(--library-panel, var(--library-width)); padding: 0 6px 6px; border-right: 1px solid var(--x-line);
   background: var(--x-face); color: var(--x-ink); font: 13px/1.3 var(--k-font);
   --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%));
 }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); bottom: var(--k-foot); grid-template-rows: 27px minmax(0, 1fr); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: var(--k-top); bottom: var(--k-foot); }
 .arcadia.luna:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.luna[data-side="right"] .library { left: auto; right: 0; border: 0 solid var(--x-line); border-left-width: 1px; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 
-.luna .lib-caption { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 0 0 0 80px; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .lib-caption { padding: 0 0 0 5px; }
+.luna .lib-caption { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 0 0 0 5px; }
 .luna .lib-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
 .luna .lib-back { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid transparent; border-radius: 3px; color: var(--x-ink); }
 .luna .lib-back svg { width: 15px; height: 15px; }

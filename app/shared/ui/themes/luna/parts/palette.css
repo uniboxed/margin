@@ -81,11 +81,11 @@
 
 /* The menu over the green button. */
 .luna .start .palette, .luna .start-more { --start-w: min(560px, 100vw - 16px); --start-side: 196px; --start-h: min(456px, 100vh - var(--start-up, 0px) - 16px); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) :is(.start .palette, .start-more) { --start-up: var(--k-foot); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.start .palette, .start-more) { --start-up: var(--k-foot); }
 .luna .start .palette { top: auto; bottom: calc(50% - var(--start-h) / 2); left: calc(50% - var(--layer-left) / 2); width: var(--start-w); height: var(--start-h); max-height: none; padding: 0 1px; border: 0; border-radius: 8px 8px 0 0; background: linear-gradient(var(--x-foot-1), var(--x-foot-2)); box-shadow: inset 0 0 0 1px var(--x-rim-dark), inset 0 0 0 2px var(--x-rim), 3px 4px 10px rgb(0 0 0 / 45%); }
 .arcadia.luna { --x-foot-1: light-dark(#4a86e8, #3a539b); --x-foot-2: light-dark(#0d59dd, #22366f); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .start .palette { left: calc(-1 * var(--layer-left)); bottom: var(--k-foot); transform: none; }
-.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .start .palette { left: 0; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start .palette { left: calc(-1 * var(--layer-left)); bottom: var(--k-foot); transform: none; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start .palette { left: 0; }
 .luna .start .start-head { flex: none; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; height: 82px; margin: 0 -1px; padding: 9px 12px 0 9px; border-radius: 8px 8px 0 0; background: linear-gradient(rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 5%), linear-gradient(light-dark(#1868ce, #3b559f), light-dark(#0e60cb, #2c4488) 12%, light-dark(#0e60cb, #2a4182) 24%, light-dark(#1164cf, #30498f) 40%, light-dark(#256bd8, #38529c) 90%, light-dark(#4a86e8, #4661ae)); box-shadow: inset 0 0 0 1px var(--x-rim-dark), 0 1px 0 light-dark(#1c4fa8, #0b1636); color: #fff; }
 .luna .start-picture { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 62px; height: 62px; border: 2px solid light-dark(#dbe7ff, #b9c9f6); border-radius: 4px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 50%), var(--chip-color); box-shadow: 1px 2px 3px rgb(0 0 0 / 45%); font: 700 28px/1 var(--caption-font); text-shadow: 1px 1px 2px rgb(0 0 0 / 40%); }
 .luna .start-name { min-width: 0; padding-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 17px/22px var(--caption-font); text-shadow: 1px 1px 2px rgb(0 0 0 / 55%); }
@@ -97,7 +97,7 @@
 .luna .start .result .detail { display: none; }
 
 .luna .start-more { position: absolute; z-index: 6; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .start-more { left: 0; bottom: var(--k-foot); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-more { left: 0; bottom: var(--k-foot); }
 .luna .start-places { position: absolute; top: 84px; right: 2px; bottom: 40px; width: calc(var(--start-side) - 2px); box-sizing: border-box; padding: 5px 4px; overflow: hidden auto; overscroll-behavior: none; pointer-events: auto; border-top: 2px solid #f0912b; border-left: 1px solid light-dark(#95bdee, #46588f); background: light-dark(#d3e5fa, #26304f); color: light-dark(#0b2a66, #e2eaff); }
 .arcadia.luna .start-place { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 7px; border-radius: 0; color: inherit; font: inherit; text-align: left; }
 .luna .start-place svg { flex: none; width: 21px; height: 21px; }
@@ -120,5 +120,5 @@
 @media (max-width: 470px) { .luna .start-places { display: none; } .luna .start .results { width: 100%; } }
 @media (max-height: 330px) { .luna .start .palette, .luna .start-more { --start-h: calc(100vh - var(--start-up, 0px) - 8px); } }
 @media (prefers-reduced-motion: no-preference) {
-  .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) :is(.start .palette, .start-more) { animation: luna-rise 130ms cubic-bezier(0, 0, .2, 1); }
+  .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.start .palette, .start-more) { animation: luna-rise 130ms cubic-bezier(0, 0, .2, 1); }
 }

@@ -42,20 +42,16 @@
   --pad: 11px;
   --k-caption: 30px;
   --k-bar: 42px;
+  --k-strip: calc(var(--k-caption) + var(--k-bar));
+  --k-inset: 0px;
   --k-foot: 36px;
   --k-pad: 6px;
   --k-btn: 36px;
-  --k-lead: 0px;
   --k-address-h: 24px;
   --k-end: 52px;
+  --k-start: calc(var(--k-pad) + 4 * var(--k-btn) + 8px);
   --k-address-x: calc(var(--k-start) + 56px);
   --k-address: calc(100vw - var(--k-start) - var(--k-end) - 66px);
-  --k-new-row: none;
-  --k-title-bar: block;
-  --k-drag: block;
-  --k-drag-h: var(--k-caption);
-  --k-drag-x: 76px;
-  --k-drag-w: calc(100vw - 76px);
 
   /* (White words go on the accent: a pale space's is a darker one of its colour.) */
   --accent: color-mix(in srgb, oklch(from var(--space-color) min(l, .52) c h) var(--k-own), var(--k-accent));
@@ -74,6 +70,7 @@
   --x-field-edge: light-dark(#7f9db9, #6f82b8);
   /* A title bar, and the rim of its window. */
   --x-caption: linear-gradient(light-dark(#0997ff, #5b7fd6), light-dark(#0053ee, #2f52b2) 9%, light-dark(#0050ee, #26479f) 26%, light-dark(#0062fc, #2f55bb) 74%, light-dark(#0064ff, #3059c4) 90%, light-dark(#003dd7, #1b3276) 97%);
+  --x-bar-face: linear-gradient(light-dark(#f3f1e6, #2c3654), light-dark(#e6e3d3, #232b45));
   --x-rim: light-dark(#0855dd, #24449a);
   --x-rim-dark: light-dark(#00138c, #0b1636);
   --x-window: inset 0 0 0 1px var(--x-rim-dark), inset 0 0 0 3px var(--x-rim), 3px 5px 16px rgb(0 0 0 / 38%);
@@ -108,15 +105,17 @@
   --x-tray: linear-gradient(light-dark(#1290e8, #4a66b0), light-dark(#19b9f3, #5b79c8) 6%, light-dark(#0e76cf, #3f5aa3) 22%, light-dark(#0c74c8, #3b559c) 72%, light-dark(#0e76cf, #4460ab) 92%, light-dark(#095bc9, #22356c));
   --x-fade: 90ms;
 }
-.arcadia.luna[data-mode="windowed"] { --k-lead: 0px; }
-.arcadia.luna[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - var(--k-end) - 66px); }
+/* (With the tools over the page: the title bar alone.) */
+.arcadia.luna[m-page-toolbar] { --k-strip: var(--k-caption); }
+.arcadia.luna[data-side="right"] { --k-start: calc(var(--k-pad) + 3 * var(--k-btn) + 8px); --k-address: calc(100vw - var(--k-start) - var(--k-btn) - var(--k-pad) - var(--k-end) - 66px); }
 .luna .card-edge { box-shadow: none; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { box-shadow: 0 0 0 1px var(--x-line); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px var(--x-line); }
 
 /* The panels' ground, periwinkle running down to violet: under the bar and over the taskbar, or the whole panel where the
    sidebar is out over the page. Over a space's own background there's none of it. */
 .arcadia.luna .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); opacity: var(--k-ground); pointer-events: none; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar::before { inset: var(--k-top) 0 var(--k-foot); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { inset: var(--k-top) 0 var(--k-foot); }
 .arcadia.luna { --float-radius: 7px; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--x-rim-dark); box-shadow: 3px 5px 16px rgb(0 0 0 / 38%); }
 .arcadia.luna .resizer::after { top: 0; bottom: 0; border-radius: 0; background: #fff; }

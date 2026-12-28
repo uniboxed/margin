@@ -1,5 +1,4 @@
     <header class="top">
-      <m-window-controls class="window-controls"></m-window-controls>
       <m-if test="window.pinnedOpen">
         <button class="keep-open" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle">
           <!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 18.496 14.584" aria-hidden="true"><rect stroke-width="1.54" x="0.76" y="0.77" width="16.98" height="13.04" rx="2.36"/><path stroke-width="1.46" stroke-linecap="butt" d="M6.93 0.77L6.93 13.81"/><path stroke-width="0.99" d="M3.06 3.9L4.69 3.9M3.06 5.99L4.69 5.99M3.06 8.08L4.69 8.08"/></svg>
@@ -22,6 +21,8 @@
         <!-- icon: reload --><svg class="line-icon nav-icon nav-reload" viewBox="0 0 13.945 16.963" aria-hidden="true"><path stroke-width="1.53" d="M13.18 9.99A6.21 6.21 0 1 1 8.47 3.96"/><path stroke-width="1.48" d="M6.74 0.75L10 4.04L6.74 7.33"/></svg>
         <!-- icon: close --><svg class="line-icon nav-stop" viewBox="0 0 11.4 11.4" aria-hidden="true"><path stroke-width="1.6" d="M.8 .8 10.6 10.6M10.6 .8 .8 10.6"/></svg>
       </button>
+      <!-- The window's own three buttons, in the title bar's left corner. -->
+      <m-window-controls class="window-controls"></m-window-controls>
       <!-- The title bar over the toolbar: the page's title, and the place where a drag moves the window. -->
       <m-drag-region class="look-drag"></m-drag-region>
       <span class="look-caption" aria-hidden="true"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-word">{{tab.title}}</span></span>

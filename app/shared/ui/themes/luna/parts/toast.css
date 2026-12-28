@@ -5,8 +5,8 @@
   border: 1px solid var(--x-tip-edge); border-radius: 7px; background: var(--x-tip); box-shadow: 2px 3px 5px rgb(0 0 0 / 35%); color: var(--x-tip-ink);
   font: 13px/1.35 var(--k-font); overflow-wrap: anywhere;
 }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .toast-slot { bottom: calc(var(--k-foot) + 14px); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .toast-pill::before,
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .toast-pill::after { content: ""; position: absolute; top: 100%; right: 22px; width: 18px; height: 17px; background: var(--x-tip-edge); clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .toast-pill::after { right: 23px; width: 16px; height: 15px; margin-top: -1px; background: var(--x-tip); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { bottom: calc(var(--k-foot) + 14px); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-pill::before,
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-pill::after { content: ""; position: absolute; top: 100%; right: 22px; width: 18px; height: 17px; background: var(--x-tip-edge); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-pill::after { right: 23px; width: 16px; height: 15px; margin-top: -1px; background: var(--x-tip); }
 @media (prefers-reduced-motion: no-preference) { .luna .toast-pill { animation: luna-rise 160ms cubic-bezier(0, 0, .2, 1); } }
