@@ -1972,7 +1972,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-info, .mini-btn, .mini-dismiss { display: grid; place-items: center; padding: 0; width: 28px; height: 30px; border-radius: 7px; }
 .mini-art { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; display: grid; place-items: center; }
 .mini-art.letter { background: var(--letter, var(--accent)); color: white; font-size: 11px; font-weight: 600; }
-.mini-text { position: absolute; inset: 0 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.mini-text { position: absolute; inset: 3px 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .mini-title, .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
 .mini-title { font-size: 13px; font-weight: 530; }
 .mini-sub { font-size: 11px; opacity: .68; }
@@ -1983,7 +1983,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-btn :is(.waves, .cross) { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
 /* (Muted, here and in a row: a cross where the waves were.) */
 :is(.mini-btn, .row-sound).muted .waves, :is(.mini-btn, .row-sound):not(.muted) .cross { display: none; }
-.mini-dismiss { position: absolute; top: 2px; right: 8px; opacity: .6; }
+.mini-dismiss { position: absolute; top: 4px; right: 8px; opacity: .6; }
 .mini-dismiss svg { width: 13px; height: 13px; }
 .mini-card button:enabled:is(:hover,:focus-visible) { background: var(--surface-box); }
 .mini-card button:enabled:is(:hover,:focus-visible) svg { opacity: 1; }

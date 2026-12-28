@@ -274,7 +274,6 @@
 /* (Its line: round a whole card, and round what shows of one while the player is small.) */
 .look .mini-player { --k-player: inset 0 0 0 1px var(--k-surface-line); }
 .look .mini-card { box-shadow: var(--k-player); }
-.look .mini-text { top: 3px; }
 /* Open, each card draws its own edge: the strip's would end halfway up them. */
 .look .mini-player:is(:hover, :has(:focus-visible)) { box-shadow: none; }
 .look .mini-player:not(:hover, :has(:focus-visible))::after { content: ""; position: absolute; inset: 0; border-radius: var(--k-r-card); box-shadow: var(--k-player); pointer-events: none; }
