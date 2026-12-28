@@ -45,7 +45,8 @@
   --gel-edge: light-dark(#85878e, #111215);
   --gel-words: light-dark(#111214, #ffffff);
   --gel-shade: inset 0 0 0 1px var(--gel-edge), inset 0 2px 1px light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 16%)), 0 1px 1px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 45%));
-  --blue-gel: linear-gradient(#a9cdf4, #62a3ea 46%, #3f89e2 52%, #97d3fb);
+  --blue-mid: #3f89e2; /* the gel's darkest: under it wherever it carries words, so their ground is told too */
+  --blue-gel: linear-gradient(#a9cdf4, #62a3ea 46%, var(--blue-mid) 52%, #97d3fb);
   --tube: linear-gradient(90deg, #7fb0ee, #4a8de2 45%, #3f89e2 55%, #a5d8fb);
   --blue-edge: #1f4b8f;
   --blue-shade: inset 0 0 0 1px var(--blue-edge), inset 0 2px 1px rgb(255 255 255 / 55%), 0 1px 1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 55%));
@@ -98,7 +99,8 @@
 .arcadia.aqua[m-page-toolbar] { --k-strip: 28px; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.aqua {
-    --blue-gel: linear-gradient(oklch(from var(--accent) .84 calc(c * .42) h), oklch(from var(--accent) .71 calc(c * .74) h) 46%, oklch(from var(--accent) .63 calc(c * .92) h) 52%, oklch(from var(--accent) .85 calc(c * .5) calc(h - 14)));
+    --blue-mid: oklch(from var(--accent) .63 calc(c * .92) h);
+    --blue-gel: linear-gradient(oklch(from var(--accent) .84 calc(c * .42) h), oklch(from var(--accent) .71 calc(c * .74) h) 46%, var(--blue-mid) 52%, oklch(from var(--accent) .85 calc(c * .5) calc(h - 14)));
     --tube: linear-gradient(90deg, oklch(from var(--accent) .78 calc(c * .6) h), oklch(from var(--accent) .65 calc(c * .9) h) 40%, oklch(from var(--accent) .64 calc(c * .92) h) 56%, oklch(from var(--accent) .87 calc(c * .45) calc(h - 14)));
     --blue-edge: oklch(from var(--accent) .4 calc(c * .75) h);
     --blue-words: oklch(from var(--accent) .2 calc(c * .32) h);
@@ -228,8 +230,8 @@
   .ui-button { min-width: 69px; min-height: 24px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); }
   .ui-button:enabled:active { background: var(--gel-down); transform: none; }
   .ui-button:disabled { opacity: .5; }
-  .ui-main { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
-  .ui-main:enabled:active { background: var(--blue-gel); filter: brightness(.82); }
+  .ui-main { background: var(--blue-gel) var(--blue-mid); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  .ui-main:enabled:active { background: var(--blue-gel) var(--blue-mid); filter: brightness(.82); }
   .ui-danger { color: light-dark(#a51d17, #ffd0cb); }
   .ui-button.ui-danger { background: linear-gradient(light-dark(#ffffff, #5b5d64), light-dark(#f1f2f4, #4e5056) 46%, light-dark(#dfe0e5, #414348) 52%, light-dark(#fbfbfc, #5b5d64)); }
   .ui-tool { border: 0; border-radius: 4px; background: none; box-shadow: none; color: inherit; opacity: 1; }
@@ -240,7 +242,7 @@
   .ui-tab { min-width: 0; min-height: 24px; margin-left: -1px; border: 0; border-radius: 0; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); }
   .ui-tab:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
   .ui-tab:last-child { border-radius: 0 6px 6px 0; }
-  .ui-tab.ui-on { position: relative; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+  .ui-tab.ui-on { position: relative; background: var(--blue-gel) var(--blue-mid); box-shadow: var(--blue-shade); color: var(--blue-words); }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 0; box-shadow: var(--glow); }
   .ui-field { box-sizing: border-box; height: 24px; min-height: 24px; padding: 0 7px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/20px var(--k-font); }
   .ui-field:focus { outline: 0; box-shadow: var(--well), var(--glow); }
