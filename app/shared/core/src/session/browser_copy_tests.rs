@@ -113,6 +113,20 @@ fn the_page_shown_last_comes_back_whatever_its_browser() {
     }
 }
 
+// Which of a browser's profiles is the platform's word (`first_profile`: the one it kept), and none while it waits for it.
+#[test]
+fn a_page_that_names_no_profile_opens_in_the_one_the_platform_kept() {
+    let (s, world, _) = world("chrome");
+    world.profiles.borrow_mut().extend(["p-1".into(), "p-2".into()]);
+    *world.first_profile.borrow_mut() = Some(Some("p-2".into()));
+    let now = |s: &Session| s.core().browser_profile_now("c", "chrome", None);
+    assert_eq!(now(&s).as_deref(), Some("p-2"), "not the smallest id");
+    starts(&s, &world, &mut |c| Some(opens(&s, c)));
+    assert_eq!(s.core().open_item("c").and_then(|o| o.profile).as_deref(), Some("p-2"), "{:?}", s.done());
+    *world.first_profile.borrow_mut() = Some(None);
+    assert_eq!(s.core().browser_profile_now("n2", "chrome", None), None, "waited for: not known yet");
+}
+
 #[test]
 fn its_browser_not_started_the_empty_page_and_the_person_told_why() {
     let (s, world, _) = world("brave");

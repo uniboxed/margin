@@ -491,6 +491,40 @@ extension HostedLinks {
     func browserServerId(_ browser: String, _ profile: String) -> String? { nil }
 }
 
+// Which of a browser's profiles the pages that name none open in: the first one used, from then on, so a page is never signed in
+// to another account from one start to the next (which one links first differs). While it isn't linked and another is, it's
+// waited for a moment; still not there, its profile is gone or closed, and that other one is kept from then on.
+final class BrowserCopyKept {
+    static let key = "MarginBrowserProfiles" // { browser: its copy's id }
+    var read: () -> [String: String]
+    var write: ([String: String]) -> Void
+    private var missing: [String: Double] = [:] // since when another was there without it
+
+    init(read: @escaping () -> [String: String], write: @escaping ([String: String]) -> Void) { (self.read, self.write) = (read, write) }
+    // (A test's, the harness's: in memory only.)
+    convenience init() {
+        var kept: [String: String] = [:]
+        self.init(read: { kept }, write: { kept = $0 })
+    }
+    static func appDefaults() -> BrowserCopyKept {
+        BrowserCopyKept(read: { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] }, write: { UserDefaults.standard.set($0, forKey: key) })
+    }
+
+    func pick(_ browser: String, linked: [String], now: Double, wait: Double) -> String? {
+        guard let first = linked.min() else { missing[browser] = nil; return nil }
+        var all = read()
+        if let its = all[browser], its != first {
+            if linked.contains(its) { missing[browser] = nil; return its }
+            let since = missing[browser] ?? now
+            missing[browser] = since
+            if now - since < wait { return nil }
+        }
+        missing[browser] = nil
+        if all[browser] != first { all[browser] = first; write(all) }
+        return first
+    }
+}
+
 final class HostedSession {
     struct Options {
         var firstCopiesPace = 10.0 // a Safari with no copy linked yet: its own copies' turn before its menu is pressed for a profile
@@ -524,6 +558,7 @@ final class HostedSession {
         var itemWindows = HostTarget.itemBrowsers.map(\.id)
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
+        var keptCopyWait = 4.0 // the copy pages open in, not linked while another of that browser's is: waited for this long
         var readyAhead = false // Safari's windows made before their pages are asked for (HostSafari.swift `makeAhead`)
     }
 
@@ -540,6 +575,7 @@ final class HostedSession {
     let library: Library
     let engine: HostedEngine
     let links: HostedLinks
+    var copiesKept = BrowserCopyKept()
     // A Margin window by its id, or (nil) the one in front; every Margin window's id.
     var window: (Int?) -> HostedWindow? = { _ in nil }
     var windowIds: () -> [Int] = { [] }
@@ -1005,6 +1041,7 @@ final class HostedSession {
         case "settings": return ["settings": uiSettings() ?? NSNull()]
         case "linkSlow": return links.slow(of: ask["profile"] as? String ?? "").map { ["secs": $0] } ?? [:]
         case "browserProfiles": return ["profiles": links.browserProfiles(ask["browser"] as? String ?? "")]
+        case "browserProfile": return firstProfile(ask["browser"] as? String ?? "").map { ["profile": $0] } ?? [:]
         case "idna": return ["ok": (ask["host"] as? String).map(SessionRules.idna) ?? false]
         case "urlHost": return (ask["url"] as? String).flatMap { URL(string: $0)?.host }.map { ["host": $0] } ?? [:]
         // (A pick that changes the page area's layout, margin-core session/screen.rs: the screen held until its show is over.)
@@ -1686,6 +1723,9 @@ final class HostedSession {
         return CGRect(x: x, y: y, width: w, height: h)
     }
 
+    // The copy of a browser a page that names no profile opens in (`BrowserCopyKept`).
+    func firstProfile(_ browser: String) -> String? { copiesKept.pick(browser, linked: links.browserProfiles(browser), now: now(), wait: options.keptCopyWait) }
+
     // Chrome's or Edge's copy of `profile` linked (empty: any of that browser's), for the core's `ensureLinked { profile,
     // browser }` (margin-core session/hosting.rs `browser_copy`). Linked already: at once. Not running: started by the
     // engine as a first open starts an app (no window of its own, no Dock icon; quit with Margin), its copy waited for
@@ -1695,8 +1735,7 @@ final class HostedSession {
     // Browser says which): `why: "start"` (the person told so).
     func browserLinked(_ browser: String, profile: String) async -> JSONObject {
         func linkedNow() -> String? {
-            let list = links.browserProfiles(browser)
-            return profile.isEmpty ? list.min() : list.contains(profile) ? profile : nil
+            profile.isEmpty ? firstProfile(browser) : links.browserProfiles(browser).contains(profile) ? profile : nil
         }
         if let p = linkedNow() { return ["linked": true, "profile": p] }
         let name = HostEngine.browserName(browser)

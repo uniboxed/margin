@@ -43,8 +43,8 @@ Things to revisit. Remove an item once it's done.
   outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
   could cover them too: Restart Chrome, Margin starting it again with no window of its own.
 - **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
-  Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
-  too, and the space editor could offer the browser's profiles.
+  Chrome item opens in the profile first used (decisions/2026-12-28-one-browser-profile-from-then-on.md). Windows learns each
+  copy's folder (host/browser_start.rs); the Mac could too, and the space editor could offer the browser's profiles.
 - **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
   its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show makes a lost window again
   too (2026-12-25). Check on the real screen: a moved main page found again by elimination after the

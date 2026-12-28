@@ -132,6 +132,11 @@ pub trait Ports {
         if browsers::tabbed(browser) { self.safari_profiles() } else { Vec::new() }
     }
     /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
+    /// The one of them a page that names no profile opens in: the platform keeps which it was, so it's the same one each time
+    /// (the Mac's `BrowserCopyKept`). None: none linked, or the one kept is waited for.
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        self.profiles(browser).into_iter().min()
+    }
     fn link_epoch(&self, profile: &str) -> Option<String>;
     /// How long a profile's copy has been slow (`Link::slow`: the age, in seconds, of its oldest request it hasn't
     /// acked: alive but not reading), None: not slow, or not linked. Feedback only: nothing is decided by it.
