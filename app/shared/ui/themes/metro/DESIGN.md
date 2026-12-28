@@ -52,6 +52,7 @@ menus swing down on their top edge; bands fall in from the top; a pressed tile t
 
 | Part | On the phone |
 | --- | --- |
+| Window's buttons | a phone has none: three flat squares at the row's end, thin signs, close last and red under the pointer. Too narrow for all seven, Back, Forward and Reload have a row of their own |
 | Space's name | a panorama's title, the next spaces' names after it; a long one runs off the edge, without an ellipsis |
 | Favorites | live tiles: one medium, two small, a wide one; two by two when it's narrow |
 | Tabs and pins | the app list's words, without icons; a folder is a jump list's square |

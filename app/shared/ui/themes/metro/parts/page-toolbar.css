@@ -10,7 +10,7 @@
 .metro m-page-toolbar button[data-tool=copy] svg.k-i > g:nth-child(2), .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:first-child { opacity: 0; animation: none; }
 .metro m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; animation: none; }
 .metro m-page-toolbar button:enabled:active { background: var(--fill); color: #fff; }
-.metro m-page-toolbar button[aria-expanded=true] { background: color-mix(in srgb, currentColor 16%, transparent); }
+.metro m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 16%, transparent); }
 .metro m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .metro m-page-toolbar .m-tool-url { padding: 0 10px; background: none; font-size: 17px; font-weight: 300; }
 .metro[m-page-toolbar=compact] m-page-toolbar { padding: 0; }

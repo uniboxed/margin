@@ -119,6 +119,12 @@ type Keys = Map<string, () => void>;
 type ExtIcon = { src: string, plain: boolean };
 // (Safari opens these only from its toolbar, which Margin brings in for a moment: not one started before Margin could.)
 const TOOLBAR_LATER = 'Quit and reopen Margin once to use this.';
+// (What Margin does itself, whatever the browser.)
+const FAILED: Record<string, string> = {
+  screenshot: 'Couldn’t copy a screenshot of this tab.', text: 'Couldn’t read the text on this page.', share: 'Couldn’t share this page.',
+};
+/** How many pinned extensions a toolbar shows, and the sidebar beside its address. */
+const PINS_SHOWN = 4, SIDE_PINS_SHOWN = 2;
 function validPin(p: any): p is Pin {
   return typeof p?.id === 'string' && p.id.length > 0 && p.id.length <= 200 && typeof p.name === 'string' && !!p.name && p.name.length <= 96;
 }
@@ -296,7 +302,8 @@ export function installToolbar(rt: Rt) {
   // addresses or serializing the user's site list during gestures and unrelated tab updates.
   const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b)
     && a.length === b.length && a.every((v, i) => v === b[i]));
-  let pending = false;
+  // The browser's control asked for now, till it's answered (`pageTool`; one at a time).
+  let pending: { key: string, done: Promise<unknown> } | null = null;
 
   function close() {
     if (!panel) return;
@@ -482,51 +489,64 @@ export function installToolbar(rt: Rt) {
       if (toolbarPins.length > 500 || toolbarPins.some((s) => s.length > 500)) return rt.showToast('This extension can’t be pinned.');
       save({ toolbarPins });
     };
-    async function native(action: string, id?: string) {
-      if (pending || token !== generation || host.pageState !== 'shown') return false;
-      pending = true;
-      try {
-        return await rt.send('pageTool', { action, tabId, url: currentUrl, ...(id ? { id } : {}) });
-      } catch { return false; } finally { pending = false; }
+    const asks = (action: string, id = '') => `${tabId} ${action} ${id}`;
+    // (Something else under way: after it. `at`: Share's, whose menu hangs from that button.)
+    function native(action: string, id?: string, at?: HTMLElement | null): Promise<unknown> {
+      const key = asks(action, id);
+      if (pending) return pending.key === key ? pending.done : pending.done.then(() => native(action, id, at));
+      if (token !== generation || host.pageState !== 'shown') return Promise.resolve(false);
+      const box = at?.getBoundingClientRect(), k = rt.scale?.() || 1;
+      const done = Promise.resolve(rt.send('pageTool', { action, tabId, url: currentUrl, ...(id ? { id } : {}),
+        ...(box ? { title: tab?.title ?? '', at: [box.left, box.top, box.width, box.height].map((n) => Math.round(n * k)) } : {}) }))
+        .catch(() => false).finally(() => { pending = null; });
+      pending = { key, done };
+      return done;
     }
-    async function perform(action: string, id?: string) {
+    async function perform(action: string, el?: HTMLElement | null, id?: string) {
+      // The same press again, its answer still to come: that one does it.
+      if (pending?.key === asks(action, id)) return;
+      // (Seen as pressed till then. A button of the panel, which closes: the one the panel hangs from.)
+      const button = el && !panel?.contains(el) ? el : anchor;
+      button?.setAttribute('aria-busy', 'true');
+      // (Something else under way, the panel's own reading of the extensions: after it.)
+      if (pending) await pending.done;
       // Send first so the host can hand focus to the native window before
       // closing this panel would normally raise the page underneath it.
-      const request = native(action, id);
+      const request = native(action, id, action === 'share' ? button : null);
       close();
       const ok = await request;
-      if (rt.destroyed || token !== generation) return;
+      button?.removeAttribute('aria-busy');
+      if (rt.destroyed || token !== generation || ok === 'busy') return;
       if (ok === true) {
         if (action === 'screenshot') rt.showToast('Screenshot copied');
+        if (action === 'text') rt.showToast('Text copied');
         if (action === 'settings' && tabbed) rt.showToast(`Choose Extensions in ${its} Settings`);
-      } else rt.showToast((!tabbed ? {
+      } else rt.showToast(ok === 'no text' ? 'No text found on this page' : (!tabbed ? {
         inspector: `Couldn’t open ${its}’s developer tools.`,
         console: `Couldn’t open ${its}’s developer tools.`,
         permissions: `Couldn’t open ${its}’s settings for this site.`,
         settings: `Couldn’t open ${its}’s extensions page.`,
         extension: `This extension isn’t available in ${its} now.`,
-        screenshot: 'Couldn’t copy a screenshot of this tab.',
       } as Record<string, string> : {
         inspector: `Enable web developer features in ${its} Settings › Advanced.`,
         console: `Enable web developer features in ${its} Settings › Advanced.`,
         permissions: ok === 'no toolbar' ? TOOLBAR_LATER : `Use ${its} Settings › Websites to manage permissions.`,
         settings: `Open ${its} Settings › Extensions to manage extensions.`,
         extension: ok === 'no toolbar' ? TOOLBAR_LATER : `This button is unavailable in ${its}’s current toolbar.`,
-        screenshot: 'Couldn’t copy a screenshot of this tab.',
-      } as Record<string, string>)[action] ?? 'Unavailable on this page', 4000);
+      } as Record<string, string>)[action] ?? FAILED[action] ?? 'Unavailable on this page', 4000);
     }
     const pinButton = (pin: Pin) => {
-      const b = button(pin.name, null, () => void perform('extension', pin.id));
+      const b = button(pin.name, null, (el) => void perform('extension', el, pin.id));
       b.append(extMark(pin));
       return b;
     };
-    const camera = () => void perform('screenshot');
+    const camera = (el?: HTMLButtonElement) => void perform('screenshot', el);
+    const share = (el: HTMLButtonElement) => void perform('share', el), text = (el: HTMLButtonElement) => void perform('text', el);
     const copy = (el?: HTMLButtonElement) => { if (dispatch('tab.copyUrl')) markCopied(el); };
     const navigate = (name: string) => { dispatch(name === 'reload' && stops(tabId) ? 'nav.stop' : 'nav.' + name); };
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () =>
         navigate(name)));
-    const placeholder = (label: string, icon: ToolIcon) => unavailable(tools_, label, icon);
     const tools = (where: HTMLElement, extensions = false) => {
       const again = anchor === where;
       close();
@@ -537,10 +557,9 @@ export function installToolbar(rt: Rt) {
       where.setAttribute('aria-expanded', 'true');
       popup.setAttribute('role', 'dialog');
       popup.setAttribute('aria-label', extensions ? 'Extensions' : 'Site controls');
-      function heading(label: string, link?: string, run?: () => void) {
+      function heading(label: string) {
         const h = doc.createElement('strong');
         h.textContent = label;
-        if (link && run) h.append(button(link + ' ' + label, null, run, link));
         popup.append(h);
       }
       function row(label: string, icon: ToolIcon, run: (el: HTMLButtonElement) => void) {
@@ -556,10 +575,10 @@ export function installToolbar(rt: Rt) {
         actions.className = 'site-actions';
         const cameraHere = !visible('[data-tool=camera]');
         actions.append(
-          placeholder('Share', 'share'),
+          button('Share', 'share', share),
           button('Site Boosts', 'boost', () => dispatch('boost.open')),
           cameraHere ? button('Copy screenshot', 'camera', camera) : button('Copy URL', 'copy', copy),
-          placeholder('Capture Text', 'scan'),
+          button('Capture Text', 'scan', text),
         );
         popup.append(actions);
         if (dev) {
@@ -572,7 +591,7 @@ export function installToolbar(rt: Rt) {
         // Saved, profile-scoped pins appear immediately. Only the management
         // view asks the browser to enumerate its toolbar.
         const manager = () => { close(); tools(where, true); };
-        heading('Extensions', 'Manage', manager);
+        heading('Extensions');
         const tiles = doc.createElement('section');
         tiles.className = 'site-tiles';
         for (const p of pins.slice(0, 7)) {
@@ -584,11 +603,11 @@ export function installToolbar(rt: Rt) {
           cell.append(tile, pin);
           tiles.append(cell);
         }
-        const manage = button('Extensions…', 'add', manager, pins.length ? '' : 'Manage Extensions');
+        const manage = button('Manage Extensions', 'add', manager, pins.length ? '' : 'Manage Extensions');
         if (!pins.length) manage.className = 'site-manage';
         tiles.append(manage);
         popup.append(tiles);
-        heading('Settings', 'More', () => void perform('permissions'));
+        heading('Settings');
         function setting(label: string, icon: ToolIcon, title: string, detail: string, run: () => void) {
           const b = button(label, icon, run, title);
           b.className = 'site-setting';
@@ -599,10 +618,13 @@ export function installToolbar(rt: Rt) {
           popup.append(b);
           return b;
         }
-        setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
+        setting('Site Settings in ' + its, 'permissions', 'Site Settings', 'Manage in ' + its, () => void perform('permissions'));
         setting('Developer Mode', 'developer', 'Developer Mode', developer ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(developer));
-        const auto = setting('Automatic Picture-In-Picture', 'permissions', 'Automatic Picture-In-Picture', 'Unavailable', () => {});
-        auto.disabled = true;
+        // (One setting for every site, as Settings has it.)
+        if (host.platform.features?.pip) {
+          const on = rt.state?.settings?.autoPip !== false;
+          setting('Auto Picture in Picture', 'pip', 'Auto Picture in Picture', on ? 'On for all sites' : 'Off for all sites', () => save({ autoPip: !on })).setAttribute('aria-pressed', String(on));
+        }
         if (developer && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
@@ -641,8 +663,6 @@ export function installToolbar(rt: Rt) {
         if (cameraHere) row('Copy URL', 'copy', copy);
         row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
         row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
-        row('Manage Extensions…', 'add', manager);
-        row('Site Permissions…', 'permissions', () => void perform('permissions'));
         if (!dev) row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
         const additional = [...popup.querySelectorAll<HTMLButtonElement>('footer ~ button')];
         for (const item of additional) item.hidden = true;
@@ -650,7 +670,7 @@ export function installToolbar(rt: Rt) {
         heading(url.host);
         const more = () => popup.append(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
-        row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
+        row('Site Settings in ' + its, 'permissions', () => void perform('permissions'));
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(developer));
         if (developer && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
@@ -661,6 +681,8 @@ export function installToolbar(rt: Rt) {
           row('Copy URL', 'copy', copy);
           row('Copy screenshot', 'camera', camera);
         }
+        row('Capture Text', 'scan', text);
+        row('Share…', 'share', share);
         if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         if (!dev) {
           more();
@@ -677,7 +699,7 @@ export function installToolbar(rt: Rt) {
           for (const p of all) {
             const line = doc.createElement('div');
             const pinned = pins.some((x) => x.id === p.id);
-            const open = button(p.name, null, () => void perform('extension', p.id), p.name);
+            const open = button(p.name, null, () => void perform('extension', null, p.id), p.name);
             open.prepend(extMark(p));
             // (Not readable: the browser's own menu opens for it, to pick from.)
             open.disabled = !(bare && !tabbed) && !items?.some((x) => x.id === p.id);
@@ -687,18 +709,21 @@ export function installToolbar(rt: Rt) {
             list.append(line);
           }
           const note = doc.createElement('small');
+          const room = above ? PINS_SHOWN : SIDE_PINS_SHOWN;
+          const pinNote = pins.length <= room ? 'Pin a button to this profile’s toolbar.'
+            : `The first ${above ? 'four' : 'two'} pinned show in the ${above ? 'toolbar' : 'sidebar'}, the rest here.`;
           note.textContent = !tabbed ? items == null ? `Checking ${its}’s extensions…` : bare
             ? `Margin couldn’t read which extensions are on. Choose Manage in ${its}… to see them.` : items.length
-            ? 'Pin a button to this profile’s toolbar.' : 'No extensions with a button are on in this profile.'
+            ? pinNote : 'No extensions with a button are on in this profile.'
             : items == null ? `Checking ${its}’s toolbar…` : bare
             ? `Margin couldn’t read which extensions are on. Check ${its} Settings › Extensions.` : items.length
-            ? 'Pin a button to this profile’s toolbar.' : `No extension buttons available. Check ${its} Settings › Extensions and ${its}’s toolbar.`;
+            ? pinNote : `No extension buttons available. Check ${its} Settings › Extensions and ${its}’s toolbar.`;
           list.append(note);
         }
         show(null);
         void native('extensions').then((result) => {
           if (panel !== popup || token !== generation) return;
-          show(Array.isArray(result) ? result.filter(validPin) : [], result === 'no toolbar' || result === 'unread');
+          show(Array.isArray(result) ? result.filter(validPin) : [], result === 'no toolbar' || result === 'unread' || result === 'busy');
           place();
           rt.panelChanged();
         });
@@ -717,15 +742,16 @@ export function installToolbar(rt: Rt) {
         const left = Math.max(6, Math.min(from, width - popup.offsetWidth - 6));
         // Keep the anchor in place as extra commands or a long list of
         // extensions appear. In short windows the list scrolls instead.
-        const below = Math.floor(height - rect.bottom * k - 18), over = Math.floor(rect.top * k - 18);
-        // (A look may have its address at the window's bottom: the panel stands on it then, never over it.)
-        const up = below < 180 && over > below, room = up ? over : below, gap = compact ? 12 : 5;
-        if (compact) popup.style.maxHeight = room >= 180 ? room + 'px' : '';
+        // (Over its button where a theme has the address low in the window.)
+        const gap = compact ? 12 : 5;
+        const below = Math.floor(height - rect.bottom * k - gap - 6), over = Math.floor(rect.top * k - gap - 6);
+        const up = below < 180 && over > below;
+        if (compact) popup.style.maxHeight = Math.max(below, over) >= 180 ? (up ? over : below) + 'px' : '';
         const top = Math.max(6, Math.min(up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap, height - popup.offsetHeight - 6));
         popup.style.left = Math.round(left) + 'px';
         popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');
-        popup.toggleAttribute('m-pointed', compact && !up && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
+        popup.toggleAttribute('m-pointed', compact && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
       }
       place();
       popup.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
@@ -744,7 +770,7 @@ export function installToolbar(rt: Rt) {
       }
       root.setAttribute('m-site-tools', '');
       bar = doc.createElement('m-site-tools');
-      for (const pin of pins.slice(0, 2)) bar.append(pinButton(pin));
+      for (const pin of pins.slice(0, SIDE_PINS_SHOWN)) bar.append(pinButton(pin));
       bar.append(siteButton);
       slot = bar;
       wrapper.append(slot);
@@ -752,13 +778,13 @@ export function installToolbar(rt: Rt) {
     }
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
     const act: Act = (key, el) => {
-      if (key.startsWith('ext:')) void perform('extension', key.slice(4));
+      if (key.startsWith('ext:')) void perform('extension', el, key.slice(4));
       else if (key === 'back' || key === 'forward' || key === 'reload') navigate(key);
       else if (key === 'controls' || key === 'extensions') tools(el, key === 'extensions');
       else if (key === 'address') dispatch('palette.open');
       else if (key === 'copy') copy(el);
-      else if (key === 'camera') camera();
-      else void perform(key);
+      else if (key === 'camera') camera(el);
+      else void perform(key, el);
     };
     showBar(dev, ...pageParts(tools_, act, { url, compact, dev, pins, ends }, liveKeys));
   }
@@ -830,13 +856,6 @@ export function installToolbar(rt: Rt) {
     };
     return { glyph, help, button };
   }
-  function unavailable({ button, help }: Kit, label: string, icon: ToolIcon) {
-    const b = button(label, icon, () => {});
-    b.disabled = true;
-    help(b, label + ' is not available yet');
-    b.setAttribute('aria-description', 'Unavailable');
-    return b;
-  }
   function opensPanel(b: HTMLButtonElement) {
     b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-expanded', 'false');
@@ -860,12 +879,15 @@ export function installToolbar(rt: Rt) {
     address.className = 'm-tool-url';
     const nav = compact && dev ? [] : (['back', 'forward', 'reload'] as const).map((n) => put(n, n[0].toUpperCase() + n.slice(1), n));
     const link = put('copy', 'Copy URL', 'copy'), site = opensPanel(put('controls', 'Site controls', 'controls'));
-    const pinned = pins.slice(0, 4).map((p) => {
+    const pinned = pins.slice(0, PINS_SHOWN).map((p) => {
       const b = put('ext:' + p.id, p.name, null);
       b.append(extMark(p));
       return b;
     });
     if (compact && !dev) {
+      // (More pinned than there's room for: all of them, a press away. The other bars have that button always.)
+      const more = pins.length - PINS_SHOWN;
+      if (more > 0) pinned.push(opensPanel(put('extensions', `${more} more ${more === 1 ? 'extension' : 'extensions'}`, 'extensions')));
       endShown(address);
       const stop = k.glyph('stop');
       stop.classList.add('m-tool-stop');
@@ -877,7 +899,6 @@ export function installToolbar(rt: Rt) {
     const screenshot = put('camera', 'Copy screenshot', 'camera');
     if (compact) actions.push(screenshot);
     if (dev) actions.push(put('console', 'JavaScript Console', 'console'));
-    if (compact && dev) actions.push(unavailable(k, 'Network Inspector', 'network'), unavailable(k, 'Inspect Element', 'element'));
     if (!compact) actions.push(screenshot);
     const extensions = opensPanel(put('extensions', 'Extensions', 'extensions'));
     actions.push(...(compact ? [extensions, ...pinned] : [...pinned, extensions]));

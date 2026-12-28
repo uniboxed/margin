@@ -4,6 +4,10 @@
 .metro:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .metro[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+/* The window's buttons where the sidebar has them, still while the Library comes in behind them. */
+.metro .library > .window-controls { position: absolute; z-index: 1; top: 6px; left: calc(var(--width) - 92px); }
+.metro:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.metro[data-side="right"] .library > .window-controls { left: auto; right: 40px; }
 .metro .lib-rail { position: absolute; top: 44px; left: var(--pad); width: calc(var(--library-width) - 2 * var(--pad)); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .metro .lib-section { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 0; background: var(--k-field); color: var(--fg); }
 .metro .lib-section:hover { background: var(--k-field-hover); }

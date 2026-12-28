@@ -3,12 +3,14 @@
 //   node scripts/look-part.ts                   every part: what it is, and how much of a look's sheet Arcadia's takes
 //   node scripts/look-part.ts <part>            one to start from: Arcadia's HTML, what it does, every rule for it, its states
 //   node scripts/look-part.ts --own <id> <part> make it that look's: Arcadia's HTML to change, and look.css's own rules for it, in <id>/parts/
+//   node scripts/look-part.ts --shape           other shapes of window: a taskbar, a title bar, another order in the sidebar
+//   node scripts/look-part.ts --shape <id> <shape>  give that look one to start from: its parts and its rules
 //   node scripts/look-part.ts --check [<id>]    what the parts a look owns have lost, and how much room it has left
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { LIMITS } from '../app/shared/ui/sanitize.ts';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { builtinThemeCss, builtinThemeHtml, minifyThemeCss } from './build.ts';
-import { FOUND, LOOK_PARTS, SHARED, functionsOf, lostBy, ownParts, rulesFor, statesOf, templateParts, themeText, withoutUnplayed } from './look-parts.ts';
+import { FOUND, LOOK_PARTS, LOOK_SHAPES, SHARED, functionsOf, lostBy, ownParts, rulesFor, shapeFor, statesOf, templateParts, themeText, withoutUnplayed } from './look-parts.ts';
 
 const [what, id, wanted] = process.argv.slice(2);
 const isLook = () => { if (!Object.hasOwn(ARCADIA_LOOKS, id)) throw new Error(`${id} isn't a look (${Object.keys(ARCADIA_LOOKS).join(', ')})`); };
@@ -43,6 +45,19 @@ if (what === '--check') {
   if (moved || !existsSync(css)) writeFileSync(css, `${existsSync(css) ? `${themeText(`${id}/parts/${wanted}.css`).trimEnd()}\n` : ''}${moved}\n`);
   if (moved) writeFileSync(file('look.css'), `${rulesFor(look, (part, tokens) => !its(part, tokens)).trimEnd()}\n`);
   console.log(`${id} owns ${wanted}: app/shared/ui/themes/${id}/parts/${wanted}.*${moved ? ', with what its look.css said of it' : ''}. Now write its rules: Arcadia's are gone from it.`);
+} else if (what === '--shape' && !id) {
+  for (const [name, { what, look }] of Object.entries(LOOK_SHAPES)) console.log(`${name.padEnd(12)} ${what}${Object.keys(look).length ? ` (\`${Object.keys(look).join('`, `')}\` in packages.ts)` : ''}`);
+} else if (what === '--shape') {
+  isLook();
+  const { html, css, rules } = shapeFor(id, wanted), theme = new URL(`../app/shared/ui/themes/${id}/`, import.meta.url), had = ownParts(id);
+  for (const part of [...html.keys(), ...css.keys()]) if (had.html.has(part)) throw new Error(`${id} has a ${part} of its own already: take what you like from app/shared/ui/themes/looks/shapes/${wanted}/`);
+  mkdirSync(new URL('parts/', theme), { recursive: true });
+  for (const [part, text] of html) writeFileSync(new URL(`parts/${part}.html`, theme), text);
+  // (With the sidebar's rules its own, its shape's are among them.)
+  const sheet = had.css.has('sidebar') ? 'parts/sidebar.css' : 'look.css';
+  writeFileSync(new URL(sheet, theme), `${themeText(`${id}/${sheet}`).trimEnd()}\n\n${rules}`);
+  const flags = Object.keys(LOOK_SHAPES[wanted].look).filter((k) => !ARCADIA_LOOKS[id][k as keyof (typeof ARCADIA_LOOKS)[string]]);
+  console.log(`${id} has ${wanted}: ${[...html.keys()].map((p) => `parts/${p}.html`).join(', ')}, and its rules at the end of ${sheet}.${flags.length ? ` Now give it \`${flags.map((f) => `${f}: true`).join(', ')}\` in app/shared/ui/themes/packages.ts.` : ''}`);
 } else if (!what) {
   for (const [name, p] of Object.entries(LOOK_PARTS)) console.log(`${name.padEnd(14)} ${size(rulesFor(all, (part, tokens) => !tokens && part === name))}  ${p.css ? '(CSS only) ' : ''}${p.what}`);
   console.log(`${'(every look)'.padEnd(14)} ${size(rulesFor(all, (part, tokens) => tokens || part === null).replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''))}  the tokens, resets, shared classes and states`);

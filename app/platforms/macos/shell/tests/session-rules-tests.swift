@@ -257,7 +257,25 @@ private func safariControlTests() {
           && SafariTool("extension", id: "Reload") == nil && SafariTool("extension", id: "com.example.extension.action") == .button("com.example.extension.action")
           && SafariTool.extensionID("WebExtension-com.example.app.Extension (ABCDE12345)") && !SafariTool.extensionID("My extension v1.0 (Beta)"))
     check("Safari's controls: a picture that isn't one never gets to the clipboard",
-          MarginWindowController.toolbarImage("data:image/jpeg;base64,QUJD") == nil && MarginWindowController.toolbarImage("https://example.org/") == nil)
+          MarginWindowController.toolbarPicture("data:image/jpeg;base64,QUJD") == nil && MarginWindowController.toolbarPicture("https://example.org/") == nil)
+    // Capture Text: the words of a picture of a page, a line each, top to bottom.
+    func picture(_ lines: [String]) -> String {
+        let size = NSSize(width: 700, height: 300)
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 700, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSColor.white.setFill()
+        NSRect(origin: .zero, size: size).fill()
+        for (i, line) in lines.enumerated() { (line as NSString).draw(at: NSPoint(x: 40, y: 200 - 90 * i), withAttributes: [.font: NSFont.systemFont(ofSize: 40), .foregroundColor: NSColor.black]) }
+        NSGraphicsContext.restoreGraphicsState()
+        return "data:image/png;base64," + (bitmap.representation(using: .png, properties: [:]) ?? Data()).base64EncodedString()
+    }
+    let words = MarginWindowController.toolbarPicture(picture(["Morning market", "Fresh bread daily"])).flatMap { PageText.lines(in: $0.bytes) }
+    let blank = MarginWindowController.toolbarPicture(picture([])).flatMap { PageText.lines(in: $0.bytes) }
+    check("Capture Text: a page's words, a line each; none in an empty one; what isn't a picture isn't read",
+          words == ["Morning market", "Fresh bread daily"] && blank == [] && PageText.lines(in: Data("no picture".utf8)) == nil, "\(String(describing: words)) \(String(describing: blank))")
+    check("Share: the button's box as the page says it, else none", PageShare.box([10, 20, 30, 26]) == CGRect(x: 10, y: 20, width: 30, height: 26)
+          && PageShare.box([10, 20, 0, 26]) == nil && PageShare.box([10, 20, 30]) == nil && PageShare.box("10,20,30,26") == nil)
 }
 
 // ---- the keys Safari would read as it starts (HostedSession.keysHeld) ----

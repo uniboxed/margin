@@ -1,7 +1,7 @@
 /* The status row: small plain glyphs over everything, as the phone's clock and signal. */
-.metro .margin-sidebar .top { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; height: 32px; margin: 6px calc(8px - var(--pad)) 0; overflow: hidden; }
-.metro .margin-sidebar .top .spacer { align-self: stretch; min-width: 0; height: 32px; }
-.metro .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: var(--ink); }
+.metro .margin-sidebar .top { container-type: inline-size; position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; margin: 6px calc(8px - var(--pad)) 0; overflow: hidden; }
+.metro .margin-sidebar .top .spacer { flex: 1 0 0px; align-self: stretch; min-width: 0; height: 32px; }
+.metro .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: 999 0 26px; max-width: 32px; display: grid; place-items: center; height: 32px; padding: 0; border-radius: 0; color: var(--ink); }
 .metro .margin-sidebar .top .nav::before { display: none; }
 .metro .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
 .metro .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--fill); color: #fff; }
@@ -19,9 +19,32 @@
 @media (prefers-reduced-motion: reduce) {
   .metro .margin-sidebar .top .nav-icon { transition: none; transform: none; }
 }
-.metro .window-controls { display: none; }
-.metro[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 1px 0 4px; }
+/* The window's buttons at the row's end, close in the corner: flat squares, their signs quiet until the pointer is on one. */
+.metro .window-controls { flex: none; display: flex; width: 84px; height: 32px; margin: 0; padding: 0; }
+.metro .window-button { flex: none; display: grid; place-items: center; width: 28px; height: 32px; padding: 0; border-radius: 0; outline: 0; color: var(--muted); }
+.metro .window-button svg { width: 12px; height: 12px; border-radius: 0; background: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: butt; stroke-linejoin: miter; }
+.metro .window-button path { opacity: 1; transition: none; }
+.metro .window-controls:is(:hover, :has(:focus-visible)) .window-button { color: var(--ink); }
+.metro .window-controls:not([data-front], :hover) .window-button { opacity: .5; }
+.metro .window-controls:not([data-front], :hover) .window-button svg, .metro .window-controls .window-button:active svg { background: none; }
+.metro .window-controls .window-button:hover { background: var(--hover); }
+.metro .window-controls .window-button:active { background: var(--fill); color: #fff; }
+.metro .window-controls .window-close:hover { background: #d01200; color: #fff; }
+.metro .window-controls .window-close:active { background: #a20025; }
+.metro .window-controls .window-button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.metro .window-controls .window-button:focus-visible svg { outline: 0; }
+.metro .window-controls[data-full] .grow, .metro .window-controls:not([data-full]) .shrink { display: none; }
+@media (prefers-contrast: more) { .metro .window-controls .window-button { color: var(--ink); } }
+/* (Under the Library its own are in the very same place.) */
+.metro:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
 .metro.creating .margin-sidebar .top .nav { display: none; }
+/* (On the right the sidebar's button is the one in the corner.) */
 .metro[data-side="right"] .toggle-icon { scale: -1 1; }
-.metro[data-side="right"] .margin-sidebar .top { padding-right: 32px; }
-.metro[data-side="right"] .margin-sidebar .top .keep-open { position: absolute; right: 0; top: 0; }
+.metro[data-side="right"] .margin-sidebar .top .keep-open { order: 2; }
+.metro[data-side="right"] .margin-sidebar .top .window-controls { order: 1; }
+/* Too narrow for all seven at a size to press: Back, Forward and Reload under the rest. */
+@container (max-width: 187px) {
+  .metro .margin-sidebar .top .nav { order: 3; }
+  .metro .margin-sidebar .top .keep-open { flex: none; width: 32px; }
+  .metro .margin-sidebar .top .spacer { flex-basis: calc(100% - 117px); }
+}

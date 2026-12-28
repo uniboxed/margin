@@ -10,8 +10,10 @@
 .metro .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 32px; padding: 0 16px; border-radius: 0; color: inherit; font-size: 17px; font-weight: 400; line-height: 1.412; text-align: left; text-transform: lowercase; white-space: nowrap; outline: none; }
 .metro .tab-menu .menu-item > * { pointer-events: none; }
 .metro .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* (Words alone: no signs but the application bar's own.) */
+/* (Words alone: no signs but the application bar's own, and a split's layouts, each drawn at its row's end.) */
 .metro m-menu:not([m-creation]) .tab-menu .menu-icon { display: none; }
+.metro m-menu:not([m-creation]) .tab-menu .menu-item:is([data-icon=columns], [data-icon=rows], [data-icon=grid], [data-icon=main], [data-icon=stacked], [data-icon=layout]) .menu-icon { display: block; flex: none; order: 1; width: 20px; height: 20px; margin-left: 14px; }
+.metro m-menu:not([m-creation]) .tab-menu .menu-icon svg.k-i { display: block; width: 20px; height: 20px; }
 .metro .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); margin: 0 2px 0 16px; }
 .metro .tab-menu .menu-item[data-icon=return] { color: var(--menu-muted); }
 .metro .tab-menu .menu-item.danger { color: light-dark(#ff8a80, #b3121d); }

@@ -47,25 +47,25 @@ for (const [name, engine] of ENGINES) {
         const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        // (In a sidebar too narrow for them all, the last buttons of its top row wrap out of it, as Arcadia's.)
-        const row = top.getBoundingClientRect();
         const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
           const b = box(el);
-          return b && (!top.contains(el) || (b.top + b.bottom) / 2 < row.bottom) ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
+          return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b && (b.top + b.bottom) / 2 < row.bottom);
+        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b);
         return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 
       for (const side of ['left', 'right'] as const) for (const mode of ['fullscreen', 'windowed'] as const) for (const [size, wide] of [['usual', width.default], ['narrowest', width.min], ['widest', width.max]] as const) {
         const at = `${side}, ${mode}, the ${size} sidebar`;
-        await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
+        await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, appWindow: true, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
         const now = await read();
         assert.ok(Math.abs(now.side!.right - now.side!.left - wide) <= 1, `${at}: as wide as asked`);
-        if (id === 'liquid-glass') assert.ok(now.capsule && now.three.length > 0, `${at}: a capsule, and buttons on it`);
-        if (now.capsule) assert.ok(Math.abs(now.capsule.left - Math.min(...now.three.map((b) => b!.left))) < 1 && Math.abs(now.capsule.right - Math.max(...now.three.map((b) => b!.right))) < 1, `${at}: the capsule as wide as the buttons there's room for: ${JSON.stringify([now.capsule, now.three])}`);
+        assert.equal(now.pressed.filter((p) => ['Close Window', 'Minimize'].includes(p.what) || /(Full Screen|Full Page)$/.test(p.what)).length, 3, `${at}: the window's three buttons`);
+        assert.equal(now.three.length, 3, `${at}: back, forward and reload all there`);
+        if (id === 'liquid-glass') assert.ok(now.capsule, `${at}: a capsule`);
+        if (now.capsule) assert.ok(Math.abs(now.capsule.left - Math.min(...now.three.map((b) => b!.left))) < 1 && Math.abs(now.capsule.right - Math.max(...now.three.map((b) => b!.right))) < 1, `${at}: the capsule as wide as its buttons: ${JSON.stringify([now.capsule, now.three])}`);
         for (const p of now.pressed) {
           assert.equal(p.dragged, false, `${at}: ${p.what} where a drag moves the window`);
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
@@ -73,13 +73,17 @@ for (const [name, engine] of ENGINES) {
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
         // (Beside the window's buttons, or under them where the look has a title bar.)
         const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
-        assert.ok(corner >= 0 && corner <= (side === 'left' && mode === 'windowed' ? 87 : 20) && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify(now.toggle)}`);
+        const lead = await page.evaluate((side) => {
+          const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
+          return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
+        }, side);
+        assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
       }
 
       // The bar gone: the sidebar hidden (the page to the window's edges), then Margin's toolbar over the page.
-      if (look.bar) {
+      if (look.bar || look.strip || look.foot) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
@@ -91,9 +95,9 @@ for (const [name, engine] of ENGINES) {
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read();
+        const barred = await read(), strip = await page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().height ?? 0);
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
-        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
       // Copy, in the address and in Margin's toolbar: the link alone, its checkmark not drawn over it before it's copied.
       for (const [where, pageToolbar] of [['.address-tool:has(.addr-link)', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
