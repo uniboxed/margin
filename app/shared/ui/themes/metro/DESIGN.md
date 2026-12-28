@@ -34,7 +34,7 @@ Flat color, no shadow, no gradient, no round corner but the application bar's ci
 | Sizes | 14 small · 15–17 words · 20 rows · 25 · 28–32 headings · 38–50 titles · 72 a page's name |
 | Case | Lower case for names, titles, buttons; sentences and what a person typed stay as they are |
 | Grid | 14 pt from the sidebar's edges; tiles 6 apart; rows 36 high, 54 where there are two lines |
-| Strokes | 2 on boxes, buttons and circles; 3 round the pane in front and the space in use |
+| Strokes | 2 on boxes, buttons and circles, and round the pane in front; 3 round the tile, color or space chosen |
 | Corners | 0. Circles only for the bar's buttons |
 | Page | `#fff` / `#000` |
 | Chrome | `#dedede` / `#1f1f1f`: the bar, the "+" list, the site's panel, notices, questions |
@@ -52,7 +52,7 @@ menus swing down on their top edge; bands fall in from the top; a pressed tile t
 
 | Part | On the phone |
 | --- | --- |
-| Space's name | a panorama's title, the next spaces' names after it |
+| Space's name | a panorama's title, the next spaces' names after it; a long one runs off the edge, without an ellipsis |
 | Favorites | live tiles: one medium, two small, a wide one; two by two when it's narrow |
 | Tabs and pins | the app list's words, without icons; a folder is a jump list's square |
 | Address, spaces, Library, + and … | the application bar, at the bottom |

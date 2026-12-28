@@ -74,7 +74,6 @@
 .metro .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
 /* How things come: risen, fallen in from above, swung down, or turned in like a page on its spine; and how they go. */
 @keyframes metro-rise { from { transform: translateY(18px); opacity: 0; } }
-@keyframes metro-sink { to { transform: translateY(18px); opacity: 0; } }
 @keyframes metro-fall { from { transform: translateY(-100%); } }
 @keyframes metro-swing { from { transform: perspective(1200px) rotateX(-38deg); opacity: 0; } }
 @keyframes metro-turn { from { transform: perspective(900px) rotateY(-24deg); opacity: 0; } }
