@@ -537,7 +537,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(seam.hit, title + ' toolbar takes clicks');
           if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
           // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
-          const top = ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
+          // (GNOME's page goes to the window's edges beside the sidebar, and stands 8 px in with it away.)
+          const top = String(id) === 'adwaita' || ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
           assert.ok(near(seam.bottom, top), `stable hosted inset: ${seam.bottom} ${top}`);
           if (content) {
             const from = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
