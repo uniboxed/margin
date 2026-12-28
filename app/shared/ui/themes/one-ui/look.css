@@ -81,7 +81,7 @@
   --own-surface: light-dark(#ffffff, #25262b);
   --own-key: light-dark(#0b62d6, #8ab8ff);
   --own-on-key: light-dark(#ffffff, #0a1526);
-  --own-lift: 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 8%)), 0 8px 30px rgb(18 21 34 / 20%), 0 1px 4px rgb(18 21 34 / 8%);
+  --own-lift: 0 8px 30px rgb(18 21 34 / 20%), 0 1px 4px rgb(18 21 34 / 8%);
   --own-r: 24px;
   --own-edge: 1px solid transparent;
   --own-font: Figtree, system-ui, sans-serif;
