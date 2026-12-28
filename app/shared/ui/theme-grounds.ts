@@ -99,7 +99,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#17161b' : '#f6f3fa', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
-  crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
+  crowd: look('#0b61c4', 0.05, '#f7f7f4', '#181b20'),
   fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
   adwaita: look('#3584e4', 0.015, '#ebebed', '#2e2e32'),
   carbon: look('#0f62fe', 0.02, '#ffffff', '#161616'),

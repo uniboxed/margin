@@ -1,12 +1,12 @@
-/* A page loading: a white train runs along the band at the sign's foot, over the page. */
-.arcadia.crowd .loader { position: absolute; top: -4px; left: 0; right: 0; width: auto; height: 4px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; background: var(--accent); }
-.arcadia.look.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -4px; }
+/* A page loading: a white train on the band at the sign's foot, its wheels black toward the page. */
+.arcadia.crowd .loader { position: absolute; top: -8px; left: 0; right: 0; width: auto; height: 8px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; background: linear-gradient(var(--accent) 0 0) 0 100% / 100% 4px no-repeat; }
+.arcadia.look.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -8px; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
 .arcadia.crowd.loading .loader { opacity: 1; visibility: visible; }
-.loader-bar { position: absolute; inset: 0 auto 0 0; width: 16%; background: linear-gradient(90deg, #ffffff 0 31%, #14171b 31% 34.5%, #ffffff 34.5% 65.5%, #14171b 65.5% 69%, #ffffff 69%); box-shadow: 0 0 0 2px #14171b; transform: translateX(-100%); }
+.loader-bar { position: absolute; inset: 0 auto 0 0; width: 16%; background: linear-gradient(90deg, #ffffff 0 31%, #14171b 31% 34.5%, #ffffff 34.5% 65.5%, #14171b 65.5% 69%, #ffffff 69%) 0 0 / 100% 6px no-repeat, #14171b; box-shadow: 0 0 0 2px #14171b; transform: translateX(-100%); }
 .arcadia.loading .loader-bar { animation: crowd-train 1.5s cubic-bezier(.45, .1, .55, .9) infinite; }
 @keyframes crowd-train { to { transform: translateX(630%); } }
-@media (prefers-reduced-motion: reduce) { .loader-bar { width: 100%; transform: none; background: repeating-linear-gradient(90deg, #ffffff 0 40px, #14171b 40px 44px); } .arcadia.loading .loader-bar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .loader-bar { width: 100%; transform: none; background: repeating-linear-gradient(90deg, #ffffff 0 40px, #14171b 40px 44px) 0 0 / 100% 6px no-repeat, #14171b; } .arcadia.loading .loader-bar { animation: none; } }
 
 /* The trackpad's badges: a stop that comes in from the edge with the fingers; it fills with the line's color once letting go
    would do it. */

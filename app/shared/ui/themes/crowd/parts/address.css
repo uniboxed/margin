@@ -16,4 +16,19 @@
 .crowd .margin-sidebar .address-tool:hover { background: rgb(255 255 255 / 18%); }
 .crowd .margin-sidebar .address-tool:active { background: rgb(255 255 255 / 30%); }
 .crowd .margin-sidebar :is(.address, .address-tool):focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
-.crowd .margin-sidebar .address-bar:hover .address { padding-right: 64px; }
+.crowd .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 64px; }
+/* The site's controls and pinned extensions (Margin's): plates of the same size, always there; Copy URL comes before them. */
+.arcadia.crowd .address-bar m-site-tools { right: 3px; gap: 1px; color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools button { width: 26px; height: 26px; border-radius: var(--k-r); color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia.crowd .address-bar m-site-tools button:enabled:hover { background: rgb(255 255 255 / 18%); }
+.arcadia.crowd .address-bar m-site-tools button:enabled:is([aria-expanded="true"], [aria-busy="true"]) { background: #ffffff; color: #14171b; }
+.arcadia.crowd .address-bar m-site-tools button:enabled:active { background: rgb(255 255 255 / 30%); color: #ffffff; }
+.arcadia.crowd .address-bar m-site-tools button:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+.arcadia[m-site-tools] .address-bar { --tools-width: 27px; }
+.arcadia[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 54px; }
+.arcadia[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 81px; }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 8px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address-tools { right: calc(var(--tools-width) + 3px); }
+.arcadia.crowd[m-site-tools] .margin-sidebar .address-bar .address-tool.site { display: none; }

@@ -4,7 +4,7 @@ m-settings { container-type: inline-size; }
 .settings-form svg { flex: none; }
 .setting-group + .setting-group { margin-top: 30px; }
 .group-label { margin: 0; padding: 0 0 5px; border-bottom: 2px solid currentColor; font: 700 18px/25px var(--k-font); }
-.setting-group > .setting-rows:first-child { border-top: 2px solid var(--f-ink); }
+.setting-group + .setting-group > .setting-rows:first-child { border-top: 2px solid var(--f-ink); }
 .setting { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 48px; box-sizing: border-box; margin: 0; padding: 9px 0; border-bottom: 1px solid var(--f-line); }
 .setting.joined { border-top: 0; }
 .setting:has(+ .setting.joined) { border-bottom: 0; padding-bottom: 2px; }

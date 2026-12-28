@@ -31,7 +31,7 @@
 @media (prefers-contrast: more) { .margin-sidebar :is(.tab, .pin)[m-selected] > .plate { outline: 2px solid currentColor; outline-offset: -2px; } }
 
 /* The line and the stop on it. */
-.margin-sidebar .way { position: absolute; left: calc(var(--t-x) - var(--t-w) / 2); top: 0; bottom: 0; width: var(--t-w); pointer-events: none; }
+.margin-sidebar .way { z-index: 1; position: absolute; left: calc(var(--t-x) - var(--t-w) / 2); top: 0; bottom: 0; width: var(--t-w); pointer-events: none; }
 .margin-sidebar .way::before { content: ""; position: absolute; inset: 0; background: var(--accent); }
 .margin-sidebar .way::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2.5px solid var(--t-ink); border-radius: 50%; background: var(--t-stop); }
 /* (A pin's: a tick toward its name; a white dot once its page is open.) */
@@ -122,7 +122,7 @@
 /* New Tab: a stop that's planned: the line to it dashed, a plus in its ring. */
 .margin-sidebar .new-tab-row > .way::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); opacity: 0.8; }
 .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: var(--ground); }
-.margin-sidebar .new-tab-row .plus { position: absolute; left: calc(var(--t-x) - 6px); display: grid; width: 12px; height: 12px; color: var(--fg); }
+.margin-sidebar .new-tab-row .plus { z-index: 2; position: absolute; left: calc(var(--t-x) - 6px); display: grid; width: 12px; height: 12px; color: var(--fg); }
 .margin-sidebar .new-tab-row .plus svg { width: 12px; height: 12px; stroke-width: 2.4; opacity: 1; }
 .margin-sidebar .new-tab-row > .title { margin-left: calc(var(--k-icon) + 8px); }
 .margin-sidebar .new-tab-row.active > .way::after { border: 3px solid var(--t-ink); background: var(--t-stop); box-shadow: 0 0 0 1.5px light-dark(transparent, #ffffff); }

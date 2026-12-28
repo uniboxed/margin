@@ -51,7 +51,7 @@ const ICON_SETS: Record<string, string> = {
   Pixelarticons: 'Pixelarticons', Iconoir: 'Iconoir', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
 };
 const FONT_NAMES: Record<string, string> = {
-  Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
+  Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', Barlow: 'Barlow',
   Doto: 'Doto', Geist: 'Geist', Go: 'Go', GoogleSansFlex: 'Google Sans Flex',
   Figtree: 'Figtree', PressStart2P: 'Press Start 2P', ArkPixel: 'Ark Pixel', Platinum: 'Platinum System, Platinum Views',
   UbuntuSans: 'Ubuntu Sans',

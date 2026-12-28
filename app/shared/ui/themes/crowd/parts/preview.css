@@ -33,6 +33,7 @@
 
 .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: none; }
 .arcadia[m-appearance="light"] .preview-page { color-scheme: light; }
+@media (prefers-color-scheme: light) { .arcadia:not([m-appearance="dark"]) .preview-page { color-scheme: light; } }
 .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
 .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
 /* On its way: the stop blinks. */

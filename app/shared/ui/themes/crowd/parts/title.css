@@ -18,3 +18,5 @@
 .crowd .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--t-out); outline-offset: 1px; }
 .crowd .space-title .m-renaming { --mark: #ffffff; --mark-fg: #14171b; text-overflow: clip; caret-color: var(--t-out); }
 @media (max-width: 520px) { .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title-more { display: none; } }
+/* (Before its name is known: an empty badge.) */
+.arcadia.crowd[m-starting] .space-title .emoji { background: var(--t-sign-2); }

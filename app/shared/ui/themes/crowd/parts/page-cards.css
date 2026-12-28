@@ -1,0 +1,19 @@
+/* What stands in a page's place (its words and what to do under them: loader.css has the display itself): on the map's paper. */
+.arcadia > m-page-restore { gap: 12px; padding-top: 118px; }
+.arcadia > m-page-restore[m-with-detail] { padding-top: 0; }
+.arcadia > m-page-restore > [m-restore-detail] { max-width: min(420px, 100% - 48px); color: var(--k-fg); font: 500 15px/21px var(--k-font); opacity: 1; }
+.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry { box-sizing: border-box; min-height: 32px; padding: 6px 16px; border: 0; border-radius: var(--k-r-field); background: #14171b; box-shadow: 0 0 0 1px light-dark(#14171b, #565e69); color: #ffffff; font: 600 14px/20px var(--k-font); }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):hover { background: #2f353d; }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):active { background: #4b535e; }
+:is(.arcadia > m-page-restore > [m-restore-action], .arcadia m-pane-unopened > m-pane-retry):focus-visible { box-shadow: none; outline: 2px solid var(--t-focus); outline-offset: 2px; }
+.arcadia > m-page-slow > [m-slow-label] { padding: 8px 16px; border-radius: var(--k-r-field); background: var(--t-out); box-shadow: var(--k-shadow); color: #14171b; font: 600 14px/20px var(--k-font); }
+.arcadia m-pane > m-pane-unopened { gap: 12px; background: var(--k-page); color: var(--k-fg); font: 600 17px/23px var(--k-font); }
+.arcadia m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia m-pane-unopened > m-pane-detail { margin-top: -6px; color: var(--k-muted); font: 500 14px/20px var(--k-font); }
+@layer margin-page-cards {
+  :host { --own-paper: var(--k-page); --own-ink: var(--k-fg); color-scheme: inherit; }
+  .ui-button { background: #14171b; color: #ffffff; }
+  .ui-button:hover { background: #2f353d; }
+  .ui-button:active { background: #4b535e; }
+  .ui-note { color: var(--k-fg); font-size: inherit; line-height: inherit; }
+}

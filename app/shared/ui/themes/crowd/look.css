@@ -60,6 +60,11 @@
   --t-out: #ffc917;
   --t-red: #d6262b;
   --t-focus: light-dark(#0b56b5, #ffc917);
+  /* What Margin draws itself (ui/own-surfaces.ts): signs, black in both modes; what's a wall or a map is paper in a block of its own. */
+  --own-paper: var(--t-sign); --own-ink: #ffffff; --own-line: #3a4049; --own-surface: var(--t-sign-2);
+  --own-key: var(--t-out); --own-on-key: #14171b; --own-r: 6px; --own-edge: 1px solid #3a4049; --own-lift: var(--k-shadow);
+  --own-font: Barlow, "DIN Alternate", system-ui, sans-serif;
+  --own-button: var(--t-sign-2); --own-on-button: #ffffff; --own-button-r: 4px; --own-button-edge: 0; --own-main: #ffffff; --own-on-main: #14171b;
   -webkit-font-smoothing: antialiased;
 }
 /* The line's color read as words on the paper it's on, and what's written on the line itself. */
@@ -98,5 +103,49 @@
 @keyframes crowd-gone { to { opacity: 0; } }
 @keyframes crowd-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.18; } }
 
-/* Its icons' second color. */
-.arcadia.crowd .k-2 { fill: currentColor; opacity: 0.35; }
+/* ---- what Margin draws itself ---- */
+
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+  input, textarea { caret-color: var(--own-key); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; width: 16px; height: 16px; margin: 0; padding: 0; border: 2px solid currentColor; border-radius: 3px; background: none; }
+  input[type="checkbox"]:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+  input[type="checkbox"]:checked { background: currentColor; }
+  input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--own-paper); clip-path: polygon(8% 52%, 24% 36%, 42% 54%, 76% 16%, 93% 31%, 43% 87%); }
+  input[type="checkbox"]::after { content: none; }
+  /* A line, its stop where it stands. */
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--accent) 0 0) 0 50% / 100% 6px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 18px; height: 18px; border: 4px solid #14171b; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1.5px #ffffff; }
+}
+@layer margin-panels {
+  :host { color-scheme: dark; }
+  .ui-window { border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat, var(--own-paper); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: var(--own-ink); font: 500 14px/20px var(--k-font); }
+  .ui-bar { gap: 8px; min-height: 48px; padding: 10px 10px 5px 16px; border: 0; background: none; font: 600 14px/20px var(--k-font); letter-spacing: 0; }
+  .ui-title { color: var(--own-ink); font: 600 19px/26px var(--k-font); letter-spacing: 0; }
+  .ui-heading { color: var(--t-out); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 30px; padding: 0 13px; border: 0; border-radius: 4px; background: var(--own-button); box-shadow: none; color: var(--own-on-button); font: 600 14px/20px var(--k-font); transform: none; }
+  .ui-button:hover { background: color-mix(in srgb, var(--own-on-button) 12%, var(--own-button)); }
+  .ui-button:active { background: color-mix(in srgb, var(--own-on-button) 24%, var(--own-button)); transform: none; }
+  .ui-main { background: var(--own-main); color: var(--own-on-main); }
+  .ui-main:hover { background: color-mix(in srgb, var(--own-on-main) 12%, var(--own-main)); }
+  .ui-main:active { background: color-mix(in srgb, var(--own-on-main) 24%, var(--own-main)); }
+  .ui-danger { color: light-dark(#b0151a, #ff9d99); }
+  .ui-danger:is(:hover, :active) { background: var(--t-red); color: #ffffff; }
+  .ui-tool, .ui-close { border-radius: 3px; color: inherit; transform: none; }
+  .ui-tool:hover, .ui-close:hover { background: color-mix(in srgb, var(--own-ink) 15%, transparent); color: inherit; }
+  .ui-tool:active, .ui-close:active { background: color-mix(in srgb, var(--own-ink) 28%, transparent); transform: none; }
+  .ui-link { color: var(--own-key); }
+  .ui-tab { border-radius: 3px; }
+  .ui-tab.ui-on, .ui-tab.ui-on:is(:hover, :active) { background: var(--own-ink); box-shadow: none; color: var(--own-paper); font-weight: 600; }
+  .ui-field, .ui-select { height: 32px; min-height: 0; padding: 0 10px; border: 0; border-radius: 4px; background: var(--own-surface); box-shadow: none; color: var(--own-ink); font: 500 14px/20px var(--k-font); letter-spacing: 0; }
+  .ui-field:hover, .ui-select:hover { background: color-mix(in srgb, var(--own-ink) 8%, var(--own-surface)); }
+  .ui-field::placeholder { color: color-mix(in srgb, var(--own-ink) 74%, var(--own-paper)); opacity: 1; }
+  .ui-field:focus-visible, .ui-field:focus { outline: 0; box-shadow: 0 0 0 2px var(--own-ink); }
+  .ui-row { border-radius: 0; color: var(--own-ink); }
+  .ui-row:hover { background: var(--own-surface); }
+  .ui-row:active { background: color-mix(in srgb, var(--own-ink) 14%, var(--own-surface)); }
+  .ui-note { color: color-mix(in srgb, var(--own-ink) 74%, var(--own-paper)); font-size: 13px; line-height: 18px; opacity: 1; }
+  .ui-foot { border-color: var(--own-line); background: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-select:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--own-key); outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
+}

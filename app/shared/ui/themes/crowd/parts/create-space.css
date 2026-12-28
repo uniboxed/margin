@@ -2,9 +2,12 @@
 .new-space { --line: light-dark(#8b919a, #7d848e); flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px 44px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; color: var(--fg); font: 500 14px/20px var(--k-font); }
 .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
-.new-space { background: repeating-linear-gradient(var(--accent) 0 9px, transparent 9px 14px) 18px 32px / 5px calc(100% - 60px) no-repeat; }
 .arcadia.crowd .new-space svg.k-i { flex: none; width: 16px; height: 16px; }
-.new-space :is(.ns-head, .ed-box, .ns-actions) { position: relative; }
+.new-space > * { position: relative; }
+/* (Dashed from each stop to the next, the last of them Create Space.) */
+.new-space > :is(.ns-head, .ns-text, .ed-box)::after { content: ""; position: absolute; left: -25px; top: 16px; bottom: -18px; width: 5px; background: repeating-linear-gradient(var(--accent) 0 9px, transparent 9px 14px); }
+.new-space > .ns-head::after { top: 23px; bottom: -6px; }
+.new-space > .ns-text::after { top: 0; bottom: -20px; }
 .new-space :is(.ns-head, .ed-box, .ns-actions)::before { content: ""; position: absolute; left: -31px; top: 0; box-sizing: border-box; width: 16px; height: 16px; border: 3px solid var(--t-ink); border-radius: 50%; background: var(--t-stop); }
 .ns-head { flex: none; margin-top: 22px; }
 .new-space .ns-head::before { left: -34px; top: 1px; width: 22px; height: 22px; border-width: 4px; }
