@@ -67,6 +67,8 @@ const ASK_MS = 80;
 const ASK_FRAMES = 1; // (`askAfter`: those two frames)
 // A settle this near its end (px) is as good as there: a split is asked for then.
 const NEARLY = 4;
+// The Library's rows out of view are drawn this long after its slide.
+const FILL_MS = 120;
 // With this much of its way to go (of the slot's width) the space's own theme begins to come in: the spring's long end and
 // its first, faint frames are one motion. The app is asked no sooner for a space in the other light or dark.
 const COMES = 0.05, TURNS = 0.1;
@@ -347,11 +349,12 @@ export function installSwipe(rt: Rt) {
       if (root.hasAttribute('m-library-swipe')) { root.removeAttribute('m-library-swipe'); root.style.removeProperty('--m-library-progress'); view.flushLayout(); }
       return;
     }
-    // (Its rows drawn while it can be seen: `peek`.)
-    if (!s.peeked) { s.peeked = true; rt.behaviors.ends?.peek(true); }
-    // (The page's place before the Library moves it: measured once, before its first progress.)
+    // (The page's place before the Library moves it: measured once, before its first progress, and before its rows are drawn, or
+    // the page is laid out twice in that frame.)
     const place = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
     if (!s.resizing && !s.libBase) s.libBase = place();
+    // (Its rows drawn while it can be seen: `peek`. Those in view: the rest once it's there, `fill`.)
+    if (!s.peeked) { s.peeked = true; view.seenOnly = true; rt.behaviors.ends?.peek(true); }
     if (!root.hasAttribute('m-library-swipe')) root.setAttribute('m-library-swipe', '');
     root.style.setProperty('--m-library-progress', String(Math.round(Math.max(0, Math.min(1, p)) * 1000) / 1000));
     // (The page moved with it (Arcadia's Library slides the page right in Margin's window, as Arc's): the host told
@@ -473,6 +476,7 @@ export function installSwipe(rt: Rt) {
   // Still "active" this long after a switch it sent (the runtime keeps the space it asked for shown meanwhile:
   // runtime.ts viewState), as it was when the switch went at the settle's start.
   let holdUntil = 0;
+  const fill = () => { if (!swiping) view.fillLists(); }; // (another slide: once that's over)
   function finish() {
     const s = swiping;
     if (!s) return;
@@ -486,6 +490,7 @@ export function installSwipe(rt: Rt) {
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
     if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
+    if (s.peeked) { rt.behaviors.scroll?.settled?.(); rt.later(fill, FILL_MS); }
     if (!s.el.hasAttribute('m-pull-leaving')) setPull(s, 0);
     s.el.classList.remove('m-swiping', 'm-settling');
     s.el.style.removeProperty('--m-swipe-offset');

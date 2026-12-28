@@ -528,9 +528,16 @@ const watcher = new MutationObserver((records) => {
   // measured moves (the slide is a transform, the colour a colour): only the colour round the page's corners followed.
   // All measured again as it ends (its class goes). Measured every frame, it laid the whole page out each frame, 2-4 ms
   // of a 120 Hz frame's 8: 2026-12-11, timed. The Library's swipe moves the page: never skipped.)
-  if (swipeFrame(records)) return void queueMicrotask(followFills);
+  if (swipeFrame(records)) return fillsSoon();
+  // (A frame of the Library's slide: the page's place is told in it already, ui/behaviors/swipe.ts setLibrary. What takes the
+  // pointer is read as it begins, as fingers holding it rest, and as it ends, never in between: 2-5 ms a frame.)
+  if (libraryFrame(records)) return hitsAfter(150);
   hitsSoon(); hitsAfter(400); queueMicrotask(measureNow); queueMicrotask(reportWant); queueMicrotask(reportSpace); queueMicrotask(reportCounts); queueMicrotask(followPopup);
 });
+function libraryFrame(records: MutationRecord[]): boolean {
+  return !!runtime?.view.rootElement()?.hasAttribute('m-library-swipe')
+    && records.every((r) => hoverOnly(r) || (r.type === 'attributes' && (r.attributeName === 'style' || r.attributeName === 'm-library-clipped')));
+}
 function swipeFrame(records: MutationRecord[]): boolean {
   if (!sliding() || runtime?.view.rootElement()?.hasAttribute('m-library-swipe')) return false;
   return records.every((r) => hoverOnly(r) || (r.type === 'attributes'
