@@ -1,0 +1,54 @@
+/* A new tab: the welcome screen's blue, dark bands above and below, a light in the corner. With something to show it's a
+   window of Explorer's instead: headings over a line that fades, icons, a list. */
+.luna .launcher { position: relative; box-sizing: border-box; height: 100%; overflow-y: auto; overscroll-behavior: none; padding: 34px 40px 48px; background: var(--k-page); color: var(--x-ink); font: 13px/1.35 var(--k-font); }
+.luna .launcher > * { max-width: 760px; margin: 0 auto 26px; }
+.luna .launcher:has(> .welcome) {
+  display: grid; place-items: center;
+  background:
+    linear-gradient(90deg, transparent, light-dark(#c9ddff, #8ba5e8) 32%, transparent 82%) 0 72px / 100% 2px no-repeat,
+    linear-gradient(90deg, transparent, #f3a24a 32%, transparent 82%) 0 calc(100% - 72px) / 100% 2px no-repeat,
+    linear-gradient(light-dark(#0a3aa4, #101b45), light-dark(#0a3aa4, #101b45)) 0 0 / 100% 73px no-repeat,
+    linear-gradient(light-dark(#0a3aa4, #101b45), light-dark(#0a3aa4, #101b45)) 0 100% / 100% 73px no-repeat,
+    radial-gradient(52% 48% at 12% 14%, light-dark(#a9c4fb, #5069b8), transparent), light-dark(#4c6fd4, #2a3a72);
+}
+.luna .welcome { position: relative; display: flex; align-items: center; gap: 14px; max-width: min(420px, 100%); min-width: 0; margin: 0; padding: 40px 0 40px 28px; color: #fff; }
+.luna .welcome::before { content: ""; position: absolute; left: 0; top: -40px; bottom: -40px; width: 1px; background: linear-gradient(transparent, rgb(255 255 255 / 75%) 35% 65%, transparent); }
+.luna .welcome-picture { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 56px; height: 56px; border: 2px solid light-dark(#ffe27a, #e9efff); border-radius: 5px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 55%), var(--space-color); box-shadow: 1px 2px 5px rgb(0 0 0 / 40%); font-size: 30px; line-height: 1; }
+.luna .welcome.iconless .welcome-picture::after { content: ""; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.luna .welcome-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 26px/1.3 var(--caption-font); text-shadow: 1px 1px 2px rgb(10 25 90 / 55%); }
+.luna .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 30px; padding: 0 8px 1px; border: 1px solid var(--x-field-edge); border-radius: 0; outline: none; background: var(--x-field); color: var(--x-ink); font: 14px var(--k-font); }
+.luna .launcher .launcher-query:focus { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
+.luna .launcher .launcher-query::placeholder { color: var(--x-dim); }
+.luna .launcher h2 { margin: 0 0 12px; padding-bottom: 5px; background: linear-gradient(90deg, light-dark(#70a0ea, #6d86d0), transparent 85%) 0 100% / 100% 1px no-repeat; color: var(--x-ink); font: 700 13px/1.3 var(--k-font); }
+.luna .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.luna .launcher .tile { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 4px 8px; border-radius: 0; color: inherit; }
+.luna .launcher .tile .avatar { flex: none; width: 36px; height: 36px; border-radius: 4px; }
+.luna .launcher .tile img.avatar.app { width: 42px; height: 42px; margin: -3px; border-radius: 0; }
+.luna .launcher .tile .avatar.letter { font-size: 17px; }
+.luna .launcher .tile .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .launcher :is(.tile, .archive-row):hover .title { color: var(--x-legend); text-decoration: underline; }
+.luna .launcher :is(.tile, .archive-row):focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
+.luna .launcher :is(.tile, .archive-row):active { background: var(--k-active); color: #fff; }
+.luna .launcher :is(.tile, .archive-row):active :is(.title, .when) { color: #fff; }
+.luna .launcher .archive-list { margin: 0; padding: 0; list-style: none; }
+.luna .launcher .archive-row { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 8px; border-radius: 0; color: inherit; }
+.luna .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .launcher .archive-row .when { color: var(--x-dim); font-size: 12px; }
+.luna .launcher .archive-more { margin: 8px 0 0 8px; }
+.luna .launcher .settings-summary { display: list-item; list-style: disclosure-closed inside; color: var(--x-legend); }
+.luna .launcher .settings.open .settings-summary { list-style-type: disclosure-open; }
+.luna .launcher .settings-summary button { padding: 0; color: inherit; font: 13px var(--k-font); }
+.luna .launcher .settings h1 { font: 700 22px var(--caption-font); }
+
+/* The Brief: a page of the help centre's kind, its name in a blue band, each subject a group box. */
+.arcadia.luna .brief-page { padding: 0 0 40px; background: var(--k-page); color: var(--x-ink); font: 13px/1.45 var(--k-font); }
+.arcadia.luna .brief-page > header { max-width: none; padding: 16px 28px 14px; border-bottom: 2px solid #e58b2a; background: linear-gradient(90deg, light-dark(#2f5fd0, #2f52b2), light-dark(#5470d0, #34437a)); color: #fff; }
+.arcadia.luna .brief-page header span { opacity: 1; font: 12px/1.3 var(--k-font); letter-spacing: 0; text-transform: none; }
+.arcadia.luna .brief-page h1 { margin: 1px 0 0; font: 700 25px/1.2 var(--caption-font); letter-spacing: 0; text-shadow: 1px 1px 2px rgb(10 25 90 / 55%); }
+.arcadia.luna .brief-page > .settings-slot { padding: 18px 28px 0; }
+.arcadia.luna .brief-page .settings-form { padding: 0; font-size: 13px; }
+.arcadia.luna .brief-page .settings-form > .setting-group { margin: 18px 0 0; padding: 0; border: 0; font: 700 13px/16px var(--k-font); }
+.arcadia.luna .brief-page .settings-form > .setting-group:first-child { margin-top: 0; }
+.arcadia.luna .brief-page .settings-form > .help { margin: 0; color: var(--x-ink); font-size: 13px; }
+.arcadia.luna .brief-page .settings-form > .actions { gap: 6px 12px; margin: 0; }
+.arcadia.luna .brief-page .settings-form .actions button { color: var(--x-ink); }

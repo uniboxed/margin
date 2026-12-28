@@ -1,0 +1,17 @@
+/* A notice: the yellow balloon over the taskbar's end, its point down to it. With no taskbar (the sidebar hidden, or
+   Margin's bar over the page) it's in the same corner with no point. */
+.luna .notice {
+  position: absolute; right: 16px; bottom: 16px; z-index: 3; pointer-events: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px;
+  width: max-content; max-width: min(360px, 100vw - 32px); padding: 9px 12px 10px;
+  border: 1px solid var(--x-tip-edge); border-radius: 7px; background: var(--x-tip); box-shadow: 2px 3px 5px rgb(0 0 0 / 35%); color: var(--x-tip-ink);
+  font: 12px/1.4 var(--k-font); overflow-wrap: anywhere;
+}
+.luna .notice .text { flex: 1 1 100%; min-width: min(125px, 100%); }
+.luna .notice .text:last-child { flex: 1; }
+.luna .notice button { min-width: 64px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .notice { bottom: calc(var(--k-foot) + 14px); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .notice::before,
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .notice::after { content: ""; position: absolute; top: 100%; right: 22px; width: 18px; height: 17px; background: var(--x-tip-edge); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .notice::after { right: 23px; width: 16px; height: 15px; margin-top: -1px; background: var(--x-tip); }
+@media (prefers-reduced-motion: no-preference) { .luna .notice { animation: luna-in 160ms linear; } }

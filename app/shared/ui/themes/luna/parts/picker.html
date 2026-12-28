@@ -1,0 +1,74 @@
+  <!-- Edit Theme Color, as the Edit Colors box: the preset colours in sunken boxes and the field of small squares, sliders with
+       a green edge, option buttons, a picture with its place, the buttons at the bottom right. Every word is Margin's. -->
+  <m-picker class="picker-slot"></m-picker>
+  <template m-part="background-picker">
+    <div class="picker" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
+      <div class="picker-caption" aria-hidden="true">{{picker.title}}</div>
+      <div class="picker-body">
+        <div class="picker-side">
+          <div class="picker-group">
+            <span class="legend" aria-hidden="true">{{picker.presetsLabel}}</span>
+            <div class="picker-presets">
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M6.6 1.6 3 5l3.6 3.4Z"></path></svg></button>
+              <div class="picker-swatches" role="radiogroup" m-attr:aria-label="{{picker.presetsLabel}}">
+                <m-for each="picker.presets" as="p" key="id">
+                  <button class="picker-swatch" role="radio" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-checked="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button>
+                </m-for>
+              </div>
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.4 1.6 7 5 3.4 8.4Z"></path></svg></button>
+            </div>
+          </div>
+          <div class="picker-group">
+            <span class="legend" aria-hidden="true">{{picker.texture.label}}</span>
+            <div class="picker-line">
+              <span class="picker-list" aria-live="polite">{{picker.texture.name}}</span>
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.6 6.6 5 3l3.4 3.6Z"></path></svg></button>
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.6 3.4 5 7l3.4-3.6Z"></path></svg></button>
+            </div>
+            <div class="picker-line"><m-picker-slider class="picker-slider" m-value="amount" m-variant="bar"></m-picker-slider><span class="picker-value" aria-hidden="true">{{picker.texture.amountText}}</span></div>
+          </div>
+          <m-if test="picker.picture">
+            <div class="picker-group" role="group" m-attr:aria-label="{{picker.picture.label}}">
+              <span class="legend" aria-hidden="true">{{picker.picture.label}}</span>
+              <div class="picker-line">
+                <button class="x-button grow" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+                <m-if test="picker.picture.has"><button class="picker-step" m-action="picker.run" m-arg="{{picker.picture.remove.id}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-attr:title="{{picker.picture.remove.label}}"><svg class="cross" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></m-if>
+              </div>
+              <m-if test="picker.picture.has">
+                <div class="picker-options" role="radiogroup" m-attr:aria-label="{{picker.picture.fitLabel}}">
+                  <m-for each="picker.picture.fits" as="f" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+                </div>
+              </m-if>
+              <m-if test="picker.picture.hasNote"><span class="picker-note" role="status">{{picker.picture.note}}</span></m-if>
+            </div>
+          </m-if>
+        </div>
+        <div class="picker-side">
+          <div class="picker-group">
+            <span class="legend" aria-hidden="true">{{picker.fieldLabel}}</span>
+            <m-picker-field class="picker-field" m-variant="cells"></m-picker-field>
+            <div class="picker-line">
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><svg class="cross" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7"></path></svg></button>
+              <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><svg class="cross" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7M5 1.5v7"></path></svg></button>
+              <span class="picker-count">{{picker.colors.countLabel}}</span>
+              <m-if test="picker.colors.hasRule"><button class="x-button picker-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+            </div>
+          </div>
+          <div class="picker-group">
+            <span class="legend" aria-hidden="true">{{picker.intensity.label}}</span>
+            <div class="picker-line"><m-picker-slider class="picker-slider" m-value="intensity" m-variant="bar"></m-picker-slider><span class="picker-value" aria-hidden="true">{{picker.intensity.text}}</span></div>
+          </div>
+          <div class="picker-group">
+            <span class="legend" aria-hidden="true">{{picker.appearanceLabel}}</span>
+            <div class="picker-options" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
+              <m-for each="picker.appearances" as="a" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:aria-label="{{a.label}}">{{a.short}}</button></m-for>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="picker-foot">
+        <button class="x-button" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+        <button class="x-button primary" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      </div>
+    </div>
+  </template>
