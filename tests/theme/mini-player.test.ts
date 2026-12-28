@@ -28,7 +28,7 @@ const PLAYERS: Record<string, number[]> = {
   metro: [64, 64],
   aqua: [40, 40],
   beos: [105, 105],
-  blocks: [44, 92, 1],
+  blocks: [44, 92],
   pixel: [36, 72],
   aero: [84, 83],
   dots: [80, 80],
