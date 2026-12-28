@@ -78,6 +78,11 @@
   --w-field-edge: light-dark(#abadb3, #52677c);
   --w-field-on: light-dark(#5794bf, #7fbdee);
   --w-ring: light-dark(#1b5fae, #9fd2ff);
+  --w-pick: #2272c3;
+  /* A list's triangle, on its button; a round-cornered bar's green. */
+  --w-drop: linear-gradient(45deg, rgb(0 0 0 / 0) 50%, currentColor 50%) right 12px center / 4px 4px no-repeat, linear-gradient(135deg, currentColor 50%, rgb(0 0 0 / 0) 50%) right 8px center / 4px 4px no-repeat;
+  --w-red: linear-gradient(#f0a797, #d9654e 48%, #bf3a20 50%, #d96a4c);
+  --w-green: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / 12%)), #12b82a;
 
   /* The glass. Its own light: two slanting streaks and a glow at the corner, one picture across the window. */
   --w-streak: light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 9%));
@@ -103,6 +108,27 @@
   --k-page-top: 0px;
 }
 .arcadia.aero[m-page-toolbar] { --w-cap: 31px; }
+/* What Margin draws itself, here and in windows of its own (parts/panels.css and the others say the rest). */
+.arcadia.aero {
+  --own-paper: var(--w-pane);
+  --own-ink: var(--k-fg);
+  --own-line: var(--k-line);
+  --own-surface: light-dark(#ffffff, #1b2938);
+  --own-key: light-dark(#1f66ad, #86c3ff);
+  --own-on-key: light-dark(#ffffff, #0b1824);
+  --own-lift: 0 1px 4px rgb(0 0 0 / 22%);
+  --own-r: 6px;
+  --own-edge: 1px solid light-dark(#6b7f94, #070c11);
+  --own-font: var(--k-font);
+  --own-button: light-dark(#e6e6e6, #314151);
+  --own-on-button: light-dark(#111111, #f2f7fc);
+  --own-main: light-dark(#c4e5f8, #2c5f88);
+  --own-on-main: light-dark(#0c2b47, #ffffff);
+  --own-button-r: 3px;
+  --own-button-edge: 1px solid light-dark(#707070, #0a1118);
+  --own-bar: linear-gradient(90deg, color-mix(in srgb, var(--frame) 58%, light-dark(#ffffff, #3b5066)), var(--frame));
+  --own-on-bar: var(--w-glass-ink);
+}
 
 /* ---- The frame ------------------------------------------------------------- */
 /* The page and the pane beside it are one white window in the glass: a dark line round the two, a light one outside it. */
@@ -170,7 +196,7 @@
 /* The busy ring, light running round it; the bar whose green keeps moving where nobody knows how long. */
 .aero .w-ring { border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
 .aero .w-bar { position: relative; display: block; box-sizing: border-box; height: 15px; overflow: hidden; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); }
-.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / 12%)), #12b82a; -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); animation: aero-along 1700ms linear infinite; }
+.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: var(--w-green); -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); animation: aero-along 1700ms linear infinite; }
 @keyframes aero-turn { to { transform: rotate(1turn); } }
 @keyframes aero-along { from { transform: translateX(-105%); } to { transform: translateX(230%); } }
 @keyframes aero-show { from { opacity: 0; } }
@@ -184,4 +210,54 @@
 }
 @media (prefers-reduced-transparency: reduce) {
   .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-streak: rgb(255 255 255 / 0); --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
+}
+
+/* The browser's own controls, on the page and in every panel: a list on a button of glass, a check box, a slider, the gray
+   glass of the scroll bars with an arrow at each end, and the blue under what's marked. */
+@layer margin-controls {
+  ::selection { background: var(--w-pick); color: #ffffff; }
+  select { appearance: none; box-sizing: border-box; height: 25px; padding: 0 24px 0 7px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-drop), var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); }
+  select:hover { border-color: var(--w-btn-hov-edge); background: var(--w-drop), var(--w-btn-hov); }
+  option { background: var(--w-field); color: var(--k-fg); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); box-shadow: inset 0 0 0 1px light-dark(#f4f4f4, #1a2632), inset 0 0 0 2px light-dark(#c5cad1, #0a1118); }
+  input[type="checkbox"]:hover { border-color: var(--w-field-on); background: linear-gradient(135deg, light-dark(#b1dff9, #1d4260), light-dark(#eaf7fe, #2c5a80) 75%); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 4px; top: 0; box-sizing: content-box; width: 4px; height: 8px; border: solid light-dark(#21308c, #c4e4ff); border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(40deg); }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(light-dark(#9aa3ab, #070c11), light-dark(#e7eaea, #33475a)) 0 50% / 100% 4px no-repeat; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 12px; height: 21px; border: 1px solid var(--w-btn-edge); border-radius: 2px; background: var(--w-btn); box-shadow: var(--w-gloss); }
+  input[type="range"]:hover::-webkit-slider-thumb { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track { background: linear-gradient(90deg, light-dark(#e3e5e7, #101922), light-dark(#f3f4f5, #18232e) 45%, light-dark(#eeeff0, #141f29)); }
+  ::-webkit-scrollbar-corner { background: light-dark(#eeeff0, #141f29); }
+  ::-webkit-scrollbar-thumb { min-height: 26px; border: 1px solid light-dark(#979da3, #0b1218); border-radius: 3px; background: linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% calc(50% - 3px) / 6px 1px no-repeat, linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% 50% / 6px 1px no-repeat, linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% calc(50% + 3px) / 6px 1px no-repeat, linear-gradient(90deg, light-dark(#f7f8f9, #5a6c7e), light-dark(#e7eaed, #47586a) 48%, light-dark(#d5d9dd, #37475a) 52%, light-dark(#c9ced3, #3d4e60)); }
+  ::-webkit-scrollbar-thumb:hover { border-color: var(--w-btn-hov-edge); background: linear-gradient(90deg, light-dark(#e6f5fd, #456c8f), light-dark(#d0ecfc, #375c7d) 48%, light-dark(#b0dff8, #264864) 52%, light-dark(#a0d4f2, #2f5776)); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-button:vertical:is(:start:decrement, :end:increment) { display: block; height: 15px; background: conic-gradient(from 135deg at 50% 0, light-dark(#4b5b6b, #b7c7d6) 90deg, rgb(0 0 0 / 0) 0) no-repeat 50% 5px / 8px 4px, light-dark(#eeeff0, #141f29); }
+  ::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, light-dark(#4b5b6b, #b7c7d6) 90deg, rgb(0 0 0 / 0) 0) no-repeat 50% 6px / 8px 4px, light-dark(#eeeff0, #141f29); }
+}
+
+/* Every panel of Margin's: a white sheet, blue headings, push buttons of two grays that turn blue, square white fields. */
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 6px; background: var(--w-pane); color: var(--k-fg); box-shadow: 0 0 0 1px var(--w-rim), inset 0 0 0 1px var(--w-shine), 0 6px 22px rgb(0 0 0 / 40%); }
+  .ui-heading { color: var(--w-head); font: 14px/18px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { box-sizing: border-box; min-height: 26px; padding: 0 12px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1.2 var(--k-font); }
+  .ui-main { border-color: var(--w-btn-hov-edge); box-shadow: inset 0 0 0 1px light-dark(#62c5ee, #4b8fc4); }
+  .ui-danger { color: light-dark(#a3151f, #ffb0a8); }
+  .ui-button:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+  .ui-button:active { border-color: light-dark(#2c628b, #7fbdee); background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); transform: none; }
+  .ui-button:disabled { opacity: 1; border-color: light-dark(#adb2b5, #324252); background: light-dark(#f4f4f4, #22303e); box-shadow: none; color: light-dark(#6c7074, #8d9cab); }
+  .ui-tool { border-radius: 3px; }
+  .ui-tool:hover { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+  .ui-tool:active { background: var(--w-btn-down); transform: none; }
+  .ui-tab { border-radius: 3px; background: none; color: var(--w-ink); font: 13px/1.2 var(--k-font); box-shadow: none; }
+  .ui-tab:hover { background: var(--w-hov); box-shadow: inset 0 0 0 1px var(--w-hov-edge); }
+  .ui-tab.ui-on { background: var(--w-sel); box-shadow: inset 0 0 0 1px var(--w-sel-edge); color: var(--k-fg); font-weight: 400; }
+  .ui-link { color: var(--w-link); text-decoration: none; }
+  .ui-link:hover { text-decoration: underline; }
+  .ui-field { box-sizing: border-box; height: 27px; min-height: 0; padding: 0 8px; border: 1px solid var(--w-field-edge); border-radius: 0; background: var(--w-field); box-shadow: none; color: var(--k-fg); font: 13px/1.3 var(--k-font); }
+  .ui-field:is(:hover, :focus) { border-color: var(--w-field-on); background: var(--w-field); }
+  .ui-field::placeholder { color: var(--k-muted); font-style: italic; opacity: 1; }
+  .ui-row { border-radius: 3px; }
+  .ui-note { color: var(--k-muted); font-size: 12px; opacity: 1; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-field:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 }

@@ -18,12 +18,17 @@
 
 /* Its other buttons: a frame of glass that shows under the pointer; the spaces' always. */
 .aero .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 3px; color: #ffffff; }
-.aero .margin-sidebar .bar .bar-button svg { width: 24px; height: 24px; opacity: 1; pointer-events: none; }
+.aero .margin-sidebar .bar .bar-button svg { position: relative; width: 24px; height: 24px; opacity: 1; pointer-events: none; }
 .arcadia.aero .margin-sidebar .bar .bar-button::before { content: none; }
 .aero .margin-sidebar .bar .add { width: 30px; }
 .aero .margin-sidebar .bar .add svg { width: 13px; height: 13px; }
 .aero .margin-sidebar .bar :is(.bar-button:is(:hover, :focus-visible, .on), .add[aria-expanded="true"]) { border-color: rgb(5 14 26 / 80%); background: radial-gradient(70% 70% at 50% 100%, rgb(160 220 255 / 55%), rgb(160 220 255 / 0)), linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 20%) 48%, rgb(255 255 255 / 8%) 50%, rgb(255 255 255 / 16%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 38%); }
 .aero .margin-sidebar .bar .bar-button:active { background: linear-gradient(rgb(0 0 0 / 30%), rgb(255 255 255 / 12%)); box-shadow: inset 0 1px 4px rgb(0 0 0 / 55%); }
+/* Something coming in: the Library's button fills with green from its left, as a file being copied filled its button. */
+.aero .receiving { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); background: rgb(255 255 255 / 12%); pointer-events: none; }
+.aero .receiving::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(224 255 190 / 88%), rgb(128 220 84 / 78%) 48%, rgb(48 158 22 / 86%) 50%, rgb(118 214 70 / 84%)); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.aero .receiving.unsure::before { transform: none; animation: aero-breathe 1100ms ease-in-out infinite alternate; }
+@keyframes aero-breathe { from { opacity: 0.25; } }
 .aero .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; height: 100%; padding: 0 2px; }
 .aero .margin-sidebar .chip { flex: 0 1 158px; min-width: 34px; height: 34px; margin: 0; padding: 0; color: #ffffff; font: 13px/1.3 var(--k-font); }
 .aero .margin-sidebar .chip-face { position: relative; container-type: inline-size; display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 9px 0 7px; overflow: hidden; border: 1px solid rgb(5 14 26 / 72%); border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 12%) 48%, rgb(255 255 255 / 2%) 50%, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%); }
@@ -55,8 +60,8 @@
 .aero .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .aero .margin-sidebar .chip:is([m-hover-hint], :hover) .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 
-/* The corner where the clock was: the number of tabs; then the sliver. */
-.aero .tray { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 100%; padding: 0 5px; font: 12px/15px var(--k-font); text-shadow: 0 1px 2px rgb(0 0 0 / 80%); }
+/* The corner: the time over the day; then the sliver. */
+.aero .tray { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 74px; height: 100%; padding: 0 7px; font: 12px/16px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 80%); }
 .aero .show-page { position: relative; flex: none; align-self: stretch; width: 24px; margin-left: -6px; padding: 0; border-radius: 0; }
 .aero .show-page::before { content: ""; position: absolute; inset: 2px 0 0 10px; border-left: 1px solid rgb(5 14 26 / 85%); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(255 255 255 / 2%) 50%, rgb(255 255 255 / 12%)); box-shadow: inset 1px 0 0 rgb(255 255 255 / 34%); }
 .aero .show-page:is(:hover, :focus-visible)::before { background: radial-gradient(90% 60% at 50% 100%, rgb(190 235 255 / 80%), rgb(190 235 255 / 0)), linear-gradient(rgb(255 255 255 / 60%), rgb(255 255 255 / 26%)); }
@@ -72,3 +77,4 @@
 .arcadia.aero :is(.chip, .bar-button, .orb):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @media (max-width: 640px) { .aero .margin-sidebar .chip.active { min-width: 34px; } }
 @media (prefers-reduced-motion: no-preference) { .aero :is(.orb::after, .chip-face::before) { transition: opacity 220ms ease-out; } .aero :is(.orb:hover::after, .chip:hover .chip-face::before) { transition-duration: 90ms; } }
+@media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none; } }

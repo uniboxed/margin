@@ -25,7 +25,7 @@
 .aero .mini-dismiss { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 2px; color: var(--k-muted); opacity: 0; }
 .aero .mini-dismiss svg { width: 9px; height: 9px; pointer-events: none; }
 .aero .mini-card:is(:hover, :focus-within) .mini-dismiss { opacity: 1; }
-.aero .mini-dismiss:is(:hover, :focus-visible) { background: linear-gradient(#f0a797, #d9654e 48%, #bf3a20 50%, #d96a4c) 50% / 16px 16px no-repeat; color: #ffffff; }
+.aero .mini-dismiss:is(:hover, :focus-visible) { background: var(--w-red) 50% / 16px 16px no-repeat; color: #ffffff; }
 .aero :is(.mini-info, .mini-btn, .mini-dismiss):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -1px; }
 .aero .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; }
 .aero .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }

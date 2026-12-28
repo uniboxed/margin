@@ -1,0 +1,5 @@
+/* What stands in a page's place: its buttons turn blue under the pointer, as every other. */
+@layer margin-page-cards {
+  .ui-button { min-height: 28px; padding: 0 14px; background: var(--w-btn); }
+  .ui-button:is(:hover, [m-hover]) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+}

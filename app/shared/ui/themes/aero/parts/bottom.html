@@ -1,8 +1,8 @@
-    <!-- The taskbar: the round button for a new tab, the Library, a button for each space, "+", how many tabs it has, and the
+    <!-- The taskbar: the round button for a new tab, the Library, a button for each space, "+", the time and the day, and the
          sliver at its end that leaves the page alone. -->
     <footer class="bar">
       <button class="orb" m-class:on="{{palette.newTab}}" aria-label="New Tab" data-help="New Tab" m-action="tab.new"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="orb-page" d="M12.5 10.5 26 9.3a2 2 0 0 1 2.2 1.8l1.3 14.6a2 2 0 0 1-1.8 2.2L14.2 29.1a2 2 0 0 1-2.2-1.8l-1.3-14.6a2 2 0 0 1 1.8-2.2Z"/><path class="orb-line" d="M15.7 10.3 17.3 28.7"/><circle class="orb-ball" cx="12.4" cy="26.3" r="4.6"/><path class="orb-tile" d="M25.2 7.4 31.4 8.5a1.5 1.5 0 0 1 1.2 1.7L31.5 16.4a1.5 1.5 0 0 1-1.7 1.2L23.6 16.5a1.5 1.5 0 0 1-1.2-1.7L23.5 8.6a1.5 1.5 0 0 1 1.7-1.2Z"/></svg></button>
-      <button class="bar-button archive" data-help="Library" aria-label="Library" m-class:on="{{library.open}}" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 24 24"></svg></button>
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-class:on="{{library.open}}" m-action="library.open"><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if><!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 24 24"></svg></button>
       <nav class="spaces" aria-label="Spaces" m-fit="items">
         <m-for each="spaces" as="s">
           <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><span class="chip-name" aria-hidden="true">{{s.name}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
@@ -11,6 +11,6 @@
         <m-if test="newSpace"><span class="chip active making" m-style:--chip-color="{{newSpace.color}}" aria-hidden="true"><span class="chip-face"><span class="chip-icon">{{newSpace.emoji}}</span><span class="chip-name"><m-if test="newSpace.name">{{newSpace.name}}<m-else>New space</m-else></m-if></span></span></span></m-if>
       </nav>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 24 24"></svg></button>
-      <span class="tray docked-only" aria-hidden="true"><span class="tray-count">{{space.tabCount}}</span><span class="tray-word">tabs</span></span>
+      <span class="tray docked-only" aria-hidden="true"><time m-clock="time"></time><time m-clock="date"></time></span>
       <button class="show-page docked-only" data-help="Show the page alone" aria-label="Show the page alone" m-action="sidebar.toggle"></button>
     </footer>

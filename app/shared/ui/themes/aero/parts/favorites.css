@@ -13,6 +13,11 @@
 /* (Not open yet: its name a little quieter, as a folder that's offline.) */
 .aero .favorite-tile:not(.open, .active, :hover) .fav-name { color: var(--k-muted); }
 .aero .favorite-tile .drift-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: light-dark(#e08a1a, #ffbe5c); }
+/* Playing: its speaker at the row's end (over a glass button's corner), a press mutes it. */
+.aero .fav-sound { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -2px; padding: 0; border-radius: 2px; }
+.aero .fav-sound svg { width: 16px; height: 16px; pointer-events: none; }
+.aero .fav-sound:hover { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .fav-sound:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 .aero .favorites.m-drop-into { outline: 2px solid var(--accent); outline-offset: -3px; }
 .aero .favorites-drop { display: none; }
 .aero:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
@@ -28,6 +33,8 @@
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.active { border-color: var(--w-sel-edge); background: var(--w-sel); }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile :is(.avatar, .avatar.app) { width: 20px; height: 20px; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile .drift-dot { position: absolute; top: 4px; right: 4px; }
+.aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; top: -2px; left: -2px; margin: 0; }
+.aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-name { display: none; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 3px; height: 2px; border-radius: 1px; background: var(--accent); }
 @media (max-height: 560px) { .aero .favorites:has(.favorite-tile:nth-of-type(7)) { max-height: 128px; overflow-y: auto; scrollbar-width: none; } }

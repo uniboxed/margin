@@ -51,11 +51,12 @@
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #ffffff; }
-.aero .margin-sidebar .close:is(:hover, :focus-visible)::before { background: linear-gradient(#f0a797, #d9654e 48%, #bf3a20 50%, #d96a4c); box-shadow: inset 0 0 0 1px #8d2517, inset 0 0 0 2px rgb(255 255 255 / 30%); }
+.aero .margin-sidebar .close:is(:hover, :focus-visible)::before { background: var(--w-red); box-shadow: inset 0 0 0 1px #8d2517, inset 0 0 0 2px rgb(255 255 255 / 30%); }
 .aero .margin-sidebar .close:active::before { background: linear-gradient(#b8604f, #8f2a16); }
 .aero .margin-sidebar .apart:is(:hover, :focus-visible)::before { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
 .aero .margin-sidebar .row-sound { position: relative; flex: none; display: grid; place-items: center; order: 1; width: 24px; height: 24px; margin: 0 -5px 0 -3px; padding: 0; border-radius: 2px; }
 .aero .margin-sidebar .row-sound svg { width: 16px; height: 16px; }
+.aero .margin-sidebar .row-sound:not(.muted) .k-off, .aero .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
 .aero .margin-sidebar .row-sound:hover { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
 
 /* A pin away from its address: a small arrow after its picture, which is the way back; under the pointer the two words of it. */
@@ -101,7 +102,7 @@
 }
 
 /* A name being typed stays where it was, no box round it; what's marked in it on the system's blue. */
-.arcadia.aero .margin-sidebar .m-renaming { --mark: var(--w-pick, #3399ff); --mark-fg: #ffffff; }
+.arcadia.aero .margin-sidebar .m-renaming { --mark: var(--w-pick); --mark-fg: #ffffff; }
 .aero .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 
 /* Dragging: the row goes with the pointer, see-through, as Windows drags; a black mark with ends where it would land. */
@@ -115,6 +116,8 @@
 .arcadia.aero .margin-sidebar .m-drop-before::before { top: -5px; bottom: auto; }
 .arcadia.aero .margin-sidebar .pins > .m-drop-before:first-child::before { top: -3px; }
 .arcadia.aero .margin-sidebar .m-drop-after::after, .arcadia.aero .margin-sidebar .pins.m-drop-end::after { top: auto; bottom: -5px; }
+.arcadia.aero .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.aero .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -6px; right: auto; width: 7px; height: auto; background: linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 50% 0 / 1px 100% no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 0 / 100% 1px no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 100% / 100% 1px no-repeat; }
+.arcadia.aero .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -6px; }
 .aero .margin-sidebar .folder.m-drop-into { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); }
 .aero .margin-sidebar .tabs.m-drop-into { outline: 1px solid var(--w-field-on); outline-offset: 1px; border-radius: 3px; background: light-dark(#f4f9fe, #1a2937); }
 .aero .margin-sidebar .drop-hint { display: none; }

@@ -25,14 +25,13 @@
   },
   "library": {
     "[m-background]": "the picture shows through the window's glass; the Library is a white sheet in it",
-    "prefers-reduced-motion": "its sections change at once, as Explorer's folders did",
     "[m-changed]": "its pictures in the folder pane stand still, as Explorer's did",
-    "[m-page-slides]": "it has no shadow to take away"
+    "[m-page-slides]": "it has no shadow to take away",
+    "[aria-checked]": "the space editor's own part says it, in the sidebar and on a card here"
   },
   "notice": {
-    ":hover": "look.css's .w-button says it for every push button",
     ".primary": "look.css's .w-button says it for every push button",
-    ":active": "look.css's .w-button says it for every push button"
+    "[data-side]": "the balloon points at the taskbar's corner, which is on the right with either side"
   },
   "toast": {
     "[data-side]": "the balloon points at the taskbar's corner, which is on the right with either side"

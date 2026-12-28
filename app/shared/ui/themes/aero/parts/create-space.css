@@ -12,22 +12,22 @@
 .aero .ns-name { display: flex; gap: 6px; }
 .aero .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 28px; border: 1px solid var(--w-field-edge); background: var(--w-field); }
 .aero .ns-icon-box .ns-plus { width: 12px; height: 12px; color: var(--k-muted); pointer-events: none; }
-.aero .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 15px; color: var(--k-fg); caret-color: transparent; }
+.aero .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 15px; color: var(--k-fg); cursor: default; caret-color: transparent; }
+.aero .ns-emoji::selection { background: transparent; }
 .aero .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { visibility: hidden; }
 .aero .ns-input { flex: 1; box-sizing: border-box; min-width: 0; height: 28px; padding: 0 7px; border: 1px solid var(--w-field-edge); border-radius: 0; outline: 0; background: var(--w-field); color: var(--k-fg); font: 13px/1.3 var(--k-font); }
 .aero .ns-input::placeholder { color: var(--k-muted); font-style: italic; }
 .aero .ns-input:is(:hover, :focus), .aero .ns-icon-box:is(:hover, :focus-within) { border-color: var(--w-field-on); }
-.arcadia.aero .margin-sidebar :is(.ns-chip, .ns-theme) { display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 28px; padding: 0 9px 0 7px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1.2 var(--k-font); text-align: left; }
-.arcadia.aero .margin-sidebar .ns-theme { margin-top: 15px; }
-.aero .margin-sidebar :is(.ns-chip, .ns-theme) svg { flex: none; width: 16px; height: 16px; }
+.arcadia.aero .margin-sidebar .ns-chip { display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 28px; padding: 0 9px 0 7px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1.2 var(--k-font); text-align: left; }
+.aero .margin-sidebar .ns-chip svg { flex: none; width: 16px; height: 16px; }
 .aero .ns-chip > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aero .ns-chevron { flex: none; width: 9px; height: 5px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.arcadia.aero .margin-sidebar :is(.ns-chip, .ns-theme):hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
-.arcadia.aero .margin-sidebar :is(.ns-chip, .ns-theme):active { background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); }
+.arcadia.aero .margin-sidebar .ns-chip:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+.arcadia.aero .margin-sidebar .ns-chip:active { background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); }
 .aero .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; padding: 10px 11px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }
 .arcadia.aero .margin-sidebar .ns-actions .w-button { flex: 0 1 auto; min-width: 70px; }
 .arcadia.aero .margin-sidebar .ns-create:not(.ready) { border-color: light-dark(#adb2b5, #324252); background: light-dark(#f4f4f4, #22303e); box-shadow: none; color: light-dark(#6c7074, #8d9cab); }
-.aero .margin-sidebar :is(.ns-chip, .ns-theme, .ns-create, .ns-cancel):focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
+.aero .margin-sidebar :is(.ns-chip, .ns-create, .ns-cancel):focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
 
 /* Past the last space: light along the pane's edge, and an orb coming out of it: blue, green with light round it once letting
    go makes a space. */

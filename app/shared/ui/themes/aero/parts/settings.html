@@ -3,6 +3,9 @@
       <main class="settings-page">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
           <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"><!-- icon: search --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></label>
+          </m-if>
           <ul class="settings-categories">
             <m-for each="settingsTab.categories" as="c">
               <li>

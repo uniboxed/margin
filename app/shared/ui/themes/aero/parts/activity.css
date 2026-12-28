@@ -1,0 +1,34 @@
+/* Media, Downloads and the pages visited: Explorer's list, its name in blue, its pictures with a white edge each, its own
+   small window of glass when it stands by itself. */
+@layer margin-activity {
+  .ui-window { padding: 0 7px 7px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 10px 34px rgb(0 0 0 / 46%); font: 13px/1.35 var(--k-font); }
+  .ui-bar { gap: 6px; padding: 7px 3px; border: 0; background: none; }
+  .ui-title { color: var(--w-glass-ink); font: 14px/1.4 var(--k-font); text-shadow: var(--w-halo); letter-spacing: 0; }
+  .ui-list, nav { background: var(--w-pane); }
+  .ui-list { padding-top: 4px; }
+  .ui-heading { margin: 13px 6px 6px; }
+  .ui-row { border: 1px solid transparent; }
+  .ui-row:is(:hover, :focus-visible) { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
+  .ui-row:active { border-color: var(--w-sel-edge); background: var(--w-sel); }
+  .ui-row strong { font-weight: 400; }
+  b { box-sizing: border-box; border: 1px solid light-dark(#a9b4bf, #596b7d); border-radius: 0; background: linear-gradient(light-dark(#ffffff, #2b3c4d), light-dark(#edf3f9, #223140)); box-shadow: 1px 1px 2px rgb(0 0 0 / 16%); }
+  .ui-foot { gap: 5px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }
+  .ui-tab { min-height: 26px; padding: 0 9px; border: 1px solid transparent; background: none; box-shadow: none; }
+  .ui-tab:hover { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: none; }
+  .ui-tab.ui-on { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); color: var(--k-fg); }
+  .grid { gap: 9px; padding: 2px 6px 8px; }
+  .ui-card { box-sizing: border-box; border: 4px solid light-dark(#ffffff, #33475a); border-radius: 0; background: light-dark(#eef2f6, #1b2938); box-shadow: 0 0 0 1px light-dark(#c3ced9, #0b1219), 1px 2px 5px rgb(0 0 0 / 24%); }
+  .ui-card:hover { box-shadow: 0 0 0 2px var(--w-btn-hov-edge), 1px 2px 6px rgb(0 0 0 / 28%); }
+  .ui-card > i { border-radius: 3px; }
+  .empty strong { color: var(--w-head); font: 17px/1.35 var(--k-font); letter-spacing: 0; }
+  /* In the Library: on its white sheet. */
+  .docked .ui-window { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { gap: 5px 7px; padding: 8px 10px 9px 13px; }
+  .docked .ui-title { padding: 0; color: var(--w-head); font: 18px/1.35 var(--k-font); text-shadow: none; }
+  .docked .ui-field { height: 27px; padding: 0 8px; border: 1px solid var(--w-field-edge); background: var(--w-field); margin: 0 0 0 -3px; }
+  .docked .ui-foot { padding: 7px 10px; }
+  .docked .ui-button { min-height: 25px; padding: 0 10px; }
+  .docked .ui-list { background: none; }
+  .bar { box-sizing: border-box; height: 11px; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 2px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); }
+  .bar i { border-radius: 0; background: var(--w-green); }
+}
