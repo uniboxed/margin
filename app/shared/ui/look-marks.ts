@@ -8,7 +8,7 @@ export interface LookMarks { id: string, box: string, held: ReadonlyMap<string, 
 // The icons' names where they aren't the drawing's own (compact-glyphs.ts, easel-style.ts BOARD_ICONS).
 const NAMES: Record<MarkSet, Record<string, string>> = {
   tool: { copy: 'link', add: 'plus', stop: 'close', permissions: 'settings', panes: 'layout' },
-  menu: { space: 'space-new', tab: 'tab-new', return: 'chevron-left', starOff: 'star-off', ask: 'bulb' },
+  menu: { space: 'space-new', tab: 'tab-new', return: 'chevron-left', starOff: 'star-off', ask: 'bulb', left: 'back', right: 'forward' },
   command: { space: 'spaces', clear: 'trash', flip: 'swap', browsing: 'globe', separate: 'detach', unmute: 'sound', themes: 'palette', browser: 'top', brief: 'bulb', history: 'restore' },
   panel: { tab: 'tab-new', easels: 'easel', routing: 'route', boosts: 'boost' },
 };

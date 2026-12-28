@@ -47,7 +47,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
   // A space shown (each has a theme of its own): the theme store's button, saying which it has; no list, and no imports
   // here (the store's). Without one, the profile's list, as before.
   const spaced = byId(settingsFields({ theme: 'arcadia' }, { ...SAFARI, importThemes: true }, { spaceTheme: 'pixel' }));
-  assert.deepEqual([spaced.themeStore.isButton, spaced.themeStore.label, spaced.themeStore.status], [true, 'Change Theme…', 'This space uses Pixel.']);
+  assert.deepEqual([spaced.themeStore.isButton, spaced.themeStore.label, spaced.themeStore.status], [true, 'Change Theme…', 'This space uses 8-Bit.']);
   assert.ok(!('theme' in spaced) && !('themeImport' in spaced));
   assert.deepEqual([f.theme.label, f.theme.help, 'themeStore' in f], ['Theme', '', false], 'no space: the profile\'s, as before');
   assert.equal(byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'gone' })).themeStore.status, 'This space uses Arcadia.', 'one not there: Arcadia');

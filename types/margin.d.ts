@@ -182,6 +182,8 @@ export interface Settings {
   favoritesScope?: 'global' | 'profile';
   /** Auto-open external-domain links from Pinned tabs and Favorites in Peek (default true) */
   autoPeekPins?: boolean;
+  /** A tab left with a video playing goes on in a small window of its own (default true; core session/pip.rs) */
+  autoPip?: boolean;
   swipeFeedback?: 'off' | 'subtle' | 'enhanced';
   instantHighlights?: boolean;
   /** Edit Theme Color's ticks (M2.9 step 6): haptics on a trackpad (Margin.app), a click, or nothing. */

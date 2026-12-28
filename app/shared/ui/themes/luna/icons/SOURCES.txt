@@ -4,4 +4,6 @@ icons.svg holds the ones it draws, their paths joined and rounded.
 
 https://github.com/Templarian/MaterialDesign
 
+Drawn for Margin instead: columns, rows, main, stacked, layout.
+
 Licence (Apache License 2.0 (Pictogrammers)): LICENSE-MaterialDesignIcons.txt

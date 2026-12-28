@@ -56,7 +56,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeScheme', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -187,6 +187,7 @@ test('the app host: layout reports go to the app once per change; what only the 
   assert.equal(b.posts.at(-1)!.op, 'perform'); // one just posted
   assert.equal(host.perform('nav.back'), false, 'history goes to the copy');
   assert.equal(host.perform('window.close'), false);
+  assert.equal(host.perform('window.minimize'), false, 'over a browser\'s page: the browser\'s own');
   assert.equal(host.perform('notice', { id: 'n', action: 'ok' }), true);
 });
 
@@ -990,13 +991,35 @@ test("the app host: Margin's own window hosting another app's window beside it (
   assert.equal(plain.window.pageOutside, false);
 });
 
-test('chromeRects: the first window-controls with a box, every drag region with one', () => {
+test('the window\'s buttons: minimize goes to the app, the window in front told from its list and drawn again as it changes', () => {
+  const list = (focused?: boolean) => [{ windowId: 9, id: 9, state: 'normal', focused: false }, { windowId: W, id: W, state: 'fullscreen', ...(focused == null ? {} : { focused }) }];
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', windows: list(false) }), post: b.post });
+  assert.equal(host.focused, false, 'from the hello');
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', windows: list() }), post: b.post }).focused, true, 'not said: in front');
+  assert.equal(createAppHost({ hello: hello({ windows: list(false) }), post: b.post }).focused, true, 'over a browser\'s page there are no buttons of ours');
+  const drawn: boolean[] = [];
+  host.onState(() => drawn.push(!!host.focused));
+  host.receive({ type: 'windows', list: list(true) });
+  host.receive({ type: 'windows', list: list(true) });
+  host.receive({ type: 'windows', list: list(false) });
+  assert.deepEqual(drawn, [true, false], 'drawn again each time it changes, only then');
+  host.receive({ type: 'state', state: stored(), windows: list(true) });
+  assert.equal(host.focused, true, 'a state\'s own list too');
+  for (const name of ['window.close', 'window.minimize', 'window.fullscreen']) {
+    assert.equal(host.perform(name), true);
+    assert.deepEqual(b.posts.at(-1), { op: 'perform', name, arg: null });
+  }
+  host.destroy();
+});
+
+test('chromeRects: every drag region with a box (the window\'s buttons are the theme\'s own, pressed in the page)', () => {
   type FakeEl = { getBoundingClientRect: () => { left: number, top: number, width: number, height: number } };
   const el = (r: number[]): FakeEl => ({ getBoundingClientRect: () => ({ left: r[0], top: r[1], width: r[2], height: r[3] }) });
   const root = (controls: FakeEl[], drags: FakeEl[]) => ({ querySelectorAll: (sel: string) => (sel === 'm-window-controls' ? controls : sel === 'm-drag-region' ? drags : []) }) as unknown as Element;
-  assert.deepEqual(chromeRects(root([el([0, 0, 0, 0]), el([6.2, 7, 60, 14])], [el([80, 0, 180, 28]), el([0, 0, 0, 10])])), { controls: [6, 7, 60, 14], drags: [[80, 0, 180, 28]] });
-  assert.deepEqual(chromeRects(root([el([0, 0, 0, 0])], [])), { controls: null, drags: [] }, 'hidden (full screen): none');
-  assert.deepEqual(chromeRects(null), { controls: null, drags: [] });
+  assert.deepEqual(chromeRects(root([el([6.2, 7, 60, 14])], [el([80, 0, 180.2, 28]), el([0, 0, 0, 10])])), { drags: [[80, 0, 180, 28]] });
+  assert.deepEqual(chromeRects(root([], [])), { drags: [] });
+  assert.deepEqual(chromeRects(null), { drags: [] });
 });
 
 test('applyChanges leaves the old values alone', () => {

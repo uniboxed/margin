@@ -5,4 +5,6 @@ their paths joined and rounded.
 
 https://github.com/phosphor-icons/core
 
+Drawn for Margin instead: columns, rows, main, stacked.
+
 Licence (MIT): LICENSE-Phosphor.txt

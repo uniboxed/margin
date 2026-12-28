@@ -62,6 +62,7 @@ test('arguments are checked against the state: open tabs (any window), spaces, f
   assert.equal(ok('nav.back', undefined), true);
   assert.equal(ok('nav.back', 'x'), false);
   assert.equal(ok('window.close', {}), false);
+  for (const name of ['window.close', 'window.minimize', 'window.minimise', 'window.fullscreen']) assert.equal(ok(name, undefined), true, name);
   assert.equal(ok('settings.open', null), true);
   assert.equal(ok('eval', 'x'), false);
   // No state: nothing exists.
@@ -125,7 +126,8 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('nav.reload'), { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId: W } } });
   assert.deepEqual(req('nav.stop'), { kind: 'host', name: 'nav.stop', fallback: { type: 'stop', payload: { windowId: W } } });
   assert.deepEqual(req('nav.reloadOrStop'), req('nav.reload'), 'nothing loading (the runtime makes it nav.stop while something is)');
-  for (const name of ['window.close', 'window.minimise', 'window.fullscreen']) assert.deepEqual(req(name), { kind: 'host', name });
+  for (const name of ['window.close', 'window.minimize', 'window.fullscreen']) assert.deepEqual(req(name), { kind: 'host', name });
+  assert.deepEqual(req('window.minimise'), { kind: 'host', name: 'window.minimize' }, 'its name until 2026-12-28: a theme that says it keeps working');
   assert.deepEqual(req('window.new'), send('newWindow', { windowId: W, fromWindowId: W }), 'the command bar\'s New Window: as ⌘N');
   assert.deepEqual(req('palette.open'), { kind: 'local', name: 'palette.open' });
   assert.deepEqual(req('palette.close'), { kind: 'local', name: 'palette.close' });

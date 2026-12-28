@@ -67,8 +67,9 @@
   background: linear-gradient(115deg, transparent 12%, var(--glow) 12.2%, transparent 20%, transparent 34%, var(--glow) 34.2%, transparent 40%) calc(-1 * var(--width)) 0 / 100vw 100vh; }
 .aero .card-edge { box-shadow: 0 0 0 1px light-dark(#2f4d6b, #000), 0 0 0 2px var(--glow); }
 /* Orbs. */
-.aero .margin-sidebar .top .nav { width: 29px; height: 29px; border: 1px solid #1d3f68; border-radius: 50%; background: radial-gradient(70% 45% at 50% 100%, #7fe3ff, transparent), linear-gradient(#a9cdf0, #3f7fc4 48%, #13519c 50%, #2f8bd8); box-shadow: 0 0 0 1px rgb(255 255 255 / 50%), inset 0 1px 1px rgb(255 255 255 / 70%); color: #fff; }
-.aero .margin-sidebar .top .spacer + .nav { width: 36px; height: 36px; }
+.aero .margin-sidebar .top .nav { width: 29px; height: auto; aspect-ratio: 1; border: 1px solid #1d3f68; border-radius: 50%; background: radial-gradient(70% 45% at 50% 100%, #7fe3ff, transparent), linear-gradient(#a9cdf0, #3f7fc4 48%, #13519c 50%, #2f8bd8); box-shadow: 0 0 0 1px rgb(255 255 255 / 50%), inset 0 1px 1px rgb(255 255 255 / 70%); color: #fff; }
+.aero .margin-sidebar .top .spacer + .nav { width: 36px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav { width: 30px; }
 .aero .margin-sidebar .top .nav svg { opacity: 1 !important; scale: 0.88; }
 .aero .margin-sidebar .top .nav:not(.loading) > .nav-stop, .aero .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0 !important; }
 .aero .margin-sidebar .top .nav:hover { filter: brightness(1.12); }
