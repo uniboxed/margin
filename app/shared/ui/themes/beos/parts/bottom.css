@@ -1,0 +1,74 @@
+/* (Over the player's window: a desktop's hint comes there.) */
+/* The board: desktops of 46 by 34, joined, light lines between and a dark one round them; the current one has a black frame and
+   a black name. From four on, or in a narrow bar: 30 by 22, as many in a row as fit, each with its icon in its window. */
+.beos .margin-sidebar .bar { --w: 46px; --h: 34px; position: relative; z-index: 5; isolation: isolate; flex: none; display: flex; align-items: flex-start; gap: 1px; height: auto; margin: 0; padding: 1px 6px 33px 9px; background: none; box-shadow: none; color: #fff; font: 400 11px/15px var(--k-font); }
+/* (Two points more at its end: the last one's dark line isn't what makes it too full.) */
+.beos .margin-sidebar .spaces { flex: 0 1 auto; display: flex; gap: 1px; min-width: 0; height: auto; margin-right: -2px; padding-right: 2px; }
+.beos .margin-sidebar .bar.many { --w: 30px; --h: 24px; flex-wrap: wrap; padding-bottom: 13px; }
+.beos .margin-sidebar .bar.many .spaces { display: contents; }
+.beos .margin-sidebar .bar:has(> [m-crowded]) { --w: 25px; --h: 24px; }
+.beos .margin-sidebar :is(.chip, .bar > .add) { position: static; isolation: auto; z-index: auto; flex: none; display: block; width: var(--w); min-width: 0; max-width: none; height: var(--h); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; outline: none; }
+/* (The lines are the cells' own: the light one over every cell's dark one.) */
+.beos .margin-sidebar .bar > .add { position: relative; }
+.beos .margin-sidebar :is(.chip-face, .bar > .add)::before { content: ""; position: absolute; z-index: -1; inset: -2px; border-radius: 0; background: var(--b-l4); opacity: 1; }
+.beos .margin-sidebar :is(.chip-face, .bar > .add) { box-shadow: 0 0 0 1px light-dark(#fff, #747474); }
+.beos .margin-sidebar .chip-face { position: relative; display: block; width: 100%; height: 100%; overflow: visible; background: #336698; container-type: normal; }
+.beos .margin-sidebar .chip-face::after { content: none; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .beos .margin-sidebar .chip-face { background: light-dark(oklch(from var(--chip-color, #336698) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h), oklch(from var(--chip-color, #336698) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
+}
+.beos .margin-sidebar .chip.active .chip-face { z-index: 1; }
+.beos .margin-sidebar .chip.active .chip-face { box-shadow: 0 0 0 2px var(--b-name); }
+.beos .margin-sidebar .chip.active .chip-face::before { content: none; }
+/* Its Deskbar and its window. */
+.beos .b-dk { position: absolute; left: 0; top: 0; width: 8px; height: min(calc(var(--h) - 6px), calc(7px + var(--tabs, 0) * 1.3px)); background: linear-gradient(light-dark(#e8e8e8, #5a5a5a), light-dark(#e8e8e8, #5a5a5a)) no-repeat 0 0 / 3px 2px, light-dark(#d8d8d8, #3a3a3a); }
+.beos .b-wn { position: absolute; left: 10px; top: 6px; right: 2px; bottom: 2px; background: light-dark(#fff, #16171a); box-shadow: inset 0 0 0 1px light-dark(#606060, #050505); }
+.beos .b-wn::before { content: ""; position: absolute; left: 0; top: -3px; width: 9px; height: 4px; background: light-dark(#e8e8e8, #5a5a5a); box-shadow: inset 1px 1px 0 light-dark(#606060, #050505), inset -1px 0 0 light-dark(#606060, #050505); }
+.beos .chip.active .b-wn::before { background: #ffcb00; }
+.beos .chip.active .b-dk { background-image: linear-gradient(#ffcb00, #ffcb00); }
+.arcadia.beos.has-split .chip.active .b-wn::after { content: ""; position: absolute; left: 50%; top: 1px; bottom: 1px; width: 1px; background: light-dark(#606060, #050505); }
+.beos .margin-sidebar .chip-icon { display: none; }
+.beos .margin-sidebar :is(.bar.many, .bar:has(> [m-crowded])) .chip-icon { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; color: light-dark(#000, #fdfdfd); font-size: 10px; line-height: 14px; text-shadow: none; filter: none; opacity: 1; transform: none; }
+.beos .margin-sidebar .chip.iconless .chip-icon::after { content: ""; width: 7px; height: 7px; background: light-dark(#000, #fdfdfd); rotate: 45deg; }
+.beos .margin-sidebar :is(.bar.many, .bar:has(> [m-crowded])) .b-dk { width: 5px; }
+.beos .margin-sidebar :is(.bar.many, .bar:has(> [m-crowded])) .b-wn { left: 7px; top: 5px; }
+.beos .margin-sidebar .chip:not(.active):hover .b-wn { background: light-dark(#e8e8e8, #3a3a3a); }
+.beos .margin-sidebar .chip:not(.active):active .b-wn { background: light-dark(#989898, #5a5a5a); }
+.beos .margin-sidebar :is(.chip, .bar > .bar-button):focus-visible { z-index: 2; outline: 2px solid var(--b-focus); outline-offset: 2px; }
+.beos .margin-sidebar .chip.m-drop-into { z-index: 2; outline: 3px solid #ffcb00; outline-offset: 1px; }
+.beos .margin-sidebar .chip.making { pointer-events: none; }
+/* Names under them. */
+.beos .bar .look-name { position: absolute; display: block; left: 50%; top: calc(100% + 5px); max-width: 46px; padding: 0 3px; overflow: hidden; transform: translateX(-50%); white-space: nowrap; text-overflow: ellipsis; color: #fff; }
+.arcadia.beos[m-background] .bar .look-name { background: #000000a6; }
+.beos .bar .chip.active .look-name, .arcadia.beos[m-background] .bar .chip.active .look-name { background: var(--b-name); color: var(--b-name-ink); }
+.beos .bar.many .look-name, .beos .bar:has(> [m-crowded]) > :is(.spaces, .add) .look-name { display: none; }
+.beos .bar:has(> [m-crowded]) { padding-bottom: 13px; }
+.beos .margin-sidebar .bar:has(> [m-crowded]) > .archive { width: 24px; height: 24px; margin-left: 3px; }
+.beos .bar:has(> [m-crowded]) > .archive .look-name { display: none; }
+.arcadia.beos .margin-sidebar .bar:has(> [m-crowded]) .archive-icon.k-i { width: 24px; height: 24px; margin: 0; }
+/* New, a key at the board's end. */
+.beos .margin-sidebar .bar > .add { background: var(--b-panel); }
+.beos .margin-sidebar .bar > .add::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 1px 1px 0 var(--b-hi), inset -1px -1px 0 var(--b-l1); }
+.beos .bar > .add svg { position: absolute; left: calc(50% - 6px); top: calc(50% - 6px); width: 12px; height: 12px; fill: none; stroke: var(--b-ink); stroke-width: 2; pointer-events: none; }
+.beos .margin-sidebar .bar > .add:hover { background: var(--b-face); }
+.beos .margin-sidebar .bar > .add:is(:active, [aria-expanded="true"]) { background: var(--b-sel); }
+/* The Library, an icon on the desktop. */
+.beos .margin-sidebar .bar > .archive { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 34px; margin: 0 0 0 5px; padding: 0; border: 0; border-radius: 0; background: none; color: #fff; font: inherit; outline: none; }
+.beos .margin-sidebar .bar > .archive::before { content: none; }
+.arcadia.beos .margin-sidebar .bar .archive-icon.k-i { width: 32px; height: 32px; margin-top: -2px; opacity: 1; transform: none; transition: none; }
+.beos .margin-sidebar .bar > .archive:hover .look-name { background: #ffffff33; }
+.beos .margin-sidebar .bar > .archive:active .look-name, .arcadia.beos[m-background] .margin-sidebar .bar > .archive:active .look-name { background: var(--b-name); color: var(--b-name-ink); }
+.arcadia.beos .margin-sidebar .bar > .archive:active .archive-icon.k-i { transform: none; filter: brightness(.7); }
+/* What a desktop is, over the board: its whole name, its profile, its keys. */
+.beos .chip-tip { position: absolute; z-index: 6; left: 7px; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100% - 14px); height: auto; padding: 3px 7px; border-radius: 0; background: var(--b-tip); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--b-tip-ink); font: 400 12px/15px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.beos .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.beos :is(.tip-profile, .tip-keys) { flex: none; display: flex; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; }
+.beos .tip-key { min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: inherit; font: inherit; }
+.beos .margin-sidebar .chip:is(:hover, :focus-visible, [m-hover-hint]) .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.beos .margin-sidebar .chip:active .chip-tip { visibility: hidden; transition: none; }
+.arcadia.beos[m-starting] .spaces::before { content: ""; flex: none; width: 92px; height: 34px; background: var(--b-panel); box-shadow: 0 0 0 1px var(--b-l4); }
+/* At the right the small Deskbars are at the right too. */
+.arcadia.beos[data-side="right"] .b-dk { left: auto; right: 0; }
+.arcadia.beos[data-side="right"] .b-wn { left: 2px; right: 10px; }
+.arcadia.beos[data-side="right"] .margin-sidebar .bar { padding-left: 10px; padding-right: 5px; }
+.arcadia.beos[data-side="right"] .margin-sidebar :is(.bar.many, .bar:has(> [m-crowded])) .b-wn { left: 2px; right: 7px; }

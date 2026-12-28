@@ -1,0 +1,27 @@
+.plasma .settings-page { display: grid; grid-template-columns: clamp(180px, 29%, 250px) minmax(0, 1fr); height: 100%; background: var(--k-page); color: var(--k-fg); font: 13px/18px var(--k-font); }
+.plasma .settings-nav { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: none; border-right: 1px solid var(--k-line); background: var(--view); }
+/* The header is one bar over both: its two titles, a short line between them. */
+.plasma .settings-title, .plasma .pane-head { position: sticky; z-index: 1; top: 0; flex: none; box-sizing: border-box; height: 46px; margin: 0; border-bottom: 1px solid var(--head-line); background: linear-gradient(var(--head-line), var(--head-line)) no-repeat 100% 7px / 1px 30px var(--head); font-size: 17px; font-weight: 400; line-height: 45px; }
+.plasma .settings-title { padding: 0 14px; }
+.plasma .pane-head { padding: 0 18px; background: var(--head); }
+.plasma .pane-title { margin: 0; overflow: hidden; font-size: 17px; font-weight: 400; line-height: 45px; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .settings-search { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; margin: 8px 6px 2px; padding: 0 8px; border-radius: 5px; background: light-dark(#ffffff, #1b1e20); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .settings-search:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
+.arcadia.plasma .settings-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.plasma .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-fg); font: inherit; }
+.plasma .settings-search input::placeholder { color: var(--k-muted); }
+.plasma .settings-categories { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.plasma .settings-category { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 6px; border-radius: 5px; color: var(--k-fg); font-size: 13px; text-align: left; outline: none; }
+.plasma .category-icon { flex: none; width: 22px; height: 22px; }
+.plasma .category-icon svg { display: block; width: 22px; height: 22px; }
+.plasma .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .settings-category:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+.plasma .settings-category:active { background: var(--prs); }
+/* (The chosen one is solid here, as System Settings has it: dark words on the blue.) */
+.plasma .settings-category.selected { background: var(--accent); box-shadow: none; color: var(--on-blue); }
+.plasma .settings-category:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.plasma .settings-category.selected:focus-visible { box-shadow: 0 0 0 1px var(--view), 0 0 0 3px var(--accent); }
+.plasma .settings-pane { container-type: inline-size; min-width: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: 40px; }
+.plasma .pane-help { max-width: 560px; margin: 0 auto; padding: 14px 20px 0; color: var(--k-muted); text-align: center; text-wrap: balance; }
+.plasma .settings-pane .settings-slot { display: block; padding: 10px 20px 0; }
+@media (max-width: 760px) { .plasma .settings-page { grid-template-columns: 46px minmax(0, 1fr); } .plasma .settings-title, .plasma .category-label, .plasma .settings-search input { font-size: 0; } .plasma .settings-title { padding: 0; } .plasma .category-label { display: none; } .plasma .settings-search { padding: 0 7px; } .plasma .settings-search:focus-within { position: absolute; z-index: 3; left: 0; width: 220px; } .plasma .settings-search:focus-within input { font-size: 13px; } }

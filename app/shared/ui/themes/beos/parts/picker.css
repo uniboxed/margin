@@ -1,0 +1,58 @@
+.beos m-picker:focus { outline: none; }
+.beos .b-color { position: relative; display: flex; flex-direction: column; width: min(620px, 100vw - 16px); max-height: calc(100vh - 16px); padding-top: 24px; color: var(--b-ink); font: 12px/16px var(--k-font); }
+.beos .b-color > .b-win { display: flex; flex-direction: column; min-height: 0; }
+.beos .b-color-in { display: flex; gap: 14px; min-height: 0; padding: 22px 14px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; }
+.beos .b-hues { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 250px; padding: 16px 12px 11px; }
+.beos .b-space { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 12px 12px 8px 8px; }
+/* The monitor (160 by 147, drawn at 206), the colors on its screen. */
+.beos .b-monitor { position: relative; width: 206px; height: 189px; }
+.beos .b-monitor > svg { position: absolute; inset: 0; width: 206px; height: 189px; }
+.beos .b-monitor .z { fill: light-dark(#a8a8a8, #4a4a4a); stroke: light-dark(#000, #050505); }
+.beos .b-monitor .y { fill: none; stroke: var(--b-hi); }
+.beos .b-monitor .x { fill: var(--b-l2); stroke: light-dark(#000, #050505); }
+.beos .b-monitor .w { stroke: #22b14c; stroke-width: 2; }
+.beos .b-monitor m-picker-field { position: absolute; left: 11px; top: 11px; width: 184px; height: 128px; overflow: hidden; background: var(--m-field-wheel, var(--b-doc)); box-shadow: 0 0 0 1px light-dark(#000, #050505); touch-action: none; }
+.beos .b-monitor [m-knob] { width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--m-knob-color); box-shadow: 0 0 0 1px #000; }
+.beos .b-monitor [m-knob="key"] { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.beos .b-monitor [m-knob]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.beos .b-monitor [m-knob] > i { display: none; }
+.beos .b-monitor [m-picker-empty] { padding: 0 20px; color: #000; font: 700 12px/16px var(--k-font); text-align: center; }
+.beos .b-ways { display: flex; align-items: center; gap: 8px; width: 100%; }
+.beos .b-ways > .b-btn { min-width: 0; padding: 0 10px; }
+.beos .b-ways > .b-gap { flex: 1; }
+.beos .b-keys { flex: none; display: flex; }
+.beos .b-keys > .b-btn { width: 30px; min-width: 0; height: 28px; margin-right: -1px; padding: 0; }
+.beos .b-keys > .b-btn:last-child { margin-right: 0; }
+.beos .b-keys.small > .b-btn { width: 24px; height: 24px; }
+.beos .b-keys svg { width: 14px; height: 12px; fill: currentColor; }
+.beos .b-ln { display: flex; align-items: center; gap: 9px; min-height: 37px; }
+.beos .b-lb { flex: none; width: 78px; overflow: hidden; text-align: right; white-space: nowrap; text-overflow: ellipsis; }
+.beos .b-radios { display: flex; flex-wrap: wrap; gap: 0 13px; min-width: 0; }
+.beos .b-radio { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 400 12px/22px var(--k-font); white-space: nowrap; outline: none; }
+.beos .b-radio::before { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--b-ctl); border-radius: 50%; background: var(--b-doc); box-shadow: 0 0 0 .5px var(--b-l1), 1px 1px 0 var(--b-etch-lit); }
+.beos .b-radio[aria-checked="true"]::before { background: radial-gradient(circle, var(--k-accent) 0 3px, transparent 3.6px), var(--b-doc); }
+.beos .b-radio:active::before { background-color: var(--b-l1); }
+.beos .b-radio:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+.beos .b-presets { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 5px; width: 140px; padding: 4px 0; }
+.beos .b-chip { position: relative; width: 24px; height: 20px; padding: 0; border: 1px solid; border-color: var(--b-l3) var(--b-shine) var(--b-shine) var(--b-l3); border-radius: 0; background: var(--swatch); outline: none; }
+.beos .b-chip::after { content: ""; position: absolute; inset: -3px; }
+.beos .b-chip:hover { border-color: var(--b-l4); }
+.beos .b-chip[aria-checked="true"] { outline: 2px solid var(--b-name); outline-offset: 1px; }
+.beos .b-chip:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+/* How strong: a ramp from gray to the color, a ring on it. A slider: a dark groove, a gray knob. */
+.beos .b-color m-picker-slider { position: relative; flex: 1; min-width: 40px; height: 24px; touch-action: none; outline: none; }
+.beos .b-color [m-track] { position: absolute; left: 0; right: 0; }
+.beos .b-color [m-fill] { display: none; }
+.beos .b-ramp [m-track] { top: 5px; height: 14px; border: 1px solid; border-color: var(--b-l3) var(--b-shine) var(--b-shine) var(--b-l3); background: linear-gradient(90deg, light-dark(#8a8f92, #3d4144), color-mix(in oklab, var(--space-color) 60%, light-dark(#8a8f92, #3d4144)) 50%, var(--space-color)); }
+.beos .b-ramp [m-thumb] { left: 0; top: 7px; box-sizing: border-box; width: 10px; height: 10px; margin: 0 0 0 -5px; border: 2px solid #fff; border-radius: 50%; background: none; box-shadow: 0 0 0 1px #000, inset 0 0 0 .5px #000; }
+.beos .b-slide [m-track] { top: 9px; height: 6px; border: 1px solid; border-color: #000 var(--b-shine) var(--b-shine) #000; background: #505050; }
+.beos .b-slide [m-thumb] { left: 0; top: 5px; box-sizing: border-box; width: 15px; height: 14px; margin: 0 0 0 -7px; border: 1px solid var(--b-l4); border-radius: 0; background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l2); }
+.beos .b-color m-picker-slider:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 0; }
+.beos .b-pct { flex: none; width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.beos .b-grain { flex: none; min-width: 44px; max-width: 76px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.beos .b-note { margin: 0; padding: 2px 0 4px 87px; color: var(--b-dim); font-size: 11px; line-height: 14px; }
+.beos .b-ends { flex: none; display: flex; align-items: center; gap: 12px; padding: 13px 14px 13px; }
+.beos .b-ends > .b-gap { flex: 1; }
+.beos .b-ends > .b-btn.def { min-width: 78px; }
+.beos .b-color.dropping .b-space { outline: 2px solid var(--b-focus); }
+@media (max-width: 636px) { .beos .b-color { width: min(340px, 100vw - 16px); } .beos .b-color-in { flex-direction: column; gap: 20px; } .beos .b-hues { width: auto; } }

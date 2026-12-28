@@ -1,0 +1,20 @@
+    <!-- The search box in the title bar's middle: the page's icon and site; a press opens the command bar. Its tools at its end. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <m-if test="address.host">
+          <m-if test="address.preview"><!-- icon: globe --><svg class="line-icon address-sign" viewBox="0 0 24 24" aria-hidden="true"></svg><m-else><m-if test="tab.icon"><img class="address-icon" alt="" m-icon="{{tab.icon}}"><m-else><!-- icon: globe --><svg class="line-icon address-sign" viewBox="0 0 24 24" aria-hidden="true"></svg></m-else></m-if></m-else></m-if>
+          <span class="host">{{address.host}}</span>
+          <m-else><!-- icon: search --><svg class="line-icon address-sign" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="host hint">Search or Enter URL…</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+            <!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 24 24" aria-hidden="true"></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 24 24" aria-hidden="true"></svg>
+          </button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+            <!-- icon: boost --><svg class="line-icon addr-boost" viewBox="0 0 24 24" aria-hidden="true"></svg>
+          </button>
+        </span>
+      </m-if>
+    </div>

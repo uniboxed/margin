@@ -1,0 +1,61 @@
+/* Margin's toolbar over the page: then it's the window's header, one bar, flat and in the window's own light. The sidebar's
+   button and the window's go up to the panel's end, where a window as large as the desktop once had them. */
+.arcadia.ubuntu m-page-toolbar { color-scheme: inherit; --m-toolbar-background: var(--u-head); --m-toolbar-color: var(--k-fg); --m-toolbar-radius: 6px; padding: 0 6px; border-bottom-color: var(--u-line); font: 473 14px/20px var(--k-font); }
+.arcadia.ubuntu m-page-toolbar button { width: 32px; height: 30px; border-radius: 6px; }
+.arcadia.ubuntu m-page-toolbar button:enabled:hover { background: var(--k-hover); }
+.arcadia.ubuntu m-page-toolbar button:enabled:is(:active, [aria-expanded=true], [aria-busy=true]) { background: var(--k-press); }
+.arcadia.ubuntu :is(m-page-toolbar, m-site-tools) button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu m-page-toolbar button svg { width: 16px; height: 16px; }
+.arcadia.ubuntu m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 34px; }
+.arcadia.ubuntu m-page-toolbar .m-tool-url { width: auto; height: 30px; padding: 0 10px; background: var(--k-hover); color: var(--u-strong); font-weight: 700; }
+.arcadia.ubuntu m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, var(--k-fg) 16%, transparent); }
+.ubuntu m-page-toolbar .m-tool-stop { position: absolute; }
+.ubuntu m-page-toolbar:not([m-loading]) .m-tool-stop, .ubuntu m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ubuntu m-page-toolbar button[data-tool=reload] svg { transition: transform 150ms ease-out; }
+  .ubuntu m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(60deg); }
+}
+/* (Copied: the link goes, a check comes in its place.) */
+.ubuntu m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.ubuntu m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+.ubuntu[m-page-toolbar=compact] m-page-toolbar { padding: 0; }
+.ubuntu[m-page-toolbar=compact] m-page-toolbar button { height: 28px; }
+/* (Its address: a path bar as in the header, in the middle, Copy URL in its left end.) */
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2) { flex: 0 1 460px; box-sizing: border-box; height: 26px; margin-left: 0; padding: 0 26px 0 0; border-radius: 6px; background: var(--k-hover); }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2):not(:has([data-tool=copy])) { padding: 0; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url { flex: 1; justify-content: center; height: 26px; background: none; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url:enabled:hover { background: var(--k-hover); }
+.ubuntu[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 26px; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 26px; margin-right: 0; }
+@container (max-width: 308px) { .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2) { padding: 0; } }
+/* On a page of one's own machine: the terminal, aubergine by day and night. */
+.arcadia.ubuntu m-page-toolbar[m-developer] { --m-toolbar-background: #300a24; --m-toolbar-color: #f7f7f7; --k-fg: #f7f7f7; --u-strong: #ffffff; --k-hover: rgb(247 247 247 / 12%); --k-press: rgb(247 247 247 / 24%); gap: 0; padding: 0 5px 0 6px; border-bottom-color: #1c0615; }
+.ubuntu m-page-toolbar[m-developer] .m-tool-url { box-shadow: none; padding: 0 7px 0 12px; gap: 10px; background: none; font: 500 12px/18px ui-monospace, monospace; }
+.ubuntu m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 30px; height: 28px; }
+.ubuntu m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.ubuntu m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 13px; }
+.ubuntu m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; width: 1px; background: currentColor; opacity: .25; }
+.arcadia[m-library-clipped].ubuntu m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+
+/* The bar over another browser's own: the same header, the page's title in its middle. */
+.arcadia.ubuntu m-chrome { font: 473 14px/20px var(--k-font); }
+.arcadia.ubuntu m-chrome-bar { gap: 10px; padding: 0 12px; border-radius: 0; border-bottom: 1px solid var(--u-line); background: var(--u-head); color: var(--k-fg); }
+.ubuntu m-chrome-title { color: var(--u-strong); font-weight: 700; }
+.ubuntu m-chrome-host { padding: 0 9px; border-radius: 6px; background: var(--k-hover); color: var(--k-muted); font-size: 13px; line-height: 26px; opacity: 1; }
+
+/* The window with it: no header of its own. */
+.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --k-lid: 0px; }
+.arcadia.ubuntu[m-page-toolbar] .win-head { display: none; }
+.arcadia.look-lid.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 var(--card-radius) var(--card-radius) 0; }
+.arcadia.look-lid.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius) 0 0 var(--card-radius); }
+.arcadia.look.look-lid.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { top: 0; left: auto; right: calc(100% - 100vw); z-index: 4; height: var(--k-strip); padding: 0 7px 0 0; gap: 4px; translate: none; opacity: 1; visibility: visible; --k-fg: #f2f2f2; --k-hover: rgb(242 242 242 / 14%); --k-press: rgb(242 242 242 / 24%); }
+.arcadia.look.look-lid.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { left: auto; right: 0; }
+.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid :is(.spacer, .nav) { display: none; }
+.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { width: 32px; height: 26px; border-radius: 13px; order: 0; }
+.arcadia.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { position: static; }
+.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .win-button { height: 32px; }
+.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .strip { padding-right: 137px; }
+@media (max-width: 680px) { .arcadia.ubuntu[m-page-toolbar] .clock > time:first-child { display: none; } }
+/* (Out over the page: one row less over the list.) */
+.arcadia.ubuntu[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: linear-gradient(var(--u-line), var(--u-line)) 0 45px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 45px no-repeat, var(--u-side); }
+.arcadia.ubuntu[m-page-toolbar][m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + var(--k-lid)); }

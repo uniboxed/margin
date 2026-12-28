@@ -1,0 +1,9 @@
+      <!-- The list's header: New Tab, the space's name in the middle (a click folds its pins), the menu of what to make. -->
+      <div class="space-title">
+        <button class="head-button new-tab-row" data-help="New Tab" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 16 16"></svg></button>
+        <span class="head-name">
+          <span class="title" m-rename="space">{{space.name}}</span>
+          <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><!-- icon: chevron-down --><svg class="line-icon title-chevron-icon" viewBox="0 0 16 16"></svg></button>
+        </span>
+        <button class="head-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><svg class="line-icon menu-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 4h11M2.500 8h11M2.500 12h11"></path></svg></button>
+      </div>

@@ -1,0 +1,44 @@
+/* A box over both windows' bars, so its buttons can stand on either: the three on the list's bar, the others on the page's strip.
+   (Only its buttons take the pointer.) */
+.platinum .margin-sidebar .top { --strip: 143px; position: absolute; z-index: 3; top: var(--frame-inset); left: 0; right: calc(-1 * var(--strip)); height: 55px; pointer-events: none; }
+.platinum .top > * { pointer-events: auto; }
+.platinum .top .window-controls { position: absolute; top: 0; left: var(--frame-inset); right: calc(var(--strip) + var(--frame-inset) + 6px); width: auto; height: 21px; margin: 0; pointer-events: none; }
+.platinum .top .window-controls > .pt-box { position: absolute; top: 4px; pointer-events: auto; }
+.platinum .top .pl-close { left: 4px; }
+.platinum .top .pt-fold { right: 4px; }
+.platinum .top .pl-full { right: 21px; }
+/* The pointer on one of them lights the three, and the ribs beside them. */
+.platinum .window-controls:hover > .pt-box:not(:active) { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
+.platinum .window-controls:not([data-front]):hover > .pt-box { border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); }
+.platinum .top :is(.keep-open, .nav) { position: absolute; top: 27px; width: 28px; height: 23px; translate: var(--m-library-offset, none); }
+.platinum .top .keep-open { left: calc(100% - var(--strip) + 9px + var(--card-shift)); }
+.platinum .top .back { width: 27px; border-right: 0; left: calc(100% - var(--strip) + 47px + var(--card-shift)); }
+.platinum .top .forward { left: calc(100% - var(--strip) + 74px + var(--card-shift)); }
+.platinum .top .reload { left: calc(100% - var(--strip) + 107px + var(--card-shift)); }
+.platinum .top .nav-stop { display: none; }
+.platinum .top .loading > .nav-stop { display: block; }
+.platinum .top .loading > .nav-reload { display: none; }
+.platinum .top .toggle-icon { width: 16px; height: 16px; }
+.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia.platinum[m-page-toolbar] .top .nav { display: none; }
+/* (While a space is made the page is still there, and so are its buttons.) */
+.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .top .nav { display: none; }
+/* With Margin's toolbar over the page there's no strip: the sidebar's button is on the page's bar, beside its box. */
+.arcadia.platinum[m-page-toolbar] .top .keep-open { top: 3px; left: calc(100% - var(--strip) + 15px + var(--card-shift)); width: 20px; height: 16px; background: var(--o-frame); }
+.arcadia.platinum[m-page-toolbar] .top .keep-open::after { content: ""; position: absolute; inset: -2px -3px; }
+.arcadia.platinum[m-page-toolbar] .top .toggle-icon { width: 12px; height: 12px; }
+/* Out over the page, or as narrow as the sidebar: on the strip in the list's window. */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { --strip: 0px; right: 0; height: 60px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top :is(.keep-open, .nav) { top: 27px; width: 25px; height: 23px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .keep-open { left: 20px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 49px; width: 24px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .forward { left: 73px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 101px; }
+/* On the right: the page is at the left, its sidebar button at the end by the sidebar. */
+.arcadia.platinum[data-side="right"] .margin-sidebar .top { left: calc(100% - 100vw + var(--card-far)); right: 0; }
+.arcadia.platinum[data-side="right"] .top .window-controls { left: auto; right: var(--frame-inset); width: calc(min(var(--width), 100vw) - 2 * var(--frame-inset) - 6px); }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 9px; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .forward { left: 36px; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 69px; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .keep-open { left: auto; right: calc(var(--width) + 9px + var(--card-shift)); }
+.arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { left: 0; }

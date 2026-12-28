@@ -1,0 +1,47 @@
+{
+  "sidebar": {
+    "m-ground=\"float\"": "out over the page it's still the window's own list on its own gray; a space's picture is the wallpaper only",
+    "[m-background]": "the panel, the dock and the list keep their own grounds over a space's picture, which takes the wallpaper's place"
+  },
+  "quick-bar": {
+    "m-ground=\"space\"": "its bar is a window's header, gray in every space"
+  },
+  "top": {
+    "prefers-reduced-motion": "its buttons have no motion to take away"
+  },
+  "title": {
+    "prefers-reduced-motion": "nothing in it moves",
+    "[m-page-toolbar]": "the same with Margin's toolbar on: the name's row is the list's own header"
+  },
+  "favorites": {
+    "[data-sidebar]": "in the dock wherever the sidebar is",
+    "[m-page-toolbar]": "in the dock, which Margin's toolbar doesn't touch"
+  },
+  "bottom": {
+    "[m-list-more]": "the spaces are in the dock, not under the list: there's no edge to mark",
+    "prefers-reduced-motion": "nothing in it moves",
+    "[aria-expanded]": "the + menu opens from the list's header (title)",
+    "prefers-color-scheme": "the dock is black in light and dark"
+  },
+  "library": {
+    "[aria-checked]": "a space's colors are in its editor, not on its card",
+    "[m-background]": "always its own dark and light grounds, over a space's picture too",
+    "[m-page-slides]": "it has no shadow to take away when the page slides"
+  },
+  "palette": {
+    ".app": "an app's own icon has a plate of its own (.big-icon.own)",
+    ".dark-ink": "what's chosen is lit gray, never the site's color, so its words stay white",
+    ".folder": "a folder's name in a command has the folder drawn in it (.cmd-chip-folder)",
+    "prefers-color-scheme": "the overview is dark in light and dark",
+    "[m-appearance]": "the overview is dark in light and dark"
+  },
+  "toast": {
+    "[data-side]": "it drops from the panel's middle, the same from both sides"
+  },
+  "preview": {
+    ".bare": "its header is there too where the app needs no bar over its page: it's what makes the card a window"
+  },
+  "page-toolbar": {
+    "[m-background]": "the header's own gray over a space's picture too"
+  }
+}

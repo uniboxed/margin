@@ -1,0 +1,77 @@
+/* A page over the page: a window of glass, laid over the page area alone (--m-page-*), the page behind it dimmed as the
+   screen was behind a question. The middle of it is clear once its own window is there (.ready). */
+.aero .preview-slot { position: fixed; z-index: 50; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); overflow: hidden; pointer-events: none; --preview-dim: light-dark(rgb(28 48 72 / 34%), rgb(2 6 12 / 56%)); }
+.aero .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.aero .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; cursor: default; pointer-events: none; }
+.aero .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .aero .preview-scrim.over { pointer-events: auto; }
+.aero .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+/* (On whole pixels, as its window is.) */
+.aero :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); border-radius: 7px; }
+.aero .preview-dim { pointer-events: none; box-shadow: 0 0 0 100vmax var(--preview-dim); animation: aero-show 150ms ease-out both; }
+.aero .preview-card { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border: solid color-mix(in srgb, var(--frame) 82%, light-dark(#ffffff, #5a7690)); border-width: 0 6px 6px; box-shadow: 0 0 0 1px var(--w-rim), 0 14px 44px rgb(0 0 0 / 46%); background: none; color: var(--k-fg); font: 13px/1.3 var(--k-font); pointer-events: none; transform-origin: 50% 40%; animation: aero-preview-in 150ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.aero .closing .preview-dim { animation: aero-hide 150ms ease-in both; }
+.aero .closing .preview-card { animation: aero-preview-out 150ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes aero-preview-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes aero-preview-fade-in { from { opacity: 0; } }
+@keyframes aero-preview-out { to { opacity: 0; transform: scale(0.96); } }
+/* The glass: the orbs, the address, "open it" and the red ✕. (52 high: the browser's own toolbar is under it.) */
+.aero .preview-bar { flex: none; position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 52px; margin: 0 -6px; padding: 5px 60px 0 7px; pointer-events: auto; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 1px 0 var(--w-shine); color: var(--w-glass-ink); }
+.aero .preview-bar .orbs .nav { display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 1px solid light-dark(#1f4371, #050b13); border-radius: 50%; background: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%); color: #ffffff; }
+.aero .preview-bar .orbs .nav:is(:hover, :focus-visible) { background: radial-gradient(86% 62% at 50% 103%, light-dark(#c9fbff, #92e8ff), rgb(141 240 255 / 0)), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b3ea, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6)); }
+.aero .preview-bar .orbs .nav:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 55%); }
+.aero .preview-bar .orbs .nav svg { width: 13px; height: 13px; }
+.aero :is(.preview-address, .preview-field) { flex: 1 1 0; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: 27px; padding: 0 1px 0 9px; border: 1px solid light-dark(rgb(42 68 98 / 66%), rgb(0 0 0 / 72%)); border-radius: 2px; background: light-dark(rgb(255 255 255 / 86%), rgb(9 17 27 / 74%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); }
+.aero .preview-field { height: 30px; padding: 0 9px; outline: none; background: var(--w-field); font: 15px/1.3 var(--k-font); }
+.aero .preview-field:focus { border-color: var(--w-field-on); }
+.aero .preview-field::placeholder { color: var(--k-muted); font-style: italic; }
+.aero .preview-host { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aero .preview-btn:not(.w-button) { flex: none; display: grid; place-items: center; width: 26px; height: 25px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: inherit; }
+.aero .preview-btn svg { width: 15px; height: 15px; }
+.aero .preview-btn:not(.w-button, .preview-close):is(:hover, :focus-visible) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+.aero .preview-btn:not(.w-button, .preview-close):active { background: var(--w-btn-down); }
+.arcadia.aero .preview-bar .preview-btn.preview-close { position: absolute; top: 0; right: 7px; width: 45px; height: 20px; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), 0 0 0 1px var(--w-shine); color: #ffffff; }
+.aero .preview-close::after { content: ""; position: absolute; inset: 0 -4px -6px; }
+.aero .preview-close svg { width: 11px; height: 11px; }
+.arcadia.aero .preview-bar .preview-btn.preview-close:is(:hover, :focus-visible) { background: radial-gradient(70% 66% at 50% 108%, #ffe08a, rgb(255 190 90 / 0)), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 11px rgb(255 86 46 / 85%); }
+.arcadia.aero .preview-bar .preview-btn.preview-close:active { background: linear-gradient(#c5786a, #a43f2b 47%, #6f0f02 50%, #a4371b); }
+.aero .preview-card :is(.nav, .preview-btn):focus-visible, .aero .preview-round:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
+@media (max-width: 530px) { .aero .preview-bar { gap: 4px; padding-right: 56px; } .arcadia.aero .preview-bar .w-button { min-width: 0; padding: 0 8px; } }
+/* Its page. */
+.aero .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; box-shadow: 0 0 0 1px var(--w-rim); }
+.aero .ready .preview-page { transition: background-color 100ms ease-out; }
+.aero .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.aero .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.aero .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
+/* Coming out of its link and going back into it (ui/card-motion.ts). */
+.aero .morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.aero .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* With no bar: from the page's top to its foot, three square buttons beside it. */
+.aero .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+/* (All of the card is its page: the glass is drawn round it.) */
+.aero .preview-backdrop.bare > :is(.preview-dim, .preview-card) { border-radius: 3px; }
+.aero .preview-backdrop.bare .preview-card { border-width: 0; box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 6px color-mix(in srgb, var(--frame) 82%, light-dark(#ffffff, #5a7690)), 0 0 0 7px var(--w-rim), 0 14px 44px rgb(0 0 0 / 46%); }
+.aero .preview-backdrop.bare .preview-page { box-shadow: none; }
+.aero .preview-backdrop.bare.morphing > .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; }
+.aero .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(12px - var(--m-bar-height, 0px)); display: grid; gap: 9px; transition: opacity 150ms; animation: aero-show 150ms ease-out both; }
+.aero .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.aero .preview-round { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border: 1px solid light-dark(#33485f, #04070b); border-radius: 4px; pointer-events: auto; background: linear-gradient(rgb(255 255 255 / 66%), rgb(255 255 255 / 30%) 47%, light-dark(rgb(40 66 96 / 24%), rgb(0 0 0 / 34%)) 50%, rgb(255 255 255 / 24%)), var(--frame); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 1px 5px rgb(0 0 0 / 34%); color: light-dark(#17324e, #ffffff); }
+.aero .preview-round svg { width: 16px; height: 16px; }
+.aero .preview-round:hover { background: radial-gradient(80% 62% at 50% 108%, #a8f3ff, rgb(130 230 255 / 0)), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf); color: #ffffff; }
+.aero .preview-round:first-child { background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); color: #ffffff; }
+.aero .preview-round:first-child:hover { background: radial-gradient(70% 66% at 50% 108%, #ffe08a, rgb(255 190 90 / 0)), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c); }
+.aero .preview-round:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 50%); }
+
+/* Quick Tab: the field in the glass, its list under it. */
+.aero .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { left: max(8px, 50% - 280px); right: max(8px, 50% - 280px); bottom: auto; height: 50px; }
+.aero .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.aero .quick-tab .preview-bar { height: 44px; padding-top: 0; }
+.aero .quick-tab .preview-page { display: none; }
+.aero .quick-options { min-height: 0; padding: 4px; overflow-y: auto; pointer-events: auto; background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim); }
+.aero .quick-option { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 3px; color: var(--k-fg); font: 13px/1.3 var(--k-font); text-align: left; }
+.aero .quick-option.chosen { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); }
+.aero .quick-option:hover:not(.chosen) { border-color: var(--w-hov-edge); background: var(--w-hov); }
+.aero :is(.quick-option img, .quick-letter) { flex: none; width: 16px; height: 16px; border-radius: 2px; text-align: center; }
+.aero :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aero :is(.quick-site, .quick-source) { color: var(--k-muted); }
+.aero .quick-source { flex: none; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .aero .preview-card { animation-name: aero-preview-fade-in; } .aero .closing .preview-card { animation-name: aero-hide; } .aero .preview-backdrop.loading .preview-page::after { animation: none; } }

@@ -1,0 +1,6 @@
+/* A name under the pointer: pale yellow, one dark line round it, its keys after it as plain letters. */
+.arcadia.beos m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 0; padding: 4px 8px; border-radius: 0; background: var(--b-tip); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--b-tip-ink); font: 400 12px/15px var(--k-font); text-align: left; overflow-wrap: anywhere; animation: none; }
+.arcadia.beos m-tool-hint kbd { flex: none; display: inline; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
+.arcadia.beos m-tool-hint kbd + kbd { margin-left: -8px; }
+.arcadia.beos m-tool-hint[m-kind="row"] { font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .arcadia.beos m-tool-hint { animation: none; } }

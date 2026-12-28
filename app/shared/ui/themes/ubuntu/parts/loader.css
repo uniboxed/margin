@@ -1,0 +1,32 @@
+/* Dark aubergine in both modes, as the login screen was: the round in the space's color (or the app's icon), a ring turning under it. */
+.arcadia.ubuntu .page-loader, .arcadia.ubuntu > m-startup, .arcadia.ubuntu m-pane > m-pane-loader { background: #2c001e; color: #f7f7f7; color-scheme: dark; font: 473 14px/20px var(--k-font); }
+.ubuntu .opening { display: grid; justify-items: center; }
+.ubuntu .opening-mark { display: grid; justify-items: center; gap: 16px; }
+.ubuntu .opening-icon { width: 56px; height: 56px; object-fit: contain; }
+.ubuntu .opening-mark:not(.with-icon)::before, .arcadia.ubuntu > m-startup::before {
+  content: ""; width: 44px; height: 44px; border-radius: 22px; background: linear-gradient(color-mix(in srgb, var(--space-color) 88%, #ffffff), color-mix(in srgb, var(--space-color) 94%, #000000));
+  box-shadow: 0 1.500px 0 color-mix(in srgb, var(--space-color) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
+}
+.ubuntu .opening-mark::after, .arcadia.ubuntu > m-startup::after, .arcadia.ubuntu m-pane-loader > m-pane-spinner {
+  content: ""; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid rgb(255 255 255 / 24%); border-top-color: #ffffff; border-radius: 12px; background: none; mask: none; animation: ubuntu-turn 900ms linear infinite;
+}
+.ubuntu .opening-label { max-width: min(420px, 60vw); margin-top: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgb(247 247 247 / 80%); }
+/* (Its item in another window, or not to be shown: still, what's there to be read.) */
+.arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { opacity: .6; }
+.arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; animation: none; }
+.arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: #ffffff; font-weight: 600; }
+.arcadia.ubuntu > m-page-picture { background: var(--u-side); }
+.arcadia.ubuntu > m-page-picture > [m-picture-label] { border-radius: 16px; background: rgb(0 0 0 / 90%); color: var(--u-white); }
+/* Margin's start: the same over the whole window; held up, what's wrong and two choices. */
+.arcadia.ubuntu > m-startup { place-content: center; gap: 16px; }
+.arcadia.ubuntu > m-startup > [m-startup-spin] { display: none; }
+.arcadia.ubuntu > m-startup [m-startup-action] { min-height: 34px; padding: 5px 16px; border: 0; border-radius: 6px; background: rgb(247 247 247 / 14%); color: #ffffff; font: 600 14px/20px var(--k-font); }
+.arcadia.ubuntu > m-startup [m-startup-action]:hover { background: rgb(247 247 247 / 24%); }
+.arcadia.ubuntu > m-startup [m-startup-action]:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
+/* A pane's own. */
+.arcadia.ubuntu m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" auto "ring" auto "label" auto / minmax(0, auto); place-content: center; place-items: center; row-gap: 14px; }
+.arcadia.ubuntu m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 48px; height: 48px; }
+.arcadia.ubuntu m-pane-loader:not([m-with-icon])::before { content: ""; grid-area: mark; width: 40px; height: 40px; border-radius: 20px; background: var(--space-color); }
+.arcadia.ubuntu m-pane-loader > m-pane-spinner { grid-area: ring; width: 22px; height: 22px; }
+.arcadia.ubuntu m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 32px); opacity: 1; color: rgb(247 247 247 / 80%); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ubuntu .opening-mark::after, .arcadia.ubuntu > m-startup::after, .arcadia.ubuntu m-pane-loader > m-pane-spinner { animation: none; } }

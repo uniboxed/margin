@@ -1,0 +1,11 @@
+  <!-- A notice: Be's alert, a window without a tab, a darker stripe with its icon at its left. -->
+  <template m-part="notice">
+    <div class="notice b-win b-alert" role="status">
+      <svg aria-hidden="true" class="b-sign" viewBox="0 0 32 32"><polygon points="24,28 31,28 32,24 27,24" fill="#000" opacity=".38"/><polygon points="2,1.5 13,7 13,12 2,6.5" fill="#ffcb00" stroke="#000" stroke-linejoin="round"/><polygon points="2,16.5 27,29 27,19 2,6.5" fill="#fff" stroke="#000" stroke-linejoin="round"/><polyline points="3,8.6 26,20" fill="none" stroke="#989898" stroke-width="1.8"/><polyline points="4.5,12.5 18,19.2" fill="none" stroke="#3366bb" stroke-width="1.2"/><polyline points="4.5,15 14,19.7" fill="none" stroke="#b8b8b8" stroke-width="1.2"/></svg>
+      <span class="text">{{notice.text}}</span>
+      <button class="notice-close b-idle b-box" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button>
+      <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">
+        <button class="b-btn" m-class:primary="{{a.primary}}" m-class:def="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+      </m-for></div></m-if>
+    </div>
+  </template>

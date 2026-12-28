@@ -1,0 +1,49 @@
+/* Create a Space: a status page with a form: a large icon, its title and words in the middle, a boxed list, two pills. */
+.adwaita .margin-sidebar .new-space { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 24px 6px 18px; overflow-y: auto; scrollbar-width: none; color: var(--fg); }
+.adwaita .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.adwaita .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.adwaita .margin-sidebar .ns-art { flex: none; align-self: center; display: grid; place-items: center; color: var(--fill); }
+.arcadia.adwaita .margin-sidebar .ns-art svg.k-i { width: 64px; height: 64px; }
+.adwaita .margin-sidebar .ns-title { margin: 18px 0 0; font-size: 19px; font-weight: 800; line-height: 25px; text-align: center; text-wrap: balance; }
+.adwaita .margin-sidebar .ns-text { margin: 6px 0 24px; font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
+.adwaita .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; min-height: 50px; padding: 0 12px; border-bottom: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); background: light-dark(#ffffff, #3d3d42); color: var(--k-surface-fg); text-align: left; }
+.adwaita .margin-sidebar .ns-name { padding-left: 8px; border-radius: 12px 12px 0 0; }
+.adwaita .margin-sidebar .ns-field.ns-colors { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 13px 10px; border-bottom: 0; border-radius: 0 0 12px 12px; }
+.adwaita .margin-sidebar .ns-name:has(.ns-input:focus) { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--k-field); }
+.adwaita .margin-sidebar .ns-icon-box:hover { background: var(--k-field-hover); }
+.adwaita .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 14px; height: 14px; pointer-events: none; }
+.adwaita .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: transparent; font-size: 16px; text-align: center; }
+.adwaita .margin-sidebar .ns-icon-box:has(.ns-emoji:focus) { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.adwaita .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; }
+.adwaita .margin-sidebar .ns-input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .margin-sidebar .ns-field > .ns-row-icon.k-i { flex: none; width: 16px; height: 16px; margin: 0 1px; }
+.adwaita .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 34px; margin-right: -6px; padding: 0 8px; border-radius: 9px; color: inherit; font-size: 14px; }
+.adwaita .margin-sidebar .ns-chip:hover { background: var(--k-hover); }
+.adwaita .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .ns-chip .ns-chevron.k-i { flex: none; width: 16px; height: 16px; }
+.adwaita .margin-sidebar .ns-info { display: none; }
+.adwaita .margin-sidebar .ns-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 24px; }
+.adwaita .margin-sidebar :is(.ns-create, .ns-cancel) { box-sizing: border-box; width: 100%; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 700; }
+.adwaita .margin-sidebar .ns-create { background: var(--field); color: var(--muted); }
+.adwaita .margin-sidebar .ns-create.ready { background: var(--fill); color: #ffffff; }
+.adwaita .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .margin-sidebar .ns-cancel { background: var(--field); color: var(--fg); }
+.adwaita .margin-sidebar .ns-cancel:hover { background: var(--field-hover); }
+.adwaita .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* The pull past the last space: a round button that comes in with the fingers, and fills once letting go makes one. */
+.adwaita .margin-sidebar .pull-new { position: absolute; z-index: 2; inset: 0; display: none; overflow: hidden; pointer-events: none; }
+.adwaita .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.adwaita .pull-glow { display: none; }
+.adwaita .pull-button { position: absolute; top: calc(50% - 20px); right: -44px; width: 40px; height: 40px; transform: translateX(calc(-1 * min(56px, var(--m-pull, 0px) * 2))); }
+.adwaita .pull-button svg { display: block; width: 40px; height: 40px; overflow: visible; }
+.adwaita .pull-dot { fill: rgb(30 30 34 / 86%); }
+.adwaita .pull-ring { fill: none; stroke: #ffffff; stroke-width: 1.5; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 15px 15px; }
+.adwaita .pull-button path { fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
+.adwaita .margin-sidebar[m-pull-armed] .pull-dot { fill: var(--fill); }
+.adwaita .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 150ms ease-in; }
+.adwaita[data-side="right"] .pull-button { right: auto; left: -44px; transform: translateX(min(56px, var(--m-pull, 0px) * 2)); }
+.adwaita[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .adwaita .pull-button { transition: none !important; } }
