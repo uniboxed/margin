@@ -72,6 +72,9 @@ Things to revisit. Remove an item once it's done.
 - **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
+- **Margin starts on an empty New Tab** when the page shown last was Chrome's, Edge's, Brave's or Firefox's; Safari's and an app come back
+  (`last_item` in app/shared/core/src/session/start.rs: Safari's only, for now; seen 2026-12-28).
+- **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
 - **Firefox's add-on is to be signed again** (`scripts/sign-firefox.sh`): `extension/` changed on 2026-12-27, a page's new tabs among it. Until then Firefox runs
   the one signed before.

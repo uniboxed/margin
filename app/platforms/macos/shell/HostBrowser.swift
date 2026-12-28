@@ -248,7 +248,7 @@ extension HostEngine {
                     for again in 0..<3 where hosts[h.id] === h && !quitting && sys.processRuns(pid: pid) {
                         if again > 0 { await sys.sleep(0.3) }
                         await holds([h], false)
-                        if await remade(h, toolbar: false, top: popup) { return note("\(h.id): its browser's toolbar out again in \(ms(t2)) ms") }
+                        if await remade(h, toolbar: false, top: popup) { keysBack(h); return note("\(h.id): its browser's toolbar out again in \(ms(t2)) ms") }
                     }
                     if hosts[h.id] === h { count("a toolbar kept"); note("\(h.id): its browser's toolbar is still in its window") }
                 }

@@ -1130,6 +1130,24 @@ final class HostEngine {
         count("keys given back")
         await raise(pid, first.number, ax)
     }
+    // A page's window with its browser's toolbar just closed for its popup: macOS gives the keys to the ordinary window the
+    // browser has behind the page, a few ms after the page's had them, and what was typed next went into that one's address
+    // bar (2026-12-28). Looked at until that's past. (`rekey` leaves it: that window can lie between the page and Margin's base.)
+    func keysBack(_ h: Host) {
+        Task {
+            for wait in [0.04, 0.08, 0.15, 0.25] {
+                await sys.sleep(wait)
+                @MainActor func still() -> Bool { hosts[h.id] === h && shown == h.id && lent == nil && !held && !hidden && !quitting && isFront(h.pid) }
+                guard still() else { return }
+                let has = await h.ax.focusedWindow(pid: h.pid)
+                guard still(), has != h.window, let its = sys.onScreenWindows()?.filter({ $0.pid == h.pid }).map(\.number), its.contains(h.window),
+                      !its.prefix(while: { $0 != h.window }).contains(where: { $0 == has }) else { continue } // (one of its own in front of it)
+                count("keys given back")
+                fronted[h.pid] = sys.now() // (a field of Margin's in use by now keeps them: `bringsFront`)
+                await raise(h.pid, h.window, h.ax)
+            }
+        }
+    }
     // One of a shown app's other windows gone from view: closed, the keys to another of its windows (`rekey`). There still,
     // its yellow button put it in Stage Manager's strip or the Dock, and macOS may make some other app the front one for it:
     // what's shown again.
@@ -2155,8 +2173,16 @@ final class HostEngine {
 
     // A page's new tab, its window in the page's place already as its browser made it: its open takes it over where it is, with no
     // loader between the two, and it's no other window of its browser's to step aside for.
-    private(set) var inPlace: (id: HostID, pid: pid_t?)?
-    func comesOver(_ id: HostID) { inPlace = (id, shown.flatMap { hosts[$0]?.pid }) }
+    private(set) var inPlace: (id: HostID, pid: pid_t?, n: Int, opens: Bool)?
+    private var comings = 0
+    // (Till that open is over, however it ends, or for two seconds with none: left on, its browser's own windows over a page were
+    // never seen again.)
+    func comesOver(_ id: HostID) {
+        comings += 1
+        let n = comings
+        inPlace = (id, shown.flatMap { hosts[$0]?.pid }, n, false)
+        Task { await sys.sleep(2); if inPlace?.n == n, inPlace?.opens == false { inPlace = nil } }
+    }
 
     // (Before anything is shown.)
     func aimed(_ p: HostPlacement, _ window: Int) { (placement, marginWindow) = (p, window) }
@@ -2164,14 +2190,18 @@ final class HostEngine {
     func open(app target: HostTarget, in p: HostPlacement, marginWindow w: Int, marginSpace: UInt64, asksFirst: Bool = false, takeOutside: Bool = false,
               wanted: (@MainActor () -> Bool)? = nil) async -> HostResult {
         let id = target.id, t0 = sys.now(), from = inFront, held = holds
-        defer { unveil() }
+        if inPlace?.id == id { inPlace?.opens = true }
+        let coming = inPlace?.id == id ? inPlace?.n : nil
+        defer {
+            unveil()
+            if let coming, inPlace?.n == coming { inPlace = nil }
+        }
         guard !quitting else { return .failed(.superseded, "Margin is quitting") }
         await closesVeil(besides: [target.id])
         (placement, marginWindow) = (p, w)
         // (A web page's window still with Safari's toolbar is made ready as one that's not there yet.)
         // (Or one there already over the page before, in its place: a page's new tab. That page stays under it till it's shown.)
-        let new = live(id)?.bare != true, over = new && inPlace?.id == id, first = new && !over
-        defer { if over { inPlace = nil } }
+        let new = live(id)?.bare != true, over = new && coming != nil, first = new && !over
         func go() -> Opening { ready(target, rect: nil, takeOutside: takeOutside && !asksFirst) }
         if first { loading?(id) }
         // (Started before the loader is on the screen: its window can't be there sooner.)

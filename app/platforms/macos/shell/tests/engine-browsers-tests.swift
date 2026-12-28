@@ -1182,8 +1182,36 @@ private func chromiumPages() {
         c.shows("\(name): ...shown", "news")
         check("\(name): ...\(comes ? "with no loader" : "with a loader, not told that it comes over the page")", c.window("news") == its && (r.loading.count == loads) == comes, "\(r.loading) \(did.calls)")
         check("\(name): ...the page before left as it was, for the next pick", c.window("mail") == shown && w.windows(of: c.pid).contains(shown))
+        check("\(name): ...told of no more once it's shown", r.engine.inPlace == nil)
         c.open("mail")
         c.shows("\(name): ...and back", "mail")
+    }
+    // Told that one comes over the page, however its open ends: over with it, and by itself with none. (Left on, a window of the
+    // browser's own over its page was never stepped aside for again.)
+    for ends in ["there already", "failed", "quitting", "no open"] {
+        let r = HostRig(), c = Chromium(r, "brave"), w = r.world, id = c.target("news").id
+        if ends == "there already" { c.open("news") }
+        c.open("mail")
+        r.waits(1)
+        if ends == "failed" { c.copy.makesWindow = false; r.engine.options.windowWait = 2 }
+        r.engine.comesOver(id)
+        let told = r.engine.inPlace, pid = c.pid
+        switch ends {
+        case "no open":
+            r.waits(1)
+            check("Brave: told a page comes over, its open not there yet: waited for", r.engine.inPlace?.id == id)
+            r.waits(1.5)
+        case "quitting":
+            r.quit()
+            c.open("news")
+        default: c.open("news")
+        }
+        check("Brave: told a page comes over, \(ends): over with it", told?.id == id && told?.pid == pid && r.engine.inPlace == nil, "\(String(describing: told)) \(String(describing: r.engine.inPlace))")
+        guard ends == "there already" || ends == "no open" else { continue }
+        let page = w.bounds(window: c.window(ends == "no open" ? "mail" : "news"))!
+        let own = w.newWindow(of: c.pid, CGRect(x: page.minX - 150, y: page.minY + 200, width: 500, height: 400)) // (over the sidebar too: one wholly over the page is that page's)
+        r.waits(1)
+        check("Brave: ...a window of its own over the page is seen, and let in front", r.margin.letIn == own, "\(String(describing: r.margin.letIn)) \(own)")
     }
     // The preview card in one of them: the profile's window in the card's role, over the item's page (it had no role in its id,
     // and the card was never laid out, 2026-12-27).
@@ -1459,6 +1487,27 @@ private func chromiumToolbar() {
         w.closeWindow(panel)
         r.waits(1.5)
         check("\(what): ...as high as it was after", its.barred.isEmpty && r.engine.hosts[its.target("mail").id]?.rect?.height == high, "\(String(describing: r.engine.hosts[its.target("mail").id]?.rect))")
+    }
+    // The browser has an ordinary window of the person's behind the page (Brave opens their last ones at the first press): macOS
+    // gives that one the keys as the toolbar's closes, some ms after the page's own had them. One in front of the page keeps them.
+    for (late, lies) in [(0.01, "between it and Margin's base"), (0.05, "behind Margin"), (0.2, "between it and Margin's base"), (0.05, "in front of it")] {
+        let r = HostRig(), its = Chromium(r), w = r.world, what = "Chrome's toolbar out again, a window of its \(lies) given the keys \(Int(late * 1000)) ms later"
+        its.open("mail")
+        r.waits(1)
+        var panel = 0, theirs = 0
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { n in panel = w.attach(.popover, to: n, CGRect(x: 1200, y: 100, width: 300, height: 400)); return 0 } }
+        r.waits(1)
+        w.onDestroyed = { _, n in
+            guard n != panel, theirs == 0 else { return }
+            theirs = w.newWindow(of: its.pid, CGRect(x: 400, y: 200, width: 700, height: 500), quietly: true)
+            w.after(late) {
+                if lies == "in front of it" { w.puts(theirs, over: its.window("mail")) } else if lies == "behind Margin" { w.puts(theirs, under: FakeHostWorld.marginWindow) } else { w.puts(theirs, under: its.window("mail")) }
+                w.takesKeys(pid: its.pid, window: theirs)
+            }
+        }
+        w.closeWindow(panel)
+        r.waits(0.7)
+        check("\(what): \(lies == "in front of it" ? "left with it" : "the page has them again")", theirs != 0 && w.front == its.pid && w.keys == (lies == "in front of it" ? theirs : its.window("mail")), "\(r.order), keys \(r.keys)")
     }
     // An extension that opens a page of its own, in front of the item's in its window: into another window at once.
     do {
