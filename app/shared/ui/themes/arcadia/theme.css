@@ -63,6 +63,7 @@
   --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px);
   --card-left: calc(var(--width) + var(--card-shift));
   --card-inset: var(--frame-inset);
+  --card-far: var(--card-inset);  /* the edge across from the sidebar (a look may have a column there) */
   --card-top: var(--frame-top);
   --card-radius: var(--frame-radius);
   /* Arc's rows coming and going (Margin's row motion, ui/row-motion.ts ARC_ROWS: Arc's measured curves, a folder's
@@ -193,7 +194,7 @@
 .page, .card-edge, .launcher-slot, .page-loader {
   position: absolute;
   top: var(--card-top);
-  right: var(--card-inset);
+  right: var(--card-far);
   bottom: var(--card-inset);
   left: var(--card-left);
   border-radius: var(--card-radius);
@@ -296,13 +297,16 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    pointer let through) in every other state, so it can fade out over the
    window that's shown: the part in it goes at once, the card in 120 ms.
    Starting (m-starting, before the first data): the same card, no words. */
-.arcadia .page-loader {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
+:is(.arcadia .page-loader, .arcadia > :is(m-startup, m-page-restore), .arcadia m-pane > m-pane-loader) {
+  color-scheme: light dark;
+  --load-bg: light-dark(#fff, #1b1b1f);
+  --load-tile: light-dark(color-mix(in srgb, var(--space-color) 24%, #fff), color-mix(in srgb, var(--space-color) 26%, #1b1b1f));
+  --load-ring: light-dark(color-mix(in srgb, var(--space-color) 58%, #26252b), color-mix(in srgb, var(--space-color) 72%, #fff));
   --load-arc: conic-gradient(transparent 12%, var(--load-ring));
   --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
+  --load-fg: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.55));
+}
+.arcadia .page-loader {
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -316,21 +320,20 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 /* Margin's start (m-startup: Margin.app's own window while its default browser gets ready): the loader's card over the
    whole window, the tile and its ring alone (no app's icon, no words); held up, what's wrong under it with two choices. */
 .arcadia > m-startup {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
-  --load-arc: conic-gradient(transparent 12%, var(--load-ring));
-  --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
   background: var(--load-bg);
   color: var(--load-fg);
 }
 .arcadia > m-startup > [m-startup-spin] { display: none; }
 .arcadia > m-startup [m-startup-action] { padding: 7px 16px; border: 0; border-radius: 10px; background: var(--load-tile); box-shadow: inset var(--load-edge); color: var(--load-ring); font-weight: 600; }
-/* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still, its words ("… is in
-   another window. Click to show it here."); in front again, or clicked, the window takes the item back. */
-.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
+/* Its item in another Margin window (m-page-state="elsewhere"), or not to be shown here as it is ("minimized", "outside":
+   what to do is Margin's, m-page-restore): the card, still, its icon faded and its words to be read. */
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; transition: none; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark { opacity: .55; }
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark::after { animation: none; opacity: 0; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.page-loader, m-page-restore) { --load-fg: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.76)); }
+.arcadia:is([m-page-state="minimized"],[m-page-state="outside"]) .opening-label { font-weight: 600; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { color: light-dark(rgba(0, 0, 0, 0.86), rgba(255, 255, 255, 0.92)); }
+.arcadia > m-page-restore > [m-restore-detail] { color: var(--load-fg); opacity: 1; }
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the frame, the words on a chip. */
 .arcadia > m-page-picture { background: var(--frame); }
 .arcadia > m-page-picture > [m-picture-label] { background: var(--active); color: var(--fg); }
@@ -352,15 +355,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .opening-mark.with-icon::after { width: 46px; height: 46px; }
 .opening-icon { grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
 .opening-label { position: absolute; top: calc(100% + 14px); max-width: min(420px, 100% - 48px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--load-fg); font-size: 13px; }
-@media (prefers-color-scheme: dark) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-bg: #1b1b1f; --load-tile: color-mix(in srgb, var(--space-color) 26%, #1b1b1f); --load-ring: color-mix(in srgb, var(--space-color) 72%, #fff); --load-fg: rgba(255, 255, 255, 0.55); }
-}
 /* More contrast: black on white (white on black), the tile outlined, the ring's arc solid. */
 @media (prefers-contrast: more) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-tile: var(--load-bg); --load-ring: #000; --load-fg: #000; --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-bg: #000; --load-ring: #fff; --load-fg: #fff; }
+  .arcadia[m-page-state] :is(.page-loader, m-startup, m-page-restore, m-pane-loader) { --load-bg: light-dark(#fff, #000); --load-tile: var(--load-bg); --load-ring: light-dark(#000, #fff); --load-fg: light-dark(#000, #fff); --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
 }
 
 /* Starting (m-starting: the theme's first frame, before its data): the
@@ -414,17 +411,20 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    follows them; it grows in from the edge, its ring fills, and once letting
    go would do it, it takes the space's color. Done: a pull's arrow spins as
    the page reloads, a swipe's badge slides on the way it went; let go too
-   soon: it slides back out. Per frame only transform and opacity change. */
+   soon: it slides back out. Per frame only transform and opacity change.
+   --gesture-left and the others: how far in the page it's for lies (under
+   its toolbar, a split's pane). */
 .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #242427; color: #fff; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.28); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; transition: background-color 180ms var(--ease); }
 .gesture::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(rgba(255, 255, 255, 0.92) calc(var(--g) * 360deg), rgba(255, 255, 255, 0.14) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); }
 .gesture .line-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(0.6 + var(--g) * 0.4)); }
 .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
-.gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
 .gesture.swipe.forward .line-icon { scale: -1 1; }
 .gesture.armed { background: var(--space-color, #242427); }
-.gesture.armed::before { background: rgba(255, 255, 255, 0.92); }
+.gesture.armed::before { background: currentColor; }
 .gesture.done { opacity: 0; transition: opacity 200ms var(--ease) 160ms, translate 300ms var(--ease); }
 .gesture.pull.done .line-icon { animation: arcadia-spin 520ms linear infinite; }
 .gesture.swipe.back.done { translate: 28px 0; }
@@ -918,6 +918,19 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .pins > .m-drop-before:first-child::before { top: -2px; } /* the list's top edge would clip it */
 .margin-sidebar .m-drop-after::after { bottom: -6px; }
 .margin-sidebar .pins.m-drop-end::after { bottom: -6px; }
+/* (Between two tiles side by side, the line stands in the gap.) */
+.arcadia .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia .margin-sidebar .m-drop-beside.m-drop-after::after {
+  top: 2px;
+  bottom: 2px;
+  left: -8px;
+  right: auto;
+  width: 8px;
+  height: auto;
+  background:
+    radial-gradient(circle at 50% 4px, transparent 2px, var(--space-color) 2.4px, var(--space-color) 3.6px, transparent 4px) no-repeat 0 0 / 8px 8px,
+    linear-gradient(var(--space-color), var(--space-color)) no-repeat 50% 7.5px / 2px calc(100% - 7.5px);
+}
+.arcadia .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -8px; }
 .margin-sidebar .folder.m-drop-into { background: var(--field-hover); box-shadow: inset 0 0 0 2px var(--drop); }
 .margin-sidebar .tabs.m-drop-into { border-radius: 10px; box-shadow: 0 0 0 2px var(--drop); }
 .margin-sidebar .chip.m-drop-into { outline: 2px dashed var(--chip-color); }
@@ -949,6 +962,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .margin-sidebar .bar .archive { justify-self: start; }
 .margin-sidebar .bar .add { justify-self: end; }
+/* Something being downloaded: a line under the Library's box, as long as how much of it has come. */
+.receiving { position: absolute; left: 7px; right: 7px; bottom: 2px; height: 2.5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 22%, transparent); }
+.receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.receiving.unsure::before { transform: none; animation: receiving 1.1s ease-in-out infinite alternate; }
+@keyframes receiving { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .receiving::before { transition: none; animation: none; } }
+.downloads-slot { flex: none; }
 /* Arc's (measured 2026-11-27): its Library button (below) at the left, a 14 pt "+" (2 pt strokes) at the right, both dark. */
 .margin-sidebar .bar .plus-icon { width: 13.937px; height: 13.937px; stroke-width: 1.969; }
 .margin-sidebar .bar :is(.archive-icon, .plus-icon) { opacity: 0.75; }
@@ -1015,7 +1035,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    Its profile as a light chip between them (Margin.app's profiles' names; none elsewhere). */
 .margin-sidebar .chip-tip {
   position: absolute;
-  z-index: 3;
+  z-index: 6; /* (over the mini player and the update's card, which are drawn just above the bar) */
   left: 7px;
   bottom: calc(100% - 5px);
   display: flex;
@@ -1040,13 +1060,15 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .tip-profile { flex: none; max-width: 120px; height: 21px; padding: 0 9px; overflow: hidden; border-radius: 10.5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; line-height: 21px; text-overflow: ellipsis; }
 .margin-sidebar .tip-keys { display: flex; gap: 3px; }
 .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; font-weight: 700; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.18); }
-.margin-sidebar .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+/* (In a look over an icon too, where its name isn't written.) */
+:is(.look, .spaces[m-crowded]) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 @media (prefers-reduced-motion: reduce) {
   .margin-sidebar .chip-icon, .margin-sidebar .chip-face::before, .margin-sidebar .chip-face::after { transition: none; }
 }
 
-/* The space editor (Margin's <m-editor>, the "space-editor" part), under the space's name. */
-.margin-sidebar .editor {
+/* The space editor (Margin's <m-editor>, the "space-editor" part), under the space's name, or on its card in the
+   Library's Spaces. */
+:is(.margin-sidebar, .lib-card) .editor {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -1056,8 +1078,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   border-radius: 12px;
   background: var(--field);
 }
-.margin-sidebar .editor .row { display: flex; gap: 6px; align-items: center; }
-.margin-sidebar .editor input {
+:is(.margin-sidebar, .lib-card) .editor .row { display: flex; gap: 6px; align-items: center; }
+:is(.margin-sidebar, .lib-card) .editor input {
   min-width: 0;
   height: 28px;
   padding: 0 8px;
@@ -1068,19 +1090,32 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   font: inherit;
   outline: none;
 }
-.margin-sidebar .editor input:focus { border-color: var(--space-color); }
-.margin-sidebar .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; }
-.margin-sidebar .editor .name { flex: 1; }
-.margin-sidebar .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
-.margin-sidebar .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--chip-color); }
-.margin-sidebar .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
-.margin-sidebar .theme-choice { align-self: flex-start; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
-.margin-sidebar .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
-.margin-sidebar .editor .actions button { height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
-.margin-sidebar .editor .actions button:hover { background: var(--hover); color: var(--fg); }
-.margin-sidebar .editor .actions .primary { background: var(--space-color); color: #fff; }
-.margin-sidebar .editor .actions .delete, .margin-sidebar .editor .actions .delete:hover { color: var(--danger); }
-.margin-sidebar .editor .delete:disabled { opacity: 0.4; }
+:is(.margin-sidebar, .lib-card) .editor input:focus { border-color: var(--space-color); }
+:is(.margin-sidebar, .lib-card) .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; cursor: default; caret-color: transparent; }
+:is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--hover); }
+:is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { color: var(--muted); }
+:is(.margin-sidebar, .lib-card) :is(.editor .emoji, .ns-emoji)::selection { background: transparent; }
+:is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+:is(.margin-sidebar, .lib-card) .swatches { display: flex; align-items: center; gap: 6px; }
+:is(.margin-sidebar, .lib-card) .swatch { flex: 0 1 20px; min-width: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--chip-color); }
+:is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
+:is(.margin-sidebar, .lib-card) .theme-choice { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
+:is(.margin-sidebar, .lib-card) .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
+/* (Delete at the left, under the swatches' edge; in a sidebar too narrow for all three, on a line of its own under them.) */
+:is(.margin-sidebar, .lib-card) .editor .actions { flex-flow: row-reverse wrap; gap: 4px 2px; margin-left: -10px; }
+:is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+:is(.margin-sidebar, .lib-card) .editor .actions .delete { order: 2; margin-right: auto; }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary { order: 0; }
+:is(.margin-sidebar, .lib-card) .editor .actions button { order: 1; height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+:is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--hover); color: var(--fg); }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary, :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: var(--space-color); color: #fff; }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { filter: brightness(1.06); }
+/* (White on the space's colour, or black on a light one.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  :is(.margin-sidebar, .lib-card) .editor .actions .primary, :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover, .gesture.armed { color: oklch(from var(--space-color, #242427) calc((0.67 - l) * 1000) 0 0); }
+}
+:is(.margin-sidebar, .lib-card) .editor .actions .delete, :is(.margin-sidebar, .lib-card) .editor .actions .delete:hover { color: var(--danger); }
+:is(.margin-sidebar, .lib-card) .editor .delete:disabled { opacity: 0.4; }
 
 /* Resize handle: on hover or while dragging, a soft light pill runs the
    height of the page card, just inside the sidebar's edge, 2 px from the
@@ -1368,21 +1403,27 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* ---- Notices and prompts (Margin's <m-notice> and <m-prompt>) --------------- */
 
-/* A notice near the left edge (e.g. "Margin works in full screen"), above
-   the page, never in the way for long. */
+/* A notice at the page's top corner away from the sidebar, clear of the window's buttons and the toolbar: its words, its
+   buttons in a row under them, a close at its corner. */
 .notice, .prompt {
   background: var(--surface); color: var(--surface-ink);
   box-shadow: var(--surface-edge);
   overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
 }
 .notice {
-  position: absolute; top: 12px; left: 12px; z-index: 3;
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  width: max-content; max-width: min(420px, 100vw - 24px);
-  padding: 8px 8px 8px 14px; border-radius: 12px;
-  font-size: 13px; line-height: 1.3; pointer-events: auto;
+  position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); z-index: 3;
+  display: grid; grid-template-columns: 1fr auto; gap: 12px 6px;
+  width: min(340px, 100vw - 24px);
+  padding: 12px 10px 12px 14px; border-radius: 12px;
+  font-size: 13px; line-height: 1.4; pointer-events: auto;
 }
-.notice .text { flex: 1; min-width: min(125px,100%); }
+.notice .text { align-self: center; text-wrap: pretty; }
+.notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-right: 4px; }
+.arcadia .notice .notice-close { align-self: start; display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0; border-radius: 7px; background: none; color: inherit; opacity: .75; }
+.arcadia .notice .notice-close:is(:hover, :focus-visible) { opacity: 1; background: var(--surface-box); }
+.notice .notice-close svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+/* (A toast meanwhile beside it, never over it.) */
+.arcadia m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 364px); }
 :is(.notice,.prompt) button {
   min-height: 28px; padding: 4px 12px; border-radius: 7px;
   font-weight: 500; background: var(--surface-box);
@@ -1512,10 +1553,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette .search-icon { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--bar-fg); stroke-width: 1.4; stroke-linecap: round; }
 /* Site search (Arc's): the site's pill before the field, 23 pt, round, 10.5 pt in, in its brand colour with a glow of
    it; the bar's selected row in that colour too; "Search <site>" (13 pt semibold, faint) and a Tab key cap (23 pt,
-   corner 6) at the field's end while what's typed names a site. */
+   corner 6) at the field's end while what's typed names a site, "Actions" with nothing typed. */
 .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 23px; margin-right: -4px; padding: 0 10.5px; border-radius: 11.5px; background: var(--site); box-shadow: 0 0 15px color-mix(in srgb, var(--site) 30%, transparent); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 10px; color: light-dark(rgba(0, 0, 0, .33), rgba(255, 255, 255, .33)); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 10px; padding: 0; background: none; font: inherit; color: light-dark(rgba(0, 0, 0, .33), rgba(255, 255, 255, .33)); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .palette .site-hint kbd { display: inline-flex; align-items: center; height: 23px; padding: 0 4px; border-radius: 6px; background: light-dark(rgba(0, 0, 0, .04), rgba(255, 255, 255, .04)); color: light-dark(rgba(0, 0, 0, .67), rgba(255, 255, 255, .67)); font: inherit; font-size: 13px; font-weight: 600; }
+.palette .site-hint:hover { color: light-dark(rgba(0, 0, 0, .6), rgba(255, 255, 255, .6)); }
 .palette:has(.site-pill) .result[aria-selected="true"] { background: var(--site); color: var(--site-ink, #fff); }
 .palette:has(.site-pill) [aria-selected="true"] .avatar.search-glyph { color: var(--site-ink, #fff); }
 /* No rows (a site chosen, nothing typed yet): the header alone, no hairline (Arc's). */
@@ -1738,25 +1780,42 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .launcher .settings-summary { display: list-item; list-style: disclosure-closed inside; }
 .launcher .settings-summary button { padding: 0; font-size: 13px; color: var(--muted); }
 .launcher .settings.open .settings-summary { list-style-type: disclosure-open; }
-/* The Settings form (Margin's `settings` part). */
-.settings-form label.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
-.settings-form label.setting.stacked { flex-direction: column; align-items: stretch; gap: 6px; }
-.settings-form label.setting.disabled { opacity: 0.55; }
+/* The Settings form (Margin's `settings` part): a card for each group, a hairline between its rows; a row's name and
+   what it does at the left, its control at the right. */
+.settings-form { color: var(--fg); font-size: 13px; }
+.setting-group + .setting-group { margin-top: 20px; }
+.group-label { margin: 0 2px 7px; font-size: 13px; font-weight: 600; color: var(--fg); }
+.setting-rows { padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 24px; margin: 0; padding: 9px 0; }
+.setting:not(:first-child, .joined) { border-top: 1px solid var(--border); }
+.setting.joined { margin-top: -4px; }
+.setting.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.setting.disabled > * { opacity: 0.5; }
+.setting.info { justify-content: flex-start; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.setting.info.ready { color: var(--fg); font-size: 13px; }
+.ready-mark { flex: none; width: 16px; height: 16px; color: #28a745; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.words { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.words .label { overflow-wrap: anywhere; }
+.settings-form .help { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.settings-form .help.error { color: var(--danger); }
 .settings-form :is(select, input, textarea) { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+.settings-form ::placeholder { color: var(--muted); }
+.settings-form select { flex: none; max-width: 50%; text-overflow: ellipsis; }
 .settings-form input.number { width: 6em; flex: none; }
 .settings-form input.color { flex: none; width: 44px; height: 26px; padding: 2px; border-radius: 6px; cursor: default; }
 .settings-form input.toggle { flex: none; width: auto; padding: 0; margin: 0; accent-color: var(--accent); cursor: default; }
 .settings-form input.shortcut { width: 9em; flex: none; cursor: default; }
 .settings-form input.shortcut.recording { border-color: var(--accent); }
 .settings-form textarea { resize: vertical; }
-.settings-form .help { margin: 6px 0 0; font-size: 12px; }
-.settings-form .help.error { color: var(--danger); }
-.settings-form .setting-group { margin-top: 18px; }
-.settings-form .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.settings-form .actions button { flex: none; white-space: nowrap; font: inherit; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; }
-.settings-form .actions .help { margin: 0; }
+.settings-form .setting-button { flex: none; max-width: 60%; font: inherit; color: var(--fg); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; }
+.settings-form .setting-button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.settings-form .setting-button:active { background: color-mix(in srgb, var(--fg) 11%, transparent); }
+.settings-form .setting-button:disabled { opacity: 0.45; background: none; }
 
 @media print { .page, .card-edge { box-shadow: none !important; } }
+
+/* The Brief's page, on the launcher's ground as Settings is (Margin gives it none of its own). */
+.brief-page { background: var(--bg); }
 
 /* ---- Settings as its own page (Margin.app's Settings tab, margin://settings) ---- */
 
@@ -1767,7 +1826,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-page {
   height: 100%;
   display: grid;
-  grid-template-columns: clamp(160px, 30%, 228px) minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 30%, 228px) minmax(0, 1fr);
   background: var(--bg);
 }
 .settings-nav {
@@ -1778,6 +1837,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: color-mix(in srgb, var(--fg) 3%, var(--bg));
 }
 .settings-title { margin: 0 8px 14px; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+/* Finds a setting in every category. */
+.settings-search { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 0 8px; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--muted); }
+.settings-search svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.settings-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; font: inherit; font-size: 13px; color: var(--fg); }
+.settings-search input::placeholder { color: var(--muted); }
+.settings-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-category {
   width: 100%;
@@ -1802,23 +1867,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-category[data-category="appearance"] .category-icon { background: #5e5ce6; }
 .settings-category[data-category="tabs"] .category-icon { background: #0a84ff; }
 .settings-category[data-category="browsing"] .category-icon { background: #30b0c7; }
-.settings-category[data-category="keyboard"] .category-icon { background: #8e8e93; }
+.settings-category[data-category="browser"] .category-icon { background: #34a853; }
+.settings-category[data-category="apps"] .category-icon { background: #f08c00; }
+.settings-category[data-category="brief"] .category-icon { background: #d6409f; }
 .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.settings-pane { overflow-y: auto; overscroll-behavior: none; padding: 24px 32px 48px; }
+.settings-pane { overflow-y: auto; overscroll-behavior: none; padding: 24px clamp(18px, 6%, 32px) 48px; }
 .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .pane-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 .pane-help { margin: 4px 0 18px; font-size: 13px; color: var(--muted); }
-.settings-page .settings-form { padding: 2px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); font-size: 13px; color: var(--fg); }
-.settings-page .settings-form label.setting { margin-top: 0; padding: 10px 0; min-height: 26px; }
-.settings-page .settings-form label.setting.stacked { gap: 8px; }
-.settings-page .settings-form .actions { margin-top: 0; padding: 10px 0; flex-wrap: wrap; }
-.settings-page .settings-form :is(label.setting, .actions, .setting-group):not(:first-child) { border-top: 1px solid var(--border); }
-.settings-page .settings-form > .help { margin: -4px 0 10px; color: var(--muted); }
-.settings-page .settings-form > .help:first-child { margin: 10px 0; }
-.settings-page .settings-form .actions .help { color: var(--muted); }
-.settings-page .settings-form .setting-group { margin-top: 0; padding: 16px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.settings-page .settings-form .actions button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
-
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */
 /* Favorites, Arc's (its window in Zapier's review, measured at 2x): tiles as wide as the rows, 47 pt tall, 8 pt apart and
    from what's around them, the address pill's fill and corner, a row's icon in the middle. As many side by side as the
@@ -1857,6 +1913,22 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   border-radius: 50%;
   background: var(--accent);
 }
+/* Playing: the speaker in the corner across from the dot, a press mutes it. */
+.favorite-tile > .fav-sound {
+  all: unset;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+  border-radius: 5px;
+  color: var(--ink);
+}
+.favorite-tile > .fav-sound:hover { background: var(--hover); }
+.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.margin-sidebar .fav-sound svg { width: 13px; height: 8.5px; }
 .favorites.m-drop-into { outline: 2px solid var(--drop); outline-offset: -2px; border-radius: 11.5px; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
@@ -1901,7 +1973,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: color-mix(in srgb, var(--space-color) 22%, #15120b); color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); font-size: 13px; font-weight: 600;
 }
-.pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.65; }
+/* (A row says it with its speaker crossed out; a paler icon there is a tab asleep.) */
+.favorite-tile.muted .avatar { opacity: 0.65; }
 
 /* A split's row, Arc's (its window in Zapier's review and Tirth's picture of 2026-11-29, measured at 2x): a tab row's own
    size, corner and look, its panes side by side in it. In front: the tab's pill with a box for each pane, both alike (28 pt
@@ -1940,6 +2013,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .split-pane-btn > .avatar { margin-inline: auto; }
   .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
+  /* (Playing: the speaker small beside the icon, the × still in the icon's place.) */
+  .margin-sidebar .split-pane-btn > .row-sound { width: 12px; margin: 0 auto 0 -6px; }
+  .margin-sidebar .split-pane-btn > .row-sound svg { width: 12px; height: 7.9px; }
+  .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 18px); }
 }
 .arcadia.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .arcadia.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
 .arcadia.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }
@@ -1980,7 +2057,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-info, .mini-btn, .mini-dismiss { display: grid; place-items: center; padding: 0; width: 28px; height: 30px; border-radius: 7px; }
 .mini-art { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; display: grid; place-items: center; }
 .mini-art.letter { background: var(--letter, var(--accent)); color: white; font-size: 11px; font-weight: 600; }
-.mini-text { position: absolute; inset: 0 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.mini-text { position: absolute; inset: 3px 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .mini-title, .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
 .mini-title { font-size: 13px; font-weight: 530; }
 .mini-sub { font-size: 11px; opacity: .68; }
@@ -1988,11 +2065,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-btn svg { width: 17px; height: 17px; opacity: .58; }
 .mini-btn:disabled { opacity: .30; pointer-events: none; }
 .mini-volume svg { width: 20px; height: 20px; }
-.mini-btn .waves { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
-.mini-btn.muted .waves { display: none; }
-.mini-btn.muted { position: relative; opacity: .65; }
-.mini-btn.muted::after { content: ""; position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(-45deg); }
-.mini-dismiss { position: absolute; top: 2px; right: 8px; opacity: .6; }
+.mini-btn :is(.waves, .cross) { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
+/* (Muted, here and in a row: a cross where the waves were.) */
+.muted > svg > .waves, :not(.muted) > svg > .cross { display: none; }
+.mini-dismiss { position: absolute; top: 4px; right: 8px; opacity: .6; }
 .mini-dismiss svg { width: 13px; height: 13px; }
 .mini-card button:enabled:is(:hover,:focus-visible) { background: var(--surface-box); }
 .mini-card button:enabled:is(:hover,:focus-visible) svg { opacity: 1; }
@@ -2026,7 +2102,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .toast-slot {
   position: fixed;
   top: calc(var(--card-top) + 8px);
-  right: calc(var(--card-inset) + 9px);
+  right: calc(var(--card-far) + 9px);
   z-index: 60;
   pointer-events: none;
 }
@@ -2046,6 +2122,26 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
+.toast-text { min-width: 0; }
+/* Its button (Undo): the only part of a toast that takes the pointer. */
+.toast-pill .toast-action {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  min-height: 26px;
+  margin: -3px -4px -3px 12px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
+  pointer-events: auto;
+}
+.toast-pill .toast-action:hover { background: rgba(255, 255, 255, 0.28); }
+.toast-pill .toast-action:active { background: rgba(255, 255, 255, 0.38); }
+.toast-pill .toast-action:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @supports (color: oklch(from red l c h)) {
   .toast-pill { background: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4)), oklch(from var(--space-color) min(l, 0.55) c h / 0.8); }
 }
@@ -2200,12 +2296,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    once): the page card's loader in the pane, opaque, on the card's ground: the soft tile in the space's colour with the
    app's icon in it, the thin ring turning around it, the words under it. */
 .arcadia m-pane > m-pane-loader {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
-  --load-arc: conic-gradient(transparent 12%, var(--load-ring));
-  --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
   container-type: size;
   display: grid;
   grid-template: "mark" 56px "label" auto / minmax(0, auto);
@@ -2232,15 +2322,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .arcadia m-pane-loader[m-with-icon] > m-pane-spinner { width: 46px; height: 46px; }
 .arcadia m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 13px; }
-@media (prefers-color-scheme: dark) {
-  .arcadia m-pane > m-pane-loader { --load-bg: #1b1b1f; --load-tile: color-mix(in srgb, var(--space-color) 26%, #1b1b1f); --load-ring: color-mix(in srgb, var(--space-color) 72%, #fff); --load-fg: rgba(255, 255, 255, 0.55); }
-}
-@media (prefers-contrast: more) {
-  .arcadia m-pane > m-pane-loader { --load-tile: var(--load-bg); --load-ring: #000; --load-fg: #000; --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  .arcadia m-pane > m-pane-loader { --load-bg: #000; --load-ring: #fff; --load-fg: #fff; }
-}
 @media (prefers-reduced-motion: reduce) { .arcadia m-pane-loader > m-pane-spinner { animation: none; } }
 
 
@@ -2270,7 +2351,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia.library-wide { --lib-wide: 1; }
 .arcadia[m-library-wide-slide] { --lib-wide: var(--m-library-wide-progress, 0); }
 .arcadia[m-sidebar-fixed] { --library-width: var(--width); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-inset) - var(--card-shift)); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia.library-open { --lib-p: 1; }
 .arcadia[m-library-swipe] { --lib-p: var(--m-library-progress, 0); }
 .arcadia:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar {
@@ -2515,14 +2596,15 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-filter .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
 .lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
-.lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 14px; border-radius: 10px; }
-.lib-row:hover { background: var(--hover); }
+.lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 0; border-radius: 10px; }
+.lib-row:hover, .lib-row:focus-within { background: var(--hover); }
+.lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding-left: 14px; border-radius: inherit; }
 .lib-row .fav, .lib-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 /* Arc's buttons on a row under the pointer: restore (the row's own click) and delete (not in Margin: drawn). */
 .lib-tools { display: none; flex: none; gap: 2px; }
-.lib-row:hover .lib-tools { display: flex; }
-.lib-tool { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
-.lib-tool:hover { background: var(--hover); color: var(--fg); }
+.lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.library .lib-tool { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.library .lib-tool:hover { background: var(--hover); color: var(--fg); }
 .lib-tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lib-title, .lib-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -2534,6 +2616,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-empty .lib-x { display: inline-block; width: 12px; height: 12px; margin: 0 2px; vertical-align: -1px; padding: 1px; border-radius: 3px; background: var(--hover); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .lib-empty-title { margin-top: 12px; margin-bottom: -4px; font-size: 17px; line-height: 20px; font-weight: 700; color: var(--fg); }
 .lib-empty-text { margin: 8px 0 0; max-width: 270px; font-size: 13px; line-height: 17px; }
+.library .lib-further { margin-top: 12px; height: 30px; padding: 0 12px; border-radius: 8px; background: var(--hover); color: var(--fg); font-size: 13px; font-weight: 500; }
+.library .lib-further:hover { background: var(--active); }
+.lib-note { margin: 10px 14px 6px; font-size: 12px; line-height: 16px; text-align: center; color: var(--muted); }
 /* While an app is hosted (the sidebar's own width): the rail's icons only, the section beside them, no Filter. */
 .arcadia[m-sidebar-fixed] .lib-rail { width: 44px; top: calc(50% - 159px); gap: 10px; }
 .arcadia[m-sidebar-fixed] .lib-section { width: 44px; height: 44px; padding: 11px 0 0; }
@@ -2582,7 +2667,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* Arc's Create a Space, in the space's place (its measures Arc's, at its 259 pt sidebar): the space's own parts and the
    address away; its art 46 pt under the top bar, "Create a Space" (17 pt bold), its line (13 pt, two lines), the fields
-   (36 pt, 6 pt in from the sidebar's padding: the name with its icon box, the profile, the theme), Create Space and
+   (36 pt, 6 pt in from the sidebar's padding: the name with its icon box, the profile, the colors), Create Space and
    Cancel at the bottom, over the bar. */
 .arcadia.creating .margin-sidebar :is(.address-bar, .favorites, .space-pane, .mini-player, .top .nav) { display: none; }
 .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 46px 6px 0; color: var(--fg); }
@@ -2597,23 +2682,28 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .ns-text { margin: 11px 0 0; max-width: 180px; font-size: 13px; line-height: 17px; text-align: center; }
 .margin-sidebar .ns-field { width: 100%; height: 36px; display: flex; align-items: center; border-radius: 8px; background: var(--field); color: var(--fg); text-align: left; }
 .margin-sidebar .ns-name { margin-top: 32px; padding: 0 8px; gap: 8px; }
-.margin-sidebar .ns-profile { margin-top: 6px; padding: 0 10px; gap: 8px; }
-.margin-sidebar .ns-theme { margin-top: 8px; padding: 0 10px; gap: 8px; }
-.margin-sidebar .ns-theme:hover { background: var(--field-hover); }
+.margin-sidebar .ns-profile { container-type: inline-size; margin-top: 6px; padding: 0 10px; gap: 8px; }
+.margin-sidebar .ns-colors { margin-top: 8px; padding: 0 10px; gap: 6px; justify-content: space-between; }
+.margin-sidebar .ns-colors .swatch { flex-basis: 17px; }
 .margin-sidebar .ns-icon-box { position: relative; flex: none; width: 18px; height: 18px; border: 1px dashed var(--muted); border-radius: 4px; display: grid; place-items: center; color: var(--muted); }
+.margin-sidebar .ns-icon-box:hover { background: var(--hover); }
+.margin-sidebar .ns-icon-box:focus-within { border-style: solid; border-color: var(--fg); }
 .margin-sidebar .ns-icon-box .ns-plus { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
-.margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 13px; color: var(--fg); caret-color: transparent; }
-.margin-sidebar .ns-emoji:not(:placeholder-shown), .ns-emoji:focus { background: var(--field); }
+/* (Pressed anywhere round it, the row's height: the box alone is small.) */
+.margin-sidebar .ns-emoji { position: absolute; left: -9px; top: -10px; width: 34px; height: 36px; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 13px; color: var(--fg); cursor: default; caret-color: transparent; }
 .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-style: solid; }
 .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
 .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; }
 .margin-sidebar .ns-input::placeholder { color: var(--muted); }
 .margin-sidebar .ns-row-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.margin-sidebar .ns-label { font-size: 13px; font-weight: 600; }
-.margin-sidebar .ns-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 2px; padding: 0 7px 0 8px; border-radius: 11px; background: var(--field-hover); font-size: 12px; font-weight: 600; }
-.margin-sidebar .ns-chip .ns-chevron { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.margin-sidebar .ns-info { margin-left: auto; display: grid; place-items: center; color: var(--muted); }
+.margin-sidebar .ns-label { flex: none; font-size: 13px; font-weight: 600; }
+.margin-sidebar .ns-chip { min-width: 0; display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 2px; padding: 0 7px 0 8px; border-radius: 11px; background: var(--field-hover); font-size: 12px; font-weight: 600; }
+.margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.margin-sidebar .ns-chip .ns-chevron { flex: none; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.margin-sidebar .ns-info { flex: none; margin-left: auto; display: grid; place-items: center; color: var(--muted); }
 .margin-sidebar .ns-info .line-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+/* (A narrow sidebar: the profile's name before the word for it.) */
+@container (max-width: 170px) { .margin-sidebar .ns-profile :is(.ns-label, .ns-info) { display: none; } }
 .margin-sidebar .ns-actions { margin-top: auto; width: 100%; padding-bottom: 17px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .margin-sidebar .ns-create { width: 100%; height: 36px; border-radius: 8px; background: #2b35f3; color: #fff; font-size: 13px; font-weight: 600; opacity: 0.45; }
 .margin-sidebar .ns-create.ready { opacity: 1; }
@@ -2660,10 +2750,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
 .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
-.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 13px; }
+.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
-.lc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
+.lc-open { flex: 1; min-width: 0; height: 30px; margin-left: -6px; padding: 0 6px; display: flex; align-items: center; gap: 6px; border-radius: 8px; }
+.lc-open:hover { background: var(--hover); }
+.lc-open:hover .lc-name, .lib-card.active .lc-name { color: var(--fg); }
+.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
 .lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .lc-profile-icon { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .lc-edit { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
@@ -2675,12 +2768,27 @@ a.lc-row:hover { background: var(--hover); }
 .lc-row .fav, .lc-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lc-folder { font-weight: 600; --folder-color: var(--card-color); }
+.lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
-.lc-clear { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
-.lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; color: var(--muted); }
+.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.lib-card .lc-clear:hover { background: var(--hover); color: var(--fg); }
+.lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; color: var(--muted); }
+.lc-foot > * { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+.lc-foot > :hover { background: var(--hover); color: var(--fg); }
 .lc-foot svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
 .lc-more svg circle { fill: currentColor; stroke: none; }
+/* A card moved among the others (Margin's drag: behaviors/space-order.ts): it's over them, they make room. */
+.lc-move, .lc-head { cursor: grab; }
+.m-drag-space, .m-drag-space * { cursor: grabbing; }
+.m-drag-space .lib-card { transition: transform 200ms cubic-bezier(.2, .8, .3, 1); }
+.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: 0 8px 28px rgba(0, 0, 0, .28); }
+@media (prefers-reduced-motion: reduce) { .m-drag-space .lib-card { transition: none; } }
+.lib-card .editor-slot:not(:empty) {
+  flex: none; padding: 0 8px; --space-color: var(--card-color);
+  --field: light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.1)); --input: light-dark(rgba(255, 255, 255, 0.65), rgba(0, 0, 0, 0.22));
+}
+.lib-main { outline: none; }
 /* A folder's icon, as Arc's: two flat panels, 16 pt, hinged at their bottom left corner. Open, they turn away from each
    other in depth and the shades over them come in. Closed, neither has a transform (no layer of its own). Its colours are
    the space's at Arc's depths: the hue kept, the lightness moved until the luminance is the one given. */
@@ -2713,9 +2821,9 @@ a.lc-row:hover { background: var(--hover); }
   background: linear-gradient(149deg, transparent, rgb(0 0 0 / 36%) 85%);
 }
 .folder-icon .fold-front::after { opacity: 0; clip-path: none; border-radius: 2px; background: linear-gradient(149deg, transparent 5%, rgb(0 0 0 / 15%) 95%); }
-.margin-sidebar .folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
-.margin-sidebar .folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
-.margin-sidebar .folder.open .folder-icon i::after { opacity: 1; }
+:is(.margin-sidebar .folder, .lc-folder).open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
+:is(.margin-sidebar .folder, .lc-folder).open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
+:is(.margin-sidebar .folder, .lc-folder).open .folder-icon i::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .folder[m-changed] .folder-icon i { transition: transform .25s ease; }
   .margin-sidebar .folder[m-changed] .folder-icon i::after { transition: opacity .25s ease; }
@@ -2778,8 +2886,8 @@ a.lc-row:hover { background: var(--hover); }
    sliding left past the window's edge (or making room), its rail at the right and the section beside it. The ends of
    the spaces swap with it (ui/behaviors/swipe.ts libEnd): the Library past the last space, so it comes in with the
    fingers; the pull past the first, its light and "+" at the sidebar's left edge. */
-.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
-.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
+.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
+.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
 /* While Library moves, translate the whole fixed-width stack together. Settings and the
    toolbar keep their layout. At rest the ordinary insets give the same measured box. */
 .arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
@@ -2801,11 +2909,11 @@ a.lc-row:hover { background: var(--hover); }
 }
 .arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
   left: var(--width);
-  right: var(--card-inset);
+  right: var(--card-far);
   transform: translateX(var(--card-shift));
 }
 .arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
-  left: var(--card-inset);
+  left: var(--card-far);
   right: var(--width);
   transform: translateX(calc(-1 * var(--card-shift)));
 }
@@ -2822,8 +2930,11 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; width: clamp(24px, 100% - 163px, 32px); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
-.arcadia[data-side="right"] .notice { left: auto; right: 12px; }
-.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
+.arcadia[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+/* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
+.arcadia[m-sidebar-fixed] .notice { top: 56px; }
+.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 9px); }
+.arcadia[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 364px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
 .arcadia[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }

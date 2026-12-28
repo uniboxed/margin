@@ -245,7 +245,7 @@ done
 echo
 if [ "$FIRST" = true ]; then
   echo "Installed $DEST. Once: Safari → Settings → Extensions, turn Margin on and allow it on every website."
-  open "$DEST" # its set-up window; it also makes Safari see the extension
+  open "$DEST" # its first start; it also makes Safari see the extension
 else
   echo "Updated $DEST. Safari loads the new version (pages open now get it as they're shown)."
 fi

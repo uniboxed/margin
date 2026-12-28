@@ -1,5 +1,5 @@
 // Link Rules: URL → Space/Profile routing rules (Track 2 M2.6).
-// Pure pattern normalization and deterministic first-match-wins evaluator.
+// Pure pattern normalization, and which rule an address follows: the most exact one that matches it.
 // Supported pattern formats:
 //   - exact host:          `linear.app`
 //   - wildcard subdomain:  `*.figma.com` (matches subdomains and apex `figma.com`)
@@ -60,7 +60,20 @@ export function patternMatchesUrl(pattern: string, url: string): boolean {
 }
 
 /**
- * Evaluates link rules in order (first enabled matching rule wins).
+ * How exact a pattern is, most telling first: its host whole before `*.`, a longer `*.` base before a shorter one, a
+ * longer path before a shorter one or none.
+ */
+function exactness(pattern: string): [number, number, number] {
+  const norm = normalizePattern(pattern) ?? '';
+  const slash = norm.indexOf('/');
+  const host = slash >= 0 ? norm.slice(0, slash) : norm;
+  const path = slash >= 0 ? norm.slice(slash).replace(/\/?\*?$/, '') : '';
+  return [host.startsWith('*.') ? 0 : 1, host.length, path.length];
+}
+
+/**
+ * The link rule an address follows: of the enabled ones that match it, the most exact (`docs.google.com` before
+ * `*.google.com`, `github.com/my-org` before `github.com`), else the first in their order.
  * Ignores rules whose target `spaceId` is not in `validSpaceIds` (when provided).
  */
 export function matchAirTrafficRule(
@@ -70,10 +83,15 @@ export function matchAirTrafficRule(
 ): AirTrafficRule | null {
   if (!url || !Array.isArray(rules) || !rules.length) return null;
   const ordered = [...rules].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+  let best: AirTrafficRule | null = null;
+  let most: number[] = [];
   for (const rule of ordered) {
     if (!rule || rule.enabled === false) continue;
     if (validSpaceIds && !validSpaceIds.has(rule.spaceId)) continue;
-    if (patternMatchesUrl(rule.pattern, url)) return rule;
+    if (!patternMatchesUrl(rule.pattern, url)) continue;
+    const exact = exactness(rule.pattern);
+    const at = exact.findIndex((n, i) => n !== most[i]);
+    if (!best || (at >= 0 && exact[at] > most[at])) { best = rule; most = exact; }
   }
-  return null;
+  return best;
 }

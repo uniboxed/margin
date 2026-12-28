@@ -288,7 +288,7 @@ impl<'a> Obj<'a> {
     }
 }
 
-/// LT:90: `{ id, name, emoji, color, browser, profile, theme?, background? }`.
+/// LT:90: `{ id, name, emoji, color, browser, profile, profiles?, theme?, background? }`.
 fn write_space(out: &mut String, s: &Space) {
     let mut o = Obj::new(out);
     o.str("id", &s.id)
@@ -296,8 +296,15 @@ fn write_space(out: &mut String, s: &Space) {
         .str("emoji", &s.emoji)
         .str("color", &s.color)
         .str("browser", &s.browser)
-        .str_or_null("profile", s.profile.as_deref())
-        .opt_str("theme", s.theme.as_deref());
+        .str_or_null("profile", s.profile.as_deref());
+    if !s.profiles.is_empty() {
+        let mut kept = Obj::new(o.key("profiles"));
+        for (b, p) in s.profiles.iter() {
+            kept.str(b, p);
+        }
+        kept.end();
+    }
+    o.opt_str("theme", s.theme.as_deref());
     if let Some(b) = &s.background {
         write_background(o.key("background"), b);
     }

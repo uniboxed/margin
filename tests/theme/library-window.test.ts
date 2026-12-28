@@ -119,7 +119,7 @@ for (const [name, engine] of ENGINES) {
         await shotAt(Math.round((l.scrollHeight - l.clientHeight) / 2));
         const mid = await list();
         assert.ok(mid.rows > 0 && mid.rows < 160, `${mid.rows} of ${COUNT} rows made in the middle`);
-        assert.equal(await ev(() => !!document.querySelector('.lib-list .lib-row[title="https://site0.example/path/0"]')), false, 'the first row not made in the middle');
+        assert.equal(await ev(() => !!document.querySelector('.lib-list .lib-link[title="https://site0.example/path/0"]')), false, 'the first row not made in the middle');
       });
 
       await t.test('the same on screen as drawn whole: the list\'s height, and pixel for pixel at every place', async () => {
@@ -140,7 +140,7 @@ for (const [name, engine] of ENGINES) {
         const l = await list();
         await shotAt(l.scrollHeight - l.clientHeight);
         const last = await ev(({ n }) => {
-          const el = document.querySelector(`.lib-row[title="https://site${(n - 1) % 37}.example/path/${n - 1}"]`) as HTMLElement | null;
+          const el = document.querySelector(`.lib-link[title="https://site${(n - 1) % 37}.example/path/${n - 1}"]`) as HTMLElement | null;
           if (!el) return null;
           const r = el.getBoundingClientRect();
           return { x: r.x + r.width / 2, y: r.y + r.height / 2 };

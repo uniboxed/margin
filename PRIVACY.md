@@ -58,8 +58,10 @@ app uses Cloudflare when you choose an online feature.
   It looks through the list for them, on your device, and keeps nothing of it.
 - **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video
   playback and clicks on explicit download links. Margin keeps the source page, without the media or download
-  address. A request may have failed or been cancelled. Choosing a folder on your Mac also shows its recent files
-  in that window. Disconnect or close the window to forget the folder. Clearing history leaves the files alone.
+  address. A request may have failed or been cancelled. "Show My Downloads" on your Mac shows the files in your Downloads
+  folder, or in one you choose, and lets Margin watch that folder, so it can tell you when a download from a page in Margin
+  starts and ends. File names stay on your Mac and are never written to Margin's logs. "Stop Showing" ends it. Clearing
+  history leaves the files alone.
 - **Easels and Boosts** stay local unless you choose to share them. A local file export or copy to the clipboard
   can include the links, notes and pictures you added.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by

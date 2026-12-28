@@ -10,6 +10,7 @@ import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { dropAction, dropTarget } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { settingsFields, saveField } from '../app/shared/ui/settings-form.ts';
+import { favoriteRefusal } from '../app/shared/ui/room.ts';
 import { favoriteScopeOf } from '../extension/shared/pinned-rules.ts';
 import { PERSONAL, plainState } from './ui/plain-state.ts';
 
@@ -74,7 +75,32 @@ test('M2.3 favorites: the favoritesScope setting and the favorites\' drag rules'
   assert.deepEqual(saveField(scopeField, 'profile', {}), { type: 'updateSettings', payload: { patch: { favoritesScope: 'profile' } } });
 
   // Drag rules for favorites.
-  assert.deepEqual(dropAction({ kind: 'tab', id: 5 }, dropTarget({ kind: 'tab', id: 5 }, { zone: 'favorites', rows: [f2, f1], favorite: null, x: 0 }, null)!), { name: 'favorite.add', arg: 5 });
+  assert.deepEqual(dropAction({ kind: 'tab', id: 5 }, dropTarget({ kind: 'tab', id: 5 }, { zone: 'favorites', rows: [f2, f1], favorite: null, x: 0 }, null)!), { name: 'favorite.addAt', arg: { tab: 5, before: null } });
+  // (In the place pointed at: before the tile, or the one after it.)
+  const place = (x: number, favorite: string) => dropAction({ kind: 'pin', id: 'p1' }, dropTarget({ kind: 'pin', id: 'p1' }, { zone: 'favorites', rows: [f2, f1], favorite, x }, null)!);
+  assert.deepEqual(place(0.2, f2), { name: 'favorite.addPinAt', arg: { pin: 'p1', before: f2 } });
+  assert.deepEqual(place(0.8, f2), { name: 'favorite.addPinAt', arg: { pin: 'p1', before: f1 } });
+  assert.deepEqual(place(0.8, f1), { name: 'favorite.addPinAt', arg: { pin: 'p1', before: null } });
+  assert.deepEqual(requestFor('favorite.addPinAt', { pin: 'p1', before: f1 }, { state: null, ui: { windowId: 1 } }), { kind: 'send', type: 'addFavorite', payload: { pinId: 'p1', beforeId: f1, windowId: 1 } });
   assert.deepEqual(dropAction({ kind: 'favorite', id: f1 }, dropTarget({ kind: 'favorite', id: f1 }, { zone: 'favorites', rows: [f2, f1], favorite: f2, x: 0.2 }, null)!), { name: 'favorite.move', arg: { favorite: f1, before: f2 } });
-  assert.deepEqual(dropAction({ kind: 'favorite', id: f1 }, dropTarget({ kind: 'favorite', id: f1 }, { zone: 'tabs', rows: [], tab: null, y: 0 }, null)!), { name: 'favorite.remove', arg: f1 });
+  assert.deepEqual(dropAction({ kind: 'favorite', id: f1 }, dropTarget({ kind: 'favorite', id: f1 }, { zone: 'tabs', rows: [], tab: null, y: 0 }, null)!), { name: 'favorite.toTabs', arg: f1 }, 'a tab from then on, open or not');
+  assert.deepEqual(requestFor('favorite.toTabs', f1, { state: null, ui: { windowId: 1 } }), { kind: 'send', type: 'removeFavorite', payload: { favoriteId: f1, keep: true, windowId: 1 } });
+  // On the pins: a pin there.
+  const pinned = dropAction({ kind: 'favorite', id: f1 }, dropTarget({ kind: 'favorite', id: f1 }, { zone: 'pins', row: { kind: 'pin', id: 'p1', folder: null }, y: 0.2 }, null)!);
+  assert.deepEqual(pinned, { name: 'favorite.pinAt', arg: { favorite: f1, folder: null, before: 'p1' } });
+  assert.deepEqual(requestFor(pinned.name, pinned.arg, { state: null, ui: { windowId: 1 } }), { kind: 'send', type: 'pinFavorite', payload: { favoriteId: f1, folderId: null, beforeId: 'p1', windowId: 1 } });
+  assert.equal(dropTarget({ kind: 'favorite', id: f1 }, { zone: 'space', spaceId: 'x' }, null), null, 'every space has it already');
+});
+
+test('favorites: a full grid, or a page there already, is said and not refused in silence', () => {
+  const favorites = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `fav-${i}`, scope: 'global', url: `https://site${i}.example/`, title: `Site ${i}`, pos: i }));
+  const s = plainState({ tabs: [{ id: 5, url: 'https://new.example/', title: 'New' }] });
+  const item = (n: number, url?: string) => {
+    const state = { ...s, favorites: favorites(n), ...(url ? { tabs: { 5: { ...s.tabs[5], url } } } : {}) } as typeof s;
+    return menuItems({ kind: 'tab', id: 5 }, { state, space: buildViewModel({ state, ui: { windowId: 1 } }).space }).find((i) => i.label === 'Add to Favorites');
+  };
+  assert.deepEqual([item(11)?.inert, item(11)?.hint], [undefined, undefined]);
+  assert.deepEqual([item(12)?.inert, item(12)?.hint], [true, 'Favorites Are Full (12)']);
+  assert.deepEqual([item(12, 'https://site3.example/')?.inert, item(12, 'https://site3.example/')?.hint], [true, 'Already a Favorite']);
+  assert.equal(favoriteRefusal({ ...s, favorites: favorites(12).map((f) => ({ ...f, scope: 'profile:x' })) } as typeof s, 'personal', 'https://new.example/'), null, 'each scope its own');
 });

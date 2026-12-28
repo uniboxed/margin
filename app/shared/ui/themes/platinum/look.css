@@ -1,0 +1,31 @@
+/* Mac OS 9's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.platinum {
+  --space-default: #666699;
+  --k-font: Geneva, Verdana, system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #dddddd;
+  --k-base-dark: #3f3f43;
+  --k-own: 0%;
+  --k-accent: light-dark(#333399, #b3b3ff);
+  --k-fg: light-dark(#000000, #f2f2f4);
+  --k-muted: light-dark(#444444, #c2c2c8);
+  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
+  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
+  --k-line: light-dark(#888888, #62626a);
+  --k-field: light-dark(#ffffff, #2a2a2d);
+  --k-field-hover: light-dark(#ffffff, #2a2a2d);
+  --k-surface: light-dark(#ffffff, #2a2a2d);
+  --k-surface-fg: light-dark(#000000, #f2f2f4);
+  --k-surface-muted: light-dark(#444444, #c2c2c8);
+  --k-select: light-dark(#333399, #6666cc);
+  --k-select-fg: #fff;
+  --k-page: light-dark(#dddddd, #3f3f43);
+  --k-page-card: light-dark(#ffffff, #2a2a2d);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --own-paper: light-dark(#dddddd, #3f3f43); --own-ink: light-dark(#000000, #f2f2f4); --own-surface: light-dark(#ffffff, #2a2a2d); --own-line: light-dark(#888888, #62626a);
+  --own-key: light-dark(#333399, #b3b3ff); --own-r: 0px; --own-font: Geneva, Verdana, system-ui, sans-serif;
+}

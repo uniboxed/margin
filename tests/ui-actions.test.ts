@@ -120,6 +120,8 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('space.new', undefined), send('createSpace', { windowId: W }));
   assert.deepEqual(req('space.edit', 'side'), { kind: 'local', name: 'space.edit', arg: 'side' });
   assert.deepEqual(req('today.clear', undefined), send('clearToday', { windowId: W }), 'the canvas designs\' Clear');
+  assert.deepEqual(req('today.clear', 'work'), send('clearToday', { windowId: W, spaceId: 'work' }), 'a card of the Library\'s Spaces: that space\'s');
+  assert.deepEqual(req('undo', undefined), send('undo', { windowId: W }));
   // The host first (the page's own history in pages); the background's handler for a host that has none (the app).
   assert.deepEqual(req('nav.back'), { kind: 'host', name: 'nav.back', fallback: { type: 'goBack', payload: { windowId: W } } });
   assert.deepEqual(req('nav.forward'), { kind: 'host', name: 'nav.forward', fallback: { type: 'goForward', payload: { windowId: W } } });
@@ -136,6 +138,12 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('archive.open'), send('openLauncher', { windowId: W }));
   assert.deepEqual(req('settings.open'), send('openLauncher', { windowId: W, settings: true }));
   assert.deepEqual(req('archive.restore', 'ar1'), send('restoreArchive', { archiveId: 'ar1', windowId: W }));
+  assert.deepEqual(req('archive.remove', 'ar1'), send('removeArchive', { archiveId: 'ar1' }));
+  assert.deepEqual(req('archive.clear', undefined), send('removeArchive', { all: true }));
+  // A space's new place: the whole order, before the one named or last.
+  const order = state.spaces.map((s: { id: string }) => s.id), [first, second] = order;
+  assert.deepEqual(req('space.move', { space: second, before: first }), send('orderSpaces', { spaceIds: [second, first, ...order.slice(2)] }));
+  assert.deepEqual(req('space.move', { space: first, before: null }), send('orderSpaces', { spaceIds: [...order.slice(1), first] }));
 });
 
 test('the mapping: with the sidebar open over the page (peek), a switch keeps it open on the next page', () => {
@@ -185,8 +193,8 @@ test('every command the core has maps to the UI\'s actions, each one a request t
   assert.ok(written.size > 25, `the steps read: ${[...written]}`);
   // (A state where the fixture's items, spaces, folders, split and row 7 exist.)
   const anything = { hasTab: () => true, hasSpace: () => true, hasFolder: () => true, hasPin: () => true, hasFavorite: () => true, hasSplit: () => true, hasRule: () => true, hasArchived: () => true, hasPaletteRow: () => true };
-  const LOCAL_RUN = new Set(['activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
-  const HOST_RUN = new Set(['window.close']);
+  const LOCAL_RUN = new Set(['activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
+  const HOST_RUN = new Set(['window.close', 'nav.reload', 'nav.back', 'nav.forward']);
   for (const name of written) {
     assert.ok(Object.hasOwn(ACTIONS, name), `${name}: one of the UI's actions`);
     const step = said.flatMap((c) => c.run).find(([n]) => n === name);
@@ -244,7 +252,8 @@ test('menu items, swatches and menus a button opens are checked too', () => {
   assert.equal(ok('editor.color', 'c9'), false);
   assert.equal(ok('menu.open', 'add'), true);
   assert.equal(ok('menu.open', 'space'), true, 'the space in front\'s menu (Arc\'s ••• beside its name)');
-  assert.equal(ok('menu.open', 'tab'), false);
+  assert.equal(ok('menu.open', 'tab'), true, 'the one of the item in front');
+  assert.equal(ok('menu.open', 'other'), false);
   assert.equal(ok('folder.rename', 'f1'), true);
   assert.equal(ok('folder.delete', 'f9'), false);
   assert.equal(ok('space.delete', 'side'), true);
@@ -252,7 +261,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['archive.clear', 'editor.profile', 'favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'space.delete', 'space.move', 'space.setBackground', 'space.setName', 'space.setProfile', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');
@@ -266,6 +275,9 @@ test('the mapping: the behaviors\' and menus\' actions become the requests today
   assert.deepEqual(req('tab.move', { tab: 14, nextTo: 12, side: 'after' }), send('moveTab', { tabId: 14, nextTo: 12, side: 'after', nextToHint: hint }), 'with the address and place of the tab it goes next to');
   assert.deepEqual(req('tab.pinAt', { tab: 14, folder: 'f1', before: 'pb' }), send('pinTab', { tabId: 14, folderId: 'f1', beforeId: 'pb' }));
   assert.deepEqual(req('pin.move', { pin: 'pa', folder: null, before: 'pd' }), send('movePin', { pinId: 'pa', folderId: null, beforeId: 'pd' }));
+  assert.deepEqual(req('pin.moveToSpace', { pin: 'pa', space: 'work' }), send('moveToSpace', { pinId: 'pa', spaceId: 'work' }));
+  assert.deepEqual(req('folder.moveToSpace', { folder: 'f1', space: 'work' }), send('moveToSpace', { folderId: 'f1', spaceId: 'work' }));
+  assert.deepEqual(req('pin.toTabs', 'pa'), send('unpin', { pinId: 'pa', keep: true }), 'one that isn\'t open is a tab all the same');
   assert.deepEqual(req('folder.move', { folder: 'f2', before: null }), send('moveFolder', { folderId: 'f2', beforeId: null }));
   assert.deepEqual(req('folder.newWithTab', 14), send('createFolder', { windowId: W, tabId: 14 }));
   assert.deepEqual(req('folder.newWithPin', 'pa'), send('createFolder', { windowId: W, pinIds: ['pa'] }));
@@ -275,8 +287,9 @@ test('the mapping: the behaviors\' and menus\' actions become the requests today
   assert.deepEqual(req('space.update', { space: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: 'pixel' }), send('renameSpace', { spaceId: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: 'pixel' }));
   assert.deepEqual(req('space.update', { space: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: null }), send('renameSpace', { spaceId: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: null }), 'none: the profile\'s');
   assert.deepEqual(req('space.setTheme', { space: 'work', theme: 'pixel' }), send('setSpaceTheme', { spaceId: 'work', theme: 'pixel' }));
+  assert.deepEqual(req('space.setProfile', { space: 'work', profile: 's-1' }), send('setSpaceProfile', { spaceId: 'work', profile: 's-1' }));
   assert.deepEqual(req('space.delete', 'side'), send('deleteSpace', { spaceId: 'side' }));
-  for (const name of ['folder.rename', 'space.rename', 'menu.run', 'editor.color', 'editor.theme']) assert.equal(req(name, 'x').kind, 'local', name);
+  for (const name of ['folder.rename', 'space.rename', 'menu.run', 'editor.color', 'editor.theme', 'newSpace.color', 'space.icon', 'space.askDelete']) assert.equal(req(name, 'x').kind, 'local', name);
   for (const name of ['menu.close', 'editor.save', 'editor.cancel', 'editor.delete']) assert.deepEqual(req(name), { kind: 'local', name });
 });
 

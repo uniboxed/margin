@@ -12,7 +12,7 @@ type AnyState = (Partial<State> & Record<string, any>) | null | undefined;
 export type RowId = number | string;
 export type PaneLeast = { width: number, height: number };
 
-const said = (state: AnyState, key: 'spaces' | 'afterClose' | 'splitWith'): Record<string, unknown> | null => {
+const said = (state: AnyState, key: 'spaces' | 'afterClear' | 'afterClose' | 'splitWith'): Record<string, unknown> | null => {
   const map = state?.picks?.[key];
   return map && typeof map === 'object' ? map : null;
 };
@@ -50,6 +50,13 @@ export function spaceShowsSplit(state: AnyState, spaceId: string): boolean {
 export function afterCloseRow(state: AnyState, row: RowId, windowId: number | null): RowId | null {
   const of = itemOfRow(state, row);
   const id = of ? item(said(state, 'afterClose')?.[of]) : null;
+  return id ? rowOfItem(state, id, windowId) : null;
+}
+
+/** The row shown once space `spaceId`'s tabs are cleared (the core's `clearToday`: a pin's or favorite's page, used last
+ *  of those that stay); null: none. */
+export function afterClearRow(state: AnyState, spaceId: string, windowId: number | null): RowId | null {
+  const id = item(said(state, 'afterClear')?.[spaceId]);
   return id ? rowOfItem(state, id, windowId) : null;
 }
 

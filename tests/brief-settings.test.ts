@@ -3,7 +3,7 @@
 // on, in Margin.app's own window on the Mac only, and its category drawn only there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefActivity, briefArg, calendarReply, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
+import { forgetKeyPrompt, briefActivity, briefArg, calendarReply, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
 import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
@@ -24,13 +24,15 @@ const BACKENDS = [
   { id: 'on-device', label: 'On this Mac', key: null, needsModel: false, small: null, large: null },
 ];
 const said = (settings: Record<string, unknown>, keys: Record<string, boolean> = {}, onDevice = true) => ({ type: 'briefAi', backends: BACKENDS, settings, keys, onDevice });
+// (Which AI writes what is offered once something uses it: decisions/2026-12-28-settings.md. As the app will say it then.)
+const withProviders = (...given: Parameters<typeof said>) => ({ ...said(...given), providers: true });
 const ids = (fields: { id: string }[]) => fields.map((f) => f.id);
 // The on/off switches drawn at the top of the category, master on (brief-settings.ts SMART_TOGGLES + the Features heading).
 const HEAD = ['smartIntelligence', 'smartFeaturesGroup', 'smartAsk', 'smartLocal', 'smartMorning', 'smartApps', 'smartCalendar'];
 const fieldsOf = (briefAi: unknown, status = {}, settings: Record<string, unknown> = {}) => fieldsIn(settingsFields(settings, { briefAi }, { status }), 'brief');
 
 test('Settings › Smart Intelligence: nothing heard yet, it says it asks; nothing offered, no fields', () => {
-  assert.deepEqual(ids(fieldsOf({})), [...HEAD, 'briefAiGroup', 'briefAiAbout', 'briefAiLoading']);
+  assert.deepEqual(ids(fieldsOf({})), [...HEAD, 'briefAiLoading']);
   assert.deepEqual(ids(fieldsOf(false)), []);
   assert.deepEqual(ids(fieldsOf(undefined)), []);
 });
@@ -53,7 +55,7 @@ test('Settings › Smart Intelligence: the master switch off leaves only itself;
 });
 
 test('Settings › Smart Intelligence: a feature switched off drops its rows, in the category and the Brief page', () => {
-  const st = briefState(said({ small: { backend: 'anthropic' }, large: null }));
+  const st = briefState(withProviders({ small: { backend: 'anthropic' }, large: null }));
   const has = (fields: { id: string }[], id: string) => fields.some((f) => f.id === id);
   // Ask off: no chat rows. Local Brief off: Open Brief stays (the page holds the other features), Create/Group go.
   const noAsk = fieldsOf(st, {}, { smartAsk: false });
@@ -79,8 +81,19 @@ test('Settings › Smart Intelligence: a feature switched off drops its rows, in
   assert.deepEqual(ids(pageFields({ smartIntelligence: false })), ['smartOff'], 'the page left open says why it\'s empty');
 });
 
+test('Settings › Smart Intelligence: no AI to choose while nothing uses it; a key kept from before can be removed', () => {
+  const plain = fieldsOf(briefState(said({ small: { backend: 'anthropic' }, large: null })));
+  assert.deepEqual(ids(plain), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview'], 'no choice that would do nothing');
+  const kept = fieldsOf(briefState(said({ small: null, large: null }, { anthropic: true })));
+  assert.deepEqual(ids(kept).slice(-2), ['briefAiKeys', 'briefAiForget:anthropic']);
+  assert.equal(kept.at(-1)!.label, 'Remove your Anthropic API key');
+  const asks = forgetKeyPrompt('anthropic', kept.at(-1)!.label);
+  assert.equal(asks.id, 'forget-key:anthropic');
+  assert.deepEqual(asks.actions.map((x) => [x.id, x.label]), [['remove', 'Remove'], ['cancel', 'Cancel']]);
+});
+
 test('Settings › Smart Intelligence: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
-  const none = fieldsOf(briefState(said({ small: null, large: null })));
+  const none = fieldsOf(briefState(withProviders({ small: null, large: null })));
   assert.deepEqual(ids(none), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   assert.match(none.find((f) => f.id === 'briefChatHelp')!.label, /Right-click the active tab or app/);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
@@ -89,7 +102,7 @@ test('Settings › Smart Intelligence: each tier its choice; a chosen one its mo
   assert.deepEqual(small.options.map((o) => o.id), ['none', ...BACKENDS.map((b) => b.id)]);
   assert.equal(small.label, 'Quick work');
 
-  const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
+  const st = briefState(withProviders({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
   const fields = fieldsOf(st);
   assert.deepEqual(ids(fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
     'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
@@ -102,14 +115,14 @@ test('Settings › Smart Intelligence: each tier its choice; a chosen one its mo
   assert.ok(fields.every((x) => categoryOf(x.id) === 'brief'));
 
   // A key kept: Replace and Remove; one kept for a provider no tier uses is still shown (to remove it).
-  const kept = fieldsOf(briefState(said({ small: { backend: 'anthropic' }, large: null }, { anthropic: true, openrouter: true })));
+  const kept = fieldsOf(briefState(withProviders({ small: { backend: 'anthropic' }, large: null }, { anthropic: true, openrouter: true })));
   assert.deepEqual(ids(kept).slice(-5), ['briefAiKeys', 'briefAiKey:anthropic', 'briefAiForget:anthropic', 'briefAiKey:openrouter', 'briefAiForget:openrouter']);
   assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.label, 'Replace your Anthropic API key…');
   assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.status, 'Kept in your Keychain, on this Mac only.');
   assert.match(kept.find((x) => x.id === 'briefAiTest:small')!.status, /^Checks that the answer is correct/);
 
   // On this Mac: no model to choose; offered only where the Mac has it (unless it's the one chosen).
-  const apple = fieldsOf(briefState(said({ small: { backend: 'on-device' }, large: null }, {}, false)));
+  const apple = fieldsOf(briefState(withProviders({ small: { backend: 'on-device' }, large: null }, {}, false)));
   assert.deepEqual(ids(apple).slice(-3), ['briefAi:small', 'briefAiTest:small', 'briefAi:large']);
   assert.ok(apple.find((x) => x.id === 'briefAi:small')!.options.some((o) => o.id === 'on-device'));
   assert.ok(!apple.find((x) => x.id === 'briefAi:large')!.options.some((o) => o.id === 'on-device'));
@@ -161,10 +174,10 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   const state = smallState();
   const vm = (ui: UiState, features: Record<string, unknown>) => buildViewModel({ state, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, ...ui }, platform: { browser: 'safari', os: 'mac', features } });
   const app = vm({ settingsCategory: 'brief' }, { briefAi: briefState(said({ small: null, large: null })) });
-  assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
+  assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'keyboard', 'brief']);
   assert.equal(app.settingsTab!.current.id, 'brief');
   assert.ok(app.settingsTab!.current.isBrief);
-  assert.deepEqual(ids(app.settingsForm!.fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(app.settingsForm!.fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview']);
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
@@ -205,9 +218,16 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   assert.equal(host.perform('brief.ai.ask', { backend: 'anthropic', what: 'key', key: 'sk-not-sent' }), true);
   assert.equal(host.perform('brief.ai.test', { tier: 'huge' }), false);
   assert.equal(host.perform('brief.ai.forget', { backend: '../x' }), false);
+  // (Remove your … key: only on its prompt's Remove.)
+  host.perform('prompt', { id: 'forget-key:anthropic', action: 'cancel' });
+  host.perform('prompt', { id: 'forget-key:../x', action: 'remove' });
+  host.perform('prompt', { id: 'forget-key:anthropic', action: 'remove' });
+  // A shortcut field records: the app lets its own keys go meanwhile.
+  assert.deepEqual([host.perform('keys.recording', { on: true }), host.perform('keys.recording', {}), host.perform('keys.recording', { on: false, extra: 1 })], [true, false, true]);
   await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
     ['intelligence.open', { tabId: 14 }], ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
+    ['brief.ai.forget', { backend: 'anthropic' }], ['keys.recording', { on: true }], ['keys.recording', { on: false }],
   ]);
   assert.ok(!JSON.stringify(posts).includes('sk-not-sent'), 'a key never goes from the page');
   host.receive(said({ small: { backend: 'anthropic' }, large: null }, { anthropic: true }));
@@ -242,7 +262,7 @@ test('a preview belongs to one space and accepts only the matching pending reply
   const done = previewReply(pending, reply)!;
   assert.equal(previewReply(done, reply), null);
   const fields = fieldsIn(settingsFields({}, { briefAi: said({}) }, { briefPreview: done }), 'brief');
-  assert.deepEqual(ids(fields).slice(0, HEAD.length + 10), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
+  assert.deepEqual(ids(fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b']);
   assert.equal(fields.find((x) => x.id === 'briefTopic:0')!.label, 'Orchard');
   assert.equal(fields.find((x) => x.id === 'briefTab:t-a')!.label, 'Harvest');
   assert.equal(previewReply(pending, { ...reply, mode: 'unexpected' })!.mode, 'error');

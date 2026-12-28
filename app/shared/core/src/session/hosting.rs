@@ -7,6 +7,8 @@
 //! `openApp`) start at once (`call_flow`) and answer their caller with a `Reply`.
 
 use super::engine_op::EngineOp;
+use super::failed::why;
+use super::outside::theirs;
 use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::task::Poll;
@@ -34,8 +36,8 @@ pub(crate) enum BrowserCopy {
     Linked(String),
     /// Its browser is open outside Margin, the person's own.
     Outside,
-    /// Not linked nor started: the person told.
-    Unlinked,
+    /// Not linked nor started: why, for the page's card or its pane's box (failed.rs).
+    Unlinked(&'static str),
     /// No longer waited for.
     Ended(Ended),
 }
@@ -262,13 +264,14 @@ impl Core {
     /// The engine's open (the first time) or show, into `w`'s page area, for `item`; Margin's window made ready first.
     /// False: not shown.
     pub(crate) async fn host(&self, target: &HostTarget, w: i64, item: &str) -> bool {
-        // (A Safari the person opened: asked first whether Margin restarts it with its hosting arguments, restart.rs.)
-        if matches!(target, HostTarget::Safari(..)) && !self.safari_restart_gate(w, item).await {
+        // (A Safari the person opened: left alone, its card saying so: outside.rs.)
+        if matches!(target, HostTarget::Safari(..)) && theirs(self.ports.safari_run()) {
+            self.note("Safari was opened outside Margin: its windows aren't Margin's".into());
+            self.browser_outside(w, item).await;
             return false;
         }
         self.hosts_asked.set(self.hosts_asked.get() + 1);
-        self.clear_minimized(w);
-        self.clear_outside(w);
+        self.clear_cards(w);
         let Some((placement, token, space)) = self.prepare(w, target).await else {
             self.settle_hosting();
             return false;
@@ -318,10 +321,12 @@ impl Core {
             // (Its loading bar goes with its show; Margin's window keeps hosting and its loader for the item since.)
             let since = self.requested_in(w).unwrap_or_else(|| "?".into());
             self.note(format!("{target_id}: its open given up for the item picked since ({since})"));
+            self.failing(w, item, None);
             return false;
         }
         let why = result.get("why").and_then(Value::as_str).unwrap_or("");
         self.note(format!("{target_id}: {step} failed: {why}"));
+        self.failing_step(w, item, step);
         // (Its app has only minimized windows: not a failure the person is left with: the card says so, with a way back
         // when its window can be restored: minimized.rs.)
         if step == "minimized" {
@@ -378,7 +383,7 @@ impl Core {
     }
 
     /// The copy a page of a browser with a window per item opens in: its profile's (`named`), else, none named (empty:
-    /// `Options::any_browser_profile`), its browser's first copy linked (by its id's bytes). Linked already, or its
+    /// `Options::any_browser_profile`), its browser's one for those (`Ports::first_profile`). Linked already, or its
     /// browser started by the platform (`ensureLinked { profile, browser }`: a named profile's folder learned by launch
     /// evidence, `browser_start`; with none named its answer's `profile`).
     ///
@@ -386,19 +391,20 @@ impl Core {
     /// elsewhere went nowhere meanwhile (a start of Margin with its page shown last, 2026-12-28). Given up as soon as
     /// `wanted` says so: another item picked, the window closed, Margin quitting.
     ///
-    /// Not linked: the person told why in Margin's window (`not_linked`), but for the person's own browser open outside
-    /// Margin, which the caller says (its card: outside.rs).
+    /// Not linked: why, which the page's card or its pane's box says (failed.rs), as it does of the person's own browser open
+    /// outside Margin (outside.rs).
     pub(crate) async fn browser_copy(
         &self,
         browser: &str,
         named: &str,
-        space: Option<&str>,
         ended: &dyn Fn() -> Option<Ended>,
     ) -> BrowserCopy {
         let answer = loop {
-            let linked = self.ports.profiles(browser);
-            let there =
-                if named.is_empty() { linked.into_iter().min() } else { linked.into_iter().find(|p| p == named) };
+            let there = if named.is_empty() {
+                self.ports.first_profile(browser)
+            } else {
+                self.ports.profiles(browser).into_iter().find(|p| p == named)
+            };
             if let Some(p) = there {
                 return BrowserCopy::Linked(p);
             }
@@ -445,34 +451,22 @@ impl Core {
                 return BrowserCopy::Linked(p.to_string());
             }
         }
-        if answer.get("why").and_then(Value::as_str) == Some("outside") {
-            return BrowserCopy::Outside;
-        }
-        self.not_linked(browser, &answer, space);
-        BrowserCopy::Unlinked
-    }
-
-    /// A browser's copy not linked nor started (the waker's answer): the person told why in Margin's window.
-    fn not_linked(&self, browser: &str, answer: &Value, space: Option<&str>) {
-        let why = answer.get("why").and_then(Value::as_str).unwrap_or("");
-        let kind = if why == "profile" { "browser-profile" } else { "browser-start" };
-        self.note(format!("{browser}: a space's profile not linked nor started: {kind} said"));
-        let name = space.and_then(|id| {
-            self.spaces()
-                .into_iter()
-                .find(|(s, _)| s == id)
-                .and_then(|(_, v)| v.get("name")?.as_str().map(str::to_string))
-        });
-        let near = self.read(|s| s.hosting_window.or(s.preparing_window));
-        let space: String = name.unwrap_or_default().chars().take(60).collect();
-        if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
-            let note = json!({ "type": "hostNote", "kind": kind, "browser": browsers::name(browser), "space": space });
-            self.ports.push(w, &note.to_string());
-        }
+        let why = match answer.get("why").and_then(Value::as_str) {
+            Some("outside") => return BrowserCopy::Outside,
+            Some("profile") => why::PROFILE,
+            Some("missing") => why::MISSING,
+            Some("off") => why::OFF,
+            Some("silent") => why::SILENT,
+            Some("accessibility") => why::ACCESSIBILITY,
+            Some("protection") => why::PROTECTION,
+            _ => why::START,
+        };
+        self.note(format!("{browser}: a space's profile not linked nor started: {why}"));
+        BrowserCopy::Unlinked(why)
     }
 
     /// The profile a Chrome, Edge or Firefox web item opens in as far as it's known now: the one it names, else (where any does,
-    /// `Options::any_browser_profile`) the one its own window is in, else its browser's first copy linked (as
+    /// `Options::any_browser_profile`) the one its own window is in, else its browser's one for those (as
     /// `browser_copy` takes it). None: not known until its browser is linked.
     pub(crate) fn browser_profile_now(&self, item: &str, browser: &str, profile: Option<String>) -> Option<String> {
         if let Some(p) = profile.filter(|p| !p.is_empty()) {
@@ -484,7 +478,7 @@ impl Core {
         let linked = self.ports.profiles(browser);
         self.read(|s| s.item_windows.get(item).map(|(p, _)| p.clone()))
             .filter(|p| linked.contains(p))
-            .or_else(|| linked.into_iter().min())
+            .or_else(|| self.ports.first_profile(browser))
     }
 
     /// The profile a page opened in `space` opens in as far as it's known now (the preview card's, a link's from another
@@ -505,49 +499,45 @@ impl Core {
         Some(p)
     }
 
-    /// The Chrome, Edge and Firefox items among `items` whose browser isn't linked and couldn't be (started for them first, once
-    /// for all of a browser's; the person told why): where any profile does (`Options::any_browser_profile`), a split's
-    /// panes ask before their windows, as one page's show does. Elsewhere none. With them, the browser of one of them that is
-    /// open outside Margin, for the caller to say. An error: no longer waited for (`ended`).
+    /// The pages among `items` whose browser isn't linked and couldn't be (started for them first, once for all of a
+    /// browser's), or is the person's own open outside Margin, each with why (its pane's box says it): where any profile does
+    /// (`Options::any_browser_profile`), a split's panes ask before their windows, as one page's show does. Elsewhere none.
+    /// An error: no longer waited for (`ended`).
     pub(crate) async fn unlinked_browser_items(
         &self,
         items: &[String],
         ended: &dyn Fn() -> Option<Ended>,
-    ) -> Result<(Vec<String>, Option<String>), Ended> {
-        let (mut out, mut outside) = (Vec::new(), None);
+    ) -> Result<Vec<(String, &'static str)>, Ended> {
+        let mut out = Vec::new();
         if !self.options.borrow().any_browser_profile {
-            return Ok((out, outside));
+            return Ok(out);
         }
-        let mut asked: BTreeMap<(String, String), bool> = BTreeMap::new();
+        let mut asked: BTreeMap<(String, String), Option<&'static str>> = BTreeMap::new();
         for id in items {
             let Some(Target::Web { browser, profile }) = self.target_of(id) else { continue };
-            if browsers::tabbed(&browser) || !self.hosts_browser(&browser) {
+            if !self.hosts_browser(&browser) {
                 continue;
             }
-            let named = profile.unwrap_or_default();
+            // (Safari's are tabs of one window: one Safari, whatever their profiles.)
+            let safari = browsers::tabbed(&browser);
+            let named = profile.filter(|_| !safari).unwrap_or_default();
             let known = asked.get(&(browser.clone(), named.clone())).copied();
-            let linked = match known {
-                Some(l) => l,
-                None => {
-                    let space = self.space_of_item(id);
-                    let l = match self.browser_copy(&browser, &named, space.as_deref(), ended).await {
-                        BrowserCopy::Linked(_) => true,
-                        BrowserCopy::Outside => {
-                            outside = Some(browser.clone());
-                            false
-                        }
-                        BrowserCopy::Unlinked => false,
-                        BrowserCopy::Ended(why) => return Err(why),
-                    };
-                    asked.insert((browser, named), l);
-                    l
-                }
+            let unlinked = match known {
+                Some(why) => why,
+                None if safari => theirs(self.ports.safari_run()).then(|| self.outside_why(&browser)),
+                None => match self.browser_copy(&browser, &named, ended).await {
+                    BrowserCopy::Linked(_) => None,
+                    BrowserCopy::Outside => Some(self.outside_why(&browser)),
+                    BrowserCopy::Unlinked(why) => Some(why),
+                    BrowserCopy::Ended(why) => return Err(why),
+                },
             };
-            if !linked {
-                out.push(id.clone());
+            asked.insert((browser, named), unlinked);
+            if let Some(why) = unlinked {
+                out.push((id.clone(), why));
             }
         }
-        Ok((out, outside))
+        Ok(out)
     }
 
     /// A profile's copy linked, woken through Safari's menu if it has no window (the Mac's SafariWaker).

@@ -36,7 +36,7 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
 }) {
   const win = rt.win;
   const s = createSession({ win, state: start, events, controlHints: rt.view.options.controlHints });
-  let ui: PickerUi = { spaceId, state: start, page: pageOf(start), all: false, pictures: !!pictures, note: '', dropping: false };
+  let ui: PickerUi = { spaceId, state: start, page: pageOf(start), all: null, pictures: !!pictures, note: '', dropping: false };
   let offDrop: (() => void) | null = null;
   let allTimer: ReturnType<typeof setTimeout> | null = null;
   let field: Control | null = null;
@@ -51,7 +51,8 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
   /** The view model's `picker` from the state as it is now (drawn by the runtime). */
   function sync() {
     if (gone) return;
-    ui = { ...ui, state: s.state };
+    // (Anything changed since Use for All Spaces: its button is that again.)
+    ui = { ...ui, state: s.state, all: s.state === ui.state ? ui.all : null };
     rt.setUi({ picker: ui });
     mount();
   }
@@ -144,11 +145,11 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
       s.settle();
       if (r.kind === 'choose') { pictures?.choose(); return true; }
       if (r.kind === 'done') { events.done(); return true; }
-      events.all(s.state);
-      ui = { ...ui, all: true };
+      if (r.kind === 'undo') { events.undo(); return true; }
+      ui = { ...ui, state: s.state, all: events.all(s.state) ? 'undo' : 'same' };
       sync();
       if (allTimer) clearTimeout(allTimer);
-      allTimer = setTimeout(() => { allTimer = null; ui = { ...ui, all: false }; sync(); }, 1500);
+      allTimer = ui.all === 'same' ? setTimeout(() => { allTimer = null; ui = { ...ui, all: null }; sync(); }, 1500) : null;
       return true;
     },
     /** Drawn again (the runtime's render): its controls on what's there now. */

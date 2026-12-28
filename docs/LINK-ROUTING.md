@@ -15,7 +15,8 @@ outside link comes to Margin and the same rules decide where it lands.
   opened where it was opened from says nothing.
 - Margin as the default browser: asked once (a notice after the start, while Margin isn't the default), and a switch in
   Settings › Browsing, "Open links from other apps in Margin", that shows and changes macOS's own setting (macOS asks
-  its own confirmation). Turned off: Safari is made the default again.
+  its own confirmation). Turned off: the browser that was the default before Margin is again (kept as Margin becomes it),
+  Safari where there was none or it's gone (2026-12-28).
 
 ## The shape (where each part goes: docs/CORE-REFACTOR.md)
 

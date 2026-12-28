@@ -4,13 +4,25 @@
 // drawn: the theme store (ui/theme-store/page.ts), or Settings over a browser (ui/behaviors/settings.ts).
 import type { Rt } from '../runtime.ts';
 import { motionSummary } from '../theme-motion.ts';
-import { removePrompt, storePrompt, STORE_TRY, THEME_EXPORT, UNLINK_PREFIX } from '../settings-form.ts';
+import { removePrompt, REMOVE_PREFIX, storePrompt, STORE_TRY, THEME_EXPORT, UNLINK_PREFIX } from '../settings-form.ts';
+import { spaceThemeId, spaceThemesOn, themeChoices } from '../space-theme.ts';
 
-type ActsHost = Pick<Rt, 'view' | 'host' | 'ui' | 'setUi'> & { readonly vm: { space: { id: string } } | null };
+type ActsHost = Pick<Rt, 'view' | 'host' | 'ui' | 'setUi' | 'state'> & { readonly vm: { space: { id: string } } | null };
 
 export function themeActs(rt: ActsHost) {
   const status = (key: string, text: string) => rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: { text, error: false } } });
   const ask = (name: string, arg?: unknown) => rt.host.perform?.(name, arg) === true;
+  /** The spaces drawn in the theme Remove is for, and the one they'd have then; null where spaces have no theme of theirs. */
+  function changed(key: string) {
+    const features = (rt.host.platform as { features?: Record<string, any> } | undefined)?.features;
+    if (!key.startsWith(REMOVE_PREFIX) || !spaceThemesOn(features)) return null;
+    const id = key.slice(REMOVE_PREFIX.length), choices = themeChoices(features), left = choices.filter((c) => c.id !== id);
+    const next = spaceThemeId(null, rt.state?.settings, features, left);
+    return {
+      names: (rt.state?.spaces ?? []).filter((s) => spaceThemeId(s, rt.state?.settings, features, choices) === id).map((s) => s.name || 'Space'),
+      next: left.find((c) => c.id === next)?.name ?? next,
+    };
+  }
   let request = 0; // (the last press: an answer to an earlier one opens nothing)
 
   async function confirmShare(prompt: NonNullable<ReturnType<typeof storePrompt>>, still: () => boolean) {
@@ -47,7 +59,7 @@ export function themeActs(rt: ActsHost) {
       // Save a Copy asks the app where, in its save panel: the theme as a file, to keep, send or import elsewhere.
       if (key.startsWith(THEME_EXPORT)) { status(key, 'Choose where to save it…'); return ask('theme.export', { id: key.slice(THEME_EXPORT.length) }); }
       // Remove, Report and Share ask first, in Margin's prompt.
-      const prompt = removePrompt(key, rt.host.userThemes ?? []) ?? storePrompt(key, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore });
+      const prompt = removePrompt(key, rt.host.userThemes ?? [], changed(key)) ?? storePrompt(key, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore });
       if (!prompt) return null;
       if (prompt.id.startsWith('share-theme:') && rt.host.shareCSS) void confirmShare(prompt, still); else rt.setUi({ prompt });
       return true;

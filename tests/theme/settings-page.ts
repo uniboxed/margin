@@ -1,6 +1,6 @@
 // Settings as its own page, for each built-in theme's own file (Margin.app's Settings tab, margin://settings; the
 // new-tab page's #settings), decided by Tirth (2026-11-20): as macOS's System Settings, its categories in a sidebar
-// (Appearance, Tabs, Browsing, Keyboard) and the chosen one's settings beside it, with no start-page sections; a
+// (Appearance, Tabs, Browsing, Keyboard, …) and the chosen one's settings beside it, with no start-page sections; a
 // category clicked shows its own fields; in Margin.app's own window, Settings is never under the launcher's search
 // field (its own tab there). In a real engine, the theme's own buttons clicked.
 import assert from 'node:assert/strict';
@@ -34,8 +34,11 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.settings-category .category-icon svg'), 4, 'each with its icon');
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Appearance'], 'the first chosen');
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
-  assert.equal(await count('.settings-form select'), 5);
-  const swipe = page.locator('label.setting').filter({ hasText: 'Swipe Feedback' }).locator('select');
+  assert.equal(await count('.settings-form select'), 5, 'the theme, the sidebar\'s side, the two ticks, and this theme\'s own side');
+  const groups = await text('.settings-form .group-label');
+  assert.equal(groups[0], 'Motion and feel', 'the first card is the page\'s own, with no heading');
+  assert.match(groups[1], /^Settings of “/);
+  const swipe = page.locator('label.setting').filter({ hasText: 'Tick when switching spaces' }).locator('select');
   assert.equal(await swipe.inputValue(), 'subtle');
   await swipe.selectOption('enhanced');
   assert.deepEqual(await ev(() => T.rtSent().filter(([name]) => name === 'updateSettings').at(-1)?.[1].patch), { swipeFeedback: 'enhanced' });
@@ -46,11 +49,12 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await text('.pane-title'), ['Keyboard']);
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Keyboard']);
   assert.equal(await count('.settings-form input.shortcut'), 15, 'the five, and Margin.app\'s ten (the split\'s two: docs/FLEX-SPLIT.md step 4)');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['Margin.app'], 'Margin.app\'s under their own heading');
+  assert.deepEqual(await text('.settings-form .group-label'), ['Tabs and Addresses'], 'Margin.app\'s under their own heading');
   assert.equal(await count('.settings-form select'), 0);
   await page.click('.settings-category[data-category="tabs"]');
-  assert.equal(await count('.settings-form input.number'), 2, 'archive and sleep');
-  assert.equal(await count('.settings-form textarea'), 1, 'never-sleep sites');
+  assert.equal(await count('.settings-form select'), 2, 'when tabs are archived, and whose the favorites are');
+  assert.equal(await count('.settings-form input.number'), 0);
+  assert.equal(await count('.settings-form textarea'), 1, 'the sites never unloaded: Chrome\'s pages are, to save memory');
   const web = page.locator('label.setting').filter({ hasText: 'Nest tabs opened by websites' }).locator('input');
   const apps = page.locator('label.setting').filter({ hasText: 'Nest tabs opened from apps' }).locator('input');
   assert.ok(await web.isChecked() && await apps.isChecked());
@@ -58,6 +62,10 @@ export async function settingsPageChecks(page: Page) {
   assert.ok(!await web.isChecked() && await apps.isChecked());
   await page.click('.settings-category[data-category="browsing"]');
   assert.ok(await count('.settings-form input.toggle') >= 4, 'gestures, the frame, the hint');
+
+  await settingsSearchChecks(page);
+  await recorderChecks(page);
+
   // The page's parts sit side by side: the categories left of the settings, both inside the page card.
   const boxes = await ev(() => {
     const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
@@ -71,7 +79,7 @@ export async function settingsPageChecks(page: Page) {
   // Settings › Brief (Margin.app's own window on the Mac, docs/BRIEF.md §5): its category, with the theme's icon; each
   // tier's choice; a chosen one's model, Test and key buttons, drawn with the theme's own inputs.
   const brief = { ...PLATFORM, features: { ...PLATFORM.features, briefAi: {
-    loaded: true, onDevice: true, keys: { anthropic: false },
+    loaded: true, providers: true, onDevice: true, keys: { anthropic: false },
     backends: [{ id: 'codex', label: 'Codex', key: false, needsModel: false, small: '', large: '' }, { id: 'anthropic', label: 'Anthropic API', key: true, needsModel: false, small: 'claude-haiku-5-5', large: 'claude-opus-5-5' }],
     settings: { small: { backend: 'anthropic', model: '', port: null }, large: null },
   } } };
@@ -82,16 +90,16 @@ export async function settingsPageChecks(page: Page) {
     },
   }), brief);
   await ev(() => T.rtSetUi({ settingsPage: true }));
-  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Smart Intelligence', 'Keyboard']);
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Keyboard', 'Smart Intelligence']);
   assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
   await page.click('.settings-category[data-category="brief"]');
   assert.deepEqual(await text('.pane-title'), ['Smart Intelligence']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['Features', 'Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
+  assert.deepEqual(await text('.settings-form .group-label'), ['Features', 'Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
   // Its switches, all on to begin with: the whole of it, then each part (docs/BRIEF.md §7).
   assert.equal(await count('.settings-form input.toggle'), 6, 'the whole of it, Ask, Local Brief, Morning updates, App activity, Calendar');
   assert.equal(await count('.settings-form input.toggle:checked'), 6, 'all on');
-  await page.locator('.settings-form button').filter({ hasText: 'Create a local Brief' }).click();
+  await page.locator('.settings-form button').filter({ hasText: 'Create a Brief' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.digest');
   const sourceId = 'b-' + 'a'.repeat(64);
   const space = await ev((id) => {
@@ -173,4 +181,48 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.settings-category'), 4);
   assert.equal(await swipe.count(), 0, 'no haptics setting in the browser overlay');
   await ev(() => T.unmountRuntime());
+}
+
+/** The Settings page's search: every setting with the words, under where it is; ✕ or a category clicked ends it. */
+async function settingsSearchChecks(page: Page) {
+  const texts = (s: string) => page.evaluate((x) => T.rtText(x), s);
+  const field = page.locator('input.settings-search, .settings-search input');
+  assert.equal(await field.count(), 1, 'a search field over the categories');
+  await field.click();
+  await page.keyboard.type('sidebar');
+  assert.ok(await field.evaluate((el) => el === (el.getRootNode() as Document).activeElement), 'typing stays in the field while the page changes');
+  // (The theme's own settings are under its name: a sidebar's width, where it has one.)
+  assert.deepEqual((await texts('.settings-form .group-label')).filter((x) => !x.includes('Settings of “')), ['Appearance', 'Keyboard']);
+  assert.ok((await texts('.settings-form .label')).includes('Sidebar position'));
+  assert.equal(await page.locator('.settings-category.selected').count(), 0, 'no one category while looking in all');
+  await field.fill('no such setting');
+  assert.equal(await page.locator('.settings-form .setting:not(.info)').count(), 0);
+  assert.match((await texts('.settings-pane')).join(' '), /No settings match/);
+  await field.fill('reload');
+  await page.click('.settings-category[data-category="browsing"]');
+  assert.equal(await field.inputValue(), '', 'a category clicked ends the search');
+  assert.deepEqual(await texts('.pane-title'), ['Browsing']);
+}
+
+/** The shortcut recorder: Return starts it, Tab leaves it and goes on, Esc cancels; the app's own keys rest meanwhile. */
+async function recorderChecks(page: Page) {
+  await page.click('.settings-category[data-category="keyboard"]');
+  const next = page.locator('label.setting').filter({ hasText: 'Next tab' }).locator('input');
+  const prev = page.locator('label.setting').filter({ hasText: 'Previous tab' }).locator('input');
+  const recording = (l: typeof next) => l.evaluate((el) => el.classList.contains('recording'));
+  const active = (l: typeof next) => l.evaluate((el) => el === (el.getRootNode() as Document).activeElement);
+  const before = await page.evaluate(() => T.rtPerformed().length);
+  const kept = await next.inputValue();
+  await next.focus();
+  assert.equal(await recording(next), false, 'reached with Tab: nothing begins by itself');
+  await page.keyboard.press('Enter');
+  assert.ok(await recording(next) && await active(next));
+  assert.notEqual(await next.inputValue(), kept, 'it asks for the keys');
+  await page.keyboard.press('Escape');
+  assert.ok(!await recording(next) && await active(next), 'Esc cancels and stays on the field');
+  assert.equal(await next.inputValue(), kept);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.ok(!await recording(next) && await active(prev), 'Tab goes on to the next one');
+  assert.deepEqual((await page.evaluate(() => T.rtPerformedFull())).slice(before), [true, false, true, false].map((on) => ['keys.recording', { on }]), 'the app told each time');
 }

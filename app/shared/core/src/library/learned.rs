@@ -44,7 +44,7 @@ pub struct Pick {
     pub at: f64,
 }
 
-/// Whether a key names a row the bar can offer (`tab:…`, `pin:…`, `archive:…`, `app:…`, `cmd:…`, `go`, or a page of
+/// Whether a key names a row the bar can offer (`tab:…`, `pin:…`, `fav:…`, `archive:…`, `app:…`, `cmd:…`, `go`, or a page of
 /// Margin's history: `hist:` and 16 hex digits, history.rs `pick_key`, never its address): its letters those of the
 /// page's ids.
 pub fn key_ok(key: &str) -> bool {
@@ -55,7 +55,7 @@ pub fn key_ok(key: &str) -> bool {
     hist || key == super::ranking::GO_KEY
         || (key.len() <= 120
             && key.chars().all(ok_char)
-            && ["tab:", "pin:", "archive:", "app:", "app-", "cmd:"]
+            && ["tab:", "pin:", "fav:", "archive:", "app:", "app-", "cmd:"]
                 .iter()
                 .any(|p| key.starts_with(p) && key.len() > p.len()))
 }

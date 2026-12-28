@@ -265,7 +265,8 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - preset pages (five pages of nine, today's 8 `SPACE_COLORS` on page one; a preset is its exact colour);
   - the wavy slider (the intensity);
   - the dial (turn the ring, drag the centre, scroll; a click or a sideways swipe the next texture; at 0 a texture starts at 25%);
-  - Use for All Spaces, Done.
+  - Use for All Spaces, Done. With no colour picked, every space gets this one's own colour and no background, so they look alike; pressed again, before anything else changes, it takes that back ("Undo for All Spaces"). ⌘Z and Escape put every space back too.
+  - The slider, the dial and + with no colour picked start from the space's own colour. Light and Dark don't (decisions/2026-12-08-space-appearance-alone.md).
   - A picture (step 7, built): Add Picture… (Margin.app's file picker) or a file dropped on the panel; then its
     thumbnail (Change Picture…), Fill / Fit / Tile, Remove Picture. Only where the host serves pictures (Margin.app);
     a theme's own picker has the same items (`picker.picture`).
@@ -275,7 +276,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - ⌘Z goes back a saved step, saving it again. Escape restores the value from when the panel opened, the space's own colour with it, then closes it. Closing any other way saves what's drawn and not saved yet (a burst, a drag).
   - Done, a press outside, another space shown, or the space gone: closed, what's saved kept.
   - "Use for all spaces" saves the same value to every space of the profile, one request each.
-- **Where it opens:** "Edit Theme Color…" in the space's menu (`menu-items.ts`, after Rename Space), where the menu was. For a space not shown, Margin switches to it first and opens once it's shown (its background is drawn only for the space shown). `space.editBackground` is a theme's to name too (a theme's button: the picker opens beside it). The space editor has no button yet: its save sends the colour it shows and would overwrite the key colour the picker saved, so it waits until the editor shows the background's.
+- **Where it opens:** "Edit Theme Color…" in the space's menu (`menu-items.ts`, after Rename Space), where the menu was. For a space not shown, Margin switches to it first and opens once it's shown (its background is drawn only for the space shown). `space.editBackground` is a theme's to name too (a theme's button: the picker opens beside it). The space editor's swatches change a space's own colours too: the one pressed becomes the key colour, the rest of its background as it was, and only when one is pressed (decisions/2026-12-28-spaces-icons-and-colors.md).
 - **While it's open**, Margin.app gives the page the keys and is told the panel takes the pointer (`overlay.ts`: `panelOpen`, `panelRect`), as for Margin's menus.
 - **Its glass:** see step 5. **Its ticks:** an `onTick` hook, step 6.
 

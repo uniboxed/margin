@@ -93,11 +93,11 @@ export function themeForPage(dir = EXAMPLE) {
 
 /** Shapes of window a look can take (scripts/look-parts.ts LOOK_SHAPES), one or more at once, on a look with no design of
  *  its own (the shared tokens and icons.svg are all it has), as a page's package. `more`: other flags with them. */
-export function shapesForPage(shapes: string[], more: Look = {}) {
+export function shapesForPage(shapes: string[], more: Look = {}, parts: Record<string, string> = {}) {
   const id = 'material', made = shapes.map((s) => shapeFor(id, s));
   const trial: Trial = {
     look: Object.assign({}, ...shapes.map((s) => LOOK_SHAPES[s].look), more),
-    own: { html: new Map(made.flatMap((m) => [...m.html])), css: new Map(made.flatMap((m) => [...m.css])) },
+    own: { html: new Map([...made.flatMap((m) => [...m.html]), ...Object.entries(parts)]), css: new Map(made.flatMap((m) => [...m.css])) },
     css: made.map((m) => m.rules).join('\n'),
   };
   return { ...themeForPage(themeDir(id)), html: builtinThemeHtml(id, trial), css: minifyThemeCss(builtinThemeSource(id, trial)) };

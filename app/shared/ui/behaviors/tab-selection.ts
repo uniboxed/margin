@@ -164,7 +164,11 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
       }
       case 'tab.close': if (!group.canClose) return false; type = 'closeTab'; break;
       case 'tab.unload': if (!group.canSleep) return false; type = 'unloadTab'; break;
-      case 'tab.unpin': if (!group.pinned) return false; type = 'unpin'; break;
+      case 'tab.unpin': case 'pin.toTabs':
+        if (!group.pinned) return false;
+        type = 'unpin';
+        if (action === 'pin.toTabs') extra = { keep: true };
+        break;
       case 'tab.pin': if (!group.loose) return false; type = 'pinTab'; break;
       case 'tab.pinAt': case 'pin.move':
         type = group.pinned ? 'movePin' : 'pinTab';
@@ -174,6 +178,11 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
       case 'tab.moveToSpace':
         if (!group.loose) return false;
         type = 'moveTabToSpace';
+        extra = { spaceId: arg.space };
+        break;
+      case 'pin.moveToSpace':
+        if (!group.pinned) return false;
+        type = 'moveToSpace';
         extra = { spaceId: arg.space };
         break;
       case 'tab.move':
@@ -271,7 +280,7 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
     canDrop(group: Selection, where: Target) {
       if (group !== selected) return false;
       if ('tab' in where) return group.loose && !includes('tab', where.tab);
-      if ('space' in where) return group.loose;
+      if ('space' in where) return group.loose || group.pinned;
       if ('unpin' in where) return group.pinned;
       if ('folderId' in where) return !where.beforeId || !includes('pin', where.beforeId);
       return 'into' in where;

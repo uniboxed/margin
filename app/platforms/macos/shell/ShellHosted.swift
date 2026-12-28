@@ -46,22 +46,29 @@ struct SettingsKeeper {
 }
 
 // Margin as macOS's default browser (docs/LINK-ROUTING.md): read as macOS says it (the app that opens an https address),
-// set through NSWorkspace (macOS asks the person to confirm), Safari made the default again when it's turned off. Margin's
-// settings carry it as `defaultBrowser`, read from macOS each time, never kept.
+// set through NSWorkspace (macOS asks the person to confirm), the browser it was before made the default again when it's
+// turned off (Safari with none known). Margin's settings carry it as `defaultBrowser`, read from macOS each time, never kept.
 struct LinkBrowser {
     var read: () -> Bool?
     var set: (_ on: Bool, _ done: @escaping @MainActor () -> Void) -> Void
 
     static let safari = "com.apple.Safari"
+    static let beforeKey = "browserBeforeMargin" // (Margin's own defaults: the default browser's bundle id as Margin took over)
+    // Which of the browsers here gets the links back: the one before Margin while it's still on this Mac, else Safari.
+    static func back(before: String?, isHere: (String) -> Bool) -> String {
+        before.flatMap { isHere($0) ? $0 : nil } ?? safari
+    }
+    private static var now: String? {
+        URL(string: "https://example.com/").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }.flatMap { Bundle(url: $0)?.bundleIdentifier }
+    }
     static let system = LinkBrowser(
-        read: {
-            guard let probe = URL(string: "https://example.com/"), let app = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return nil }
-            return Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier
-        },
+        read: { now.map { $0 == Bundle.main.bundleIdentifier } },
         set: { on, done in
             let finish: @Sendable () -> Void = { DispatchQueue.main.async { MainActor.assumeIsolated { done() } } }
-            guard let app = on ? Bundle.main.bundleURL : NSWorkspace.shared.urlForApplication(withBundleIdentifier: safari) else { return finish() }
-            let name = on ? "Margin" : "Safari"
+            if on, let before = now, before != Bundle.main.bundleIdentifier { UserDefaults.standard.set(before, forKey: beforeKey) }
+            let other = back(before: UserDefaults.standard.string(forKey: beforeKey)) { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+            guard let app = on ? Bundle.main.bundleURL : NSWorkspace.shared.urlForApplication(withBundleIdentifier: other) else { return finish() }
+            let name = on ? "Margin" : other
             // (macOS's own question, once: the http scheme's change makes it the web browser, https with it; https asked
             // only when it didn't follow.)
             NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "http") { error in
@@ -107,11 +114,13 @@ final class DataSetWindowSource {
         }
     }
     private var isDefaultBrowser: Bool?
+    // What was asked of macOS while its own question is up (drawn as `defaultBrowserPending`: Settings says what it waits for).
+    private var askedDefaultBrowser: Bool?
     private var active: NSObjectProtocol?
-    private func readDefaultBrowser() {
-        let now = defaultBrowser?.read()
-        guard now != isDefaultBrowser else { return }
-        isDefaultBrowser = now
+    private func readDefaultBrowser(settled: Bool = false) {
+        let now = defaultBrowser?.read(), asked = settled ? nil : askedDefaultBrowser
+        guard now != isDefaultBrowser || asked != askedDefaultBrowser else { return }
+        (isDefaultBrowser, askedDefaultBrowser) = (now, asked)
         edits += 1
         onChange?()
     }
@@ -184,6 +193,7 @@ final class DataSetWindowSource {
     private var extra: JSONObject {
         var out: JSONObject = [:]
         if let on = isDefaultBrowser { out["defaultBrowser"] = on }
+        if let on = askedDefaultBrowser { out["defaultBrowserPending"] = on }
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
         if let setup = browserSetupNow { out["browserSetup"] = setup }
         return out
@@ -208,8 +218,11 @@ final class DataSetWindowSource {
         if type == "updateSettings", var patch = payload["patch"] as? JSONObject {
             // (Margin as the default browser: macOS's own setting, changed through macOS, never kept.)
             if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
-                Diagnostics.note("default browser: \(on ? "Margin" : "Safari") asked to be macOS's default browser")
-                defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
+                Diagnostics.note("default browser: Margin \(on ? "" : "no longer ")asked to be macOS's default browser")
+                askedDefaultBrowser = on
+                edits += 1
+                onChange?()
+                defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser(settled: true) }
             }
             // (The browser web pages open in: the app's own defaults, never the library's set: Settings › Browser.)
             if let id = patch.removeValue(forKey: "webBrowser") as? String, let chooseBrowser {
@@ -284,10 +297,17 @@ extension Shell {
                   let theme = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? JSONObject else { return nil }
             return theme["css"] as? String
         }
+        OwnFonts.package = { [weak self] id in self?.builtinThemes.message(id) } // (an imported theme's type never reaches a window of Margin's)
         windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) : nil }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
+        // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
+        windows.downloads.inFront = { [weak self] in
+            guard let self, let front = apps.frontPid else { return false }
+            return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
+        }
+        if !o.harness { windows.downloads.start() }
         // (Picture in picture's buttons: the core's, as a window's page's `pip.*` are: margin-core session/pip.rs.)
         windows.pip.perform = { [weak self] name, arg in _ = self?.hosted?.uiRequest(name, arg) }
         // (The quick windows' bars, QuickBar.swift: the theme and the profiles' names their page draws with, their
@@ -332,12 +352,12 @@ extension Shell {
     // Links another app opened, Margin the default browser (docs/LINK-ROUTING.md): each opened by the session (margin-core
     // session/links.rs: a link rule's space, else the one in front). In Margin, the core shows the card or a new item there;
     // elsewhere it may open a small window where the person is, and Margin's own is shown (`show`) only when it didn't.
-    // `small`: not while Margin's set-up window is open. Addresses never logged.
-    func opens(_ links: [String], small: Bool = true, show: @escaping @MainActor () -> Void) {
+    // Addresses never logged.
+    func opens(_ links: [String], show: @escaping @MainActor () -> Void) {
         guard !links.isEmpty, marginWindows?.quitting != true else { return }
         let facts = linkFacts()
         Diagnostics.note("\(links.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : facts.front.isEmpty ? "where Margin's window has to come" : "elsewhere")): opened by Margin")
-        guard small, facts.front == "elsewhere", linksDecided else {
+        guard facts.front == "elsewhere", linksDecided else {
             show()
             // (Margin's window shown for it: never a small one then; in Margin, the card.)
             return openLinks(links, facts: facts.front == "margin" ? facts : LinkFacts())
@@ -466,6 +486,7 @@ extension Shell {
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
     func showMarginWindow() {
         let windows = makeMarginWindows()
+        windows.setMenuKeys(menuKeys)
         windows.installMenu()
         windows.reopen()
     }

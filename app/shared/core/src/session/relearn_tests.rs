@@ -90,6 +90,46 @@ fn a_copy_linked_again_with_new_window_ids_its_windows_found_again_by_their_page
 }
 
 #[test]
+fn the_last_margins_windows_taken_back_are_as_if_made_here() {
+    // (came_back.rs: a Safari window of two items, a pane's, and a Chrome item's own.)
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    let web = |b: &str, u: &str| json!({ "target": { "kind": "web", "browser": b, "profile": "p" }, "url": u });
+    for i in ["a", "b", "c"] {
+        item(&lib, i, web("safari", &format!("https://{i}.example/")));
+    }
+    let page = |host: &str, item: Value, role: &str, id: i64, items: Value| json!({ "host": host, "profile": "p", "item": item, "role": role, "windowId": id, "items": items });
+    let out = s.input(&json!({ "type": "cameBack", "pages": [
+        page("safari:p", Value::Null, "main", 90, json!(["a", "gone since", "b"])),
+        page("safari:p#pane1", Value::Null, "pane1", 92, json!(["c"])),
+        page("chrome:q@d", json!("d"), "main", 7, json!([])),
+        { "host": "safari:p", "role": "nonsense", "windowId": 1, "items": [] },
+    ] }));
+    assert!(out.error.is_none(), "{:?}", out.error);
+    s.core().read(|x| {
+        assert_eq!(x.safari_windows.get(&("p".into(), Role::Main)), Some(&90));
+        assert_eq!(x.safari_windows.get(&("p".into(), Role::Pane(1))), Some(&92));
+        assert_eq!(x.item_windows.get("d"), Some(&("p".to_string(), 7)));
+        assert_eq!(x.made.iter().copied().collect::<Vec<_>>(), [7, 90, 92]);
+        let open: Vec<(&str, &str)> = x.open.iter().map(|(i, o)| (i.as_str(), o.host.as_str())).collect();
+        assert_eq!(
+            open,
+            [("a", "safari:p"), ("b", "safari:p"), ("c", "safari:p#pane1")],
+            "an item gone since: not open"
+        );
+    });
+    // Its copy started again meanwhile, its windows with new ids: found by the pages open in them, as ever.
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => json!({ "result": { "windows": [
+            { "windowId": 505, "urls": ["https://b.example/", "https://a.example/"] },
+            { "windowId": 508, "urls": ["https://c.example/"] }] } }),
+        c => usual(c),
+    });
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&505)));
+}
+
+#[test]
 fn a_copy_linked_again_with_the_same_ids_or_no_windows_of_margins_changes_nothing() {
     // Its ids still there (a link that dropped, its background running on): nothing changed.
     let (s, world, lib) = session();

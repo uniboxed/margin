@@ -84,7 +84,8 @@ fn opt(out: &mut String, s: Option<&str>) {
 
 /// The browsers a page can be of (app/engines/browsers): their names, and what the page asks of one.
 fn browsers_json() -> String {
-    let row = |b: &browsers::Browser| serde_json::json!({ "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs });
+    // (`bundle`: the app a page of its is drawn with the icon of, loading.rs `web_icon`: the page has its name by it.)
+    let row = |b: &browsers::Browser| serde_json::json!({ "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs, "bundle": browsers::mac_bundle(b.id) });
     serde_json::Value::from(browsers::ALL.iter().map(row).collect::<Vec<_>>()).to_string()
 }
 
@@ -164,6 +165,10 @@ impl Page {
         // (The minimized card's click: only when its window can be brought back.)
         if self.minimized_restorable() {
             o.push_str(",\"pageRestorable\":true");
+        }
+        if let Some(why) = self.card_why() {
+            o.push_str(",\"pageWhy\":");
+            ns_string(&mut o, why);
         }
         if self.starting() {
             o.push_str(",\"pageStarting\":true");

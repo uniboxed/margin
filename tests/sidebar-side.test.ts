@@ -101,7 +101,7 @@ test('Settings: the theme\'s own Sidebar position in its settings (Same as every
   assert.equal(saveField(set, 'left', {}), null, 'the same: nothing');
   assert.equal(saveField(set, 'up', {}), null);
   // Every theme's field says this one has its own.
-  assert.match(String(fields({ sidebarSides: { arcadia: 'right' } }).find((x) => x.id === 'sidebarSide')!.help), /“Arcadia” has its own: on the right/);
+  assert.match(String(fields({ sidebarSides: { arcadia: 'right' } }).find((x) => x.id === 'sidebarSide')!.help), /“Arcadia” has its own, set below: on the right/);
   // A theme that draws one side: no field of its own.
   assert.equal(fields({}, { id: 'mine', name: 'Mine', settings: {}, layout: LEFT_ONLY }).some((x) => x.id.startsWith('sidebarSideOf:')), false);
 });

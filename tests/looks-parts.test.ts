@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
-import { builtinThemeHtml, builtinThemeSource, minifyThemeCss } from '../scripts/build.ts';
+import { builtinThemeHtml, builtinThemeSource, minifyThemeCss, withoutLibraryIcons } from '../scripts/build.ts';
 import { LOOK_PARTS, LOOK_SHAPES, SHARED, functionsOf, lostBy, ownParts, partNames, rulesFor, shapeFits, shapeFor, shapeSheets, sharedSheets, templateParts, themeText as text, withoutUnplayed, withOwnParts, type OwnParts } from '../scripts/look-parts.ts';
 
 const PARTS = Object.keys(LOOK_PARTS);
@@ -26,7 +26,7 @@ test('the marks change nothing: Arcadia as its files say, and a look that owns n
   for (const id of LOOKS) {
     const own = ownParts(id);
     if (own.css.size) continue;
-    assert.equal(builtinThemeSource(id), [...SHARED, ...shapeSheets(ARCADIA_LOOKS[id]), `${id}/look.css`].map(text).join('\n'), id);
+    assert.equal(builtinThemeSource(id), withoutLibraryIcons([...SHARED, ...shapeSheets(ARCADIA_LOOKS[id]), `${id}/look.css`].map(text).join('\n')), id);
   }
 });
 
@@ -183,7 +183,7 @@ test('the window\'s other shapes: each does all that Arcadia\'s parts do, its ru
     assert.match(html, new RegExp(`^<div class="arcadia look ${Object.keys(look).map((k) => `look-${k} `).join('')}luna"`));
     assert.deepEqual([sanitizeCss(css).errors, sanitizeCss(css).removed.length], [[], sanitizeCss(minifyThemeCss(sharedSheets(new Set(), look).join('\n'))).removed.length], shape);
   }
-  assert.throws(() => shapeFor('luna', 'dock'), /there's no shape dock \(taskbar, title-bar, /);
+  assert.throws(() => shapeFor('luna', 'shelf'), /there's no shape shelf \(taskbar, title-bar, /);
 });
 
 test('a shape without what it needs stops the build, and says what', () => {
@@ -191,5 +191,12 @@ test('a shape without what it needs stops the build, and says what', () => {
   assert.doesNotThrow(() => shapeFits('x', { strip: true, foot: true }, side('<div class="strip"></div><footer class="mine bar"></footer>')));
   assert.throws(() => shapeFits('x', { strip: true }, side('<div><div class="strip"></div></div>')), /`strip` needs a <div class="strip"> right in the sidebar, in x\/parts\/sidebar\.html/);
   assert.throws(() => shapeFits('x', { foot: true }, side('<footer class="taskbar"></footer>')), /`foot` lays the bottom row across the window: it keeps the class "bar"/);
+  const boxed = '<div class="list" data-swipe-box></div>';
+  assert.doesNotThrow(() => shapeFits('x', { side: true, lid: true, strip: true, foot: true }, side(`<div class="strip"></div><div class="side"></div><div class="lid"></div>${boxed}<footer class="bar"></footer>`)));
+  for (const at of ['side', 'lid']) {
+    assert.throws(() => shapeFits('x', { [at]: true }, side(boxed)), new RegExp(`\`${at}\` needs a <div class="${at}"> right in the sidebar`));
+    assert.throws(() => shapeFits('x', { [at]: true }, side(`<div class="${at}"></div>`)), /need the sidebar's list in a box of its own, <div class="list" data-swipe-box>/);
+  }
+  assert.throws(() => shapeFits('x', { bar: true, lid: true }, side(`<div class="lid"></div>${boxed}`)), /one of them/);
   assert.throws(() => shapeFits('x', { bar: true, strip: true }, side('<div class="strip"></div>')), /one of them/);
 });

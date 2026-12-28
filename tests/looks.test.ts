@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ARCADIA_LOOKS, PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
+import { ownBlocks } from '../app/shared/ui/own-surfaces.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
@@ -46,10 +47,14 @@ test('a look is put together whole: its parts and icons all placed, its classes 
     const css = sanitizeCss(builtinThemeCss(id), { files: [] });
     assert.deepEqual(css.errors, [], `${id}: its sheet accepted`);
     const own = ownParts(id);
-    if (!own.css.size) assert.ok(builtinThemeSource(id).startsWith(text('arcadia/theme.css')), `${id}: Arcadia's rules first`);
+    const arcadia = text('arcadia/theme.css'), source = builtinThemeSource(id);
+    if (!own.css.size) assert.ok(source.startsWith(arcadia.slice(0, arcadia.indexOf('\n.li .ai '))), `${id}: Arcadia's rules first`);
+    // (But for how its Library's icons move, 60 KB of it: those are Arcadia's alone.)
+    assert.doesNotMatch(html + source, /[."\s]ai-[a-z]/, `${id}: nothing of Arcadia's own icons`);
     // Its own rules are its own: each under its class, so nothing of one look reaches another.
+    // (What it says of what Margin draws itself is in blocks of its own: tests/own-surfaces.test.ts.)
     for (const [file, sheet] of [['look.css', text(`${id}/look.css`)], ...[...own.css].map(([part, css]) => [`parts/${part}.css`, css])]) {
-      for (const [, selector] of sheet.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+      for (const [, selector] of ownBlocks(sheet.replace(/\/\*[\s\S]*?\*\//g, '')).page.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
         if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
         assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}/${file}: ${selector.trim()}`);
       }

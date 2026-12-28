@@ -214,6 +214,12 @@ pub fn mac_bundle(id: &str) -> Option<&'static str> {
     get(id)?.mac?.bundles.first().copied()
 }
 
+/// The browser a Mac app is, by its bundle id: one of its editions here exactly (not one Margin doesn't host pages in,
+/// nor a web app it installed: `com.google.Chrome.app.…`).
+pub fn of_mac_bundle(bundle: &str) -> Option<&'static Browser> {
+    ALL.iter().find(|b| b.mac.is_some_and(|m| m.bundles.contains(&bundle)))
+}
+
 /// Any edition of a browser of that engine on the Mac (`com.google.Chrome`, `com.google.Chrome.canary`…).
 pub fn is_mac_app_of(engine: Engine, bundle: &str) -> bool {
     ALL.iter()
@@ -301,6 +307,9 @@ mod tests {
     fn a_browsers_editions_on_the_mac() {
         assert_eq!(mac_bundle("chrome"), Some("com.google.Chrome"));
         assert_eq!((mac_bundle("brave"), mac_bundle("vivaldi")), (Some("com.brave.Browser"), None));
+        let of = |bundle: &str| of_mac_bundle(bundle).map(|b| b.id);
+        assert_eq!((of("com.microsoft.edgemac"), of("org.mozilla.firefox")), (Some("edge"), Some("firefox")));
+        assert_eq!((of("com.google.Chrome.beta"), of("com.google.Chrome.app.abc"), of("com.a")), (None, None, None));
         for bundle in
             ["com.google.Chrome", "com.google.Chrome.canary", "com.microsoft.edgemac.Dev", "com.brave.Browser.beta"]
         {

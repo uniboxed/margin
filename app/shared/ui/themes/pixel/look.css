@@ -176,7 +176,7 @@
 .pixel .palette :is(.cap, .menu-keys, .badge) { border-radius: 0; }
 .pixel .menu-separator { height: 2px; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px); }
 .pixel .settings-category.selected { background: var(--k-select); }
-.pixel .settings-form :is(select, input:not(.toggle), textarea, .actions button) { border: 2px solid var(--ink-line); color: var(--fg); }
+.pixel .settings-form :is(select, input:not(.toggle), textarea, button) { border: 2px solid var(--ink-line); color: var(--fg); }
 .pixel .settings-form select {
   -webkit-appearance: none; appearance: none; padding-right: 26px;
   background: linear-gradient(var(--fg), var(--fg)) calc(100% - 13px) 12px / 2px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 11px) 10px / 6px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 9px) 8px / 10px 2px no-repeat, var(--card);

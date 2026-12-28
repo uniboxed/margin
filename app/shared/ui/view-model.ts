@@ -16,6 +16,8 @@
 // list, the space, the whole model) IS `prev`'s object. The renderer skips a
 // row whose item is the same object (ui/render.ts), so this is what keeps an
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
+import { pageCard } from './page-card.ts';
+import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
@@ -24,16 +26,18 @@ import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
-import { commandIcon, commandKeys } from './command-view.ts';
+import { matchOf } from '../../../extension/shared/ranking.ts';
+import { commandIcon, commandKeysOf } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
 import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
 import { spaceKeyCaps } from '../../../extension/shared/app-keys.ts';
 import type { InstalledApp } from '../../../extension/shared/apps.ts';
-import { CONFIRM_LABEL, SPACE_COLORS, menuItems } from './behaviors/menu-items.ts';
+import { CONFIRM_LABEL, SPACE_COLORS, SPACE_COLOR_NAMES, menuItems, profilesOf } from './behaviors/menu-items.ts';
+import { oneIcon } from './icon-text.ts';
 import type { MenuTarget } from './behaviors/menu-items.ts';
-import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, settingsFields } from './settings-form.ts';
+import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
 import { backgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
 import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
@@ -60,6 +64,8 @@ export type UiState = {
   fullPage?: boolean,
   sidebar?: SidebarState | null,
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
+    /** The tab whose address is edited (⌘L, or a click on it): what's chosen goes there in it, not in a new tab. */
+    inPlace?: number | string | null,
     /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
     split?: boolean,
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
@@ -67,7 +73,10 @@ export type UiState = {
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
      *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
-  toast?: { id: string, text: string } | null,
+  /** `action`: its one button's label (Undo), none without. */
+  toast?: { id: string, text: string, action?: string } | null,
+  /** What's being downloaded, for the Library button's mark (behaviors/downloads.ts): how much of it, 0 to 1 (null: not known). */
+  downloads?: { part: number | null } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
@@ -85,8 +94,9 @@ export type UiState = {
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
   picker?: PickerUi | null,
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
-  // (`fresh`: a space just made, switched to as its editor closes.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, theme?: string, confirmDelete?: boolean, fresh?: boolean } | null,
+  // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
+  // `colored`: a swatch pressed; `profile`: the one picked.)
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, confirmDelete?: boolean, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -104,6 +114,10 @@ export type UiState = {
   settingsNav?: boolean,
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
+  /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
+  settingsSearch?: string,
+  /** What Settings can put back while its page is open (ui/settings-form.ts). */
+  settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
   settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
@@ -120,7 +134,7 @@ export type UiState = {
    * Margin.app's own window: an item is being opened in the page area (its name, as the app says it): the page card's
    * loader; `bundleId`: the app whose icon it shows (the app's own, the browser's for a web item), from the state's `apps`.
    * */
-  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean, outside?: boolean } | null,
+  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean, outside?: boolean, failed?: boolean, browser?: PageBrowser | null, why?: string | null, activates?: boolean } | null,
   /**
    * Margin.app's own window: the keys an app reads as it starts still held as it's to be started (their symbols, the
    * app's name): the loader says to let go of them (`letGoWords`).
@@ -146,7 +160,7 @@ export type UiState = {
   library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean } | null,
   /**
    * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
-   * Space (or Choose a Theme). `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
+   * Space. `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
    * */
   newSpace?: { name: string, emoji: string, color: string, profile: string | null } | null,
 };
@@ -155,7 +169,7 @@ export type ViewModelInput = {
   state: Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any> | null,
   now?: number,
   ui?: UiState,
-  platform?: { browser?: string, os?: string, app?: boolean, features?: Record<string, any> },
+  platform?: { browser?: string, os?: string, app?: boolean, features?: Record<string, any>, browsers?: readonly import('./platform.ts').PageBrowser[] },
   settings?: Record<string, string | number | boolean>,
 };
 /**
@@ -167,26 +181,30 @@ export type ViewModelInput = {
 export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
   : /^margin:\/\/(settings|brief|themes)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
+/** What a row's speaker does, its name and tooltip; '' for a row with none. A muted tab keeps its speaker, crossed out, when it
+ *  falls silent: browsers differ in whether a muted tab still counts as playing, and it's the way to its sound. */
+export type RowSound = '' | 'Mute Tab' | 'Unmute Tab';
+const soundOf = (tab: { audible?: unknown, muted?: unknown } | null | undefined): RowSound => (tab?.muted ? 'Unmute Tab' : tab?.audible ? 'Mute Tab' : '');
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
   depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
   /** The row above it in the list as drawn is a tab of the same site (Transit draws such a run as one). */
   sameSite?: boolean,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean, pinned: false,
   open: boolean, notOpen: boolean, hasCustomTitle: boolean,
 };
 export type PinRow = Face & {
   kind: 'pin', isFolder: false, id: string, folderId: string | null, nested: boolean, depth: number,
   tabId: number | null, open: boolean, active: boolean, behind: boolean, away: boolean,
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: true,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean, pinned: true,
 };
 export type FavoriteRow = Face & {
   kind: 'favorite', id: string, scope: string,
   tabId: number | null, open: boolean, active: boolean, behind: boolean, away: boolean,
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean,
 };
 /** `columns`: how many tiles side by side, as Arc balances them; `few`: in a sidebar too narrow for that many. */
 export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number, few: number };
@@ -202,6 +220,10 @@ export type FolderCardView = {
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
+  /** As a tab's row. */
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean,
+  /** A tab of the list's (not a pin's or favorite's page, which Clear leaves open). */
+  loose: boolean,
 };
 export type SplitRow = {
   kind: 'split', isSplit: true, id: string, axis: 'horizontal' | 'vertical',
@@ -237,6 +259,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** Clear closes something: a tab's row, or a split with a tab of the list's in it. */
+  canClear: boolean,
   /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
   crowd: number,
   newTab: { active: boolean },
@@ -260,7 +284,8 @@ export type LibraryView = {
   open: boolean,
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
   shown: boolean,
-  section: string,
+  /** The section shown, and its name. */
+  section: string, label: string,
   sections: ({ id: string, label: string, active: boolean, extra: boolean }
     & Record<(typeof LIBRARY_SECTIONS)[number], boolean>)[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
@@ -276,7 +301,11 @@ export type LibraryView = {
    * drawn between `text` and `after`, as its "press the ✕ to archive it").
    * */
   boosts: boolean,
-  empty: { title: string, text: string, x: boolean, after: string } | null,
+  empty: { title: string, text: string, x: boolean, after: string, /** Nothing found: the command bar can look further. */ search: boolean } | null,
+  /** Said under the archive's last row once it's full: what it keeps ('': nothing to say). */
+  note: string,
+  /** A space edited on its card (its `editing`): the sidebar, out of sight, draws no editor of its own meanwhile. */
+  editing: boolean,
   /** Spaces: Arc's space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
   wide: boolean,
   spaces: LibrarySpaceCard[],
@@ -288,10 +317,12 @@ export type LibrarySpaceCard = {
   /** Its ground: a gradient of its background's colours (a space with one), else none (the theme's of its colour). */
   ground: string,
   pinned: (FolderRow | PinRow)[], today: TabRow[], hasPinned: boolean, hasToday: boolean,
+  /** This card's space is the one in the space editor. */
+  editing: boolean,
 };
 /** Arc's Create a Space while it's open (NewSpaceView). */
 export type NewSpaceView = {
-  name: string, emoji: string, color: string,
+  name: string, emoji: string, color: string, /** The colours it can have (`newSpace.color` with an id). */ colors: Swatch[],
   /** Margin.app's profiles of the space's browser (their names), the one chosen; none outside it. */
   hasProfiles: boolean, profile: string, profileId: string, /** "Profile: Work", its chip's label. */ profileLabel: string,
   /** A name typed: Create Space can make it (`cannotCreate`, its opposite, for aria-disabled). */
@@ -327,50 +358,57 @@ export type PaletteRow = {
 export type CommandPartRow = { id: string, text: string, isText: boolean, isSpace: boolean, isFolder: boolean, emoji: string, color: string };
 export type MenuRow = { id: string, label: string, separator: boolean, danger: boolean, confirming: boolean,
   /** Drawn, doing nothing (Arc's Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
-  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string };
+  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string,
+  /** A folder's or a space's own icon, '' for one with none; null for any other row (ui/behaviors/menu-items.ts). */
+  mark: string | null };
+type Swatch = { id: string, color: string, /** Its name, for a screen reader. */ label: string, selected: boolean };
 export type EditorView = {
   id: string, name: string, emoji: string, color: string,
-  colors: { id: string, color: string, selected: boolean }[],
+  colors: Swatch[],
   /** The themes the space can have (ui/space-theme.ts), the chosen one selected (none where each space's theme isn't
    * drawn: `hasThemes` false); `theme`: its id; `themeLabel`: the button to the theme store's words (`themes.open`
    * with the space's id: what's typed here is kept first). */
   themes: { id: string, name: string, selected: boolean }[], hasThemes: boolean, theme: string, themeLabel: string,
+  /** The browser profiles its new tabs can open in, where there are several (Margin.app's): the one chosen, its chip's label. */
+  hasProfiles: boolean, profile: string, profileId: string, profileLabel: string,
   canDelete: boolean, cannotDelete: boolean, confirmDelete: boolean, deleteLabel: string, deleteTitle: string,
-  labels: { title: string, name: string, emoji: string, colors: string, theme: string, save: string, cancel: string },
+  labels: { title: string, name: string, emoji: string, /** In the icon's field while there's none. */ addIcon: string, colors: string, theme: string, profile: string, save: string, cancel: string },
 };
 export type NoticeAction = { id: string, label: string, primary: boolean, danger: boolean };
-export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean };
+export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean, closeLabel: string };
 export type PromptView = NoticeView & { title: string };
-export type ToastView = { id: string, text: string };
+/** `action`: its one button's label (`toast.run` presses it), '' with none. */
+export type ToastView = { id: string, text: string, action: string, hasAction: boolean };
 export type MediaView = {
   id: string, source: 'tab' | 'app', tabId: number | string | null,
   title: string, subtitle: string, artwork: string | null, icon: string | null,
   letter: string, color: string, playing: boolean, paused: boolean, muted: boolean,
+  /** Its speaker's name and tooltip. */
+  sound: 'Mute' | 'Unmute' | 'Mute Tab' | 'Unmute Tab',
   canPrev: boolean, canNext: boolean,
 };
 type QuickSuggestion = Face & { id: string, selected: boolean, source: string };
 
-// A local shortlist for Quick Tab. Enter takes the field unchanged until a row is explicitly chosen.
+// A local shortlist for Quick Tab: the five that match best, by the command bar's rule (every word typed, in any order;
+// as good: as the sidebar has them). Enter takes the field unchanged until a row is explicitly chosen.
 function quickSuggestions(rows: (PinRow | FavoriteRow | TabRow)[], query: string, choice = -1): QuickSuggestion[] {
-  const result: QuickSuggestion[] = [];
-  const seen = new Set<string>();
-  const q = query.trim().toLowerCase();
-  if (!q) return result;
+  if (!query.trim()) return [];
+  const found = new Map<string, Omit<QuickSuggestion, 'id' | 'selected'> & { score: number }>();
   for (const row of rows) {
     const url = row.kind === 'tab' ? row.url : row.rootUrl || row.url;
-    if (!/^https?:\/\//i.test(url) || seen.has(url) || !(row.title + ' ' + url).toLowerCase().includes(q)) continue;
+    if (!/^https?:\/\//i.test(url) || found.has(url)) continue;
     let host;
     try {
       const parsed = new URL(url);
       if (parsed.username || parsed.password) continue;
       host = parsed.hostname;
     } catch { continue; }
-    const source = row.kind === 'favorite' ? 'Favorite' : row.kind === 'pin' ? 'Pinned' : 'Open tab';
-    result.push({ ...row, url, host, source, id: String(result.length), selected: choice === result.length });
-    seen.add(url);
-    if (result.length === 5) break;
+    const score = matchOf({ key: url, kind: row.kind === 'tab' ? 'tab' : 'pin', title: row.title, address: url, host: host.replace(/^www\./, '') }, query);
+    if (score === -Infinity) continue;
+    found.set(url, { ...row, url, host, score, source: row.kind === 'favorite' ? 'Favorite' : row.kind === 'pin' ? 'Pinned' : 'Tab' });
   }
-  return result;
+  return [...found.values()].sort((a, b) => b.score - a.score).slice(0, 5)
+    .map(({ score: _score, ...row }, i) => ({ ...row, id: String(i), selected: choice === i }));
 }
 
 export type PreviewView = {
@@ -400,14 +438,19 @@ export type LauncherView = {
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
   hasSettings: boolean,
 };
-export type SettingsFormView = { fields: import('./settings-form.ts').SettingsField[], hasFields: boolean };
+/**
+ * Margin's Settings form: `groups`, its fields under their headings (a card each), and `fields`, the same in one list
+ * with each heading a field of its own (`isGroup`).
+ */
+export type SettingsFormView = { fields: import('./settings-form.ts').SettingsField[], groups: import('./settings-form.ts').SettingsGroup[], hasFields: boolean };
 /**
  * Settings as its own page (Margin.app's Settings tab, the new-tab page's #settings), as macOS's System Settings: its
  * categories for a sidebar (`is…`: which one, for a theme's icon), the one shown (`current`) beside them, its fields
- * in `settingsForm`. Every word is Margin's.
+ * in `settingsForm`. `search`: its search field (`m-input="settings-search"`); while something's typed there
+ * (`searching`), no category is chosen, `current` says what was found, and `settingsForm` has that. Every word is Margin's.
  */
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
-export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView };
+export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
   version: number,
   ready: boolean,
@@ -458,6 +501,8 @@ export type ViewModel = {
   notice: NoticeView | null,
   prompt: PromptView | null,
   toast: ToastView | null,
+  /** Something is being downloaded, and how much of it has come (0 to 1; 0 while that isn't known, `unsure`): no names. */
+  downloading: { part: number, unsure: boolean } | null,
   media: MediaView | null, mediaDeck: MediaView[], updateAvailable: boolean,
   preview: PreviewView | null,
   split: ActiveSplitView | null,
@@ -548,6 +593,7 @@ function tabRow(state: State, t: any): TabRow {
     away: open && !!t.away,
     audible: open && !!t.audible,
     muted: open && !!t.muted,
+    sound: open ? soundOf(t) : '',
     asleep: open && !!t.sleeping,
     loading: open && isLoading(t),
     pinned: false,
@@ -580,6 +626,7 @@ function pinRow(state: State, p: any, nested: boolean, depth: number = nested ? 
     hasCustomTitle: !!custom,
     audible: !!tab?.audible,
     muted: !!tab?.muted,
+    sound: soundOf(tab),
     asleep: !!tab?.sleeping,
     loading: isLoading(tab),
     pinned: true,
@@ -604,6 +651,7 @@ function favoriteRow(state: State, f: any): FavoriteRow {
     hasCustomTitle: !!custom,
     audible: !!live?.audible,
     muted: !!live?.muted,
+    sound: soundOf(live),
     asleep: !!live?.sleeping,
     loading: isLoading(live),
   };
@@ -629,13 +677,6 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const offered = settingsCategoriesOffered(platform?.features);
   const named = briefPage ? 'brief' : categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
-  if (settingsPage) {
-    const categories = offered.map((c) => ({
-      id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
-    }));
-    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current: categories.find((c) => c.selected)! };
-  }
   // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
   // category shown's fields only.
   // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
@@ -643,9 +684,20 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
-  const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
-  const settingsForm = { fields, hasFields: fields.length > 0 };
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
+  const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
+  if (settingsPage) {
+    const row = (c: { id: string, label: string, help: string }, selected: boolean) => ({
+      id: c.id, label: c.label, help: c.help, selected,
+      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
+    });
+    const categories = offered.map((c) => row(c, !searching && c.id === category));
+    const found = fields.filter((f) => !f.isGroup && !f.joined).length;
+    const current = searching ? row({ id: 'search', label: 'Search', help: found ? `${found} setting${found === 1 ? '' : 's'} found.` : `No settings match “${query.trim().slice(0, 60)}”.` }, true) : categories.find((c) => c.selected)!;
+    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current, canSearch: !briefPage && !!ui.settingsNav, searchLabel: 'Search Settings', query, searching };
+  }
+  const settingsForm = { fields, groups: groupsOf(fields), hasFields: fields.length > 0 };
   return { settingsTab, settingsForm };
 }
 
@@ -698,7 +750,8 @@ function fresh(input: ViewModelInput): ViewModel {
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
   const notice = ui.notice ? noticeView(ui.notice) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
-  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140) } : null;
+  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140), action: String(ui.toast.action ?? '').slice(0, 24), hasAction: !!ui.toast.action } : null;
+  const downloading = ui.downloads ? { part: ui.downloads.part ?? 0, unsure: ui.downloads.part == null } : null;
   const gesture = ui.gesture ? gestureView(ui.gesture) : null;
   // (Margin's own words: the name is the app's or the item's, as Margin.app says it.)
   const loadingName = ui.pageOpening ? String(ui.pageOpening.name ?? '').slice(0, 120) : '';
@@ -710,25 +763,27 @@ function fresh(input: ViewModelInput): ViewModel {
   // takes it back.)
   // (Its app has only minimized windows (Tirth, 2026-12-03): saying so, with Show it here when its window can be brought
   // back, else that it can't be shown here.)
-  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07): saying so, with Open in Margin.)
+  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07); or it couldn't be shown: page-card.ts.)
   const minimized = ui.pageOpening?.minimized === true;
   const restorable = minimized && ui.pageOpening?.restorable === true;
   const outside = ui.pageOpening?.outside === true;
-  const loadingLabel = minimized ? (restorable ? `${loadingName || 'This app'} is minimized.` : `${loadingName || 'This app'} is minimized and can't be shown here.`)
-    : outside ? `${loadingName || 'This app'} is open outside Margin.`
+  const { browser: cardBrowser = null, why: cardWhy = null, activates = false } = ui.pageOpening ?? {};
+  const card = minimized || outside || ui.pageOpening?.failed === true
+    ? pageCard({ state: minimized ? 'minimized' : outside ? 'outside' : 'failed', name: loadingName, browser: cardBrowser, why: cardWhy, restorable, activates }) : null;
+  const loadingLabel = card ? card.label
     : ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
   // (The keys an app reads as it starts held: its loader says to let go of them, its start waits for them.)
   // (Margin's start too: its default browser waits for them as any app; its name, never "Getting you started".)
-  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !minimized && !outside ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
+  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !card ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
   const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null, ...(minimized ? { minimized, restorable } : {}) } : null;
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
-      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
     };
   }
@@ -793,6 +848,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // Combined Split View rows (Arc's single capsule row in the sidebar for 2–4 panes):
   const splitMemberIds = new Set<string>();
   const splits: SplitRow[] = [];
+  const listed = new Set(rawToday.map((t) => String(t.id)));
   // Each split's panes by both their ids (the pane's, its tab's), for its place in the list (`rows`).
   const membersOf = new Map<string, string[]>();
   // Open tabs by their Margin tab's id (a pane named so), indexed once a split asks (the first with an id, as find).
@@ -824,6 +880,11 @@ function fresh(input: ViewModelInput): ViewModel {
           || !!(kept && kept.id === ui.switchingTo),
         ratio,
         percent: Math.round(ratio * 1000) / 10,
+        audible: !!live?.audible,
+        muted: !!live?.muted,
+        sound: soundOf(live),
+        asleep: !!live?.sleeping,
+        loose: listed.has(String(tabId)),
       });
     });
     if (panes.length < 2) continue;
@@ -933,6 +994,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
     newTab: { active: !!view.newTab.active },
@@ -946,17 +1008,10 @@ function fresh(input: ViewModelInput): ViewModel {
   let newSpace: NewSpaceView | null = null;
   const ns = ui.newSpace;
   if (ns && typeof ns === 'object' && typeof ns.color === 'string' && HEX_COLOR.test(ns.color)) {
-    const browser = typeof state.spaces[chip?.index ?? -1]?.browser === 'string' && state.spaces[chip!.index].browser ? state.spaces[chip!.index].browser as string : DEFAULT_BROWSER;
-    const names = known?.names?.[browser];
-    const ids = names && typeof names === 'object' ? Object.keys(names).filter((id) => typeof names[id] === 'string') : [];
-    const own = state.spaces[chip?.index ?? -1]?.profile;
-    const fallback = known?.fallback?.[browser];
-    const profileId = [ns.profile, own, fallback].find((id) => typeof id === 'string' && ids.includes(id)) as string | undefined ?? ids[0] ?? '';
+    const profiles = profileView(state.spaces[chip?.index ?? -1], input.platform?.features, ns.profile);
     const name = String(ns.name ?? '').slice(0, 40);
     newSpace = {
-      name, emoji: String(ns.emoji ?? '').slice(0, 8), color: ns.color,
-      hasProfiles: ids.length > 0, profile: profileId ? String(names![profileId]).slice(0, 40) : '', profileId,
-      profileLabel: profileId ? `Profile: ${String(names![profileId]).slice(0, 40)}` : 'Profile',
+      name, emoji: oneIcon(ns.emoji), color: ns.color, colors: swatches(ns.color), ...profiles, hasProfiles: profiles.count > 0,
       canCreate: name.trim() !== '', cannotCreate: name.trim() === '',
     };
     space.color = ns.color;
@@ -997,8 +1052,11 @@ function fresh(input: ViewModelInput): ViewModel {
       const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-        const icon = arcadiaBuilt(ui.theme?.id) ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
-        return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
+        const built = arcadiaBuilt(ui.theme?.id);
+        const icon = built ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+        // (Where Margin draws the rows' icons, a folder's or a space's own is one of them, and out of its words.)
+        const own = built && i.plain !== undefined ? { label: i.plain, hint: i.hint && i.plain, keys: i.keys } : i;
+        return { id: i.id, label: confirming ? CONFIRM_LABEL : own.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: own.hint ?? '', keys: own.keys ?? '', hasKeys: !!own.keys, icon: icon ?? '', mark: i.mark ?? null };
       });
       const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
       const parent = split < 0 ? rows : rows.slice(0, split);
@@ -1039,12 +1097,18 @@ function fresh(input: ViewModelInput): ViewModel {
     // (The one picked in the editor, if it's there; else the theme the space is drawn with.)
     const choices = spaceThemesOn(input.platform?.features) ? themeChoices(input.platform?.features) : [];
     const editorTheme = choices.some((c) => c.id === ui.editor?.theme) ? ui.editor.theme! : spaceThemeId(edited, state.settings, input.platform?.features, choices);
+    const profiles = profileView(edited, input.platform?.features, ui.editor.profile);
+    // (A swatch pressed: the space drawn in it at once, saved or not.)
+    if (ui.editor.colored && HEX_COLOR.test(ui.editor.color)) {
+      if (space.id === edited.id) space.color = ui.editor.color;
+      for (const sp of spaces) if (sp.id === edited.id) sp.color = ui.editor.color;
+    }
     editor = {
       id: edited.id,
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, selected: color === ui.editor?.color })),
+      colors: swatches(ui.editor.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
@@ -1123,7 +1187,9 @@ function fresh(input: ViewModelInput): ViewModel {
       pausedAt: null,
     });
   }
-  const eligible = backgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
+  // (Every pane of the split on screen is in sight, not just the one with the focus.)
+  const inSight = [current?.id, ...(splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
+  const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {
@@ -1147,6 +1213,7 @@ function fresh(input: ViewModelInput): ViewModel {
       playing: !!pickedMedia.playing,
       paused: !pickedMedia.playing,
       muted: !!pickedMedia.muted,
+      sound: `${pickedMedia.muted ? 'Unmute' : 'Mute'}${pickedMedia.source === 'tab' ? ' Tab' : ''}`,
       canPrev: !!pickedMedia.canPrev,
       canNext: !!pickedMedia.canNext,
     });
@@ -1232,6 +1299,7 @@ function fresh(input: ViewModelInput): ViewModel {
     notice,
     prompt,
     toast,
+    downloading,
     media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true,
     preview,
     split,
@@ -1242,7 +1310,7 @@ function fresh(input: ViewModelInput): ViewModel {
     settingsTab,
     settings,
     platform,
-    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : [], arcadiaBuilt(ui.theme?.id)),
+    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces, editor?.id) : [], arcadiaBuilt(ui.theme?.id)),
     newSpace,
   };
 }
@@ -1252,7 +1320,7 @@ function noticeView(n: any): NoticeView {
   const actions = (Array.isArray(n.actions) ? n.actions : []).slice(0, 4).map((a: { id?: unknown, label?: unknown, primary?: unknown, danger?: unknown } | null, i: number) => ({ // (the host's: anything)
     id: String(a?.id ?? `a${i}`), label: String(a?.label ?? ''), primary: !!a?.primary, danger: !!a?.danger,
   }));
-  return { id: String(n.id), text: String(n.text ?? ''), actions, hasActions: actions.length > 0 };
+  return { id: String(n.id), text: String(n.text ?? ''), actions, hasActions: actions.length > 0, closeLabel: 'Close' };
 }
 
 /** A gesture's view (GestureView). */
@@ -1283,6 +1351,9 @@ const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, 
   archive: { title: 'Nothing here yet!', text: 'Hover your mouse over a tab and press the ', x: true, after: ' to archive it.' },
 };
 
+// The archive keeps this many (margin-core library/model/kept.rs ARCHIVE_CAP).
+const ARCHIVE_KEEPS = 200;
+
 /** The Library as the theme draws it (LibraryView): its rail, the section shown, its archived tabs by day. */
 export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = [], expanded = false): LibraryView {
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
@@ -1310,16 +1381,16 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
       items.push({ ...row, kind: 'archived', day: false });
     }
   }
-  const words = (w: { title: string, text: string, x?: boolean, after?: string }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '' });
+  const words = (w: { title: string, text: string, x?: boolean, after?: string, search?: boolean }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '', search: !!w.search });
   const empty = !LIBRARY_EMPTY[section] || (expanded && !isArchive) ? null
     : isArchive && groups.length ? null
-    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d` })
+    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d`, search: true })
     : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
     : words(LIBRARY_EMPTY[section]);
   return {
     open: !!ui?.open,
     shown: !!ui?.open || !!ui?.peek,
-    section,
+    section, label: LIBRARY_LABELS[section],
     sections: LIBRARY_SECTIONS.map(id => ({ id, label: LIBRARY_LABELS[id], active: id === section,
       extra: id === 'routing' || id === 'easels', routing: id === 'routing', easels: id === 'easels',
       media: id === 'media', downloads: id === 'downloads', spaces: id === 'spaces', boosts: id === 'boosts',
@@ -1329,6 +1400,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
+    note: isArchive && archive.length >= ARCHIVE_KEEPS && !filtered && !query.trim() ? `Margin keeps your last ${ARCHIVE_KEEPS} archived tabs.` : '',
+    editing: !!ui?.open && cards.some((c) => c.editing),
     wide: section === 'spaces',
     spaces: cards,
   };
@@ -1336,7 +1409,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
 
 // The Library's Spaces cards (Arc's space manager): each space's sidebar as it'd show in this window (its folders and
 // pins, its today's tabs), from the sidebar's own rules (shared/view.ts sidebar), only while the section is shown.
-function libraryCards(state: State, windowId: number | null, tabId: number | null, chips: { id: string, name: string, emoji: string, iconless: boolean, color: string, active: boolean, profile: string, hasProfile: boolean }[]): LibrarySpaceCard[] {
+function libraryCards(state: State, windowId: number | null, tabId: number | null, chips: { id: string, name: string, emoji: string, iconless: boolean, color: string, active: boolean, profile: string, hasProfile: boolean }[], edited?: string): LibrarySpaceCard[] {
   return chips.map((chip) => {
     const shown = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [windowId as number]: chip.id } } as State;
     const v = V.sidebar(shown, windowId, tabId, {});
@@ -1356,6 +1429,7 @@ function libraryCards(state: State, windowId: number | null, tabId: number | nul
       profile: chip.profile, hasProfile: chip.hasProfile,
       ground: colors.length > 1 ? `linear-gradient(180deg, ${colors.join(', ')})` : colors.length ? colors[0] : '',
       pinned, today, hasPinned: pinned.length > 0, hasToday: today.length > 0,
+      editing: chip.id === edited,
     };
   });
 }
@@ -1398,11 +1472,20 @@ function agoInWords(ts: number, now: number) {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
+/** Margin's eight space colours, the one chosen marked. */
+const swatches = (chosen: string): Swatch[] => SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i], selected: color === chosen }));
+/** A space's browser profile, by name, as its chip says it. */
+function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
+  const { list, id } = profilesOf(space, features, picked);
+  const profile = list.find((p) => p.id === id)?.name ?? '';
+  return { count: list.length, profile, profileId: id, profileLabel: profile ? `Profile: ${profile}` : 'Profile' };
+}
+
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', folderIcon: 'Folder icon', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View' });
-const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
+const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
 // The rows with Arc's arrow box on the right: those that switch to something (a tab, a pin, an app); none on a past
@@ -1428,6 +1511,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
   const site = siteById(p.site);
   if (site) return { site: { name: site.name, color: site.color, ink: siteInk(site), verb: siteVerb(site) }, siteHint: null };
   const named = p.open ? siteFor(p.query ?? '') : null;
+  // (Nothing typed: what Tab does there, Margin's commands.)
+  if (p.open && !(p.query ?? '').trim()) return { site: null, siteHint: { name: 'Actions', verb: '' } };
   return { site: null, siteHint: named ? { name: named.name, verb: siteVerb(named) } : null };
 }
 
@@ -1447,7 +1532,8 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   const features = platform?.features ?? null;
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
-    keyFor: (command: string) => commandKeys(command, state?.settings, features?.shortcuts ?? null),
+    inPlace: ui.palette?.inPlace ?? null,
+    keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
   };
@@ -1606,7 +1692,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         sectionStart: !!item.sectionStart,
         isCommand, glyph, parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
         iconLight: isCommand ? commandIcon(glyph, true, compact, ui.theme?.marks) : null,
-        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
+        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: item.disabled === true,
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });

@@ -27,6 +27,7 @@ import {
   pinchAnchor, pinched, placeArea, placeOf, restAfterDrag, restAt, restPoint, screenOf, sizeAt, sizeClass,
 } from './pip-motion.ts';
 import { hoverMarks } from './hover-marks.ts';
+import { ownVars, type OwnLook } from './own-tokens.ts';
 
 export type PipView = {
   id: number, title: string, host: string, manual: boolean,
@@ -122,6 +123,20 @@ m-pip[m-tucked="right"] [m-pip-tab] svg{transform:scaleX(-1)}
 @keyframes m-pip-out{from{opacity:1;scale:1}to{opacity:0;scale:.92}}
 @media (prefers-reduced-motion:reduce){m-pip{animation-name:m-pip-fade}m-pip[m-closing]{animation:none;opacity:0}m-pip button{transition:none}}
 @keyframes m-pip-fade{from{opacity:0}to{opacity:1}}
+/* In the theme's look (ui/own-tokens.ts): its corners and edge, its buttons, its accent on the scrubber (the dark
+   one: it lies on the video). The film stays as it is. */
+m-pip[m-own]{border-radius:min(var(--own-r),24px);font-family:var(--own-font,system-ui),system-ui,sans-serif}
+m-pip[m-own]::after{border:var(--own-edge);box-shadow:none}
+m-pip[m-own] :is([m-pip-glass],[m-pip-skip],[m-pip-mute],[m-pip-rate]){-apple-visual-effect:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--own-button);color:var(--own-on-button);border:var(--own-button-edge);border-radius:var(--own-button-r)}
+m-pip[m-own] [m-pip-play][m-pip-play]{background:var(--own-main);color:var(--own-on-main)}
+m-pip[m-own] [m-pip-scrub]{color-scheme:dark}
+m-pip[m-own] [m-pip-scrub] i{border-radius:min(var(--own-button-r),4px)}
+m-pip[m-own] [m-pip-scrub] i b{border-radius:0;background:var(--own-key)}
+m-pip[m-own] [m-pip-tab]{background:var(--own-paper);color:var(--own-ink)}
+m-pip[m-own=raised]::after{border:0;box-shadow:inset 1px 1px var(--own-hi),inset -1px -1px #000,inset -2px -2px var(--own-lo)}
+m-pip[m-own=raised] :is([m-pip-glass],[m-pip-skip],[m-pip-mute],[m-pip-rate]){box-shadow:inset 1px 1px var(--own-hi),inset -1px -1px #000,inset -2px -2px var(--own-lo)}
+m-pip[m-own=raised] button[m-hover]{transform:none}
+m-pip[m-own=raised] button:active{transform:none;box-shadow:inset 1px 1px #000,inset -1px -1px var(--own-hi),inset 2px 2px var(--own-lo)}
 `;
 
 // SF-like glyphs, drawn here (no icon font): play, pause, 10 s back and on, close, back to the tab, speaker, chevron.
@@ -183,6 +198,18 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     (doc.head ?? doc.documentElement).appendChild(s);
   }
 
+  // The theme's look (null: its own, above), kept for each one opened.
+  let look: OwnLook | null = null;
+  let dressed: string[] = [];
+  function dress(e: HTMLElement) {
+    for (const name of dressed) e.style.removeProperty(name);
+    const vars = look ? ownVars(look) : {};
+    dressed = Object.keys(vars);
+    for (const name of dressed) e.style.setProperty(name, vars[name]);
+    e.style.colorScheme = look ? look.mode ?? 'light dark' : '';
+    if (look) e.setAttribute('m-own', look.light.hi ? 'raised' : ''); else e.removeAttribute('m-own');
+  }
+
   function build() {
     style();
     const e = doc.createElement('m-pip');
@@ -196,6 +223,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
         <div m-pip-middle><button m-pip-skip="-10" title="Back 10 seconds">${svg('back10')}</button><button m-pip-play m-pip-glass title="Play">${svg('play')}</button><button m-pip-skip="10" title="Forward 10 seconds">${svg('fwd10')}</button></div>
         <div m-pip-bottom><span m-pip-time>0:00</span><div m-pip-scrub title="Seek"><i><b></b></i></div><button m-pip-rate title="Playback Speed">1×</button><button m-pip-mute title="Mute">${svg('sound')}</button></div>
       </div>`;
+    dress(e);
     canvas = e.querySelector('canvas');
     ctx = canvas?.getContext('2d', { alpha: false }) ?? null;
     listen(e);
@@ -685,6 +713,8 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
   return {
     show,
     frame,
+    /** What it's drawn in: the theme's look, or null for its own. */
+    look(to: OwnLook | null) { look = to; if (el) dress(el); },
     drag: dragAt,
     pinch,
     wheelPhase,
