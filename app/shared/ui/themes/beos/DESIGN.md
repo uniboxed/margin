@@ -57,10 +57,11 @@ message comes down, the pole's stripes slide. All of it stands still with Reduce
 - **Sidebar:** the Deskbar in its expando form: the leaf's place is the space's name, then the tray, then the list.
 - **Favorites:** Replicants in the tray. **Player:** the CD player, its display in seven segments. **Spaces:** the Workspaces board.
 - **Page:** a NetPositive window: site's icon, address, green arrows. In a split each pane has a tab of its own.
-- **Command bar:** Tracker's Find. **Library, New Tab, a closed folder's card:** folder windows, with column heads and a count.
+- **Command bar:** Tracker's Find. **Library, New Tab, a closed folder's card:** folder windows, with column heads. (No count in the corner: a theme can't be sure of one.)
 - **Settings:** the preferences panels: groups, labels at the right of their column, check boxes, pop-ups.
 - **Edit Theme Color:** Backgrounds, the colors on its monitor. **Questions:** the alert, a dark stripe with its icon half over it.
-- **Waiting:** the Status window. **Hints:** the pale yellow ones.
+- **Waiting:** the Status window; where one button helps, the alert. **Hints:** the pale yellow ones.
+- **Easels:** a folder of icons; an open one is a paint program with no tab, as its name is typed in its bar. **Boosts:** a small window of tools.
 
 ## Its options
 
