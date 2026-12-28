@@ -3,7 +3,7 @@
 .blocks m-menu { --m-exit: 0; color: var(--k-fg); font: 600 13px/20px var(--k-font); }
 .blocks m-menu[m-closing] { --m-exit: 1; }
 .blocks .menu-slot:focus { outline: none; }
-.blocks .tab-menu { box-sizing: border-box; min-width: min(224px, 100vw - 8px); max-width: min(344px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: var(--l2) solid var(--line); background: var(--paper); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.blocks .tab-menu { box-sizing: border-box; min-width: min(224px, 100vw - 8px); max-width: min(344px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: var(--l2) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
 .blocks .tab-menu.child { position: absolute; width: max-content; }
 .blocks m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .blocks m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 .blocks m-menu[m-stacked] { visibility: hidden; }

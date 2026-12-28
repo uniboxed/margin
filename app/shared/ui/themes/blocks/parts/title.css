@@ -1,6 +1,6 @@
 /* The space's name: the tallest field of the column, its plane of color as wide as the rows' icons and half again. */
 .blocks .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 78px; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); --on-space: #ffffff; }
-@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .space-title { --on-space: oklch(from var(--space-color) calc((0.67 - l) * 1000) 0 0); } }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .space-title { --on-space: oklch(from var(--space-color) calc((0.565 - l) * 1000) 0 0); } }
 .blocks .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: end center; box-sizing: border-box; width: 56px; padding: 0 0 11px; border-right: var(--l2) solid var(--line); background: var(--space-color); color: var(--on-space); font-size: 18px; line-height: 22px; }
 .blocks .margin-sidebar .title-chevron { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: grid; place-items: end center; padding: 0 0 13px; border-radius: 0; background: var(--space-color); color: var(--on-space); opacity: 0; }
 .blocks .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }

@@ -16,9 +16,9 @@
   .find input { height: 34px; padding: 0 10px 0 34px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); }
   .find > svg { z-index: 1; opacity: 1; }
   .groups { gap: 0; }
-  .groups button { height: 34px; border-radius: 0; font-weight: 700; }
+  .groups button { height: 34px; border-radius: 0; box-shadow: none; font-weight: 700; }
   .groups button:hover:not(.ui-on) { background: var(--k-hover); }
-  .groups button.ui-on { background: var(--red); color: #ffffff; }
+  .groups button.ui-on { background: var(--red); box-shadow: none; color: #ffffff; }
   .ui-tabs { gap: 2px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); }
   .ui-tabs button { height: 30px; padding: 0 12px; border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); font-weight: 700; }
   .ui-tabs button:hover { background: var(--k-hover); }

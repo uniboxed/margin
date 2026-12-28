@@ -15,7 +15,7 @@
 
 .blocks .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: var(--l1); height: auto; background: var(--line); }
 .blocks .margin-sidebar .chip { position: relative; flex: 1 1 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 26px; max-width: none; height: auto; margin: 0; padding: 0; border-radius: 0; font-size: 14px; line-height: 1; --on-chip: #ffffff; }
-@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .chip { --on-chip: oklch(from var(--chip-color, var(--space-color)) calc((0.67 - l) * 1000) 0 0); } }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .chip { --on-chip: oklch(from var(--chip-color, var(--space-color)) calc((0.565 - l) * 1000) 0 0); } }
 .blocks .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; min-width: 0; overflow: hidden; display: grid; place-items: center; padding: 0 0 6px; background: linear-gradient(var(--chip-color, var(--space-color)), var(--chip-color, var(--space-color))) 0 100% / 100% 6px no-repeat, var(--paper); color: var(--k-fg); }
 .blocks .margin-sidebar .chip-face::before, .blocks .margin-sidebar .chip-face::after { content: none; }
 .blocks .margin-sidebar .chip-icon { position: relative; display: block; }

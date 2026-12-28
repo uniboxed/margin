@@ -13,6 +13,8 @@
   .ui-foot button { min-height: 36px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 13px/18px var(--k-font); }
   .ui-foot button:enabled:hover { background: var(--k-hover); }
   .ui-foot button.ui-on, .ui-foot button[aria-pressed=true] { background: var(--red); color: #ffffff; }
+  article > button { border: 2px solid var(--line); border-radius: 0; background: var(--gray); color: var(--k-fg); }
+  article > button:hover { background: var(--k-press); color: var(--k-fg); }
   .swatch, .swatch i, .swatch span { border-radius: 0; }
   small, output { font: 500 13px/18px var(--k-font); opacity: 1; }
   .more summary { width: 34px; height: 34px; border-radius: 0; }

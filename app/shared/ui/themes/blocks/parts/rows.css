@@ -66,7 +66,7 @@
 /* A tab opened from another: the line at its edge gets thicker. */
 .blocks .margin-sidebar .tab.child-tab { border-left: min(calc(var(--tab-depth, 1) * 10px), 30%) solid var(--line); }
 .blocks .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound) { visibility: hidden; }
-.blocks .margin-sidebar .m-renaming { --mark: var(--yellow); --mark-fg: #0c0c0e; text-overflow: clip; }
+.blocks .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--yellow) 99%, transparent); --mark-fg: #0c0c0e; text-overflow: clip; }
 .blocks .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -34px; }
 .blocks .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
 
@@ -123,6 +123,23 @@
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .row-sound { border-right-width: 0; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(5) { grid-column: span 2; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(6) { grid-column: span 4; border-right-width: 0; }
+/* (Fewer of them, or a split between: what stands last before the end or the split takes the room that's left.) */
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(2), :nth-child(5)):is(:last-child, :has(+ .split-row)) { grid-column: span 6; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(3):is(:last-child, :has(+ .split-row)) { grid-row: span 4; }
+/* (After a split the composition begins anew.) */
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) { grid-column: span 4; grid-row: span 4; border-right-width: var(--l1); }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) > .title { -webkit-line-clamp: 3; margin: 0 12px 11px; font-size: 22px; line-height: 23px; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:is(:nth-child(4), :nth-child(5)) { grid-column: span 2; grid-row: span 2; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(6) { grid-column: span 6; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3):is(:last-child, :has(+ .split-row)) { grid-column: span 6; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(4):is(:last-child, :has(+ .split-row)) { grid-row: span 4; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(3) ~ .tab:nth-child(4) { grid-column: span 4; border-right-width: var(--l1); }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(3) ~ .tab:nth-child(5) { grid-column: span 2; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(3) ~ .tab:nth-child(6) { grid-column: span 6; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(3) ~ .tab:nth-child(4):is(:last-child, :has(+ .split-row)) { grid-column: span 6; grid-row: span 2; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(4) ~ .tab:nth-child(5) { grid-column: span 2; border-right-width: var(--l1); }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(4) ~ .tab:nth-child(6) { grid-column: span 4; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(4) ~ .tab:nth-child(5):is(:last-child, :has(+ .split-row)), .blocks .margin-sidebar .tabs > .split-row:nth-child(5) ~ .tab:nth-child(6) { grid-column: span 6; border-right-width: 0; }
 
 /* A split: its pages in cells side by side in one row. */
 .blocks .split-row { position: relative; flex: none; display: flex; align-items: stretch; gap: var(--l1); box-sizing: border-box; height: var(--k-row); margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1); border-radius: 0; background: var(--line); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
@@ -131,8 +148,14 @@
 .blocks .split-pane-btn:hover { background: var(--k-hover); }
 .blocks .split-pane-btn.asleep { background: var(--gray); }
 .blocks .split-row.active .split-pane-btn { background: var(--k-behind); }
-.blocks .split-row.active .split-pane-btn.active { background: linear-gradient(var(--paper), var(--paper)) 0 0 / var(--cell) 100% no-repeat, var(--red); color: #ffffff; font-weight: 700; }
-.blocks .split-row.active .split-pane-btn.active > .title { padding-left: 2px; }
+.blocks .split-row.active .split-pane-btn.active { padding-left: 9px; background: var(--red); color: #ffffff; font-weight: 700; }
+.blocks .split-row.active .split-pane-btn.active > .avatar { box-shadow: 0 0 0 9px var(--paper); }
+.blocks .split-row.active .split-pane-btn.active > .avatar.app { box-shadow: 0 0 0 7px var(--paper); }
+@container (min-width: 65px) {
+  .blocks .split-row.active .split-pane-btn.active > .avatar { box-shadow: 0 0 0 9px var(--paper), 2px 0 0 9px var(--line); }
+  .blocks .split-row.active .split-pane-btn.active > .avatar.app { box-shadow: 0 0 0 7px var(--paper), 2px 0 0 7px var(--line); }
+  .blocks .split-row.active .split-pane-btn.active > .title { padding-left: 10px; }
+}
 .blocks .split-pane-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .blocks .split-pane-btn > .title { flex: 1; min-width: 0; }
 .blocks .margin-sidebar .split-pane-btn > .row-sound { width: 26px; margin: 0 -8px 0 0; }
@@ -150,7 +173,7 @@
 }
 
 /* Dragged: the plane picked up in its lines; where it goes, a heavy line of blue. */
-.blocks .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { outline: 4px solid var(--line); outline-offset: 0; transition: none; will-change: transform; }
+.blocks .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { min-width: 210px; outline: 4px solid var(--line); outline-offset: 0; transition: none; will-change: transform; }
 .blocks .margin-sidebar .m-drag-ghost .icon, .blocks.m-dragging .margin-sidebar :is(.tab, .pin):hover .icon, .blocks.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }
 .blocks.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .m-drop-into, .folder.open) { --row: var(--paper); }
 .blocks.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 0; }

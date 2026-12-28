@@ -16,7 +16,11 @@
 .blocks .site-card :is(section, footer) button { justify-content: center; height: 44px; padding: 0; background: var(--paper); }
 .blocks .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: var(--l1) solid var(--line); }
 .blocks .site-card .site-manage { grid-column: 1/-1; }
+.blocks .site-card .site-tiles { background: var(--gray); overflow: hidden; }
+.blocks .site-card .site-tiles > * { box-shadow: 0 0 0 var(--l1) var(--line); }
 .blocks .site-tiles > div { position: relative; }
+.blocks .site-card .site-tiles > button:not(.site-manage) { height: 56px; }
+.blocks m-site-panel > div > div { border-top: var(--l1) solid var(--line); }
 .blocks .site-card .site-tiles > div > button:first-child { width: 100%; height: 56px; padding: 0; background: var(--paper); }
 .blocks .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
 .blocks .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; padding: 0; background: var(--blue); color: #ffffff; }
@@ -25,6 +29,7 @@
 .blocks .site-setting > * { pointer-events: none; }
 .blocks .site-setting small { padding: 0; line-height: 16px; }
 .blocks .site-setting svg.k-i { flex: none; box-sizing: border-box; width: 46px; height: 100%; padding: 14px 15px; border-right: var(--l1) solid var(--line); background: var(--red); color: #ffffff; }
+.blocks .site-setting:not([aria-pressed]) svg.k-i { background: var(--blue); }
 .blocks .site-setting[aria-pressed=false] svg.k-i { background: var(--gray); color: var(--k-fg); }
 .blocks .site-card .site-setting[aria-pressed]::after { content: none; }
 .blocks .site-card .site-setting[aria-pressed=true] { color: inherit; }
@@ -39,6 +44,10 @@
   .ui-title { font: 700 14px/20px var(--k-font); }
   .ui-heading { font: 400 14px/18px var(--display); }
   .ui-tool, .ui-row, .ui-button { border: 0; }
+  .site-setting { border-top: 2px solid var(--line); }
+  .ui-row.ui-on { background: var(--paper); color: var(--k-fg); }
+  .ui-tool[data-tool=pin] { color: inherit; }
+  .site-tiles .ui-tool[data-tool=pin] { background: var(--blue); color: #ffffff; }
   .site-tiles > div > button:first-child { background: var(--paper); box-shadow: none; }
   .site-tiles > div > button:first-child:enabled:hover { background: var(--k-hover); }
   .ui-tool[data-tool=pin]:enabled:hover { background: #1f53c0; color: #ffffff; }

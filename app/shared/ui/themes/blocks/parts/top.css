@@ -38,3 +38,5 @@
 .arcadia.blocks[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
 /* (A narrow sidebar out over the page: the planes a little slimmer, so the arrows keep their room.) */
 .arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .window-controls { grid-template-columns: 26px 34px; width: 62px; min-width: 62px; }
+/* (Where the browser keeps its own buttons there are none here, and no plane for them.) */
+.arcadia.blocks .margin-sidebar .window-controls:empty { display: none; }

@@ -3,7 +3,8 @@
    searches, blue is one of Margin's commands. Two of its lines run on past the corner, as the laths of a chair do. */
 .blocks .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
 .blocks .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
-.blocks .palette { --rows: 7; --kind: var(--red); --kind-ink: #ffffff; --side: 72px; --top: max(26px, calc(50% - 200px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: grid; grid-template: "sign search" auto "plane list" minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; width: min(700px, calc(100% + var(--layer-left) - 64px)); max-height: calc(100% - var(--top) - 34px); border: var(--l3) solid var(--line); background: var(--paper); color: var(--k-fg); direction: ltr; font: 600 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.blocks .palette { --rows: 7; --kind: var(--red); --kind-ink: #ffffff; --side: 72px; --top: max(26px, calc(50% - 200px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: grid; grid-template: "sign search" auto "plane list" minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; width: min(700px, calc(100% + var(--layer-left) - 64px)); max-height: calc(100% - var(--top) - 34px); border: var(--l3) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); direction: ltr; font: 600 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.blocks .palette:not(:has([aria-selected="true"])) { --kind: var(--gray); --kind-ink: var(--k-fg); }
 .blocks .palette:has(.bk-find[aria-selected="true"]) { --kind: var(--yellow); --kind-ink: #0c0c0e; }
 .blocks .palette:has(.command[aria-selected="true"]) { --kind: var(--blue); }
 .blocks .palette:has(.site-pill) { --kind: var(--site); --kind-ink: var(--site-ink, #ffffff); }
@@ -17,7 +18,7 @@
 .blocks .palette .bk-plane { grid-area: plane; background: var(--kind); }
 .blocks .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; color: var(--k-fg); caret-color: var(--red-ink); font: 700 22px/30px var(--k-font); }
 .blocks .palette .query::placeholder { color: var(--k-muted); opacity: 1; }
-.blocks .palette .query::selection { background: var(--yellow); color: #0c0c0e; }
+.blocks .palette .query::selection { background: color-mix(in srgb, var(--yellow) 99%, transparent); color: #0c0c0e; }
 .blocks .palette .site-pill { flex: none; max-width: 40%; padding: 7px 10px; overflow: hidden; background: var(--site); color: var(--site-ink, #ffffff); font: 400 14px/18px var(--display); white-space: nowrap; text-overflow: ellipsis; }
 .blocks .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 0 0 10px; border: 0; border-radius: 0; background: none; color: var(--k-muted); font: 600 13px/18px var(--k-font); white-space: nowrap; }
 .blocks .palette .site-hint:hover { background: var(--k-hover); color: var(--k-fg); }
@@ -48,12 +49,14 @@
 .blocks .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-muted); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .blocks .palette .spacer { flex: 1 0 0; }
 .blocks .palette .badge { flex: none; color: var(--k-muted); font-weight: 500; }
-.blocks .palette [aria-selected="true"] :is(.detail, .badge) { color: inherit; }
+.blocks .palette [aria-selected="true"] :is(.detail, .badge, .cmd-title, .cmd-words) { color: inherit; }
 .blocks .palette .go-button { flex: none; display: none; place-items: center; box-sizing: border-box; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 .blocks .palette .go-button svg.k-i { width: 16px; height: 16px; }
 .blocks .palette [aria-selected="true"] .go-button { display: grid; }
 /* (Its room is always kept: a row's words don't move as the pointer comes.) */
-.blocks .palette .row-x { display: grid; visibility: hidden; }
+.blocks .palette .row-x { display: grid; visibility: hidden; order: 1; }
+.blocks .palette :is(.badge, .keys) { order: 2; }
+.blocks .palette .go-button:not(.row-x) { order: 3; }
 .blocks .palette .row-x svg.k-i { width: 12px; height: 12px; }
 .blocks .palette :is(.result:hover, [aria-selected="true"]) .row-x { visibility: visible; }
 .blocks .palette .row-x:hover { background: #0c0c0e; color: #ffffff; }

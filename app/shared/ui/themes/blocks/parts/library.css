@@ -85,7 +85,7 @@
 .blocks[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 .blocks .lib-spaces { flex: 1; min-height: 0; display: flex; padding: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .blocks .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 258px; height: 100%; overflow: hidden; border-right: var(--l3) solid var(--line); border-radius: 0; background: var(--card-ground, var(--paper)); color: var(--k-fg); font: 600 14px/20px var(--k-font); --on-card: #ffffff; }
-@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .lib-card { --on-card: oklch(from var(--card-color) calc((0.67 - l) * 1000) 0 0); } }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .lib-card { --on-card: oklch(from var(--card-color) calc((0.565 - l) * 1000) 0 0); } }
 .blocks .lib-card[m-grounded] { --muted: var(--m-fg-2); }
 .blocks .lc-head { flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 104px; padding: 0; border-bottom: var(--l3) solid var(--line); background: var(--card-color); color: var(--on-card); }
 .blocks .lib-card.active .lc-head { height: 132px; }
