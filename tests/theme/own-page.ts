@@ -11,7 +11,7 @@ import { scaled } from '../support/wait.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
-const HOSTS = '[data-library-content],[data-activity],[data-boosts],[data-easels],[data-theme-store],[data-theme-try],margin-background-picker';
+const HOSTS = '[data-library-content],[data-activity],[data-boosts],[data-easels],[data-theme-store],[data-theme-try],margin-background-picker,margin-icon-picker';
 const SITE = 'https://www.example.org/reading/a-long-address-that-goes-on';
 
 /** A window to open them in: what the app answers for each played here. */

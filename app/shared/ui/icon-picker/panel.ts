@@ -28,23 +28,23 @@ font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;user-select:
 .top{flex:none;display:flex;gap:6px;padding:8px}
 input,button{all:unset;box-sizing:border-box;font:inherit;color:inherit;cursor:default}
 input{flex:1;min-width:0;height:30px;padding:0 10px;border-radius:calc(var(--m-r)*.6);background:var(--m-surface);box-shadow:inset 0 0 0 1px var(--m-line);cursor:text;user-select:text;-webkit-user-select:text}
-input::placeholder{color:color-mix(in srgb,var(--m-ink) 58%,transparent)}
+input::placeholder{color:color-mix(in srgb,var(--m-ink) 74%,transparent);opacity:1}
 input:focus{box-shadow:inset 0 0 0 1.5px var(--m-key)}
 .none{flex:none;height:30px;padding:0 11px;border-radius:calc(var(--m-r)*.6);background:color-mix(in srgb,var(--m-ink) 8%,transparent);font-size:12.5px;line-height:30px}
 .none:hover{background:color-mix(in srgb,var(--m-ink) 14%,transparent)}
 .list{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:0 7px;scrollbar-width:none;outline:0}
 .list::-webkit-scrollbar{display:none}
 section{content-visibility:auto}
-h3{all:unset;box-sizing:border-box;display:block;height:${HEAD}px;padding:7px 5px 0;font-size:11px;font-weight:600;line-height:14px;color:color-mix(in srgb,var(--m-ink) 62%,transparent)}
+h3{all:unset;box-sizing:border-box;display:block;height:${HEAD}px;padding:7px 5px 0;font-size:11px;font-weight:600;line-height:14px;color:color-mix(in srgb,var(--m-ink) 74%,transparent)}
 .icons{display:grid;grid-template-columns:repeat(${ACROSS},${CELL_W}px);grid-auto-rows:${CELL_H}px}
 .icon{display:grid;place-items:center;border-radius:calc(var(--m-r)*.55);overflow:hidden;font:21px/1 -apple-system,"Apple Color Emoji","Segoe UI Emoji",system-ui,sans-serif}
 .list:not([data-keys]) .icon:hover,.icon.on{background:color-mix(in srgb,var(--m-ink) 12%,transparent)}
 .icon.on{box-shadow:inset 0 0 0 1.5px var(--m-key)}
 .icon[aria-selected=true]{background:color-mix(in srgb,var(--m-key) 22%,transparent)}
 .icon:active{transform:scale(.92)}
-.say{padding:34px 24px;text-align:center;color:color-mix(in srgb,var(--m-ink) 68%,transparent)}
+.say{padding:34px 24px;text-align:center;color:color-mix(in srgb,var(--m-ink) 74%,transparent)}
 .groups{flex:none;display:flex;justify-content:space-between;padding:5px 8px 6px;border-top:1px solid var(--m-line)}
-.groups button{width:25px;height:26px;display:grid;place-items:center;border-radius:calc(var(--m-r)*.5);color:color-mix(in srgb,var(--m-ink) 60%,transparent)}
+.groups button{width:25px;height:26px;display:grid;place-items:center;border-radius:calc(var(--m-r)*.5);color:color-mix(in srgb,var(--m-ink) 74%,transparent)}
 .groups button:hover{background:color-mix(in srgb,var(--m-ink) 9%,transparent);color:var(--m-ink)}
 .groups button[aria-pressed=true]{color:var(--m-key);background:color-mix(in srgb,var(--m-key) 14%,transparent)}
 .groups svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
