@@ -77,7 +77,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     tab(115, 'Spacing in folders', 'https://forge.example/spacing');
     tab(116, 'Overview', 'https://gauge.example/overview');
     s.splits = [{ id: 'pair', spaceId: 'home', axis: 'horizontal', panes: ['115', '116'], ratios: [0.5, 0.5] }];
-    s.folders.push({ id: 'type', spaceId: 'home', name: 'Type', open: false, pos: 2, emoji: '' }, { id: 'week', spaceId: 'home', name: 'Dinner', open: false, pos: 3 });
+    s.folders.push({ id: 'type', spaceId: 'home', name: 'Type', open: false, pos: 2, emoji: '' }, { id: 'week', spaceId: 'home', name: 'Dinner', open: false, pos: 3, emoji: '🍲' });
     const pin = (id: string, title: string, url: string, folderId?: string, pos = 9, extra = {}) => s.pins.push({ id, spaceId: 'home', url, title, pos, ...(folderId ? { folderId } : {}), ...extra });
     s.pins.find((p: any) => p.id === 'p4').folderId = 'type';
     pin('p5', 'Specimen: a warm grotesque', 'https://northtype.example/warm', 'type', 1);
@@ -470,14 +470,11 @@ on('launcher', 'launcher-small', 'In a small window', { over: 'browser', library
 
 // (A list open beside another: both.)
 const MENU: Crop = { around: ['m-menu [role=menu]', 'm-menu'], margin: 40 };
-const menu = (id: string, title: string, kind: string, row?: string | number, act?: (s: Stage) => Promise<unknown>) =>
-  on('menus', `menu-${id}`, title, { library: full }, MENU, async (s) => { await s.menu(kind, row); await act?.(s); });
+const menu = (id: string, title: string, kind: string, row?: string | number, act?: (s: Stage) => Promise<unknown>, its: Library = full) =>
+  on('menus', `menu-${id}`, title, { library: its }, MENU, async (s) => { await s.menu(kind, row); await act?.(s); });
 menu('tab', 'A tab’s menu', 'tab', 101);
-menu('tab-group', 'A tab’s menu, a list in it open', 'tab', 101, async (s) => {
-  const id = await s.page.evaluate(() => (window as any).__rt.runtime.vm.menu.items.find((i: any) => String(i.id).startsWith('group-'))?.id);
-  if (!id) throw new Error('no list in the menu');
-  await s.click('menu.run', id);
-});
+menu('tab-group', 'A tab’s folders', 'tab', 101, (s) => s.click('menu.run', 'group-folders'));
+menu('tab-spaces', 'A tab’s spaces', 'tab', 101, (s) => s.click('menu.run', 'group-spaces'), { full: true, spaces: 13 });
 const itemOf = async (s: Stage, words: string) => {
   const id = await s.page.evaluate((w) => (window as any).__rt.runtime.vm.menu?.items.find((i: any) => String(i.label).includes(w))?.id, words);
   if (!id) throw new Error(`no ${words} in the menu`);

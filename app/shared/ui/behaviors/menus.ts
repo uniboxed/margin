@@ -267,7 +267,8 @@ export function installMenus(rt: Rt) {
       const creation = compact && vm.menu.kind === 'add';
       if (compact) {
         s.toggleAttribute('m-creation', creation);
-        drawMenuIcons(s, rt.themeInfo.marks);
+        const marks = new Map(vm.menu.panels.flatMap((p) => p.items.map((i) => [i.id, i.mark] as const)));
+        drawMenuIcons(s, rt.themeInfo.marks, (item) => marks.get(String(view.actionOf(item)?.arg)) ?? null);
         let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
           if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');

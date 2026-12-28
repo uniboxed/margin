@@ -325,7 +325,9 @@ export type PaletteRow = {
 export type CommandPartRow = { id: string, text: string, isText: boolean, isSpace: boolean, isFolder: boolean, emoji: string, color: string };
 export type MenuRow = { id: string, label: string, separator: boolean, danger: boolean, confirming: boolean,
   /** Drawn, doing nothing (Arc's Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
-  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string };
+  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string,
+  /** A folder's or a space's own icon, '' for one with none; null for any other row (ui/behaviors/menu-items.ts). */
+  mark: string | null };
 export type EditorView = {
   id: string, name: string, emoji: string, color: string,
   colors: { id: string, color: string, selected: boolean }[],
@@ -989,8 +991,11 @@ function fresh(input: ViewModelInput): ViewModel {
       const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-        const icon = arcadiaBuilt(ui.theme?.id) ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
-        return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
+        const built = arcadiaBuilt(ui.theme?.id);
+        const icon = built ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+        // (Where Margin draws the rows' icons, a folder's or a space's own is one of them, and out of its words.)
+        const own = built && i.plain !== undefined ? { label: i.plain, hint: i.hint && i.plain, keys: i.chosen ? '✓' : i.keys } : i;
+        return { id: i.id, label: confirming ? CONFIRM_LABEL : own.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: own.hint ?? '', keys: own.keys ?? '', hasKeys: !!own.keys, icon: icon ?? '', mark: i.mark ?? null };
       });
       const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
       const parent = split < 0 ? rows : rows.slice(0, split);

@@ -801,7 +801,8 @@ host. Immutable: rows that didn't change are the same objects.
   `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
   Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed)),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
-  `confirming`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
+  `confirming`, `mark`: a folder's or a space's own icon, `''` for one with none, null for any other item. Where Margin draws the
+  items' icons (Arcadia and its looks) it's drawn as theirs, the theme's own folder for none; elsewhere it's in `label`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
   `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:

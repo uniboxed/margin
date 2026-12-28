@@ -146,11 +146,11 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   assert.equal(menuItems({ kind: 'folder', id: 'f2' }, { state, space })[2].label, 'Open Folder', 'a closed one opens');
   // A pin in a folder, its tab open; a loose pin not open.
   const pa = menuItems({ kind: 'pin', id: 'pa' }, { state, space });
-  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to 📁 Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
+  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
   assert.deepEqual(run(pa), [['tab.unpin', 'pa'], ['favorite.addPin', 'pa'], ['pin.rename', 'pa'], ['pin.copyUrl', 'pa'], ['pin.move', { pin: 'pa', folder: 'f2', before: null }], ['pin.move', { pin: 'pa', folder: null, before: null }], ['folder.newWithPin', 'pa'], ['tab.mute', 11], ['tab.unload', 11], ['tab.close', 11]]);
-  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to 📁 Reading', 'Move to 📁 Projects', 'New Folder with Pin']);
+  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to Reading', 'Move to Projects', 'New Folder with Pin']);
   const t = menuItems({ kind: 'tab', id: 14 }, { state, space });
-  assert.deepEqual(labels(t), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to 📁 Reading', 'Pin to 📁 Projects', 'New Folder with Tab', 'Rename Tab', '—', 'Copy URL', 'Copy as Markdown', 'Preview Tab', 'New Easel from Tab', 'Duplicate Tab', 'Mute Tab', 'Always Open nofav.example in This Space', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Sleep Tab', 'Close Tab']);
+  assert.deepEqual(labels(t), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to Reading', 'Pin to Projects', 'New Folder with Tab', 'Rename Tab', '—', 'Copy URL', 'Copy as Markdown', 'Preview Tab', 'New Easel from Tab', 'Duplicate Tab', 'Mute Tab', 'Always Open nofav.example in This Space', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Sleep Tab', 'Close Tab']);
   assert.deepEqual(run(t), [['tab.pin', 14], ['favorite.add', 14], ['split.add', 14], ['tab.pinAt', { tab: 14, folder: 'f1', before: null }], ['tab.pinAt', { tab: 14, folder: 'f2', before: null }], ['folder.newWithTab', 14], ['tab.rename', 14],
     ['tab.copyUrl', 14], ['tab.markdown', 14], ['tab.preview', 14], ['tab.easel', 14], ['tab.duplicate', 14], ['tab.mute', 14], ['linkRules.addHost', 14],
     ['tab.moveToSpace', { tab: 14, space: 'work' }], ['tab.moveToSpace', { tab: 14, space: 'side' }], ['tab.unload', 14], ['tab.close', 14]]);
@@ -161,6 +161,23 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   // Every item's action passes the checks.
   const ctx = contextFromState(state);
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
+});
+
+test('menus: a folder or a space has the icon it was given beside its name, and none for one without, never a folder\'s emoji', () => {
+  const own = smallState();
+  Object.assign(own.folders[0], { emoji: '⭐' });
+  own.spaces[1].emoji = '';
+  delete (own.spaces[2] as { emoji?: string }).emoji;
+  const there = buildViewModel({ state: own, ui: { windowId: W } }).space;
+  const places = (target: MenuTarget) => menuItems(target, { state: own, space: there }).filter((i) => i.mark !== undefined).map((i) => [i.label, i.plain, i.mark]);
+  assert.deepEqual(places({ kind: 'tab', id: 14 }), [['Pin to ⭐ Reading', 'Pin to Reading', '⭐'], ['Pin to Projects', 'Pin to Projects', ''], ['Move to Deep Work', 'Move to Deep Work', ''], ['Move to Side', 'Move to Side', '']]);
+  assert.deepEqual(places({ kind: 'folderIcon', id: 'f1' }).slice(0, 3), [['Default Folder', 'Default Folder', ''], ['⭐  Star  ✓', 'Star', '⭐'], ['💼  Work', 'Work', '💼']]);
+  // Where Margin draws the items' icons, theirs are among them: out of the words, the chosen one checked at its right.
+  const menu = (target: MenuTarget, id = 'arcadia') => buildViewModel({ state: own, ui: { windowId: W, menu: target, theme: { id } } as unknown as UiState }).menu!;
+  const drawn = (m: ReturnType<typeof menu>) => m.panels.at(-1)!.items.filter((i) => i.mark !== null).map((i) => [i.label, i.mark, i.keys]);
+  assert.deepEqual(drawn(menu({ kind: 'tab', id: 14, look: 'compact', group: 'folders' })), [['Reading', '⭐', ''], ['Projects', '', '']]);
+  assert.deepEqual(drawn(menu({ kind: 'folderIcon', id: 'f1', look: 'compact' })).slice(0, 3), [['Default Folder', '', ''], ['Star', '⭐', '✓'], ['Work', '💼', '']]);
+  assert.deepEqual(drawn(menu({ kind: 'folderIcon', id: 'f1' }, 'my-theme')).slice(0, 2), [['Default Folder', '', ''], ['⭐  Star  ✓', '⭐', '']], 'a theme that draws its own menu: in the words');
 });
 
 test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
@@ -244,10 +261,10 @@ test('view model: a menu shows its labels, not what they run; a confirming item 
   // Each asked for, of something there: shown.
   const m = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40 } }).menu!;
   assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space']);
-  assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'separator'], 'no action, no argument');
+  assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'mark', 'separator'], 'no action, no argument');
   assert.deepEqual([m.kind, m.id, m.x, m.y, m.hasItems], ['space', 'work', 30, 40, true]);
   const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i5' } }).menu!;
-  assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
+  assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '', mark: null });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
   assert.ok(themed.items.some((i) => i.label === 'Change Theme…'), 'Margin.app\'s window: the theme store');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');
