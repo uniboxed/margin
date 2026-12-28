@@ -4,7 +4,7 @@
   ul { gap: 5px; padding: 8px 0 0; }
   .ui-card { border-radius: 0; background: var(--list); box-shadow: 0 0 0 1px var(--edge); }
   .ui-card:hover { background: var(--k-hover); }
-  .ui-title { font: 400 12px/15px var(--k-font); }
+  .ui-title { font: 400 12px/15px var(--k-font); text-align: left; }
   .open { border-radius: 0; padding: 5px 9px 7px; }
   .open:focus-visible { outline: 0; box-shadow: var(--glow); }
   .open svg { color: light-dark(#2f7d1c, #8fdc72); opacity: 1; }

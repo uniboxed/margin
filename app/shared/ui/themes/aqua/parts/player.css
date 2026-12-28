@@ -15,18 +15,22 @@
 .aqua .mini-btn:not(.muted) .k-off, .aqua .mini-btn.muted .k-i:not(.k-off) { display: none; }
 .aqua :is(.mini-btn, .mini-dismiss, .mini-info):focus-visible { outline: 0; box-shadow: var(--glow); }
 /* The display. */
-.aqua .mini-info { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: 36px; padding: 0 20px 0 5px; border-radius: 5px; background: linear-gradient(light-dark(#dfe3c9, #b3b89b), light-dark(#eef1dc, #c6cab0)); box-shadow: inset 0 0 0 1px light-dark(#7f836c, #14150f), inset 0 2px 3px rgb(0 0 0 / 24%), 0 1px var(--rim); color: #22261a; text-align: left; }
+.aqua .mini-info { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: 36px; padding: 0 7px; border-radius: 5px; background: linear-gradient(light-dark(#dfe3c9, #b3b89b), light-dark(#eef1dc, #c6cab0)); box-shadow: inset 0 0 0 1px light-dark(#7f836c, #14150f), inset 0 2px 3px rgb(0 0 0 / 24%), 0 1px var(--rim); color: #22261a; text-align: left; }
 .aqua .mini-art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 2px; object-fit: cover; }
 .aqua .mini-art.letter { background: var(--letter, var(--sel)); color: #ffffff; font-size: 12px; font-weight: 700; }
 .aqua .mini-text { min-width: 0; flex: 1; display: grid; }
 .aqua :is(.mini-title, .mini-sub) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .mini-title { font-weight: 700; }
 .aqua .mini-card.paused .mini-text { opacity: .72; }
-.aqua .mini-dismiss { position: absolute; right: 2px; top: 8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: #22261a; opacity: .7; visibility: hidden; }
+/* (Its ✕ lies on the words' end, on the display's own green.) */
+.aqua .mini-dismiss { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 28px; height: 34px; padding: 0 0 0 5px; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, transparent, light-dark(#e7ebd2, #bdc2a6) 8px); color: #22261a; visibility: hidden; }
 .aqua .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { visibility: visible; }
-.aqua .mini-dismiss:hover { opacity: 1; }
+.aqua .mini-dismiss:hover { color: #000000; }
+.aqua .mini-dismiss:active { background: light-dark(#cdd2b4, #a4a98c); }
 .arcadia.aqua .margin-sidebar .mini-dismiss svg.k-i { width: 9px; height: 9px; }
 .arcadia.aqua.creating .margin-sidebar .mini-player { display: none; }
+/* (At its usual width the words need the room more than the site's picture does.) */
+@container (min-width: 211px) and (max-width: 300px) { .aqua .mini-art.site { display: none; } }
 /* (In the narrowest drawer the display is its picture alone, and comes up over the buttons under the pointer.) */
 @container (max-width: 210px) {
   .aqua .mini-card { gap: 3px; }
@@ -36,7 +40,7 @@
   .aqua .mini-player:not(:hover, :has(:focus-visible)) .mini-text { display: none; }
   .aqua .mini-player:is(:hover, :has(:focus-visible)) .mini-card { grid-template: 36px 34px / minmax(0, 1fr); height: 74px; gap: 4px; }
   .aqua .mini-player:is(:hover, :has(:focus-visible)) .mini-controls { order: 1; justify-content: center; }
-  .aqua .mini-player:is(:hover, :has(:focus-visible)) .mini-info { justify-content: flex-start; height: 36px; padding: 0 20px 0 5px; }
+  .aqua .mini-player:is(:hover, :has(:focus-visible)) .mini-info { justify-content: flex-start; height: 36px; padding: 0 7px; }
 }
 @container (max-width: 170px) {
   .aqua .mini-player:not(:hover, :has(:focus-visible)) .mini-volume { display: none; }

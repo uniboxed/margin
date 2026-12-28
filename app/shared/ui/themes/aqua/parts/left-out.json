@@ -68,5 +68,8 @@
   },
   "split": {
     "prefers-reduced-motion": "nothing in it moves by itself"
+  },
+  "sidebar": {
+    "m-ground=\"float\"": "out over the page the sidebar is a striped window of its own, so the space's colors have no place in it"
   }
 }
