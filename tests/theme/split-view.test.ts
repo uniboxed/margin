@@ -11,6 +11,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
+import { ownParts } from '../../scripts/look-parts.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -132,8 +133,12 @@ for (const [name, engine] of ENGINES) {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
-          assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
-          assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          // (A look that owns the split may draw it around the pane, in the gap: as wide.)
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && !/ 0px 0px 0px 2px/.test(p.panes[1].ring), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          else {
+            assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          }
         }
         // Each pane a card of its own (2026-11-27): its edge on every side (the card's, where the card has one), the
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its

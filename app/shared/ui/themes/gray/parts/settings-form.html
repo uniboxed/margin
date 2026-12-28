@@ -1,0 +1,39 @@
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out): a box for each group with its
+       name in the frame, a check box before its words, a list or a field after them, what each does under its name. -->
+  <template m-part="settings">
+    <div class="settings-form">
+      <m-for each="settingsForm.groups" as="g">
+        <section class="setting-group" m-attr:data-group="{{g.id}}">
+          <m-if test="g.hasLabel"><h3 class="group-label">{{g.label}}</h3></m-if>
+          <m-if test="g.hasFields">
+            <div class="setting-rows">
+              <m-for each="g.fields" as="f">
+                <m-if test="f.isInfo">
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark" viewBox="0 0 16 16" aria-hidden="true"></svg></m-if><span>{{f.label}}</span></p>
+                  <m-else>
+                    <m-if test="f.isButton">
+                      <div class="setting" m-class:joined="{{f.joined}}">
+                        <span class="words"><m-if test="f.hasTitle"><span class="label">{{f.title}}</span></m-if><m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if></span>
+                        <button class="setting-button g-btn" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+                      </div>
+                      <m-else>
+                        <label class="setting" m-class:disabled="{{f.disabled}}" m-class:stacked="{{f.isList}}" m-class:check="{{f.isToggle}}">
+                          <m-if test="f.isToggle"><input class="toggle" m-input="setting-toggle"></m-if>
+                          <span class="words"><span class="label">{{f.label}}</span><m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if></span>
+                          <m-if test="f.isChoice"><span class="g-drop"><select class="choice g-field" m-input="setting-choice"></select></span></m-if>
+                          <m-if test="f.isNumber"><input class="number g-field" m-input="setting-number"></m-if>
+                          <m-if test="f.isColor"><input class="color" m-input="setting-color"></m-if>
+                          <m-if test="f.isShortcut"><input class="shortcut g-field" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></m-if>
+                          <m-if test="f.isList"><textarea class="list g-field g-scroll" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></m-if>
+                        </label>
+                      </m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+              </m-for>
+            </div>
+          </m-if>
+        </section>
+      </m-for>
+    </div>
+  </template>

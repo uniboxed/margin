@@ -36,7 +36,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           // (Windows 95's rows have no fill: the name is underlined.)
           const fill = () => row.evaluate((el, words) => {
             const name = words && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
           }, (id as string) === 'gray');
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);

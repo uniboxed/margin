@@ -1,0 +1,21 @@
+/* Easels, Link Routing and Boosts in the Library: a line to fill in, a sunken white list, its buttons under it. */
+@layer margin-library-panels {
+  :host { gap: 6px; padding: 0; color: var(--words); font: 12px/16px var(--k-font); }
+  .ui-bar { height: 20px; min-height: 20px; padding: 0 6px; background: none; box-shadow: var(--thin-down); color: var(--words); font: 400 12px/19px var(--k-font); }
+  form { gap: 5px; }
+  form select { flex: 1.5; }
+  .ui-list { padding: 2px; background: var(--list); box-shadow: var(--down); }
+  .ui-row { padding: 5px 6px; border: 0; font-weight: 400; }
+  .item { gap: 8px; }
+  .item i { width: 24px; height: 24px; background: none; }
+  .item:is(:hover, :focus-visible) { background: var(--navy); outline: 1px dotted var(--dots); outline-offset: -1px; &, small { color: var(--navy-words); } }
+  section + section { border-top: 1px dotted var(--k-line); }
+  /* (A check box of 13, pressed a little around it too.) */
+  .ui-switch { position: relative; width: 21px; height: 21px; margin: 0 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-switch::before { content: ""; position: absolute; left: 4px; top: 4px; width: 13px; height: 13px; background: var(--list); box-shadow: var(--down); }
+  .ui-switch::after { content: none; }
+  .ui-switch.ui-on::before { background: var(--tick), var(--list); }
+  .ui-switch:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
+  .ui-tool { min-width: 22px; height: 22px; padding: 0 5px; line-height: 20px; }
+  .ui-foot { gap: 6px; padding-top: 8px; }
+}

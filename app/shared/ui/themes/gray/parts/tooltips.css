@@ -1,0 +1,5 @@
+/* A tooltip: pale yellow in a black line, its key after the words in brackets' place, with no cap. */
+@layer margin-tooltips {
+  :host { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 20px; padding: 2px 6px 3px; border: 1px solid var(--dk); border-radius: 0; background: var(--tip); box-shadow: none; color: var(--tip-words); font: 400 12px/15px var(--k-font); text-align: left; overflow-wrap: anywhere; }
+  kbd { height: auto; margin-left: 9px; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; opacity: .72; }
+}

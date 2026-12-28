@@ -77,8 +77,9 @@ for (const [engineName, engine] of ENGINES) {
         await mountOwn(page, id, { shown: 'picker' });
         const panel = await openOwn(page, 'picker'), box = (await panel.boundingBox())!;
         assert.ok(box.y >= 0 && box.y + box.height <= 420, `${id}: ${Math.round(box.y)} to ${Math.round(box.y + box.height)}`);
-        assert.equal(Math.round((await panel.locator('.field').boundingBox())!.height), 250, id);
-        await panel.locator('.done').click(); // (scrolled to, as by a wheel or Tab)
+        // (Windows 95 has its own, with a field of its own height.)
+        if (id !== 'gray') assert.equal(Math.round((await panel.locator('.field').boundingBox())!.height), 250, id);
+        await panel.getByRole('button', { name: 'Done', exact: true }).click(); // (scrolled to, as by a wheel or Tab)
         await panel.waitFor({ state: 'detached' });
         await page.close();
         assert.deepEqual(errors, []);

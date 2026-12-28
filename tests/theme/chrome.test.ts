@@ -486,7 +486,9 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await urlHint.count(), 0);
         await bar.locator('[data-tool=copy]').click();
         assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: full }]);
-        await checkToggle(right);
+        // (Windows 95's title bar has the window's own buttons in that corner: its toggle right beside them.)
+        const three = String(id) === 'gray' ? (await page.locator('.margin-sidebar .window-controls').boundingBox())! : null;
+        await checkToggle(three ? { ...right, x: three.x - right.width } : right);
         assert.deepEqual(await bar.locator('[data-tool=back], [data-tool=forward], [data-tool=reload]').evaluateAll(
           els => els.map(el => el.getAttribute('data-tool'))), ['back', 'forward', 'reload']);
         await toggle.click();

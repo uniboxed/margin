@@ -639,7 +639,10 @@ const withRuntime = Object.assign(T, {
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
-    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: loader.textContent ?? '' } : null };
+    // (The words it says: a part of it only for the eye, a window's title bar drawn over them, isn't said.)
+    const said = loader?.cloneNode(true) as Element | undefined;
+    said?.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: said?.textContent ?? '' } : null };
   },
   // Margin's start screen (ui/runtime.ts followStartup): the page `loading` as Margin starts (host.pageStarting), held
   // up with `stuck` (host.pageStuck; null: not), drawn again. Answers `<m-startup>`'s box, what's on top at a few points
