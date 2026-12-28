@@ -17,7 +17,7 @@
   .plasma .palette { animation: plasma-drop 160ms cubic-bezier(0, 0, .2, 1); }
   @keyframes plasma-drop { from { transform: translateY(-64px); } }
 }
-@media (prefers-reduced-motion: reduce) { .plasma .palette { animation: plasma-fade 100ms linear; } }
+/* (With less motion it's there at once: half faded in over a light page, a dark one's words can't be read.) */
 @keyframes plasma-fade { from { opacity: 0; } }
 
 .plasma .palette .search { flex: none; display: flex; align-items: center; gap: 6px; height: 47px; padding: 0 6px; }

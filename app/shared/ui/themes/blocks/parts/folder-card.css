@@ -1,5 +1,5 @@
 /* A closed folder's things: a drawer pulled out beside its row, blue at the head as the folder is. */
-.blocks .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 268px; max-height: min(420px, 100vh - 16px); overflow: hidden; border: var(--l2) solid var(--line); background: var(--paper); color: var(--k-fg); font: 600 14px/18px var(--k-font); transform-origin: 0 50%; -webkit-font-smoothing: antialiased; }
+.blocks .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 268px; max-height: min(420px, 100vh - 16px); overflow: hidden; border: var(--l2) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); font: 600 14px/18px var(--k-font); transform-origin: 0 50%; -webkit-font-smoothing: antialiased; }
 .blocks m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
 .blocks .folder-find { flex: none; display: flex; align-items: stretch; height: 44px; border-bottom: var(--l2) solid var(--line); }
 .blocks .folder-find svg.k-i { flex: none; box-sizing: border-box; width: 48px; height: 100%; padding: 14px 16px; border-right: var(--l1) solid var(--line); background: var(--blue); color: #ffffff; }

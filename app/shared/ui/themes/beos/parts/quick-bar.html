@@ -11,7 +11,7 @@
         </span>
         <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
           <span class="quick-copy" aria-hidden="true"><!-- icon: link+check --><svg class="line-icon"></svg></span>
-          <span class="b-where"><span class="quick-host">{{quickBar.where}}</span><m-if test="quickBar.profile"><span class="quick-profile">{{quickBar.profile}}</span></m-if></span>
+          <span class="b-where"><m-if test="quickBar.profile"><span class="quick-profile">{{quickBar.profile}}</span></m-if><span class="quick-host">{{quickBar.where}}</span></span>
         </button>
         <span class="quick-go b-joined">
           <button class="quick-open b-btn" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} {{quickBar.spaceName}}</span><kbd>{{quickBar.key}}</kbd></button>

@@ -44,7 +44,8 @@ for (const [name, engine] of ENGINES) {
         // Dragging: the target drawn, the rows where they were.
         const zone = await eventually(async () => {
           const z = await ev(() => T.rtRect('.favorites-drop-zone'));
-          assert.ok(z && z.width > 100 && z.height >= 30, `the drop target drawn: ${JSON.stringify(z)}`);
+          // (Ubuntu's favorites are icons in a dock 66 px wide: the place of one.)
+          assert.ok(z && (z.width > 100 && z.height >= 30 || String(id) === 'ubuntu' && z.width >= 56 && z.height >= 56), `the drop target drawn: ${JSON.stringify(z)}`);
           return z!;
         }, { timeout: 2000 });
         // (The row dragged aside: pressed, a theme may scale it a little.)

@@ -28,6 +28,8 @@
 .arcadia.blocks[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
 .blocks .margin-sidebar .top .nav:not(.loading) .nav-stop, .blocks .margin-sidebar .top .nav.loading .nav-reload { display: none; }
 .blocks .margin-sidebar .top .nav.loading { background: var(--yellow); color: #0c0c0e; }
+/* Nowhere to go back or on to: a cell of plain gray, its sign faint (the cell whole, or the black grid behind shows through). */
+.blocks .margin-sidebar .top .nav[m-nowhere] { opacity: 1; background: var(--gray); color: color-mix(in srgb, var(--k-fg) 38%, var(--gray)); }
 .blocks .margin-sidebar .top .spacer { flex: 1 1 0; min-width: 0; align-self: stretch; height: auto; background: var(--gray); }
 .blocks.creating .margin-sidebar .top .nav { visibility: inherit; }
 
@@ -36,5 +38,15 @@
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { order: 3; flex: 1 1 92px; min-width: 24px; }
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
 .arcadia.blocks[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
+/* (Little room over the page: whole cells or none. Reload goes first, then the way forward, then the way back; the address stays.) */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { container-type: inline-size; }
+@container (max-width: 420px) {
+  .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-reload) { display: none; }
+  .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { flex: 1 1 24px; }
+}
+@container (max-width: 370px) { .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-forward) { display: none; } }
+@container (max-width: 300px) { .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .nav:has(.nav-back) { display: none; } }
 /* (A narrow sidebar out over the page: the planes a little slimmer, so the arrows keep their room.) */
 .arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .window-controls { grid-template-columns: 26px 34px; width: 62px; min-width: 62px; }
+/* (Where the browser keeps its own buttons there are none here, and no plane for them.) */
+.arcadia.blocks .margin-sidebar .window-controls:empty { display: none; }

@@ -39,10 +39,11 @@ export function installResize(rt: Rt) {
   let drag: { el: Element, pointerId: number, startX: number, start: number, width: number, k: number, told: boolean, page: number | null } | null = null;
   let warned = false;
 
-  // An opt-in for docked themes whose sidebar width and page inset are the same length. Changing an
+  // An opt-in for docked themes whose page starts at the sidebar's width, or a gap after it (tiled
+  // windows: the gap is read once, as it's drawn when the boxes are found, and stays). Changing an
   // inherited CSS variable invalidates every tab's style in WebKit. Size just the marked boxes instead.
   // A full render (including a state push mid-drag) applies the real settings sheet and drops the overrides.
-  type Box = { el: HTMLElement | SVGElement, prop: 'width' | 'left' | 'right' };
+  type Box = { el: HTMLElement | SVGElement, prop: 'width' | 'left' | 'right', gap: number };
   let boxes: Box[] | null = null;
   function clearBoxes() {
     if (!boxes) return;
@@ -58,15 +59,16 @@ export function installResize(rt: Rt) {
     }
     if (!boxes) {
       const side = vm.window.side === 'right' ? 'right' : 'left';
-      boxes = view.marked('m-resize-box').map((el) => ({
-        el, prop: el.getAttribute('m-resize-box') === 'width' ? 'width' : side,
-      }));
+      const drawn = current(); // (the settings' sheet's width still, not this move's)
+      boxes = view.marked('m-resize-box').map((el) => {
+        if (el.getAttribute('m-resize-box') === 'width') return { el, prop: 'width', gap: 0 };
+        return { el, prop: side, gap: (parseFloat(getComputedStyle(el)[side]) || drawn) - drawn };
+      });
       // Leave a box already positioned by another behavior alone.
       if (boxes.some(({ el, prop }) => el.style.getPropertyValue(prop))) boxes = [];
     }
     if (!boxes.length) return false;
-    const px = `${drag.width}px`;
-    for (const { el, prop } of boxes) el.style.setProperty(prop, px);
+    for (const { el, prop, gap } of boxes) el.style.setProperty(prop, `${drag.width + gap}px`);
     return true;
   }
 

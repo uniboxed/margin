@@ -3,9 +3,6 @@
     "m-ground=\"float\"": "out over the page it's still the window's own list on its own gray; a space's picture is the wallpaper only",
     "[m-background]": "the panel, the dock and the list keep their own grounds over a space's picture, which takes the wallpaper's place"
   },
-  "quick-bar": {
-    "m-ground=\"space\"": "its bar is a window's header, gray in every space"
-  },
   "top": {
     "prefers-reduced-motion": "its buttons have no motion to take away"
   },

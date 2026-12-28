@@ -14,6 +14,7 @@
         <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.7 3.4H8.6V5.3M5.3 8.6H3.4V6.7"/><path class="shrink" d="M8.9 5.1H6.9V3.1M3.1 6.9H5.1V8.9"/></svg></button>
       </m-window-controls>
       <!-- /look: controls -->
+      <div class="lib-ground">
       <nav class="lib-rail" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
           <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
@@ -114,5 +115,6 @@
           </div>
         </m-if>
       </section>
+      </div>
     </aside>
   </m-if>

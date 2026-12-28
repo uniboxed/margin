@@ -1,23 +1,23 @@
 /* tmux's session: a block of the accent, flush with the tile's corner; the type on it is the ground's color. */
-.margin-sidebar .space-title { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; }
-.margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 26px; font-family: system-ui, sans-serif; font-size: 15px; line-height: 26px; }
-.margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .margin-sidebar .space-title { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; }
+:where(.omarchy) .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 26px; font-family: system-ui, sans-serif; font-size: 15px; line-height: 26px; }
+:where(.omarchy) .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* (No icon of its own: a square on its corner.) */
-.head { container: head / inline-size; }
-@container head (max-width: 176px) { .margin-sidebar .space-title .emoji { display: none; } }
-.margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; background: var(--o-bg); transform: rotate(45deg); }
-.margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 26px; padding: 0; color: inherit; }
-.margin-sidebar .space-title .title-chevron { margin: 0 -4px; }
-.margin-sidebar .space-title .title-more { margin-right: -8px; }
-.margin-sidebar .space-title svg.k-i { width: 16px; height: 16px; }
-.margin-sidebar .space-title:is(:hover, :has(> :focus-visible), :has(> [aria-expanded="false"])) .emoji { display: none; }
-.margin-sidebar .space-title > .title-chevron[aria-expanded="false"],
-.margin-sidebar .space-title:is(:hover, :has(> :focus-visible)) :is(.title-chevron, .title-more) { display: grid; }
-.margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
-.margin-sidebar .space-title button:hover { background: color-mix(in srgb, var(--o-bg) 22%, transparent); }
-.margin-sidebar .space-title button:focus-visible { outline: 1px solid var(--o-bg); outline-offset: -3px; }
+:where(.omarchy) .head { container: head / inline-size; }
+@container head (max-width: 176px) { :where(.omarchy) .margin-sidebar .space-title .emoji { display: none; } }
+:where(.omarchy) .margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; background: var(--o-bg); transform: rotate(45deg); }
+:where(.omarchy) .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 26px; padding: 0; color: inherit; }
+:where(.omarchy) .margin-sidebar .space-title .title-chevron { margin: 0 -4px; }
+:where(.omarchy) .margin-sidebar .space-title .title-more { margin-right: -8px; }
+:where(.omarchy) .margin-sidebar .space-title svg.k-i { width: 16px; height: 16px; }
+:where(.omarchy) .margin-sidebar .space-title:is(:hover, :has(> :focus-visible), :has(> [aria-expanded="false"])) .emoji { display: none; }
+:where(.omarchy) .margin-sidebar .space-title > .title-chevron[aria-expanded="false"],
+:where(.omarchy) .margin-sidebar .space-title:is(:hover, :has(> :focus-visible)) :is(.title-chevron, .title-more) { display: grid; }
+:where(.omarchy) .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+:where(.omarchy) .margin-sidebar .space-title button:hover { background: color-mix(in srgb, var(--o-bg) 22%, transparent); }
+:where(.omarchy) .margin-sidebar .space-title button:focus-visible { outline: 1px solid var(--o-bg); outline-offset: -3px; }
 /* Renamed in place: the block turned round, as a terminal turns what's chosen. */
-.margin-sidebar .space-title .title.m-renaming { background: var(--o-bg); color: var(--o-ink); --mark: var(--o-press); overflow: hidden; text-overflow: clip; }
-.margin-sidebar .title.m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+:where(.omarchy) .margin-sidebar .space-title .title.m-renaming { background: var(--o-bg); color: var(--o-ink); --mark: var(--o-press); overflow: hidden; text-overflow: clip; }
+:where(.omarchy) .margin-sidebar .title.m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
 /* Starting, with nothing known yet: the block, its name to come. */
-.arcadia[m-starting] .space-title .title { width: 40px; height: 2px; background: var(--o-bg); opacity: 0.5; }
+.arcadia:where(.omarchy)[m-starting] .space-title .title { width: 40px; height: 2px; background: var(--o-bg); opacity: 0.5; }

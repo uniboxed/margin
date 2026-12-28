@@ -23,7 +23,7 @@ const script = harnessScript();
 const EVERY = PACKAGE_THEMES.map((id) => [id] as const);
 type Values = Partial<Record<OptionId, string | number>>;
 /** One theme's own, which are drawn in what floats too (ui/theme-own-options.ts). */
-const COLORED = ['palette', 'front', 'tilecolor', 'glass', 'sites', 'button', 'header'];
+const COLORED = ['palette', 'daylight', 'front', 'tilecolor', 'glass', 'sites', 'button', 'header'];
 type Drawn = {
   /** Everything drawn: where, how big, in what color, type and corners. */
   all: string,
@@ -165,7 +165,10 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
           if (o.id === 'thinner') await many(true);
           if (o.id === 'gap') ok(Math.abs(own.page.right - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
-          const before = o.id === 'thinner' ? (await give(page, id, {}), await drawn(page)) : own;
+          // (A palette for the dark, Omarchy's, is seen in the dark.)
+          const night = /when it’s dark$/.test(o.name);
+          if (night) await page.emulateMedia({ colorScheme: 'dark' });
+          const before = o.id === 'thinner' || night ? (await give(page, id, {}), await still(page)) : own;
           for (const value of values) {
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
@@ -192,6 +195,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
           }
           if (o.id === 'thinner') await many(false);
+          if (night) await page.emulateMedia({ colorScheme: 'light' });
         }
         // The accent: seen in the command bar or on a main button, if not on the window itself.
         const seen: Record<string, string[]> = {};

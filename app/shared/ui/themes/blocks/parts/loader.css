@@ -2,14 +2,16 @@
    one. Kept elsewhere or put away it's finished, and still. */
 .blocks :is(.page-loader, m-page-restore, m-pane > m-pane-loader) { --load-fg: var(--k-muted); }
 .blocks > m-page-restore > [m-restore-detail] { color: var(--k-muted); font: 500 14px/20px var(--k-font); opacity: 1; }
-.blocks .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 18px; }
-.blocks .opening-mark { position: relative; box-sizing: border-box; width: 96px; height: 84px; border: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 60px 0 / var(--l2) 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 48px / 100% var(--l2) no-repeat, linear-gradient(var(--line), var(--line)) 64px 20px / 24px var(--l2) no-repeat, var(--paper); }
+.arcadia.blocks:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+/* (Hung a little over the middle: the way back comes under it.) */
+.blocks .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 18px; translate: 0 -44px; }
+.blocks .opening-mark { position: relative; box-sizing: border-box; width: 164px; height: 142px; border: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 96px 0 / var(--l3) 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 80px / 100% var(--l3) no-repeat, linear-gradient(var(--line), var(--line)) 102px 34px / 50px var(--l3) no-repeat, var(--paper); }
 .blocks .opening-mark i { position: absolute; }
-.blocks .bk-p1 { left: 64px; top: 0; width: 24px; height: 20px; background: var(--yellow); }
-.blocks .bk-p2 { left: 64px; top: 24px; width: 24px; height: 24px; background: var(--gray); }
-.blocks .bk-p3 { left: 64px; top: 52px; width: 24px; height: 24px; background: var(--red); }
-.blocks .bk-p4 { left: 0; top: 52px; width: 60px; height: 24px; background: var(--blue); }
-.blocks .opening-icon { position: absolute; left: 14px; top: 8px; width: 32px; height: 32px; object-fit: contain; }
+.blocks .bk-p1 { left: 102px; top: 0; width: 50px; height: 34px; background: var(--yellow); }
+.blocks .bk-p2 { left: 102px; top: 40px; width: 50px; height: 40px; background: var(--gray); }
+.blocks .bk-p3 { left: 102px; top: 86px; width: 50px; height: 44px; background: var(--red); }
+.blocks .bk-p4 { left: 0; top: 86px; width: 96px; height: 44px; background: var(--blue); }
+.blocks .opening-icon { position: absolute; left: 24px; top: 16px; width: 48px; height: 48px; object-fit: contain; }
 .blocks .opening-label { box-sizing: border-box; max-width: min(420px, 100% - 32px); padding: 0 4px; overflow: hidden; color: var(--k-fg); font: 600 14px/20px var(--k-font); text-align: center; text-overflow: ellipsis; }
 .blocks:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark i { opacity: .45; }
 @media (prefers-reduced-motion: no-preference) {
@@ -29,17 +31,17 @@
 /* Margin starting, and a pane of a split: the same painting's lines, one red plane going from field to field. */
 .blocks > m-startup { --load-bg: var(--k-page); --load-fg: var(--k-muted); background: var(--k-page); color: var(--k-muted); font: 600 14px/20px var(--k-font); }
 .blocks > m-startup > [m-startup-spin] { display: none; }
-.blocks > m-startup::before, .blocks m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 72px; height: 28px; border: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 20px 0 / 2px 100% no-repeat, linear-gradient(var(--line), var(--line)) 42px 0 / 2px 100% no-repeat, var(--paper); }
-.blocks > m-startup::after { content: ""; grid-area: 1 / 1; width: 20px; height: 20px; margin-left: -44px; background: var(--red); }
-.blocks m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 76px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+.blocks > m-startup::before, .blocks m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 102px; height: 38px; border: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 30px 0 / 2px 100% no-repeat, linear-gradient(var(--line), var(--line)) 62px 0 / 2px 100% no-repeat, var(--paper); }
+.blocks > m-startup::after { content: ""; grid-area: 1 / 1; width: 30px; height: 30px; margin-left: -64px; background: var(--red); }
+.blocks m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 86px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
 .blocks m-pane-loader > img[m-pane-icon] { grid-area: mark; align-self: start; width: 32px; height: 32px; }
 .blocks m-pane > m-pane-loader::before { grid-area: mark; align-self: end; }
-.blocks m-pane-loader > m-pane-spinner { grid-area: mark; align-self: end; width: 20px; height: 20px; margin: 0 44px 4px 0; border: 0; border-radius: 0; background: var(--red); }
-.blocks m-pane > m-pane-loader:not([m-with-icon]) { grid-template-rows: 28px auto; }
+.blocks m-pane-loader > m-pane-spinner { grid-area: mark; align-self: end; width: 30px; height: 30px; margin: 0 64px 4px 0; border: 0; border-radius: 0; background: var(--red); }
+.blocks m-pane > m-pane-loader:not([m-with-icon]) { grid-template-rows: 38px auto; }
 .blocks m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
 .blocks m-pane-unopened { background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
 @media (prefers-reduced-motion: no-preference) {
   .blocks > m-startup::after, .blocks m-pane-loader > m-pane-spinner { animation: blocks-step 1200ms steps(1) infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .blocks m-pane-loader > m-pane-spinner { animation: none; } }
-@keyframes blocks-step { 0% { transform: none; } 33% { transform: translateX(22px); } 66% { transform: translateX(44px); } }
+@keyframes blocks-step { 0% { transform: none; } 33% { transform: translateX(32px); } 66% { transform: translateX(64px); } }

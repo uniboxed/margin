@@ -10,7 +10,7 @@
 .blocks m-page-toolbar:not([m-loading]) .m-tool-stop, .blocks m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .blocks m-page-toolbar .m-tool-url { background: none; font: inherit; }
 .blocks m-page-toolbar .m-tool-url:enabled:active { background: none; color: inherit; }
-.blocks m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: var(--red); color: #ffffff; }
+.blocks m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]), .blocks m-page-toolbar button:enabled:is([aria-expanded=true], [aria-busy=true]):hover { background: var(--red); color: #ffffff; }
 .blocks m-page-toolbar button:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
 /* Copied: the link steps out for a check. */
 .blocks m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }

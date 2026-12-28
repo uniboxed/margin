@@ -360,7 +360,8 @@ for (const [name, engine] of ENGINES) {
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
         // (One with a strip on the page's box: its page under what's left of that.)
-        const plainTop = async () => (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
+        // (GNOME's page goes to the window's edges.)
+        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
         // (Macintosh's window under it keeps its title too.)
         const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
@@ -404,7 +405,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.equal(await dev.locator('small').innerText(), 'Off');
-          assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
+          // (Or a switch in the badge's place, as GNOME's rows have one: then the icon has no ground, and never dims.)
+          const plainIcon = await dev.locator('svg').evaluate(el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.opacity === '1'; });
+          if (!plainIcon) assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
             'the label and badge show state without a second switch');
         }
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
