@@ -23,7 +23,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
-import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { commandIcon, commandKeys } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
@@ -53,8 +53,15 @@ export type UiState = {
   tabId?: number | null,
   mode?: WindowMode,
   focused?: boolean,
+  /** Margin's own window, whose buttons a theme draws; and whether it can be a window as well as cover the display. */
+  windowButtons?: boolean,
+  windowLook?: boolean,
+  /** The page alone to the display's edges, its sidebar and frame away (the third button, where Margin always covers the display). */
+  fullPage?: boolean,
   sidebar?: SidebarState | null,
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
+    /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
+    split?: boolean,
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
@@ -163,7 +170,7 @@ export type Face = { title: string, url: string, host: string, icon: string | nu
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
   depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
-  /** The row above it in the list as drawn is a tab of the same site (Crowd draws such a run as one). */
+  /** The row above it in the list as drawn is a tab of the same site (Transit draws such a run as one). */
   sameSite?: boolean,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
@@ -230,7 +237,7 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
-  /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Crowd's rows are thinner by it). */
+  /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
   crowd: number,
   newTab: { active: boolean },
   /** Its background as stored (extension/state/model.ts backgroundOf), null for none: Margin draws it under the theme (ui/background.ts). */
@@ -409,6 +416,12 @@ export type ViewModel = {
     sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right',
     /** What `nav.reloadOrStop` does now, said on its button. */
     reloadLabel: 'Reload' | 'Stop',
+    /** The window's buttons are the theme's to draw (Margin's own window: none over a browser or in its new tab page). */
+    buttons: boolean,
+    /** The third button's state: as large as it goes (full screen; or the page alone where Margin always covers the display). */
+    full: boolean,
+    /** The three buttons' names, for VoiceOver and a tooltip; the third says what a press does now. */
+    closeLabel: string, minimizeLabel: string, fullLabel: string,
   },
   space: SpaceView,
   spaces: SpaceChip[],
@@ -644,7 +657,9 @@ function fresh(input: ViewModelInput): ViewModel {
   const state = usable(input.state);
   const platform = { browser: input.platform?.browser ?? 'unknown', os: input.platform?.os ?? 'unknown' };
   const settings = input.settings ?? {};
-  const pinnedOpen = !!state?.settings?.sidebarPinnedOpen;
+  // (The page alone: as with Keep open off, for as long; what the person keeps is still there after.)
+  const pageAlone = ui.fullPage === true && !ui.pageOutside;
+  const pinnedOpen = !pageAlone && !!state?.settings?.sidebarPinnedOpen;
   // Every page leaves the sidebar as the person keeps it (Keep open), Margin's own (the launcher, Settings) too
   // (Tirth, 2026-11-25: every tab has the sidebar's button and can hide it; until then the launcher always showed it
   // beside it). With no page area of its own (Margin.app's window hosting another app's window beside it:
@@ -654,11 +669,13 @@ function fresh(input: ViewModelInput): ViewModel {
   // the sidebar was).
   // (Before the first data, Keep open isn't known yet: the launcher keeps the sidebar beside it, its skeleton the start's
   // look, as it always has.)
-  const sidebar = ui.pageOutside || ui.sidebarDocked ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+  const sidebar = ui.pageOutside || ui.sidebarDocked && !pageAlone ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
   const windowId = ui.windowId ?? null;
+  const mode = ui.mode ?? 'inpage';
+  const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';
   const win = {
     id: windowId,
-    mode: ui.mode ?? 'inpage',
+    mode,
     focused: ui.focused !== false,
     sidebar,
     sidebarOpen: sidebar === 'open',
@@ -667,10 +684,15 @@ function fresh(input: ViewModelInput): ViewModel {
     // The page area is another window's, beside this one (Margin.app hosting): a theme may style the sidebar alone.
     pageOutside: !!ui.pageOutside,
     // The sidebar hidden: Margin's frame stays around the page (a setting).
-    frameWhenHidden: state?.settings?.frameWhenHidden !== false,
+    frameWhenHidden: !pageAlone && state?.settings?.frameWhenHidden !== false,
     // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
     side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
     reloadLabel: 'Reload' as const,
+    buttons: ui.windowButtons === true,
+    full,
+    closeLabel: 'Close Window',
+    minimizeLabel: 'Minimize',
+    fullLabel: ui.windowLook === false ? (full ? 'Exit Full Page' : 'Enter Full Page') : full ? 'Exit Full Screen' : 'Enter Full Screen',
   };
   const paletteUi = ui.palette ?? {};
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
@@ -1565,7 +1587,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         kind: item.kind,
         title: item.title ?? '',
         subtitle: item.detail ?? item.subtitle ?? '',
-        badge: item.badge ?? '',
+        badge: (paletteUi.split && item.badge === SWITCH_TO_TAB ? 'Open in Split View' : item.badge) ?? '',
         // The badge's space's color ('' for Archived, Search…): a tag can match that space's chip.
         spaceColor: item.spaceColor ?? '',
         emoji: item.emoji ?? '',

@@ -1,4 +1,4 @@
-/* Dots: black and white with one red dot, on Arcadia's window (looks/base.css): names in a dot matrix (Doto), round
+/* Dot Matrix: black and white with one red dot, on Arcadia's window (looks/base.css): names in a dot matrix (Doto), round
    favorites, cards of tabs. The dot is the look's own; the space's colour is in what floats. */
 .arcadia.dots {
   --space-default: #d71921;
@@ -42,7 +42,7 @@
   --k-icon-gap: 12px;
   --k-row-pad: 12px;
   --k-sound: 1;
-  --pad: 10px;
+  --pad: 10px; --buttons-top: 10px;
   --frame-inset: 10px;
   --frame-radius: 20px;
   --float-radius: 20px;

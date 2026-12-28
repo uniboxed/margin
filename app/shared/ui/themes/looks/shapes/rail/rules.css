@@ -1,0 +1,12 @@
+/* A rail of favorites: at the window's edge on either side. */
+.arcadia.shape { --k-rail: 44px; }
+.shape .beside { flex: 1; min-height: 0; display: flex; }
+.arcadia.shape[data-side="right"] .beside { flex-direction: row-reverse; }
+.shape .rail { flex: none; width: var(--k-rail); margin-left: calc(-1 * var(--pad)); padding: 0 4px; overflow: hidden auto; scrollbar-width: none; }
+.arcadia.shape[data-side="right"] .rail { margin: 0 calc(-1 * var(--pad)) 0 0; }
+.arcadia.shape:not(.m-dragging) .rail:not(:has(.favorites)), .arcadia.shape.creating .rail { display: none; }
+.shape .rail .favorites { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.shape .rail .favorite-tile { height: 36px; background: none; box-shadow: none; }
+.shape .rail .favorite-tile:hover { background: var(--hover); }
+.shape .rail .favorite-tile.active { background: var(--active); }
+.shape .list { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }

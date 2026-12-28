@@ -10,7 +10,8 @@ import { groundScheme, lookFrom, ownLook, ownVars, type OwnRead } from '../app/s
 import { contrast, hexToRgb, over } from '../app/shared/ui/color.ts';
 import { OWN_TOKENS } from '../app/shared/ui/easel-style.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
-import { builtinThemeCss, builtinThemeHtml } from '../scripts/build.ts';
+import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
+import { LOOK_PARTS } from '../scripts/look-parts.ts';
 
 const TABLE = Object.entries(OWN_SURFACES as Record<string, OwnSurface>);
 const README = readFileSync(new URL('../app/shared/ui/themes/README.md', import.meta.url), 'utf8');
@@ -75,6 +76,15 @@ test('every built-in’s blocks are right, and an arrangement places parts its s
       for (const [, piece] of inner.matchAll(/<m-piece of="([^"]*)"/g)) assert.ok(known.includes(piece), `${id}: own-${name} has no ${piece}`);
     }
   }
+});
+
+test('a look can say it in a file of its own: parts/<name>.css, by the table’s names', () => {
+  for (const [name] of TABLE.filter(([name]) => isOwnBlock(name))) assert.ok(Object.hasOwn(LOOK_PARTS, name), `${name} is a part`);
+  const css = new Map([['theme-store', '@layer margin-theme-store { .ui-button { border-radius: 3px; } }']]);
+  const source = builtinThemeSource('luna', { look: {}, css: '.arcadia.luna { --own-paper: #fff; }', own: { html: new Map(), css } });
+  const { page, blocks } = ownBlocks(source);
+  assert.match(panelCss(blocks, 'theme-store'), /border-radius: 3px/);
+  assert.doesNotMatch(page, /margin-theme-store/, 'none of it in the page’s sheet');
 });
 
 test('the README lists every surface, part and token', () => {

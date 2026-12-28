@@ -9,6 +9,7 @@ import { ownBlocks } from '../app/shared/ui/own-surfaces.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
+import { ownParts } from '../scripts/look-parts.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 const LOOKS = Object.keys(ARCADIA_LOOKS);
@@ -24,8 +25,9 @@ test('every icon of a look is its own: none of Arcadia\'s left, none another loo
   for (const id of LOOKS) {
     const own = icons(id);
     assert.deepEqual([...own.keys()].sort(), names, `${id}: the same icons as the others, by name`);
-    // (Nor what a look draws once itself, in its own parts: Pixel's coin.)
-    const parts = existsSync(new URL(`${id}/look.html`, THEMES)) ? svgs(text(`${id}/look.html`)).map((s) => s.inner).filter((inner) => inner && !arcadia.has(inner)) : [];
+    // (Nor what a look draws once itself, in its own parts: Pixel's coin; nor the plain signs of the window's buttons, which
+    // aren't Arcadia's either.)
+    const parts = [...[`${id}/look.html`, 'looks/parts.html'].filter((f) => existsSync(new URL(f, THEMES))).map(text), ...ownParts(id).html.values()].flatMap(svgs).map((s) => s.inner).filter((inner) => inner && !arcadia.has(inner));
     const left = svgs(builtinThemeHtml(id)).filter((s) => !/\bk-i\b|\blook-marks\b/.test(s.attrs) && !s.inner.includes('pull-ring') && !parts.includes(s.inner));
     assert.deepEqual(left, [], `${id}: every icon in its window from its own set`);
     for (const [name, inner] of own) {
@@ -44,15 +46,18 @@ test('a look is put together whole: its parts and icons all placed, its classes 
     assert.ok(html.includes(`class="arcadia ${['look', ...flags, id].join(' ')}`), `${id}: its classes on its root`);
     const css = sanitizeCss(builtinThemeCss(id), { files: [] });
     assert.deepEqual(css.errors, [], `${id}: its sheet accepted`);
+    const own = ownParts(id);
     const arcadia = text('arcadia/theme.css'), source = builtinThemeSource(id);
-    assert.ok(source.startsWith(arcadia.slice(0, arcadia.indexOf('\n.li .ai '))), `${id}: Arcadia's rules first`);
+    if (!own.css.size) assert.ok(source.startsWith(arcadia.slice(0, arcadia.indexOf('\n.li .ai '))), `${id}: Arcadia's rules first`);
     // (But for how its Library's icons move, 60 KB of it: those are Arcadia's alone.)
     assert.doesNotMatch(html + source, /[."\s]ai-[a-z]/, `${id}: nothing of Arcadia's own icons`);
     // Its own rules are its own: each under its class, so nothing of one look reaches another.
     // (What it says of what Margin draws itself is in blocks of its own: tests/own-surfaces.test.ts.)
-    for (const [, selector] of ownBlocks(text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '')).page.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
-      if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
-      assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}: ${selector.trim()}`);
+    for (const [file, sheet] of [['look.css', text(`${id}/look.css`)], ...[...own.css].map(([part, css]) => [`parts/${part}.css`, css])]) {
+      for (const [, selector] of ownBlocks(sheet.replace(/\/\*[\s\S]*?\*\//g, '')).page.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+        if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
+        assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}/${file}: ${selector.trim()}`);
+      }
     }
   }
 });

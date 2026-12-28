@@ -1,6 +1,13 @@
 <!-- What the looks on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS) add to its template: each part goes where the
      template says `look: <name>` (scripts/build.ts builtinThemeHtml). All hidden unless a look shows them (base.css).
      A look's own look.html replaces a part of the same name. -->
+<!-- part: controls -->
+<!-- (The window's buttons, plain, till a look draws its own: Margin's own signs, ui/window-buttons.ts.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.7 3.7 8.3 8.3M8.3 3.7 3.7 8.3"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 6H8.8"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.9 3.3H8.7V5.1M8.5 3.5 6.7 5.3M5.1 8.7H3.3V6.9M3.5 8.5 5.3 6.7"/><path class="shrink" d="M8.6 5.2H6.8V3.4M7 5 8.8 3.2M3.4 6.8H5.2V8.6M5 7 3.2 8.8"/></svg></button>
+</m-window-controls>
 <!-- part: top -->
 <m-drag-region class="look-drag"></m-drag-region>
 <span class="look-caption" aria-hidden="true">{{tab.title}}</span>

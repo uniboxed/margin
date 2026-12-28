@@ -1,6 +1,6 @@
 // Margin's full-screen look on an ordinary Desktop: its window over the display's full-screen area, a black band beside the
-// camera above it, the Dock out of the way while that window is on the Desktop shown (up at the screen's
-// edge as any hidden Dock), the menu bar while Margin or an app it holds is in front. No full-screen Space.
+// camera above it, the Dock out of the way while that window is on the Desktop shown (at the screen's edge
+// too: DockEdge.swift), the menu bar while Margin or an app it holds is in front. No full-screen Space.
 
 import AppKit
 import ImageIO
@@ -50,6 +50,7 @@ final class DesktopLook {
     // Margin's window on the Space shown, or another Space (another app's full screen, another Desktop): the Dock back there.
     private(set) var here = true
     let stage = StageStay()
+    let edge = DockEdgeTap()
     var swipe: SwipeTap?
     var stays: (Bool) -> Void = { _ in }
     func onSpace(_ shown: Bool) {
@@ -204,9 +205,10 @@ final class DesktopLook {
     }
 
     // (The same whichever app is in front: the Dock coming back at each change made macOS cut the apps' windows to the
-    // height above it as they came in front again, 2026-12-22. It still comes up at the screen's edge.)
+    // height above it as they came in front again, 2026-12-22.)
     private func apply() {
         dock()
+        if !(on && here) { edge.letGo() }
         bar(since: ProcessInfo.processInfo.systemUptime)
     }
     // The menu bar out of the way, once the Dock has given up its strip. Asked for both at once, the Dock said it hides and
@@ -314,6 +316,7 @@ final class DesktopLook {
     // Quitting: back before the app goes, however long the rest took.
     func giveBackNow() {
         on = false
+        edge.letGo()
         // (What was asked just before goes first: a hiding still in the line came after this, and the Dock stayed hidden once
         // Margin was gone, 2026-12-24.)
         if !PublicOnly.on { Self.line.sync {} }
