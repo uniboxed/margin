@@ -1,0 +1,48 @@
+/* A setting: its name small, under it what it's set to (the word on or off, large, with the phone's square switch at the
+   end; or a box with a heavy edge), and under that what it does. */
+.metro .settings-form { color: var(--fg); font: 400 15px/1.333 var(--k-font); }
+.metro .setting-group + .setting-group { margin-top: 36px; }
+.metro .group-label { margin: 0 0 16px -1px; font-size: 32px; font-weight: 300; line-height: 1.25; letter-spacing: -.02em; text-transform: lowercase; }
+.metro .settings-form .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; margin: 0 0 24px; }
+.metro .settings-form .setting:last-child { margin-bottom: 0; }
+.metro .settings-form .setting > .label { color: var(--k-muted); font-size: 15px; line-height: 1.333; overflow-wrap: anywhere; }
+.metro .settings-form .setting > .help { margin-top: 2px; color: var(--k-muted); font-size: 14px; line-height: 1.357; text-wrap: pretty; }
+.metro .settings-form .setting > .help.error { color: light-dark(#b3121d, #ff8a80); }
+.metro .settings-form .setting.disabled > * { opacity: .5; }
+.metro .settings-form .setting.joined { margin-top: -14px; }
+.metro .settings-form .setting.info { display: flex; align-items: flex-start; gap: 8px; color: var(--k-muted); font-size: 15px; line-height: 1.333; }
+.metro .settings-form .setting.info.ready { color: var(--fg); font-size: 17px; }
+.metro .settings-form .ready-mark.k-i { flex: none; box-sizing: border-box; width: 22px; height: 22px; padding: 3px; background: var(--fill); color: #fff; }
+.metro .settings-form .setting.switch { grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; }
+.metro .settings-form .setting.switch > .label { grid-area: 1 / 1; color: var(--fg); font-size: 16px; }
+.metro .settings-form .setting.switch > .state { grid-area: 2 / 1; font-size: 25px; font-weight: 300; line-height: 1.28; text-transform: lowercase; }
+.metro .settings-form .setting.switch > .toggle { grid-area: 1 / 2 / span 2; align-self: center; }
+.metro .settings-form .setting.switch > .help { grid-area: 3 / 1 / auto / span 2; max-width: calc(100% - 84px); }
+.metro .settings-form .setting.switch:not(.disabled):hover > .label { color: var(--accent-ink); }
+/* The switch: a frame, the accent filling it with a hair of the page round it, and a block at its end. */
+.metro .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; box-sizing: border-box; flex: none; width: 64px; height: 24px; margin: 3px 4px 3px 0; padding: 2px; border: 2px solid var(--box-line); border-radius: 0; background: var(--k-hover) content-box; cursor: default; }
+.metro .settings-form input.toggle::before { content: ""; position: absolute; top: -5px; left: -4px; width: 12px; height: 30px; box-sizing: content-box; border: solid var(--k-page); border-width: 0 2px; background: var(--fg); }
+.metro .settings-form input.toggle::after { content: none; }
+.metro .settings-form input.toggle:checked { background: var(--fill) content-box; }
+.metro .settings-form input.toggle:checked::before { transform: translateX(52px); }
+.metro .settings-form input.toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 6px; }
+.metro .settings-form :is(select, input:not(.toggle), textarea) { box-sizing: border-box; width: 100%; max-width: 420px; min-height: 40px; margin: 0; padding: 0 10px; border: 2px solid var(--box-line); border-radius: 0; outline: none; background-color: var(--box); color: var(--box-ink); font: inherit; font-size: 17px; line-height: 1.412; }
+.metro .settings-form :is(select, input:not(.toggle), textarea):enabled:hover { border-color: var(--fg); }
+.metro .settings-form :is(select, input:not(.toggle), textarea):is(:focus, :focus-visible) { border-color: var(--fill); }
+.metro .settings-form select:not(.toggle) { -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat; }
+.metro .settings-form input.number { max-width: 132px; }
+.metro .settings-form input.shortcut { max-width: 220px; cursor: default; }
+.metro .settings-form input.shortcut.recording { border-color: var(--fill); background-color: var(--fill); color: #fff; }
+.metro .settings-form input.shortcut.recording::placeholder { color: #fff; }
+.metro .settings-form input.color { width: 88px; padding: 4px; cursor: default; }
+.metro .settings-form textarea { max-width: none; padding: 8px 10px; resize: vertical; }
+.metro .settings-form :is(input:not(.recording), textarea)::placeholder { color: var(--k-muted); }
+.metro .settings-form .setting-button { min-height: 40px; max-width: 100%; padding: 4px 18px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--fg); font: inherit; font-size: 16px; line-height: 1.25; text-transform: lowercase; }
+.metro .settings-form .setting > .label + .setting-button { margin-top: 4px; }
+.metro .settings-form .setting-button:hover { background: var(--k-hover); }
+.metro .settings-form .setting-button:active { background: var(--fg); border-color: var(--fg); color: var(--k-page); }
+.metro .settings-form .setting-button:disabled { opacity: .45; background: none; color: var(--fg); border-color: currentColor; }
+.metro .settings-form .setting-button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .settings-form input.toggle::before { transition: transform 180ms var(--metro-out); }
+}

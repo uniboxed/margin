@@ -1,0 +1,33 @@
+.aqua .margin-sidebar .address-bar { position: relative; flex: none; height: 24px; margin: 0 0 10px; }
+.aqua .margin-sidebar .address { display: block; width: 100%; height: 24px; padding: 0 8px; border-radius: 0; background: var(--k-field); box-shadow: var(--well), 0 1px light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%)); color: var(--k-fg); font: 400 12.5px/24px var(--k-font); text-align: left; }
+.aqua .margin-sidebar .address:has(+ .address-tools) { padding-right: 58px; }
+.aqua .address .host { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .address .hint { color: var(--k-muted); }
+.aqua .margin-sidebar .address:hover { background: var(--k-field); }
+.aqua .margin-sidebar .address:active { transform: none; background: light-dark(#f2f5fb, #26282d); }
+.aqua .margin-sidebar .address:focus-visible { outline: 0; box-shadow: var(--well), var(--glow); }
+/* (Margin's own button for the site joins them at the end.) */
+.arcadia.aqua[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 34px); }
+.arcadia.aqua[m-site-tools] .margin-sidebar .address-bar .address-tools { right: calc(var(--tools-width) - 1px); }
+.arcadia.aqua[m-site-tools] .margin-sidebar .address-bar .address-tool.site { display: none; }
+.aqua .margin-sidebar .address-bar > m-site-tools { right: 0; top: 0; transform: none; gap: 0; }
+.arcadia.aqua .margin-sidebar m-site-tools button { width: 28px; height: 24px; margin: 0; border-radius: 0; background: var(--gel); box-shadow: inset 0 0 0 1px var(--edge); color: var(--gel-words); }
+.arcadia.aqua .margin-sidebar m-site-tools button + button { margin-left: -1px; }
+.arcadia.aqua .margin-sidebar m-site-tools button:is(:active, [aria-expanded=true], [aria-busy=true]) { background: var(--gel-down); transform: none; }
+.arcadia.aqua .margin-sidebar m-site-tools button:focus-visible { outline: 0; z-index: 1; box-shadow: inset 0 0 0 1px var(--edge), var(--glow); }
+.arcadia.aqua .margin-sidebar m-site-tools svg { width: 15px; height: 15px; opacity: 1; }
+/* Copy URL and Boosts: two small gel buttons joined at the field's end. */
+.aqua .margin-sidebar .address-tools { position: absolute; top: 0; right: 0; display: flex; height: 24px; opacity: 1; visibility: visible; }
+.aqua .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 27px; height: 24px; margin: 0 0 0 -1px; padding: 0; border-radius: 0; background: var(--gel); box-shadow: inset 0 0 0 1px var(--edge); color: var(--gel-words); }
+.aqua .margin-sidebar .address-tool:is(:active, [aria-expanded="true"]) { background: var(--gel-down); transform: none; }
+.aqua .margin-sidebar .address-tool:focus-visible { outline: 0; z-index: 1; box-shadow: inset 0 0 0 1px var(--edge), var(--glow); }
+.arcadia.aqua .margin-sidebar .address-tool svg.k-i { width: 14px; height: 14px; }
+.aqua .margin-sidebar .address-tool[aria-busy="true"] { opacity: .5; }
+.aqua .address-word { display: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .address-bar { order: 4; flex: 1; min-width: 0; margin: 4px 0 0 8px; }
+.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .address-bar { margin: 4px 8px 0 2px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .address-word { display: block; position: absolute; left: 0; right: 0; top: 24px; color: var(--k-fg); font: 400 10.5px/13px var(--k-font); text-align: center; pointer-events: none; }
+.arcadia.aqua.creating .margin-sidebar :is(.address-bar, .address-tools) { visibility: hidden; }
+.arcadia.aqua[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
+.arcadia.aqua[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
+@container (max-width: 520px) { .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .address-word { display: none; } }

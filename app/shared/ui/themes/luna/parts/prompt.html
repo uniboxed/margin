@@ -1,0 +1,18 @@
+  <!-- A question of Margin's, as a message box: its title in the blue bar, a round question mark (a yellow warning sign
+       when an answer takes something away), the words, and the buttons under them in the middle. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="prompt-title">{{prompt.title}}</div>
+        <div class="prompt-body">
+          <span class="prompt-mark" aria-hidden="true"><svg class="ask" viewBox="0 0 32 32"><path d="M11.2 12.4c0-3 2.1-4.9 5-4.9s4.9 1.8 4.9 4.4c0 3.7-4.5 3.9-4.5 7.3M16.6 23.6v.4"></path></svg><svg class="warn" viewBox="0 0 32 32"><path class="sign" d="M16 3.6 29.6 27.4a1.4 1.4 0 0 1-1.2 2.1H3.6a1.4 1.4 0 0 1-1.2-2.1Z"></path><path class="bang" d="M16 12v8M16 24.6v.3"></path></svg></span>
+          <div class="prompt-text">{{prompt.text}}</div>
+        </div>
+        <div class="prompt-actions">
+          <m-for each="prompt.actions" as="a">
+            <button class="x-button" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

@@ -1,10 +1,6 @@
-Icons, from Material Symbols (0.51.0), its sharp style, fetched once on
-2026-12-26 (npm package @material-symbols/svg-400). Margin never fetches them
-at run time: icons.svg holds the ones it draws, their paths joined and
-rounded.
+Icons, drawn for Margin on 2026-12-28 after the phone's rules for the
+application bar's (simple shapes in one color, square ends, no detail that
+goes at 18 px). None is copied from another set. icons.svg holds them as they
+were drawn: strokes and full shapes on a 24 px square.
 
-https://github.com/google/material-design-icons
-
-Drawn for Margin instead: columns, rows, main, stacked.
-
-Licence (Apache License 2.0): LICENSE-MaterialSymbols.txt
+Licence: LICENSE-Margin.txt

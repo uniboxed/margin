@@ -326,6 +326,11 @@ about twenty seconds (under a minute on a busy Mac).
 What it draws is in `scripts/theme-surfaces.ts`: a new surface is one entry there. `tests/theme/theme-sheet.test.ts` fails when
 one no longer draws.
 
+`node scripts/theme-audit.ts luna` goes over the same surfaces and lists what can be measured: words too weak for their
+ground (under 4.5 to 1, or 3 for large ones), words cut off with nothing to say so or lying over each other, things past the
+window's edge, buttons covered, small to hit or without a name for a screen reader. `--only`, `--mode` as above; `--color
+'#e84393'` with the space in another color; `--json <file>`. A finding is a place to look, not a verdict. Two minutes for all of it.
+
 ## A built-in's pictures
 
 The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
@@ -850,6 +855,7 @@ A field has one of `isNumber`, `isToggle`, `isChoice`, `isList`, `isShortcut`,
 | `label` | its name; on a button, what the button says |
 | `title` (`hasTitle`) | a button's row: what the button is about, at its left |
 | `note` (`hasNote`) | the line under it: what just happened, else what the setting does; `error` when it's a problem |
+| `state` | a toggle's word, "On" or "Off", to write beside its switch |
 | `joined` | a button that belongs to the row above it (draw no line between the two) |
 | `isReady` | an information row that says something works (a check mark) |
 | `disabled`, `recording`, `fromTheme` | can't be used now; a shortcut waiting for its keys; one of the theme's own |

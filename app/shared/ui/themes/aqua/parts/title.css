@@ -1,0 +1,16 @@
+.aqua .space-title { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 4px 0 24px; border-radius: 0; background: var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge); color: var(--blue-words); font: 700 12.5px/16px var(--k-font); }
+.aqua .title-chevron { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; opacity: 1; visibility: visible; }
+.aqua .tri { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+.aqua .title-chevron[aria-expanded="true"] .tri { transform: rotate(90deg); }
+.aqua .title-chevron:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--blue-edge); }
+.aqua .space-title > .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 13px; line-height: 16px; font-weight: 400; opacity: 1; }
+.aqua .space-title.iconless > .emoji { display: none; }
+.aqua .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .title-more { display: grid; place-items: center; width: 26px; height: 24px; margin-left: auto; padding: 0; border-radius: 0; color: inherit; opacity: 1; visibility: visible; }
+.arcadia.aqua .margin-sidebar .title-more svg.k-i { width: 14px; height: 14px; }
+.aqua .title-more:is(:hover, :active) { background: rgb(0 0 0 / 12%); }
+.aqua .title-more:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--blue-edge); }
+.aqua .space-title > .m-renaming { --mark: rgb(255 255 255 / 60%); }
+.aqua .margin-sidebar .space-title > .m-renaming[contenteditable] ~ .title-more { visibility: hidden; }
+.arcadia.aqua[m-starting] .space-title > .title { width: 76px; height: 9px; background: rgb(0 0 0 / 14%); }
+@media (prefers-reduced-motion: no-preference) { .aqua .title-chevron .tri { transition: transform 140ms ease-out; } }

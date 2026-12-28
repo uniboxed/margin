@@ -1,0 +1,9 @@
+/* What stands in the page's place: words large and light, the button pressed in the accent. */
+@layer margin-page-cards {
+  .ui-note { color: inherit; font: 400 17px/24px var(--k-font); opacity: 1; }
+  m-pane-label { font: 300 22px/30px var(--k-font); }
+  .ui-button { min-height: 40px; padding: 4px 20px; font: 400 16px/22px var(--k-font); }
+  .ui-button:is(:hover, [m-hover]) { background: color-mix(in srgb, var(--k-fg) 10%, var(--k-page)); }
+  .ui-button:active { border-color: var(--fill); background: var(--fill); color: #fff; }
+  [m-slow-label] { background: var(--chrome); color: var(--chrome-ink); }
+}

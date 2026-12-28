@@ -1,0 +1,14 @@
+/* A new version: a card of its own, one line until it's pointed at. */
+.shadcn .release-slot { position: relative; z-index: 5; flex: none; height: 32px; margin: 2px 0 6px; }
+.shadcn .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 13px; font-weight: 500; }
+.shadcn .release-title { padding: 0 8px 0 7px; overflow: hidden; line-height: 30px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .shadcn-new-version { width: 16px; height: 16px; margin: -2px 8px 0 0; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shadcn .release-controls { display: none; gap: 6px; padding: 4px 8px 8px; }
+.shadcn .release-card:is(:hover, :focus-within) { box-shadow: var(--k-shadow); }
+.shadcn .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.shadcn .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.shadcn .release-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 8px; border: 1px solid var(--k-surface-line); border-radius: 8px; overflow: hidden; font-size: 13px; font-weight: 500; white-space: nowrap; opacity: .5; }
+.shadcn .release-controls svg.k-i { flex: none; width: 14px; height: 14px; }
+.shadcn .release-controls .restart { border-color: transparent; background: var(--primary); color: var(--on-primary); }
+@media (prefers-reduced-motion: no-preference) { .shadcn .release-controls { animation: shadcn-fade 120ms ease-out; } }
+@keyframes shadcn-fade { from { opacity: 0; } }

@@ -1,0 +1,33 @@
+/* Settings as System Preferences: a toolbar of the panes' pictures, the pane under it on the striped window. */
+.aqua .settings-page { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--stripes), var(--body); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.aqua .settings-nav { flex: none; display: flex; align-items: flex-start; gap: 0; height: 66px; padding: 4px 10px 0; overflow: hidden; border-bottom: 1px solid var(--groove); box-shadow: 0 1px var(--rim); }
+.aqua .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.aqua .settings-categories { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; margin: 0; padding: 0 0 6px 11px; overflow: auto hidden; scrollbar-width: none; list-style: none; border-left: 1px solid var(--groove); box-shadow: inset 1px 0 var(--rim); }
+.aqua :is(.show-all, .settings-category) { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 70px; height: 56px; padding: 3px 7px 0; border-radius: 4px; background: none; color: inherit; font: 400 11px/14px var(--k-font); white-space: nowrap; }
+.aqua .show-all { flex: none; margin-right: 11px; }
+.aqua .category-icon { display: block; width: 32px; height: 32px; }
+.aqua .category-icon svg { display: block; width: 32px; height: 32px; }
+/* The field at the toolbar's end that finds a setting. */
+.aqua .settings-search { position: relative; flex: 0 99 168px; min-width: 104px; height: 24px; margin: 12px 4px 0 14px; }
+.arcadia.aqua .settings-search svg.k-i { position: absolute; left: 9px; top: 6px; width: 12px; height: 12px; color: var(--k-muted); pointer-events: none; }
+.aqua .settings-search input { box-sizing: border-box; width: 100%; height: 24px; padding: 0 10px 0 27px; border: 0; border-radius: 12px; outline: 0; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 3px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)); color: var(--k-fg); font: 400 12.5px/20px var(--k-font); }
+.aqua .settings-search input::placeholder { color: var(--k-muted); }
+.aqua .settings-search input:focus { box-shadow: inset 0 0 0 1px var(--edge), var(--glow); }
+.aqua .settings-category.selected { background: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 36%)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 36%), 0 1px var(--rim); }
+.aqua :is(.show-all, .settings-category, .prefs-pane):active svg { filter: brightness(.62); }
+.aqua :is(.show-all, .settings-category):focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua .settings-pane { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; padding: 20px 28px 40px; }
+.aqua .settings-pane > * { max-width: 640px; margin-inline: auto; }
+.aqua .pane-title { margin: 0; font: 700 14px/18px var(--k-font); }
+.aqua .pane-help { margin: 2px 0 12px; color: var(--k-muted); font-size: 12px; line-height: 16px; }
+.aqua .pane-help:empty { height: 0; }
+/* Show All: every pane's picture, a row to each kind, over the pane while the button has the keys or the press. */
+.aqua .prefs-grid { position: absolute; z-index: 2; inset: 67px 0 0; overflow: hidden auto; visibility: hidden; background: var(--stripes), var(--body); }
+.aqua .settings-page:has(.show-all:focus) .prefs-grid, .aqua .prefs-grid:has(:active) { visibility: visible; }
+.aqua .prefs-row { padding: 12px 28px 16px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px var(--rim); }
+.aqua .prefs-row:nth-child(even) { background: light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 5%)); }
+.aqua .prefs-name { margin: 0 0 8px; font: 700 13px/18px var(--k-font); }
+.aqua .prefs-panes { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.aqua .prefs-pane { display: grid; justify-items: center; align-content: start; gap: 5px; width: 92px; min-height: 66px; padding: 4px 2px; background: none; color: inherit; font: 400 11.5px/14px var(--k-font); text-align: center; }
+.aqua .prefs-pane svg { width: 40px; height: 40px; }
+@media (max-width: 560px) { .aqua .settings-pane { padding-inline: 16px; } .aqua .settings-category { min-width: 60px; padding-inline: 4px; } }
