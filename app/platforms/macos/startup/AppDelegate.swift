@@ -362,6 +362,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             guard left == 0 else { return }
             windows?.desktop?.giveBackNow()
             beat.stop()
+            self.shell.library.flush() // (what its windows and its apps left as they went)
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         if let windows { windows.quits(then: done) } else { done() }

@@ -177,7 +177,10 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its backgrounds opened")
         link.delegate = self
         if let system = options.hostSystem { host = HostEngine(system: system, marker: nil, options: options.hostOptions ?? HostEngine.Options()) }
-        apps.onChange = { [weak self] _ in self?.soon() }
+        apps.onChange = { [weak self] why in
+            if why == "will sleep" || why == "will power off" { self?.library.flush() }
+            self?.soon()
+        }
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
@@ -267,6 +270,7 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.setAppKeyGuard(active: false)
         dismissQuitPrompt()
         apps.stop()
+        library.flush()
         safariNames?.stop()
         devHooks?.stop() // DEV-HOOK
         devHooks = nil // DEV-HOOK

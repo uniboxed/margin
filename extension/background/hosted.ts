@@ -126,6 +126,8 @@ const OPENING_MS = 2000;
 export const BLANK_MS = 1000;
 const NO_ADDRESS = /^(?:about:blank)?$/i;
 const MADE_HERE = /^(?:blob|data):/i;
+/** How often a page's title that keeps changing is said to the app, at most. */
+const TITLE_EVERY_MS = 1000;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -273,6 +275,24 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // Never a private window's tab, a tab that isn't an item's (the person's own), one outside the windows the app hosts,
   // or the preview card's. Only web pages: the app takes no other, so none is sent.
   const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
+  // A title that keeps changing (a timer, a chat blinking "(1) New message") is said at once, then once a second at most, its
+  // last always: for each one the app draws its row again and saves its tabs.
+  const titles = new Map<number, { waits: (() => void) | null }>();
+  function sayTitle(tabId: number, say: () => void) {
+    const under = titles.get(tabId);
+    if (under) { under.waits = say; return; }
+    const mine: { waits: (() => void) | null } = { waits: null };
+    titles.set(tabId, mine);
+    const next = () => setTimeout(() => {
+      const last = mine.waits;
+      mine.waits = null;
+      if (!last) { titles.delete(tabId); return; }
+      last();
+      next();
+    }, TITLE_EVERY_MS);
+    say();
+    next();
+  }
   const adopted = new Set<number>(); // the tabs a page opened, an item's since: in no window of the app's yet
   // One such whose page had loaded before it was the item's (a quick one's): its load is said once it's in one (one opened behind is shown
   // only when it's picked).
@@ -293,7 +313,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     const url = typeof tab.url === 'string' && tab.url.length <= 8192 ? tab.url : '';
     const title = String(tab.title ?? '').slice(0, 300);
     // (A page the site made itself: its name alone, once it has one. Never in the history.)
-    if (MADE_HERE.test(url) && change.title && title) push(tab.windowId, { type: 'visit', itemId: item, tabId, url: '', title, load: false });
+    const windowId = tab.windowId;
+    const titled = (address: string) => sayTitle(tabId, () => { if (byItem.get(item) === tabId) push(windowId, { type: 'visit', itemId: item, tabId, url: address, title, load: false }); });
+    if (MADE_HERE.test(url) && change.title && title) titled('');
     if (!/^https?:\/\//i.test(url)) return;
     const both = `${url}\n${title}`;
     const load = change.status === 'complete' || (!!change.url && change.status === undefined && tab.status === 'complete');
@@ -305,13 +327,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     visits.delete(tabId);
     visits.set(tabId, both);
     if (visits.size > 500) visits.delete(visits.keys().next().value!);
+    if (!load) return titled(url);
+    const under = titles.get(tabId);
+    if (under) under.waits = null; // (the page before's, or said here)
     push(tab.windowId, { type: 'visit', itemId: item, tabId, url, title, load });
-    if (load) {
-      const pending = pendingActivity.get(tabId);
-      pendingActivity.delete(tabId);
-      if (pending?.item === item && pending.url === url) {
-        for (const activity of pending.kinds) push(tab.windowId, { type: 'visit', itemId: item, tabId, url, activity, load: false });
-      }
+    const pending = pendingActivity.get(tabId);
+    pendingActivity.delete(tabId);
+    if (pending?.item === item && pending.url === url) {
+      for (const activity of pending.kinds) push(tab.windowId, { type: 'visit', itemId: item, tabId, url, activity, load: false });
     }
   }
   // A hosted item's sound, for Margin's rows (the mini player, Unmute: margin-core session/route.rs `item_sound`): its

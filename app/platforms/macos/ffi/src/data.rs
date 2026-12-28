@@ -229,6 +229,10 @@ pub unsafe extern "C" fn margin_data_call(
     answer(&out, out_len)
 }
 
+/// The library's saves within this long after one are written as one: at most so much is lost if Margin crashes (a quit and
+/// sleep write what waits, `flush`).
+const LIBRARY_GATHERS: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// The library over the flat store at `root` (UTF-8 path); `background` and `wake` as [`margin_data_new`]'s; `env`,
 /// `now` and `changed` the Swift side's (each null: Library.swift's default, none observed); the person's sorter
 /// (collation.rs: JSC's default locale).
@@ -250,7 +254,7 @@ pub unsafe extern "C" fn margin_library_new(
     let Some(root) = text(root, len) else { return std::ptr::null_mut() };
     let ctx = Ctx(ctx);
     let store = match (background, wake) {
-        (true, Some(wake)) => DataStore::background(root, move || wake(ctx.ptr())),
+        (true, Some(wake)) => DataStore::background(root, move || wake(ctx.ptr())).gathering(LIBRARY_GATHERS),
         _ => DataStore::new(root),
     };
     let host = SwiftHost { ctx, env, now, changed };
@@ -276,12 +280,12 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 
 /// One request → its answer, each with the log since (`log`): `values` (`{ values: { collection: { id: value } } }`;
 /// with `collection`, that one's `{ id: value }`),
-/// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `rev`
+/// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `flush` (every save on disk now), `rev`
 /// (`{ rev }`, the set's, or null); the rules: `perform` (`action`, `payload`: `{ ok, result, error?, changed,
 /// requests }`, its observers and the sink inside the call), `snapshot` (`{ snapshot }`, what the UI draws), `actions`,
 /// `item` (`collection`, `id`: `{ value }`, null: none), `requests` (the last 100), `imported`; Margin's own
 /// settings and site icons (session/app_settings.rs): `settings.drawn` (`extra`: laid over, never kept: `{ settings }`),
-/// `settings.tail` (`extra`: `{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
+/// `settings.tail` (`extra`) and `icons.tail` (`{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
 /// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`).
 ///
 /// # Safety
@@ -313,6 +317,11 @@ pub unsafe extern "C" fn margin_library_call(
             json!({ "changed": a.changed, "values": a.values })
         }
         "written" => {
+            log = lib.written();
+            json!({})
+        }
+        "flush" => {
+            lib.flush();
             log = lib.written();
             json!({})
         }
