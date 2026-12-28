@@ -1,0 +1,15 @@
+/* The icons a space or a folder can have: the box of icons that came with Change Icon: a white well, a blue heading over each
+   group, the one chosen on pale blue, the groups in a strip along the foot. */
+@layer margin-icon-picker {
+  .ui-window { border: 0; background: var(--w-face); }
+  .top { padding: 9px 9px 8px; }
+  .ui-button { height: 27px; line-height: 25px; }
+  .ui-list { margin: 0 9px; padding: 0 1px 6px; border: 1px solid var(--w-field-edge); background: var(--w-field); }
+  h3.ui-heading, h3 { height: 26px; padding: 6px 5px 0; color: var(--w-head); font: 13px/18px var(--k-font); }
+  .icon { border-radius: 3px; box-shadow: none; }
+  .list:not([data-keys]) .icon:hover { background: var(--w-hov); box-shadow: inset 0 0 0 1px var(--w-hov-edge); }
+  .icon.on, .icon[aria-selected="true"] { background: var(--w-sel); box-shadow: inset 0 0 0 1px var(--w-sel-edge); }
+  .icon:active { background: var(--k-press); transform: none; }
+  .ui-foot { margin-top: 9px; padding: 3px 9px 4px; border: 0; background: var(--w-strip); box-shadow: inset 0 1px 0 var(--w-strip-line); }
+  .say { color: var(--k-muted); }
+}

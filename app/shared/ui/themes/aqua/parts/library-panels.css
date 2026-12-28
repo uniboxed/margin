@@ -1,0 +1,25 @@
+/* Easels, Link Routing and Boosts, on the drawer beside the pictures of its sections: a field, a white list, push buttons,
+   each where the archive has its own. */
+@layer margin-library-panels {
+  :host { gap: 9px; padding: 0; color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+  header { display: none; }
+  form { flex: none; gap: 8px; }
+  form select { flex: 1.4; }
+  :host > .ui-field { flex: none; border-radius: 12px; padding: 0 11px; box-shadow: var(--round-field); }
+  :host > .ui-field:focus { box-shadow: var(--round-field), var(--glow); }
+  .ui-list { padding: 1px; scrollbar-width: none; }
+  .ui-row { min-height: 40px; padding: 4px 6px 4px 10px; border: 0; box-shadow: inset 0 -1px var(--band); font-weight: 400; }
+  .ui-row strong { font-weight: 400; }
+  .ui-row small { margin: 0; color: var(--k-muted); font-size: 11px; line-height: 14px; }
+  .item { gap: 8px; border-radius: 0; }
+  .item i { flex: none; width: 24px; height: 24px; border-radius: 0; background: none; color: light-dark(#2f6fc4, #8fc0ff); }
+  .item:hover { background: var(--k-hover); }
+  .item:is(:active, :focus-visible) { outline: 0; background: var(--selected); color: #ffffff; }
+  .item:is(:active, :focus-visible) :is(small, i) { color: inherit; }
+  label { opacity: 1; font-size: 11px; }
+  .ui-tool { min-width: 24px; height: 24px; padding: 0 5px; }
+  .ui-foot { gap: 8px; padding: 0; box-shadow: none; }
+  .ui-foot .ui-button { min-width: 0; }
+  .empty strong { font: 700 13px/18px var(--k-font); letter-spacing: 0; }
+  .empty small { color: var(--k-muted); font-size: 12.5px; }
+}

@@ -1,0 +1,10 @@
+@layer margin-boosts {
+  /* (The editor's is a title bar; the gallery's holds its tabs and its search too.) */
+  .editor .ui-bar { height: 34px; min-height: 34px; border-bottom: 1px solid var(--head-line); background: var(--head); }
+  .ui-title { font-size: 13px; line-height: 18px; }
+  .samples { gap: 2px; padding: 0; background: none; box-shadow: none; }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; stroke-width: 1.5; }
+  .well { height: 32px; }
+  small, .gallery small { color: var(--k-muted); opacity: 1; }
+}

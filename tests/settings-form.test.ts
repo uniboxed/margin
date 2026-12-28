@@ -41,6 +41,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
     'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
   ]);
   const f = byId(fields);
+  assert.deepEqual([f.pullToRefresh.state, f.instantHighlights.state, f.engine.state], ['On', 'Off', ''], 'a switch’s word, Margin’s own');
   assert.deepEqual(f.theme.options.map((o) => [o.id, o.label, o.selected]), Object.entries(PACKAGE_THEME_NAMES).map(([id, name], i) => [id, name, i === 0]));
   assert.equal(f.neverSleepSites.value, 'mail.example.com');
   assert.deepEqual(f.archiveAfterHours.options.map((o) => [o.id, o.label, o.selected]), [['12', 'After 12 hours', true], ['24', 'After 24 hours', false], ['168', 'After 7 days', false], ['720', 'After 30 days', false], ['0', 'Never', false]]);

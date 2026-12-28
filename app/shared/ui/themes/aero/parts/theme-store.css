@@ -1,0 +1,55 @@
+/* The theme store: the Control Panel's page of themes. Its question in blue, Explorer's strip of commands for the groups, each
+   theme a picture with its name under it, pale blue round the one under the pointer. */
+@layer margin-theme-store {
+  .ui-window { border-radius: 0; background: var(--w-pane); box-shadow: none; font: 13px/1.45 var(--k-font); }
+  .a-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 7px 9px; padding: 13px 20px 11px; }
+  .a-gap { flex: 1; }
+  .a-strip { flex: none; display: flex; align-items: center; gap: 4px 7px; min-height: 32px; padding: 2px 14px 3px; background: var(--w-strip); box-shadow: inset 0 -1px 0 var(--w-strip-line), inset 0 1px 0 light-dark(#cfdae7, #0b1219); }
+  .a-strip:not(:has(button, select)) { display: none; }
+  h1.ui-title, h1 { color: var(--w-head); font: 19px/1.35 var(--k-font); letter-spacing: 0; }
+  .ui-heading, .one h2, .foot h2 { color: var(--w-head); font: 16px/1.4 var(--k-font); }
+  .crumb { margin: 0; padding: 0 11px 0 8px; }
+  .pick { height: 26px; border-radius: 3px; background: none; gap: 5px; }
+  .pick:hover { background: none; }
+  .pick i { margin: 0; padding: 0; color: var(--k-muted); }
+  .pick > svg { display: none; }
+  .pick .ui-select { height: 26px; padding: 0 24px 0 9px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-drop), var(--w-btn); }
+  .pick .ui-select:hover { border-color: var(--w-btn-hov-edge); background: var(--w-drop), var(--w-btn-hov); }
+  .find .ui-field { width: 190px; padding: 0 9px 0 28px; }
+  .find > svg { left: 8px; z-index: 1; color: var(--k-muted); }
+  .groups { gap: 1px; margin: 0; }
+  .groups button { height: 25px; padding: 0 8px; color: var(--w-ink); }
+  /* A few to choose one of: joined buttons, the one chosen pressed in. */
+  .seg { gap: 0; padding: 0; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); }
+  .seg button { height: 24px; padding: 0 11px; border-radius: 0; color: light-dark(#111111, #f2f7fc); }
+  .seg button + button { box-shadow: inset 1px 0 0 light-dark(#a9aeb3, #0a1118); }
+  .seg button:first-child { border-radius: 2px 0 0 2px; }
+  .seg button:last-child { border-radius: 0 2px 2px 0; }
+  .seg button:hover { background: var(--w-btn-hov); }
+  .seg button.ui-on { background: linear-gradient(light-dark(#dff1fb, #26425b), light-dark(#c2e3f5, #2c5273)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%); color: light-dark(#0c2b47, #ffffff); }
+  .body { padding: 14px 13px 40px; background: var(--w-pane); }
+  .grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 262px), 1fr)); }
+  .card { box-sizing: border-box; padding: 8px; border: 1px solid transparent; border-radius: 3px; }
+  .card:is(:hover, :focus-within) { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
+  .pic, .face, .big, .th span { border-radius: 0; }
+  .face { box-shadow: 0 0 0 1px light-dark(#8fa3b7, #0a1219), 0 1px 4px rgb(0 0 0 / 24%); }
+  .cap { padding-top: 8px; }
+  .cap b { font: 14px/1.4 var(--k-font); }
+  .cap .line { color: var(--k-muted); }
+  .back .b { border-color: rgb(0 0 0 / 30%); background: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 78%) 48%, rgb(226 230 235 / 88%) 50%, rgb(240 243 247 / 92%)); color: #111111; }
+  .back .b:hover { background: linear-gradient(#eaf6fd, #d9f0fc 48%, #bee6fd 50%, #a7d9f5); }
+  .big { box-shadow: 0 0 0 1px light-dark(#8fa3b7, #0a1219), 0 3px 12px rgb(0 0 0 / 28%); }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--w-pane), 0 0 0 4px var(--w-btn-hov-edge); }
+  .one { padding: 0 9px; }
+  .head h1 { font: 25px/1.25 var(--k-font); }
+  .ui-row { border-radius: 0; border-color: var(--k-line); }
+  .opt { min-height: 40px; padding: 6px 0; }
+  .undo { color: var(--w-link); }
+  .sw { border-radius: 4px; }
+  .sw .ink, .any .ink { border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 42%), inset 0 0 0 2px rgb(255 255 255 / 40%); }
+  .sw:hover .ink { transform: none; }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px light-dark(#1c6db4, #9fd2ff); }
+  .any { height: 26px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); color: light-dark(#111111, #f2f7fc); }
+  .any:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); color: light-dark(#111111, #f2f7fc); }
+  @container store (max-width: 700px) { .a-head { padding-inline: 13px; } .a-strip { padding-inline: 8px; flex-wrap: wrap; } }
+}

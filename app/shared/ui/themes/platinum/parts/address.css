@@ -1,0 +1,43 @@
+/* The address: a field on the page's strip, what the site needs on bevels at its end. */
+.platinum .address-bar { position: absolute; top: 5px; left: 149px; right: 9px; height: 23px; display: flex; align-items: center; gap: 7px; margin: 0; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { top: 27px; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { left: 111px; right: 47px; }
+.platinum .address { flex: 1; display: flex; align-items: center; gap: 6px; padding-top: 0; text-align: left; }
+.platinum .address:hover { background: light-dark(#f4f4ff, #26262f); }
+.platinum .address:focus-visible { box-shadow: 0 0 0 2px var(--o-ring); }
+.platinum .addr-icon { flex: none; width: 16px; height: 16px; }
+.platinum .address .host { flex: 1; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .address .hint { color: var(--o-sub); }
+@container (max-width: 520px) { .platinum .pl-address-word { display: none; } }
+/* Loading: the field's bottom row fills with the pole's stripes. */
+.arcadia.platinum.loading .address { position: relative; overflow: clip; }
+.arcadia.platinum.loading .address::after { content: ""; position: absolute; left: -20px; right: 0; bottom: 0; height: 3px; background: var(--o-pole); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.platinum.loading .address::after { animation: platinum-pole 600ms steps(10) infinite; } }
+@keyframes platinum-pole { to { transform: translateX(19.8px); } }
+/* Copy and Boosts, in the field's end under the pointer. */
+.platinum .address-tools { position: absolute; top: 1px; right: 1px; display: flex; visibility: hidden; background: var(--o-well); }
+.platinum .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.platinum .address-tool { position: relative; display: grid; place-items: center; width: 24px; height: 21px; padding: 0; background: var(--o-well); }
+.platinum .address-tool:hover { background: var(--o-hover); }
+.platinum .address-tool:active { background: var(--o-on); --i-n: #ffffff; }
+.platinum .address-tool:focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+.platinum .address-tool svg { width: 16px; height: 16px; pointer-events: none; }
+.platinum .address-tool .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
+/* The site's own controls: Margin's buttons, here on bevels. */
+.arcadia.platinum[m-site-tools] .address-bar { --tools-width: 28px; padding-right: calc(var(--tools-width) + 10px); }
+.arcadia.platinum[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 55px; }
+.arcadia.platinum[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 82px; }
+.arcadia.platinum[m-site-tools] .address-tools { right: calc(var(--tools-width) + 11px); }
+.arcadia.platinum[m-site-tools] .address-bar .address { padding-right: 5px; }
+.arcadia.platinum[m-site-tools] .address-tool.site { display: none; }
+.arcadia.platinum .address-bar m-site-tools { position: absolute; top: 0; right: 0; display: flex; gap: 0; transform: none; }
+.platinum .address-bar m-site-tools button { position: relative; display: grid; place-items: center; width: 28px; height: 23px; margin: 0; padding: 0; border: 1px solid; border-color: var(--o-shade) var(--o-edge) var(--o-edge) var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); opacity: 1; transition: none; }
+.platinum .address-bar m-site-tools button + button { margin-left: -1px; }
+.platinum .address-bar m-site-tools button:hover { background: var(--o-hover); }
+.platinum .address-bar m-site-tools button:is(:active, [aria-expanded="true"], [aria-busy="true"]) { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); --i-n: #ffffff; --i-w: #ffffff; transform: none; }
+.platinum .address-bar m-site-tools button:focus-visible { outline: 2px solid var(--o-ring); z-index: 1; }
+.platinum .address-bar m-site-tools button svg { width: 16px; height: 16px; opacity: 1; }
+.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .address-bar, .arcadia.platinum[m-page-toolbar] .address-bar { display: none; }
+/* In the list's own window: no word before it, closer to the buttons. */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .address-bar { left: 118px; right: 6px; }
+@media (prefers-reduced-motion: no-preference) { .platinum [m-copied] .addr-link { animation: copy-out 1ms forwards, copy-in 1ms 1250ms forwards; } }

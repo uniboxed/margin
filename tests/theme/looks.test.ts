@@ -3,7 +3,7 @@
 // nothing taken out and all its fonts; the sidebar's button is in the window's corner, windowed or full screen, on
 // either side; every button of its top can be pressed, none of them where a drag moves the window; the page starts
 // under its bar, and with the sidebar hidden or Margin's toolbar on it's where a page is without one; the space's name
-// clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest.
+// clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest; Copy has one sign.
 // A look is held to the rest of what Arcadia is by the theme tests that take each theme in turn, when it's named
 // (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`. One look alone, while
 // working on it: MARGIN_TEST_LOOK=<id>.
@@ -47,7 +47,8 @@ for (const [name, engine] of ENGINES) {
         const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
+        // (Each once: with a bar across the top the address is one of its buttons.)
+        const pressed = [...new Set([...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
@@ -72,8 +73,10 @@ for (const [name, engine] of ENGINES) {
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
         }
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
-        // (Beside the window's buttons, or under them where the look has a title bar.)
-        const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
+        // (Beside the window's buttons, or under them where the look has a title bar. The corner is the title bar's own, which
+        // starts beside the sidebar where the page is a window by itself; with a strip on the page's box, at its end by the sidebar.)
+        const bar = await page.evaluate(() => { const r = document.querySelector('.look-strip .strip')?.getBoundingClientRect(); return r?.width ? [Math.max(0, r.left), Math.min(innerWidth, r.right)] : [0, innerWidth]; });
+        const corner = (side === 'left' ? now.toggle!.left - bar[0] : bar[1] - now.toggle!.right) - (look.lid ? wide : 0);
         const lead = await page.evaluate((side) => {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
@@ -97,9 +100,16 @@ for (const [name, engine] of ENGINES) {
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read(), strip = await page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().height ?? 0);
+        const barred = await read(), strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
         assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+      }
+      // Copy, in the address and in Margin's toolbar: the link alone, its checkmark not drawn over it before it's copied.
+      for (const [where, pageToolbar] of [['.address-tool[m-action="tab.copyUrl"]', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
+        await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar } } as any); }, pageToolbar);
+        await read();
+        const drawn = await page.locator(where).first().evaluate((el) => [...el.querySelectorAll('svg, svg > g[class^=mark]')].filter((mark) => !mark.querySelector('g[class^=mark]') && getComputedStyle(mark).display !== 'none' && Number(getComputedStyle(mark).opacity) > 0).length);
+        assert.equal(drawn, 1, `${where}: one sign (${drawn})`);
       }
       assert.deepEqual(errors, []);
       await page.close();

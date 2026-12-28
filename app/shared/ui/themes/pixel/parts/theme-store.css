@@ -1,0 +1,45 @@
+/* The theme store: a shop. Its wares in framed windows, their names under them, everything to choose in squares. */
+@layer margin-theme-store {
+  :host { font: 400 15px/20px var(--k-font); }
+  h1, h2, h3, b, p, small, input, select, button { font-weight: 400; letter-spacing: 0; }
+  .ui-bar { padding: 16px 24px 10px; }
+  .ui-bar.under { border: 0; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px) 0 100% / 100% 2px no-repeat; }
+  .ui-title { font: 400 20px/30px var(--k-font); }
+  .head h1 { font: 400 40px/44px var(--k-font); }
+  .head p, .lead { font: 400 15px/20px var(--k-font); }
+  .ui-select { background: none; }
+  .ui-select select { min-height: 28px; height: 28px; padding: 0 28px 3px 10px; background: var(--down-arrow), var(--key); box-shadow: var(--key-lip); }
+  .ui-select select:hover { background: var(--down-arrow), color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
+  .ui-select > svg { display: none; }
+  .ui-select i { margin: 0; padding: 0 8px 0 0; }
+  .find input { padding: 0 10px 0 32px; }
+  .find > svg { z-index: 1; opacity: 1; }
+  svg { shape-rendering: crispEdges; stroke-linecap: butt; stroke-linejoin: miter; }
+  .groups { gap: 0; }
+  .groups button { height: 28px; }
+  .groups button:hover:not(.ui-on) { background: var(--k-select); }
+  .ui-tabs { gap: 0; padding: 0; background: none; }
+  .ui-tabs button { height: 28px; padding: 0 10px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-surface-fg); }
+  .ui-tabs button.ui-on { background: var(--plate); box-shadow: var(--main-lip); color: #fff; }
+  .ui-card { box-shadow: 0 -2px 0 var(--rim), 0 2px 0 var(--rim), -2px 0 0 var(--rim), 2px 0 0 var(--rim), var(--lift); border: 0; border-radius: 0; }
+  .grid { gap: 28px 24px; padding: 2px; }
+  .cap { padding-top: 12px; border-radius: 0; }
+  .cap b, .used, .used.now, .th, .th[aria-pressed=true], .back p, .back .few, .facts dt, .opt small, .soft { font: 400 15px/20px var(--k-font); }
+  .ui-heading { padding: 6px 0; }
+  .foot h2 { padding: 0; }
+  .back .ui-button { border-radius: 0; }
+  .th, .th span { border-radius: 0; }
+  .th { width: 108px; }
+  .opt { min-height: 46px; border: 0; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px) 0 0 / 100% 2px no-repeat; }
+  .spaces li { border: 0; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px) 0 100% / 100% 2px no-repeat; }
+  .foot { background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px) 0 0 / 100% 2px no-repeat; }
+  .sw, .ink, .dot, .any { border-radius: 0; }
+  .ink { width: 20px; height: 20px; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 18%); }
+  .chips .ink { width: 10px; height: 10px; box-shadow: none; }
+  .chips .ink + .ink { margin-left: 0; }
+  .sw:hover .ink { transform: none; }
+  .sw[aria-pressed=true], .any[data-on] { box-shadow: inset 0 0 0 2px var(--k-surface-fg); }
+  .any { padding: 0 10px; background: var(--key); }
+  .crumb { height: 28px; margin-left: 0; color: var(--k-surface-fg); }
+  .check input { width: 18px; height: 18px; }
+}

@@ -855,6 +855,7 @@ A field has one of `isNumber`, `isToggle`, `isChoice`, `isList`, `isShortcut`,
 | `label` | its name; on a button, what the button says |
 | `title` (`hasTitle`) | a button's row: what the button is about, at its left |
 | `note` (`hasNote`) | the line under it: what just happened, else what the setting does; `error` when it's a problem |
+| `state` | a toggle's word, "On" or "Off", to write beside its switch |
 | `joined` | a button that belongs to the row above it (draw no line between the two) |
 | `isReady` | an information row that says something works (a check mark) |
 | `disabled`, `recording`, `fromTheme` | can't be used now; a shortcut waiting for its keys; one of the theme's own |
@@ -983,7 +984,8 @@ host. Immutable: rows that didn't change are the same objects.
   whenever there's something to press.
 - `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `bare` (it needs no bar), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `split`, `copyUrl`, `close`, `back`, `forward`, `search`).
 - `address`: `url`, `host`, `preview`: what an address button shows, the tab's in front or, while a preview's card is up, that card's
-  (`preview` true). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
+  (`preview` true); `crumbs[]`: the same as a path of parts, the site first (each `label`, `last` on the page itself; a long path's
+  middle is `…`). Your `nav.back`, `nav.forward`, `nav.reload`, `nav.reloadOrStop` and `tab.copyUrl` with no argument act on the same page.
 - `split` (null unless the active tab is inside a Split View): `id`, `axis`, `isHorizontal`, `isVertical`, `panes[]`, `dividers[]`, `canAddPane`, `labels`.
 - Each tab or pin row: `id`, `title`, `url`, `host`, `icon` (or `letter` on
   `color`; an app item's, in Margin.app: the installed app's icon, its name's

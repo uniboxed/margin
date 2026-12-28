@@ -1,0 +1,9 @@
+/* A tip: near black whatever the mode, corners of 9, a hairline of white round it. */
+.adwaita m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 32px; padding: 6px 10px; border-radius: 9px;
+  background: var(--osd); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%); font-family: var(--k-font); font-size: 13px; font-weight: 400; line-height: 18px; text-align: center; overflow-wrap: anywhere;
+}
+.adwaita m-tool-hint kbd { margin-left: 10px; color: rgb(255 255 255 / 72%); font: inherit; white-space: nowrap; }
+.adwaita m-tool-hint kbd + kbd { margin-left: 1px; }
+.adwaita m-tool-hint[m-kind="row"] { max-width: min(380px, 100vw - 10px); }
+@media (prefers-reduced-motion: no-preference) { .adwaita m-tool-hint { animation: adwaita-fade 120ms var(--out); } }

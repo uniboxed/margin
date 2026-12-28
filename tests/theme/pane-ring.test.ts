@@ -102,7 +102,9 @@ for (const [name, engine] of ENGINES) {
             assert.ok(look.others.every((s) => s === 'none'), `${scheme}: none inside the other panes: ${look.others}`);
             const on = scheme === 'light' ? [255, 255, 255] : [28, 28, 30];
             assert.ok(look.rings.every((r) => r.color![3] === 255 && ratio(r.color!, on) >= 3), `${scheme}: seen on a page: ${JSON.stringify(look.rings)}`);
-            assert.ok(!!look.space && look.rings.every((r) => nearHue(r.color!, look.space!)), `${scheme}: the space's hue ${look.space}: ${JSON.stringify(look.rings)}`);
+            // (Or no hue at all: a theme in grays alone.)
+            const plain = ([r, g, b]: number[]) => Math.max(r, g, b) - Math.min(r, g, b) <= 3;
+            assert.ok(!!look.space && look.rings.every((r) => plain(r.color!) || nearHue(r.color!, look.space!)), `${scheme}: the space's hue ${look.space}: ${JSON.stringify(look.rings)}`);
             continue;
           }
           const gap = look.gap!;

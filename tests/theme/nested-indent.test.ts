@@ -48,7 +48,7 @@ for (const [name, engine] of ENGINES) {
           const loose = st.pins.find((p) => p.spaceId === 'work' && !p.folderId)!.id;
           const inFolder = st.pins.filter((p) => p.folderId === 'work-f0').map((p) => p.id);
           const inSub = st.pins.filter((p) => p.folderId === 'work-sub').map((p) => p.id);
-          const pick = (x: { row: { left: number } | null, icon: { left: number } | null, title: { left: number } | null } | null) => x && { row: x.row!.left, icon: x.icon!.left, title: x.title!.left };
+          const pick = (x: { row: { left: number } | null, icon: { left: number } | null, title: { left: number } | null } | null) => x && { row: x.row!.left, icon: (x.icon ?? x.title)!.left, title: x.title!.left }; // (Metro's rows are words alone)
           return {
             loosePin: pick(T.rtRowParts(loose)), folder: pick(T.rtFolderParts('work-f0')), folderPin: pick(T.rtRowParts(inFolder[0])),
             sub: pick(T.rtFolderParts('work-sub')), subPin: inSub.length ? pick(T.rtRowParts(inSub[0])) : null,
@@ -77,7 +77,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(m.sub && m.subPin, 'the sub-folder and its pins drawn');
         near(m.sub!.row, m.folderPin!.row, 'the sub-folder row lines up with its parent\'s pins');
         near(m.subPin!.row, m.folderPin!.row + rows, 'a sub-folder\'s pin row: one step further');
-        if ((id as string) !== 'metro') near(m.subPin!.icon, m.folderPin!.icon + base.step, 'a sub-folder\'s pin icon: one step further'); // (Metro's rows are words alone)
+        near(m.subPin!.icon, m.folderPin!.icon + base.step, 'a sub-folder\'s pin icon: one step further');
         near(m.subPin!.title, m.folderPin!.title + base.step, 'a sub-folder\'s pin title: one step further');
         assert.deepEqual(errors, []);
       } finally {

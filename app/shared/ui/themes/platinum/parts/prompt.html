@@ -1,0 +1,18 @@
+  <!-- A question: the movable alert, its frame striped in red, a caution sign, the question in bold, the ring on what Return does. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt pt-win" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="pt-bar" aria-hidden="true"><span class="pt-rib"></span></div>
+        <div class="pt-body">
+          <svg class="alert-mark pt-px" viewBox="0 -.5 32 27" aria-hidden="true"><path class="p-y" stroke-width="1" d="M15 1h2M15 2h2M14 3h4M14 4h4M13 5h6M13 6h6M12 7h8M12 8h3m2 0h3M11 9h3m4 0h3M11 10h3m4 0h3M10 11h4m4 0h4M10 12h4m4 0h4M9 13h5m4 0h5M9 14h5m4 0h5M8 15h6m4 0h6M8 16h7m2 0h7M7 17h8m2 0h8M7 18h8m2 0h8M6 19h20M6 20h10m2 0h7M5 21h10m4 0h6M5 22h10m4 0h7M4 23h12m2 0h8M4 24h23"></path><path class="p-o" stroke-width="1" d="M25 20h2m-2 1h2m-1 1h2m-2 1h2m-1 1h2M3 25h27"></path><path class="p-k" stroke-width="1" d="M15 0h2M14 1h1m2 0h1M14 2h1m2 0h1M13 3h1m4 0h1M13 4h1m4 0h1M12 5h1m6 0h1M12 6h1m6 0h1M11 7h1m8 0h1M11 8h1m3 0h2m3 0h1M10 9h1m3 0h4m3 0h1M10 10h1m3 0h4m3 0h1M9 11h1m4 0h4m4 0h1M9 12h1m4 0h4m4 0h1M8 13h1m5 0h4m5 0h1M8 14h1m5 0h4m5 0h1M7 15h1m6 0h4m6 0h1M7 16h1m7 0h2m7 0h1M6 17h1m8 0h2m8 0h1M6 18h1m8 0h2m8 0h1M5 19h1m20 0h1M5 20h1m10 0h2m9 0h1M4 21h1m10 0h4m8 0h1M4 22h1m10 0h4m9 0h1M3 23h1m12 0h2m10 0h1M3 24h1m25 0h1M2 25h1m27 0h1M2 26h29"></path></svg>
+          <div class="prompt-title">{{prompt.title}}</div>
+          <div class="prompt-text">{{prompt.text}}</div>
+          <div class="prompt-actions">
+            <m-for each="prompt.actions" as="a">
+              <button class="pt-btn" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+            </m-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>

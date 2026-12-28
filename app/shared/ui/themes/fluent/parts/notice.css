@@ -1,0 +1,19 @@
+/* A notification: in from the window's edge to the page's lower corner, over the taskbar. */
+.arcadia.fluent { --w-low: 12px; }
+.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --w-low: calc(var(--k-foot) + 12px); }
+.fluent .notice { position: fixed; z-index: 3; right: calc(var(--card-far) + 12px); bottom: var(--w-low); display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 12px; box-sizing: border-box; width: min(364px, 100vw - 24px); padding: 16px; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.arcadia.fluent .notice svg.notice-sign { width: 18px; height: 18px; margin: 1px 0 0 -1px; color: var(--accent); }
+.fluent .notice .text { align-self: center; text-wrap: pretty; }
+.fluent .notice .notice-close { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; margin: -5px -6px -3px 0; padding: 0; border-radius: 4px; background: none; color: var(--w-ink); }
+.arcadia.fluent .notice-close svg.k-i { width: 13px; height: 13px; }
+.fluent .notice .notice-close:hover { background: var(--k-select); }
+.fluent .notice .notice-close:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .notice .notice-close:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.fluent .notice .w-button { flex: 1 1 0; min-width: min-content; }
+.fluent .notice .w-button.danger { background: var(--w-red); border-color: rgb(0 0 0 / 14%); color: #fff; }
+.fluent .notice .w-button.danger:hover { background: #b3261a; color: #fff; }
+.arcadia.fluent[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.arcadia.fluent[m-sidebar-fixed] .notice { bottom: calc(var(--k-foot) + 6px); }
+@keyframes fluent-from-edge { from { transform: translateX(calc(48px * var(--m-toward-page, 1))); } }
+@media (prefers-reduced-motion: no-preference) { .fluent .notice { animation: fluent-from-edge 250ms var(--w-in); } }

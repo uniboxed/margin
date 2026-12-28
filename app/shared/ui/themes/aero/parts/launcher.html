@@ -1,0 +1,78 @@
+  <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
+       space's pins as tiles, recently archived tabs, and Settings. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
+         macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <!-- The desktop: the pins as its icons down the left side, and one window of glass with the address and what was
+         archived last. -->
+    <main class="launcher" m-class:asks="{{launcher.canSearch}}">
+      <m-if test="launcher.hasPins">
+        <ul class="pin-tiles" aria-label="Pinned">
+          <m-for each="launcher.pins" as="p">
+            <li class="tile-item">
+              <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                <m-if test="p.icon">
+                  <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                  <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                </m-if>
+                <span class="title">{{p.title}}</span>
+              </a>
+            </li>
+          </m-for>
+        </ul>
+      </m-if>
+      <div class="desk-window w-window">
+        <div class="desk-top">
+          <span class="desk-orb" aria-hidden="true"><!-- icon: tab-new --><svg viewBox="0 0 24 24"></svg></span>
+          <m-if test="launcher.canSearch"><div class="search-field"><!-- icon: search --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><input class="launcher-query" type="text" m-input="launcher" placeholder="Search or enter address" aria-label="Search or enter address" spellcheck="false" autocomplete="off"></div>
+            <m-else><span class="desk-name">New Tab</span></m-else></m-if>
+        </div>
+        <div class="desk-sheet w-sheet">
+          <m-if test="launcher.hasArchive">
+            <section class="archive-section">
+              <h2>Recently archived</h2>
+              <ul class="archive-list">
+                <m-for each="launcher.archive" as="a">
+                  <li class="archive-item">
+                    <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                      <m-if test="a.icon">
+                        <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                        <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                      </m-if>
+                      <span class="title">{{a.title}}</span>
+                      <span class="when">{{a.ago}}</span>
+                    </a>
+                  </li>
+                </m-for>
+              </ul>
+              <m-if test="launcher.more">
+                <button class="archive-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+              </m-if>
+            </section>
+            <m-else><p class="desk-none">Tabs you close show up here.</p></m-else>
+          </m-if>
+          <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+          <m-if test="launcher.hasSettings">
+            <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+              <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+              <m-if test="launcher.canSearch"><button class="settings-summary" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open"><span class="settings-tri" aria-hidden="true"></span>Settings</button></m-if>
+              <m-settings class="settings-slot"></m-settings>
+            </section>
+          </m-if>
+        </div>
+      </div>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

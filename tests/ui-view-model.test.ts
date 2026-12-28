@@ -107,6 +107,22 @@ test('spaces, the active tab, the window, the archive', () => {
   assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', reloadLabel: 'Reload', buttons: false, full: true, closeLabel: 'Close Window', minimizeLabel: 'Minimize', fullLabel: 'Exit Full Screen' });
 });
 
+test('the address as a path of parts: the site, then the page\'s folders, a long one\'s middle left out', () => {
+  const crumbs = (url: string) => {
+    const state = structuredClone(smallState());
+    const tab = Object.values(state.tabs).find((t) => t.active && t.windowId === W)!;
+    tab.url = url;
+    return build(state).address.crumbs;
+  };
+  assert.deepEqual(crumbs('https://lantern.example/culture/film-camera?from=home#top'), [{ id: 0, label: 'lantern.example', last: false }, { id: 1, label: 'culture', last: false }, { id: 2, label: 'film-camera', last: true }]);
+  const said = (url: string) => crumbs(url).map((c) => c.label);
+  assert.deepEqual(said('https://lantern.example/'), ['lantern.example']);
+  assert.deepEqual(said('https://lantern.example/a/b/c/d/e'), ['lantern.example', 'a', '…', 'd', 'e']);
+  assert.deepEqual(said('https://lantern.example/caf%C3%A9%20list/100%'), ['lantern.example', 'café list', '100%']);
+  assert.deepEqual(said('https://lantern.example/%E2%80%AEgpj.exe'), ['lantern.example', '%E2%80%AEgpj.exe'], 'nothing that turns text round');
+  assert.deepEqual(crumbs('about:blank'), [], 'no site, no parts');
+});
+
 test('the window\'s buttons: there in Margin\'s own window alone, the third by its mode, or the page alone where Margin always covers the display', () => {
   const kept = { ...smallState(), settings: { sidebarPinnedOpen: true } };
   const look = (ui: UiState) => { const w = build(kept, { windowButtons: true, ...ui }).window; return [w.buttons, w.full, w.fullLabel]; };

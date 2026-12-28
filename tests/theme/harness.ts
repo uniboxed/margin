@@ -639,7 +639,10 @@ const withRuntime = Object.assign(T, {
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
-    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: loader.textContent ?? '' } : null };
+    // (The words it says: a part of it only for the eye, a window's title bar drawn over them, isn't said.)
+    const said = loader?.cloneNode(true) as Element | undefined;
+    said?.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+    return { attr: root?.getAttribute('m-page-state') ?? null, starting: root?.hasAttribute('m-starting') ?? null, loader: loader ? { own: !loader.hasAttribute('m-default'), text: said?.textContent ?? '' } : null };
   },
   // Margin's start screen (ui/runtime.ts followStartup): the page `loading` as Margin starts (host.pageStarting), held
   // up with `stuck` (host.pageStuck; null: not), drawn again. Answers `<m-startup>`'s box, what's on top at a few points
@@ -1382,7 +1385,7 @@ const withRuntime = Object.assign(T, {
       const b = (l ?? p).getBoundingClientRect(), pb = p.getBoundingClientRect();
       const spin = l?.querySelector('m-pane-spinner');
       return { id: p.getAttribute('m-pane-id'), loading: p.hasAttribute('m-loading'), text: l?.textContent ?? null, inside: !!l && b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
-        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && getComputedStyle(spin).animationName !== 'none', color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
+        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && ['', '::before', '::after'].some((part) => getComputedStyle(spin, part).animationName !== 'none'), color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
         // (Its app's icon, shown; its box, its middle; the loader's corners against its pane's.)
         icon: (() => { const i = l?.querySelector('img[m-pane-icon]'); if (!i || !i.getAttribute('src')) return null; const ib = i.getBoundingClientRect(); return getComputedStyle(i).display !== 'none' && ib.width > 0 ? { width: ib.width, height: ib.height } : null; })(),
         box: { left: b.left, top: b.top, width: b.width, height: b.height, x: b.left + b.width / 2, y: b.top + b.height / 2 },
@@ -1487,12 +1490,19 @@ const withRuntime = Object.assign(T, {
     });
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, height: r.height, classes: [...row.classList], parts: controls.filter((c) => c.action === 'split.focus'), controls: controls.filter((c) => c.action !== 'split.focus') };
   },
-  // Another space than the one shown: its id, and where its button in the bottom bar is.
+  // Another space than the one shown: its id, and where its button is (in the bottom bar, or its name beside the title,
+  // which the sidebar's edge may cut off: a place on it that shows, the middle first).
   rtOtherChip() {
     const spaceId = rt.runtime!.vm!.spaces.find((s) => !s.active)!.id;
-    const el = [...rt.target.querySelectorAll('[m-drop], a, button')].find((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
-    const b = el?.getBoundingClientRect();
-    return b ? { id: spaceId, x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
+    const all = [...rt.target.querySelectorAll('[m-drop], a, button')].filter((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
+    for (const el of all) {
+      const b = el.getBoundingClientRect();
+      for (const along of [1 / 2, 1 / 4, 1 / 8, 1 / 16]) {
+        const x = b.left + b.width * along, y = b.top + b.height / 2;
+        if (el.contains(rt.target.elementFromPoint(x, y))) return { id: spaceId, x, y };
+      }
+    }
+    return null;
   },
   // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
   // as `split:<id>`, by where each is on the screen.
