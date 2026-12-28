@@ -12,6 +12,16 @@
 .arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { gap: 0; padding: 0 8px 4px 6px; }
 :where(.crowd) .strip .clock { flex: none; order: 7; margin: 0 14px 0 10px; font: 600 17px/24px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { :where(.crowd) .strip .clock { display: none; } }
+/* (A window as wide as the sidebar, beside another app's: the sign in three rows, as the one out over the page.) */
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-strip: 120px; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex-wrap: wrap; align-content: flex-start; padding: 6px 6px 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 1; height: 32px; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 2; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .space-title { order: 3; flex: 0 0 100%; width: 100%; max-width: none; margin: 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 0 100%; width: 100%; max-width: none; margin: 4px 0 0; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .strip .clock { display: none; }
+.arcadia.crowd.crowd[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .strip .keep-open { order: 0; }
 
 /* Hidden, and out over the page: a map of its own, unfolded, with the sign at its head. */
 .arcadia:where(.crowd):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {

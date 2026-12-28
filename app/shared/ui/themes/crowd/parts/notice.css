@@ -2,7 +2,7 @@
 .arcadia:where(.crowd) .notice { color-scheme: dark; position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); z-index: 3; display: grid; grid-template-columns: 44px 1fr 38px; width: min(400px, 100vw - 24px); box-sizing: border-box; border-radius: var(--k-r-card); background: var(--t-sign); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: #ffffff; font: 500 15px/21px var(--k-font); overflow: hidden; overflow-wrap: anywhere; pointer-events: auto; }
 .arcadia:where(.crowd)[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 /* (A window as wide as the sidebar, beside the app: no page in it, so below the sign.) */
-.arcadia:where(.crowd)[m-sidebar-fixed] .notice { top: 56px; }
+.arcadia:where(.crowd)[m-sidebar-fixed] .notice { top: calc(var(--k-strip) + 12px); }
 :where(.crowd) .notice-plate { grid-row: 1 / span 2; display: grid; justify-items: center; padding-top: 12px; background: var(--t-out); color: #14171b; }
 .arcadia.crowd .notice-plate svg.k-i { width: 22px; height: 22px; }
 :where(.crowd) .notice .text { padding: 12px 4px 13px 14px; text-wrap: pretty; }

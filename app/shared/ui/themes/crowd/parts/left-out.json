@@ -4,7 +4,6 @@
     "[m-space-blend-background]": "The picture lies under the map as in every look (looks/base.css); nothing of the map changes for it",
     "[m-scrolling]": "The list's own knob is drawn with the rows (rows.css)",
     "[m-library-swipe]": "The board slides over the map (library.css); the map under it stays where it is",
-    "[m-sidebar-fixed]": "The board stands in the sidebar's own box there (library.css); the map isn't made smaller behind it",
     "[m-page-toolbar]": "The sign is black and opaque: the same docked, hidden, out over the page, on a picture and with the page's toolbar"
   },
   "top": {

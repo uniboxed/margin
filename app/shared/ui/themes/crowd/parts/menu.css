@@ -12,7 +12,7 @@
 :where(.crowd) .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.crowd) .tab-menu .menu-icon { flex: none; display: flex; width: 16px; }
 :where(.crowd) .tab-menu .menu-icon:empty { display: none; }
-.arcadia.crowd .tab-menu .menu-icon svg.k-i { width: 16px; height: 16px; }
+.arcadia.crowd .tab-menu .menu-icon svg { flex: none; width: 16px; height: 16px; }
 :where(.crowd) .tab-menu .menu-keys { flex: none; margin-left: 14px; color: #b4bac3; font-size: 13px; }
 :where(.crowd) .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 1px; background: currentColor; clip-path: polygon(0 3.6px, 5.2px 3.6px, 2.6px 1px, 3.8px 0, 8.6px 4.5px, 3.8px 9px, 2.6px 8px, 5.2px 5.4px, 0 5.4px); }
 :where(.crowd) .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
@@ -33,7 +33,7 @@
 :where(.crowd) m-menu[m-creation] .tab-menu { position: relative; width: 218px; padding: 12px 6px 6px; }
 :where(.crowd) m-menu[m-creation] .menu-item { height: 38px; gap: 11px; padding-left: 7px; font-size: 15px; font-weight: 600; }
 :where(.crowd) m-menu[m-creation] .menu-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 3px; background: #ffffff; color: #14171b; }
-.arcadia.crowd m-menu[m-creation] .menu-icon svg.k-i { width: 18px; height: 18px; }
+.arcadia.crowd m-menu[m-creation] .menu-icon svg { width: 18px; height: 18px; }
 :where(.crowd) m-menu[m-creation]:not([m-keyboard]) .menu-item:hover .menu-icon, :where(.crowd) m-menu[m-creation][m-keyboard] .menu-item:focus .menu-icon { background: #14171b; color: #ffffff; }
 @media (prefers-reduced-motion: reduce) { :where(.crowd) m-menu .tab-menu { animation: none !important; } }
 @media (prefers-contrast: more) { :where(.crowd) m-menu .menu-keys { color: inherit; } }
