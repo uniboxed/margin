@@ -78,6 +78,7 @@ Only moves and fades. What came quickly then comes quickly here.
 | Part | Model |
 | --- | --- |
 | Page | A document window: striped title bar, three lights, the page's icon and name in the middle |
+| The sidebar's button, under Margin's toolbar | The white lozenge at the title bar's right end that hid a window's tools; 28 by 24 to press |
 | Address, back, reload | The toolbar under it: round gel tools with their words, a square Address field |
 | Sidebar | A drawer: a white list with a blue header, gel scroll bar |
 | Favorites | A toolbar's pictures with their names |
