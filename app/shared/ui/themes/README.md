@@ -1299,6 +1299,11 @@ Classes and variables Margin sets for you to style:
   transition that just ends back near its start for its last frame):
   `@keyframes my-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }` and
   `animation: my-settle var(--m-swipe-settle, 0s) forwards` (Arcadia does this);
+- what changes with every frame is one inherited variable on one element (`--m-swipe-offset` and `--m-pull` on the `m-swipe`
+  element, `--m-library-progress` on the root), so by itself it has everything in that element styled anew each time, a long list too.
+  Say it again as a constant on what's inside the parts you move (`.my-list { --m-swipe-offset: 0px; }` in the part that
+  slides) and nothing further in is touched. Arcadia's sheet does, under "What a slide changes with each frame". And no 3D
+  transform on anything in the rows: in WebKit it's a layer of its own, and in the copy beside the list every row after it is one too;
 - `--m-swipe-bleed: <left> <right>` (px; one value for both) on the `m-swipe` element: how far past its edges a space's
   slide shows (by default it's cut at them). For a sidebar drawn straight on the window's ground, its slot wider than
   the swiping part: out to the window's edge and the page card, so the rows aren't cut short of them, an empty strip
@@ -1321,7 +1326,7 @@ Classes and variables Margin sets for you to style:
   the Library past the last space, the pull and Create a Space past the first (draw the pull at the sidebar's left
   edge, `--m-pull` growing as the fingers move right);
 - `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or
-  key's slide with Arc's feel): how far it has come as drawn (0 to 1, every frame, on the slide's own curve) and its
+  key's slide with Arc's feel): how far it has come as drawn (0 to 1, on the slide's own curve, in fortieths) and its
   colour, for a ground that changes with the slide as Arc's does; `--m-space-blend-color` is unset for a space with no
   colour of its own (use your default then). Mix your ground toward the one coming in, e.g.
   `color-mix(in oklab, var(--space-color), var(--m-space-blend-color, <your default>) calc(var(--m-space-blend, 0) * 100%))`.
@@ -1335,7 +1340,9 @@ Classes and variables Margin sets for you to style:
   drawn by yours, and its own theme comes in over the window as it lands (`ui/next-space.ts`). (Margin for Windows, which has no
   such drawing of it ready, draws a built-in theme's own ground, `ui/theme-grounds.ts`, under yours meanwhile: the root has
   `m-space-blend-background` with a palette for it, kept until that theme is drawn.) Otherwise all are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
-  whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
+  whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The built-in themes
+  mostly don't mix theirs: Margin draws both grounds, one over the other (`m-space-blend-drawn` on the root, their `--ground`
+  clear), so that what's styled in a slide doesn't grow with the tabs. The copy of
   the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
   one). It lies in your document, under your root: what you mix from the space's colour at the root is resolved
   there, with this space's, and inherited so; declare it again on `.m-swipe-ghost` (under `m-space-blend-appearance`)

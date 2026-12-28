@@ -85,6 +85,7 @@ final class OwnDesktop {
         if arriving { waiting.append(body) } else { body() }
     }
     private func arrived() {
+        StartTrace.mark(id == 0 ? "no Desktop of its own: on the one shown" : "its own Desktop there")
         (arriving, entering, afterAll) = (false, false, false)
         let all = waiting
         waiting = []
@@ -110,9 +111,14 @@ final class OwnDesktop {
         _ = sent.wait(timeout: .now() + 0.3)
         usleep(50_000)
     }
-    // Under the cover, which stays (`uncover`). None to be had: the one shown.
-    func enter() {
+    // Under the cover, which stays (`uncover`). None to be had: the one shown. (`ahead`: before there's a window to go on it, at a
+    // start, Shell `asksDesktop`; the first window's own ask is that one then.)
+    private var isAhead = false
+    func enter(ahead: Bool = false) {
         guard !quitting else { return }
+        if isAhead { isAhead = false; return }
+        isAhead = ahead
+        StartTrace.mark("its own Desktop asked for")
         arriving = true
         asks { [self] in entering = true; enters() }
     }

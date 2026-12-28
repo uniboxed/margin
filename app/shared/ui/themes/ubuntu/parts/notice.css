@@ -5,6 +5,7 @@
   font: 473 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; pointer-events: auto;
 }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.ubuntu[m-page-toolbar]:not([m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); } /* (under Margin's toolbar, which stands in the header's place) */
 .arcadia.ubuntu[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 .arcadia.ubuntu[m-sidebar-fixed] .notice { top: 98px; }
 .ubuntu .notice .text { align-self: center; text-wrap: pretty; color: var(--u-strong); font-weight: 600; }

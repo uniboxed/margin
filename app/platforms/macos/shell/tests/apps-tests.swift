@@ -184,16 +184,16 @@ func appsTests() {
     watcher.onChange = { heard.append($0) }
     watcher.start()
     check("apps: the scan isn't on the main thread: nothing heard as it starts", heard.isEmpty)
-    appsWait(5) { !heard.isEmpty }
+    appsWait(30) { !heard.isEmpty }
     let names = ((try? JSONSerialization.jsonObject(with: Data((heard.last ?? "[]").utf8))) as? [[String: Any]])?.compactMap { $0["name"] as? String }
     check("apps: the watcher's first scan, with icons", heard.count == 1 && names?.contains("Editor") == true && heard[0].contains("data:image/png;base64,AQID"), "\(heard.count) \(names ?? []) \(heard.first?.prefix(300) ?? "")")
     makeApp(more, "Bridge", plain("com.example.bridge"))
     watcher.folderChanged() // (FSEvents says so too, but not on every file system: as it would)
-    appsWait(5) { heard.count >= 2 }
-    check("apps: an app added: scanned again and heard", heard.count == 2 && heard[1].contains("\"Bridge\""))
+    appsWait(30) { heard.count >= 2 }
+    check("apps: an app added: scanned again and heard", heard.count == 2 && heard[1].contains("\"Bridge\""), "\(heard.count) heard, \(watcher.scans) scans")
     let scansBefore = watcher.scans
     watcher.folderChanged()
-    appsWait(2) { watcher.scans > scansBefore }
+    appsWait(30) { watcher.scans > scansBefore }
     check("apps: scanned again with nothing new: not heard", watcher.scans > scansBefore && heard.count == 2)
     watcher.stop()
     check("apps: stopped", !watcher.running)

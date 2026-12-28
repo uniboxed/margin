@@ -28,7 +28,12 @@
 .blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 44px) 0 0); overflow: clip; }
 .blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-card:first-child { background: linear-gradient(var(--line), var(--line)) 0 44px / 100% var(--l2) no-repeat, var(--song, var(--yellow)); }
 .blocks .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; pointer-events: none; }
-@container (max-width: 236px) { .blocks .bk-song { display: none; } }
+/* (A narrow sidebar: slimmer keys, and none that can't be pressed, so the name keeps a place.) */
+@container (max-width: 236px) {
+  .blocks .mini-btn { width: 26px; }
+  .blocks .mini-btn:disabled { display: none; }
+  .blocks .bk-song { padding: 0 6px; }
+}
 .blocks .mini-player:is(:hover, :has(:focus-visible)) .bk-song { visibility: hidden; }
 /* (Paused, it's asleep: gray, as a tab that is.) */
 .blocks .mini-card.paused { --song: var(--gray); color: var(--k-fg); }

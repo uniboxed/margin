@@ -1,0 +1,32 @@
+/* A form on the page's own ground: labels of 12 over fields of 40, a set of buttons filling its foot. */
+:is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 16px 0 0; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: inset 0 3px 0 var(--c-line), inset 0 -1px 0 var(--c-rule); color: var(--c-text); font: 400 14px/18px var(--k-font); }
+.ed-label { display: block; margin: 0 16px 8px; color: var(--c-text2); font: 400 12px/16px var(--k-font); }
+:is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: stretch; margin: 0 16px 16px; }
+:is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 0; outline: none; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); font: inherit; }
+:is(.margin-sidebar, .lib-card) .editor input:hover { background: var(--c-hover); }
+:is(.margin-sidebar, .lib-card) .editor input:focus { box-shadow: inset 0 0 0 2px var(--c-focus); }
+:is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 40px; margin-right: 1px; padding: 0; font: 16px/20px "IBM Plex Sans", system-ui, sans-serif; text-align: center; cursor: default; caret-color: transparent; }
+:is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { color: var(--c-text2); opacity: 1; }
+:is(.margin-sidebar, .lib-card) .editor .emoji::selection { background: transparent; }
+:is(.margin-sidebar, .lib-card) .editor .name { flex: 1; width: 0; }
+:is(.margin-sidebar, .lib-card) .swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 16px 16px; padding: 2px; }
+/* What opens something: Carbon's dropdown, its value and a caret. */
+:is(.margin-sidebar, .lib-card) .theme-choice { display: flex; align-items: center; box-sizing: border-box; min-width: 0; height: 40px; margin: 0 16px 8px; padding: 0 12px 0 16px; overflow: hidden; border-radius: 0; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); font: inherit; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+:is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--c-hover); }
+:is(.margin-sidebar, .lib-card) .theme-choice:active { background: var(--c-press); }
+:is(.margin-sidebar, .lib-card) .theme-choice::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 auto; border: solid currentColor; border-width: 1.25px 1.25px 0 0; transform: rotate(45deg); }
+:is(.margin-sidebar, .lib-card) .theme-choice[aria-haspopup]::after { margin-top: -4px; transform: rotate(135deg); }
+/* The set: Delete in its own red at the start, Cancel, Save; as wide as the form. */
+:is(.margin-sidebar, .lib-card) .editor .actions { margin: 8px 0 0; }
+:is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+:is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 8px 0 16px; overflow: hidden; border-radius: 0; background: var(--c-second); color: #ffffff; font: 400 14px/18px var(--k-font); text-align: left; white-space: nowrap; }
+:is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--c-secondh); }
+:is(.margin-sidebar, .lib-card) .editor .actions button:active { background: var(--c-secondp); }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--c-fill); }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: var(--c-fillh); }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary:active { background: var(--c-fillp); }
+:is(.margin-sidebar, .lib-card) .editor .actions .delete { flex: 1 1 auto; background: var(--c-sel); color: var(--c-redtext); }
+:is(.margin-sidebar, .lib-card) .editor .actions .delete:is(:hover, .confirming):enabled { background: var(--c-red); color: #ffffff; }
+:is(.margin-sidebar, .lib-card) .editor .actions .delete:disabled { color: color-mix(in srgb, var(--c-text) 42%, transparent); }
+:is(.margin-sidebar, .lib-card) .editor button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.lib-card .editor-slot:not(:empty) { flex: none; display: block; }

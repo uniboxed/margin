@@ -1,0 +1,57 @@
+/* An Easel fills the window under a black header; a sheet of dots 16 apart, notes as tiles, its tools in cells along the
+   foot. */
+@layer margin-easels {
+  dialog { background: rgb(22 22 22 / 50%); }
+  .ui-window { background: var(--c-bg); }
+  .ui-bar { flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: 48px; padding: 0; border: 0; background: #161616; color: #f4f4f4; font-size: 14px; }
+  .ui-bar > svg { align-self: center; width: 20px; height: 20px; margin: 0 0 0 16px; }
+  .ui-bar > .ui-title { display: flex; align-items: center; padding: 0 16px; }
+  .ui-bar > output { align-self: center; padding: 0 8px; color: #c6c6c6; font: 400 12px/16px var(--k-font); opacity: 1; }
+  .ui-bar .ui-button { min-height: 48px; padding: 0 16px; background: none; color: #f4f4f4; }
+  .ui-bar .ui-button:hover { background: #333333; }
+  .ui-bar .ui-button:active { background: #525252; }
+  .ui-bar .ui-button.ui-main { background: var(--c-fill); }
+  .ui-bar .ui-button.ui-main:hover { background: var(--c-fillh); }
+  .ui-bar .ui-button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; box-shadow: none; }
+  .ui-bar .ui-button:is([aria-label="Undo"], [aria-label="Redo"]) { width: 48px; padding: 0; }
+  .ui-bar .ui-field { height: 48px; min-height: 48px; background: #262626; box-shadow: none; color: #f4f4f4; font-size: 14px; font-weight: 400; letter-spacing: 0; }
+  .ui-bar .ui-field:hover { background: #333333; }
+  .ui-bar .ui-field:not([type="search"], :hover, :focus) { background: none; }
+  .ui-bar .ui-field::placeholder { color: #c6c6c6; }
+  .ui-bar .ui-field:focus { box-shadow: inset 0 0 0 2px #ffffff; }
+  .ui-bar .ui-select { height: 48px; background: var(--c-pick), #161616; box-shadow: none; color: #f4f4f4; }
+  .ui-bar .ui-select:hover { background: var(--c-pick), #333333; }
+  .more summary { width: 48px; height: 48px; border-radius: 0; }
+  .more > div { border: 0; border-radius: 0; background: var(--c-layer); box-shadow: var(--c-lift); color: var(--c-text); }
+  .more > div .ui-button { min-height: 40px; color: var(--c-text); }
+  .more > div .ui-button:hover { background: var(--c-hover); }
+  .more > div .ui-button.ui-danger { background: none; color: var(--c-redtext); }
+  .more > div .ui-button.ui-danger:hover { background: var(--c-red); color: #ffffff; }
+  section { background-color: var(--c-bg); background-image: radial-gradient(var(--c-edge) 1px, transparent 1.25px); }
+  figure { border-radius: 0; box-shadow: 0 0 0 1px var(--c-rule); }
+  article { border: 0; border-radius: 0; box-shadow: none; }
+  article .row { font-size: 12px; }
+  /* (A note is as light in the dark: its cross dark.) */
+  article:not(.link) .row button { background: none; color: #161616; }
+  article:not(.link) .row button:hover { background: rgb(22 22 22 / 12%); }
+  article textarea { font-size: 14px; }
+  article.link { background: var(--c-layer); box-shadow: inset 0 0 0 1px var(--c-rule); color: var(--c-text); }
+  article.link > button { min-height: 40px; border: 0; background: var(--c-fill); color: #ffffff; font-weight: 400; }
+  article.link > button:hover { background: var(--c-fillh); }
+  .ink > button { border-radius: 0; background: var(--c-layer); box-shadow: 0 0 0 1px var(--c-rule); }
+  .empty { color: var(--c-text2); font-size: 14px; }
+  .empty svg { width: 32px; height: 32px; opacity: 1; color: var(--c-line); }
+  .empty strong { font: 400 20px/28px var(--k-font); letter-spacing: 0; }
+  footer { gap: 0; }
+  .ui-foot { gap: 0; padding: 0; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: 0 0 0 1px var(--c-rule), var(--c-lift); }
+  .ui-tool { min-height: 48px; padding: 0 14px; border-radius: 0; }
+  .ui-tool svg { width: 20px; height: 20px; }
+  .swatch { width: 24px; height: 24px; min-height: 24px; margin: 12px 6px; border: 0; border-radius: 0; }
+  .swatch[aria-pressed="true"] { outline: 2px solid var(--c-text); outline-offset: 2px; }
+  .grid { gap: 16px; padding: 16px; }
+  .grid .ui-card { min-height: 128px; padding: 16px; border: 0; background: var(--c-layer); box-shadow: none; font-weight: 400; }
+  .grid .ui-card:hover { background: var(--c-hover); }
+  .grid .ui-card:active { background: var(--c-press); }
+  .grid svg { width: 20px; height: 20px; color: var(--c-line); }
+  .grid strong { font-size: 14px; font-weight: 600; }
+}

@@ -1,0 +1,32 @@
+/* Margin's toolbar over the page: Carbon's header once more, in the page's own color where it has one: cells, no gaps. */
+.carbon m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--c-layer)); --m-toolbar-color: var(--m-tab-ink, var(--c-text)); gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); font: 400 14px/18px var(--k-font); }
+.carbon m-page-toolbar, .carbon m-page-toolbar > div { align-items: stretch; }
+.carbon m-page-toolbar > div { align-self: stretch; gap: 0; }
+.carbon m-page-toolbar button { width: 40px; height: auto; min-height: 24px; border-radius: 0; }
+.arcadia.carbon m-page-toolbar button svg { width: 16px; height: 16px; opacity: 1; }
+.carbon m-page-toolbar .m-tool-url { width: auto; padding: 0 16px; background: none; font: 400 14px/18px var(--k-font); }
+.carbon[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: auto; }
+.carbon m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
+.carbon m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.carbon m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.carbon m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
+.carbon m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 20%, transparent); }
+.carbon m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.carbon m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 28%, transparent); }
+.carbon m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.carbon m-page-toolbar button:disabled { opacity: .42; }
+.carbon m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.carbon m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .carbon m-page-toolbar button { transition: background-color 70ms var(--c-std), opacity 110ms var(--c-std); } }
+/* A site in Developer Mode: the header's black with a line of the accent along its top, its address in Plex Mono. */
+.carbon m-page-toolbar[m-developer] { --m-toolbar-background: #161616; --m-toolbar-color: #f4f4f4; gap: 0; padding: 0; border-bottom-color: #393939; box-shadow: inset 0 2px 0 #4589ff; }
+.carbon m-page-toolbar[m-developer] .m-tool-url { gap: 8px; padding: 0 16px; box-shadow: none; font: 400 12px/16px var(--c-mono); }
+.carbon m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.carbon m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; box-shadow: inset 1px 0 0 #393939; }
+@container (max-width: 680px) { .carbon m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
+.arcadia.carbon[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+/* The bar over a browser's own window. */
+.carbon m-chrome { font: 400 14px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.carbon m-chrome-bar { justify-content: flex-start; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--c-rule); border-radius: 0; background: var(--c-layer); color: var(--c-text); font-family: var(--k-font); }
+.carbon m-chrome-title { font-weight: 600; }
+.carbon m-chrome-host { color: var(--c-text2); opacity: 1; font: 400 12px/16px var(--c-mono); }
+.arcadia.carbon[m-background] m-chrome-bar { background: var(--c-layer); }

@@ -41,7 +41,7 @@ fields next to each other are the same size, and the line of the page's strip ne
 | Red `#e0201b` | what's in front, chosen, on; and what can't be undone |
 | Blue `#1746a8` | what opens or does something: the main button, a folder, a command |
 | Yellow `#ffd20a` | what sounds, waits, asks or is pressed; searches |
-| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits. What stands on it is black, or white on a deep one. Colors or a picture chosen for a space show in the same plane, and in the field left open under the last tab |
+| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits. What stands on it is black, or white on a deep one. Colors or a picture chosen for a space show in the same plane, in the empty field at the far end of the strip over the page, and in the field left open under the last tab. (The strip's field is there however long the list is.) |
 
 White is read on red and blue, black on yellow (4.5 : 1 or more). Red and blue as *words* are darker on white (`#b3120e`,
 `#1746a8`) and lighter on the dark paper (`#ff8f88`, `#8fb0ff`).
@@ -85,7 +85,9 @@ goes by its place in the list, never by which tab is in front, so nothing moves 
 | Library | a rail of planes, the lists ruled tables, the spaces upright columns |
 | Create a Space | the canvas in the space's color beside its cells |
 | Edit Theme Color | the paint box: the field, the bars, a wall of swatches |
-| Split | panes parted by an 8 px line, a red bar on the one in front |
+| Split | panes parted by an 8 px line, a red line round the one in front (its toolbar in it) |
+| Folder | its blue plane goes down beside its pins, 12 px a step, with a line between |
+| Tab opened from a tab | the black at its edge gets thicker, 12 px a step (6 in the five tiles) |
 | Link's preview, Quick Tab | a page on the page, its buttons a column of planes |
 | Media, Downloads, Easels, Boosts, Link Routing, theme store | the Library's table, with the same capitals and square fields |
 | Icons | built of upright and level bars and filled planes on a 16 grid; an arrow is a stair, never a slope |

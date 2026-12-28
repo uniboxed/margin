@@ -1,0 +1,46 @@
+/* The favorites as the taskbar's apps: rounded squares side by side, a dot under one that's open, a short bar under the one in
+   front. Out over the page (and in a tile) they're the launcher's: four across, their names under them. */
+.one-ui .favorites { position: relative; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 0; padding: 8px 6px 6px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
+.one-ui .favorite-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; min-width: 0; height: calc(var(--k-tile) + 20px); padding: 0 2px; border-radius: 18px; background: none; box-shadow: none; color: inherit; font-size: 11.5px; font-weight: 500; line-height: 15px; text-decoration: none; outline: none; }
+.one-ui .favorite-tile .look-name { display: block; flex: none; max-width: 100%; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .favorite-tile .avatar { flex: none; width: 32px; height: 32px; border-radius: 12px; object-fit: contain; }
+.one-ui .favorite-tile .avatar.app { width: 38px; height: 38px; margin: -3px; border-radius: 0; }
+.one-ui .favorite-tile .avatar.letter { display: grid; place-items: center; font-size: 15px; }
+.one-ui .favorite-tile:hover { background: var(--k-hover); }
+.one-ui .favorite-tile:active { background: var(--k-press); }
+.one-ui .favorite-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .favorite-tile.active { background: var(--wash); font-weight: 700; }
+.one-ui .favorite-tile.muted .avatar { opacity: .6; }
+/* Open: a dot; in front: a short bar. */
+.one-ui .favorite-tile::after { content: ""; position: absolute; bottom: 1px; left: calc(50% - 8px); width: 16px; height: 4px; border-radius: 2px; background: var(--key); opacity: 0; transform: scaleX(.25); pointer-events: none; }
+.one-ui .favorite-tile.open::after { opacity: .55; }
+.one-ui .favorite-tile.active::after { opacity: 1; transform: none; }
+.one-ui .favorite-tile .drift-dot { position: absolute; top: 4px; left: calc(50% + 11px); width: 8px; height: 8px; border-radius: 50%; background: var(--key); box-shadow: 0 0 0 2px var(--k-surface); }
+.one-ui .favorite-tile > .fav-sound { all: unset; position: absolute; z-index: 1; top: 1px; left: calc(50% - 25px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; background: var(--k-surface); box-shadow: 0 1px 4px rgb(18 21 34 / 26%); color: var(--key); }
+.one-ui .favorite-tile > .fav-sound:hover { background: var(--k-select); }
+.one-ui .favorite-tile > .fav-sound:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.arcadia.one-ui .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; }
+.one-ui .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--key); }
+.one-ui .favorites:has(.favorite-tile:nth-of-type(9)) { max-height: calc(2 * (var(--k-tile) + 24px) + 26px); overflow-y: auto; scrollbar-width: none; }
+
+/* None yet: a place for one while a tab's carried, drawn over the taskbar. */
+.one-ui .favorites-drop { display: none; }
+.one-ui:is(.m-drag-tab, .m-drag-pin) .favorites-drop { position: relative; z-index: 5; display: block; flex: none; width: 100%; height: 48px; }
+.one-ui .favorites-drop-zone { position: absolute; inset: 0; box-sizing: border-box; border: 2px dashed color-mix(in srgb, var(--key) 60%, transparent); border-radius: 24px; background: var(--pill-bg); }
+.one-ui .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--key); background: var(--wash); }
+.arcadia.one-ui.creating .margin-sidebar .favorites { display: none; }
+
+/* On the taskbar: as many whole ones as there's room for, the rest by scrolling. */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorites { display: flex; gap: 0; max-width: calc(round(down, 100% - 10px, var(--k-tile)) + 10px); max-height: none; height: 50px; box-sizing: border-box; padding: 3px 5px; overflow: auto hidden; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); scrollbar-width: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile { flex: none; width: var(--k-tile); height: 44px; padding: 0 0 2px; border-radius: 20px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile .look-name { display: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile.active { background: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile.active:hover { background: var(--k-hover); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]):is(.m-drag-tab, .m-drag-pin) .favorites-drop { width: 160px; }
+.arcadia.one-ui[m-page-toolbar] .favorites { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .favorite-tile::after { transition: transform 260ms var(--out), opacity 160ms ease; }
+  .one-ui .favorite-tile .avatar { transition: transform 240ms var(--spring); }
+  .one-ui .favorite-tile:active .avatar { transform: scale(.88); }
+}
+@media (prefers-contrast: more) { .one-ui .favorite-tile.active { outline: 1.5px solid currentColor; outline-offset: -2px; } }

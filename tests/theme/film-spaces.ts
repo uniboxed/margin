@@ -93,7 +93,7 @@ export async function film({ from, to, way = 'swipe', dark = false, step = 16, e
       await page.evaluate((ms) => (window as any).tick(ms), step);
       await meanwhile?.(page, i, i * step);
       await shoot(i * step);
-      const rest = await page.evaluate((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending && ![...document.querySelectorAll('margin-next-space')].some((el) => getComputedStyle(el).visibility === 'visible'); }, to);
+      const rest = await page.evaluate((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending && ![...document.querySelectorAll('margin-next-space')].some((el) => getComputedStyle(el).visibility === 'visible' && !el.hasAttribute('m-ready')); }, to);
       if (rest) over++;
     }
     if (errors.length) throw Error(errors.join('\n'));

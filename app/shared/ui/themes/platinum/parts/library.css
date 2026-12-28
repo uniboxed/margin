@@ -1,10 +1,10 @@
 /* The Library: a window beside the page's, under the list's bar, which has rolled up (sidebar.css). */
 .arcadia.platinum:not([m-sidebar-fixed]) { --library-width: max(min(560px, 100vw - 200px), var(--width)); }
-.platinum .library { position: absolute; z-index: 1; top: calc(var(--frame-inset) + 28px); left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset); color: var(--o-ink); font: 12px/16px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
-.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: calc(var(--frame-inset) + 28px); bottom: var(--k-foot); }
+.platinum .library { position: absolute; z-index: 1; top: calc(var(--o-gap) + 28px); left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 calc(var(--o-gap) + 6px) var(--o-gap) var(--o-gap); color: var(--o-ink); font: 12px/16px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: calc(var(--o-gap) + 28px); bottom: var(--k-foot); }
 .arcadia.platinum:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
-.arcadia.platinum[data-side="right"] .library { left: auto; right: 0; padding-left: calc(var(--frame-inset) + 6px); padding-right: var(--frame-inset); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.platinum[data-side="right"] .library { left: auto; right: 0; padding-left: calc(var(--o-gap) + 6px); padding-right: var(--o-gap); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .platinum .library > .lib-controls { display: none; }
 .arcadia.platinum.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.platinum[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) -8px 0); }
@@ -77,7 +77,6 @@
 .platinum .lc-open:hover .lc-name { background: var(--o-hover); }
 .platinum .lc-open:focus-visible { outline: 2px solid var(--o-ring); }
 .platinum .lc-name { min-width: 0; padding: 1px 1px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.platinum .lc-name.m-renaming, .platinum .lc-title.m-renaming { outline: 1px solid var(--o-line); background: var(--o-well); color: var(--o-ink); text-overflow: clip; }
 .platinum .lc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .platinum .lc-strip { gap: 8px; height: 30px; padding: 0 7px; }
 .platinum .lc-profile { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }

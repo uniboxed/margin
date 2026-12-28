@@ -14,7 +14,8 @@
 .arcadia.liquid-glass m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.liquid-glass m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .arcadia.liquid-glass m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .arcadia.liquid-glass m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
-/* The compact bar, and the developer's. */
+/* The compact bar, and the developer's. (The link hangs off the address, 28 wide: the address is what's in the middle.) */
+.arcadia.liquid-glass[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -28px; }
 .arcadia.liquid-glass[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; }
 .arcadia.liquid-glass m-page-toolbar[m-developer] .m-tool-url { font: 450 12px/16px ui-monospace, Menlo, monospace; }
 .arcadia.liquid-glass[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }

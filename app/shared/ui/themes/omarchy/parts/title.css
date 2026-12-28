@@ -16,8 +16,8 @@
 :where(.omarchy) .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
 :where(.omarchy) .margin-sidebar .space-title button:hover { background: color-mix(in srgb, var(--o-bg) 22%, transparent); }
 :where(.omarchy) .margin-sidebar .space-title button:focus-visible { outline: 1px solid var(--o-bg); outline-offset: -3px; }
-/* Renamed in place: the block turned round, as a terminal turns what's chosen. */
-:where(.omarchy) .margin-sidebar .space-title .title.m-renaming { background: var(--o-bg); color: var(--o-ink); --mark: var(--o-press); overflow: hidden; text-overflow: clip; }
+/* Renamed in place: the block as it was, what's marked in it turned round, as a terminal turns it. */
+:where(.omarchy) .margin-sidebar .space-title .title.m-renaming[contenteditable][contenteditable] { --mark: var(--o-bg); --mark-fg: var(--o-fg); caret-color: var(--o-bg); overflow: hidden; text-overflow: clip; }
 :where(.omarchy) .margin-sidebar .title.m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
 /* Starting, with nothing known yet: the block, its name to come. */
 .arcadia:where(.omarchy)[m-starting] .space-title .title { width: 40px; height: 2px; background: var(--o-bg); opacity: 0.5; }

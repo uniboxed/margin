@@ -8,14 +8,15 @@
   .docked .ui-window { background: none; box-shadow: none; }
   .docked .ui-title { font-size: 24px; line-height: 32px; }
   .docked .ui-window { box-sizing: border-box; border: solid transparent; border-width: var(--lib-room); }
-  .docked .ui-bar { padding: 10px 0 6px; }
+  .docked .ui-bar { row-gap: 11px; padding: 10px 0 12px; }
   .docked .ui-title { padding-left: 6px; }
   .docked .ui-list { padding-left: 0; padding-right: 0; }
   .docked .ui-foot { padding-left: 0; padding-right: 0; }
-  .docked .ui-field { padding: 0 16px; background: var(--sc-highest); }
+  .docked .ui-field { box-sizing: border-box; min-height: 48px; padding: 0 18px; border-radius: 24px; background: var(--k-field); font-size: 15px; }
   .docked .ui-foot { gap: 6px; }
   .docked .ui-button { min-height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13.5px; }
   .docked .empty { position: relative; margin: 36% 12px 0; }
+  @media (max-height: 720px) { .docked .empty { margin-top: 8%; } }
   .docked .empty::before { content: ""; display: block; width: 104px; height: 104px; margin: 0 auto 16px; border-radius: 36px 52px 36px 52px; background: var(--tertiary-container); }
   .docked .empty::after { content: ""; position: absolute; top: 28px; left: calc(50% - 24px); width: 48px; height: 48px; background: var(--on-tertiary-container); clip-path: path("M24 3c3 14 7 18 21 21-14 3-18 7-21 21-3-14-7-18-21-21 14-3 18-7 21-21z"); }
   .docked .empty:has(> .primary)::after { clip-path: path(evenodd, "M10 7h28a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V12a5 5 0 0 1 5-5zM10 11a1 1 0 0 0-1 1v24a1 1 0 0 0 1 1h28a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1zM13 33l8-11 6 8 3-4 5 7z"); }

@@ -45,7 +45,7 @@ theme read and drawn under it, and only then the change.
 
 **Not there yet:** a frame of the blend takes 17 ms, but about one in each switch is long, where the blend begins, in Safari's engine without a screen (measured beside
 the solid sheet on a very busy Mac, 95 % of its frames were under 92 to 151 ms, the sheet's under 29 to 59). The cuts, the card's shadow and the app's following aren't it. To be measured
-on the real screen and on a quiet Mac.
+on the real screen and on a quiet Mac. (Found since: [what a frame of a slide costs](2026-12-28-what-a-frame-of-a-slide-costs.md).)
 
 Tests: tests/theme/next-space.test.ts (every frame read with the page's clock held), tests/next-space.test.ts. To look at it frame by frame:
 `node tests/theme/film-spaces.ts --from arcadia --to luna`. Its frames' times: `node tests/theme/bench-motion.ts --spaces`.

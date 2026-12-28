@@ -26,6 +26,9 @@
 .blocks .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; padding: 0; background: var(--blue); color: #ffffff; }
 .blocks .site-card .site-tiles [data-tool=pin] svg.k-i { width: 12px; height: 12px; }
 .blocks .site-card button.site-setting { gap: 12px; height: 46px; padding: 0 12px 0 0; border-top: var(--l1) solid var(--line); line-height: 17px; color: inherit; }
+/* (A page's developer tools, here when the bar is too narrow for them: rows as the settings over them.) */
+.blocks .site-card button:is([data-tool=inspector], [data-tool=console]) { gap: 12px; height: 46px; padding: 0 12px 0 0; }
+.blocks .site-card button:is([data-tool=inspector], [data-tool=console]) svg.k-i { flex: none; box-sizing: border-box; width: 46px; height: 100%; padding: 14px 15px; border-right: var(--l1) solid var(--line); background: var(--blue); color: #ffffff; }
 .blocks .site-setting > * { pointer-events: none; }
 .blocks .site-setting small { padding: 0; line-height: 16px; }
 .blocks .site-setting svg.k-i { flex: none; box-sizing: border-box; width: 46px; height: 100%; padding: 14px 15px; border-right: var(--l1) solid var(--line); background: var(--red); color: #ffffff; }
@@ -46,7 +49,7 @@
   .ui-title { font: 700 14px/20px var(--k-font); }
   .ui-heading { font: 400 14px/18px var(--display); }
   .ui-tool, .ui-row, .ui-button { border: 0; }
-  .site-setting { border-top: 2px solid var(--line); }
+  .site-setting, .ui-row:is([data-tool=inspector], [data-tool=console]) { border-top: 2px solid var(--line); }
   .ui-row.ui-on { background: var(--paper); color: var(--k-fg); }
   .ui-tool[data-tool=pin] { color: inherit; }
   .site-tiles .ui-tool[data-tool=pin] { background: var(--blue); color: #ffffff; }

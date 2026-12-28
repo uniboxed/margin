@@ -1,12 +1,24 @@
-<!-- A link looked at first, and Quick Tab: a panel with a black bar and its close key, the page, and a foot with where it
-     is and the keys to keep it. -->
+<!-- A link looked at first, and Quick Tab: a panel with a black bar and its close key, under it where it is and the
+     keys to keep it (all of it over the page: the browser's own toolbar lies there), and the page. -->
 <template m-part="preview">
   <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
     <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
     <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
-    <div class="preview-dim" aria-hidden="true"></div>
     <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
-      <div class="nx-pvbar"><span class="nx-pvname">{{preview.title}}</span><button class="nx-wb preview-close" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button></div>
+      <div class="preview-bar">
+        <div class="nx-pvbar"><span class="nx-pvname">{{preview.title}}<m-if test="preview.isQuickTab"><span>{{preview.spaceName}}</span></m-if></span><button class="nx-wb preview-close" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button></div>
+        <m-if test="preview.isQuickTab"><m-else>
+          <div class="nx-pvkeys">
+            <button class="preview-btn nx-sign" m-attr:title="{{preview.labels.back}}" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg></svg></button>
+            <button class="preview-btn nx-sign" m-attr:title="{{preview.labels.forward}}" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg></svg></button>
+            <button class="preview-btn nx-sign preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg></svg></button>
+            <span class="preview-host">{{preview.host}}</span>
+            <button class="preview-btn nx-sign preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><i></i></button>
+            <button class="preview-btn nx-key preview-split" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split">{{preview.labels.split}}</button>
+            <button class="preview-btn nx-key nx-ret primary" m-action="preview.expand">{{preview.labels.expand}}</button>
+          </div>
+        </m-else></m-if>
+      </div>
       <m-if test="preview.isQuickTab">
         <div class="nx-pvfind"><input class="preview-field nx-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off"></div>
       </m-if>
@@ -21,17 +33,6 @@
         </div>
       </m-if>
       <m-preview-page class="preview-page"></m-preview-page>
-      <m-if test="preview.isQuickTab"><m-else>
-        <div class="preview-bar">
-          <button class="preview-btn nx-sign" m-attr:title="{{preview.labels.back}}" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg></svg></button>
-          <button class="preview-btn nx-sign" m-attr:title="{{preview.labels.forward}}" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg></svg></button>
-          <button class="preview-btn nx-sign preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg></svg></button>
-          <span class="preview-host">{{preview.host}}</span>
-          <button class="preview-btn nx-sign preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><i></i></button>
-          <button class="preview-btn nx-key preview-split" m-action="preview.split">{{preview.labels.split}}</button>
-          <button class="preview-btn nx-key nx-ret primary" m-action="preview.expand">{{preview.labels.expand}}</button>
-        </div>
-      </m-else></m-if>
     </div>
   </div>
 </template>

@@ -593,6 +593,14 @@ const withRuntime = Object.assign(T, {
   // A space's background (M2.9): what Margin's layer has drawn, the page's corners as Margin.app is told them (with
   // its ground), the variables as the theme's root computes them.
   rtBackground() { return rt.runtime!.backgroundDrawn(); },
+  // How far the space sliding in has come as it's drawn ('' for none), and the ground round the page card as one color: mixed by
+  // the theme (`--m-space-blend`, its card's spread), or two layers of Margin's, the theme's own clear (`m-space-blend-drawn`).
+  rtSlide() {
+    const root = rt.runtime!.view.rootElement() as HTMLElement;
+    const spread = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|transparent/.exec(getComputedStyle(rt.runtime!.view.pageEl as Element).boxShadow)?.[0] ?? '';
+    if (!root.hasAttribute('m-space-blend-drawn')) return { p: root.style.getPropertyValue('--m-space-blend'), ground: spread };
+    return { p: String(rt.runtime!.backgroundDrawn().sets.find((s) => s.sliding)?.setOpacity ?? ''), ground: rt.runtime!.backgroundAt(2, 2) ?? spread };
+  },
   // Margin.app's holes (its `groundHoles` push): the layer cut there in place of the page card; null: the page card again.
   // `filled`: its windows follow a drag, what they leave of their places drawn by the app itself.
   rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null, filled = false) { rt.runtime!.groundHoles(list, filled); },
@@ -1223,9 +1231,10 @@ const withRuntime = Object.assign(T, {
       split: page?.getAttribute('m-split-id') ?? null,
       panes: [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
         const st = getComputedStyle(p), mask = getComputedStyle(p, '::before'), inner = getComputedStyle(p, '::after');
-        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's.)
+        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's; `lines`: how many
+        // a frame round it is drawn in, MS-DOS's.)
         return { id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), ...box(p), ring: st.boxShadow, z: st.zIndex,
-          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none',
+          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none', lines: inner.backgroundImage.split('linear-gradient').length - 1,
           radii: [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map((v) => parseFloat(v) || 0),
           mask: { clip: mask.clipPath, shadow: mask.boxShadow, radius: parseFloat(mask.borderTopLeftRadius) || 0 } };
       }),

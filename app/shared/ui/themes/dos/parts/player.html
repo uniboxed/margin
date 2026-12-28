@@ -1,6 +1,6 @@
 <m-if test="media">
   <div class="mini-player" m-class:paused="{{media.paused}}">
-    <div class="sect"><span class="sect-name">Playing</span><i class="ln1"></i><button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss">[x]</button></div>
+    <div class="sect"><span class="sect-name">Playing</span><i class="ln1"></i></div>
     <div class="mini-deck">
       <m-for each="mediaDeck" as="track">
         <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">
@@ -17,6 +17,7 @@
             <span class="mini-title">{{track.title}}</span>
             <m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if>
           </button>
+          <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss">[x]</button>
           <div class="mini-controls">
             <m-if test="track.canPrev">
               <button class="mini-btn sg" aria-label="Previous track" m-action="media.prev"><i>[</i><!-- icon: prev --><svg class="mini-i" viewBox="0 0 16 16" aria-hidden="true"></svg><i>]</i></button>

@@ -86,6 +86,18 @@ pub(super) fn usual(c: &Command) -> Value {
     }
 }
 
+/// As `usual`, with the profile's Safari window there once the engine opened it: its copy makes it as the engine asks.
+fn safari_opens(s: &Session, c: &Command) -> Value {
+    if let Command::Engine { op, args } = c
+        && op == "open"
+        && args["target"]["kind"] == json!("safari")
+    {
+        let p = args["target"]["profile"].as_str().unwrap_or("").to_string();
+        s.core().edit(Field::SafariWindows, |st| st.safari_windows.insert((p, Role::Main), 90));
+    }
+    usual(c)
+}
+
 pub(super) fn kinds(cs: &[Command]) -> Vec<String> {
     cs.iter()
         .map(|c| match c {
@@ -299,13 +311,14 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
     space(&lib, "sp", 1);
     lib.put("pins", "pin1", json!({ "spaceId": "sp", "url": "https://p/", "title": "P", "folderId": null, "pos": 0 }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "openPin", "url": "https://p/", "pin": "pin1", "windowId": 1, "spaceId": "sp" } }));
-    let seen = pump(&s, &world, out, &mut usual);
-    assert_eq!(kinds(&seen), ["engine open"]);
+    let seen = pump(&s, &world, out, &mut |c| safari_opens(&s, c));
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
     assert_eq!(performed(&world).len(), 1);
     let made = lib.lib.live("tabs").into_iter().find(|(_, v)| v["pinnedBy"] == json!("pin1")).map(|(id, _)| id);
     let Command::Engine { args, .. } = &seen[0] else { panic!() };
     assert!(made.as_deref().is_some_and(|m| m.starts_with("t-")), "{made:?}");
     assert_eq!(args["item"].as_str(), made.as_deref(), "{args:?}");
+    assert_eq!(s.core().shown_in(1), made);
     lib.clear();
     // A reset with no address: nothing at all.
     let out = s.input(&json!({ "type": "library", "request": { "type": "resetPin", "item": "w1" } }));
@@ -749,7 +762,7 @@ fn an_app_picked_in_the_palette() {
     ] {
         let n = s.done().len();
         let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": null } }));
-        pump(&s, &world, out, &mut usual);
+        pump(&s, &world, out, &mut |c| safari_opens(&s, c));
         // (Not auto-archive's writes of an item out of use: archive_tests.)
         let edits: Vec<Value> =
             performed(&world).iter().filter(|e| e[2].get("usedAt").is_none()).map(|e| e[1].clone()).collect();
@@ -767,7 +780,8 @@ fn an_app_picked_in_the_palette() {
         ("org.mozilla.firefox", json!({ "kind": "web", "browser": "firefox", "profile": null })),
     ] {
         performed(&world);
-        s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        pump(&s, &world, out, &mut |c| safari_opens(&s, c));
         let edit = performed(&world).into_iter().find(|e| e[1] == json!("newTab")).expect(bundle);
         assert_eq!(edit[2]["url"], json!("about:blank"), "{bundle}");
         assert_eq!(edit[2].get("target").cloned().unwrap_or_default(), target, "{bundle}");
@@ -988,6 +1002,12 @@ pub(super) fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
     *world.shown.borrow_mut() = Some("safari:s-default".into());
     s.core().set_hosting(Some(1));
     (s, world, lib)
+}
+
+/// Safari quit: none of its windows hosted, nothing shown.
+fn safari_quit(world: &World) {
+    world.hosted.borrow_mut().clear();
+    *world.shown.borrow_mut() = None;
 }
 
 pub(super) fn pick(s: &Session, item: &str, window: i64) -> Out {
@@ -1380,7 +1400,7 @@ fn a_show_whose_link_went_down_asked_again_on_its_copys_next_link_never_a_menu_p
         Command::Ask { kind, .. } if kind == "hostShow" => {
             asks += 1;
             if asks == 1 {
-                world.hosted.borrow_mut().clear();
+                safari_quit(&world);
                 json!({ "error": "down" })
             } else {
                 json!({ "result": { "tabId": 502, "created": false } })
@@ -1400,24 +1420,24 @@ fn a_show_whose_link_went_down_asked_again_on_its_copys_next_link_never_a_menu_p
     let (s, world, _) = tab_switch_world();
     let seen = pump(&s, &world, pick(&s, "w1", 1), &mut |c| match c {
         Command::Ask { kind, .. } if kind == "hostShow" => {
-            world.hosted.borrow_mut().clear();
+            safari_quit(&world);
             json!({ "error": "down" })
         }
         c => usual(c),
     });
     assert_eq!(kinds(&seen), ["ask hostShow", "waker ensureLinked"]);
-    assert_eq!(
-        s.done().last().map(String::as_str),
-        Some("w1: its tab wasn't shown (down: its profile's link not back)")
-    );
+    let card = "Margin's window 1: w1 couldn't be shown: its card (silent)";
+    let last = s.done().split_off(s.done().len() - 2);
+    assert_eq!(last, ["w1: its tab wasn't shown (down: its profile's link not back)", card]);
     // Another error: not asked again, as before.
     let (s, world, _) = tab_switch_world();
     let seen = pump(&s, &world, pick(&s, "w1", 1), &mut |c| match c {
         Command::Ask { kind, .. } if kind == "hostShow" => json!({ "error": "refused" }),
         c => usual(c),
     });
-    assert_eq!(kinds(&seen), ["ask hostShow"]);
-    assert_eq!(s.done(), ["w1: its tab wasn't shown (refused)"]);
+    // (The tab shown before put away for its card: failed.rs.)
+    assert_eq!(kinds(&seen), ["ask hostShow", "engine parkShown"]);
+    assert_eq!(s.done(), ["w1: its tab wasn't shown (refused)", card]);
 }
 
 #[test]
@@ -1895,14 +1915,15 @@ fn a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default() 
     edge_item(&lib);
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w1: edge isn't hosted yet"]);
+    let card = "Margin's window 1: w1 couldn't be shown: its card (no reason known)";
+    assert_eq!(s.done(), ["w1: edge isn't hosted yet", card], "never that Margin in it didn't answer");
     // (Windows: Chrome and Edge, not Safari.)
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["chrome", "edge"] } }));
     item(&lib, "w2", json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w2", "windowId": 1 } }));
     assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(s.done(), ["w2: safari isn't hosted yet"]);
+    assert_eq!(s.done(), ["w2: safari isn't hosted yet", &card.replace("w1", "w2")]);
 }
 
 #[test]

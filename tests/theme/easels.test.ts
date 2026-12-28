@@ -156,7 +156,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
         for (const b of ['Remove', 'Revert', 'Done']) {
           const button = boost.getByRole('button', { name: b, exact: true });
-          assert.ok(await button.evaluate(el => el.scrollWidth <= el.clientWidth), b + ': its whole word');
+          // (The word itself: a ring round the button that Return presses, Macintosh's, lies outside it and would count as its width.)
+          assert.ok(await button.evaluate(el => { const word = document.createRange(); word.selectNodeContents(el); return word.getBoundingClientRect().width <= el.clientWidth; }), b + ': its whole word');
         }
         await boost.getByRole('button', { name: 'Revert' }).click();
         await page.waitForFunction(() => !String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));

@@ -15,6 +15,9 @@
 .ubuntu .dock-fit[m-crowded] > .dock-fits[m-crowded] { --k-tile: 42px; --u-app: 32px; }
 /* (Longer still: it scrolls, its ends faded; not by a mask, which would cut the names off beside it.) */
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before, .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { content: ""; position: sticky; z-index: 1; flex: none; width: 100%; height: 10px; pointer-events: none; }
+/* (Glass over a space's own background, as over any wallpaper: in the full-screen look nothing else shows it.) */
+.arcadia.ubuntu[m-background]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { background: color-mix(in srgb, var(--u-black) calc(70% + 30% * var(--k-ground, 1)), transparent); border-color: transparent; }
+.arcadia.ubuntu[m-background][m-appearance="light"] .dock { --u-orange: color-mix(in srgb, var(--accent) 60%, #ffffff); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before { top: 0; margin-bottom: -10px; background: linear-gradient(var(--u-black), transparent); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { bottom: 0; margin-top: -10px; background: linear-gradient(transparent, var(--u-black)); }
 
@@ -62,7 +65,7 @@
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .list { position: relative; grid-area: 3 / 2; inset: auto; border-radius: 0; margin-top: 1px; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { grid-area: 1 / 2 / -1 / 3; right: 0; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .list { grid-area: 3 / 1; }
-.arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-left: calc(var(--u-dock) + var(--u-gap)); padding-top: var(--card-top); }
+.arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { max-width: 100vw; padding-left: calc(var(--u-dock) + var(--u-gap)); padding-top: var(--card-top); }
 .arcadia.ubuntu[data-side="right"][m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-left: 0; padding-right: calc(var(--u-dock) + var(--u-gap)); }
 .arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + 2 * var(--k-lid)); }
 

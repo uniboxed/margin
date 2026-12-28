@@ -34,6 +34,6 @@
   small { opacity: 1; font: 300 12px/14px var(--k-font); }
   aside nav { gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
   aside nav .ui-button[aria-pressed="true"] { background: var(--face-on); color: var(--wht); }
-  .row > button { position: relative; isolation: isolate; flex: none; height: 22px; min-height: 22px; padding: 0 12px; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/18px var(--k-font); &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; } }
+  .row > button { position: relative; isolation: isolate; flex: none; height: 22px; min-height: 22px; padding: 0 12px; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/18px var(--k-font); &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--blk) 0 0); clip-path: var(--s-2o); pointer-events: none; } }
   .row > button:active { background: var(--face-on); color: var(--wht); }
 }

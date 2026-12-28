@@ -1,0 +1,31 @@
+/* Tiles of 48, a 1 pt line between them and under them; as many side by side as Margin balances them. */
+.favorites { --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 1px) / var(--fav-cols, 3) - 0.1px); --fewer: calc((100% - (var(--fav-few, 3) - 1) * 1px) / var(--fav-few, 3) - 0.1px); flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 48px - 100%) * 999)), 1fr)); gap: 1px; padding: 0 0 1px; background: var(--c-rule); }
+.favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--tile, var(--frame, var(--c-layer))); color: var(--c-text); text-decoration: none; cursor: default; outline: none; transition: background-color 110ms var(--c-std); }
+.arcadia.look .favorite-tile.open:not(.active) { box-shadow: none; }
+.favorite-tile:hover { background: var(--c-hover); }
+.favorite-tile:active { background: var(--c-press); }
+.favorite-tile .avatar { width: 20px; height: 20px; border-radius: 0; }
+.favorite-tile .avatar.app { width: 24px; height: 24px; }
+.favorite-tile .avatar.letter { font: 600 12px/20px var(--k-font); }
+.favorite-tile.muted .avatar { opacity: 0.5; }
+/* Open somewhere: a short line under its icon. In front: the layer that's chosen, the line along its whole foot. */
+.favorite-tile::after { content: ""; position: absolute; left: calc(50% - 8px); bottom: 4px; width: 16px; height: 2px; background: var(--c-strong); opacity: 0; }
+.favorite-tile.open::after { opacity: 1; }
+.favorite-tile.active { background: var(--k-active); }
+.favorite-tile.active::after { left: 0; bottom: 0; width: 100%; height: 3px; background: var(--c-line); opacity: 1; }
+.favorite-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
+/* Gone from its own page: its corner cut. */
+.favorite-tile .drift-dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; background: var(--c-line); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.favorite-tile > .fav-sound { all: unset; position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 24px; height: 24px; color: var(--c-text); }
+.arcadia.carbon .margin-sidebar .fav-sound svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+.favorite-tile > .fav-sound:not(.muted) .k-off, .favorite-tile > .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.favorite-tile > .fav-sound:hover { background: var(--c-press); }
+.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
+.favorites.m-drop-into { outline: 2px solid var(--c-line); outline-offset: -2px; }
+.favorites-drop { display: none; }
+:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+/* (Carbon's file drop: a dashed box.) */
+.favorites-drop-zone { position: absolute; box-sizing: border-box; inset: 0 0 auto; height: var(--k-tile); border: 1px dashed var(--c-strong); background: var(--c-layer); }
+.favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--c-line); background: var(--c-hover); }
+.arcadia.creating .margin-sidebar .favorites { display: none; }
+@media (prefers-reduced-motion: reduce) { .favorite-tile { transition: none; } }

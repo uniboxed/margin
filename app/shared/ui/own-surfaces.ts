@@ -221,7 +221,9 @@ function inPage(css: string, own: OwnSurface): string {
     return places.flatMap((p) => one(selector.slice(0, m.index) + p + selector.slice(m.index + m[0].length)));
   };
   const body = mapSelectors(css, (selector) => listOf(selector.replace(/\.ui-on(?![\w-])/g, ON)).flatMap(one)
-    .map((s) => elements.reduce((t, el) => (s.startsWith(el) ? t.replace(el, '&') : t), s).replace(/:host(?![\w(-])/g, '&').replace(/&(?=[a-z])/g, '& ')).join(','), (rule) => { apart += rule; });
+    // (One of several by its name: it alone, as the theme wrote it. It stood for them all: what 8-Bit laid behind a pane opening covered
+    // a card's words, Windows 7's white on its starting screen came to every card.)
+    .map((s) => elements.reduce((t, el) => (new RegExp(`^${el}(?![\\w-])`).test(s) ? t.replace(el, elements.length > 1 ? `&:where(${el})` : '&') : t), s).replace(/:host(?![\w(-])/g, '&').replace(/&(?=[a-z])/g, '& ')).join(','), (rule) => { apart += rule; });
   return `${apart}:is(${own.root},#margin-own){${body}}`;
 }
 

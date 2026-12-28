@@ -13,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 /** The themes whose menus have no icons. */
-const WORDS_ALONE = new Set(['metro', 'adwaita', 'macintosh', 'dos', 'ubuntu']);
+const WORDS_ALONE = new Set(['metro', 'adwaita', 'macintosh', 'dos', 'ubuntu', 'nextstep']);
 /** … and those whose list of folders is names alone too. */
 const FOLDERS_BY_NAME = new Set(['ubuntu']);
 
@@ -90,7 +90,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             assert.ok(!folders.some((i) => i.words.includes('📁') || i.emoji === '📁'));
             if (!FOLDERS_BY_NAME.has(id)) {
             const plain = named(folders, 'Trip');
-            // (Windows Phone's, GNOME's and MS-DOS's menus are words alone, but for lists of what has an icon of its own.)
+            // (Windows Phone's, GNOME's, MS-DOS's and NeXTSTEP's menus are words alone, but for lists of what has an icon of its own.)
             const asked = WORDS_ALONE.has(id) ? plain : named(folders, 'Pin to Folder');
             assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === asked.shape, 'the theme\'s own folder');
             assert.equal(named(folders, 'Dinner').emoji, '🍲', 'the icon it was given');

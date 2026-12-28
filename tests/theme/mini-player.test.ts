@@ -28,12 +28,16 @@ const PLAYERS: Record<string, number[]> = {
   metro: [64, 64],
   aqua: [40, 40],
   beos: [105, 105],
+  blocks: [44, 92, 1],
   pixel: [36, 72],
   aero: [84, 83],
   dots: [80, 80],
   dos: [60, 40],
+  material: [56, 100, 1],
   fluent: [56, 96, 1],
   macintosh: [56, 56],
+  nextstep: [141, 118],
+  platinum: [82, 82],
   ubuntu: [60, 60],
 };
 
