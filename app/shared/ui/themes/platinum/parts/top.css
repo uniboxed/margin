@@ -20,7 +20,9 @@
 .platinum .top .loading > .nav-reload { display: none; }
 .platinum .top .toggle-icon { width: 16px; height: 16px; }
 .arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
-.arcadia.platinum.creating .top .nav, .arcadia.platinum[m-page-toolbar] .top .nav { display: none; }
+.arcadia.platinum[m-page-toolbar] .top .nav { display: none; }
+/* (While a space is made the page is still there, and so are its buttons.) */
+.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .top .nav { display: none; }
 /* With Margin's toolbar over the page there's no strip: the sidebar's button is on the page's bar, beside its box. */
 .arcadia.platinum[m-page-toolbar] .top .keep-open { top: 3px; left: calc(100% - var(--strip) + 15px + var(--card-shift)); width: 20px; height: 16px; background: var(--o-frame); }
 .arcadia.platinum[m-page-toolbar] .top .toggle-icon { width: 12px; height: 12px; }

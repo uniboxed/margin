@@ -37,7 +37,7 @@
 .platinum .address-bar m-site-tools button:is(:active, [aria-expanded="true"], [aria-busy="true"]) { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); --i-n: #ffffff; --i-w: #ffffff; transform: none; }
 .platinum .address-bar m-site-tools button:focus-visible { outline: 2px solid var(--o-ring); z-index: 1; }
 .platinum .address-bar m-site-tools button svg { width: 16px; height: 16px; opacity: 1; }
-.arcadia.platinum.creating .address-bar, .arcadia.platinum[m-page-toolbar] .address-bar { display: none; }
+.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .address-bar, .arcadia.platinum[m-page-toolbar] .address-bar { display: none; }
 /* In the list's own window: no word before it, closer to the buttons. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .address-bar { left: 118px; right: 6px; }
 @media (prefers-reduced-motion: no-preference) { .platinum [m-copied] .addr-link { animation: copy-out 1ms forwards, copy-in 1ms 1250ms forwards; } }

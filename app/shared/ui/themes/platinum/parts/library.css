@@ -1,6 +1,6 @@
 /* The Library: a window beside the page's, under the list's bar, which has rolled up (sidebar.css). */
 .arcadia.platinum:not([m-sidebar-fixed]) { --library-width: max(min(560px, 100vw - 200px), var(--width)); }
-.platinum .library { position: absolute; z-index: 0; top: calc(var(--frame-inset) + 28px); left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset); color: var(--o-ink); font: 12px/16px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
+.platinum .library { position: absolute; z-index: 1; top: calc(var(--frame-inset) + 28px); left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset); color: var(--o-ink); font: 12px/16px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
 .arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: calc(var(--frame-inset) + 28px); bottom: var(--k-foot); }
 .arcadia.platinum:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
@@ -23,7 +23,7 @@
 .platinum .lib-section:is(.active, :active) > .pt-bev { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); }
 .platinum .lib-section:focus-visible > .pt-bev { outline: 2px solid var(--o-ring); }
 @media (max-height: 560px) { .platinum .lib-section > .pt-bev { height: 26px; } .platinum .lib-section .pt-big { width: 21px; height: 18px; } }
-.platinum .lib-main { flex: 1; min-width: 0; display: flex; flex-direction: column; outline: 0; background: var(--o-pane); }
+.platinum .lib-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; outline: 0; background: var(--o-pane); }
 .platinum .lib-top { gap: 10px; height: 38px; padding: 0 12px; }
 .platinum .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; }
 .platinum .lib-search > input { flex: 1; }
@@ -37,10 +37,10 @@
 .platinum .lib-range:hover::before { background-color: var(--o-hover); }
 .platinum .lib-range:focus-visible { outline: 2px solid var(--o-ring); }
 /* The list by its columns. */
-.platinum .lib-head { flex: none; display: flex; }
-.platinum .lib-head > .pt-th:first-child { flex: 1.35 1 0; min-width: 0; padding-left: 48px; }
-.platinum .lib-head > .pt-th:nth-child(2) { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--o-line); }
-.platinum .lib-head > i { width: 16px; padding: 0; border-left: 1px solid var(--o-line); }
+.platinum .lib-head { flex: none; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 16px; }
+.platinum .lib-head > .pt-th:first-child { padding-left: 48px; }
+.platinum .lib-head > .pt-th:nth-child(2) { border-left: 1px solid var(--o-line); }
+.platinum .lib-head > i { padding: 0; border-left: 1px solid var(--o-line); }
 .platinum .lib-list { flex: 1; min-height: 0; background: var(--o-list); }
 .platinum .lib-day { display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 24px; margin: 0; padding: 1px 8px 1px 7px; border-bottom: 1px solid var(--o-rule); font: 12px/16px var(--o-bold); }
 .platinum .lib-row { position: relative; box-sizing: border-box; height: 24px; border-bottom: 1px solid var(--o-rule); }
@@ -49,7 +49,7 @@
 .platinum .lib-link:focus-visible { box-shadow: inset 0 0 0 2px var(--o-ring); }
 .platinum :is(.lib-row, .lc-row) :is(.fav, .avatar, .fav.app) { flex: none; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
 .platinum .lib-text { flex: 1; min-width: 0; display: flex; padding-top: 1px; }
-.platinum .lib-title { flex: 1 1 0; min-width: 0; padding-right: 10px; margin-right: -34px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .lib-title { min-width: 0; padding-right: 10px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .platinum .lib-text { --name: calc((100% + 48px) * .5745 - 48px); }
 .platinum .lib-title { flex: 0 0 var(--name); margin: 0; }
 .platinum .lib-sub { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }

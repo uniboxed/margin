@@ -16,6 +16,7 @@
 .platinum .preview-bar > .pt-bar { height: 19px; margin-top: -4px; padding: 3px 0 0; }
 .platinum .preview-bar .preview-close { margin-left: -1px; }
 .platinum .preview-bar .pt-name { max-width: 70%; }
+.platinum .preview-bar .pt-name:has(> span:empty) { display: none; }
 .platinum .preview-strip { display: flex; align-items: center; box-sizing: border-box; height: 37px; padding: 0 9px 1px; border: solid var(--o-line); border-width: 1px 0; background: var(--o-face); box-shadow: var(--o-soft); }
 .platinum .preview-strip > .preview-btn.pt-bev { width: 28px; height: 23px; }
 .platinum .preview-strip > .pt-bev + .pt-bev { margin-left: -1px; }

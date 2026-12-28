@@ -306,6 +306,25 @@
   ::-webkit-scrollbar-thumb { min-height: 24px; border: solid #000000; border-width: 1px 0 1px 1px; border-radius: 0; background: repeating-linear-gradient(var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 7px 8px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
   ::-webkit-scrollbar-corner { background: var(--o-face); }
 }
+@layer margin-picker {
+  :host { gap: 9px; padding: 0 8px 8px; border-radius: 0; }
+  .ui-bar { margin: 0 -8px; }
+  .field { border: 1px solid #000000; border-radius: 0; background-color: var(--o-well); box-shadow: var(--o-sunk); }
+  .field > button, .field span button { border-radius: 0; }
+  .appearance, .pm { gap: 0; }
+  .appearance button { width: 32px; height: 26px; margin-left: -1px; border-radius: 0; }
+  .pm button { width: 28px; height: 24px; margin-left: -1px; border-radius: 0; }
+  .presets { gap: 6px; }
+  .presets .nav { width: 20px; height: 20px; border-radius: 0; }
+  .swatches button { box-sizing: border-box; width: 19px; height: 17px; border: 1px solid #000000; border-radius: 0; box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); }
+  .swatches button[aria-checked="true"] { outline: 2px solid var(--o-ring); outline-offset: 1px; box-shadow: none; }
+  .slider { height: 32px; border: 1px solid #000000; border-radius: 0; background: var(--o-well); box-shadow: var(--o-sunk); }
+  .slider path { stroke-linecap: butt; stroke-width: 2; }
+  .slider [m-thumb] { width: 11px; border: 1px solid #000000; border-radius: 0; background: repeating-linear-gradient(90deg, var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 5px 9px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
+  .picture .thumb { border: 1px solid #000000; border-radius: 0; }
+  .foot { padding-top: 11px; }
+  .foot .ui-button { padding: 1px 10px 0; }
+}
 @layer margin-panels {
   .ui-window, .ui-bar, .ui-close, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
   .ui-window { border: 1px solid #000000; background: var(--o-face); box-shadow: var(--o-up), var(--o-drop); color: var(--o-ink); font: 12px/16px var(--k-font); }

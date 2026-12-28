@@ -10,12 +10,12 @@
   .site-actions { display: flex; padding-top: 10px; }
   .site-actions + .site-actions { padding-top: 0; margin-top: -1px; }
   .site-tiles { display: flex; flex-wrap: wrap; }
-  .site-actions .ui-button, .site-tiles .site-pin, .site-tiles .site-manage { box-sizing: border-box; display: grid; place-items: center; width: 50px; height: 34px; margin: 0 0 0 -1px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up2); color: var(--o-ink); }
+  .site-actions .ui-button, .site-tiles .site-pin, .site-tiles > .ui-button { box-sizing: border-box; display: grid; place-items: center; place-content: center; width: 50px; height: 34px; margin: 0 0 0 -1px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up2); color: var(--o-ink); }
   .site-actions .ui-button:first-child, .site-tiles > :first-child .site-pin { margin-left: 0; }
   .site-actions .ui-button { flex: 1; }
-  .site-actions .ui-button:hover, .site-tiles :is(.site-pin, .site-manage):hover { background: var(--o-hover); }
-  .site-actions .ui-button:is(:active, [aria-expanded="true"]), .site-tiles :is(.site-pin, .site-manage):active { background: var(--o-on); box-shadow: var(--o-in); }
-  .site-actions svg, .site-manage svg { width: 16px; height: 16px; }
+  .site-actions .ui-button:hover, .site-tiles .ui-button:hover { background: var(--o-hover); }
+  .site-actions .ui-button:is(:active, [aria-expanded="true"]), .site-tiles .ui-button:active { background: var(--o-on); box-shadow: var(--o-in); }
+  .site-actions svg, .site-tiles > .ui-button svg { width: 16px; height: 16px; }
   .site-tiles > div { position: relative; }
   .site-tiles .site-pin { font: 14px/16px var(--o-bold); }
   .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
@@ -35,7 +35,7 @@
   .ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding-top: 9px; padding-bottom: 9px; background: linear-gradient(var(--o-shade) 1px, var(--o-hi) 1px 2px, var(--o-face) 2px); font: 12px/16px var(--o-bold); }
   .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: 12px/16px var(--o-bold); }
   .site-host svg { width: 16px; height: 16px; }
-  footer > button { display: grid; place-items: center; width: 40px; height: 22px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); }
+  footer > button { display: grid; place-items: center; place-content: center; width: 40px; height: 22px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); }
   footer > button:hover { background: var(--o-hover); }
   .site-origin { padding-top: 6px; padding-bottom: 6px; white-space: normal; overflow-wrap: anywhere; }
   [hidden] { display: none; }

@@ -1,6 +1,6 @@
 /* The desktop's near side: the list's window, the player under it, the bottom edge across the window (looks/across.css). */
 .platinum .margin-sidebar {
-  position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%;
+  position: absolute; z-index: 1; top: 0; left: 0; width: var(--width); height: 100%;
   display: flex; flex-direction: column; gap: 6px; padding: var(--frame-inset) calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset);
   color: var(--o-ink); isolation: isolate;
 }
@@ -30,7 +30,8 @@
 
 /* The weave, on what shows of the desktop: the sidebar's side, and the strips above, beside and under the page. */
 .platinum .margin-sidebar::before, .platinum .margin-sidebar > .bar::before, .platinum .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; opacity: var(--k-ground); background: var(--o-weave); pointer-events: none; }
-.platinum .margin-sidebar::before { inset: 0; }
+.platinum .margin-sidebar::before { inset: 0 6px 0 0; }
+.arcadia.platinum[data-side="right"] .margin-sidebar::before { inset: 0 0 0 6px; }
 
 /* A space sliding: its name, its count, its list, cut at the window's edge. */
 .platinum .margin-sidebar.m-swiping :is(.swipes, .space-pane) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
@@ -54,12 +55,11 @@
 .platinum .pl-doc-bar > .pt-rib { pointer-events: none; }
 
 /* ---- Hidden, and out over the page: the same windows in front of it, the strip with the address in the list's window ---- */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(-100% - 8px)); visibility: hidden; transition: transform 150ms steps(6), visibility 0s linear 150ms; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(-100% - 8px)); min-width: 230px; visibility: hidden; transition: transform 150ms steps(6), visibility 0s linear 150ms; }
 .arcadia.platinum[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 150ms steps(6); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: none; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]):not([m-page-toolbar]) .pl-body { padding-top: 33px; }
 .arcadia.platinum.m-resizing .margin-sidebar { transition: none !important; }
-.arcadia.platinum[data-sidebar="peek"] .margin-sidebar { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .platinum .margin-sidebar { transition: none !important; } }
 
 /* ---- The Library comes in as a window of its own: this one rolls up to its bar over it, so its boxes stay where they are ---- */

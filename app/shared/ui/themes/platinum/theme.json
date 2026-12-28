@@ -13,7 +13,7 @@
     { "family": "Platinum Views", "file": "fonts/platinum-views.woff2" }
   ],
   "settings": {
-    "sidebarWidth": { "type": "number", "default": 308, "min": 220, "max": 500, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 308, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 220, "sidebarMax": 500, "sidebarDefault": 308 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 308 }
 }
