@@ -48,16 +48,18 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
-          assert.equal(await page.locator('.mini-title').isVisible(), false);
+          // (Windows 11's is the media card: its title always there, the row of the other buttons comes up over it.)
+          const card = id === 'fluent';
+          assert.equal(await page.locator('.mini-title').isVisible(), card);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height];
           }));
           const compact = await controls();
           assert.equal(compact.length, 5);
-          assert.equal((await page.locator('.mini-player').boundingBox())!.height, 33);
+          assert.equal((await page.locator('.mini-player').boundingBox())!.height, card ? 56 : 33);
           await page.locator('.mini-player').hover();
-          assert.equal((await page.locator('.mini-card').boundingBox())!.height, 66);
+          assert.equal((await page.locator('.mini-card').boundingBox())!.height, card ? 96 : 66);
           assert.deepEqual(await controls(), compact, 'expanding the title leaves every control under the pointer');
         }
         assert.equal(await ev(() => T.rtVisible('.mini-title')), true);

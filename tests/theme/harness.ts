@@ -1382,7 +1382,7 @@ const withRuntime = Object.assign(T, {
       const b = (l ?? p).getBoundingClientRect(), pb = p.getBoundingClientRect();
       const spin = l?.querySelector('m-pane-spinner');
       return { id: p.getAttribute('m-pane-id'), loading: p.hasAttribute('m-loading'), text: l?.textContent ?? null, inside: !!l && b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
-        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && getComputedStyle(spin).animationName !== 'none', color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
+        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && ['', '::before', '::after'].some((part) => getComputedStyle(spin, part).animationName !== 'none'), color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
         // (Its app's icon, shown; its box, its middle; the loader's corners against its pane's.)
         icon: (() => { const i = l?.querySelector('img[m-pane-icon]'); if (!i || !i.getAttribute('src')) return null; const ib = i.getBoundingClientRect(); return getComputedStyle(i).display !== 'none' && ib.width > 0 ? { width: ib.width, height: ib.height } : null; })(),
         box: { left: b.left, top: b.top, width: b.width, height: b.height, x: b.left + b.width / 2, y: b.top + b.height / 2 },
