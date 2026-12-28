@@ -19,8 +19,9 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .menu-item > * { pointer-events: none; }
 .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-keys { flex: none; }
+/* Words alone, but for lists of folders and spaces: each with the sign it was given. */
 .menu-icon { display: none; }
-.child .menu-item:is([data-icon$=".moveToSpace"], [data-icon$=".openIn"]) > .menu-icon { display: block; flex: none; width: 18px; margin-right: -9px; }
+.child .menu-item:is([data-icon$=".moveToSpace"], [data-icon$=".openIn"], [data-icon$=".pinAt"], [data-icon="pin.move"]) > .menu-icon:not(:empty) { display: block; flex: none; width: 18px; margin-right: -9px; }
 .menu-icon svg { width: 16px; height: 16px; margin: 2px 0 0 -4px; fill: currentColor; stroke: none; }
 /* (Its first row on its parent's own line.) */
 .tab-menu.child { translate: 0 -14px; }

@@ -448,10 +448,10 @@
   .none { height: 20px; padding: 0 9px; font: inherit; line-height: 20px; }
   .ui-list { padding: 0 8px; background: #000000; color: #ffffff; }
   .ui-heading { height: 26px; padding: 6px 0 0; color: #ffff55; font: inherit; line-height: 20px; }
-  .icon { border-radius: 0; }
-  .list:not([data-keys]) .icon:hover, .icon[aria-selected=true] { background: #00aaaa; }
+  .icon { border-radius: 0; color: #ffffff; }
+  .list:not([data-keys]) .icon:hover, .icon[aria-selected=true] { background: #00aaaa; color: #000000; }
   .icon.on { background: #55ffff; color: #000000; box-shadow: none; }
-  .icon:active { transform: none; background: #ffffff; }
+  .icon:active { transform: none; background: #ffffff; color: #000000; }
   .say { color: #aaaaaa; font: inherit; }
   .groups { padding: 10px 0; background: none; }
   .groups button { width: 27px; height: 20px; padding: 0; color: #000000; }

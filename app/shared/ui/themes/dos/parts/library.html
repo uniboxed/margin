@@ -65,7 +65,7 @@
               <div class="lc-list">
                 <m-for each="sp.pinned" as="r">
                   <m-if test="r.isFolder">
-                    <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-class:nested="{{r.nested}}" m-style:--depth="{{r.depth}}"><span class="lc-sign" aria-hidden="true"><i class="is-shut">►</i><i class="is-open">▼</i></span><m-if test="r.emoji"><span class="lc-mark" m-attr:data-mark="{{r.emoji}}" aria-hidden="true">{{r.emoji}}</span></m-if><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
+                    <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-class:nested="{{r.nested}}" m-style:--depth="{{r.depth}}"><span class="lc-sign folder-icon" aria-hidden="true"><i class="is-shut">►</i><i class="is-open">▼</i></span><m-if test="r.emoji"><span class="lc-mark" m-attr:data-mark="{{r.emoji}}" aria-hidden="true">{{r.emoji}}</span></m-if><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
                     <m-else>
                       <a class="lc-row" m-class:nested="{{r.nested}}" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
                     </m-else>

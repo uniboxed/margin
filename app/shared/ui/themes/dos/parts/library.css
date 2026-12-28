@@ -108,9 +108,10 @@
 .lc-row > .avatar.avatar.avatar { margin: 2px 10px 0 0; }
 .arcadia a.lc-row:is(:hover, :focus-visible) { background: var(--d-hov); color: var(--d-hov-ink); }
 .arcadia .lc-folder { color: var(--d-strong); }
-.lc-sign { flex: none; width: 26px; color: var(--d-head); }
-.lc-folder:not(.open) .is-open, .lc-folder.open .is-shut { display: none; }
-.lc-mark { flex: none; width: 27px; overflow: hidden; }
+.arcadia.dos .lc-sign { position: relative; flex: none; width: 26px; height: 20px; color: var(--d-head); }
+.arcadia.dos .lc-sign.folder-icon > i { position: absolute; inset: 0 auto auto 0; }
+.lc-folder:not(.open) .is-open, .lc-folder.open .is-shut { opacity: 0; }
+.lc-mark { flex: none; width: 14px; margin: 0 4px 0 -18px; overflow: hidden; font-size: 11px; }
 .lc-row.nested::after {
   content: ""; position: absolute; top: -10px; left: calc(min(var(--depth, 1) * 18px, 40%) - 6px); width: 15px; height: 20px; pointer-events: none;
   background: linear-gradient(var(--d-line), var(--d-line)) 0 0 / 2px 20px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 19px / 15px 1px no-repeat;

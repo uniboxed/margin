@@ -3,6 +3,8 @@
 .notice > .text { display: block; }
 .arcadia.dos .notice > .notice-close { position: absolute; top: 0; left: 27px; }
 .notice > .notice-actions { display: flex; flex-wrap: wrap; gap: 20px 18px; margin-top: 20px; }
+/* (Under the page's title line, and Margin's toolbar where it's on.) */
+.arcadia.dos.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 20px); }
 .arcadia[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 9px); }
 .arcadia[m-sidebar-fixed] .notice { top: 60px; right: 27px; }
 /* (Yellow is where the keys are: the main button gives it up to the one that has them.) */

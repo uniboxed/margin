@@ -84,9 +84,8 @@ button.sect-name:active { background: var(--d-press); color: var(--d-press-ink);
 .pins > .folder:not(:hover, :focus-visible, .m-pressed) { color: var(--d-strong); }
 .folder-toggle { flex: 1; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; overflow: hidden; }
 .arcadia.dos .folder .folder-icon { flex: none; position: static; width: 26px; height: 20px; margin: 0; color: var(--sig); }
-.arcadia.dos .folder .folder-mark { flex: none; position: static; width: 20px; height: 20px; margin: 0 7px 0 0; clip-path: none; transform: none; background: none; color: inherit; overflow: hidden; font-size: 16px; line-height: 20px; }
+.arcadia.dos .folder .folder-mark { flex: none; position: static; width: 14px; height: 20px; margin: 0 4px 0 -18px; clip-path: none; transform: none; background: none; color: inherit; overflow: hidden; font-size: 11px; line-height: 20px; }
 .folder-toggle > .title { flex: 1 1 auto; max-width: calc(100% - 26px); }
-.folder-mark ~ .title { max-width: calc(100% - 53px); }
 .subdir { flex: none; margin-left: 9px; color: light-dark(var(--d-dim), var(--d-ink)); }
 .folder:is(:hover, :focus-visible, .m-pressed, :active) .subdir { color: inherit; }
 .folder:not(.open) .is-open, .folder.open .is-shut { display: none; }
