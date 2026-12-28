@@ -1,0 +1,38 @@
+  <!-- A link's preview: a smaller window over the page, striped while the page's own bar goes plain, no veil. Always with its
+       bar, whether the window under it has one. Quick Tab: the Open box's field alone. -->
+  <template m-part="preview">
+    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}">
+      <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
+      <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
+      <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
+        <m-if test="preview.isQuickTab">
+          <div class="quick-find"><span class="go-to" aria-hidden="true">Go to:</span><input class="preview-field mac-field-in" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off"><button class="mb" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close">Cancel</button></div>
+          <m-else>
+            <div class="preview-bar">
+              <div class="mac-bar on"><button class="mac-box mac-x preview-close" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg class="bx" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v9h-1zM10 1h1v9h-1zM0 10h11v1h-11z"></path></svg><svg class="bp" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v4h-1zM5 1h1v2h-1zM10 1h1v4h-1zM2 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM0 5h3v1h-3zM8 5h3v1h-3zM0 6h1v4h-1zM10 6h1v4h-1zM3 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v2h-1zM8 8h1v1h-1zM0 10h11v1h-11z"></path></svg></button><span class="mac-title">{{preview.title}}</span></div>
+              <div class="preview-strip">
+                <button class="preview-btn" m-attr:title="{{preview.labels.back}}" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+                <button class="preview-btn" m-attr:title="{{preview.labels.forward}}" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+                <span class="preview-host">{{preview.host}}</span>
+                <button class="preview-btn preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+                <button class="preview-btn" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+                <button class="preview-btn primary" m-action="preview.expand">{{preview.labels.expand}}</button>
+                <button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+              </div>
+            </div>
+          </m-else>
+        </m-if>
+        <m-if test="preview.hasSuggestions">
+          <div class="quick-options mac-scroll" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
+            <m-for each="preview.suggestions" as="s">
+              <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">
+                <m-if test="s.icon"><img class="avatar" alt="" m-icon="{{s.icon}}"><m-else><span class="avatar letter quick-letter">{{s.letter}}</span></m-else></m-if>
+                <span class="quick-name">{{s.title}}</span><span class="quick-site">{{s.host}}</span><span class="quick-source">{{s.source}}</span>
+              </button>
+            </m-for>
+          </div>
+        </m-if>
+        <m-preview-page class="preview-page"></m-preview-page>
+      </div>
+    </div>
+  </template>

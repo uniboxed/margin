@@ -92,5 +92,14 @@
  },
  "tooltips": {
   "prefers-reduced-motion": "it is there at once and gone at once"
+ },
+ "launcher": {
+  ".app": "look.css has a site's picture and an app's for every list"
+ },
+ "preview": {
+  "shows {{preview.bare}}": "a preview is a window of its own here, so it always has its bar"
+ },
+ "quick-bar": {
+  "shows {{quickBar.choices[].color}}": "one bit: it is drawn in ink and paper, not in a color"
  }
 }

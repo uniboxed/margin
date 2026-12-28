@@ -37,7 +37,8 @@
     <!-- The page's own window: its title in the stripes, then Back, Forward, Reload, the address and what the site offers. -->
     <div class="lid" m-resize-box="inset">
       <!-- (Margin finds the button that hides the sidebar in a .top.) -->
-      <div class="mac-bar on lid-bar top">
+      <!-- (Plain, without its boxes, while another window is in front of it: one has the stripes at a time.) -->
+      <div class="mac-bar on lid-bar top" m-class:behind="{{preview}}" m-class:beside="{{folderCard}}" m-class:under="{{editor}}">
         <m-if test="tab"><button class="mac-box mac-x docked-only" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{tab.id}}"><svg class="bx" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v9h-1zM10 1h1v9h-1zM0 10h11v1h-11z"></path></svg><svg class="bp" width="11" height="11" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h11v1h-11zM0 1h1v4h-1zM5 1h1v2h-1zM10 1h1v4h-1zM2 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM0 5h3v1h-3zM8 5h3v1h-3zM0 6h1v4h-1zM10 6h1v4h-1zM3 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v2h-1zM8 8h1v1h-1zM0 10h11v1h-11z"></path></svg></button></m-if>
         <span class="mac-title docked-only" aria-hidden="true">{{tab.title}}</span>
         <m-drag-region class="lid-drag docked-only"></m-drag-region>
