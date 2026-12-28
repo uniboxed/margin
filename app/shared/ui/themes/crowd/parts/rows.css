@@ -132,6 +132,8 @@
 .split-row { position: relative; flex: none; display: flex; align-items: center; height: var(--k-row); padding: 0 6px 0 calc(var(--t-x) + 11px); font-size: var(--k-size); font-weight: 500; line-height: var(--k-row); }
 .margin-sidebar .split-row > .way::before { top: 50%; bottom: -50%; background: var(--k-line); }
 .margin-sidebar .split-row:last-child > .way::before { content: none; }
+/* (While one is dragged its copy stands last: the line still ends at the last stop.) */
+.m-dragging .margin-sidebar .tabs > :is(.tab, .split-row):has(+ .m-drag-ghost:last-child) > .way::before { content: none; }
 .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 5px 0 2px; container-type: inline-size; color: inherit; outline: none; }
 .margin-sidebar .split-pane-btn > .plate { inset: 1px 0; background: var(--row, light-dark(rgb(20 23 27 / 6%), rgb(255 255 255 / 9%))); }
 .split-pane-btn + .split-pane-btn { margin-left: 8px; padding-left: 5px; }

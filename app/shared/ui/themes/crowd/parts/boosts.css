@@ -28,7 +28,8 @@
   .editor .well:hover { background: #3b424b; }
   .editor .well.on, .editor .well.on:hover { background: #ffffff; color: #14171b; }
   .editor .well svg { width: 17px; height: 17px; }
-  .editor section .ui-select { width: 100%; }
+  .editor section > .field { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .editor section > .field .ui-select { width: 100%; opacity: 1; }
   .editor .tools { gap: 6px; }
   .editor .tools button { flex: 1; min-height: 28px; padding: 0 4px; font-size: 13px; }
   .editor input[type="checkbox"] { width: 16px; height: 16px; padding: 0; border: 2px solid currentColor; border-radius: 3px; background: none; }
