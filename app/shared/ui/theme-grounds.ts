@@ -104,7 +104,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   metro: look('#3e8bff', 0, '#ffffff', '#000000'),
   aqua: look('#3875d7', 0.05, '#efeff1', '#2a2b2f'),
   aero: look('#4a9bd6', 0.4, '#e2f0fa', '#0b141d', 0.3),
-  luna: look('#316ac5', 0.05, '#efecdc', '#27282d'),
+  luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
   omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
   ubuntu: look('#e95420', 0, '#fafafa', '#2c2c2c'),

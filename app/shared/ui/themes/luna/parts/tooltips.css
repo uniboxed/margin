@@ -1,0 +1,12 @@
+/* A tooltip: a pale yellow slip with a thin black line, square, at once. */
+.arcadia.luna m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none;
+  display: flex; align-items: center;
+  width: max-content; max-width: min(300px, 100vw - 10px); min-height: 20px; padding: 2px 5px 3px;
+  border: 1px solid var(--x-tip-edge); border-radius: 0; background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink);
+  font: 12px/1.3 var(--k-font); overflow-wrap: anywhere;
+}
+.arcadia.luna m-tool-hint kbd { margin-left: 4px; color: inherit; font: inherit; opacity: .8; white-space: nowrap; }
+.arcadia.luna m-tool-hint kbd + kbd { margin-left: 1px; }
+.arcadia.luna m-tool-hint[m-kind="row"] { min-height: 22px; padding: 3px 6px 4px; }
+@media (prefers-contrast: more) { .arcadia.luna m-tool-hint kbd { opacity: 1; } }

@@ -48,7 +48,6 @@ const LOOK_PANELS: Readonly<Record<string, string>> = {
   metro: "--m-paper:light-dark(#fff,#000);--m-ink:light-dark(#000,#fff);--m-surface:light-dark(#f2f2f2,#1f1f1f);--m-key:light-dark(#0050ef,#6f9dff);--m-r:0px;--m-lift:none;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
   aqua: "--m-paper:light-dark(#efeff1,#2a2b2f);--m-ink:light-dark(#111,#fff);--m-surface:light-dark(#fff,#1d1e21);--m-key:light-dark(#0a5fd0,#7db6ff);--m-r:8px;font-family:'Lucida Grande','Lucida Sans Unicode',Verdana,system-ui,sans-serif",
   aero: "--m-paper:light-dark(#f4f9fd,#121b25);--m-ink:light-dark(#0f2740,#f2f8fd);--m-surface:light-dark(#fff,#1b2733);--m-key:light-dark(#1f66ad,#86c3ff);--m-r:6px;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
-  luna: "--m-paper:light-dark(#fbfaf4,#1c1d21);--m-ink:light-dark(#101010,#f4f4f6);--m-surface:light-dark(#fff,#2f3037);--m-key:light-dark(#0a3fb5,#8db0ff);--m-r:3px;font-family:Tahoma,Verdana,system-ui,sans-serif",
 };
 
 // A panel's tokens with no theme's own over them: its ground, words, lines, raised surface, key colour, shadow, corners.

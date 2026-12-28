@@ -1,0 +1,9 @@
+/* The icons to choose from: a menu's white sheet with a field at its top, the groups flat tools along its foot. */
+@layer margin-icon-picker {
+  .ui-window { border: 1px solid var(--x-line); border-radius: 0; background: var(--x-paper); box-shadow: var(--k-shadow); }
+  .ui-bar { height: auto; padding: 7px; gap: 6px; border-bottom: 1px solid var(--x-soft); background: var(--x-bar-face); color: var(--x-ink); text-shadow: none; }
+  .ui-field { height: 26px; font-size: 13px; }
+  .ui-heading { font-weight: 700; }
+  .icon { border-radius: 0; }
+  .ui-foot { background: var(--x-bar-face); }
+}

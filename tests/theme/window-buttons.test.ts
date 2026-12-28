@@ -113,12 +113,15 @@ for (const [name, engine] of ENGINES) {
       const rest = there(await read(page), 'at rest', 'Exit Full Screen');
       for (const b of rest) await page.mouse.click(b.x, b.y);
       assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n.startsWith('window.'))), NAMES);
-      // (By what's drawn, however a theme draws it and in whichever order: the first two change as the pointer comes onto the third.)
-      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const left = Math.min(...of.map((b) => b.left)), right = Math.max(...of.map((b) => b.right)); return (await page.screenshot({ clip: { x: left, y: of[0].top, width: right - left, height: of[0].bottom - of[0].top } })).toString('base64'); };
+      // (By what's drawn, however a theme draws it: the first two change as the pointer comes onto the third.)
+      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const each = []; for (const b of of) each.push((await page.screenshot({ clip: { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top } })).toString('base64')); return each.join(); };
       const two = rest.slice(0, 2);
       const over = await seen(two);
       await page.mouse.move(700, 500);
+      // (Or at rest too, as Windows' are: then the buttons look different without them.)
+      const without = over === await seen(two) ? await page.addStyleTag({ content: '[aria-label="Close Window"] > *, [aria-label="Minimize"] > * { visibility: hidden !important; }' }) : null;
       assert.notEqual(over, await seen(two), 'every sign shown with the pointer on one');
+      await without?.evaluate((el) => (el as Element).remove());
 
       // Not in front: another look, there all the same.
       const front = await seen(rest);
