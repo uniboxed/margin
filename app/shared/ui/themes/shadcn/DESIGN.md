@@ -51,17 +51,18 @@ What pops up fades in from 96 % of its size in 120 to 150 ms and only fades goin
 | the space's name | that block's team switcher: a tile, a name, what's under it, up and down arrows |
 | New Tab, with its key | [Button, outline](https://ui.shadcn.com/docs/components/button), [Kbd](https://ui.shadcn.com/docs/components/kbd) |
 | favorites | [Button Group](https://ui.shadcn.com/docs/components/button-group) |
-| pinned tabs, folders, tabs | `SidebarGroupLabel`, `SidebarMenu`, `SidebarMenuSub` and its rail, `SidebarMenuBadge`, `Collapsible` |
+| pinned tabs, folders, tabs | `SidebarGroupLabel`, `SidebarMenu`, `SidebarMenuSub` and its rail, `SidebarMenuBadge`, `Collapsible`; a folder with an icon of its own shows it alone |
 | the spaces at the foot | [Tabs](https://ui.shadcn.com/docs/components/tabs) |
 | the header | [Breadcrumb](https://ui.shadcn.com/docs/components/breadcrumb) and ghost buttons after a [Separator](https://ui.shadcn.com/docs/components/separator) |
 | the command bar | [Command](https://ui.shadcn.com/docs/components/command), as the docs' own search: a ring round it, its field a box, the keys along the foot |
 | menus | [Dropdown Menu](https://ui.shadcn.com/docs/components/dropdown-menu) |
 | tooltips | [Tooltip](https://ui.shadcn.com/docs/components/tooltip) |
-| what's asked, what's told, what's said | [Alert Dialog](https://ui.shadcn.com/docs/components/alert-dialog), [Alert](https://ui.shadcn.com/docs/components/alert), [Sonner](https://ui.shadcn.com/docs/components/sonner) |
+| what's asked, what's told, what's said | [Alert Dialog](https://ui.shadcn.com/docs/components/alert-dialog), [Alert](https://ui.shadcn.com/docs/components/alert) with a close and its buttons at its foot, [Sonner](https://ui.shadcn.com/docs/components/sonner) with its one button filled |
 | Create a Space, a space edited, Settings | [Field](https://ui.shadcn.com/docs/components/field), [Input Group](https://ui.shadcn.com/docs/components/input-group), [Select](https://ui.shadcn.com/docs/components/select), [Switch](https://ui.shadcn.com/docs/components/switch), [Card](https://ui.shadcn.com/docs/components/card) |
 | the New Tab page | Input Group, [Item](https://ui.shadcn.com/docs/components/item), [Table](https://ui.shadcn.com/docs/components/table) |
 | an empty space's page | Empty, outlined: a dashed box, its tile, one line and an outline button |
 | the Library | the sidebar's menu, Table, Tabs for the time, [Empty](https://ui.shadcn.com/docs/components/empty), Card |
+| what Margin draws itself (Media, Downloads, Easels, Boosts, the store, the icons, the quit question) | the same buttons, fields, tabs and cards, said once in `look.css` (`--own-…`, `margin-controls`, `margin-panels`) and, where one has more, in its own file in `parts/`; in the Library they take its ground and ink |
 | the color picker | [Popover](https://ui.shadcn.com/docs/components/popover), [Slider](https://ui.shadcn.com/docs/components/slider), a chart of swatches as on [Colors](https://ui.shadcn.com/colors) |
 | a link's preview, Quick Tab | [Dialog](https://ui.shadcn.com/docs/components/dialog) with the window's header |
 | the bar over a quick window | the header; Open in a space is a split button, its menu a [Combobox](https://ui.shadcn.com/docs/components/combobox) |
