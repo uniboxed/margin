@@ -478,7 +478,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(labels.length === 3 && labels[0] === 'Close' && /^Open in /.test(labels[1]!) && labels[2] === 'Open in Split View', JSON.stringify(labels));
           const rounds = await ev(() => [0, 1, 2].map((i) => T.rtRect('.preview-round', i)!));
           for (const b of rounds) assert.deepEqual([Math.round(b.width), Math.round(b.height), Math.round(b.left - card.right)], [34, 34, 13]);
-          assert.deepEqual([rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top], [43, 43]);
+          const apart = 34 + (({ shadcn: 8 } as Record<string, number>)[id] ?? 9); // (shadcn's on its grid of 4)
+          assert.deepEqual([rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top], [apart, apart]);
           assert.ok(rounds[2].right < area.right, 'inside the page card');
 
           // The address its page's, and what goes with it; its own again once it's closed.
