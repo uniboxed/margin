@@ -71,7 +71,7 @@ for (const [name, engine] of ENGINES) {
               assert.equal(await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name')), 'none');
               assert.notEqual(await ev(() => T.rtComputed('.busy .avatar.letter', 'background-color')), 'rgba(0, 0, 0, 0)', 'tinted');
             } else { // (a look's own: a ring, a striped square; something is drawn there)
-              const drawn = await ev(() => { const e = document.querySelector('.busy .avatar.letter')!; return [null, '::before', '::after'].some((p) => { const c = getComputedStyle(e, p); return (!p || !['none', 'normal'].includes(c.content)) && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.backgroundImage !== 'none' || parseFloat(c.borderTopWidth) > 0 || c.boxShadow !== 'none'); }); });
+              const drawn = await ev(() => { const e = (window as any).__rt.target.querySelector('.busy .avatar.letter')!; return [null, '::before', '::after'].some((p) => { const c = getComputedStyle(e, p); return (!p || !['none', 'normal'].includes(c.content)) && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.backgroundImage !== 'none' || parseFloat(c.borderTopWidth) > 0 || c.boxShadow !== 'none'); }); });
               assert.ok(drawn, 'a sign where its icon will be');
             }
           }
