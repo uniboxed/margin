@@ -18,13 +18,13 @@
 
 /* Its other buttons: a frame of glass that shows under the pointer; the spaces' always. */
 .aero .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 3px; color: #ffffff; }
-.aero .margin-sidebar .bar .bar-button svg { width: 24px; height: 24px; pointer-events: none; }
+.aero .margin-sidebar .bar .bar-button svg { width: 24px; height: 24px; opacity: 1; pointer-events: none; }
 .aero .margin-sidebar .bar .add { width: 30px; }
 .aero .margin-sidebar .bar .add svg { width: 13px; height: 13px; }
 .aero .margin-sidebar .bar :is(.bar-button:is(:hover, :focus-visible, .on), .add[aria-expanded="true"]) { border-color: rgb(5 14 26 / 80%); background: radial-gradient(70% 70% at 50% 100%, rgb(160 220 255 / 55%), rgb(160 220 255 / 0)), linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 20%) 48%, rgb(255 255 255 / 8%) 50%, rgb(255 255 255 / 16%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 38%); }
 .aero .margin-sidebar .bar .bar-button:active { background: linear-gradient(rgb(0 0 0 / 30%), rgb(255 255 255 / 12%)); box-shadow: inset 0 1px 4px rgb(0 0 0 / 55%); }
-.aero .margin-sidebar .spaces { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; height: 100%; padding: 0 2px; }
-.aero .margin-sidebar .chip { position: relative; flex: 0 1 158px; min-width: 34px; height: 34px; margin: 0; padding: 0; color: #ffffff; font: 13px/1.3 var(--k-font); }
+.aero .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; height: 100%; padding: 0 2px; }
+.aero .margin-sidebar .chip { flex: 0 1 158px; min-width: 34px; height: 34px; margin: 0; padding: 0; color: #ffffff; font: 13px/1.3 var(--k-font); }
 .aero .margin-sidebar .chip-face { position: relative; container-type: inline-size; display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 9px 0 7px; overflow: hidden; border: 1px solid rgb(5 14 26 / 72%); border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 12%) 48%, rgb(255 255 255 / 2%) 50%, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%); }
 /* (Under the pointer it lights up in its own space's colour, as each button did in its icon's.) */
 .aero .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: 0; background: radial-gradient(64% 86% at 50% 104%, color-mix(in srgb, var(--chip-color, #7fc8ff) 62%, #ffffff), rgb(255 255 255 / 0)), linear-gradient(rgb(255 255 255 / 20%), rgb(255 255 255 / 6%)); opacity: 0; }
@@ -47,13 +47,11 @@
 .aero .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
 
 /* A space's name over its button: Aero's small dark window of glass, as a taskbar button showed its page. */
-.aero .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: 50%; bottom: calc(100% + 9px); display: flex; align-items: center; gap: 8px; max-width: 260px; height: 28px; padding: 0 10px; transform: translateX(-50%); border: 1px solid light-dark(#5b7590, #02060b); border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 8%) 48%, rgb(255 255 255 / 0) 50%), var(--w-deep-solid); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%), 0 3px 10px rgb(0 0 0 / 45%); color: #ffffff; font: 13px/1 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
-.aero .margin-sidebar .chip:first-child .chip-tip { left: 0; transform: none; }
+.aero .margin-sidebar .chip-tip { position: absolute; z-index: 6; bottom: calc(100% + 9px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 28px; padding: 0 10px; border: 1px solid light-dark(#5b7590, #02060b); border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 8%) 48%, rgb(255 255 255 / 0) 50%), var(--w-deep-solid); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%), 0 3px 10px rgb(0 0 0 / 45%); color: #ffffff; font: 13px/1 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .aero .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
 .aero .margin-sidebar :is(.tip-profile, .tip-key) { flex: none; box-sizing: border-box; height: 18px; padding: 0 6px; border-radius: 2px; background: rgb(255 255 255 / 20%); font: 12px/18px var(--k-font); }
 .aero .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .aero .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-tip { left: 0; transform: none; }
 
 /* The corner where the clock was: the number of tabs; then the sliver. */
 .aero .tray { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 100%; padding: 0 5px; font: 12px/15px var(--k-font); text-shadow: 0 1px 2px rgb(0 0 0 / 80%); }

@@ -1,0 +1,8 @@
+  <!-- A notice: the browser's information bar at the foot of the page, with its buttons. -->
+  <template m-part="notice">
+    <div class="notice" role="status">
+      <!-- icon: info --><svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+      <span class="text">{{notice.text}}</span>
+      <span class="notice-buttons"><m-for each="notice.actions" as="a"><button class="w-button" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button></m-for></span>
+    </div>
+  </template>
