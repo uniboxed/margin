@@ -79,3 +79,6 @@
 .shadcn .shadcn-empty-new:hover { background: var(--k-select); }
 .shadcn .shadcn-empty-new:active { background: var(--soft-hover); }
 .shadcn .shadcn-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* On a space's own colors the small words on a second ground (a count, a key, the other spaces' names) take the full ink. */
+.arcadia.shadcn[m-background] .margin-sidebar :is(.shadcn-count, .shadcn-new .shadcn-kbd, .spaces .chip) { color: var(--fg); }

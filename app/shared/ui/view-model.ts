@@ -270,6 +270,8 @@ export type SpaceView = SpaceChip & {
 export type ActiveTab = Face & {
   id: number, loading: boolean, audible: boolean, muted: boolean, asleep: boolean, pinned: boolean, newTab: boolean,
 };
+/** One part of an address drawn as a path: its site, then its page's folders (`last`: the page itself). */
+export type Crumb = { id: number, label: string, last: boolean };
 export type ArchiveRow = Face & { id: string, spaceId: string, closedAt: number, ago: string };
 /** An archived tab as the Library lists it: its address as Arc writes it (no scheme, no www). */
 export type LibraryRow = ArchiveRow & { address: string };
@@ -474,7 +476,7 @@ export type ViewModel = {
   localAddress: string,
   /** What the address shows: the page of the preview card while one is up (`preview`: Back, Forward, Reload and Copy URL
    *  are its then too), else the tab in front's. */
-  address: { url: string, host: string, preview: boolean },
+  address: { url: string, host: string, preview: boolean, crumbs: Crumb[] },
   archive: ArchiveRow[],
   hasArchive: boolean,
   palette: {
@@ -781,7 +783,7 @@ function fresh(input: ViewModelInput): ViewModel {
     return {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
+      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
@@ -1286,8 +1288,8 @@ function fresh(input: ViewModelInput): ViewModel {
     favorites,
     tab,
     localAddress,
-    address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true }
-      : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false },
+    address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true, crumbs: crumbsOf(preview.url, preview.host) }
+      : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false, crumbs: crumbsOf(tab?.url ?? '', tab?.host ?? '') },
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
     palette: paletteView(state, ui, input.platform, space.color),
@@ -1437,6 +1439,19 @@ function libraryCards(state: State, windowId: number | null, tabId: number | nul
 // An address as Arc's Library writes it: no http(s):// and no www. (other schemes, file: and the like, kept).
 function addressOf(url: string) {
   return String(url ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+}
+
+// An address as a path of parts (KDE Plasma's address): the site, then each part of the page's path as it reads, a long one's
+// middle left out. A part with characters that hide or turn text stays as it's written in the address.
+function crumbsOf(url: string, host: string): Crumb[] {
+  if (!host) return [];
+  let path: string[] = [];
+  try { path = new URL(url).pathname.split('/').filter(Boolean); } catch { /* (no address: the site alone) */ }
+  path = path.map((part) => {
+    try { const read = decodeURIComponent(part); return /[\p{C}\p{Z}]/u.test(read.replaceAll(' ', '')) ? part : read; } catch { return part; }
+  });
+  const all = [host, ...(path.length > 4 ? [path[0], '…', ...path.slice(-2)] : path)];
+  return all.map((label, id) => ({ id, label, last: id === all.length - 1 }));
 }
 
 // The day an archived tab is filed under, as Arc's Library heads them: today, yesterday (the calendar's), then the

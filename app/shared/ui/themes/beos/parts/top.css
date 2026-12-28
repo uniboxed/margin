@@ -1,0 +1,47 @@
+/* The Deskbar's head: a menu bar of 27 (the window's buttons, the space's name beside them), and the sunken tray under it. */
+.beos .margin-sidebar .top { position: relative; flex: none; height: 57px; background: var(--b-panel); box-shadow: inset 0 1px 0 var(--b-hi); border-right: 1px solid var(--b-edge); }
+.beos .margin-sidebar .top::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; height: 1px; background: var(--b-l1); }
+.beos .margin-sidebar .b-stub { position: absolute; left: 0; top: 0; }
+.beos .b-tray { position: absolute; left: 2px; right: 7px; top: 29px; height: 26px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 4px; background: var(--b-sunk); box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-hi); container-type: inline-size; }
+/* Its dots, by the page. */
+.beos .margin-sidebar .top::after { content: ""; position: absolute; right: 1px; top: 31px; width: 4px; height: 22px; background: var(--b-grip); pointer-events: none; }
+.beos .b-tray > button { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); outline: none; }
+.beos .b-tray > button::before { content: none; }
+.beos .b-tray > button > svg.k-i, .beos .b-tray > button > svg { width: 18px; height: 18px; opacity: 1; translate: none; transition: none; }
+.beos .b-tray > button:hover { background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
+.beos .b-tray > button:active { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
+.beos .b-tray > button:active > svg { translate: 1px 1px; transform: none; }
+.beos .b-tray > button:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .b-tray .spacer { flex: 1 1 0; min-width: 0; align-self: stretch; }
+.beos .b-clock { flex: none; padding-left: 4px; font: 400 12px/24px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.beos .b-clock:empty { display: none; }
+/* The arrows and the round one are in the page's own strip when it has one. */
+.arcadia.beos[m-page-toolbar] .b-tray .nav { display: none; }
+.beos .b-tray .nav-stop { display: none; }
+.beos .b-tray .nav.loading .nav-stop { display: block; }
+.beos .b-tray .nav.loading .nav-reload { display: none; }
+.beos .b-tray .nav:disabled :is(.k-go, .k-lit) { fill: var(--b-l1); stroke: var(--b-off); }
+.beos .b-tray .nav:disabled .k-lit { fill: none; stroke: var(--b-hi); }
+/* No room for all of it (a narrow Deskbar): what plays goes first, then the time. */
+@container (max-width: 232px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-clock { display: none; } }
+/* (The Library's button is here too from four spaces on.) */
+@container (max-width: 258px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-play ~ .b-books ~ .b-clock { display: none; } }
+@container (max-width: 198px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-play:has(~ .b-books) { display: none; } }
+@container (max-width: 172px) { .beos .b-tray .b-play, .beos .b-tray .b-clock { display: none; } .beos .b-tray > button { width: 24px; } }
+/* (The narrowest: what's coming down is in the Library as well.) */
+@container (max-width: 158px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-down:has(~ .b-books) { display: none; } }
+@container (max-width: 131px) { .arcadia.beos:not([m-page-toolbar]) .b-tray > button { width: 22px; } }
+.beos .receiving { position: absolute; left: 4px; right: 4px; bottom: 1px; height: 4px; overflow: hidden; background: var(--b-l4); }
+.beos .receiving::before { content: ""; position: absolute; inset: 1px; background: var(--b-status); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+.beos .receiving.unsure::before { inset: 0 0 0 -21px; transform: none; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: beos-pole 900ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .beos .receiving.unsure::before { animation: none; } }
+/* Under the Library the Deskbar's own stay out of sight, but the window's buttons. */
+.arcadia.beos.creating .b-tray { display: none; }
+.arcadia.beos.creating .margin-sidebar .top { height: 27px; }
+.arcadia.beos.creating .margin-sidebar .top::after { content: none; }
+.beos :is(.look-caption, .look-drag) { display: none; }
+
+.arcadia.beos[data-side="right"] .margin-sidebar .top { border-right: 0; border-left: 1px solid var(--b-edge); }
+.arcadia.beos[data-side="right"] .b-tray { left: 7px; right: 2px; }
+.arcadia.beos[data-side="right"] .margin-sidebar .top::after { right: auto; left: 1px; }
+.arcadia.beos[data-side="right"] .toggle-icon { scale: -1 1; }

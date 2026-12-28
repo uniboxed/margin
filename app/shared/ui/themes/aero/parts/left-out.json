@@ -1,0 +1,45 @@
+{
+  "top": {
+    "[m-library-swipe]": "the window's buttons sit in the strip over everything, the Library comes in under them"
+  },
+  "favorites": {
+    "[data-sidebar]": "the strip has the page's title, the list needs no room for it",
+    "[m-page-toolbar]": "the strip has the page's title, the list needs no room for it"
+  },
+  "title": {
+    "prefers-reduced-motion": "Explorer's triangles change at once, nothing turns",
+    "[data-sidebar]": "the strip has the page's title, the space's name needs no room for it",
+    "[m-page-toolbar]": "the strip has the page's title, the space's name needs no room for it"
+  },
+  "player": {
+    "prefers-reduced-motion": "the details pane is there at once, nothing moves in it",
+    ".paused": "the round button's own sign says it, its buttons stay as clear"
+  },
+  "update": {
+    ":hover": "its two buttons are always there, nothing opens under the pointer",
+    "prefers-reduced-motion": "it stands in its place at once, nothing opens"
+  },
+  "bottom": {
+    "[m-list-more]": "the taskbar is the window's own edge, with its line always",
+    "prefers-color-scheme": "the taskbar's icons are the same coloured things in light and dark"
+  },
+  "library": {
+    "[m-background]": "the picture shows through the window's glass; the Library is a white sheet in it",
+    "[m-changed]": "its pictures in the folder pane stand still, as Explorer's did",
+    "[m-page-slides]": "it has no shadow to take away",
+    "[aria-checked]": "the space editor's own part says it, in the sidebar and on a card here"
+  },
+  "notice": {
+    ".primary": "look.css's .w-button says it for every push button",
+    "[data-side]": "the balloon points at the taskbar's corner, which is on the right with either side"
+  },
+  "toast": {
+    "[data-side]": "the balloon points at the taskbar's corner, which is on the right with either side"
+  },
+  "quick-bar": {
+    ".iconless": "a space without an icon shows its color's square, which every row has"
+  },
+  "split": {
+    "prefers-reduced-motion": "the line between two pages changes at once"
+  }
+}

@@ -8,7 +8,7 @@
 // Each value repeats the theme's own (its theme.css: the root's tokens, and the `--ground-to` and the rest of its rules
 // for a space sliding in); tests/theme/theme-grounds.test.ts holds each to what the theme draws, in both engines. An
 // imported theme has none: a space of one slides in as the theme on screen draws it, as before.
-import { clamp01, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
+import { clamp01, contrast, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
 import type { Appearance } from './background-look.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
@@ -47,8 +47,13 @@ const dots = (color: string, size: number, pattern: Chosen['pattern']) => (patte
 /** The text and fills on a ground (as a space's background's: dark text on light, light on dark, in the ground's hue). */
 function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> {
   const [, c, h] = oklchOf(ground);
-  const dark = appearance === 'dark';
-  const fg = dark ? oklch(0.96, Math.min(c, 0.02), h) : oklch(0.26, Math.min(c, 0.05), h);
+  // (A theme whose ground is mostly the space's color can have one far from the light or dark it's in: the words that
+  // read there, plain white or black where no softer ones do.)
+  const words = (light: boolean) => (light ? oklch(0.96, Math.min(c, 0.02), h) : oklch(0.26, Math.min(c, 0.05), h));
+  const plain = (light: boolean) => ({ r: +light, g: +light, b: +light });
+  const wanted = appearance === 'dark', reads = (of: typeof words) => [wanted, !wanted].find((l) => contrast(of(l), ground) >= 4.5);
+  const soft = reads(words), dark = soft ?? reads(plain) ?? wanted;
+  const fg = soft == null ? plain(dark) : words(dark);
   const fg2 = dark ? oklch(0.8, Math.min(c, 0.04), h) : oklch(0.45, Math.min(c, 0.06), h);
   const accent = dark ? oklch(0.78, Math.max(Math.min(c, 0.16), 0.08), h) : oklch(0.52, Math.max(Math.min(c, 0.2), 0.1), h);
   const white = { r: 1, g: 1, b: 1 };
@@ -93,26 +98,34 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   // The space's colour 13% over #f7f7f7 (10% over #161616 in dark), as its nearest surface, `--sc`.
   material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#161616' : '#f7f7f7', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
-  blocks: look('#1746a8', 0, '#ffffff', '#0c0c0e'),
+  blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
   fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
-  adwaita: look('#3584e4', 0.03, '#ebebed', '#2c2c30'),
+  adwaita: look('#3584e4', 0.015, '#ebebed', '#2e2e32'),
   carbon: look('#0f62fe', 0.02, '#ffffff', '#161616'),
   shadcn: look('#171717', 0.02, '#fafafa', '#171717'),
   'one-ui': look('#0381fe', 0.04, '#f1f2f6', '#0b0b0d'),
   dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),
   metro: look('#3e8bff', 0, '#ffffff', '#000000'),
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
-  aero: look('#4a9bd6', 0.4, '#e2f0fa', '#0b141d', 0.3),
+  aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
-  omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
-  ubuntu: look('#e95420', 0, '#fafafa', '#2c2c2c'),
+  omarchy: look('#7d7aa8', 0.16, '#e7dee1', '#404168'),
+  ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
-  platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
+  platinum: look('#6666cc', 0.38, '#5c5c62', '#1e1e24', 0.17),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
   nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
-  beos: look('#336698', 0, '#d8d8d8', '#38383b'),
+  // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-more, and theirs in dark), or Ember's brown.
+  beos: {
+    space: '#4d85c0',
+    draw: (s, a, { tint: t, palette }) => {
+      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.52, Math.max(0.43, 0.19 + l * 0.5));
+      const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36') : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
+      return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
+    },
+  },
   dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
 };
 

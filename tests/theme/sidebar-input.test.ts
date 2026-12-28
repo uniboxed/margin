@@ -33,11 +33,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Windows 95's rows have no fill: the name is underlined.)
-          const fill = () => row.evaluate((el, words) => {
-            const name = words && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
-          }, (id as string) === 'gray');
+          // (Windows 95's rows have no fill: the name is underlined. Macintosh's have a dotted line inside: black means chosen.)
+          const fill = () => row.evaluate((el, id) => {
+            const name = id === 'gray' && el.querySelector('.title');
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el)[id === 'macintosh' ? 'backgroundImage' : 'backgroundColor'];
+          }, id as string);
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);
             const durations = s.transitionDuration.split(',').map(parseFloat);
@@ -108,29 +108,40 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.ok(loaded.ok);
         const read = () => page.evaluate(async () => {
           await T.rtFrames(2);
-          const bar = document.querySelector('.margin-sidebar .top, .toolbar')!;
-          const buttons = [...bar.querySelectorAll('button')].map((el) => {
+          // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has.)
+          const own = document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
+          // (Reload can be in the address beside the row, as in Ubuntu's path.)
+          const late = own || bar.querySelector('[aria-label=Reload]') ? null : document.querySelector('.margin-sidebar .address-bar [aria-label=Reload]');
+          const buttons = [...bar.querySelectorAll(own ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
             const b = el.getBoundingClientRect();
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
-            return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
+            return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
           const box = (getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
           const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
+          // (A look's toggle in a row of its own, Windows 7's under its arrows: the first or the last where it's at that edge of it.)
+          const toggle = visible.find((b) => b.label === 'Toggle'), others = visible.filter((b) => b !== toggle);
+          const apart = !!toggle && others.length > 0 && others.every((b) => Math.abs(b.y - toggle.y) > 20);
+          if (apart && toggle.left - box.left < 32) visible.splice(0, visible.length, toggle, ...others);
+          if (apart && box.right - toggle.right < 32) visible.splice(0, visible.length, ...others, toggle);
+          const before = (b: typeof visible[number], i: number) => i && Math.abs(visible[i - 1].y - b.y) <= 20 ? visible[i - 1].right : box.left;
           return {
             labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
-            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest('.top, .toolbar') === bar),
-            fits: visible.every((b, i) => b.left >= (i ? visible[i - 1].right : box.left) && b.right <= box.right),
+            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest(own ? '.lid' : '.top, .toolbar') === bar),
+            fits: visible.every((b, i) => b.left >= before(b, i) && b.right <= box.right),
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
           };
         });
-        const left = { side: 'left', labels: ['Toggle', 'Back', 'Forward', 'Reload'], fits: true, hits: true };
-        const right = { ...left, side: 'right', labels: ['Back', 'Forward', 'Reload', 'Toggle'] };
+        const right = { side: 'right', labels: ['Back', 'Forward', 'Reload', 'Toggle'], fits: true, hits: true };
+        // (Its toggle is that window's zoom box: at its right end on either side.)
+        const left = { ...right, side: 'left', ...(String(id) !== 'macintosh' && { labels: ['Toggle', 'Back', 'Forward', 'Reload'] }) };
         await page.evaluate((id) => T.mountRuntime({ container: 'document', settings: { sidebarSide: 'left', sidebarSides: { [id]: 'right' } } }), id);
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            await page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"]`).click({ timeout: 3000 });
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], .macintosh .lid .nav[aria-label="${label}"]`);
+            await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
           await page.mouse.move(1000, 500);

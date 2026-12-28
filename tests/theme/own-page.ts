@@ -153,18 +153,25 @@ export const readOwn = (view: OwnView, box: Awaited<ReturnType<typeof openOwn>>)
   into(el);
   if (el.shadowRoot) into(el.shadowRoot);
   const all = <E extends Element>(what: string) => roots.flatMap((root) => [...root.querySelectorAll<E>(what)]);
-  const controls = all<HTMLElement>('button,input,select,textarea,[role=slider],[tabindex="0"]').filter(shown).map((e) => `${e.localName} ${words(e).slice(0, 40)}`);
+  // (What's said of it beside its name, in brackets, as Margin's own panel writes it.)
+  const named = (e: Element) => { const more = e.getAttribute('aria-description'); return words(e) + (more ? ` (${more})` : ''); };
+  const controls = all<HTMLElement>('button,input,select,textarea,[role=slider],[tabindex="0"]').filter(shown).map((e) => `${e.getAttribute('role') === 'slider' ? 'slider' : e.localName} ${named(e).slice(0, 40)}`);
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const over = (list: string[]) => { paint.clearRect(0, 0, 1, 1); for (const c of list) { paint.fillStyle = c; paint.fillRect(0, 0, 1, 1); } return [...paint.getImageData(0, 0, 1, 1).data]; };
   const up = (e: Element): Element | null => e.parentElement ?? (e.getRootNode() as ShadowRoot).host ?? null;
   const lum = (p: number[]) => { const [r, g, b] = p.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const poor = new Set<string>();
   // (Every ground under it, its own and what it lies in: a picture is judged by the colour it's given beside it, a ground that
-  // goes from one colour to another by the first, where a title is.)
+  // goes from one colour to another by the first, where a title is. One laid over most of it by its ::before counts as its own:
+  // Mac OS X's drawer, whose ends are short of the window's.)
+  const laid = (e: Element) => {
+    const b = getComputedStyle(e, '::before'), most = (part: string, whole: number) => whole > 0 && parseFloat(part) >= whole * 0.75;
+    return b.content !== 'none' && b.position === 'absolute' && Number(b.opacity) > 0.95 && most(b.width, e.clientWidth) && most(b.height, e.clientHeight) ? [b.backgroundColor] : [];
+  };
   const judge = (at: Element, says: string, color: string, clear = 1) => {
     const grounds: string[] = [];
     let alpha = clear, picture = false;
-    for (let e: Element | null = at; e; e = up(e)) { const c = getComputedStyle(e); const from = /^linear-gradient\((?:[\w.]+deg|to [a-z ]+)?,?\s*((?:rgba?|color|oklch|oklab)\([^()]*\))/.exec(c.backgroundImage)?.[1]; grounds.unshift(c.backgroundColor, ...(from ? [from] : [])); alpha *= Number(c.opacity); picture ||= c.backgroundImage.includes('url('); }
+    for (let e: Element | null = at; e; e = up(e)) { const c = getComputedStyle(e); const from = /^linear-gradient\((?:[\w.]+deg|to [a-z ]+)?,?\s*((?:rgba?|color|oklch|oklab)\([^()]*\))/.exec(c.backgroundImage)?.[1]; grounds.unshift(c.backgroundColor, ...(from ? [from] : []), ...laid(e)); alpha *= Number(c.opacity); picture ||= c.backgroundImage.includes('url('); }
     if (picture || alpha < 0.05) return;
     const paper = over(grounds), ink = over([...grounds, color]).map((v, i) => paper[i] + (v - paper[i]) * alpha);
     const [a, b] = [lum(ink), lum(paper)], ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

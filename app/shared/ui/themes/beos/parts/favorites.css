@@ -1,0 +1,29 @@
+.beos .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: 0; padding: 0; border-right: 1px solid var(--b-edge); background: var(--b-panel); }
+.beos .favorites:has(> .favorite-tile:nth-of-type(5)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.beos .favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-hi), inset -1px -1px 0 var(--b-l1); color: var(--b-ink); text-decoration: none; cursor: default; outline: none; }
+.beos .favorite-tile:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l1); }
+.beos .favorite-tile:active { background: var(--b-sunk); box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-hi); }
+.beos .favorite-tile.active { background: var(--b-tab); box-shadow: var(--b-front); color: var(--b-tab-ink); }
+.beos .favorite-tile:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .favorite-tile > .avatar { width: 24px; height: 24px; border-radius: 4px; font-size: 14px; }
+.beos .favorite-tile > .avatar.app { width: 30px; height: 30px; border-radius: 0; }
+.beos .favorite-tile:not(.active) > .avatar:not(.app) { box-shadow: 0 0 0 1px var(--b-rim); }
+.beos .favorite-tile.active > .avatar:not(.app) { box-shadow: 0 0 0 2px #fff; }
+.beos .favorite-tile.muted > .avatar { opacity: .6; }
+/* Open, not in front: a small lit bar under it. Away from its address: a small blue square in its corner. */
+.beos .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: 4px; width: 12px; height: 2px; background: var(--b-l3); }
+.beos .favorite-tile > .drift-dot { position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border: 1px solid var(--b-l4); background: var(--b-status); }
+.beos .margin-sidebar .favorite-tile > .fav-sound { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0 6px 6px 0; border: 0; border-radius: 0; background: none; color: inherit; outline: none; }
+.beos .fav-sound:not(.muted) .k-off, .beos .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.arcadia.beos .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; pointer-events: none; }
+.beos .margin-sidebar .favorite-tile > .fav-sound:is(:hover, :focus-visible) { outline: 1px solid var(--b-focus); outline-offset: -3px; }
+.beos .favorites.m-drop-into { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+/* None yet: where one can be put, over what follows, while a tab is held. */
+.beos .favorites-drop { display: none; }
+.beos:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.beos .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; height: 34px; background: var(--b-sunk); box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-hi), inset 0 0 0 3px var(--b-panel); }
+.beos .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--b-tab); }
+.arcadia.beos.creating .margin-sidebar .favorites { display: none; }
+.arcadia.beos[data-side="right"] .favorites { border-right: 0; border-left: 1px solid var(--b-edge); }
+/* Many of them in a low window: they scroll, so the tabs keep their room. */
+.beos .margin-sidebar .favorites:has(> .favorite-tile:nth-of-type(13)) { max-height: 184px; overflow: hidden auto; scrollbar-width: none; }

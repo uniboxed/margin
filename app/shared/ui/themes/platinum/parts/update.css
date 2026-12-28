@@ -1,0 +1,7 @@
+/* A new version: a small palette over the bottom edge, its buttons there with the pointer on it. */
+.platinum .release-slot { position: relative; z-index: 5; flex: none; height: 26px; }
+.platinum .release-card { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 2px; outline: 0; }
+.platinum .release-title { padding: 2px 6px 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: 12px/16px var(--o-bold); }
+.platinum .release-controls { display: none; }
+.platinum .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 6px; padding: 6px 8px 8px; }
+.platinum .release-card:focus-visible { box-shadow: var(--o-up), 0 0 0 2px var(--o-ring); }

@@ -1,0 +1,47 @@
+/* A window over the page: its frame and shadow, its stripes, a strip of cells, the double line. No veil. */
+.macintosh .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; }
+.macintosh .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.macintosh .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: default; pointer-events: none; }
+.macintosh .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .macintosh .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.macintosh .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.macintosh .preview-card { position: absolute; left: round(down, clamp(6px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(6px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(6px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(6px, 7%, calc(50% - 186px)), 1px); display: flex; flex-direction: column; box-shadow: var(--win); color: var(--blk); font: 400 16px/20px var(--k-font); pointer-events: none; }
+/* (In steps out of its middle, and back.) */
+@media (prefers-reduced-motion: no-preference) {
+  .macintosh .preview-card { transform-origin: 50% 40%; animation: mac-preview-in 150ms steps(4) both; }
+  .macintosh .preview-backdrop.closing .preview-card { animation: mac-preview-out 150ms steps(4) both; }
+}
+@keyframes mac-preview-in { from { transform: scale(.6); } }
+@keyframes mac-preview-out { to { transform: scale(.6); visibility: hidden; } }
+/* (52 with its title: the preview's own Safari window has its toolbar behind it.) */
+.macintosh .preview-bar { flex: none; height: 52px; background: var(--wht); pointer-events: auto; }
+.macintosh .preview-strip { position: relative; display: flex; height: 34px; box-sizing: border-box; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 31px / 100% 1px no-repeat, var(--wht); }
+.macintosh .preview-btn { flex: none; display: grid; place-items: center; width: 32px; height: 31px; padding: 0; border: 0; border-right: 1px solid var(--blk); border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); }
+.arcadia.macintosh .preview-btn svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.macintosh .preview-host ~ .preview-btn { border-right: 0; border-left: 1px solid var(--blk); }
+.macintosh .preview-btn.primary { width: auto; padding: 0 9px; white-space: nowrap; }
+.macintosh .preview-btn:hover { background: var(--dotted); }
+.macintosh .preview-btn:is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
+.macintosh .preview-btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+.macintosh .preview-host { flex: 1; min-width: 0; padding: 0 9px; line-height: 31px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .preview-page { position: relative; flex: 1 1 auto; min-height: 0; }
+.macintosh .preview-backdrop:not(.ready) .preview-page { background: var(--wht); pointer-events: auto; }
+.macintosh .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--wht)); }
+.macintosh .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.macintosh .preview-backdrop.quick-tab .preview-page { display: none; }
+/* Loading: a track with a piece stepping along it. */
+.macintosh .preview-backdrop.loading .preview-page { background: linear-gradient(var(--blk) 0 0) 50% calc(50% - 7px) / 132px 1px no-repeat, linear-gradient(var(--blk) 0 0) 50% calc(50% + 6px) / 132px 1px no-repeat, var(--wht); }
+.macintosh .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: round(down, calc(50% - 65px), 1px); top: round(down, calc(50% - 6px), 1px); width: 26px; height: 12px; background: var(--blk); animation: mac-track 1s steps(4) infinite; }
+@media (max-width: 760px) { .macintosh .preview-strip .preview-btn.primary { max-width: 40%; overflow: hidden; text-overflow: ellipsis; } }
+/* Quick Tab: the Open box with its field and its finds. */
+.macintosh .preview-backdrop.quick-tab .preview-card { box-sizing: border-box; bottom: auto; max-height: 75%; padding: 18px 20px; border: 1px solid var(--blk); background: var(--wht); box-shadow: inset 0 0 0 2px var(--wht), inset 0 0 0 4px var(--blk); pointer-events: auto; }
+.macintosh .preview-card .quick-find { flex: none; display: flex; align-items: center; gap: 13px; }
+.macintosh .preview-field { flex: 1; height: 24px; }
+.macintosh .quick-options { margin-top: 12px; overflow: hidden auto; border: 1px solid var(--blk); }
+.macintosh .quick-option { display: flex; align-items: center; gap: 7px; width: 100%; height: 24px; padding: 0 7px 0 8px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/24px var(--k-font); text-align: left; }
+.macintosh .quick-option > .avatar { flex: none; width: 16px; height: 16px; }
+.macintosh .quick-option.chosen { background: var(--blk); color: var(--wht); }
+.macintosh .quick-option:hover:not(.chosen) { background: var(--dotted); }
+.macintosh :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh :is(.quick-site, .quick-source) { font: 300 12px/24px var(--k-font); }
+.macintosh .quick-source { flex: none; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .macintosh .preview-backdrop.loading .preview-page::after { width: 130px; background: var(--p-gray); animation: none; } }

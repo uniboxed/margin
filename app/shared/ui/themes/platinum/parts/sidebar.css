@@ -1,0 +1,74 @@
+/* The desktop's near side: the list's window, the player under it, the bottom edge across the window (looks/across.css). */
+.platinum .margin-sidebar {
+  position: absolute; z-index: 1; top: 0; left: 0; width: min(var(--width), 100vw); height: 100%;
+  display: flex; flex-direction: column; gap: 6px; padding: var(--frame-inset) calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset);
+  color: var(--o-ink); isolation: isolate;
+}
+.arcadia.platinum.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-bottom: calc(var(--k-foot) + var(--frame-inset)); }
+.platinum .pl-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.platinum .pl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
+.platinum .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--o-col); }
+/* The bar: the name in the middle of the window, not between its boxes (one at the left, two at the right). */
+.platinum .pl-bar { padding-left: 20px; padding-right: 37px; }
+.platinum .pl-bar > .pt-rib:first-child { flex-basis: 17px; }
+.platinum .pl-title { flex: 0 1 auto; display: flex; justify-content: center; min-width: 0; height: 16px; margin-top: -2px; }
+.platinum .pl-title.m-swipe-ghost { overflow: visible; }
+.platinum .pl-title .m-swipe-ghost { overflow: visible; }
+.platinum .pl-count { justify-content: center; height: 22px; padding: 1px 8px 0; }
+.platinum .pl-count > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum[m-starting] .pl-count > span { visibility: hidden; }
+/* The size box is the sidebar's width; so is the gap beside the window. */
+.platinum .pl-grow { position: absolute; z-index: 4; right: 0; bottom: 0; width: 16px; height: 16px; border: solid var(--o-line); border-width: 1px 0 0 1px; cursor: col-resize; touch-action: none;
+  background: repeating-linear-gradient(135deg, transparent 0 3.54px, var(--o-lo3) 3.54px 4.24px, transparent 4.24px 4.95px) 3px 3px / 11px 11px no-repeat, var(--o-face); box-shadow: var(--o-soft); }
+.platinum .pl-grow:hover { background-color: var(--o-hover); }
+.platinum .resizer { position: absolute; z-index: 2; top: 0; right: 4px; width: 10px; height: 100%; cursor: col-resize; touch-action: none; }
+.platinum .resizer::after { content: ""; position: absolute; top: var(--frame-inset); bottom: var(--frame-inset); left: 3px; width: 2px; background: repeating-linear-gradient(#ffffff 0 2px, #000000 2px 4px); opacity: 0; }
+.platinum .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.platinum .downloads-slot { flex: none; }
+.platinum .downloads-slot:empty { display: none; }
+
+/* The weave, on what shows of the desktop: the sidebar's side, and the strips above, beside and under the page. */
+.platinum .margin-sidebar::before, .platinum .margin-sidebar > .bar::before, .platinum .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; opacity: var(--k-ground); background: var(--o-weave); pointer-events: none; }
+.platinum .margin-sidebar::before { inset: 0 6px 0 0; }
+.arcadia.platinum[data-side="right"] .margin-sidebar::before { inset: 0 0 0 6px; }
+
+/* A space sliding: its name, its count, its list, cut at the window's edge. */
+.platinum .margin-sidebar.m-swiping :is(.swipes, .space-pane) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.platinum .margin-sidebar.m-settling :is(.swipes, .space-pane) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.platinum.creating .margin-sidebar :is(.space-pane, .pl-count) { display: none; }
+
+/* ---- The page's window: its bar and its strip ---- */
+.arcadia.platinum .margin-sidebar > .lid { position: absolute; z-index: 1; top: 30px; left: 14px; right: 20px; height: 33px; display: block; isolation: isolate; color: var(--o-ink); }
+.platinum .lid::after { content: ""; position: absolute; z-index: -1; inset: 0; border-bottom: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft); pointer-events: none; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { top: var(--card-top); left: var(--card-left); right: calc(100% - 100vw + max(0px, var(--card-far) - var(--k-slid))); height: var(--k-lid); display: block; padding: 0; border-radius: 0; container-type: inline-size; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { right: var(--card-left); left: calc(100% - 100vw + max(0px, var(--card-far) - var(--k-slid))); }
+/* Its frame: the black line, the light and the dark edge, the face; the rest of it, round the page, is .card-edge's. */
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::before { inset: 0 -6px; z-index: -2; opacity: 1; border: solid var(--o-line); border-width: 1px 1px 0; background: var(--o-frame); box-shadow: inset 1px 1px var(--o-hi), inset -1px 0 var(--o-lo2), 1px 1px 0 var(--o-line); clip-path: inset(0 -1px 0 0); }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::after { inset: 21px -1px 0; border: 1px solid var(--o-line); box-shadow: var(--o-soft), -1px -1px 0 var(--o-lo2), -1px 0 0 var(--o-lo2), 1px 0 0 var(--o-hi), 0 -1px 0 var(--o-lo2); }
+.arcadia.platinum[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::after { border-bottom: 0; }
+.arcadia.platinum[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { display: none; }
+.platinum .pl-doc-bar { margin: 0 -5px; padding-top: 4px; height: 21px; }
+.platinum .pl-doc-bar > .pt-rib:first-of-type { flex-basis: 0; }
+.platinum .pl-doc-bar > .pt-name { max-width: calc(100% - 90px); }
+.platinum .pl-doc-drag { position: absolute; top: 0; bottom: 0; left: 24px; right: 24px; }
+.platinum .pl-doc-bar > .pt-rib { pointer-events: none; }
+
+/* ---- Hidden, and out over the page: the same windows in front of it, the strip with the address in the list's window ---- */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(-100% - 8px)); min-width: 230px; visibility: hidden; transition: transform 150ms steps(6), visibility 0s linear 150ms; }
+.arcadia.platinum[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 150ms steps(6); }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: none; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]):not([m-page-toolbar]) .pl-body { padding-top: 33px; }
+.arcadia.platinum.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .platinum .margin-sidebar { transition: none !important; } }
+
+/* ---- The Library comes in as a window of its own: this one rolls up to its bar over it, so its boxes stay where they are ---- */
+.arcadia.look.look-lid.look-foot.platinum:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.pl-list, .top) { opacity: 1; visibility: visible; }
+.arcadia.look.platinum.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .pl-list { flex: none; height: 22px; }
+.arcadia.look.platinum.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .pl-body { visibility: hidden; height: 0; }
+
+/* ---- On the right: the two windows change places, the boxes keep their ends ---- */
+.arcadia.platinum[data-side="right"] .margin-sidebar { left: auto; right: 0; padding-left: calc(var(--frame-inset) + 6px); padding-right: var(--frame-inset); }
+.arcadia.platinum[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 8px)); }
+.arcadia.platinum[data-side="right"] .resizer { right: auto; left: 4px; }
+.arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { left: 20px; right: 14px; }

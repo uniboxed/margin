@@ -1,0 +1,71 @@
+/* Create a Space, in the pane: a form of the settings' controls under a small desktop in the new space's colour. */
+.fluent .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; box-sizing: border-box; overflow: hidden auto; scrollbar-width: none; padding: 10px 8px 12px; color: var(--fg); font: 400 14px/20px var(--k-font); }
+.fluent .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.fluent .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.fluent .ns-art { position: relative; flex: none; display: flex; gap: 0; box-sizing: border-box; height: 112px; padding: 12px 18px 24px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%); background: radial-gradient(80% 110% at 78% 18%, color-mix(in srgb, var(--space-color) 45%, #fff), transparent 70%), linear-gradient(160deg, var(--space-color), oklch(from var(--space-color) calc(l - .14) c calc(h + 24))); }
+.fluent .ns-pane { flex: 0 0 30%; display: flex; flex-direction: column; gap: 5px; padding: 9px 7px; border-radius: 5px 0 0 5px; background: rgb(255 255 255 / 72%); }
+.fluent .ns-pane i { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--space-color) 60%, #444); opacity: .55; }
+.fluent .ns-pane i:first-child { width: 60%; opacity: .95; }
+.fluent .ns-page { flex: 1; border-radius: 0 5px 5px 0; background: rgb(255 255 255 / 94%); }
+.fluent .ns-task { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; display: flex; align-items: center; justify-content: center; gap: 5px; background: rgb(255 255 255 / 62%); }
+.fluent .ns-task i { width: 7px; height: 7px; border-radius: 2px; background: color-mix(in srgb, var(--space-color) 70%, #333); }
+.fluent .ns-task i:nth-child(2) { opacity: .6; }
+.fluent .ns-task i:nth-child(3) { opacity: .35; }
+.fluent .margin-sidebar .ns-title { flex: none; margin: 18px 0 0; font: 600 20px/28px var(--k-font); }
+.fluent .margin-sidebar .ns-text { flex: none; margin: 4px 0 0; color: var(--muted); font: 400 14px/20px var(--k-font); }
+.fluent .margin-sidebar .ns-field { flex: none; position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 34px; border-radius: 4px; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--w-edge); color: var(--fg); }
+.fluent .margin-sidebar .ns-name { margin-top: 20px; padding: 0 4px 0 5px; box-shadow: inset 0 0 0 1px var(--w-edge), inset 0 -1px 0 var(--muted); }
+.fluent .margin-sidebar .ns-name:hover { background: var(--k-field-hover); }
+.fluent .margin-sidebar .ns-name:focus-within { background: var(--w-input); color: var(--w-ink); box-shadow: inset 0 0 0 1px var(--w-edge), inset 0 -2px 0 var(--accent); }
+.fluent .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; color: inherit; }
+.fluent .margin-sidebar .ns-icon-box:hover { background: var(--hover); }
+.fluent .margin-sidebar .ns-icon-box:focus-within { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.arcadia.fluent .margin-sidebar .ns-icon-box svg.ns-plus { width: 13px; height: 13px; color: var(--muted); pointer-events: none; }
+.fluent .margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: 15px; color: inherit; cursor: default; caret-color: transparent; }
+.fluent .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.fluent .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.fluent .margin-sidebar .ns-input::placeholder { color: var(--muted); }
+.fluent .margin-sidebar .ns-profile { container-type: inline-size; margin-top: 8px; padding: 0 0 0 10px; background: none; box-shadow: none; }
+.arcadia.fluent .margin-sidebar svg.ns-row-icon { flex: none; width: 16px; height: 16px; }
+.fluent .margin-sidebar .ns-label { flex: 1; min-width: 0; font: inherit; }
+.fluent .margin-sidebar .ns-chip { flex: 0 1 auto; order: 2; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-width: 88px; height: 32px; padding: 0 10px 1px 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--k-field); color: var(--fg); font: inherit; }
+.fluent .margin-sidebar .ns-chip:hover { background: var(--k-field-hover); }
+.fluent .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.fluent .margin-sidebar .ns-chip svg.ns-chevron { flex: none; width: 11px; height: 11px; color: var(--muted); }
+.fluent .margin-sidebar .ns-info { order: 1; flex: none; display: grid; place-items: center; color: var(--muted); }
+.arcadia.fluent .margin-sidebar .ns-info svg.k-i { width: 15px; height: 15px; }
+@container (max-width: 170px) { .fluent .margin-sidebar .ns-profile :is(.ns-label, .ns-info) { display: none; } .fluent .margin-sidebar .ns-chip { flex: 1; } }
+/* The colours, as the accent's: squares side by side, a check in the one chosen. */
+.fluent .margin-sidebar .ns-colors { margin-top: 12px; padding: 0; gap: 3px; flex-wrap: wrap; background: none; box-shadow: none; }
+.fluent .margin-sidebar .ns-colors .swatch { position: relative; flex: 1 1 24px; max-width: 34px; min-width: 24px; width: auto; height: 30px; padding: 0; border: 0; border-radius: 4px; background: var(--chip-color); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); }
+.fluent .margin-sidebar .ns-colors .swatch::after { content: none; }
+.fluent .margin-sidebar .ns-colors .swatch:hover { box-shadow: inset 0 0 0 2px light-dark(rgb(0 0 0 / 40%), rgb(255 255 255 / 60%)); }
+.fluent .margin-sidebar .ns-colors .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--w-focus), inset 0 0 0 3px light-dark(#fff, #1f1f1f); outline: 0; }
+.fluent .margin-sidebar .ns-colors .swatch:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.fluent .margin-sidebar .ns-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding: 16px 0 0; width: 100%; }
+.fluent .margin-sidebar :is(.ns-create, .ns-cancel) { box-sizing: border-box; min-width: 0; width: 100%; height: 32px; padding: 0 6px 1px; overflow: hidden; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--k-field); color: var(--fg); font: 400 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; opacity: 1; }
+.fluent .margin-sidebar .ns-cancel:hover { background: var(--k-field-hover); }
+.fluent .margin-sidebar .ns-create { color: var(--muted); background: var(--k-press); }
+.fluent .margin-sidebar .ns-create.ready { border-color: rgb(255 255 255 / 8%); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); color: var(--on-accent); }
+.fluent .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); }
+.fluent .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.fluent :is(.margin-sidebar, .lib-card) .ns-emoji::selection { background: transparent; }
+
+.fluent .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.fluent .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.fluent .pull-glow { position: absolute; top: 0; bottom: 0; right: 0; width: 3px; border-radius: 2px; background: var(--accent); transform-origin: 50% 50%; transform: scaleY(min(1, var(--m-pull-progress, 0))); }
+.fluent .pull-button { position: absolute; top: 50%; right: -36px; width: 36px; height: 36px; margin-top: -18px; border-radius: 4px; background: var(--w-flyout); box-shadow: var(--w-float); transform: translateX(calc(-1 * min(46px, var(--m-pull, 0px) * 1.9))); }
+.fluent .pull-button svg { display: block; width: 36px; height: 36px; overflow: visible; }
+.fluent :is(.pull-dot, .pull-ring) { display: none; }
+.fluent :is(.pull-plus, .pull-plus-armed) { fill: none; stroke: var(--w-ink); stroke-width: 1.3; stroke-linecap: round; }
+.fluent .pull-plus { opacity: calc(.4 + .6 * var(--m-pull-progress, 0)); }
+.fluent .pull-plus-armed { stroke: var(--on-accent); opacity: 0; }
+.fluent .margin-sidebar[m-pull-armed] .pull-button { background: var(--accent); }
+.fluent .margin-sidebar[m-pull-armed] .pull-plus { opacity: 0; }
+.fluent .margin-sidebar[m-pull-armed] .pull-plus-armed { opacity: 1; }
+.fluent .margin-sidebar[m-pull-leaving] .pull-glow { opacity: 0; transition: opacity 83ms linear; }
+.fluent .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform var(--w-fast) cubic-bezier(1, 0, 1, 1); }
+.arcadia.fluent[data-side="right"] .pull-glow { right: auto; left: 0; }
+.arcadia.fluent[data-side="right"] .pull-button { right: auto; left: -36px; transform: translateX(min(46px, var(--m-pull, 0px) * 1.9)); }
+.arcadia.fluent[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .fluent .pull-new * { transition: none !important; } }

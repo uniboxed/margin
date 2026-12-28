@@ -1,0 +1,144 @@
+/* The list: a navigation sidebar's rows, 34 high with corners of 9. The one in front is grey, never the accent. */
+.adwaita .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.adwaita .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 72px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
+.adwaita .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
+.adwaita .margin-sidebar .pins { position: relative; }
+.adwaita .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+
+/* Today's heading, Clear at its end. */
+.adwaita .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 42px; padding: 8px 0 2px 10px; }
+.adwaita .margin-sidebar .today-split .rule { display: none; }
+.adwaita .margin-sidebar .adw-heading { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 8px; border-radius: 9px; color: var(--fg); font-size: 12px; font-weight: 700; opacity: 0; }
+.adwaita .margin-sidebar .clear-icon.k-i { width: 14px; height: 14px; }
+.adwaita .margin-sidebar:hover .clear, .adwaita .margin-sidebar .clear:focus-visible { opacity: 1; }
+.adwaita .margin-sidebar .clear:hover { background: var(--hover); }
+.adwaita .margin-sidebar .clear:active { background: var(--press); }
+.adwaita .margin-sidebar .clear:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.adwaita.m-dragging .margin-sidebar .clear { pointer-events: none; }
+
+/* A row. */
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) {
+  position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r);
+  background: var(--row, none); color: var(--fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none;
+}
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn) > .title, .adwaita .margin-sidebar .folder-toggle > .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* (The gaps between rows are theirs to press.) */
+.arcadia.adwaita:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: calc(var(--k-gap) / -2) 0 100%; }
+.arcadia.adwaita:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) / -2); }
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); }
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); font-weight: var(--k-active-weight); }
+.adwaita .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); }
+.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+/* Several chosen: a list's own selection, in the accent. */
+.adwaita .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--accent) 25%, transparent); }
+.adwaita .margin-sidebar :is(.tab, .pin)[m-selected]:is(:hover, .active) { --row: color-mix(in srgb, var(--accent) 36%, transparent); }
+@media (prefers-contrast: more) {
+  .arcadia.adwaita .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
+  .adwaita .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid var(--link); outline-offset: -2px; }
+}
+.adwaita .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 4px; object-fit: contain; }
+.adwaita .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.adwaita .margin-sidebar :is(.tab, .pin).busy .avatar.letter { background: var(--press); color: transparent; }
+.adwaita .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .45; }
+.adwaita .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: .6; }
+.adwaita .margin-sidebar :is(.tab, .pin, .folder) svg { pointer-events: none; }
+/* New Tab is in the header bar: here only while the page in front is one, or while there's no header bar. */
+.adwaita .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.adwaita .margin-sidebar .new-tab-row .plus-icon.k-i { width: 16px; height: 16px; }
+
+/* At a row's end: its speaker, then its close button, round as a tab's. */
+.adwaita .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -5px; padding: 0; border-radius: 50%; color: inherit; }
+.adwaita .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; }
+.adwaita .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .adwaita .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
+.adwaita .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: inherit; visibility: hidden; }
+.adwaita .margin-sidebar .icon svg.k-i { width: 12px; height: 12px; }
+.adwaita .margin-sidebar :is(.icon, .row-sound):hover { background: var(--press); }
+.adwaita .margin-sidebar :is(.icon, .row-sound):active { background: light-dark(rgb(0 0 6 / 24%), rgb(255 255 255 / 26%)); }
+.adwaita .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
+.adwaita .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 34px; }
+.adwaita .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
+.adwaita .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -24px; }
+
+/* A folder: an expander row, its arrow turning up as it opens. */
+.adwaita .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.arcadia.adwaita .margin-sidebar .folder-icon { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
+.arcadia.adwaita .margin-sidebar .folder-icon i { grid-area: 1 / 1; position: static; transform: none; }
+.arcadia.adwaita .margin-sidebar .folder-icon .fold-front svg.k-i, .arcadia.adwaita .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.adwaita .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.adwaita .margin-sidebar .folder .adw-arrow { flex: none; width: 16px; height: 16px; opacity: .55; }
+.adwaita .margin-sidebar .folder.open .adw-arrow { transform: rotate(180deg); color: var(--link); opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .adwaita .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 200ms var(--out); }
+  .adwaita .margin-sidebar .folder[m-changed] .adw-arrow { transition: transform 200ms var(--out); }
+}
+.adwaita .margin-sidebar .pins :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + min(var(--depth, 0) * 28px, 40%)); }
+.adwaita .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 28px, 40%)); }
+
+/* Away from its pinned address: a slash after the icon, and the icon is the way back. */
+.adwaita .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.adwaita .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; inset: 0 auto 0 calc(min(var(--depth, 0) * 28px, 40%)); width: 36px; padding: 0; border-radius: 9px 0 0 9px; }
+.adwaita .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--press); }
+.adwaita .margin-sidebar .pin-slash { flex: none; width: 1.5px; height: 14px; margin: 0 -2px 0 -3px; border-radius: 1px; background: currentColor; opacity: .4; transform: rotate(18deg); }
+.adwaita .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + 28px + min(var(--depth, 0) * 28px, 40%)); right: 8px; top: 50%; overflow: hidden; color: var(--muted); font-size: 11.5px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.adwaita .margin-sidebar .pin-hint .apart, .adwaita[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.adwaita[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.adwaita .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.adwaita .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
+.adwaita .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-slash { display: none; }
+.adwaita .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { font-size: 13px; line-height: 16px; transform: translateY(-7px); }
+
+/* A split: a toggle group, a page to each side of it, the one with the keys raised. */
+.adwaita .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 3px; box-sizing: border-box; height: var(--k-row); padding: 3px; border-radius: var(--k-r); background: var(--behind); color: var(--fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
+.adwaita .split-row.active { background: var(--active); }
+.adwaita .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 7px; border-radius: 6px; container-type: inline-size; outline: none; }
+.adwaita .split-pane-btn:hover { background: var(--hover); }
+.adwaita .split-pane-btn.m-pressed { background: var(--press); }
+.adwaita .split-row.active .split-pane-btn.active { background: var(--toggle); box-shadow: var(--toggle-shadow); }
+.adwaita .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
+.adwaita .margin-sidebar .split-pane-btn > .icon { top: 3px; right: 3px; width: 22px; height: 22px; }
+.adwaita .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 11px; height: 11px; }
+.adwaita .split-pane-btn > .apart, .adwaita[m-option] .split-pane-btn > .close { display: none; }
+.adwaita[m-option] .split-pane-btn > .apart { display: grid; }
+.adwaita .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.adwaita .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+@container (max-width: 56px) {
+  .adwaita .margin-sidebar .split-pane-btn > .title { display: none; }
+  .adwaita .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .adwaita .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .adwaita .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+}
+
+/* Dragging: what's carried is a raised card; where it goes, a line in the accent. */
+.adwaita .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--card-shadow), 0 6px 14px rgb(0 0 6 / 12%); transition: none; will-change: transform; }
+.adwaita .m-drag-ghost .icon, .arcadia.adwaita.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon { visibility: hidden; }
+.arcadia.adwaita.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):not(.active, .m-drag-ghost, .m-drop-into) { background: none; }
+.arcadia.adwaita.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
+.adwaita .margin-sidebar .m-drop-before::before, .adwaita .margin-sidebar .m-drop-after::after, .adwaita .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; inset: auto 0; height: 2px; border-radius: 2px; background: var(--link); pointer-events: none; }
+.adwaita .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1px); }
+.adwaita .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.adwaita .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { bottom: calc(var(--k-gap) / -2 - 1px); }
+.adwaita .margin-sidebar :is(.folder, .tabs).m-drop-into { border-radius: var(--k-r); background: color-mix(in srgb, var(--link) 12%, transparent); box-shadow: inset 0 0 0 2px var(--link); }
+.adwaita .margin-sidebar .drop-hint { display: none; }
+.arcadia.adwaita.m-drag-tab .margin-sidebar .pins:not(.has) { display: grid; place-items: center; box-sizing: border-box; height: var(--k-row); border-radius: 9px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--link) 40%, transparent); }
+.arcadia.adwaita.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--muted); font-size: 12px; }
+
+/* The way back to the tab in front, a dark button over the list; and how far it's scrolled. */
+.adwaita .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 17px); display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: rgb(0 0 6 / 72%); color: #ffffff; }
+.adwaita .scroll-jump.up { top: 6px; }
+.adwaita .scroll-jump.down { bottom: 8px; }
+.adwaita .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
+.adwaita .margin-sidebar .scroll-jump:hover { background: rgb(30 30 36 / 84%); }
+.adwaita .margin-sidebar .scroll-jump:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.adwaita .scroll-jump[hidden], .adwaita.m-dragging .scroll-jump, .adwaita .m-swipe-ghost .scroll-jump { display: none; }
+.adwaita .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(3px - var(--pad)); width: 4px; pointer-events: none; }
+.adwaita .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 200ms var(--out); }
+.adwaita .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .4; transition-duration: 60ms; }
+.adwaita .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .adwaita .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Starting: rows' places, quiet. */
+.arcadia.adwaita[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 11px 60px 88px 10px; border-radius: 6px; background: var(--press); box-shadow: 0 36px 0 var(--press), 0 72px 0 var(--press); }

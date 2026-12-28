@@ -124,10 +124,12 @@ for (const [name, engine] of ENGINES) {
       await without?.evaluate((el) => (el as Element).remove());
 
       // Not in front: another look, there all the same.
-      const front = await seen(rest);
+      // (In Windows 95 it's the title bar they're in that turns gray, the buttons staying as they are: a strip of it beside them too.)
+      const bar = id === 'gray' ? [...rest, { ...rest[0], left: Math.min(...rest.map((b) => b.left)) - 12, right: Math.min(...rest.map((b) => b.left)) - 4 }] : rest;
+      const front = await seen(bar);
       await page.evaluate(() => { (__rt.host as unknown as { focused: boolean }).focused = false; T.rtSetUi({ sidebarDocked: false } as any); });
       there(await read(page), 'not in front', 'Exit Full Screen');
-      assert.notEqual(await seen(rest), front, 'another look with the window not in front');
+      assert.notEqual(await seen(bar), front, 'another look with the window not in front');
 
       // Where Margin always covers the display: the third leaves the page alone on it, and back.
       await mount({ look: false });

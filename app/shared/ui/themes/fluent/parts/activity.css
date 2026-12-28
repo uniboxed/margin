@@ -1,0 +1,18 @@
+/* Media, Downloads and the pages visited: a dialog of their own, or the Library's page. */
+@layer margin-activity {
+  .ui-window { font: 400 14px/20px var(--k-font); }
+  .ui-heading { padding: 12px 4px 6px; font: 600 14px/20px var(--k-font); }
+  .ui-row { border-radius: 4px; }
+  .ui-row:is(:hover, :focus-visible) { background: var(--k-select); }
+  .ui-row strong { font: 400 14px/20px var(--k-font); }
+  .ui-row small { font: 400 12px/16px var(--k-font); }
+  .ui-row b { border-radius: 4px; background: none; color: var(--accent); }
+  .ui-card { border-radius: 4px; background: var(--w-card); box-shadow: 0 0 0 1px var(--w-stroke-flyout); }
+  .ui-card:hover { box-shadow: 0 0 0 2px var(--accent); }
+  .bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--w-ink) 18%, transparent); }
+  .bar i { border-radius: 2px; background: var(--accent); }
+  .docked .ui-window { box-sizing: border-box; padding: 16px 16px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { height: auto; margin: 0; padding: 0; gap: 12px 8px; background: none; }
+  .docked .ui-title { font: 600 20px/28px var(--k-font); }
+  .docked .ui-foot { padding: 12px 0 0; background: none; }
+}

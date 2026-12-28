@@ -1,0 +1,10 @@
+.beos .release-slot { position: relative; z-index: 5; flex: none; height: 24px; margin: 0 7px 10px; }
+.beos .release-card { position: absolute; left: 0; right: 0; bottom: 0; padding: 0; border-radius: 0; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/24px var(--k-font); outline: none; }
+.beos .release-title { padding: 0 8px; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.beos .release-controls { display: none; }
+.beos .release-card:is(:hover, :focus-within) { padding: 14px 12px 11px 46px; background: linear-gradient(90deg, var(--b-l1) 34px, var(--b-panel) 34px); box-shadow: var(--b-frame); }
+.beos .release-card:is(:hover, :focus-within) .release-title { padding: 0; font: 700 13px/18px var(--k-font); text-align: left; white-space: normal; }
+.beos .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 8px; margin-top: 12px; }
+.beos .release-controls .b-btn { min-width: 0; }
+.beos .release-card:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+.arcadia.beos.creating .margin-sidebar .release-slot { display: none; }

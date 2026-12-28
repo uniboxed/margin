@@ -1,10 +1,5 @@
-Icons, from Ionicons 8.1.1, its sharp style, fetched once on 2026-12-26 (npm
-package ionicons). Margin never fetches them at run time: icons.svg holds the
-ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16 from
+upright rectangles alone (a slope is a flight of steps), two units the
+thinnest; a few have a second plane, fainter.
 
-https://github.com/ionic-team/ionicons
-
-Drawn for Margin instead: sidebar, layout, split, detach, pip, plus, minus,
-columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Ionicons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

@@ -1,10 +1,6 @@
-Icons, from GNOME Icon Development Kit, fetched once on 2026-12-26 (the
-repository, 2026-12-26). Margin never fetches them at run time: icons.svg
-holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: lines 2
+wide with round ends, filled where a shape reads better so. They are in the
+manner of GNOME's symbolic icons and take the ink of what they're on. None is
+GNOME's.
 
-https://gitlab.gnome.org/Teams/Design/icon-development-kit
-
-Drawn for Margin instead: layout, split, detach, close-pane, move, restore,
-undo, redo, pip, open, box, oval, window, top, columns, rows, main, stacked.
-
-Licence (CC0 1.0): LICENSE-GnomeIcons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

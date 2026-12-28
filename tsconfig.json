@@ -14,6 +14,7 @@
       "webworker.importscripts"
     ],
     "strict": true,
+    "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
   "include": [

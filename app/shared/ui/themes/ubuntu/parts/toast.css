@@ -1,0 +1,23 @@
+/* It drops from the panel right under the clock and goes back up. */
+.ubuntu .toast-slot { position: fixed; z-index: 60; top: calc(var(--k-strip) + 12px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--k-strip) + 12px); }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: 18px; }
+.ubuntu .toast-slot:empty { display: none; }
+.ubuntu .toast-pill {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 52px; max-width: min(460px, 100vw - 32px); padding: 8px 20px 8px 10px; border-radius: 16px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--u-strong);
+  font: 700 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
+}
+.ubuntu .toast-sign { flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 8px; border-radius: 16px; background: var(--k-hover); fill: none; stroke: var(--k-fg); stroke-width: 1.15; }
+.ubuntu .toast-text { min-width: 0; }
+.ubuntu .toast-action { flex: none; min-height: 32px; margin: 0 -10px 0 6px; padding: 0 14px; border-radius: 10px; background: var(--k-hover); font-weight: 600; pointer-events: auto; }
+.ubuntu .toast-action:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .toast-action:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+.ubuntu .toast-action:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ubuntu .toast-pill { animation: ubuntu-fall 250ms var(--ease-out-cubic); }
+  .ubuntu m-toast[m-closing] .toast-pill { animation: ubuntu-rise 180ms ease-in both; }
+}
+.ubuntu m-toast[m-closing] { --m-exit: 1; }
+@media (prefers-reduced-motion: reduce) { .ubuntu m-toast[m-closing] .toast-pill { animation: ubuntu-gone 120ms linear both; } }
+@keyframes ubuntu-fall { from { opacity: 0; transform: translateY(-64px); } }
+@keyframes ubuntu-rise { to { opacity: 0; transform: translateY(-64px); } }

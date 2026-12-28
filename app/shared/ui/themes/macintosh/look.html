@@ -1,0 +1,8 @@
+<!-- What this look puts in Arcadia's window (looks/parts.html names the places). -->
+<!-- part: own -->
+<template m-part="own-theme-store"><div class="s-bar"><m-piece of="title"></m-piece></div><div class="s-tools"><m-piece of="back"></m-piece><m-piece of="space"></m-piece><m-piece of="sort"></m-piece><m-piece of="modes"></m-piece><i class="s-gap"></i><m-piece of="find"></m-piece><m-piece of="done"></m-piece></div><div class="s-kinds"><m-piece of="groups"></m-piece></div><m-piece of="body"></m-piece></template>
+<!-- part: ground -->
+<!-- The desktop the windows stand on, in the space's own pattern. -->
+<div class="mac-desk" m-attr:data-pattern="{{space.color}}" aria-hidden="true"></div>
+<!-- (Nothing open: no page's window either, the desktop is whole.) -->
+<m-if test="launcher"><m-if test="tab"><m-else><i class="mac-bare" hidden></i></m-else></m-if></m-if>

@@ -1068,6 +1068,7 @@ const withRuntime = Object.assign(T, {
   // The page card's state as the theme's root has it now (`m-page-state`).
   rtPageStateNow() { return rt.runtime!.view.rootElement()?.getAttribute('m-page-state') ?? null; },
   rtComputed(selector: string, prop: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
+  rtComputedNth(selector: string, nth: number, prop: string) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
   // Whether an element is drawn: in the layout, not hidden, not transparent.
   // Drawn, whatever its opacity this instant: for what blinks or fades, which rtVisible would call hidden in the moment
   // it's faded out.

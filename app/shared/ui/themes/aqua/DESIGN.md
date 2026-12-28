@@ -78,6 +78,7 @@ Only moves and fades. What came quickly then comes quickly here.
 | Part | Model |
 | --- | --- |
 | Page | A document window: striped title bar, three lights, the page's icon and name in the middle |
+| The sidebar's button, under Margin's toolbar | The white lozenge at the title bar's right end that hid a window's tools; 28 by 24 to press |
 | Address, back, reload | The toolbar under it: round gel tools with their words, a square Address field |
 | Sidebar | A drawer: a white list with a blue header, gel scroll bar |
 | Favorites | A toolbar's pictures with their names |
@@ -85,7 +86,7 @@ Only moves and fades. What came quickly then comes quickly here.
 | Player | A music player's small window: round buttons, a pale green display |
 | Command bar | A [Sherlock](https://en.wikipedia.org/wiki/Sherlock_(software))-like Find window: channels on top, round field, Name and Where |
 | New tab | The inside of a Finder window |
-| Menus | Striped, no pictures, the blue bar edge to edge |
+| Menus | Striped, the blue bar edge to edge; pictures only for places (folders, spaces), as the Go menu had |
 | Question | A sheet from the title bar, a yellow triangle |
 | Notice | A small window with an (i), its buttons at the foot |
 | Toast | The gray bezel of the volume keys, a check in it |

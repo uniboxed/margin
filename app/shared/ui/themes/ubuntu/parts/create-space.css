@@ -1,0 +1,64 @@
+.ubuntu .new-space { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 26px 14px 14px; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); }
+.ubuntu .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.ubuntu .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+/* The spaces there are, three of them, the middle one in front. */
+.ubuntu .ns-art { flex: none; display: flex; justify-content: center; height: 46px; }
+.ubuntu .ns-round {
+  box-sizing: border-box; width: 44px; height: 44px; margin: 0 -4px; display: grid; place-items: center; border-radius: 22px; font-size: 21px; line-height: 1; color: #ffffff;
+  background: linear-gradient(color-mix(in srgb, var(--chip-color, #e95421) 88%, #ffffff), color-mix(in srgb, var(--chip-color, #e95421) 94%, #000000)); box-shadow: 0 1.500px 0 color-mix(in srgb, var(--chip-color, #e95421) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
+}
+.ubuntu .ns-round:nth-child(2) { position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--u-side), inset 0 1px 0 rgb(255 255 255 / 42%); }
+.ubuntu .ns-round:nth-child(n+4) { display: none; }
+.ubuntu .ns-round.iconless::before { content: ""; width: 16px; height: 16px; border-radius: 8px; background: #ffffff; }
+.ubuntu .ns-title { flex: none; margin: 12px 0 0; color: var(--u-strong); font-size: 20px; font-weight: 800; line-height: 26px; text-align: center; }
+.ubuntu .ns-text { flex: none; max-width: 240px; margin: 6px 0 16px; text-align: center; text-wrap: balance; }
+.ubuntu .ns-box { flex: none; width: 100%; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); }
+.ubuntu .ns-field { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; }
+.ubuntu .ns-field + .ns-field { border-top: 1px solid var(--u-card-line); }
+.ubuntu .ns-icon-box { position: relative; flex: none; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border: 1px dashed var(--k-muted); border-radius: 12px; color: var(--k-muted); }
+.ubuntu .ns-icon-box:hover { background: var(--k-hover); }
+.ubuntu .ns-icon-box:focus-within { border: 2px solid var(--u-orange); }
+.arcadia.ubuntu .ns-icon-box svg.ns-plus { width: 14px; height: 14px; pointer-events: none; }
+.ubuntu .ns-emoji { position: absolute; left: -12px; top: -14px; width: 46px; height: 50px; padding: 0; border: 0; outline: 0; background: none; text-align: center; font-size: 15px; color: var(--u-strong); cursor: default; caret-color: transparent; }
+.ubuntu .ns-emoji::selection { background: transparent; }
+.ubuntu .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-color: transparent; }
+.ubuntu .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) > .ns-plus { visibility: hidden; }
+.ubuntu .ns-input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; background: none; color: var(--u-strong); caret-color: var(--u-strong); font: inherit; }
+.ubuntu .ns-name:has(.ns-input:focus) { border-radius: 12px 12px 0 0; box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .ns-input::placeholder { color: var(--k-muted); }
+.ubuntu .ns-chip { min-width: 0; height: 32px; margin: 0 -8px 0 auto; padding: 0 6px 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; }
+.ubuntu .ns-chip:hover { background: var(--k-hover); }
+.ubuntu .ns-chip:active { background: var(--k-press); }
+.ubuntu .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.ubuntu .margin-sidebar svg.ns-chevron.k-i { flex: none; width: 16px; height: 16px; }
+.ubuntu .ns-colors { justify-content: space-between; gap: 4px; }
+/* A color: a round; the one chosen ringed in its own color, with a check. (The space editor's too.) */
+.arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch { position: relative; flex: 0 1 22px; width: 22px; height: auto; aspect-ratio: 1; padding: 0; border-radius: 13px; background: var(--chip-color); box-shadow: none; outline: none; }
+.arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--u-card), 0 0 0 4px var(--chip-color); }
+.arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"]::after { content: ""; position: absolute; left: calc(50% - 3px); top: calc(50% - 7px); box-sizing: border-box; width: 6px; height: 10px; border: solid #ffffff; border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch:hover:not([aria-checked="true"]) { box-shadow: 0 0 0 2px var(--u-card), 0 0 0 3px color-mix(in srgb, var(--chip-color) 60%, transparent); }
+.arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 5px; }
+.ubuntu .ns-actions { flex: none; width: 100%; margin-top: auto; padding-top: 14px; display: grid; gap: 8px; }
+.ubuntu .ns-actions button { height: 34px; border-radius: 6px; font-weight: 600; }
+.ubuntu .ns-create { background: color-mix(in srgb, var(--u-go) 34%, var(--u-side)); color: light-dark(#2f3a30, #e4e4e4); }
+.ubuntu .ns-create.ready { background: var(--u-go); color: #ffffff; }
+.ubuntu .ns-create.ready:hover { box-shadow: inset 0 0 0 20px rgb(255 255 255 / 12%); }
+.ubuntu .ns-create.ready:active { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 18%); }
+.ubuntu .ns-cancel { background: var(--k-hover); color: var(--u-strong); }
+.ubuntu .ns-cancel:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .ns-cancel:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+.ubuntu .new-space button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 2px; }
+
+/* The pull past the last space. */
+.ubuntu .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.ubuntu .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.ubuntu .pull-button { position: absolute; top: calc(50% - 20px); right: -20px; width: 40px; height: 40px; border-radius: 20px; background: var(--u-black); transform: translateX(calc(-1 * min(36px, var(--m-pull, 0px) * 1.900))); transition: background-color 110ms linear; }
+.ubuntu .pull-button svg { display: block; width: 40px; height: 40px; fill: none; stroke: var(--u-white); stroke-width: 1.500; }
+.ubuntu .pull-button .pull-track { stroke-width: 2; opacity: .2; }
+.ubuntu .pull-button .pull-ring { stroke: var(--u-orange); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 20px 20px; }
+.ubuntu .margin-sidebar[m-pull-armed] .pull-button { background: var(--u-accent-bg); }
+.ubuntu .margin-sidebar[m-pull-armed] .pull-ring { stroke: #ffffff; }
+.ubuntu .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(24px); transition: transform 140ms ease-in; }
+.arcadia.ubuntu[data-side="right"] .pull-button { right: auto; left: -20px; transform: translateX(min(36px, var(--m-pull, 0px) * 1.900)); }
+.arcadia.ubuntu[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-24px); }
+@media (prefers-reduced-motion: reduce) { .ubuntu .pull-button { transition: none !important; } }

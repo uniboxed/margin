@@ -1,0 +1,88 @@
+/* The command bar: a Find window over the page, in the middle of Margin's window. */
+.platinum .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; left: var(--layer-left); }
+.platinum .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.platinum .palette { --rows: 7; --line: 26px; position: absolute; top: max(10px, calc(50% - 216px)); --w: min(700px, 100% + var(--layer-left) - 32px); left: clamp(calc(var(--w) / 2 + 16px - var(--layer-left)), 50%, calc(100% - var(--w) / 2 - 16px)); transform: translateX(-50%); display: flex; flex-direction: column; width: var(--w); max-height: calc(100% - max(10px, 50% - 216px) - 16px); direction: ltr; user-select: none; }
+.arcadia.platinum[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia.platinum[data-side="right"] .palette { left: clamp(calc(var(--w) / 2 + 16px), 50%, calc(100% - var(--w) / 2 - 16px + var(--layer-left))); }
+.platinum .palette .find-far { flex-basis: 17px; }
+.platinum .find-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Where it looks: the bevels, each with its word below. */
+.platinum .find-where { gap: 2px; height: 66px; padding: 6px 10px 0; align-items: flex-start; }
+.platinum .find-place { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 96px; max-width: 220px; padding: 0 6px; background: none; color: var(--o-ink); font: 12px/14px var(--k-font); white-space: nowrap; }
+.platinum .find-place > .pt-bev { width: 52px; height: 36px; box-shadow: var(--o-up2); }
+.platinum .find-place > .pt-bev.on { box-shadow: var(--o-in); --i-n: #333366; --i-w: #ffffff; }
+.platinum .pt-big { flex: none; width: 28px; height: 24px; overflow: visible; }
+.platinum .pt-bev > .pt-big { width: 28px; height: 24px; }
+.platinum .bi { stroke: var(--i-n); stroke-width: 1; }
+.platinum :where(.bi:not([fill])) { fill: none; }
+.platinum .bl { fill: var(--i-l); }
+.platinum .bm { fill: var(--i-m); }
+.platinum .bw { fill: var(--i-w); }
+.platinum .bf { fill: var(--o-frame); }
+.platinum .by { fill: #ffcc33; }
+.platinum .bo { fill: #cc8800; }
+/* (What has a window of its own to look through, at the row's end.) */
+.platinum .find-more { display: flex; gap: 2px; margin-left: auto; }
+.platinum .find-more > .find-place { min-width: 84px; }
+.platinum button.find-place:hover > .pt-bev { background: var(--o-hover); }
+.platinum button.find-place:active > .pt-bev { background: var(--o-on); box-shadow: var(--o-in); }
+.platinum button.find-place:focus-visible > .pt-bev { outline: 2px solid var(--o-ring); }
+.arcadia.look.platinum .palette .site-hint, .arcadia.look.platinum .palette .site-hint kbd { color: var(--o-ink); }
+.platinum .site-hint kbd { margin-left: 3px; padding: 0 3px; border: 1px solid var(--o-shade); font: 12px/13px var(--k-font); }
+.platinum .site-pill { max-width: 200px; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--site) 88%, #000000); color: var(--site-ink, #ffffff); font: 12px/16px var(--o-bold); }
+/* The field. */
+.platinum .palette .search { flex: none; display: flex; align-items: center; gap: 11px; padding: 13px 14px 12px; }
+.platinum .find-field { flex: 1; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 7px; }
+.platinum .field-icon { flex: none; width: 16px; height: 16px; }
+.platinum .palette .query { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 1px 0 0; border: 0; outline: 0; background: none; color: var(--o-ink); caret-color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .palette .query::placeholder { color: var(--o-sub); opacity: 1; }
+/* What was found: Name, Kind. */
+.platinum .find-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 14px 14px; border: 1px solid var(--o-line); background: var(--o-list); box-shadow: var(--o-sunk); }
+.platinum .palette:not(:has(.result)) .find-list { display: none; }
+.platinum .palette:not(:has(.result)) .search { padding-bottom: 16px; }
+.platinum .find-head { flex: none; display: flex; }
+.platinum .find-head > .pt-th:first-child { flex: 1; padding-left: 32px; }
+.platinum .find-head > .pt-th:nth-child(2) { width: 170px; border-left: 1px solid var(--o-line); }
+.platinum .find-head > i { width: 16px; padding: 0; border-left: 1px solid var(--o-line); }
+.platinum .palette .results { box-sizing: border-box; min-height: calc(min(var(--rows), var(--m-results-floor, 0)) * var(--line)); max-height: calc(var(--rows) * var(--line)); margin: 0; padding: 0; background: linear-gradient(90deg, var(--o-col) calc(100% - 186px), var(--o-list) 0); overflow-anchor: none; scroll-padding: 0; }
+.platinum .palette .result { position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: var(--line); padding: 0 0 1px 9px; border-bottom: 1px solid var(--o-rule); color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .palette .result:hover { background: var(--o-hover); }
+.platinum .palette .result[aria-selected="true"] { background: var(--o-hl); color: var(--o-hl-ink); }
+.platinum .palette .result.disabled > * { opacity: .5; }
+.platinum .palette .result.empty { justify-content: center; padding: 0; color: var(--o-sub); }
+.platinum .palette .result-section { padding: 6px 9px 4px; border-bottom: 1px solid var(--o-rule); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/16px var(--o-bold); }
+.platinum .palette :is(.avatar, .avatar.app) { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0; padding: 0; border-radius: 0; background: none; }
+.platinum .palette .avatar.letter { background: var(--letter, color-mix(in srgb, var(--o-a3) 70%, #000000)); }
+.platinum .palette .avatar.emoji { font: 13px/16px system-ui, sans-serif; }
+.platinum .palette .result svg { width: 16px; height: 16px; pointer-events: none; }
+.platinum .palette .title { flex: 0 1 auto; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .palette .detail { flex: 0 100 auto; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }
+.platinum .palette [aria-selected="true"] :is(.detail, .badge) { color: inherit; }
+.platinum .find-kind { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 170px; height: 100%; margin-left: auto; padding: 1px 7px 0 9px; }
+.platinum .palette .badge { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); }
+.platinum .palette .go-button { flex: none; display: grid; place-items: center; width: 14px; height: 16px; }
+.platinum .palette .go-button .pt-sub { width: 6px; height: 11px; }
+.platinum .palette :not([aria-selected="true"]) > .find-kind > .go-button:not(.row-x) { visibility: hidden; }
+.platinum .palette .row-x { width: 20px; height: 18px; visibility: hidden; }
+.platinum .palette .row-x svg { width: 12px; height: 12px; }
+.platinum .palette .result:hover .row-x, .platinum .palette [aria-selected="true"] .row-x { visibility: visible; }
+/* Margin's own commands: their drawing in one line, a space's or a folder's name with its folder, the keys. */
+.platinum .palette .cmd-icon { flex: none; width: 16px; height: 16px; }
+.platinum .palette .cmd-icon img { display: block; width: 16px; height: 16px; }
+.platinum .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; }
+.platinum .palette .cmd-words { flex: none; }
+.platinum .palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 16px; padding: 0 4px; border: 1px solid var(--capsule, var(--o-shade)); background: color-mix(in srgb, var(--capsule, var(--o-shade)) 22%, transparent); }
+.platinum .palette .cmd-chip.folder { border-color: var(--o-shade); }
+.platinum .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.platinum .palette .cmd-chip-icon { flex: none; font: 11px/14px system-ui, sans-serif; }
+.platinum .palette .cmd-chip-dot { flex: none; width: 7px; height: 7px; background: var(--capsule, var(--o-shade)); }
+.platinum .palette .keys { flex: none; display: inline-flex; gap: 1px; }
+.platinum .palette .cap { font: 12px/16px var(--o-bold); color: inherit; }
+@media (prefers-color-scheme: dark) { .arcadia.platinum:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.arcadia.platinum[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+@media (max-width: 680px) { .platinum .find-more { display: none; } }
+@media (max-width: 560px) { .platinum .find-head > .pt-th:nth-child(2), .platinum .find-kind { width: 110px; } .platinum .palette .results { background: var(--o-list); } }
+/* A low window: without the row of bevels. */
+@media (max-height: 420px) { .platinum .find-where { display: none; } .platinum .palette { top: 10px; max-height: calc(100% - 26px); } }
+/* (The option Row height sets its lines apart too.) */
+.arcadia.platinum .palette { --line: calc(var(--k-row) + 2px); }

@@ -1,0 +1,41 @@
+/* The New Tab page: a round entry in the middle, the space's pins as cards with their names under them, what was archived last in
+   a boxed list. */
+.adwaita .launcher { display: flex; flex-direction: column; align-items: center; gap: 30px; box-sizing: border-box; height: 100%; padding: clamp(32px, 11vh, 110px) 24px 48px; overflow-y: auto; overscroll-behavior: none; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.adwaita .launcher > * { flex: none; width: min(600px, 100%); }
+.adwaita .launcher .search-field { position: relative; width: min(460px, 100%); }
+.adwaita .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 44px; padding: 0 22px; border: 0; border-radius: 22px; outline: none; background: var(--k-field); color: inherit; font: inherit; font-size: 15px; text-align: center; }
+.adwaita .launcher .launcher-query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .launcher .launcher-query:hover { background: var(--k-field-hover); }
+.adwaita .launcher .launcher-query:focus { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .launcher h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; line-height: 20px; }
+.adwaita .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 12px; }
+.adwaita .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 12px; outline: none; }
+.adwaita .launcher .tile .avatar { box-sizing: border-box; width: 100%; height: 74px; padding: 21px 0; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); object-fit: contain; }
+.adwaita .launcher .tile img.avatar.app { width: 100%; height: 74px; margin: 0; padding: 17px 0; border-radius: 12px; }
+.adwaita .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; color: var(--letter, var(--link)); font-size: 26px; font-weight: 800; }
+.adwaita .launcher .tile:hover .avatar { background: light-dark(#f5f5f6, #414146); }
+.adwaita .launcher .tile:active .avatar { background: light-dark(#e9e9eb, #4b4b50); }
+.adwaita .launcher .tile .title { max-width: 100%; overflow: hidden; font-size: 13px; line-height: 18px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .launcher .archive-list { overflow: clip; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
+.adwaita .launcher .archive-item + .archive-item { border-top: 1px solid light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
+.adwaita .launcher .archive-row { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 14px; font-size: 14px; }
+.adwaita .launcher .archive-row:hover { background: light-dark(rgb(0 0 6 / 3%), rgb(255 255 255 / 4%)); }
+.adwaita .launcher .archive-row:active { background: var(--k-press); }
+.adwaita .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.adwaita .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .launcher .archive-row .when { flex: none; color: var(--k-surface-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.adwaita .launcher .archive-more { display: block; box-sizing: border-box; height: 34px; margin: 18px auto 0; padding: 0 17px; border-radius: 9px; background: var(--k-field); font-size: 14px; font-weight: 700; }
+.adwaita .launcher .archive-more:hover { background: var(--k-field-hover); }
+.adwaita .launcher .tile:focus-visible .avatar { outline: 2px solid var(--ring); outline-offset: 2px; }
+.adwaita .launcher :is(.archive-row, .archive-more, .settings-summary button):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .launcher .settings-summary { text-align: center; }
+.adwaita .launcher .settings-summary button { height: 34px; padding: 0 17px; border-radius: 9px; font-size: 14px; font-weight: 700; }
+.adwaita .launcher .settings-summary button:hover, .adwaita .launcher .settings.open .settings-summary button { background: var(--k-field); }
+.adwaita .launcher .settings.open .settings-slot { display: block; margin-top: 18px; }
+/* The Brief: a preferences page without its sidebar. */
+.arcadia.adwaita .brief-page { padding: 24px 24px 48px; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.arcadia.adwaita .brief-page > * { width: min(640px, 100%); margin-inline: auto; }
+.arcadia.adwaita .brief-page header { padding-bottom: 12px; border: 0; text-align: center; }
+.arcadia.adwaita .brief-page header span { color: var(--k-surface-muted); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 20px; text-transform: none; opacity: 1; }
+.arcadia.adwaita .brief-page h1 { margin: 2px 0 0; font-size: 25px; font-weight: 800; letter-spacing: 0; line-height: 32px; }
+.arcadia.adwaita .brief-page .settings-form .setting-group { margin: 24px 0 0; padding: 0; border: 0; font: inherit; }

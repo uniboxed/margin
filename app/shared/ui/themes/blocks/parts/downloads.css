@@ -1,0 +1,15 @@
+/* A file coming in, at the foot of the column: one more field of it, a red line that grows along its foot. */
+.blocks .downloads-slot { flex: none; margin: 0; }
+@layer margin-downloads {
+  :host { color: var(--k-fg); font: 600 14px/18px var(--k-font); }
+  ul { gap: 0; padding: 0; }
+  .ui-card { border: solid var(--line); border-width: 4px 0 0; border-radius: 0; background: var(--paper); box-shadow: none; }
+  .ui-card:hover { background: var(--k-hover); }
+  .ui-title { font: 700 14px/18px var(--k-font); }
+  .ui-note { color: var(--k-muted); font: 500 12px/16px var(--k-font); }
+  .open { padding: 9px 10px; }
+  .bar { height: 10px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); }
+  .bar i { border-radius: 0; background: var(--red); }
+  .ui-tool { width: 28px; height: 28px; border-radius: 0; }
+  .ui-tool:hover { background: var(--k-press); }
+}

@@ -247,8 +247,7 @@
 
 /* A site with no picture: its letter white on the site's color, black on one too light for it. */
 @supports (color: oklch(from red l c h)) {
-  .arcadia.gray :is(.avatar, .mini-art).letter { color: oklch(from var(--letter, #636e72) calc((0.58 - l) * 1000) 0 0); }
-  .arcadia.gray .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { color: transparent; }
+  .arcadia.gray .avatar.letter { color: oklch(from var(--letter, #636e72) calc((0.58 - l) * 1000) 0 0); }
 }
 /* Its icons' insides, in the sixteen colours of the day. */
 /* (--paper: none in a row that's chosen, where the outline is white and a white inside would hide it.) */

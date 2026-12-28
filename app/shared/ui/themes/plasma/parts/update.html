@@ -1,0 +1,15 @@
+<!-- A newer Margin: a sign in the tray; under the pointer what it is and its buttons, in a popup over the panel. -->
+<m-if test="updateAvailable">
+  <div class="release-slot">
+    <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+      <svg class="line-icon release-sign" viewBox="0 0 22 22" aria-hidden="true"><path stroke-width="1.1" stroke-linecap="square" d="M11 15.500v-9M7.500 10L11 6.500l3.500 3.500M3.500 11a7.500 7.500 0 1 0 15 0a7.500 7.500 0 1 0-15 0"/></svg>
+      <div class="release-pop">
+        <div class="release-title">New Margin Version Available</div>
+        <div class="release-controls">
+          <button disabled aria-description="Unavailable"><!-- icon: stop --><svg class="line-icon"></svg>Automatic Updates</button>
+          <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</m-if>

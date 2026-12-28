@@ -1867,6 +1867,7 @@ function onMessage(msg: any) {
     case 'gesture':
       if (!gestures.shown || gestures.shown.state === 'leaving' || gestures.shown.state === 'done') placeGesture(msg.tabId);
       gestures.push(msg);
+      return;
     // A download of the person's as the app sees it (Downloads.swift): coming in, done, or cancelled.
     case 'download':
       runtime?.download(msg.item);

@@ -1,0 +1,44 @@
+/* Easels, Link Routing and Boosts, in the Library's tile: a listing, "/" before what's searched, a line of buttons under it. */
+@layer margin-library-panels {
+  :host { gap: 4px; padding: 4px 0 0; font: 400 13px/20px var(--k-font); overflow: hidden; }
+  /* (The tile's head says it.) */
+  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .ui-field { flex: none; width: auto; height: 30px; margin: 0 6px; }
+  .ui-field[type="search"] { padding-left: 27px; background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
+  form { gap: 6px; padding: 0 6px; }
+  form .ui-field { flex: 1 1 100%; margin: 0; }
+  form .ui-select { appearance: none; flex: 1 1 90px; width: auto; height: 28px; padding-right: 26px; background: var(--o-pick), var(--o-fill); }
+  form .ui-select:hover { background: var(--o-pick), var(--o-hover); }
+  form .ui-button { flex: 0 0 auto; height: 28px; }
+  .ui-list { margin-top: 2px; padding: 0 6px 8px; }
+  .ui-row { gap: 8px; min-height: 28px; padding: 0 8px; border: 0; font-weight: 400; }
+  /* (Two lines, as a rule has: a title and the date it was changed don't fit beside each other.) */
+  .item { align-items: flex-start; height: 46px; padding: 4px 8px; }
+  .item:hover { color: var(--o-ink); }
+  .item i { flex: none; width: 16px; height: 20px; background: none; }
+  .item svg { width: 16px; height: 16px; }
+  .item span { display: block; flex: 1; min-width: 0; overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+  .item small { display: block; margin: 0; line-height: 18px; }
+  section span { padding: 4px 0; }
+  section label { margin: 0; color: var(--o-muted); opacity: 1; font-size: 12px; }
+  section label:hover { color: var(--o-fg); }
+  section label:focus-within { outline: 1px solid var(--o-fg); }
+  section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; font-size: 14px; }
+  /* (A box of 14 to see, 24 to hit.) */
+  .ui-switch { position: relative; width: 24px; height: 24px; margin: 0 1px; padding: 0; border: 0; background: none; }
+  .ui-switch::before { content: ""; position: absolute; inset: 5px; border: 1px solid var(--o-line); background: var(--o-fill); }
+  .ui-switch:hover::before { background: var(--o-hover); }
+  .ui-switch.ui-on::before { border-color: var(--o-accent); background: var(--o-accent); }
+  .ui-switch.ui-on::after { position: absolute; inset: 6px; width: 12px; height: 12px; margin: 0; border: 0; border-radius: 0; background: var(--o-bg); box-shadow: none; clip-path: var(--o-tick); }
+  .ui-switch:not(.ui-on)::after { content: none; }
+  .ui-switch.ui-on { background: none; }
+  .ui-switch:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -2px; }
+  output { padding: 0 14px; }
+  .ui-foot { gap: 6px; padding: 6px; border-top: 1px solid var(--o-hair); }
+  .ui-foot .ui-button { height: 26px; }
+  .ui-foot small { padding: 2px 8px; }
+  .empty { gap: 4px; }
+  .empty svg { width: 20px; height: 20px; margin-bottom: 4px; opacity: 1; }
+  .empty strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .empty small { font-size: 13px; }
+}

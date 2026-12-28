@@ -1,0 +1,20 @@
+/* A notification, 324 wide, over the panel's right end; it stays until it's answered. */
+.plasma .notice { position: fixed; z-index: 3; right: 8px; bottom: calc(var(--k-foot) + 8px); display: grid; grid-template-columns: 1fr auto; gap: 10px; box-sizing: border-box; width: min(324px, 100vw - 16px); padding: 0 12px 12px; overflow: hidden; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); font: 13px/18px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice, .arcadia.plasma[m-sidebar-fixed] .notice { bottom: 8px; }
+.arcadia.plasma[m-sidebar-fixed] .notice { bottom: calc(var(--k-foot) + 8px); }
+.plasma .note-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; height: 32px; margin: 0 -12px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--head-line); background: var(--pop-head); }
+.arcadia.plasma .note-mark.k-i { width: 18px; height: 18px; }
+.arcadia.plasma .notice .notice-close { display: grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 5px; background: none; outline: none; }
+.arcadia.plasma .notice .notice-close:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .notice-close svg.k-i { width: 16px; height: 16px; }
+.plasma .notice .text { align-self: center; font-weight: 700; text-wrap: pretty; }
+.plasma .note-sign { width: 32px; height: 32px; }
+.plasma .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.plasma .notice .notice-actions button { min-width: 80px; min-height: 32px; padding: 6px 12px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); outline: none; }
+.plasma .notice .notice-actions button.primary { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)), 0 1px 1px rgb(0 0 0 / 12%); }
+.plasma .notice .notice-actions button.danger { color: var(--red); }
+.plasma .notice .notice-actions button:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+.plasma .notice .notice-actions button:active { background: var(--prs); }
+.arcadia.plasma .notice button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .plasma .notice, .plasma .toast-pill { animation: plasma-in-right 200ms cubic-bezier(0, 0, .2, 1); } }
+@keyframes plasma-in-right { from { opacity: 0; transform: translateX(28px); } }
