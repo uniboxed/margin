@@ -98,8 +98,28 @@ pub const KEEP: usize = 24;
 /// The largest answer read (bytes): every engine's is a few hundred.
 pub const LARGEST: usize = 64 * 1024;
 
+/// The endings of a file's name that are no real domain's ("node.js", "package.json"): one word with one is searched,
+/// not opened (shared/search.ts FILE_NAME, the same list).
+const FILE_ENDINGS: &[&str] = &[
+    "js", "jsx", "mjs", "cjs", "ts", "tsx", "vue", "json", "txt", "htm", "html", "css", "scss", "csv", "xml", "yml",
+    "yaml", "toml", "ini", "log", "sql", "php", "cpp", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "doc",
+    "docx", "xls", "xlsx", "ppt", "pptx", "exe", "dll", "dmg", "pkg", "iso", "apk", "rar", "gz", "mp3", "mp4", "wav",
+];
+
+/// Whether one word is an address: with a dot (a file's name isn't), this machine, or a name with a port.
+fn is_address(word: &str) -> bool {
+    let host = word.split(['/', '?', '#']).next().unwrap_or(word);
+    if let Some((name, port)) = host.split_once(':') {
+        let numbered = (2..=5).contains(&port.len()) && port.bytes().all(|b| b.is_ascii_digit());
+        return name.contains('.') || name == "localhost" || (numbered && name.chars().any(char::is_alphabetic));
+    }
+    let file = host == word && word.rsplit_once('.').is_some_and(|(_, end)| FILE_ENDINGS.contains(&end));
+    host == "localhost" || (word.contains('.') && !file)
+}
+
 /// What's typed, as asked for: trimmed, 1 to MOST_TYPED characters, never an address (a scheme's `://`, or one word
-/// with a dot and no space: shared/search.ts resolveInput's addresses), nor a line break. None: not asked.
+/// that's one: shared/search.ts resolveInput's addresses, tests/fixtures/typed-addresses.json), nor a line break. None:
+/// not asked.
 pub fn wanted(typed: &str) -> Option<String> {
     let q = trimmed(typed);
     let n = q.chars().count();
@@ -110,7 +130,7 @@ pub fn wanted(typed: &str) -> Option<String> {
     if lower.starts_with("about:") || lower.starts_with("data:") || lower.starts_with("mailto:") {
         return None;
     }
-    if !q.contains(char::is_whitespace) && (q.contains('.') || lower.starts_with("localhost")) {
+    if !q.contains(char::is_whitespace) && is_address(&lower) {
         return None;
     }
     Some(q.to_string())
@@ -313,6 +333,15 @@ mod tests {
         }
         // (Words with a dot and a space are a search.)
         assert_eq!(wanted("node.js tutorial"), Some("node.js tutorial".into()));
+        // As the command bar takes them (tests/search.test.ts reads the same cases).
+        let path =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/typed-addresses.json");
+        let cases: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for (kind, asked) in [("address", false), ("words", true)] {
+            for typed in cases[kind].as_array().unwrap().iter().filter_map(Value::as_str) {
+                assert_eq!(wanted(typed).is_some(), asked, "{kind}: {typed}");
+            }
+        }
         assert_eq!(wanted(&"a".repeat(MOST_TYPED)), Some("a".repeat(MOST_TYPED)));
         assert_eq!(wanted(&"a".repeat(MOST_TYPED + 1)), None);
     }

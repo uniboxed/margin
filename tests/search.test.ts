@@ -23,6 +23,15 @@ test('everything else is a search, left to the browser\'s engine', () => {
   assert.equal(resolveInput('   '), null);
 });
 
+test('an address or words to search: as the core takes them too; a file\'s name is words; one\'s own machines by http; a browser\'s own page neither', () => {
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/typed-addresses.json', import.meta.url), 'utf8')) as { address: string[], words: string[] };
+  for (const typed of cases.address) assert.notEqual(resolveInput(typed)?.kind, 'search', typed);
+  for (const typed of cases.words) assert.equal(resolveInput(typed)?.kind, 'search', typed);
+  for (const typed of ['mybox:8080', 'app.localhost:3000', 'nas.local', 'site.test/x']) assert.deepEqual(resolveInput(typed), { kind: 'url', url: `http://${typed}` });
+  for (const typed of ['müller.de', 'wiki.corp', 'readme.md']) assert.deepEqual(resolveInput(typed), { kind: 'url', url: `https://${typed}` });
+  for (const typed of ['chrome://extensions', 'edge://settings', 'about:config', 'chrome-extension://abc/x.html']) assert.equal(resolveInput(typed), null, typed);
+});
+
 test('no search engine of Margin\'s own, none guessed: the old settings are gone, also from saved settings', () => {
   assert.equal('searchEngine' in DEFAULT_SETTINGS, false);
   assert.equal('safariSearch' in DEFAULT_SETTINGS, false);
@@ -133,6 +142,16 @@ test('palette: Margin\'s actions are the core\'s commands, searchable, none befo
   assert.equal(rankPalette(s, 'focus play', ctx)[0].id, 'cmd:focus-space:play');
   assert.ok(!rankPalette(s, 'focus home', ctx).some((i) => i.id === 'cmd:focus-space:home'), 'the space shown: none (the core\'s)');
   assert.ok(!rankPalette(paletteState(), 'switch work', ctx).some((i) => i.kind === 'command'), 'no commands said (a state from before): none');
+});
+
+test('palette: a file\'s name is searched, with Open as the second row; a browser\'s own page says it can\'t be opened, and is never searched', () => {
+  const s = { ...paletteState(), search: { query: 'node.js', items: ['node.js download'], engine: null } };
+  const rows = rankPalette(s, 'node.js', ctx);
+  assert.deepEqual(rows.slice(0, 3).map((r) => [r.id, r.title]), [['go', 'node.js'], ['go-open', 'Open node.js'], ['suggest:0', 'node.js download']]);
+  assert.deepEqual(rows[1].action, { type: 'newTab', windowId: 1, url: 'https://node.js' });
+  assert.ok(!rankPalette(s, 'node.js tutorial', ctx).some((r) => r.id === 'go-open'));
+  const own = rankPalette(s, 'chrome://extensions', ctx);
+  assert.deepEqual(own.map((r) => [r.title, r.disabled, r.action.run]), [['Margin can’t open a browser’s own pages', true, []]]);
 });
 
 test('palette: URLs open first; in the new tab they navigate in place', () => {

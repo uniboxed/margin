@@ -1584,7 +1584,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         sectionStart: !!item.sectionStart,
         isCommand, glyph, parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
         iconLight: isCommand ? commandIcon(glyph, true, compact, ui.theme?.marks) : null,
-        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
+        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: item.disabled === true,
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });

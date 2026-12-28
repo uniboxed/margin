@@ -91,21 +91,31 @@ const engineLabel = (browserCan: Pick<P.Capabilities, 'search'> = P.capabilities
 const WITH_SCHEME = /^(https?|file|ftp):\/\//i;
 const OPAQUE_SCHEME = /^(about|data|mailto|view-source):/i;
 const LOCAL = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]\S*)?$/i;
-const DOMAIN = /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*\.?(:\d+)?([/?#]\S*)?$/i;
+// (Any script's letters: "müller.de".)
+const DOMAIN = /^([\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]*\.?(:\d+)?([/?#]\S*)?$/iu;
+// A machine of one's own, by a name kept for them or by one word with a port ("mybox:8080"): no https there.
+const OWN_MACHINE = /^(?:(?:[\p{L}\p{M}\p{N}-]+\.)+(?:localhost|local|test)\.?(:\d+)?|(?=[^:]*\p{L})[\p{L}\p{M}\p{N}-]+:\d{2,5})([/?#]\S*)?$/iu;
+// A file's name, not a site's ("node.js", "package.json"): one word whose ending is a file's and no real domain's
+// (md, sh, zip and rs are). Searched, with "Open node.js" as the second row. The core's the same (session/suggest.rs
+// FILE_ENDINGS; both held to tests/fixtures/typed-addresses.json).
+const FILE_NAME = /^[^\s/?#:]+\.(?:jsx?|mjs|cjs|tsx?|vue|json|txt|html?|s?css|csv|xml|ya?ml|toml|ini|log|sql|php|cpp|pdf|png|jpe?g|gif|svg|webp|docx?|xlsx?|pptx?|exe|dll|dmg|pkg|iso|apk|rar|gz|mp3|mp4|wav)$/i;
+// A browser's own pages: the extension can't open them, and they're nothing to search for.
+const BROWSER_PAGE = /^(?:(?:chrome|edge|brave|vivaldi|opera|firefox|moz|safari|safari-web)(?:-[a-z]+)?:\/\/|about:(?!blank$))/i;
 
 // Reserved for Margin's own fields. Never offer these to the browser or
 // search provider, including while typing an incomplete address.
 export const isLocalAddress = (input: string) => /^(?:app|margin):/i.test(input.trimStart());
 
 // Text typed into the launcher or palette → { kind: 'url', url } or
-// { kind: 'search', query } (run by the background with the browser's engine).
+// { kind: 'search', query } (run by the background with the browser's engine); null: nothing to open or search (a
+// browser's own page among them).
 function resolveInput(text: string): { kind: 'url', url: string } | { kind: 'search', query: string } | null {
   const input = (text ?? '').trim();
-  if (!input || isLocalAddress(input)) return null;
+  if (!input || isLocalAddress(input) || BROWSER_PAGE.test(input)) return null;
   if (WITH_SCHEME.test(input) || OPAQUE_SCHEME.test(input)) return { kind: 'url', url: input };
   if (!/\s/.test(input)) {
-    if (LOCAL.test(input)) return { kind: 'url', url: `http://${input}` };
-    if (DOMAIN.test(input)) return { kind: 'url', url: `https://${input}` };
+    if (LOCAL.test(input) || OWN_MACHINE.test(input)) return { kind: 'url', url: `http://${input}` };
+    if (DOMAIN.test(input) && !FILE_NAME.test(input)) return { kind: 'url', url: `https://${input}` };
   }
   return { kind: 'search', query: input };
 }
@@ -616,6 +626,10 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       action: { run: [{ name: local[2] }] },
     }];
   }
+  if (BROWSER_PAGE.test(q)) return [{
+    id: 'browser-page', kind: 'go', title: 'Margin can’t open a browser’s own pages', subtitle: '', search: false, disabled: true,
+    action: { run: [], disabled: true },
+  }];
   const now = ctx.now ?? Date.now();
   const learned = learnedOf(state);
   if (ctx.site === ACTIONS_SCOPE) {
@@ -669,6 +683,11 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     const item = r.key === GO_KEY ? go : r.key.startsWith('suggest:') ? suggested[Number(r.key.slice(8))] : found.get(r.key);
     if (item) out.push(item);
   }
+  // (A file's name can be a site's after all: it can be opened, right below its search.)
+  if (go && !isUrl && FILE_NAME.test(q)) out.splice(out.indexOf(go) + 1, 0, {
+    id: 'go-open', kind: 'go', title: `Open ${q}`, subtitle: '', badge: '', emoji: '↗', search: false,
+    action: ctx.inNewTab ? { local: 'navigate', url: `https://${q}` } : { type: 'newTab', windowId: ctx.windowId, url: `https://${q}` },
+  });
   // Four engine suggestions after the typed row can fill the whole palette.
   // Keep a matching homepage in view, including one we already offer as a
   // tab, pin or past visit. Preserve the top hit and the typed action.
