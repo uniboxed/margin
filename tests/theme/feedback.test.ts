@@ -44,11 +44,13 @@ for (const [name, engine] of ENGINES) {
         const slot = (await ev(() => T.rtLayouts())).at(-1)!;
 
         await t.test('a tab loading: its row marked, the indicator for the tab in front shown; hidden sidebar: still shown', async () => {
+          // (Windows 7's fills the address while that's in sight, as Explorer's did.)
+          const light = (id as string) === 'aero' ? '.address-fill' : sel.indicator;
           assert.equal(await ev(() => T.rtCount('.busy')), 0);
-          assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), false, 'nothing loading: no indicator');
+          assert.equal(await ev((s) => T.rtVisible(s), light), false, 'nothing loading: no indicator');
           assert.ok((await ev(() => T.rtLoading(true))) > 0);
           // Past the indicator's fade in (it can take longer than its 350 ms on a slow machine).
-          await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
+          await page.waitForFunction((s) => T.rtVisible(s), light, { timeout: scaled(3000) }).catch(() => {});
           assert.ok((await ev(() => T.rtCount('.busy'))) > 0, 'rows marked');
           if (sel.loadingRoot) assert.ok((await ev((r) => T.rtClasses(r), sel.root))!.includes('loading'));
           if (arcadiaBuilt(id)) {
@@ -63,7 +65,7 @@ for (const [name, engine] of ENGINES) {
             assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'width')), await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], [square, 'rgba(0, 0, 0, 0)', 'none']);
             assert.notEqual(await ev(() => T.rtComputed('.busy .avatar.letter', 'background-color')), 'rgba(0, 0, 0, 0)', 'tinted');
           }
-          assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');
+          assert.equal(await ev((s) => T.rtVisible(s), light), true, 'the indicator shows');
           await ev(() => T.rtSetUi({ sidebar: 'hidden' }));
           await page.waitForTimeout(350);
           await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
@@ -71,9 +73,9 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtLoading(false));
           await ev(() => T.rtSetUi({ sidebar: 'open' }));
           // Past its fade out (as long as the fade in on a slow machine).
-          await page.waitForFunction((s) => T.rtCount('.busy') === 0 && !T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
+          await page.waitForFunction((s) => T.rtCount('.busy') === 0 && !T.rtVisible(s), light, { timeout: scaled(3000) }).catch(() => {});
           assert.equal(await ev(() => T.rtCount('.busy')), 0);
-          assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), false, 'done: gone');
+          assert.equal(await ev((s) => T.rtVisible(s), light), false, 'done: gone');
         });
 
         await t.test('gestures: a pull\'s badge at the top of the page, a swipe\'s at its side; over the page, never taking the pointer', async () => {
