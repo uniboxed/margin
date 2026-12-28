@@ -7,8 +7,8 @@
 .pixel m-page-toolbar :is([data-tool=back]):enabled:active svg { transform: translateX(-2px); }
 .pixel m-page-toolbar :is([data-tool=forward]):enabled:active svg { transform: translateX(2px); }
 .pixel m-page-toolbar button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); }
-.pixel [m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 24px; }
-.pixel [m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 24px; margin-right: -4px; }
+.pixel[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 24px; }
+.pixel[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 24px; margin-right: -4px; }
 .pixel m-page-toolbar .m-tool-stop { position: absolute; }
 .pixel m-page-toolbar:not([m-loading]) .m-tool-stop, .pixel m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .pixel m-page-toolbar .m-tool-url { background: none; font: inherit; }
