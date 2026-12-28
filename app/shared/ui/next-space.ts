@@ -51,6 +51,7 @@ const SPLIT_MAX_MS = 450;
 // for this long: made again as they're needed, or the pointer comes back.
 const LAYERS = 2;
 const KEPT_MS = 120_000;
+const COOL_MS = 1500;
 // Of the other spaces' themes, this many read ahead (with the page's own, those host/overlay.ts keeps).
 const THEMES = 3;
 // What the still drawing may ask of the app: where a space's list was scrolled to.
@@ -65,7 +66,12 @@ const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: v
 const REST = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;contain:strict;visibility:hidden;opacity:0;';
 const INNER = 'position:absolute;inset:0;display:block;margin:0;padding:0;border:0;contain:strict;';
 const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;display:none;';
+// (A layer of its own under the drawing: a plain colour, its opening a shape over it, so the opening moves and nothing is painted. In
+// the drawing itself, all of that was painted anew for each step.)
+const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:none;will-change:transform;';
 const LOW = 2147483000;
+// (Nothing cut. An opening's shape added or taken off paints a drawing anew, another shape for it doesn't: always one.)
+const WHOLE = 'inset(0px)';
 
 type Layer = {
   /** The drawing: how much of it is in is `el`'s, the opening through it `inner`'s. */
@@ -140,6 +146,9 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // What a split's windows are waited for with (`come`).
   let begin: (() => void) | null = null;
   let sliding = false;
+  // The one painted already with nothing going on (`warmUp`), so a slide has no such work in it: while the pointer is over what
+  // slides, as it is for a swipe or a press on a space's chip. One at the most, and none COOL_MS after it has gone: it's as much memory as the window.
+  let warm: Layer | null = null, near = false, coolTimer: ReturnType<typeof setTimeout> | null = null;
   let sheet: CSSStyleSheet | null = null;
   let turn = 0; // (which of the two names is next)
   let pictured = false; // the app's picture is over the window
@@ -230,17 +239,15 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     el.setAttribute('style', REST);
     const inner = doc.createElement('div');
     inner.setAttribute('style', INNER);
-    el.append(inner);
+    const ground = doc.createElement('div');
+    ground.setAttribute('style', UNDER);
+    el.append(inner, ground);
     const root = inner.attachShadow({ mode: 'closed' });
     if (!sheet) {
       sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
       sheet.replaceSync(SHEETS);
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
     }
-    // (Under the background's own layer, which is as low as can be: before it, as low.)
-    const ground = doc.createElement('div');
-    ground.setAttribute('style', GROUND);
-    root.append(ground);
     root.adoptedStyleSheets = [sheet];
     doc.documentElement.append(el);
     const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], scheme: null, made: [] } as unknown as Layer;
@@ -278,7 +285,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const [madeBase, madeTheme] = layer.made;
     layer.root.adoptedStyleSheets = [...others, ...sheets.map((s) => (s === base ? madeBase ?? s : s === layer.theme.sheet ? madeTheme ?? s : s))];
   }
-  const schemeChanged = () => { for (const l of layers) if (l.shown) dress(l); };
+  const schemeChanged = () => { for (const l of layers) if (l.shown || l === warm) dress(l); };
   pageDark?.addEventListener?.('change', schemeChanged);
 
   // ---- the drawings kept ----
@@ -301,13 +308,33 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   }
   there = performance.now();
   dropTimer = setTimeout(later, KEPT_MS);
-  doc.addEventListener('pointerover', seen, { capture: true, passive: true });
+  const pointed = (e: Event) => {
+    seen();
+    const on = e.type === 'pointerover' && e.target instanceof Element && !!e.target.closest('[m-swipe]');
+    if (on === near) return;
+    near = on;
+    clearTimeout(coolTimer!);
+    if (on) ahead(); else coolTimer = setTimeout(cool, COOL_MS);
+  };
+  doc.addEventListener('pointerover', pointed, { capture: true, passive: true });
+  doc.documentElement.addEventListener('pointerleave', pointed, { passive: true });
+  function cool() { if (warm) hide(warm); }
+  /** Nothing goes on, the neighbours are drawn: the one used last is painted. */
+  function warmUp() {
+    if (warm || !near || sliding || stack.length || layers.some((l) => l.shown)) return;
+    const layer = layers.find((l) => otherTheme(l.space) === l.theme.id);
+    if (!layer) return;
+    warm = layer;
+    layer.el.setAttribute('m-ready', '');
+    paint(layer);
+  }
 
   function drop(layer: Layer) {
     const at = layers.indexOf(layer);
     if (at >= 0) layers.splice(at, 1);
     stack = stack.filter((l) => l !== layer);
     if (aim === layer) aim = null;
+    if (warm === layer) warm = null;
     layer.runtime.destroy();
     layer.el.remove();
   }
@@ -382,14 +409,27 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     layer.shown = true;
     layer.from = layer.to = layer.ms = 0;
     layer.circle = null;
-    layer.el.style.willChange = 'opacity';
-    layer.el.style.visibility = 'visible';
+    if (warm !== layer) cool();
+    warm = null;
+    layer.el.removeAttribute('m-ready');
+    paint(layer);
+  }
+  /** Painted, out of sight, all its layers as they'll be on its way in: none is added, taken off or painted anew as it begins. */
+  function paint(layer: Layer) {
+    const { style } = layer.el;
+    style.willChange = 'opacity';
+    style.visibility = 'visible';
+    style.zIndex = String(LOW + stack.length);
+    layer.inner.style.clipPath = WHOLE;
+    layer.ground.style.display = 'block';
     dress(layer);
     grounds(layer);
   }
   function hide(layer: Layer) {
-    if (!layer.shown) return;
+    if (!layer.shown && warm !== layer) return;
     layer.shown = false;
+    if (warm === layer) warm = null;
+    layer.el.removeAttribute('m-ready');
     const { style } = layer.el;
     style.animation = style.willChange = style.clipPath = layer.inner.style.clipPath = '';
     style.visibility = 'hidden';
@@ -422,7 +462,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     layer.runtime.groundHoles(holes, said && filled);
     const { style } = layer.ground, color = hasBackground(layer) ? null : area?.fills?.find((c) => typeof c === 'string') ?? area?.under;
     // (Round one window the app's own ground is there, in the colour told with its place; none round a square page.)
-    style.display = color && area && (way || holes.length !== 1 || !said) ? 'block' : 'none';
+    style.visibility = color && area && (way || holes.length !== 1 || !said) ? '' : 'hidden'; // (its layer stays)
     if (!color || !area) return;
     style.backgroundColor = color;
     const { insets: i, container: c } = area;
@@ -497,7 +537,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   function moved() {
     if (!way) return;
     way = null;
-    for (const l of stack) { l.inner.style.clipPath = ''; grounds(l); }
+    for (const l of stack) { l.inner.style.clipPath = WHOLE; grounds(l); }
     cut(null, null);
     ownGround.remove();
     for (const which of ['old', 'next'] as const) { rims[which]?.els.forEach(unrim); rims[which] = null; }
@@ -679,7 +719,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** What's over the page goes back, from as far in as it is: the page's own drawing is under it. */
   function back() {
     if (taken) return rest();
-    if (!aim) { if (!stack.length) for (const l of layers) hide(l); return; }
+    if (!aim) { if (!stack.length) for (const l of layers) if (l !== warm) hide(l); return; }
     const most = Math.max(...stack.map((l) => inAt(l)));
     aim = null;
     whole = false;
@@ -734,7 +774,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   for (const type of presses) doc.addEventListener(type, pressed, true);
 
   return {
-    otherTheme, early, readThemes, arm, come, arrived, follow,
+    otherTheme, early, readThemes, warmUp, arm, come, arrived, follow,
     /** The app has said something of the state or of its page (`follow` once the page has drawn it). */
     stateChanged() { said++; },
     /** Whether a space's light or dark isn't the page's own: the window turns to it as the app switches. */
@@ -743,7 +783,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     slides(on: boolean) {
       sliding = on;
       if (on) back();
-      else if (!aim) for (const l of layers) if (!stack.includes(l)) hide(l);
+      else if (!aim) for (const l of layers) if (!stack.includes(l) && l !== warm) hide(l);
     },
     /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
     still() { if (stack.length) rest(); },
@@ -779,8 +819,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     destroy() {
       rest();
       clearTimeout(dropTimer!);
+      clearTimeout(coolTimer!);
       pageDark?.removeEventListener?.('change', schemeChanged);
-      doc.removeEventListener('pointerover', seen, true);
+      doc.removeEventListener('pointerover', pointed, true);
+      doc.documentElement.removeEventListener('pointerleave', pointed);
       for (const type of presses) doc.removeEventListener(type, pressed, true);
       for (const l of [...layers]) drop(l);
       if (sheet) doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== sheet);

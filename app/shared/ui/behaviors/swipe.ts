@@ -254,6 +254,7 @@ export function installSwipe(rt: Rt) {
       if (drew) return prepareAhead();
       drew = !!rt.next?.early(id);
     }
+    if (ahead) rt.next?.warmUp();
     if (ahead) rt.next?.readThemes(spaces.map((sp, i) => ({ id: sp.id, far: Math.abs(i - at) })).sort((a, b) => a.far - b.far).map((sp) => sp.id));
   }
   function ghost(s: NonNullable<typeof swiping>, dir: string) {
