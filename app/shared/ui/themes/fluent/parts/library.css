@@ -6,6 +6,8 @@
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.fluent[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
 
+.arcadia.fluent:not(.library-wide, [m-library-wide-slide]) .library { background: transparent; }
+
 .fluent .library .lib-rail { position: absolute; left: 8px; top: 6px; bottom: 50px; width: 72px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .fluent .library .lib-section { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: 72px; height: clamp(46px, 8.6vh, 60px); padding: 0; border-radius: 4px; background: none; color: var(--fg); }
 .fluent .library .lib-section::before { content: none; }

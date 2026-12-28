@@ -123,11 +123,11 @@
   background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-color) 15%, transparent), transparent), radial-gradient(farthest-side at var(--mica-far) 100%, color-mix(in srgb, oklch(from var(--space-color) l c calc(h + 55)) 11%, transparent), transparent);
 }
 .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
-  left: var(--k-x); right: auto; width: 100vw; --cut: var(--width);
+  left: var(--k-x); right: auto; width: 100vw; --over: max(var(--width), var(--library-width) * var(--lib-p)); --cut: var(--over);
   clip-path: polygon(0 0, 100% 0, 100% var(--k-top), var(--cut) var(--k-top), var(--cut) calc(100% - var(--k-foot)), 100% calc(100% - var(--k-foot)), 100% 100%, 0 100%);
 }
 .arcadia.fluent[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
-  --cut: calc(100% - var(--width));
+  --cut: calc(100% - var(--over));
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 calc(100% - var(--k-foot)), var(--cut) calc(100% - var(--k-foot)), var(--cut) var(--k-top), 0 var(--k-top));
 }
 /* The page: a layer on it, its corner by the pane round, the window's edges its own. */
