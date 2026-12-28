@@ -35,4 +35,4 @@
 .arcadia.material m-site-panel[m-pointed] { overflow: visible; }
 .arcadia.material m-site-panel button[aria-expanded="true"] { background: color-mix(in srgb, var(--on-surface) 12%, var(--sc-high)); }
 .arcadia.material m-site-panel button:enabled:active { border-radius: 12px; }
-@media (prefers-reduced-motion: no-preference) { .arcadia.material m-site-panel { transform-origin: 50% 0; animation: material-open 220ms var(--emph); } }
+@media (prefers-reduced-motion: no-preference) { .arcadia.material m-site-panel { transform-origin: 50% 0; animation: material-drop 220ms var(--emph); } }
