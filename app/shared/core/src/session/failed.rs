@@ -171,9 +171,10 @@ impl Core {
     /// meanwhile, for the page picked. (Nothing was seen of the pick until its copy had linked; asked again from its card,
     /// the card stood there as if nothing had been pressed.)
     pub(crate) fn starts_for(&self, w: i64, item: &str, browser: &str) {
-        // (At Margin's start its loader is there from its first frame: start.rs `resume_last`.)
-        if self.hosting().is_some_and(|h| h != w) || self.resuming() == Some(w) || self.ports.window(Some(w)).is_none()
-        {
+        // (At Margin's start its loader is there from its first frame: start.rs `resume_last`. Another page picked since
+        // has its own: the one shown last isn't given up yet, and its words stayed for as long as the browser took.)
+        let resumed = self.resuming() == Some(w) && self.start(|s| s.first.as_deref() == Some(item));
+        if self.hosting().is_some_and(|h| h != w) || resumed || self.ports.window(Some(w)).is_none() {
             return;
         }
         let label = self.title_of(item).unwrap_or_else(|| browsers::name(browser).into());
