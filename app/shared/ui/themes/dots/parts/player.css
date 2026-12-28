@@ -4,9 +4,12 @@
 .dots .mini-card { position: relative; flex: none; height: 80px; border-radius: 22px; background: var(--card); box-shadow: var(--line); }
 .dots .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; }
 .dots .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
-/* (More than one: a dot for each, at the widget's top.) */
-.dots .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; z-index: 1; left: calc(50% - 7px); top: 4px; width: 14px; height: 3px; background: radial-gradient(circle, var(--k-muted) 1.2px, transparent 1.6px) 0 0 / 5px 3px; }
-.dots .mini-info { position: absolute; left: 0; right: 0; top: 0; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left; color: inherit; border-radius: 22px 22px 0 0; }
+/* (More than one: the next widget's edge shows over the first. Open they are one tall widget, a line of dots between them.) */
+.dots .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; z-index: -1; inset: -5px 12px auto; height: 40px; border-radius: 20px; background: var(--card); box-shadow: var(--line); }
+.dots .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { gap: 0; background: var(--card); box-shadow: var(--line), var(--k-shadow); }
+.dots .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) > .mini-card { background: none; box-shadow: none; }
+.dots .mini-player .mini-card ~ .mini-card::after { content: ""; position: absolute; inset: auto 14px -1px; height: 3px; background: var(--dotted); pointer-events: none; }
+.dots .mini-info { position: absolute; left: 0; right: 0; top: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left; color: inherit; border-radius: 18px; }
 .dots .mini-art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; object-fit: cover; }
 .dots .mini-art.small { padding: 3px; border-radius: 0; object-fit: contain; }
 .dots .mini-art.letter { font-size: 13px; }
@@ -14,10 +17,10 @@
 .dots .mini-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 16px; }
 .dots .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); font-size: 12px; line-height: 15px; }
 .dots .mini-card:is(:hover, :has(:focus-visible)) .mini-text { margin-right: 22px; }
-.dots .mini-controls { position: absolute; right: 8px; bottom: 7px; display: flex; }
+.dots .mini-controls { position: absolute; right: 8px; bottom: 5px; display: flex; }
 .dots :is(.mini-btn, .mini-dismiss) { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: var(--k-fg); }
 .dots .mini-btn svg.k-i { width: 18px; height: 18px; }
-.dots .mini-dismiss { position: absolute; top: 7px; right: 8px; visibility: hidden; }
+.dots .mini-dismiss { position: absolute; top: 9px; right: 8px; visibility: hidden; }
 .dots .mini-dismiss svg.k-i { width: 18px; height: 18px; }
 .dots .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { visibility: visible; }
 .dots :is(.mini-btn, .mini-dismiss):enabled:hover { background: var(--k-active); }
@@ -27,7 +30,7 @@
 .dots .mini-btn:not(.muted) .k-off, .dots .mini-btn.muted .k-i:not(.k-off) { display: none; }
 .dots.creating .margin-sidebar .mini-player { display: none; }
 /* The meter: columns of lit dots behind an edge, each as high as it's moved up; the field shows the unlit ones. */
-.dots .dots-meter { position: absolute; left: 14px; right: 130px; bottom: 11px; max-width: 64px; height: 20px; overflow: hidden; display: flex; background: radial-gradient(circle, var(--unlit) 1.5px, transparent 1.9px) 0 0 / 4px 4px; pointer-events: none; }
+.dots .dots-meter { position: absolute; left: 14px; right: 130px; bottom: 10px; max-width: 64px; height: 20px; overflow: hidden; display: flex; background: radial-gradient(circle, var(--unlit) 1.5px, transparent 1.9px) 0 0 / 4px 4px; pointer-events: none; }
 .dots .dots-meter i { flex: none; width: 4px; height: 20px; background: radial-gradient(circle, var(--k-fg) 1.5px, transparent 1.9px) 0 0 / 4px 4px; transform: translateY(8px); }
 .dots .dots-meter i:nth-child(3n+1) { transform: translateY(12px); }
 .dots .dots-meter i:nth-child(5n+3) { transform: translateY(4px); }

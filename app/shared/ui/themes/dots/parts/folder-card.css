@@ -9,6 +9,7 @@
 .dots .folder-tabs { min-height: 0; border-radius: 19px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .dots .folder-tab { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 14px 0 13px; border-radius: 23px; color: inherit; text-align: left; }
 .dots .folder-tab .avatar { flex: none; width: 18px; height: 18px; margin: 0; }
+.dots .folder-tab[m-chosen] img.avatar:not(.app) { box-sizing: border-box; width: 24px; height: 24px; margin: 0 -3px; padding: 4px; border-radius: 50%; background: #fff; }
 .dots .folder-tab .avatar.app { width: 24px; height: 24px; margin: 0 -3px; }
 .dots .folder-tab .avatar.letter { border-radius: 50%; font-size: 11px; }
 .dots .folder-tab[m-chosen] { background: var(--turned); color: var(--on-turned); }
@@ -18,7 +19,7 @@
 .dots .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
 .dots .folder-words > small { color: var(--k-muted); font-size: 12px; font-weight: 450; line-height: 15px; }
 .dots .folder-tab:is([m-chosen], :active) small { color: inherit; }
-.dots .folder-none { margin: 0; padding: 10px 14px 14px; color: var(--k-muted); text-align: center; font: 15px/18px var(--matrix); }
+.dots .folder-none { margin: 0; padding: 10px 14px 14px; color: var(--dim); text-align: center; font: 15px/18px var(--matrix); }
 @media (prefers-contrast: more) { .dots .folder-card { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
 @media (prefers-reduced-motion: no-preference) {
   .dots m-folder-card:not([m-closing]) .folder-card { animation: dots-pop 160ms var(--d-out); }

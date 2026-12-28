@@ -19,7 +19,7 @@
 .dots .window-controls { flex: none; display: flex; width: 66px; height: 30px; margin: 0 4px 0 0; padding: 0; color: var(--ink, var(--k-fg)); }
 .dots .window-button { flex: none; display: grid; place-items: center; width: 22px; height: 30px; padding: 0; border-radius: 11px; outline: 0; color: inherit; }
 .dots .window-button svg { width: 12px; height: 12px; overflow: visible; border-radius: 0; background: none; }
-.dots .window-button .whole { fill: currentColor; opacity: .34; }
+.dots .window-button .whole { fill: currentColor; stroke: none; opacity: .34; }
 .dots .window-close .whole { fill: var(--red); opacity: 1; }
 .dots .window-button .sign { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0; }
 .dots .window-controls:is(:hover, :has(:focus-visible)) .whole { opacity: 0; }

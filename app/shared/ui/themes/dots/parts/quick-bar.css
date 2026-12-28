@@ -4,7 +4,7 @@
 .dots.quick-bar-root .quick-lights { gap: 0; margin: 0; }
 .dots.quick-bar-root .quick-light { display: grid; place-items: center; width: 22px; height: 30px; border: 0; border-radius: 11px; background: none; color: inherit; }
 .dots.quick-bar-root .quick-light svg { width: 12px; height: 12px; overflow: visible; }
-.dots .quick-light .whole { fill: currentColor; opacity: .34; }
+.dots .quick-light .whole { fill: currentColor; stroke: none; opacity: .34; }
 .dots .quick-close .whole { fill: var(--red); opacity: 1; }
 .dots .quick-light .sign { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0; }
 .dots .quick-lights:has([m-hover], :focus-visible) .whole { opacity: 0; }
@@ -52,7 +52,7 @@
 .dots .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 20px; font-size: 16px; }
 .dots .iconless > .quick-tile::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--row-color, currentColor); }
 .dots .quick-label { font-size: 15px; font-weight: 500; }
-.dots .quick-none { margin: 0; padding: 8px 14px 12px; color: var(--k-muted); font: 15px/18px var(--matrix); text-align: center; }
+.dots .quick-none { margin: 0; padding: 8px 14px 12px; color: var(--dim); font: 15px/18px var(--matrix); text-align: center; }
 @media (max-width: 530px) {
   .dots :is(.quick-open kbd, .quick-profile) { display: none; }
   .dots .quick-host { max-width: 100%; }

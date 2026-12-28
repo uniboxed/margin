@@ -7,6 +7,9 @@
 .dots .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
 .dots .palette { --rows: 6; --top: max(8px, calc(50% - 190px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(680px, calc(100% + var(--layer-left) - 24px)); max-height: calc(100% - var(--top) - 8px); padding: 8px; border-radius: 28px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); font: 450 15px/20px var(--k-font); direction: ltr; user-select: none; -webkit-font-smoothing: antialiased; }
 .arcadia.dots[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+/* (Over a new tab it stands under the time, in the page's middle.) */
+.arcadia.dots.newtab:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette { left: calc(50% - var(--frame-inset) / 2); width: min(680px, calc(100% - 24px)); }
+.arcadia.dots.newtab[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette { left: calc(50% + var(--frame-inset) / 2); }
 @media (max-height: 440px) { .dots .palette { --rows: 4; } }
 @media (max-height: 340px) { .dots .palette { --rows: 3; } }
 
@@ -15,7 +18,7 @@
 .dots .palette .search > :is(svg.k-i, .field-icon) { flex: none; width: 27px; height: 27px; }
 .dots .palette .field-icon { box-sizing: border-box; padding: 2px; border-radius: 8px; background: light-dark(#f7f7f8, #000); }
 .dots .palette .query { flex: 1; min-width: 0; height: 33px; padding: 0; border: 0; background: none; color: var(--k-fg); caret-color: var(--red); font: 30px/33px var(--matrix); outline: none; }
-.dots .palette .query::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .palette .query::placeholder { color: var(--dim); opacity: 1; }
 .dots .palette .query::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
 @media (max-width: 560px) { .dots .palette .query { font-size: 20px; } }
 /* A site chosen to search: its name in its own color; what Tab would do. */
@@ -36,7 +39,7 @@
 .dots .palette .result[aria-selected="true"] { background: var(--turned); color: var(--on-turned); }
 .dots .palette .result:active { opacity: .85; }
 .dots .palette .result.disabled > * { opacity: .5; }
-.dots .palette .result.empty { justify-content: center; padding: 0; color: var(--k-muted); font: 20px/22px var(--matrix); }
+.dots .palette .result.empty { justify-content: center; padding: 0; color: var(--dim); font: 20px/22px var(--matrix); }
 .dots .palette .result-section { display: flex; align-items: center; height: 32px; padding: 0 14px; color: var(--k-muted); font-size: 13px; font-weight: 600; }
 .dots .palette .result svg { pointer-events: none; }
 

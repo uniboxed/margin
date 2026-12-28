@@ -7,7 +7,7 @@
 /* The display. Its dots are 3 apart; the name's are the same size and fall on them. */
 .dots .dots-display { --p: 3px; position: relative; flex: none; height: var(--k-title-room); margin: 2px 0 8px; overflow: clip; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); color: var(--k-fg); }
 .dots .dots-display::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--line); pointer-events: none; }
-.dots .dots-status { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; color: var(--k-muted); font: 15px/18px var(--matrix); white-space: nowrap; pointer-events: none; }
+.dots .dots-status { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; color: var(--dim); font: 15px/18px var(--matrix); white-space: nowrap; pointer-events: none; }
 
 .dots .margin-sidebar.m-swiping { overflow: clip; }
 .dots .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }

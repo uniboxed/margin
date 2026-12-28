@@ -10,7 +10,7 @@
 .dots .library > .lib-drag.end { display: none; }
 
 .dots .lib-rail { position: absolute; top: 42px; left: var(--pad); display: grid; grid-template-columns: repeat(7, minmax(0, 48px)); justify-content: space-between; gap: 6px; box-sizing: border-box; width: calc(var(--library-width) - 2 * var(--pad)); padding-top: 74px; }
-.dots .lib-display { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; box-sizing: border-box; height: 66px; padding: 9px 12px 0; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); box-shadow: var(--line); color: var(--k-muted); font: 15px/18px var(--matrix); }
+.dots .lib-display { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; box-sizing: border-box; height: 66px; padding: 9px 12px 0; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); box-shadow: var(--line); color: var(--dim); font: 15px/18px var(--matrix); }
 .dots .lib-section { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .lib-section:hover { background: var(--k-field-hover); }
 .dots .lib-section.active { background: var(--turned); box-shadow: none; color: var(--on-turned); }

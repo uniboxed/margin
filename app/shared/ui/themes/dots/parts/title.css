@@ -2,7 +2,7 @@
 .dots .margin-sidebar .space-title { position: relative; display: flex; align-items: center; height: var(--k-title-room); padding: 27px 12px 0; color: var(--k-fg); font: 30px/33px var(--matrix); white-space: nowrap; }
 .dots .margin-sidebar .space-title > .emoji { display: none; }
 .dots .margin-sidebar .space-title > .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; }
-.dots .margin-sidebar .dots-count { flex: none; margin: 0 -3px 0 9px; color: var(--k-muted); }
+.dots .margin-sidebar .dots-count { flex: none; margin: 0 -3px 0 9px; color: var(--dim); }
 /* What it can do, in the count's place. */
 .dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { position: absolute; top: 28px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 14px; background: var(--card); color: var(--k-fg); visibility: hidden; }
 .dots .margin-sidebar .title-chevron { right: 38px; }
