@@ -63,7 +63,7 @@ test('rows: icons from the stored favicons, a letter and color without one, slee
   assert.equal(row(14).letter, 'N');
   assert.match(row(14).color, /^hsl\(\d+ 55% 48%\)$/);
   assert.equal(row(15).title, 'https://shop.example/', 'no title: its address (as Arcadia)');
-  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'title', 'url']);
+  assert.deepEqual(Object.keys(row(12)).sort(), ['active', 'asleep', 'audible', 'away', 'behind', 'color', 'hasCustomTitle', 'host', 'icon', 'id', 'isApp', 'kind', 'letter', 'loading', 'muted', 'notOpen', 'open', 'pinned', 'sound', 'title', 'url']);
   assert.deepEqual([pin('pa').open, pin('pa').tabId, pin('pa').asleep, pin('pa').nested], [true, 11, true, true], 'a pin open in a sleeping tab');
   assert.deepEqual([pin('pb').open, pin('pb').tabId, pin('pb').active], [false, null, false], 'a pin not open');
   assert.deepEqual([pin('pc').active, pin('pc').folderId], [true, 'f2']);
@@ -366,6 +366,19 @@ test('a tab playing sound: its row marked, and unmarked when it stops', () => {
   const row = (state: ViewModelInput['state']) => build(state).space.today.find((r) => r.id === 31);
   assert.equal(row(tab(true))?.audible, true, 'its row marked');
   assert.equal(row(tab())?.audible, false);
+});
+
+test('a row\'s speaker says what it does: Mute Tab while it plays, Unmute Tab for a muted one, silent or not; in a split\'s row and the player too', () => {
+  const tab = (id: number, extra = {}) => ({ id, windowId: W, url: `https://t${id}.test/`, title: `t${id}`, active: id === 1, ...extra });
+  const vm = build(plainState({
+    tabs: [tab(1), tab(2, { audible: true }), tab(3, { audible: true, muted: true }), tab(4, { muted: true }), tab(5, { audible: true }), tab(6, { muted: true }), tab(7, { audible: true, pinnedBy: 'p' })],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t7.test/', title: 'Pinned', pos: 0 }],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-5', 't-6'], ratios: [0.5, 0.5] }],
+  }), { media: [{ id: 'tab:3', source: 'tab', tabId: 3, title: 'A song', subtitle: '', artwork: null, playing: true, muted: true, canPrev: false, canNext: false, updatedAt: Date.now() + 1000, pausedAt: null }] as UiState['media'] });
+  assert.deepEqual(Object.fromEntries(vm.space.today.map((t) => [t.id, t.sound])), { 1: '', 2: 'Mute Tab', 3: 'Unmute Tab', 4: 'Unmute Tab' });
+  assert.equal(vm.space.pins[0].sound, 'Mute Tab');
+  assert.deepEqual(vm.space.splits[0].panes.map((p) => [p.audible, p.muted, p.sound]), [[true, false, 'Mute Tab'], [false, true, 'Unmute Tab']]);
+  assert.deepEqual([vm.media?.tabId, vm.media?.sound], [3, 'Unmute Tab']);
 });
 
 test('dedicated Settings shows its controls without start-page sections in every theme', () => {

@@ -167,26 +167,30 @@ export type ViewModelInput = {
 export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
   : /^margin:\/\/(settings|brief|themes)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
+/** What a row's speaker does, its name and tooltip; '' for a row with none. A muted tab keeps its speaker, crossed out, when it
+ *  falls silent: browsers differ in whether a muted tab still counts as playing, and it's the way to its sound. */
+export type RowSound = '' | 'Mute Tab' | 'Unmute Tab';
+const soundOf = (tab: { audible?: unknown, muted?: unknown } | null | undefined): RowSound => (tab?.muted ? 'Unmute Tab' : tab?.audible ? 'Mute Tab' : '');
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
   depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
   /** The row above it in the list as drawn is a tab of the same site (Transit draws such a run as one). */
   sameSite?: boolean,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean, pinned: false,
   open: boolean, notOpen: boolean, hasCustomTitle: boolean,
 };
 export type PinRow = Face & {
   kind: 'pin', isFolder: false, id: string, folderId: string | null, nested: boolean, depth: number,
   tabId: number | null, open: boolean, active: boolean, behind: boolean, away: boolean,
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: true,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean, pinned: true,
 };
 export type FavoriteRow = Face & {
   kind: 'favorite', id: string, scope: string,
   tabId: number | null, open: boolean, active: boolean, behind: boolean, away: boolean,
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
-  audible: boolean, muted: boolean, asleep: boolean, loading: boolean,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean,
 };
 /** `columns`: how many tiles side by side, as Arc balances them; `few`: in a sidebar too narrow for that many. */
 export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number, few: number };
@@ -202,6 +206,7 @@ export type FolderCardView = {
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
+  audible: boolean, muted: boolean, sound: RowSound, asleep: boolean,
 };
 export type SplitRow = {
   kind: 'split', isSplit: true, id: string, axis: 'horizontal' | 'vertical',
@@ -327,7 +332,9 @@ export type PaletteRow = {
 export type CommandPartRow = { id: string, text: string, isText: boolean, isSpace: boolean, isFolder: boolean, emoji: string, color: string };
 export type MenuRow = { id: string, label: string, separator: boolean, danger: boolean, confirming: boolean,
   /** Drawn, doing nothing (Arc's Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
-  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string };
+  inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string,
+  /** A folder's or a space's own icon, '' for one with none; null for any other row (ui/behaviors/menu-items.ts). */
+  mark: string | null };
 export type EditorView = {
   id: string, name: string, emoji: string, color: string,
   colors: { id: string, color: string, selected: boolean }[],
@@ -346,6 +353,8 @@ export type MediaView = {
   id: string, source: 'tab' | 'app', tabId: number | string | null,
   title: string, subtitle: string, artwork: string | null, icon: string | null,
   letter: string, color: string, playing: boolean, paused: boolean, muted: boolean,
+  /** Its speaker's name and tooltip. */
+  sound: 'Mute' | 'Unmute' | 'Mute Tab' | 'Unmute Tab',
   canPrev: boolean, canNext: boolean,
 };
 type QuickSuggestion = Face & { id: string, selected: boolean, source: string };
@@ -548,6 +557,7 @@ function tabRow(state: State, t: any): TabRow {
     away: open && !!t.away,
     audible: open && !!t.audible,
     muted: open && !!t.muted,
+    sound: open ? soundOf(t) : '',
     asleep: open && !!t.sleeping,
     loading: open && isLoading(t),
     pinned: false,
@@ -580,6 +590,7 @@ function pinRow(state: State, p: any, nested: boolean, depth: number = nested ? 
     hasCustomTitle: !!custom,
     audible: !!tab?.audible,
     muted: !!tab?.muted,
+    sound: soundOf(tab),
     asleep: !!tab?.sleeping,
     loading: isLoading(tab),
     pinned: true,
@@ -604,6 +615,7 @@ function favoriteRow(state: State, f: any): FavoriteRow {
     hasCustomTitle: !!custom,
     audible: !!live?.audible,
     muted: !!live?.muted,
+    sound: soundOf(live),
     asleep: !!live?.sleeping,
     loading: isLoading(live),
   };
@@ -824,6 +836,10 @@ function fresh(input: ViewModelInput): ViewModel {
           || !!(kept && kept.id === ui.switchingTo),
         ratio,
         percent: Math.round(ratio * 1000) / 10,
+        audible: !!live?.audible,
+        muted: !!live?.muted,
+        sound: soundOf(live),
+        asleep: !!live?.sleeping,
       });
     });
     if (panes.length < 2) continue;
@@ -997,8 +1013,11 @@ function fresh(input: ViewModelInput): ViewModel {
       const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-        const icon = arcadiaBuilt(ui.theme?.id) ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
-        return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
+        const built = arcadiaBuilt(ui.theme?.id);
+        const icon = built ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+        // (Where Margin draws the rows' icons, a folder's or a space's own is one of them, and out of its words.)
+        const own = built && i.plain !== undefined ? { label: i.plain, hint: i.hint && i.plain, keys: i.chosen ? '✓' : i.keys } : i;
+        return { id: i.id, label: confirming ? CONFIRM_LABEL : own.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: own.hint ?? '', keys: own.keys ?? '', hasKeys: !!own.keys, icon: icon ?? '', mark: i.mark ?? null };
       });
       const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
       const parent = split < 0 ? rows : rows.slice(0, split);
@@ -1147,6 +1166,7 @@ function fresh(input: ViewModelInput): ViewModel {
       playing: !!pickedMedia.playing,
       paused: !pickedMedia.playing,
       muted: !!pickedMedia.muted,
+      sound: `${pickedMedia.muted ? 'Unmute' : 'Mute'}${pickedMedia.source === 'tab' ? ' Tab' : ''}`,
       canPrev: !!pickedMedia.canPrev,
       canNext: !!pickedMedia.canNext,
     });

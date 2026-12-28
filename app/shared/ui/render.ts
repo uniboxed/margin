@@ -300,7 +300,8 @@ m-toast[m-default]{position:fixed;left:50%;top:18px;transform:translateX(-50%);z
 @media (prefers-reduced-motion:reduce){m-toast[m-default]{animation:none}}
 m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:Canvas;color:CanvasText;font:13px/1.3 system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s linear,visibility 0s linear .12s}
 [m-page-state="loading"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:.55;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:none;transition:none}
+[m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-icon]{opacity:.55}
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
 [m-page-state="minimized"]>m-page-loader[m-default],[m-page-state="outside"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin],[m-page-state="outside"]>m-page-loader[m-default]>[m-loader-spin]{display:none}

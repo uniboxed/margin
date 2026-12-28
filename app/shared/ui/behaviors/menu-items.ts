@@ -17,6 +17,12 @@ import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.
 import { smartState } from '../brief-settings.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 
+// What a menu says of a folder or a space, by its name, with the icon the person gave it.
+const placed = (words: string, emoji: string | null | undefined, name: string) => {
+  const mark = (emoji ?? '').trim();
+  return { label: `${words} ${mark ? `${mark} ` : ''}${name}`.trim(), extra: { mark, plain: `${words} ${name}`.trim() } };
+};
+
 // Margin.app's key for a new split (Settings' `appKeys.addSplit`, ⌃⇧= by default), '' when it's off.
 const splitKeys = (settings: unknown) => formatAppKey('addSplit', appKeysFor(settings).addSplit);
 import { matchAirTrafficRule } from '../../../../extension/shared/air-traffic.ts';
@@ -25,10 +31,15 @@ import { matchAirTrafficRule } from '../../../../extension/shared/air-traffic.ts
 export const SPACE_COLORS = Object.freeze(['#6c5ce7', '#0984e3', '#00b894', '#fdcb6e', '#e17055', '#d63031', '#e84393', '#636e72']);
 
 export type MenuItem = { id: string, label: string, separator: boolean, danger: boolean, confirm: boolean, action: string | null, arg?: any,
+  /** The one that's so now, of several to choose from. */
+  chosen?: boolean,
   /** Drawn, doing nothing (a feature Margin doesn't have yet: Arc's "+"); `hint` says so. */
   inert?: boolean, hint?: string, group?: string,
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
-  keys?: string, icon?: string };
+  keys?: string, icon?: string,
+  /** A folder's or a space's own icon ('' for one with none), and the label without it: for a menu that draws icons, where
+   *  it goes in the icon's place (one with none: the theme's own folder, a space's dot). `label` has it in its words. */
+  mark?: string, plain?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
 export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
 
@@ -45,6 +56,10 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   let n = 0;
   let s = 0;
   const item = (label: string, action: string, arg?: unknown, extra = {}) => list.push({ id: `i${n++}`, label, separator: false, danger: false, confirm: false, action, ...(arg === undefined ? {} : { arg }), ...extra });
+  const place = (words: string, emoji: string | null | undefined, name: string, action: string, arg: unknown) => {
+    const { label, extra } = placed(words, emoji, name);
+    item(label, action, arg, extra);
+  };
   const separator = () => { if (list.length && !list.at(-1)!.separator) list.push({ id: `s${s++}`, label: '', separator: true, danger: false, confirm: false, action: null }); };
   // (A split names its panes by their items: an open tab's `mid`, never its number.)
   const paneOf = (tabId: unknown) => state.tabs?.[tabId as number]?.mid ?? String(tabId);
@@ -89,7 +104,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       seen.add(parent);
       parent = row.parentId;
     }
-    return (folder.emoji || '📁') + ' ' + path.join(' › ');
+    return path.join(' › ');
   };
   if (target.selection) {
     const group = target.selection;
@@ -98,17 +113,20 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     const keys = (command: string) => commandKeys(command, state.settings, features?.shortcuts);
     // Name each command by its operation and destination. A state push that
     // removes a destination must never turn the same click into another edit.
-    const add = (label: string, action: string, arg?: { folder?: string | null, space?: string }, shortcut?: string) => {
-      item(label, action, arg, { id: action.replace('.', '-') + (arg?.folder || arg?.space ? ':' + (arg.folder || arg.space) : ''), keys: shortcut });
+    const add = (label: string, action: string, arg?: { folder?: string | null, space?: string }, shortcut?: string, extra = {}) => {
+      item(label, action, arg, { ...extra, id: action.replace('.', '-') + (arg?.folder || arg?.space ? ':' + (arg.folder || arg.space) : ''), keys: shortcut });
     };
     if (group.loose) add('Pin ' + tabs, 'tab.pin', undefined, keys('toggle-pin'));
     if (group.pinned) add('Unpin ' + tabs, 'tab.unpin', undefined, keys('toggle-pin'));
     add('New Folder with ' + tabs, 'folder.new');
-    for (const f of folders) add((group.loose ? 'Pin to ' : 'Move to ') + destination(f),
-      group.loose ? 'tab.pinAt' : 'pin.move', { folder: f.id });
+    const to = (words: string, emoji: string | null | undefined, name: string, action: string, arg: { folder?: string, space?: string }) => {
+      const { label, extra } = placed(words, emoji, name);
+      add(label, action, arg, undefined, extra);
+    };
+    for (const f of folders) to(group.loose ? 'Pin to' : 'Move to', f.emoji, destination(f), group.loose ? 'tab.pinAt' : 'pin.move', { folder: f.id });
     if (group.pinned && group.inFolder) add('Remove from Folder', 'pin.move', { folder: null });
     if (group.loose) for (const sp of state.spaces ?? []) {
-      if (sp.id !== space.id) add('Move to ' + (sp.emoji ? sp.emoji + ' ' : '') + sp.name, 'tab.moveToSpace', { space: sp.id });
+      if (sp.id !== space.id) to('Move to', sp.emoji, sp.name, 'tab.moveToSpace', { space: sp.id });
     }
     if (group.canSplit) add('Open in Split View', 'split.add', undefined, splitKeys(state.settings));
     separator();
@@ -162,7 +180,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       for (const [emoji, name] of [['', 'Default Folder'], ['⭐', 'Star'], ['💼', 'Work'], ['📚', 'Reading'], ['💡', 'Ideas'],
         ['🎨', 'Design'], ['🧪', 'Research'], ['💻', 'Code'], ['🎧', 'Music'], ['🌱', 'Personal'], ['✈️', 'Travel'], ['❤️', 'Favorites']]) {
         const selected = (folder.emoji ?? '') === emoji;
-        item(`${emoji || '📁'}  ${name}${selected ? '  ✓' : ''}`, 'folder.setIcon', { folder: folder.id, emoji });
+        item(`${emoji ? `${emoji}  ` : ''}${name}${selected ? '  ✓' : ''}`, 'folder.setIcon', { folder: folder.id, emoji }, { mark: emoji, plain: name, chosen: selected });
       }
       break;
     }
@@ -199,7 +217,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Rename Pin', 'pin.rename', pin.id);
       if (isWeb) item('Copy URL', 'pin.copyUrl', pin.id);
       separator();
-      for (const f of folders) if (f.id !== pin.folderId) item(`Move to ${destination(f)}`, 'pin.move', { pin: pin.id, folder: f.id, before: null });
+      for (const f of folders) if (f.id !== pin.folderId) place('Move to', f.emoji, destination(f), 'pin.move', { pin: pin.id, folder: f.id, before: null });
       if (shown?.folderId) item('Remove from Folder', 'pin.move', { pin: pin.id, folder: null, before: null });
       item('New Folder with Pin', 'folder.newWithPin', pin.id);
       if (liveTab && shown?.tabId != null) {
@@ -240,7 +258,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         }
         item('Add to Split View', 'split.add', tabId);
       }
-      for (const f of folders) item(`Pin to ${destination(f)}`, 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
+      for (const f of folders) place('Pin to', f.emoji, destination(f), 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
       item('New Folder with Tab', 'folder.newWithTab', tabId);
       if (target.named !== false) item('Rename Tab', 'tab.rename', tabId);
       if (isWeb) {
@@ -267,7 +285,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       if (others.length) {
         separator();
-        for (const sp of others) item(`Move to ${sp.emoji} ${sp.name}`, 'tab.moveToSpace', { tab: tabId, space: sp.id });
+        for (const sp of others) place('Move to', sp.emoji, sp.name, 'tab.moveToSpace', { tab: tabId, space: sp.id });
       }
       separator();
       if (live) item(isWeb ? 'Sleep Tab' : 'Unload App', 'tab.unload', tabId);
@@ -336,7 +354,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Open in Split View', 'preview.split');
       item('Copy URL', 'preview.copyUrl');
       separator();
-      for (const sp of state.spaces ?? []) item(`Open in ${sp.emoji ? sp.emoji + ' ' : ''}${sp.name}`, 'preview.openIn', sp.id);
+      for (const sp of state.spaces ?? []) place('Open in', sp.emoji, sp.name, 'preview.openIn', sp.id);
       break;
     case 'profile': {
       // Create a Space's profiles: Margin.app's for the browser the new space opens in (the space in front's), by name.
@@ -390,8 +408,9 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
       groups.set(group, []);
       section(title, group);
     }
-    const label = group === 'spaces' || group === 'folders' ? row.label.replace(/^(Pin|Move) to /, '') : row.label;
-    groups.get(group)!.push({ ...row, label, hint: label });
+    const short = (label: string) => (group === 'spaces' || group === 'folders' ? label.replace(/^(Pin|Move) to /, '') : label);
+    const label = short(row.label);
+    groups.get(group)!.push({ ...row, label, hint: label, ...(row.plain === undefined ? {} : { plain: short(row.plain) }) });
   }
   // Keep Preview alongside Copy URL. Secondary actions sit beside destinations.
   const more = result.findIndex(r => r.group === 'more');

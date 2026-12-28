@@ -268,7 +268,8 @@ export function installMenus(rt: Rt) {
       if (compact) {
         s.toggleAttribute('m-creation', creation);
         s.toggleAttribute('m-below', creation && !rt.ui.menu?.above); // (under its button: a theme's arrow is at its top)
-        drawMenuIcons(s, rt.themeInfo.marks);
+        const marks = new Map(vm.menu.panels.flatMap((p) => p.items.map((i) => [i.id, i.mark] as const)));
+        drawMenuIcons(s, rt.themeInfo.marks, (item) => marks.get(String(view.actionOf(item)?.arg)) ?? null);
         let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
           if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');

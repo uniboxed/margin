@@ -1015,7 +1015,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    Its profile as a light chip between them (Margin.app's profiles' names; none elsewhere). */
 .margin-sidebar .chip-tip {
   position: absolute;
-  z-index: 3;
+  z-index: 6; /* (over the mini player and the update's card, which are drawn just above the bar) */
   left: 7px;
   bottom: calc(100% - 5px);
   display: flex;
@@ -1758,6 +1758,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 @media print { .page, .card-edge { box-shadow: none !important; } }
 
+/* The Brief's page, on the launcher's ground as Settings is (Margin gives it none of its own). */
+.brief-page { background: var(--bg); }
+
 /* ---- Settings as its own page (Margin.app's Settings tab, margin://settings) ---- */
 
 /* As macOS's System Settings: the categories in a sidebar, each with a
@@ -1901,7 +1904,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: color-mix(in srgb, var(--space-color) 22%, #15120b); color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); font-size: 13px; font-weight: 600;
 }
-.pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.65; }
+/* (A row says it with its speaker crossed out; a paler icon there is a tab asleep.) */
+.favorite-tile.muted .avatar { opacity: 0.65; }
 
 /* A split's row, Arc's (its window in Zapier's review and Tirth's picture of 2026-11-29, measured at 2x): a tab row's own
    size, corner and look, its panes side by side in it. In front: the tab's pill with a box for each pane, both alike (28 pt
@@ -1980,7 +1984,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-info, .mini-btn, .mini-dismiss { display: grid; place-items: center; padding: 0; width: 28px; height: 30px; border-radius: 7px; }
 .mini-art { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; display: grid; place-items: center; }
 .mini-art.letter { background: var(--letter, var(--accent)); color: white; font-size: 11px; font-weight: 600; }
-.mini-text { position: absolute; inset: 0 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.mini-text { position: absolute; inset: 3px 38px auto 14px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .mini-title, .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
 .mini-title { font-size: 13px; font-weight: 530; }
 .mini-sub { font-size: 11px; opacity: .68; }
@@ -1988,11 +1992,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-btn svg { width: 17px; height: 17px; opacity: .58; }
 .mini-btn:disabled { opacity: .30; pointer-events: none; }
 .mini-volume svg { width: 20px; height: 20px; }
-.mini-btn .waves { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
-.mini-btn.muted .waves { display: none; }
-.mini-btn.muted { position: relative; opacity: .65; }
-.mini-btn.muted::after { content: ""; position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(-45deg); }
-.mini-dismiss { position: absolute; top: 2px; right: 8px; opacity: .6; }
+.mini-btn :is(.waves, .cross) { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
+/* (Muted, here and in a row: a cross where the waves were.) */
+:is(.mini-btn, .row-sound).muted .waves, :is(.mini-btn, .row-sound):not(.muted) .cross { display: none; }
+.mini-dismiss { position: absolute; top: 4px; right: 8px; opacity: .6; }
 .mini-dismiss svg { width: 13px; height: 13px; }
 .mini-card button:enabled:is(:hover,:focus-visible) { background: var(--surface-box); }
 .mini-card button:enabled:is(:hover,:focus-visible) svg { opacity: 1; }
@@ -2660,7 +2663,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
 .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
-.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 13px; }
+.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
 .lc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
@@ -2675,6 +2678,7 @@ a.lc-row:hover { background: var(--hover); }
 .lc-row .fav, .lc-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lc-folder { font-weight: 600; --folder-color: var(--card-color); }
+.lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
 .lc-clear { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
@@ -2716,6 +2720,10 @@ a.lc-row:hover { background: var(--hover); }
 .margin-sidebar .folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
 .margin-sidebar .folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
 .margin-sidebar .folder.open .folder-icon i::after { opacity: 1; }
+/* (The same on a space's card in the Library.) */
+.lc-folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
+.lc-folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
+.lc-folder.open .folder-icon i::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .folder[m-changed] .folder-icon i { transition: transform .25s ease; }
   .margin-sidebar .folder[m-changed] .folder-icon i::after { transition: opacity .25s ease; }

@@ -219,6 +219,12 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForTimeout(60);
         at = await shot();
         assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], 'loading again: the page card opaque again');
+        await ev(() => T.rtPageState('elsewhere', 'Notes', 'com.apple.Notes'));
+        const away = (await ev(() => T.rtLoader()))!;
+        assert.deepEqual([away.opacity, away.visibility, away.pointer, away.text.trim()], [1, 'visible', 'none', 'Notes is in another window. Click to show it here.'], 'in another window: the card and its words, the click the window\'s');
+        await page.waitForTimeout(60);
+        at = await shot();
+        assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], 'in another window: opaque too, nothing behind it seen through its words');
         await context.close();
       });
 

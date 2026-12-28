@@ -16,7 +16,7 @@
 .arcadia.look .margin-sidebar .bar-button.archive:active .archive-icon { transform: scale(0.9); }
 .arcadia.look .margin-sidebar .bar-button .nav-reload { transform-origin: 50% 50%; }
 .arcadia.look .mini-btn svg.k-i, .arcadia.look .mini-volume svg.k-i { width: 18px; height: 18px; }
-.look .mini-btn:not(.muted) .k-off, .look .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.look :is(.mini-btn, .row-sound):not(.muted) .k-off, .look :is(.mini-btn, .row-sound).muted .k-i:not(.k-off) { display: none; }
 
 /* Copied: the link goes, a check comes in its place, and they change back. */
 .arcadia.look :is(.margin-sidebar, .quick-copy) .k-copied { position: absolute; inset: 0; margin: auto; opacity: 0; }
@@ -32,9 +32,11 @@
 .arcadia.look .folder-icon { width: var(--k-icon, 16px); height: var(--k-icon, 16px); margin: 0; color: var(--k-folder, currentColor); }
 .arcadia.look .folder-icon i, .arcadia.look .margin-sidebar .folder.open .folder-icon i { position: static; transform: none; }
 .arcadia.look .folder-icon i::after { content: none; }
+/* (On a space's card in the Library, as wide as the icons above and below it there: 16 px in every look.) */
+.look .lc-folder { --k-icon: 16px; }
 .arcadia.look .folder-icon svg.k-i, .arcadia.look .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: calc((var(--k-icon, 16px) - var(--k-mark)) / 2); width: var(--k-mark); height: var(--k-mark); }
-.arcadia.look .fold-front svg.k-i, .arcadia.look .folder.open .fold-back svg.k-i { opacity: 0; }
-.arcadia.look .folder.open .fold-front svg.k-i { opacity: 1; }
+.arcadia.look .fold-front svg.k-i, .arcadia.look :is(.folder, .lc-folder).open .fold-back svg.k-i { opacity: 0; }
+.arcadia.look :is(.folder, .lc-folder).open .fold-front svg.k-i { opacity: 1; }
 .arcadia.look .folder-mark { inset: 20% 0 0; width: auto; height: auto; place-items: center; font: 8px/9px var(--k-font); color: var(--k-folder-mark, currentColor); }
 @media (prefers-reduced-motion: no-preference) {
   .arcadia.look .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 160ms ease; }
