@@ -69,7 +69,7 @@ const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
 const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray']);
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray']);
 
