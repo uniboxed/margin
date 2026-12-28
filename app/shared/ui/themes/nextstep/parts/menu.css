@@ -12,6 +12,9 @@
 .arcadia.nextstep .tab-menu .menu-item:last-child { height: 19px; border-bottom: 0; }
 .nextstep .tab-menu .menu-item > * { pointer-events: none; }
 .nextstep .tab-menu .menu-icon, .nextstep .menu-separator { display: none; }
+/* (A list of folders or spaces: each with the picture it's known by.) */
+.nextstep .tab-menu .menu-item:is([data-icon$=".moveToSpace"], [data-icon$=".openIn"], [data-icon$=".pinAt"], [data-icon="pin.move"]) > .menu-icon:not(:empty) { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-right: 7px; }
+.arcadia.nextstep .tab-menu .menu-icon svg { width: 16px; height: 16px; }
 .nextstep .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nextstep .tab-menu .menu-keys { flex: none; margin-left: 18px; font-family: var(--n-keys); }
 .nextstep .tab-menu .nx-sub { display: none; margin: 1px 0 0 18px; }

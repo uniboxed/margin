@@ -11,11 +11,11 @@
       </span>
       <span class="nx-qrow">
         <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
-          <span class="quick-host">{{quickBar.where}}</span>
           <m-if test="quickBar.profile"><span class="quick-profile">{{quickBar.profile}}</span></m-if>
+          <span class="quick-host">{{quickBar.where}}</span>
           <span class="quick-copy" aria-hidden="true"><!-- icon: link --><svg></svg><!-- icon: check --><svg class="copy-check"></svg></span>
         </button>
-        <button class="quick-open nx-key" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} {{quickBar.spaceName}}</span><kbd>{{quickBar.key}}</kbd></button>
+        <button class="quick-open nx-key" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} {{quickBar.spaceName}}</span> <kbd>{{quickBar.key}}</kbd></button>
         <m-if test="quickBar.hasSpaces"><button class="quick-more nx-key" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><i></i></button></m-if>
       </span>
     </div>
