@@ -1,0 +1,6 @@
+/* Edit Theme Color: its fields in capsules, the ready colours as round drops. */
+@layer margin-picker {
+  :host { border-radius: 26px; }
+  .ui-bar { min-height: 0; }
+  .ui-foot { border: 0; }
+}

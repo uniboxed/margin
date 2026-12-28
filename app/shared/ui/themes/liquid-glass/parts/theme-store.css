@@ -1,0 +1,15 @@
+/* The theme store, as the App Store: a large title, its groups as capsules, each theme on a rounded picture. */
+@layer margin-theme-store {
+  :host { font: 450 13px/18px var(--k-font); background: var(--k-page); color: var(--k-surface-fg); }
+  .find input { height: 34px; padding-left: 36px; border-radius: 17px; }
+  .find > svg { left: 13px; z-index: 1; opacity: 1; color: var(--k-surface-muted); }
+  .groups button { height: 32px; padding: 0 15px; border-radius: 16px; }
+  .face, .big { border-radius: 18px; }
+  .face { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 6px 20px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 34%)); }
+  .big { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 14px 44px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 40%)); }
+  .cap b { font: 650 14px/19px var(--k-font); }
+  .head h1 { font: 700 32px/38px var(--k-font); letter-spacing: -.7px; }
+  .one h2, .foot h2 { font: 700 18px/24px var(--k-font); letter-spacing: -.3px; }
+  .th span { border-radius: 11px; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--accent); }
+}

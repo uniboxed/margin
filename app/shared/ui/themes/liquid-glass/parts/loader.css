@@ -1,0 +1,35 @@
+/* A page or an app on its way: its icon on a tile of glass, a ring turning round the tile, the words under it. */
+.liquid-glass .page-loader, .arcadia.liquid-glass > m-startup, .liquid-glass m-pane > m-pane-loader { --ring: conic-gradient(transparent 14%, var(--accent)); --tile: linear-gradient(light-dark(#ffffff, #35363c), light-dark(#ececf1, #26272c)); --tile-edge: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 20%)), 0 0 0 .5px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 14%)), 0 6px 20px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 36%)); }
+.arcadia.liquid-glass .page-loader { background: var(--k-page); color: var(--k-surface-fg); }
+.liquid-glass .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 22px; }
+.liquid-glass .opening-mark, .arcadia.liquid-glass > m-startup::before { content: ""; grid-area: 1 / 1; position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 24px; background: var(--tile); box-shadow: var(--tile-edge); }
+.liquid-glass .opening-icon { width: 46px; height: 46px; object-fit: contain; }
+.liquid-glass .opening-mark::after, .arcadia.liquid-glass > m-startup::after { content: ""; position: absolute; width: 100px; height: 100px; left: -12px; top: -12px; border-radius: 50px; background: var(--ring); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.arcadia.liquid-glass > m-startup::after { grid-area: 1 / 1; position: static; width: 28px; height: 28px; }
+.arcadia.liquid-glass > m-startup:has([m-startup-stuck])::after { content: none; }
+.arcadia.liquid-glass > m-startup:has([m-startup-stuck])::before { content: "!"; color: var(--k-surface-muted); font: 600 34px/1 var(--k-font); }
+.liquid-glass .opening-mark:not(.with-icon)::after { left: 24px; top: 24px; width: 28px; height: 28px; }
+.liquid-glass .opening-label { grid-area: 2 / 1; max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--k-surface-muted); font: 500 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
+.arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 600; }
+.liquid-glass > m-page-picture { background: var(--frame); }
+.liquid-glass > m-page-picture > [m-picture-label] { border-radius: 15px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 13px/18px var(--k-font); }
+/* Margin starting; held up, what's wrong with two choices. */
+.arcadia.liquid-glass > m-startup { background: radial-gradient(90% 60% at 8% 2%, color-mix(in srgb, var(--glow-a) 40%, transparent), transparent 74%), radial-gradient(90% 56% at 90% 100%, color-mix(in srgb, var(--glow-c) 34%, transparent), transparent 74%), var(--k-page); color: var(--k-surface-fg); font: 450 14px/20px var(--k-font); }
+.arcadia.liquid-glass > m-startup > [m-startup-spin] { display: none; }
+.arcadia.liquid-glass > m-startup [m-startup-action] { height: 36px; padding: 0 20px; border: 0; border-radius: 18px; background: var(--blue); color: #ffffff; font: 590 13.5px/18px var(--k-font); }
+.arcadia.liquid-glass > m-startup [m-startup-action] ~ [m-startup-action] { background: var(--own-button); color: var(--k-surface-fg); }
+.arcadia.liquid-glass > m-startup [m-startup-action]:active { opacity: .76; }
+.arcadia.liquid-glass > m-startup [m-startup-action]:focus-visible { outline: 0; box-shadow: var(--focus); }
+/* One pane of a split. */
+.arcadia.liquid-glass m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 76px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 22px; background: var(--k-page); color: var(--k-surface-muted); font: 500 14px/20px var(--k-font); }
+.arcadia.liquid-glass m-pane > m-pane-loader::before { content: ""; grid-area: mark; width: 76px; height: 76px; border-radius: 24px; background: var(--tile); box-shadow: var(--tile-edge); }
+.arcadia.liquid-glass m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 46px; height: 46px; }
+.arcadia.liquid-glass m-pane-loader > m-pane-spinner { grid-area: mark; width: 28px; height: 28px; border: 0; border-radius: 50px; background: var(--ring); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.arcadia.liquid-glass m-pane-loader[m-with-icon] > m-pane-spinner { width: 100px; height: 100px; margin: -12px; }
+.arcadia.liquid-glass m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .opening-mark::after, .arcadia.liquid-glass > m-startup::after, .arcadia.liquid-glass m-pane-loader > m-pane-spinner { animation: glass-turn 1s linear infinite; }
+}
+@media (prefers-contrast: more) { .liquid-glass .page-loader, .arcadia.liquid-glass > m-startup, .liquid-glass m-pane > m-pane-loader { --tile-edge: 0 0 0 1px var(--k-surface-fg); } }

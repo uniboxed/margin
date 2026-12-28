@@ -49,7 +49,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
           // (A look's player can be of its own height, and one whose title is always there no taller under the pointer: at rest, open.)
-          const [strip, open] = ({ metro: [64, 64], aqua: [40, 40], pixel: [36, 72] } as Record<string, number[]>)[id] ?? [33, 66];
+          const [strip, open] = ({ metro: [64, 64], aqua: [40, 40], pixel: [36, 72], 'liquid-glass': [46, 46] } as Record<string, number[]>)[id] ?? [33, 66];
           assert.equal(await page.locator('.mini-title').isVisible(), strip === open);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();

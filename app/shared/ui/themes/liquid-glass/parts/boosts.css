@@ -1,0 +1,13 @@
+/* A site's look changed: a rounded panel of controls beside its page; the ready-made ones in a window of their own. */
+@layer margin-boosts {
+  .ui-bar { min-height: 46px; flex-wrap: nowrap; padding: 0 9px; }
+  .editor .well { border-radius: 14px; }
+  .editor .tray { gap: 8px; }
+  .editor .samples { border-radius: 14px; }
+  .editor .field select { height: 30px; opacity: 1; }
+  .editor .tools { gap: 6px; }
+  .editor .tools button { flex: 1; min-width: 0; padding: 0 8px; }
+  .gallery button { border: 0; border-radius: 18px; background: var(--own-surface); box-shadow: 0 0 0 .5px var(--own-line); }
+  .gallery button:hover { background: light-dark(#fbfbfd, #41414a); }
+  .gallery button:focus-visible { outline: 0; box-shadow: var(--focus); }
+}

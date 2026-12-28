@@ -1,0 +1,21 @@
+/* A closed folder pointed at: its pages on a pane beside the sidebar. */
+.liquid-glass .folder-card { box-sizing: border-box; display: flex; flex-direction: column; width: 264px; max-height: min(420px, 100vh - 16px); overflow: hidden; padding: 8px; border-radius: 22px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/17px var(--k-font); transform-origin: 0 28px; }
+.liquid-glass m-folder-card[m-left] .folder-card { transform-origin: 100% 28px; }
+.liquid-glass .folder-find { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 6px; padding: 0 12px 0 11px; border-radius: 16px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); }
+.liquid-glass .folder-find:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass .folder-find svg.k-i { flex: none; width: 15px; height: 15px; color: var(--k-surface-muted); }
+.liquid-glass .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.liquid-glass .folder-find input::placeholder { color: var(--k-surface-muted); }
+.liquid-glass .folder-tabs { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 14px; }
+.arcadia.liquid-glass .folder-tab { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; margin: 0; padding: 0 10px; border-radius: 14px; background: none; color: inherit; text-align: left; }
+.liquid-glass .folder-tab > .avatar { flex: none; width: 24px; height: 24px; border-radius: 7px; object-fit: contain; }
+.liquid-glass .folder-tab > .avatar.app { width: 28px; height: 28px; margin: 0 -2px; border-radius: 0; }
+.liquid-glass .folder-tab > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font-size: 13px; font-weight: 650; }
+.liquid-glass .folder-words { min-width: 0; }
+.liquid-glass .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .folder-words > small { color: var(--k-surface-muted); font-size: 11.5px; line-height: 14px; }
+.arcadia.liquid-glass .folder-tab[m-chosen] { background: var(--blue); color: #ffffff; }
+.liquid-glass .folder-tab[m-chosen] small { color: inherit; }
+.liquid-glass .folder-none { margin: 0; padding: 14px; color: var(--k-surface-muted); text-align: center; }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .folder-card { animation: glass-grow 220ms var(--spring); } .liquid-glass m-folder-card[m-closing] .folder-card { animation: glass-gone 110ms linear both; } }
+@media (prefers-reduced-motion: reduce) { .liquid-glass .folder-card { animation: none; } }

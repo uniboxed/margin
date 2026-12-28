@@ -1,0 +1,53 @@
+/* What's playing: a capsule as Music's, its picture, its words, its controls, all in one line. More than one: the next one's
+   edge shows over it, and with the pointer there they all stand on one sheet. */
+.liquid-glass .mini-player { container-type: inline-size; position: relative; z-index: 4; flex: none; height: 46px; margin: 0 0 8px; color: var(--k-fg); font: 400 11.5px/15px var(--k-font); }
+.liquid-glass .margin-sidebar > .mini-player { z-index: 4; }
+.liquid-glass .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 0; max-height: min(280px, 70vh); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 23px; background: var(--glass); box-shadow: var(--glass-edge); }
+.liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { background: var(--k-surface); box-shadow: var(--rim), var(--k-shadow); }
+.liquid-glass .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.liquid-glass .mini-player:not(:hover, :has(:focus-visible)):has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 16px; right: 16px; top: -5px; height: 12px; border-radius: 12px 12px 0 0; background: light-dark(rgb(255 255 255 / 62%), rgb(70 71 80 / 72%)); box-shadow: inset 0 .5px 0 light-dark(#ffffff, rgb(255 255 255 / 20%)), 0 0 0 .5px var(--k-line); clip-path: inset(-1px -1px 7px); }
+.liquid-glass .mini-card { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 9px 0 8px; }
+.liquid-glass .mini-info { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; height: 38px; padding: 0; border-radius: 15px; background: none; color: inherit; text-align: left; outline: 0; }
+.liquid-glass .mini-art { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 .5px var(--k-line), 0 1px 3px rgb(0 0 0 / 14%); }
+.liquid-glass .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font-size: 14px; font-weight: 650; }
+.liquid-glass .mini-text { min-width: 0; flex: 1; display: grid; }
+.liquid-glass :is(.mini-title, .mini-sub) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .mini-title { font-size: 12.5px; line-height: 16px; font-weight: 590; }
+.liquid-glass .mini-sub { color: var(--k-muted); font-size: 11px; line-height: 14px; }
+.liquid-glass .mini-controls { flex: none; display: flex; align-items: center; }
+.liquid-glass .mini-btn { flex: none; display: grid; place-items: center; width: 27px; height: 30px; padding: 0; border-radius: 15px; background: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .mini-btn:enabled:hover, .liquid-glass .mini-info:hover { background: var(--k-hover); }
+.liquid-glass .mini-info:hover { background: none; }
+.liquid-glass .mini-btn:enabled:active { background: var(--k-press); }
+.liquid-glass :is(.mini-btn, .mini-dismiss, .mini-info):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass .margin-sidebar .mini-btn svg.k-i { width: 17px; height: 17px; opacity: .84; }
+/* (Only what it can do: a page with no next track gives its words the room.) */
+.liquid-glass .mini-btn:disabled { display: none; }
+.liquid-glass .mini-btn:not(.muted) .k-off, .liquid-glass .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.liquid-glass .mini-card.paused .mini-art { opacity: .7; }
+/* (Its ✕ lies on the picture while the pointer is on the capsule; the words beside it go to the page.) */
+.liquid-glass .mini-dismiss { position: absolute; z-index: 1; left: 8px; top: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 9px; background: rgb(28 28 32 / 66%); color: #ffffff; opacity: 0; outline: 0; }
+.liquid-glass .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { opacity: 1; }
+.liquid-glass .mini-dismiss:hover { background: rgb(28 28 32 / 84%); }
+.liquid-glass .mini-dismiss:active { background: #1c1c20; }
+.arcadia.liquid-glass .margin-sidebar .mini-dismiss svg.k-i { width: 14px; height: 14px; }
+.arcadia.liquid-glass.creating .margin-sidebar .mini-player { display: none; }
+/* (Narrow: the controls keep their room, the words come over the list with the pointer.) */
+@container (max-width: 214px) {
+  .liquid-glass .mini-card { padding: 0 6px 0 8px; gap: 0; }
+  .liquid-glass .mini-info { flex: none; width: 30px; }
+  .liquid-glass .mini-text { display: none; }
+  .liquid-glass .mini-controls { flex: 1; justify-content: space-between; margin-left: 6px; }
+  .liquid-glass .mini-btn { width: 25px; }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { background: var(--k-surface); }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-card { height: 82px; padding-top: 36px; }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-text { position: absolute; left: 14px; right: 12px; top: 7px; display: grid; }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-dismiss { top: 44px; }
+}
+@media (max-height: 480px) { .liquid-glass .mini-deck { max-height: 184px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .mini-btn { transition: background-color 140ms ease-out; }
+  .liquid-glass .mini-btn svg { transition: transform 300ms var(--spring); }
+  .liquid-glass .mini-btn:enabled:active svg { transform: scale(.86); }
+  .liquid-glass .mini-dismiss { transition: opacity 120ms ease-out; }
+}

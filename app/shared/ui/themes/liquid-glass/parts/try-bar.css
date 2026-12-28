@@ -1,0 +1,6 @@
+/* A theme tried: a capsule over the window's foot. */
+@layer margin-try-bar {
+  .ui-window { gap: 10px; padding: 8px 9px 8px 22px; border-radius: 26px; font: 500 13px/18px var(--k-font); }
+  .ui-title { margin: 0; font: inherit; }
+  .ui-button { min-height: 34px; border-radius: 17px; }
+}

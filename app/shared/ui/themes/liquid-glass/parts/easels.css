@@ -1,0 +1,21 @@
+/* An easel: a clear bar, its tools on a capsule over its foot, its notes with round corners. */
+@layer margin-easels {
+  .ui-bar { min-height: 54px; padding: 0 14px 0 20px; box-shadow: inset 0 -.5px 0 var(--own-line); }
+  .ui-title { flex: 0 1 auto; margin-right: auto; font: 700 17px/22px var(--k-font); letter-spacing: -.2px; }
+  header:has(> strong) > .ui-field { flex: 0 1 240px; }
+  output { color: var(--k-surface-muted); }
+  .ui-select { border: 0; border-radius: 15px; }
+  .more summary { height: 30px; border-radius: 15px; }
+  .more > div { border: 0; border-radius: 16px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); }
+  .ui-foot { border: 0; border-radius: 24px; padding: 6px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); }
+  .ui-foot .ui-tool { min-height: 36px; border-radius: 18px; }
+  .ui-foot .ui-tool[aria-pressed="true"] { background: var(--blue); color: #ffffff; }
+  article, figure { border: 0; border-radius: 16px; box-shadow: 0 0 0 .5px rgb(0 0 0 / 14%), 0 6px 18px rgb(0 0 0 / 14%); }
+  article textarea { font: 450 14px/20px var(--k-font); }
+  .grid { padding: 20px; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
+  .grid button { min-height: 128px; border: 0; border-radius: 20px; background: var(--own-surface); box-shadow: 0 0 0 .5px var(--own-line), 0 2px 8px rgb(0 0 0 / 7%); }
+  .grid button:hover { background: light-dark(#fbfbfd, #41414a); }
+  .grid button:focus-visible { outline: 0; box-shadow: var(--focus); }
+  .grid strong { font: 600 13.5px/18px var(--k-font); }
+  .empty strong { font: 700 20px/26px var(--k-font); letter-spacing: -.3px; }
+}
