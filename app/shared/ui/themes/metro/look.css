@@ -57,15 +57,16 @@
 .metro .margin-sidebar .address-bar { margin-bottom: 2px; }
 .metro .margin-sidebar .address { font-size: 14px; }
 /* The pivot: this space, then the others. */
-.metro .margin-sidebar .space-title { align-items: baseline; gap: 14px; margin-right: calc(-1 * var(--pad)); padding: 0; overflow: hidden; border-radius: 0; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 62px; letter-spacing: -0.035em; white-space: nowrap; }
+.metro .margin-sidebar .space-title { align-items: baseline; gap: 14px; margin-right: calc(-1 * var(--pad)); padding: 0; overflow: clip; border-radius: 0; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 62px; letter-spacing: -0.035em; white-space: nowrap; }
 .metro .margin-sidebar .space-title:hover { background: none; }
 .metro .margin-sidebar .space-title .emoji { display: none; }
-.metro .margin-sidebar .space-title > .title { flex: 0 0 auto; max-width: calc(100% - 30px); }
-.metro .margin-sidebar .space-title > .m-renaming { height: 58px; line-height: 58px; font-size: 40px; }
-.metro .margin-sidebar .space-title > :is(.title-chevron, .title-more) { align-self: center; width: 28px; height: 28px; margin: 0; }
-.metro .margin-sidebar .space-title > .title-chevron { position: absolute; right: 38px; bottom: 6px; background: var(--k-field); }
-.metro .margin-sidebar .space-title > .title-more { position: absolute; right: 8px; bottom: 6px; background: var(--k-field); }
-.look-pivot { display: flex; gap: 14px; flex: none; }
+.metro .margin-sidebar .space-title > .title { flex: 0 0 auto; max-width: calc(100% - 62px); }
+.metro .margin-sidebar .m-renaming { --mark: var(--accent); --mark-fg: var(--on-accent); }
+/* The arrow has its own place between the names; ••• comes over the end of the row, where the next name is cut off. */
+.metro .margin-sidebar .space-title > .title-chevron { display: grid; order: 1; align-self: center; width: 24px; height: 34px; margin: 10px -9px 0 -11px; border-radius: 0; visibility: hidden; }
+.metro .margin-sidebar .space-title:hover > .title-chevron, .metro .margin-sidebar .space-title > .title-chevron[aria-expanded="false"] { visibility: visible; }
+.metro .margin-sidebar .space-title > .title-more { position: absolute; z-index: 1; right: 0; top: 0; width: 30px; height: 100%; padding-top: 10px; border-radius: 0; background: var(--ground); }
+.look-pivot { display: flex; order: 2; gap: 14px; flex: none; }
 .look-pivot > button { padding: 0; text-transform: inherit; color: var(--muted); font: inherit; letter-spacing: inherit; opacity: 0.8; }
 .look-pivot > button:hover { opacity: 1; }
 .look-pivot > .active { display: none; }

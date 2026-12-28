@@ -154,6 +154,10 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   assert.deepEqual(run(t), [['tab.pin', 14], ['favorite.add', 14], ['split.add', 14], ['tab.pinAt', { tab: 14, folder: 'f1', before: null }], ['tab.pinAt', { tab: 14, folder: 'f2', before: null }], ['folder.newWithTab', 14], ['tab.rename', 14],
     ['tab.copyUrl', 14], ['tab.markdown', 14], ['tab.preview', 14], ['tab.easel', 14], ['tab.duplicate', 14], ['tab.mute', 14], ['linkRules.addHost', 14],
     ['tab.moveToSpace', { tab: 14, space: 'work' }], ['tab.moveToSpace', { tab: 14, space: 'side' }], ['tab.unload', 14], ['tab.close', 14]]);
+  // A name that isn't on screen can't be edited in place: no item for it (a favorite's tile, in most themes).
+  assert.deepEqual(labels(menuItems({ kind: 'tab', id: 14, named: false }, { state, space })), labels(t).filter((l) => l !== 'Rename Tab'));
+  const favorites = { ...state, favorites: [{ id: 'fa', url: 'https://mail.example/', rootUrl: 'https://mail.example/', title: 'Mail', scope: 'global' }] } as typeof state;
+  assert.deepEqual([undefined, true, false].map((named) => labels(menuItems({ kind: 'favorite', id: 'fa', named }, { state: favorites, space })).includes('Rename Favorite')), [true, true, false]);
   // Every item's action passes the checks.
   const ctx = contextFromState(state);
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action

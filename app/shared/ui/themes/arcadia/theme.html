@@ -215,7 +215,7 @@
                       <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{pane.color}}">{{pane.letter}}</span></m-else>
                     </m-if>
                     <m-if test="pane.audible"><button class="row-sound" data-help="Mute Tab" aria-label="Playing audio" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1ZM8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path></svg></button></m-if>
-                    <span class="title">{{pane.title}}</span>
+                    <span class="title" m-rename="tab">{{pane.title}}</span>
                     <button class="icon close" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{pane.tabId}}">
                       <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
                     </button>

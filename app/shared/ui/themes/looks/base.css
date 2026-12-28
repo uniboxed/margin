@@ -100,6 +100,10 @@
   --active-shadow: var(--k-active-shadow);
   --behind: var(--k-behind);
 }
+/* A name edited in place (Arcadia's .m-renaming): marked in the look's own accent. A look with rows filled in a strong
+   colour says --mark and --mark-fg for them. */
+.look .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--accent) 30%, transparent); }
+
 /* What's on the accent: white, or black on a light one. */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.look,
@@ -150,7 +154,7 @@
 .look .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: calc(var(--k-icon, 16px) - 2px); height: calc(var(--k-icon, 16px) - 2px); }
 .look .margin-sidebar :is(.tab, .pin) > .avatar.app, .look .split-pane-btn .avatar.app { width: calc(var(--k-icon, 16px) * 1.25); height: calc(var(--k-icon, 16px) * 1.25); margin: calc(var(--k-icon, 16px) * -0.125); }
 .look .margin-sidebar .icon { top: calc((var(--k-row) - 24px) / 2); }
-.look .margin-sidebar :is(.tab, .pin).active :is(.icon, .row-sound) { color: inherit; }
+.look .margin-sidebar :is(.tab, .pin, .split-row).active :is(.icon, .row-sound) { color: inherit; }
 .look .margin-sidebar .space-title { height: var(--k-row); border-radius: var(--k-r); }
 .look .split-row { height: var(--k-row); padding: 3px; border-radius: var(--k-r); font-size: var(--k-size); font-weight: var(--k-weight); }
 .look .split-row.active { color: var(--k-active-fg); }

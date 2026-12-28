@@ -100,6 +100,8 @@
 .gray .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; border-radius: 0; color: var(--k-fg); }
 .gray .margin-sidebar .space-title > .title-chevron { order: 1; }
 .gray .margin-sidebar .space-title > .title-more { order: 2; }
+.gray .margin-sidebar .m-renaming { --mark: var(--navy); --mark-fg: #fff; }
+.gray .margin-sidebar .active > .m-renaming { --mark: #fff; --mark-fg: var(--navy); }
 .gray .margin-sidebar .today-split .rule { visibility: hidden; }
 /* Each branch's box with its minus, and the dotted lines to its rows. */
 .gray .margin-sidebar :is(.favorites .look-head, .space-title, .today-split)::before { content: ""; position: absolute; left: 7px; top: 7px; width: 13px; height: 13px; border: 1px solid #808080; background: linear-gradient(var(--k-fg), var(--k-fg)) no-repeat 50% 50% / 7px 1px, var(--list); pointer-events: none; }
@@ -112,9 +114,8 @@
 .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .favorite-tile):hover:not(.active) { background: none; }
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active:not([m-selected]) { --row: transparent; background: none !important; color: var(--k-fg); }
 .gray .margin-sidebar :is(.tab, .pin, .folder) .title, .gray .margin-sidebar .new-tab-row .title, .gray .margin-sidebar .favorite-tile .look-name { flex: 0 1 auto; padding: 2px 4px; line-height: 17px; }
-.gray .margin-sidebar :is(.tab, .pin, .folder) .m-renaming { flex: 1; }
 .gray .margin-sidebar :is(.tab, .pin, .folder):hover .title { text-decoration: underline; }
-.gray .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active :is(.title, .look-name):not(.m-renaming) { background: var(--navy); color: #fff; outline: 1px dotted #ffff70; outline-offset: -1px; }
+.gray .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active :is(.title, .look-name) { background: var(--navy); color: #fff; outline: 1px dotted #ffff70; outline-offset: -1px; }
 .gray .margin-sidebar :is(.tab, .pin) > .row-sound { margin-left: auto; }
 .gray .margin-sidebar .folder > .folder-toggle > .title { font-weight: 400; }
 .gray .margin-sidebar .mini-player { --k-player: var(--up); margin-bottom: 6px; }

@@ -70,6 +70,9 @@
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 36px; }
 .adwaita .margin-sidebar .space-title .title { flex: 0 1 auto; margin: 0 auto; }
 .adwaita .margin-sidebar .space-title .emoji { display: none; }
+/* (Room for both buttons all the time, as wide as each other: the name in the middle doesn't move as they come.) */
+.adwaita .margin-sidebar .space-title > :is(.title-chevron, .title-more) { display: grid; width: 26px; visibility: hidden; }
+:where(.adwaita) .margin-sidebar .space-title:hover > :is(.title-chevron, .title-more), .adwaita .margin-sidebar .space-title > .title-chevron[aria-expanded="false"] { visibility: visible; }
 .adwaita .margin-sidebar .folder > .folder-toggle > .title { font-weight: 500; }
 .adwaita .margin-sidebar .today-split { height: 38px; padding: 8px 10px 0; }
 .adwaita .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 13px; font-weight: 700; }

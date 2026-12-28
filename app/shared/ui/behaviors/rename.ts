@@ -5,7 +5,8 @@
 // first click toggled the folder: undone), the menu's Rename, or a folder
 // just made, edits it there: the element itself becomes editable (plain
 // text, the theme's own look, with the class `m-renaming`), its name
-// selected. Enter or leaving the field saves (renameFolder / renameSpace,
+// selected. Nothing moves and nothing comes round it (Arc's; ui/render.ts,
+// tests/theme/rename.test.ts). Enter or leaving the field saves (renameFolder / renameSpace,
 // trimmed, at most 40 characters, not when empty or unchanged), Escape
 // puts it back. Saved, the new name shows at once (ui/runtime.ts), not the
 // old one until storage comes back. A double-click on a space's chip opens
@@ -18,14 +19,18 @@ type RenameKind = 'folder' | 'space' | 'tab' | 'pin' | 'favorite';
 
 export function installRename(rt: Rt) {
   const { view, doc, container } = rt;
-  let editing: { kind: RenameKind, id: string | number, el: HTMLElement, saved: Node[], was: string, hadCustom: boolean, ending: boolean } | null = null;
+  let editing: { kind: RenameKind, id: string | number, el: HTMLElement, saved: Node[], hidden: string | null, was: string, hadCustom: boolean, ending: boolean } | null = null;
   let wanted: { kind: RenameKind, id: string | number, until: number } | null = null; // one to edit once it's drawn (a folder just made)
 
-  // The m-rename element for a folder, space, tab or pin, if it's drawn.
+  // Whose name an m-rename element shows. (A split's part is a tab by its `tabId`.)
+  const idAt = (el: Element, kind: string) => {
+    const item = view.subjectOf(el) as { id?: string | number, tabId?: string | number } | null;
+    return kind === 'space' ? item?.id ?? rt.vm?.space?.id : kind === 'tab' ? item?.tabId ?? item?.id : item?.id;
+  };
+  // The m-rename element for a folder, space, tab, pin or favorite, if it's drawn and seen (a theme can hide a name).
   function elementFor(kind: RenameKind, id: string | number) {
     for (const el of view.marked('m-rename', kind)) {
-      const item = view.subjectOf(el);
-      if (kind === 'space' ? (item?.id ?? rt.vm?.space?.id) === id : item?.id === id) return (el as HTMLElement);
+      if (idAt(el, kind) === id && el.getClientRects().length) return (el as HTMLElement);
     }
     return null;
   }
@@ -61,12 +66,13 @@ export function installRename(rt: Rt) {
     if (!el) { wanted = { kind, id, until: Date.now() + 3000 }; return true; }
     wanted = null;
     rt.behaviors.menus?.close();
-    const saved = [...el.childNodes];
-    editing = { kind, id, el, saved, was: info.name, hadCustom: info.hadCustom, ending: false };
+    const saved = [...el.childNodes], hidden = el.getAttribute('aria-hidden');
+    editing = { kind, id, el, saved, hidden, was: info.name, hadCustom: info.hadCustom, ending: false };
     el.replaceChildren(doc.createTextNode(info.name));
     try { el.contentEditable = 'plaintext-only'; } catch { el.contentEditable = 'true'; }
     if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
     el.spellcheck = false;
+    el.removeAttribute('aria-hidden');
     el.setAttribute('role', 'textbox');
     el.setAttribute('aria-label', labelFor(kind));
     el.classList.add('m-renaming');
@@ -91,8 +97,10 @@ export function installRename(rt: Rt) {
     e.el.removeAttribute('role');
     e.el.removeAttribute('aria-label');
     e.el.removeAttribute('spellcheck');
+    if (e.hidden != null) e.el.setAttribute('aria-hidden', e.hidden);
     e.el.classList.remove('m-renaming');
     e.el.replaceChildren(...e.saved);
+    e.el.scrollLeft = 0; // (a long name, its end typed at: back to its start)
     if (e.el.isConnected && (container as any).activeElement === e.el) e.el.blur();
     rt.setUi({ editing: null });
     return { ...e, typed };
@@ -100,26 +108,17 @@ export function installRename(rt: Rt) {
   function commit() {
     const e = stop();
     if (!e) return;
-    const name = e.typed.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
-    if (e.kind === 'folder') {
-      if (!name || name === e.was) return;
-      rt.dispatch('folder.setName', { folder: e.id, name }, 'behavior');
-    } else if (e.kind === 'space') {
-      if (!name || name === e.was) return;
-      rt.dispatch('space.setName', { space: e.id, name }, 'behavior');
-    } else if (e.kind === 'pin') {
-      if (name === e.was && (!e.hadCustom || name !== '')) return;
-      if (!name && !e.hadCustom) return;
-      rt.dispatch('pin.setTitle', { pin: e.id, name }, 'behavior');
-    } else if (e.kind === 'favorite') {
-      if (name === e.was && (!e.hadCustom || name !== '')) return;
-      if (!name && !e.hadCustom) return;
-      rt.dispatch('favorite.setTitle', { favorite: e.id, name }, 'behavior');
-    } else {
-      if (name === e.was && (!e.hadCustom || name !== '')) return;
-      if (!name && !e.hadCustom) return;
-      rt.dispatch('tab.setTitle', { tab: e.id, name }, 'behavior');
-    }
+    const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+    const typed = plain(e.typed), name = typed.slice(0, NAME_MAX);
+    // (Left as it was: nothing's saved, a long title neither, which would be cut to a name's length.)
+    if (typed === plain(e.was)) return;
+    if (!name && !e.hadCustom) return; // (nothing typed: a name of one's own given up, and only that)
+    const { id } = e;
+    if (e.kind === 'folder') rt.dispatch('folder.setName', { folder: id, name }, 'behavior');
+    else if (e.kind === 'space') rt.dispatch('space.setName', { space: id, name }, 'behavior');
+    else if (e.kind === 'pin') rt.dispatch('pin.setTitle', { pin: id, name }, 'behavior');
+    else if (e.kind === 'favorite') rt.dispatch('favorite.setTitle', { favorite: id, name }, 'behavior');
+    else rt.dispatch('tab.setTitle', { tab: id, name }, 'behavior');
   }
   const cancel = () => { stop(); };
   function onKey(event: KeyboardEvent) {
@@ -140,9 +139,7 @@ export function installRename(rt: Rt) {
     if (!view.owns(e.target) || (editing && editing.el.contains((e.target as Node)))) return;
     const own = view.behaviorAt(e.target, 'm-rename');
     if (own) {
-      const item = view.subjectOf(own.el);
-      const kind = own.value;
-      const id = kind === 'space' ? item?.id ?? rt.vm?.space?.id : item?.id;
+      const kind = own.value, id = idAt(own.el, kind);
       if ((kind === 'folder' || kind === 'space' || kind === 'tab' || kind === 'pin' || kind === 'favorite') && id != null) {
         e.stopPropagation();
         if (kind === 'folder') undoToggle(id);
@@ -171,6 +168,8 @@ export function installRename(rt: Rt) {
 
   return {
     start,
+    /** Whether its name is on screen to be edited (a favorite's tile shows none in most themes). */
+    shown: (kind: RenameKind, id: string | number) => !!elementFor(kind, id),
     /** Edit it once it's drawn (a folder just made: sidebar.js pendingRename). */
     startWhenThere(kind: RenameKind, id: string | number) {
       if (infoOf(kind, id) != null && elementFor(kind, id)) return start(kind, id);

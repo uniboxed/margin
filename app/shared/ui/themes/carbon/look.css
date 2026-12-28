@@ -62,6 +62,8 @@
 .carbon .margin-sidebar .favorites { border-bottom: 1px solid var(--k-line); }
 .carbon .margin-sidebar .space-title { padding: 0 8px 0 16px; border-radius: 0; color: var(--fg); font-size: 14px; font-weight: 600; }
 .carbon .margin-sidebar .space-title .emoji { display: none; }
+.carbon .margin-sidebar .space-title > .title-chevron { order: 1; }
+.carbon .margin-sidebar .space-title > .title-more { order: 2; }
 .carbon .margin-sidebar .space-title:hover { background: none; }
 .carbon .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
 .carbon .margin-sidebar .today-split { height: 38px; margin-top: 8px; padding: 0 16px; border-top: 1px solid var(--k-line); }

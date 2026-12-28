@@ -74,7 +74,9 @@ export function installMenus(rt: Rt) {
     stopHover();
     if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
-    rt.setUi({ menu: { kind: target.kind, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
+    // (A favorite's tile shows no name in most themes: nothing to rename there.)
+    const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
+    rt.setUi({ menu: { kind: target.kind, named, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
   }

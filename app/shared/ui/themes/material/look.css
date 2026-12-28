@@ -129,6 +129,7 @@
 .material .margin-sidebar .space-title { gap: 10px; height: 36px; padding: 0 6px 0 14px; border-radius: 18px; color: var(--k-title-fg, var(--accent)); font-size: 14px; font-weight: 650; }
 .material .margin-sidebar .space-title .emoji { width: 18px; }
 .material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { border-radius: 13px; }
+.material .margin-sidebar .space-title > .title-chevron { margin: 0 -4px; }
 .material .margin-sidebar .tabs-section { padding-top: 0; }
 .material .margin-sidebar .today-split { height: 32px; padding: 0 6px 0 14px; }
 .material .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--accent)); font-size: 13px; font-weight: 650; }

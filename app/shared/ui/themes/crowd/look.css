@@ -67,6 +67,7 @@
 .crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { --under: 22px; }
 .crowd .margin-sidebar .tab.active:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound + .title { --under: 45.5px; }
 .crowd .margin-sidebar .tab.active :is(.icon, .row-sound) { color: #fff; }
+.crowd .margin-sidebar .tab.active > .m-renaming { --mark: rgb(255 255 255 / 34%); }
 .crowd .margin-sidebar .tab.child-tab > .title { padding-left: calc(7px + min(var(--tab-depth, 1) * 8px, 40%)); }
 .crowd .margin-sidebar .new-tab-row .plus { width: 14px; }
 .crowd .margin-sidebar .bar { height: 38px; }

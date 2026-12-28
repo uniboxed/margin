@@ -107,6 +107,9 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
 - **Hover**: a fill **36 pt tall**, 2 pt inside the row's top and bottom, from 8 pt inside the row's left (24 in a
   folder) to 8.5 pt inside the sidebar's right; corner radius **≈ 11 px**; **black at 5%** (every channel × 0.949).
   It appears and goes **at once** (one frame: no fade either way). A **×** (close) shows at the right on hover.
+- **A name being renamed** (a tab, a folder, a pin, the space's; from a published picture): the name where it was, in
+  its own letters, with no field or line; only the text is marked, 17 pt high, in the folders' outline colour at a
+  third over the row. The row's × is gone meanwhile. `tests/theme/rename.test.ts`.
 - **Selected**: the same 36 pt shape, a near-white card (≈ `#EEEBE9` over a beige sidebar, `#F1F1F0` over a light
   one; no grain: it's opaque, mixed from the background, not white at an alpha), a brighter rim along its top edge
   (about 4 levels over 3 px) and a short, crisp shadow under it (16% at the first pixel, gone in 3 px: ≈

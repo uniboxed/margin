@@ -109,6 +109,9 @@
 .pixel .margin-sidebar .space-title:is(:hover, :focus-within) > .look-count { display: none; }
 .pixel .look-coin { width: 15px; height: 18px; shape-rendering: crispEdges; }
 .pixel .margin-sidebar .space-title > :is(.title-chevron, .title-more) { width: 26px; height: 28px; border-radius: 0; }
+.pixel .margin-sidebar .space-title > .title-chevron { order: 1; }
+.pixel .margin-sidebar .space-title > .title-more { order: 2; }
+.pixel .margin-sidebar .m-renaming { --mark: var(--k-fg); --mark-fg: light-dark(#fff, #1d1a3a); }
 
 /* Favorites: slots for items; the one in front in the corners of a cursor. */
 .pixel .margin-sidebar .favorites { padding-left: 2px; padding-right: 2px; padding-top: 2px; }

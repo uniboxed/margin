@@ -29,7 +29,7 @@ export type MenuItem = { id: string, label: string, separator: boolean, danger: 
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -130,7 +130,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       ask(shown, shown?.tabId, fav.url ?? '');
       if (shown?.drifted) item('Reset to Favorite URL', 'favorite.reset', fav.id);
       item('Remove from Favorites', 'favorite.remove', fav.id);
-      item('Rename Favorite', 'favorite.rename', fav.id);
+      if (target.named !== false) item('Rename Favorite', 'favorite.rename', fav.id);
       if (isWeb) item('Copy URL', 'favorite.copyUrl', fav.id);
       if (liveTab && shown?.tabId != null) {
         separator();
@@ -226,7 +226,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       for (const f of folders) item(`Pin to ${destination(f)}`, 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
       item('New Folder with Tab', 'folder.newWithTab', tabId);
-      item('Rename Tab', 'tab.rename', tabId);
+      if (target.named !== false) item('Rename Tab', 'tab.rename', tabId);
       if (isWeb) {
         separator();
         item('Copy URL', 'tab.copyUrl', tabId);
