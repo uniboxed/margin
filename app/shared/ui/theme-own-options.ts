@@ -153,7 +153,7 @@ export function ownCss(css: string, id: string, chosen: OwnChosen): string {
   const paint = painted(id, chosen);
   let out = paint ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => { const v = paintText(value, paint); return v === value ? all : `${name}:${v}`; }) : css;
   for (const o of ownOptions(id)) {
-    const at = o.id !== 'palette' || !paint ? chosen[o.id] : undefined;
+    const at = chosen[o.id]; // (a scheme can change more than its colors)
     if (at === undefined) continue;
     if (o.id === 'dot') out = decl(out, ['background'], (v) => (v.trim() === '#d71921' ? (at === 'space' ? 'var(--space-color)' : at) : v));
     else out = o.choices.find((c) => c.value === at)?.css?.(out) ?? out;
