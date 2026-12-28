@@ -1,6 +1,7 @@
 /* A site's look changed: a panel with Carbon's header, fields and tiles, a button set along its foot. */
 @layer margin-boosts {
   dialog { background: rgb(22 22 22 / 50%); }
+  .ui-window { background: var(--c-bg); }
   .ui-bar { font-size: 14px; letter-spacing: 0; }
   .editor { background: none; }
   .editor .ui-window { width: min(272px, 100%); border-radius: 0; background: var(--c-bg); box-shadow: 0 0 0 1px var(--c-rule), var(--c-lift); }

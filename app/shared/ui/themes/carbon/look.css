@@ -33,7 +33,7 @@
   --c-green: light-dark(#198038, #42be65);
   --c-yellow: #f1c21b;
   --c-pick: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 20px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 15px) 52% / 6px 6px no-repeat;
-  --c-lift: 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
+  --c-lift: 0 0 0 1px light-dark(transparent, #393939), 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
   /* How things move: Carbon's productive curves and times. */
   --c-in: cubic-bezier(0, 0, 0.38, 0.9);
   --c-std: cubic-bezier(0.2, 0, 0.38, 0.9);
