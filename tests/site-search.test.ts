@@ -7,6 +7,7 @@ import { SITES, siteById, siteFor, siteInk, siteUrl, siteVerb } from '../extensi
 import { rankPalette } from '../extension/shared/search.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import type { State } from '../types/margin.d.ts';
+import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 
 test('the sites: unique ids, each address with one %s, https, a #RRGGBB colour', () => {
   assert.equal(new Set(SITES.map((s) => s.id)).size, SITES.length);
@@ -18,6 +19,7 @@ test('the sites: unique ids, each address with one %s, https, a #RRGGBB colour',
     assert.ok(['Search', 'Ask'].includes(siteVerb(s)), s.id);
   }
   assert.ok(Object.isFrozen(SITES));
+  for (const s of SITES) assert.ok(contrast(hexToRgb(siteInk(s))!, hexToRgb(s.color)!) >= 3, `${s.id}: its name on its colour`);
 });
 
 test('siteFor: the start of a site\'s domain or name, two characters or more, one word; www. left off; none else', () => {

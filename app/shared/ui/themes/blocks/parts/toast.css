@@ -1,0 +1,16 @@
+/* A word in passing: a plane let down from the page's top line, a yellow block at its front, what can be done about it blue. */
+.blocks .toast-slot { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: calc(var(--card-far) + 48px); z-index: 60; pointer-events: none; }
+.blocks[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 48px); }
+/* (A notice in the corner meanwhile: beside it, never over it.) */
+.blocks m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 400px); }
+.blocks[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 400px); }
+.blocks .toast-pill { display: flex; align-items: stretch; box-sizing: border-box; min-height: 46px; max-width: min(460px, 100vw - 72px); border: solid var(--line); border-width: 0 var(--l2) var(--l2); background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.blocks .toast-pill .bk-say { flex: none; width: 22px; border-right: var(--l2) solid var(--line); background: var(--yellow); }
+.blocks .toast-text { align-self: center; min-width: 0; padding: 11px 16px 11px 14px; }
+.blocks .toast-action { flex: none; min-width: 72px; padding: 0 16px; border: 0; border-left: var(--l2) solid var(--line); border-radius: 0; background: var(--blue); color: #ffffff; font: 700 14px/20px var(--k-font); white-space: nowrap; pointer-events: auto; }
+.blocks .toast-action:hover { background: #1f53c0; }
+.blocks .toast-action:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .toast-action:focus-visible { outline: 3px solid #ffffff; outline-offset: -5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks .toast-pill { transform-origin: 50% 0; animation: blocks-grow-y 140ms var(--slide); }
+}

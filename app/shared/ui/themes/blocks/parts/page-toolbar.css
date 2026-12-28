@@ -1,0 +1,32 @@
+/* The bar over the page: one more strip of the grid, in the site's color, a line under it and a line where its groups meet. */
+.blocks m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--paper)); --m-toolbar-color: var(--m-tab-ink, var(--k-fg)); gap: 0; padding: 0; border-bottom: 2px solid var(--line); font: 600 13px/20px var(--k-font); }
+.blocks m-page-toolbar button { width: 36px; height: 100%; min-height: 24px; border-radius: 0; }
+.blocks m-page-toolbar button svg.k-i { width: 16px; height: 16px; stroke-width: 0; opacity: 1; }
+.blocks m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
+.blocks m-page-toolbar [data-tool=reload]::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--line); }
+.blocks m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.blocks m-page-toolbar button:enabled:active { background: var(--yellow); color: #0c0c0e; }
+.blocks m-page-toolbar .m-tool-stop { position: absolute; }
+.blocks m-page-toolbar:not([m-loading]) .m-tool-stop, .blocks m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.blocks m-page-toolbar .m-tool-url { background: none; font: inherit; }
+.blocks m-page-toolbar .m-tool-url:enabled:active { background: none; color: inherit; }
+.blocks m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: var(--red); color: #ffffff; }
+.blocks m-page-toolbar button:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+/* Copied: the link steps out for a check. */
+.blocks m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+.blocks[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 100%; }
+.blocks[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 28px; margin-right: 0; }
+/* Developer Mode: yellow, the address in full, a line before each group. */
+.blocks m-page-toolbar[m-developer] { --m-toolbar-background: var(--yellow); --m-toolbar-color: #0c0c0e; background-image: none; }
+.blocks m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 8px 0 14px; box-shadow: none; font: 600 12px/18px ui-monospace, monospace; }
+.blocks m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 32px; height: 100%; }
+.blocks m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.blocks m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 2px; }
+.blocks m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+/* The bar over a browser's own window (Windows). */
+.blocks m-chrome { font: 600 13px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.blocks m-chrome-bar { gap: 12px; padding: 0 12px; border-radius: 0; border-bottom: 2px solid var(--line); background: var(--paper); color: var(--k-fg); }
+.arcadia.blocks[m-background] m-chrome-bar { color: var(--k-fg); --muted: var(--k-muted); }
+.blocks m-chrome-title { font-weight: 700; }
+.blocks m-chrome-host { padding: 0 8px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-muted); opacity: 1; line-height: 20px; }
+.blocks[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }

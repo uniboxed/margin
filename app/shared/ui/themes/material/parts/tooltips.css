@@ -1,0 +1,7 @@
+/* Material's plain tooltip: a small dark label (light in the dark), its key in a lighter box. */
+@layer margin-tooltips {
+  :host { padding: 5px 10px; border-radius: 8px; background: var(--inverse); color: var(--on-inverse); box-shadow: none; font: 500 12.5px/18px var(--k-font); }
+  kbd { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--on-inverse) 14%, transparent); font: 600 11.5px/18px var(--k-font); }
+}
+.material m-tool-hint[m-kind="row"] { max-width: min(360px, 100vw - 12px); }
+@media (prefers-reduced-motion: no-preference) { .material m-tool-hint { animation: material-fade 90ms linear; } }

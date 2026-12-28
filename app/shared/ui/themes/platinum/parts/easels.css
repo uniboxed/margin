@@ -8,6 +8,10 @@
   .ui-foot { gap: 0; padding: 4px; border: 1px solid #000000; border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up), var(--o-drop); }
   .ui-foot .ui-tool { height: 26px; margin-left: -1px; }
   .swatch { border-radius: 0; }
+  article.link > button { box-sizing: border-box; height: 24px; padding: 2px 10px 0; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/20px var(--o-bold); text-align: center; }
+  article.link > button:enabled:hover, .more summary:hover, .more[open] summary { background: var(--o-hover); color: var(--o-ink); }
+  article.link > button:enabled:active { background: var(--o-down); box-shadow: var(--o-in); color: #ffffff; }
+  article.link > button:disabled { border-color: var(--o-dim); background: none; box-shadow: none; color: var(--o-dim); font: 12px/20px var(--k-font); }
   .grid .ui-card { border: 1px solid #000000; }
   .grid .ui-card:hover { background: var(--o-hover); }
 }

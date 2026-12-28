@@ -590,7 +590,8 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
       let role: string | null = null, current: string | null = null; // (set after its attributes, over the theme's)
       if (ctx.names?.has(el)) { role = 'button'; current = ctx.names.get(el) ?? null; }
       if (ROW_ACTIONS.has(el.getAttribute('m-action') ?? '') && name !== 'button') {
-        const title = el.querySelector('button') && el.querySelector('[m-rename]'), open = el.getAttribute('m-class:active');
+        // (A favorite is its tile: its name shows in some themes only, and a name that isn't drawn can't be pressed.)
+        const title = el.getAttribute('m-action') !== 'favorite.open' && el.querySelector('button') && el.querySelector('[m-rename]'), open = el.getAttribute('m-class:active');
         if (title) {
           (ctx.names ??= new Map()).set(title, open);
           role = el.getAttribute('role') ? 'group' : 'listitem';

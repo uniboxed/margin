@@ -1,8 +1,8 @@
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces">
     <!-- The panel across the top: one dot a space, the date and time, single buttons. -->
     <div class="strip">
-      <m-drag-region class="panel-drag docked-only"></m-drag-region>
       <button class="pager docked-only" aria-label="Search or enter address" m-action="palette.open"><m-for each="spaces" as="s"><i m-class:active="{{s.active}}"></i></m-for></button>
+      <m-drag-region class="panel-drag docked-only"></m-drag-region>
       <span class="clock docked-only"><time m-clock="date"></time><time m-clock="time"></time></span>
       <button class="panel-button docked-only" aria-label="Downloads" data-help="Downloads" m-action="library.section" m-arg="downloads"><!-- icon: downloads --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
       <m-if test="media"><button class="panel-button docked-only" aria-label="Jump to playing media" data-help="Jump to playing media" m-action="media.focus"><!-- icon: sound --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>

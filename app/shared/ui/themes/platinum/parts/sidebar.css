@@ -16,7 +16,7 @@
 .platinum .pl-title .m-swipe-ghost { overflow: visible; }
 .platinum .pl-count { justify-content: center; height: 22px; padding: 1px 8px 0; }
 .platinum .pl-count > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.arcadia[m-starting] .pl-count > span { visibility: hidden; }
+.platinum[m-starting] .pl-count > span { visibility: hidden; }
 /* The size box is the sidebar's width; so is the gap beside the window. */
 .platinum .pl-grow { position: absolute; z-index: 4; right: 0; bottom: 0; width: 16px; height: 16px; border: solid var(--o-line); border-width: 1px 0 0 1px; cursor: col-resize; touch-action: none;
   background: repeating-linear-gradient(135deg, transparent 0 3.54px, var(--o-lo3) 3.54px 4.24px, transparent 4.24px 4.95px) 3px 3px / 11px 11px no-repeat, var(--o-face); box-shadow: var(--o-soft); }

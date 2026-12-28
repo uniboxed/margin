@@ -1,10 +1,10 @@
-/* Dark aubergine in both modes, as the login screen was: the round in the space's color (or the app's icon), a ring turning under it. */
+/* Dark aubergine in both modes, as the login screen was: the space's round as in the dock (or the app's icon), a ring turning under it. */
 .arcadia.ubuntu .page-loader, .arcadia.ubuntu > m-startup, .arcadia.ubuntu m-pane > m-pane-loader { background: #2c001e; color: #f7f7f7; color-scheme: dark; font: 473 14px/20px var(--k-font); }
 .ubuntu .opening { display: grid; justify-items: center; }
 .ubuntu .opening-mark { display: grid; justify-items: center; gap: 16px; }
 .ubuntu .opening-icon { width: 56px; height: 56px; object-fit: contain; }
 .ubuntu .opening-mark:not(.with-icon)::before, .arcadia.ubuntu > m-startup::before {
-  content: ""; width: 44px; height: 44px; border-radius: 22px; background: linear-gradient(color-mix(in srgb, var(--space-color) 88%, #ffffff), color-mix(in srgb, var(--space-color) 94%, #000000));
+  content: ""; width: 44px; height: 44px; border-radius: 22px; background: radial-gradient(circle, #ffffff 7.500px, transparent 8.250px), linear-gradient(color-mix(in srgb, var(--space-color) 88%, #ffffff), color-mix(in srgb, var(--space-color) 94%, #000000));
   box-shadow: 0 1.500px 0 color-mix(in srgb, var(--space-color) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
 }
 .ubuntu .opening-mark::after, .arcadia.ubuntu > m-startup::after, .arcadia.ubuntu m-pane-loader > m-pane-spinner {
@@ -26,7 +26,7 @@
 /* A pane's own. */
 .arcadia.ubuntu m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" auto "ring" auto "label" auto / minmax(0, auto); place-content: center; place-items: center; row-gap: 14px; }
 .arcadia.ubuntu m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 48px; height: 48px; }
-.arcadia.ubuntu m-pane-loader:not([m-with-icon])::before { content: ""; grid-area: mark; width: 40px; height: 40px; border-radius: 20px; background: var(--space-color); }
+.arcadia.ubuntu m-pane-loader:not([m-with-icon])::before { content: ""; grid-area: mark; width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle, #ffffff 7px, transparent 7.750px), var(--space-color); }
 .arcadia.ubuntu m-pane-loader > m-pane-spinner { grid-area: ring; width: 22px; height: 22px; }
 .arcadia.ubuntu m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 32px); opacity: 1; color: rgb(247 247 247 / 80%); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .ubuntu .opening-mark::after, .arcadia.ubuntu > m-startup::after, .arcadia.ubuntu m-pane-loader > m-pane-spinner { animation: none; } }

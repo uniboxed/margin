@@ -1,0 +1,32 @@
+/* Favorites: planes side by side, no two of one row as wide as each other; the first of four is a gray one. One left alone in
+   its row takes all of it. */
+.blocks .margin-sidebar .favorites { flex: none; display: flex; flex-wrap: wrap; gap: var(--l1); max-height: 40vh; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); background: var(--line); overflow: hidden auto; scrollbar-width: none; }
+.blocks .margin-sidebar .favorite-tile { position: relative; flex: 2 1 19%; display: grid; place-items: center; box-sizing: border-box; min-width: 0; height: var(--k-tile); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); outline: none; }
+.blocks .margin-sidebar .favorite-tile:nth-of-type(7n+1) { flex-grow: 5; background: var(--gray); }
+.blocks .margin-sidebar .favorite-tile:nth-of-type(7n+3) { flex-grow: 3; }
+.blocks .margin-sidebar .favorite-tile:nth-of-type(7n+6) { flex-grow: 4; background: var(--gray); }
+.blocks .margin-sidebar .favorite-tile .avatar { width: 20px; height: 20px; border-radius: 0; }
+.blocks .margin-sidebar .favorite-tile .avatar.app { width: 24px; height: 24px; }
+.blocks .margin-sidebar .favorite-tile:hover { background: var(--k-press); }
+/* (Open: a block at its foot. In front: the plane red, its picture on white.) */
+.blocks .margin-sidebar .favorite-tile.open::after { content: ""; position: absolute; left: 0; bottom: 0; width: 10px; height: 10px; background: var(--k-fg); }
+.blocks .margin-sidebar .favorite-tile.active { background: linear-gradient(var(--paper), var(--paper)) center / 30px 30px no-repeat, var(--red); }
+.blocks .margin-sidebar .favorite-tile.active::after { background: #ffffff; }
+.blocks .margin-sidebar .favorite-tile:active { background: var(--yellow); }
+.blocks .margin-sidebar .favorite-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.blocks .favorite-tile.muted .avatar { opacity: .7; }
+.blocks .margin-sidebar .fav-sound { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 0; background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .fav-sound.muted { background: var(--gray); color: var(--k-fg); }
+.blocks .margin-sidebar .fav-sound:hover { background: #0c0c0e; color: #ffffff; }
+.blocks .margin-sidebar .fav-sound:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.blocks .margin-sidebar .drift-dot { position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; border-radius: 0; background: var(--blue); }
+.blocks .margin-sidebar .favorites.m-drop-into { box-shadow: inset 0 0 0 4px var(--yellow); }
+.blocks .margin-sidebar .favorites-drop { display: none; }
+.blocks:is(.m-drag-tab, .m-drag-pin) .margin-sidebar .favorites-drop { display: block; height: var(--k-tile); border-bottom: var(--l2) solid var(--line); background: var(--gray); }
+.blocks .margin-sidebar .favorites-drop-zone { display: block; height: 100%; box-sizing: border-box; border: 6px solid var(--paper); }
+.blocks .margin-sidebar .favorites-drop.m-drop-into { background: var(--yellow); }
+/* Dragged among them: the line grows where it goes. */
+.blocks .margin-sidebar .favorite-tile:is(.m-drop-before)::before, .blocks .margin-sidebar .favorite-tile.m-drop-after::after { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; right: auto; width: 8px; height: auto; background: var(--blue); }
+.blocks .margin-sidebar .favorite-tile.m-drop-after::after { left: auto; right: 0; }
+.blocks .m-drag-ghost.favorite-tile { background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); }
+.blocks.creating .margin-sidebar .favorites { display: none; }

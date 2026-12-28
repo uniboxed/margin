@@ -24,12 +24,12 @@
 /* The panel. */
 .ubuntu .strip { color: var(--u-white); }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { z-index: 3; gap: 0; padding: 0 4px; background: var(--u-black); }
-.ubuntu .panel-drag { position: absolute; inset: 0; }
+.ubuntu .panel-drag { flex: 1; align-self: stretch; min-width: 0; }
 .ubuntu .strip > :is(.pager, .panel-button) { position: relative; flex: none; height: 26px; border-radius: 13px; }
 .ubuntu .strip > :is(.pager, .panel-button):hover { background: rgb(242 242 242 / 14%); }
 .ubuntu .strip > :is(.pager, .panel-button):active { background: rgb(242 242 242 / 24%); }
 .ubuntu .strip > :is(.pager, .panel-button):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
-.ubuntu .pager { display: flex; align-items: center; gap: 5px; margin-right: auto; padding: 0 12px; max-width: 34%; overflow: hidden; }
+.ubuntu .pager { display: flex; align-items: center; gap: 5px; padding: 0 12px; max-width: 34%; overflow: hidden; }
 .ubuntu .pager > i { flex: none; width: 6px; height: 6px; border-radius: 3px; background: #f2f2f2; opacity: .5; }
 .ubuntu .pager > i.active { width: 26px; height: 8px; border-radius: 4px; opacity: 1; }
 /* (The pill goes along with the fingers, by as much of a space as they have moved.) */

@@ -33,7 +33,7 @@ Nacelle (SIL Open Font License, in `fonts/`), close to the Swiss 721 of the syst
 
 All of them are tokens (`--b-…`) at the top of `look.css`, light and dark in one line each. The grays go in steps from the
 panel's `#d8d8d8` (`#2b2b2b` in dark): two lighter, four darker; an edge is always a pair of them. The desktop is the space's
-own hue, held between 43% and 55% lightness (28% and 40% in dark), so white names are read on it whatever the color.
+own hue, held between 43% and 52% lightness (28% and 40% in dark), so white names are read on it whatever the color.
 
 ## States
 

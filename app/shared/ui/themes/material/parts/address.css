@@ -1,0 +1,29 @@
+/* Material's search bar: a whole pill, what it's for at its start, its tools at its end. In the bar it begins at the page's edge. */
+.material .margin-sidebar .address-bar { position: relative; flex: none; height: 48px; margin-bottom: 12px; }
+.material .margin-sidebar .address { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 18px 0 16px; border-radius: 24px; background: var(--k-field); color: var(--on-surface); font-size: 15px; font-weight: 450; line-height: 24px; text-align: left; }
+.material .margin-sidebar .address:hover { background: var(--k-field-hover); }
+.material .margin-sidebar .address:active { background: color-mix(in srgb, var(--on-surface) 10%, var(--k-field)); }
+.material .margin-sidebar .address:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.material .margin-sidebar .address > * { pointer-events: none; }
+.material .margin-sidebar .address svg.mat-find { flex: none; width: 22px; height: 22px; color: var(--on-surface-variant); }
+.material .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material .margin-sidebar .address .hint { color: var(--on-surface-variant); }
+.material .margin-sidebar .address-tools { position: absolute; top: 6px; right: 6px; display: flex; }
+.material .margin-sidebar .address-bar:has(.address-tools) .address { padding-right: 82px; }
+.material .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 18px; color: var(--on-surface-variant); }
+.material .margin-sidebar .address-tool:hover { background: var(--k-hover); color: var(--on-surface); }
+.material .margin-sidebar .address-tool:active { border-radius: 11px; background: var(--k-press); }
+.material .margin-sidebar .address-tool:focus-visible, .material m-site-tools button:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.material .margin-sidebar .address-tool svg.k-i { width: 20px; height: 20px; pointer-events: none; }
+/* (Over the page, in the panel's narrower row, they come under the pointer.) */
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address-tools { opacity: 0; visibility: hidden; }
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address { padding-right: 18px; }
+/* The site's own button and the extensions', where Margin puts them (site-tools). */
+.arcadia.material m-site-tools button { border-radius: 16px; }
+.arcadia.material m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--secondary-container); }
+.arcadia.material[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 50px); }
+.arcadia.material[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 8px); }
+.arcadia.material[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.material.creating .margin-sidebar .address-bar, .arcadia.material[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
+.arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 1 720px; min-width: 0; }
+@media (prefers-reduced-motion: no-preference) { .material .margin-sidebar .address-tool { transition: border-radius 220ms var(--spring), background-color 100ms linear; } }

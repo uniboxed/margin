@@ -1,0 +1,58 @@
+/* The site's card: a menu whose groups are boxes with their name in the line (the look's own-site-panel arrangement). */
+@layer margin-site-panel {
+  :host { --tool-bg: var(--o-bg); --tool-fg: var(--o-fg); box-sizing: border-box; width: min(280px, 100vw - 12px); padding: 8px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); overscroll-behavior: none; scrollbar-width: none; }
+  :host.site-card { width: min(332px, 100vw - 12px); padding: 14px 18px; }
+  :host::before, :host::after { content: none; }
+  :host button { height: 30px; border-radius: 0; font-weight: 400; outline: none; }
+  :host button[hidden] { display: none; }
+  :host svg.k-i { width: 16px; height: 16px; }
+  :host button:enabled:is(:hover, [aria-expanded=true]) { background: var(--o-hover); }
+  :host button:enabled:active { background: var(--o-press); }
+  :host button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
+  :host button:disabled { opacity: 0.42; }
+  :host button[aria-pressed=true] { color: var(--o-ink); }
+  :host strong { flex: none; padding: 0 10px; color: var(--o-muted); font-size: 13px; font-weight: 400; line-height: 28px; opacity: 1; }
+  :host > hr { flex: none; height: 1px; margin: 7px 10px; border: 0; background: var(--o-hair); }
+  :host > button { flex: none; gap: 14px; padding: 0 10px; }
+  :host small { color: var(--o-muted); font-size: 12px; line-height: 18px; opacity: 1; }
+  :host [data-tool=extensions]::after { content: none; }
+  /* Its boxes. */
+  :host .site-group { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; margin-top: 10px; padding: 14px 10px 8px; }
+  :host .site-group::before { content: ""; position: absolute; inset: 8px 0 0; border: 1px solid var(--o-line); pointer-events: none; }
+  :host .site-group:not(:has(> *)) { display: none; }
+  :host .site-group > strong { position: absolute; z-index: 1; left: 8px; top: 0; padding: 0 6px; background: var(--o-bg); color: var(--o-fg); font-weight: 700; line-height: 17px; }
+  :host .site-group > * { position: relative; }
+  :host .site-group > :is(button, div) { flex: none; }
+  :host .site-group > div { display: block; }
+  :host .site-group > div > div { display: flex; align-items: center; }
+  :host .site-group > div > div > button:first-child { flex: 1; justify-content: flex-start; gap: 12px; padding: 0 6px; }
+  :host .site-group > button { justify-content: flex-start; gap: 12px; padding: 0 6px; }
+  :host .site-group small { padding: 6px; white-space: normal; }
+  :host section { flex: none; display: grid; gap: 4px; grid-auto-columns: minmax(0, 1fr); }
+  :host .site-actions { grid-auto-flow: column; }
+  :host .site-actions + .site-actions { margin-top: 4px; }
+  :host section button { width: auto; height: 32px; justify-content: center; padding: 0; border: 1px solid var(--o-line); background: var(--o-fill); }
+  :host .site-tiles { grid-template-columns: repeat(auto-fill, 44px); margin-top: 4px; }
+  :host .site-tiles > div { position: relative; }
+  :host .site-tiles > div > button { width: 100%; }
+  :host .site-manage { grid-column: 1 / -1; }
+  :host .site-pin m-ext-icon { width: 18px; height: 18px; }
+  :host .site-tiles button[data-tool=pin] { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-color: var(--o-line); background: var(--o-bg); color: var(--o-fg); opacity: 0; }
+  :host .site-tiles div:is(:hover, :focus-within) > button[data-tool=pin] { opacity: 1; }
+  :host .site-tiles [data-tool=pin] svg.k-i { width: 14px; height: 14px; }
+  /* A setting: its sign, its name, what it says (under the name when both don't fit); one to turn on, a check box after that. */
+  :host button.site-setting { position: relative; justify-content: flex-start; gap: 12px; height: auto; min-height: 34px; padding: 4px 2px; color: var(--o-fg); }
+  :host .site-setting > * { pointer-events: none; }
+  :host .site-setting > span { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; text-align: left; }
+  :host .site-group .site-setting small { flex: none; max-width: 100%; overflow: hidden; padding: 0; white-space: nowrap; text-overflow: ellipsis; }
+  :host .site-setting[aria-pressed]::after { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--o-line); background: var(--o-fill); }
+  :host .site-setting[aria-pressed=true]::after { border-color: var(--o-accent); background: var(--o-accent); }
+  :host .site-setting[aria-pressed=true]::before { content: ""; position: absolute; z-index: 1; top: calc(50% - 6px); right: 3px; width: 12px; height: 12px; background: var(--o-bg); clip-path: var(--o-tick); }
+  :host footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+  :host .site-host { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  :host .site-host svg { color: var(--o-green); }
+  :host footer button { width: 34px; height: 26px; border: 1px solid var(--o-line); background: var(--o-fill); }
+  :host .site-origin { padding: 6px 0; overflow-wrap: anywhere; white-space: normal; }
+  :host .site-origin[hidden] { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .arcadia m-site-panel { animation: arcadia-pop-show 60ms linear; } }

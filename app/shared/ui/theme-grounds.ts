@@ -95,10 +95,10 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
       };
     },
   },
-  // The space's colour 9% over #f3eff6 (8% over #1f1e24 in dark), as its nearest surface, `--sc`.
-  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.08 : 0.09, a === 'dark' ? '#1f1e24' : '#f3eff6', t, t ? TONES[t] : 1), under: null }) },
+  // The space's colour 13% over #f6f3fa (10% over #17161b in dark), as its nearest surface, `--sc`.
+  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#17161b' : '#f6f3fa', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
-  blocks: look('#1746a8', 0, '#ffffff', '#0c0c0e'),
+  blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
   fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
   adwaita: look('#3584e4', 0.015, '#ebebed', '#2e2e32'),
@@ -111,7 +111,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
-  omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
+  omarchy: look('#7d7aa8', 0.16, '#e7dee1', '#404168'),
   ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
   platinum: look('#6666cc', 0.38, '#5c5c62', '#1e1e24', 0.17),
@@ -128,7 +128,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   beos: {
     space: '#4d85c0',
     draw: (s, a, { tint: t, palette }) => {
-      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.53, Math.max(0.43, 0.19 + l * 0.5));
+      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.52, Math.max(0.43, 0.19 + l * 0.5));
       const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36') : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
       return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
     },

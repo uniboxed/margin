@@ -1,0 +1,14 @@
+/* Media, Downloads and the pages visited: Material lists under a headline, filter chips at the foot. */
+@layer margin-activity {
+  .ui-bar { padding: 8px 12px; }
+  .ui-row { border-radius: 16px; }
+  .ui-row b { border-radius: 17px; background: var(--primary-container); color: var(--on-primary-container); }
+  .ui-row:hover { background: var(--k-hover); }
+  .ui-heading { margin-left: 12px; }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-title { font-size: 22px; }
+  .docked .ui-field { padding: 0 16px; background: var(--sc-highest); }
+  .docked .ui-foot { gap: 6px; }
+  .docked .ui-button { min-height: 32px; padding: 0 12px; border-radius: 16px; }
+  .ui-foot .ui-tab:not([aria-pressed="true"]) { background: var(--sc-highest); }
+}

@@ -1,0 +1,40 @@
+/* Menus: Material's, in its Expressive form: a rounded surface, tall rows with an icon before each, groups with a gap between. */
+.material .menu-slot:focus { outline: none; }
+.material .tab-menu { box-sizing: border-box; min-width: min(224px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 4px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 18px; background: var(--sc-high); box-shadow: var(--elev-3); color: var(--on-surface); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
+.material .tab-menu.child { position: absolute; width: max-content; }
+.material m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
+.material m-menu[m-stacked] { visibility: hidden; }
+.material m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.material .tab-menu .menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 8px; outline: none; font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; white-space: nowrap; }
+.material .tab-menu > .menu-item:first-child { border-top-left-radius: 14px; border-top-right-radius: 14px; }
+.material .tab-menu > .menu-item:last-child { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+.material .tab-menu .menu-item > * { pointer-events: none; }
+.material .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.material .tab-menu .menu-icon { flex: none; display: flex; width: 20px; color: var(--on-surface-variant); }
+.material .tab-menu .menu-icon:empty { display: none; }
+.material .tab-menu .menu-icon svg { width: 20px; height: 20px; }
+.material .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 8px; border: solid var(--on-surface-variant); border-width: 2px 2px 0 0; border-radius: 1px; transform: rotate(45deg); }
+.material .tab-menu .menu-item[data-icon=return] { color: var(--primary); font-weight: 600; }
+.material .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--on-surface-variant); font-size: 13px; }
+.material .tab-menu .menu-item.inert { opacity: .5; }
+.material m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) { background: var(--k-hover); }
+.material m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .material m-menu[m-keyboard] .tab-menu .menu-item:focus { border-radius: 14px; background: var(--secondary-container); color: var(--on-secondary-container); }
+.material m-menu .tab-menu .menu-item:enabled:active:not(.inert) { border-radius: 14px; background: var(--k-press); }
+.material m-menu :is(.menu-item[aria-expanded=true]:not([m-hover-away]), .menu-item:focus) :is(.menu-icon, .menu-keys) { color: inherit; }
+.material .tab-menu .menu-item.danger, .material .tab-menu .menu-item.danger .menu-icon { color: var(--danger); }
+.material m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.material m-menu[m-keyboard] .tab-menu .menu-item.danger:focus, .material m-menu .tab-menu .menu-item.confirming { background: var(--danger-container); color: var(--on-danger-container); }
+.material .tab-menu .menu-item.confirming { border-radius: 14px; font-weight: 600; }
+.material .tab-menu .menu-item.confirming .menu-icon { color: inherit; }
+.material .menu-separator { height: 3px; margin: 4px -4px; background: var(--sc); }
+.material m-menu[m-creation] .tab-menu { width: 236px; min-width: 0; }
+@media (max-height: 760px) { .material .tab-menu .menu-item { height: 36px; } }
+@media (max-height: 620px) { .material .tab-menu .menu-item { height: 30px; } }
+@media (prefers-contrast: more) { .material .tab-menu { box-shadow: 0 0 0 1px var(--on-surface-variant), var(--elev-3); } .material .tab-menu .menu-keys { color: inherit; } }
+.material m-menu .tab-menu { animation: material-drop 220ms var(--emph); transform-origin: 24px 0; }
+.arcadia.material m-menu[m-creation] .tab-menu { transform-origin: 0 100%; }
+.arcadia.material[data-side="right"] m-menu[m-creation] .tab-menu { transform-origin: 100% 100%; }
+.material m-menu[m-closing] .tab-menu { animation: material-gone 100ms linear both; }
+@keyframes material-drop { from { opacity: 0; transform: scale(.94, .86); } }
+@keyframes material-gone { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .material m-menu .tab-menu { animation: none !important; } }

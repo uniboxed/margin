@@ -1,0 +1,38 @@
+/* What plays: Material's media card, its button in the accent; its other controls above it under the pointer. */
+.material .mini-player { position: relative; z-index: 4; flex: none; height: 56px; margin: 8px 0 10px; border-radius: 20px; color: var(--on-tertiary-container); }
+.material .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 4px; max-height: min(320px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 20px; clip-path: inset(0 round 20px); }
+.material .mini-card { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; box-sizing: border-box; height: 100px; padding: 8px 10px 60px; border-radius: 20px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.material .mini-player svg { pointer-events: none; }
+.material .mini-info { position: absolute; inset: auto 58px 8px 8px; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0; border-radius: 13px; color: inherit; text-align: left; }
+.material .mini-art { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; object-fit: cover; }
+.material .mini-art.letter { background: var(--letter, var(--primary)); color: #ffffff; font-size: 17px; font-weight: 600; }
+.material .mini-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.material :is(.mini-title, .mini-sub) { overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.material .mini-title { font-size: 14px; font-weight: 600; }
+.material .mini-sub { font-size: 12px; }
+.material .mini-controls { display: contents; }
+.material :is(.mini-btn, .mini-dismiss) { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 16px; color: inherit; }
+.material .mini-dismiss { order: 4; }
+.material .mini-btn svg.k-i, .material .mini-dismiss svg.k-i { width: 20px; height: 20px; }
+.material .mini-btn.mat-play { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border-radius: 14px; background: var(--primary); color: var(--on-primary); }
+.material .mini-btn.mat-play svg.k-i { width: 24px; height: 24px; }
+.material .mini-card.paused .mat-play { border-radius: 20px; }
+.material .mini-btn:disabled { opacity: .38; pointer-events: none; }
+.material .mini-btn:not(.muted) .k-off, .material .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.material .mini-card button:enabled:not(.mat-play, .mini-info):hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.material .mini-card button:enabled:not(.mat-play, .mini-info):active { border-radius: 10px; background: color-mix(in srgb, currentColor 17%, transparent); }
+.material .mini-btn.mat-play:enabled:hover { background: color-mix(in srgb, var(--on-primary) 10%, var(--primary)); }
+.material .mini-card button:focus-visible { outline: 3px solid var(--on-tertiary-container); outline-offset: -2px; }
+.material .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - 56px) 0 0 round 20px); }
+.material .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-dismiss, .mini-btn:not(.mat-play)) { visibility: hidden; opacity: 0; pointer-events: none; }
+/* (Several playing: the edge of the ones behind.) */
+.material .mini-player:has(.mini-card + .mini-card) { margin-top: 14px; }
+.material .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -6px 14px 0; border-radius: 18px; background: color-mix(in srgb, var(--tertiary-container) 62%, var(--ground)); pointer-events: none; }
+.material .mini-player:is(:hover, :has(:focus-visible))::before { opacity: 0; }
+@media (max-height: 480px) { .material .mini-deck { max-height: 204px; } }
+@media (max-height: 395px) { .material .mini-deck { max-height: 100px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .material .mini-btn { transition: border-radius 260ms var(--spring); }
+  .material :is(.mini-dismiss, .mini-btn, .mini-card ~ .mini-card) { transition: opacity 140ms linear, border-radius 260ms var(--spring); }
+}
+.arcadia.material.creating .margin-sidebar .mini-player { display: none; }

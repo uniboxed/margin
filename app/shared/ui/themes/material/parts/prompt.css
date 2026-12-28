@@ -1,0 +1,24 @@
+/* Material's dialog: an icon on top, the headline under it, its buttons at the right with the main one last. */
+.material .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 36%), rgb(0 0 0 / 58%)); }
+.material .prompt { display: flex; flex-direction: column; align-items: center; gap: 12px; box-sizing: border-box; width: min(400px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 24px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 28px; outline: none; background: var(--sc-high); box-shadow: var(--elev-3); color: var(--on-surface); font-family: var(--k-font); text-align: center; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.material .mat-hero { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
+.material .mat-hero svg.k-i { grid-area: 1 / 1; width: 28px; height: 28px; }
+.material .prompt:has(button.danger) .mat-hero { background: var(--danger-container); color: var(--on-danger-container); }
+.material .prompt:not(:has(button.danger)) .mat-bin, .material .prompt:has(button.danger) .mat-info { display: none; }
+.material .prompt-title { flex: none; font-size: 22px; font-weight: 500; line-height: 28px; text-wrap: balance; }
+.material .prompt-text { flex: none; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.material .prompt-actions { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.material .prompt button { box-sizing: border-box; min-height: 40px; padding: 8px 20px; border-radius: 20px; color: var(--primary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.material .prompt button:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.material .prompt button:active { border-radius: 12px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.material .prompt button.primary { order: 1; background: var(--primary); color: var(--on-primary); }
+.material .prompt button.danger { order: 1; background: var(--danger); color: light-dark(#ffffff, #601410); }
+.material .prompt button.primary:is(:hover, :active) { background: color-mix(in srgb, var(--on-primary) 10%, var(--primary)); }
+.material .prompt button.danger:is(:hover, :active) { background: color-mix(in srgb, var(--sc-high) 14%, var(--danger)); }
+.material .prompt button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+/* Three or more: one above another, as wide as the dialog, the main one first. */
+.material .prompt-actions:has(button:nth-of-type(3)) { flex-direction: column; gap: 4px; }
+.material .prompt-actions:has(button:nth-of-type(3)) button { min-height: 44px; border-radius: 22px; }
+.material .prompt-actions:has(button:nth-of-type(3)) button:is(.primary, .danger) { order: -1; }
+@media (max-height: 380px) { .material .mat-hero { display: none; } .material .prompt { padding: 16px; } }
+@media (prefers-reduced-motion: no-preference) { .material .prompt { animation: material-drop 300ms var(--emph); transform-origin: 50% 0; } .material .prompt-layer { animation: material-fade 160ms linear; } .material .prompt button { transition: border-radius 220ms var(--spring); } }
