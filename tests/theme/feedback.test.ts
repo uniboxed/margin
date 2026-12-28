@@ -44,8 +44,8 @@ for (const [name, engine] of ENGINES) {
         const slot = (await ev(() => T.rtLayouts())).at(-1)!;
 
         await t.test('a tab loading: its row marked, the indicator for the tab in front shown; hidden sidebar: still shown', async () => {
-          // (Windows 7's fills the address while that's in sight, as Explorer's did.)
-          const light = (id as string) === 'aero' ? '.address-fill' : sel.indicator;
+          // (Windows 7's fills the address while that's in sight, as Explorer's did; Mac OS 9's is a pole at its foot, Reload a Stop meanwhile.)
+          const light = (id as string) === 'aero' ? '.address-fill' : (id as string) === 'platinum' ? '.nav-stop' : sel.indicator;
           assert.equal(await ev(() => T.rtCount('.busy')), 0);
           assert.equal(await ev((s) => T.rtVisible(s), light), false, 'nothing loading: no indicator');
           assert.ok((await ev(() => T.rtLoading(true))) > 0);
@@ -125,7 +125,8 @@ for (const [name, engine] of ENGINES) {
         await t.test('Margin\'s notices in the theme\'s notice part: the words and buttons it\'s given', async () => {
           await ev(() => T.rtSetUi({ notice: { id: 'not-responding#1', text: 'Margin isn’t responding on this page. Reload it to fix that.', actions: [{ id: 'later', label: 'Not Now' }, { id: 'reload', label: 'Reload', primary: true }] } }));
           assert.deepEqual(await ev(() => T.rtText('.notice .text, .notice button:not(.notice-close)')), ['Margin isn’t responding on this page. Reload it to fix that.', 'Not Now', 'Reload']);
-          assert.equal(await ev(() => T.rtVisible('.notice')), true);
+          // (Past the first frame of its way in.)
+          await page.waitForFunction(() => T.rtVisible('.notice'), undefined, { timeout: scaled(3000) });
           const reload = (await ev(() => T.rtBox('.notice button.primary')))!;
           await page.mouse.click(reload.x, reload.y);
           assert.equal(await ev(() => T.rtCount('.notice')), 0);
