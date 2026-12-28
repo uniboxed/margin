@@ -28,6 +28,8 @@
 .arcadia.blocks[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
 .blocks .margin-sidebar .top .nav:not(.loading) .nav-stop, .blocks .margin-sidebar .top .nav.loading .nav-reload { display: none; }
 .blocks .margin-sidebar .top .nav.loading { background: var(--yellow); color: #0c0c0e; }
+/* Nowhere to go back or on to: a cell of plain gray, its sign faint (the cell whole, or the black grid behind shows through). */
+.blocks .margin-sidebar .top .nav[m-nowhere] { opacity: 1; background: var(--gray); color: color-mix(in srgb, var(--k-fg) 38%, var(--gray)); }
 .blocks .margin-sidebar .top .spacer { flex: 1 1 0; min-width: 0; align-self: stretch; height: auto; background: var(--gray); }
 .blocks.creating .margin-sidebar .top .nav { visibility: inherit; }
 

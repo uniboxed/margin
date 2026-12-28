@@ -1,8 +1,5 @@
 /* What stands in a page's place while there's none: on the wall's white, its main answer blue. */
 @layer margin-page-cards {
-  m-pane-loader, m-pane-unopened { background: var(--k-page); }
-  /* (What to do about a page put away: over the card that says so, on no ground of its own.) */
-  m-page-restore { background: none; }
   .ui-button { min-height: 38px; padding: 0 18px; border: 2px solid var(--line); background: var(--blue); color: #ffffff; font: 700 14px/20px var(--k-font); }
   .ui-button:is(:hover, [m-hover]) { background: #1f53c0; color: #ffffff; }
   .ui-button ~ .ui-button { background: var(--paper); color: var(--k-fg); }
