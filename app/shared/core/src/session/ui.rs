@@ -202,6 +202,15 @@ impl Core {
                 }
                 return perform("newTab", p.as_object().cloned().unwrap_or_default());
             }
+            // (The page's address edited, ⌘L: to an address, or a search's, in the page's own tab.)
+            "navigateTab" => {
+                let query = payload.remove("query");
+                let query = trimmed(json::string(query.as_ref()).unwrap_or(""));
+                if !query.is_empty() {
+                    payload.insert("url".into(), self.search_address(query).into());
+                    payload.insert("title".into(), query.into());
+                }
+            }
             // What's typed in the palette (each change): the engine's suggestions for it (suggest.rs), known at once
             // in the answer, else asked of the engine by the shell (`fetch`) and pushed to the page when it answers.
             "search.suggest" => {

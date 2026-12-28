@@ -803,8 +803,9 @@ else is ignored and logged.
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
   `today.clear`.
-- The palette: `palette.open`, `palette.close`, `palette.run` (a row), `palette.forget` (a `deletable` row: its page
-  gone from Margin's history; any other row: nothing).
+- The palette: `palette.open` (on your address, with the class `address` or `m-toolbar-address`, it opens at the page's
+  address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.forget`
+  (a `deletable` row: its page gone from Margin's history; any other row: nothing).
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
   Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New

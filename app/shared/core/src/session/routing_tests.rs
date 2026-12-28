@@ -545,6 +545,19 @@ fn the_uis_requests_routed() {
     assert_eq!(r["payload"].get("split"), None);
     let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "split": true }));
     assert_eq!((r["payload"]["split"].clone(), r["payload"].get("background")), (json!(true), None));
+    // The page's address edited (⌘L): an address as it is, a search as the engine's address with its words as the title.
+    let r = ui(&s, "navigateTab", json!({ "windowId": 1, "tabId": n, "url": "https://b/" }));
+    assert_eq!(
+        r,
+        json!({ "route": "perform", "action": "navigateTab", "payload": { "windowId": 1, "tabId": "a", "url": "https://b/" } })
+    );
+    let r = ui(&s, "navigateTab", json!({ "windowId": 1, "tabId": n, "query": " cats " }));
+    assert_eq!(r["payload"]["title"], json!("cats"));
+    assert_eq!(
+        r["payload"]["url"],
+        json!("https://www.google.com/search?client=safari&rls=en&q=cats&ie=UTF-8&oe=UTF-8")
+    );
+    assert_eq!(r["payload"].get("query"), None);
     let r = ui(&s, "addFavorite", json!({ "windowId": 1, "tabId": n, "scope": "profile:evil", "favoritesScope": "x" }));
     assert_eq!(r["payload"], json!({ "windowId": 1, "tabId": "a", "favoritesScope": "profile" }));
     *world.settings.borrow_mut() = Value::Null;

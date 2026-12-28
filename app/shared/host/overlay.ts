@@ -1454,7 +1454,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
 }
 
 // The palette opened: drawn how long after the word came (work, then frames until it's on screen), one line each time.
-function openPaletteTimed(options: { newTab: boolean, query?: string, selectAll?: boolean }, by: string) {
+function openPaletteTimed(options: { newTab?: boolean, address?: boolean }, by: string) {
   if (!runtime) return;
   const from = performance.now();
   runtime.openPalette(options);
@@ -1758,11 +1758,8 @@ function onMessage(msg: any) {
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
       else if (msg.name === 'copy-url') runtime?.dispatch('tab.copyUrl', undefined, 'behavior');
-      else if (msg.name === 'focus-address') {
-        const cur = runtime?.vm?.tab;
-        const url = runtime?.vm?.localAddress || (cur?.url && /^https?:\/\//i.test(cur.url) ? cur.url : '');
-        openPaletteTimed({ newTab: false, query: url, selectAll: true }, '⌘L');
-      } else if (msg.name === 'toggle-pin') {
+      else if (msg.name === 'focus-address') openPaletteTimed({ address: true }, '⌘L');
+      else if (msg.name === 'toggle-pin') {
         // The pin bound to the row in front, in a folder or not; the toast once the request has come back.
         host?.takeFailure(); // (an earlier request's failure isn't this one's)
         if (runtime) void togglePin(runtime.vm, runtime, () => host?.takeFailure() != null);

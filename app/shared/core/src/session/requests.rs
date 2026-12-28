@@ -354,6 +354,14 @@ impl Core {
                 }
                 self.show(item, r.url(), r.target(), r.window()).await;
             }
+            // (The page's address edited, ⌘L: its own tab goes there, then it's shown, as a reset's.)
+            "navigateTab" => {
+                let (Some(item), Some(url)) = (r.item(), r.url()) else { return };
+                self.go_to(item, url).await;
+                if !self.overtaken(item, r.window()) {
+                    self.show(item, Some(url), r.target(), r.window()).await;
+                }
+            }
             "openPin" => self.open_by(r, By::Pin, false).await,
             "resetPin" => self.open_by(r, By::Pin, true).await,
             "openFavorite" => self.open_by(r, By::Favorite, false).await,
@@ -511,6 +519,13 @@ impl Core {
         }
     }
 
+    /// An open item's own tab to `url` (not open: nothing, its show opens it there).
+    async fn go_to(&self, item: &str, url: &str) {
+        if let Some(p) = self.open_item(item).and_then(|o| o.profile) {
+            self.tell(&p, "hostNavigate", object(json!({ "itemId": item, "url": url }))).await;
+        }
+    }
+
     /// A pin's or a favourite's item opened (`reset`: its address shown again): its item when it has one, else one
     /// made for it (`addItem`, in front), then shown.
     async fn open_by(&self, r: &Request, by: By, reset: bool) {
@@ -521,8 +536,8 @@ impl Core {
         if let Some(item) = r.item() {
             // (A reset's tab back at its address whatever comes next; then, as an open, not shown when another item was
             // asked for in its window since: Tirth, 2026-11-23.)
-            if reset && let Some(p) = self.open_item(item).and_then(|o| o.profile) {
-                self.tell(&p, "hostNavigate", object(json!({ "itemId": item, "url": url }))).await;
+            if reset && let Some(url) = url {
+                self.go_to(item, url).await;
             }
             if self.overtaken(item, r.window()) {
                 return;

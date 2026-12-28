@@ -1,4 +1,4 @@
-//! The library's 59 actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
+//! The library's actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
 //! `ACTION_NAMES` (LT:810), `perform` (LT:816-832) and the helpers they share (LT:177-281: `win`, `windowSpace`,
 //! `frontOf`, `spaceTarget`, `used`, `pinOfItem`, `addItem`, `archiveItem`, `splitRefusal`, `splitShown`, `splitNext`),
 //! each one Rust function with LT's name and its body LT's line by line, over the model's rules ([`super::model`]).
@@ -39,7 +39,7 @@ mod selection;
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 60] = [
+pub const ACTION_NAMES: [&str; 61] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -65,6 +65,7 @@ pub const ACTION_NAMES: [&str; 60] = [
     "moveTab",
     "moveTabToSpace",
     "muteTab",
+    "navigateTab",
     "nestFolder",
     "newTab",
     "openFavorite",
@@ -260,6 +261,7 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "pinTab" => pin_tab(s, cx),
         "unpin" => unpin(s, cx),
         "openPin" => open_pin(s, cx),
+        "navigateTab" => navigate_tab(s, cx),
         "resetPin" => reset_pin(s, cx),
         "separatePin" => separate_pin(s, cx),
         "renamePin" => rename_pin(s, cx),
@@ -1325,6 +1327,39 @@ fn separate_pin(s: &LibState, cx: &mut Cx) -> Done {
     next = used(&next, &item.id, w.as_deref(), cx.now);
     cx.push(item_request("activateTab", cx.window_id(), item));
     Ok((next, json!({ "pin": &*pin.id, "item": &*item.id })))
+}
+
+/// `navigateTab`: the page's address edited (⌘L) and Return: a web item's own tab goes to `url`, shown in the window.
+/// Its row says where it's going at once (`title`: a search's words, else the address), another site's icon gone; the
+/// page's own come once it's there (`updateItem`). A pin's or a favorite's item stays theirs (drifted).
+fn navigate_tab(s: &LibState, cx: &mut Cx) -> Done {
+    let Some(k) = item_of(s, cx.get("tabId")).cloned() else { return refuse("no such item") };
+    if !matches!(TargetView::of(&k.target), TargetView::Web { .. }) {
+        return refuse("not a web page");
+    }
+    let Some(url) = cx.str("url").filter(|u| js::is_web_page(u)).map(|u| js::slice16(u, TEXT_MAX).to_string()) else {
+        return refuse("no address");
+    };
+    let w = cx.win();
+    let mut next = s.clone();
+    // (The same page again, a reload: its title and icon are right already.)
+    if *url != *k.url {
+        let title = str_of(cx.get("title"), TEXT_MAX);
+        let host = |u: &str| js::url_parts(u).map(|p| p.host);
+        let item = Item {
+            title: if title.is_empty() { url.as_str() } else { title }.into(),
+            fav_icon_url: if host(&url) == host(&k.url) { k.fav_icon_url.clone() } else { "".into() },
+            url: url.as_str().into(),
+            ..(*k).clone()
+        };
+        Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(item));
+    }
+    next = used(&next, &k.id, w.as_deref(), cx.now);
+    cx.push(json!({
+        "type": "navigateTab", "windowId": cx.window_id(), "item": &*k.id, "url": url,
+        "target": target_json(&target_of_item(&k)), "spaceId": &*k.space_id,
+    }));
+    Ok((next, json!({ "tabId": &*k.id })))
 }
 
 /// `{ ...k, url, title: title || k.title }` for the item `id` (LT:566, 633).

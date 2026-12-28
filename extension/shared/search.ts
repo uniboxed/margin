@@ -529,10 +529,19 @@ function offeredPages(state: State, items: Ranked[]) {
   return keys;
 }
 
+// Where a page or a search the bar opens goes: the page's own tab while its address is edited (⌘L: `inPlace`, that
+// tab), this tab over Margin's new-tab page, else a new tab.
+type OpensCtx = { windowId: number | null, inNewTab: boolean, inPlace?: number | string | null };
+function opens(ctx: OpensCtx, what: { url: string } | { query: string }) {
+  if (ctx.inPlace != null) return { type: 'navigateTab', tabId: ctx.inPlace, windowId: ctx.windowId, ...what };
+  if (ctx.inNewTab) return { local: 'url' in what ? 'navigate' : 'search', ...what };
+  return { type: 'url' in what ? 'newTab' : 'search', windowId: ctx.windowId, ...what };
+}
+
 // The history's pages kept (the state's `history`) as the palette's rows: "History" on the right, the page's icon
-// when Margin knows its site's, its address after its title; chosen, the page opens in a new tab (in this tab over
-// Margin's new-tab page); deletable (its ✕, "Delete Suggestion": `forget`).
-function historyItems(state: State, ctx: { windowId: number | null, inNewTab: boolean }, offered: Set<string>): Ranked[] {
+// when Margin knows its site's, its address after its title; chosen, the page opens (`opens`); deletable (its ✕, "Delete
+// Suggestion": `forget`).
+function historyItems(state: State, ctx: OpensCtx, offered: Set<string>): Ranked[] {
   const said = (state as { history?: HistoryAnswer | null }).history;
   // ("Keep history" off: no History rows, whatever is kept; the core answers none then too.)
   if (!said || !Array.isArray(said.rows) || (state.settings as { keepHistory?: unknown } | undefined)?.keepHistory === false) return [];
@@ -553,7 +562,7 @@ function historyItems(state: State, ctx: { windowId: number | null, inNewTab: bo
       forget: h.url,
       // (Ranked by the title and address the core matched: an untitled page by its address alone.)
       rank: { key: h.key, kind: 'history', title: h.title, address: h.url, host: siteOf(h.url), searchPage: h.searchPage, used: h.last, visits: h.visits },
-      action: ctx.inNewTab ? { local: 'navigate', url: h.url } : { type: 'newTab', windowId: ctx.windowId, url: h.url },
+      action: opens(ctx, { url: h.url }),
     });
   }
   return out;
@@ -598,8 +607,9 @@ function byKey(items: Ranked[]) {
 // Search for…), the engine's suggestions, the person's tabs, pins, apps and commands by score, then archived pages),
 // with what the core learned of past picks (the state's `learned`). With nothing typed, the person's tabs and pins (no
 // commands: the Actions scope lists them). In the Actions scope (`ctx.site` ACTIONS_SCOPE): commands only, all of
-// them with nothing typed, in the core's order. `ctx.now`: the time recency is measured from (the clock's).
-type PaletteCtx = { windowId: number | null; tabId: number | null; inNewTab: boolean; site?: string | null; now?: number } & CommandCtx;
+// them with nothing typed, in the core's order. With a page's address edited (`ctx.inPlace`): not that page's own tab,
+// and a page of the archive goes there too. `ctx.now`: the time recency is measured from (the clock's).
+type PaletteCtx = OpensCtx & { tabId: number | null; site?: string | null; now?: number } & CommandCtx;
 function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): PaletteItem[] {
   const q = (query ?? '').trim();
   const apps = (state as { apps?: InstalledApp[] | null }).apps;
@@ -646,17 +656,18 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
   if (site) {
     const url = siteUrl(site, q);
     if (!url) return [];
-    const action = ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url };
+    const action = opens(ctx, { url });
     return [asArc({ id: 'site-go', kind: 'go', title: q, subtitle: '', emoji: '⌕', search: true, action })];
   }
   const commands = q ? commandItems(state, ctx) : [];
-  const own = paletteItems(state, ctx);
-  const history = q ? historyItems(state, ctx, offeredPages(state, own)) : [];
+  const all = paletteItems(state, ctx);
+  const history = q ? historyItems(state, ctx, offeredPages(state, all)) : [];
+  const own = ctx.inPlace == null ? all : all.filter((i) => !i.rank.current)
+    .map((i) => (i.kind === 'archive' && /^https?:/i.test(i.url ?? '') ? { ...i, action: opens(ctx, { url: i.url! }) } : i));
   const items = [...own, ...(q && Array.isArray(apps) ? apps.map(appItem) : []), ...commands, ...history];
   const found = byKey(items);
   const target = resolveInput(q);
   const isUrl = target?.kind === 'url';
-  const searchAction = (text: string) => (ctx.inNewTab ? { local: 'search', query: text } : { type: 'search', query: text, windowId: ctx.windowId });
   const go: PaletteItem | null = target ? {
     id: 'go',
     kind: 'go',
@@ -667,12 +678,10 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     emoji: isUrl ? '↗' : '⌕',
     search: !isUrl,
     key: GO_KEY,
-    action: isUrl
-      ? (ctx.inNewTab ? { local: 'navigate', url: (target as { url: string }).url } : { type: 'newTab', windowId: ctx.windowId, url: (target as { url: string }).url })
-      : searchAction((target as { query: string }).query),
+    action: opens(ctx, target.kind === 'url' ? { url: target.url } : { query: target.query }),
   } : null;
   const suggested: PaletteItem[] = isUrl || !q ? [] : suggestionsFor(state, q).map((text, i) => ({
-    id: `suggest:${i}`, kind: 'suggestion', title: text, subtitle: '', emoji: '⌕', search: true, key: GO_KEY, action: searchAction(text),
+    id: `suggest:${i}`, kind: 'suggestion', title: text, subtitle: '', emoji: '⌕', search: true, key: GO_KEY, action: opens(ctx, { query: text }),
   }));
   const input = {
     query: q, now, go: (q ? (isUrl ? 'url' : target ? 'search' : null) : null) as 'url' | 'search' | null, suggestions: suggested.length, learned,
@@ -688,7 +697,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
   // (A file's name can be a site's after all: it can be opened, right below its search.)
   if (go && !isUrl && FILE_NAME.test(q)) out.splice(out.indexOf(go) + 1, 0, {
     id: 'go-open', kind: 'go', title: `Open ${q}`, subtitle: '', badge: '', emoji: '↗', search: false,
-    action: ctx.inNewTab ? { local: 'navigate', url: `https://${q}` } : { type: 'newTab', windowId: ctx.windowId, url: `https://${q}` },
+    action: opens(ctx, { url: `https://${q}` }),
   });
   // Four engine suggestions after the typed row can fill the whole palette.
   // Keep a matching homepage in view, including one we already offer as a
@@ -704,7 +713,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     const home = existing && !freshHome ? existing : {
       id: dottedRowId('website', host), kind: 'go', title: host, completion: host.replace(/^www\./, ''), subtitle: '', badge: 'Website',
       url, emoji: '↗', search: false,
-      action: ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url },
+      action: opens(ctx, { url }),
     };
     // Engine rows are contiguous after the query. Reinsert them after the
     // strongest personal matches and the homepage so a push cannot move it.

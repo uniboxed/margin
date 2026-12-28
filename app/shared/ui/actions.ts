@@ -511,6 +511,7 @@ const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'r
  * - `split`: a tab's row (open or not), or a pin's with its tab, that item into the split of the item in front (Arc moves
  *   an open tab in); any other page or search, a new item there (`newTab`/`search` with `split`: the core makes the
  *   item and puts it in the split as one change, never shown alone first).
+ * - `tab`: a page or search the edited address would go to, in a new tab in front instead (the page kept).
  * - `background`: the page, or the search, in a new tab behind (`background`: the core keeps it, not shown).
  * - `card`: the page or search in the preview card (Quick Tab's way to it: local `palette.card`).
  */
@@ -523,9 +524,9 @@ export function paletteWayRequest(way: PaletteWay, row: any, { state, windowId, 
     const item = splitItemOf(action, state, windowId);
     if (item != null) return item === front ? null : { kind: 'send', type: 'addToSplit', payload: { tabId: item, windowId: at } };
   }
-  if (!page) return null;
+  if (!page || (way === 'tab' && action.type !== 'navigateTab')) return null;
   if (way === 'card') return { kind: 'local', name: 'palette.card', arg: page };
-  const flag = way === 'split' ? { split: true } : { background: true };
+  const flag = way === 'split' ? { split: true } : way === 'background' ? { background: true } : {};
   return 'url' in page
     ? { kind: 'send', type: 'newTab', payload: { windowId: at, url: page.url, ...flag } }
     : { kind: 'send', type: 'search', payload: { windowId: at, query: page.query, ...flag } };

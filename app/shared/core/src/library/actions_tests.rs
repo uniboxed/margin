@@ -146,6 +146,46 @@ fn the_names_taken_and_refused() {
 }
 
 #[test]
+fn an_edited_address_goes_there_in_the_pages_own_tab() {
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "pins": { "p-1": { "spaceId": "a", "url": "https://a.com/", "title": "A", "folderId": null, "pos": 0 } },
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "title": "A", "icon": "https://a.com/i.png", "spaceId": "a", "order": 1, "pinnedBy": "p-1" },
+            "t-2": { "url": "app://com.b", "spaceId": "a", "order": 2, "target": { "kind": "app", "bundleId": "com.b", "name": "B" } },
+        },
+    }));
+    let go = |tab: &str, url: &str, title: &str| {
+        run(&s, "navigateTab", json!({ "tabId": tab, "url": url, "title": title, "windowId": 1 }), &[])
+    };
+    let its = |out: &Outcome| {
+        let c = out.changes.iter().find(|c| c.collection() == "tabs" && c.id() == "t-1").unwrap().to_json();
+        let v = &c["value"];
+        (v["url"].clone(), v["title"].clone(), v["icon"].clone(), v["pinnedBy"].clone())
+    };
+    // Another site: its row says where it's going at once, and the pin keeps its tab.
+    let out = go("t-1", "https://b.com/x", "");
+    assert_eq!(its(&out), (json!("https://b.com/x"), json!("https://b.com/x"), json!(""), json!("p-1")));
+    assert!(!out.changes.iter().any(|c| c.collection() == "pins"), "the pin's own address left alone");
+    assert_eq!(out.requests.len(), 1);
+    let r = &out.requests[0];
+    assert_eq!((&r["type"], &r["item"], &r["url"]), (&json!("navigateTab"), &json!("t-1"), &json!("https://b.com/x")));
+    // A search's words as its title; the same site keeps its icon.
+    let out = go("t-1", "https://a.com/find?q=cats", "cats");
+    assert_eq!(
+        its(&out),
+        (json!("https://a.com/find?q=cats"), json!("cats"), json!("https://a.com/i.png"), json!("p-1"))
+    );
+    // The same address: a reload, nothing of its row changed.
+    let out = go("t-1", "https://a.com/", "");
+    assert_eq!((its(&out).1, out.requests.len()), (json!("A"), 1));
+    // Never an app, nor an address that's no web page's.
+    assert_eq!(go("t-2", "https://b.com/", "").error.as_deref(), Some("not a web page"));
+    assert_eq!(go("t-1", "javascript:alert(1)", "").error.as_deref(), Some("no address"));
+    assert_eq!(go("gone", "https://b.com/", "").error.as_deref(), Some("no such item"));
+}
+
+#[test]
 fn a_failure_changes_and_asks_nothing() {
     let s = lib(json!({
         "spaces": { "a": { "order": 0 } },

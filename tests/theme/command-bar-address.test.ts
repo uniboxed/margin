@@ -1,0 +1,138 @@
+// The command bar at the page's address, in Playwright's WebKit and Chromium (headless). ⌘L and a click on the address (the
+// sidebar's or the page toolbar's) edit it: Return goes there in the same tab, ⇧⏎ in a new one, ⌘⏎ in one behind.
+// `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { ARCADIA, harnessScript, themeForPage } from './package.ts';
+import type { Harness, HarnessRt } from './harness.ts';
+import { scaled } from '../support/wait.ts';
+
+declare const T: Harness;
+const script = harnessScript();
+const TITLE = 'Field notes';
+const HOME = 'https://notes.example/field?day=1';
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`the command bar at the address in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(scaled(4000));
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      assert.ok((await page.evaluate((pkg) => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA))).ok);
+      await page.evaluate(([title, url]) => {
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (opts) { return attach.call(this, this.matches('[data-activity]') ? { mode: 'open' } : opts); };
+        T.mountRuntime({ width: 1200, height: 760, container: 'document', hosted: true, platform: { browser: 'safari', os: 'mac', app: true, features: { history: true } },
+          prepare(mock) {
+            const tabs = Object.fromEntries(Object.entries(mock.state.tabs as Record<string, any>).map(([id, tab]) => [id, tab.active ? { ...tab, title, url } : tab]));
+            Object.assign(mock.state, { tabs });
+          } });
+        const rt = (window as any).__rt as HarnessRt;
+        const send = rt.host.send.bind(rt.host);
+        const now = Date.now();
+        (window as any).__visits = [
+          { kind: 'page', title: 'Quiet city', at: now, url: 'https://city.example/quiet' },
+          { kind: 'page', title: 'Bridges', at: now - 1, url: 'https://www.bridges.example/' },
+          { kind: 'page', title: 'Old maps', at: now - 3 * 86_400_000, url: 'https://maps.example/old' },
+        ];
+        rt.host.send = async (type: string, p: any) => {
+          if (type === 'newTab') { await send(type, p); return { tabId: 'new' }; }
+          if (type !== 'history.activity') return send(type, p);
+          rt.host.sent.push({ type, payload: p });
+          const words = String(p.query ?? '').toLowerCase().split(' ').filter(Boolean);
+          return { rows: (window as any).__visits.filter((r: { title: string }) => words.every((w) => r.title.toLowerCase().includes(w))) };
+        };
+      }, [TITLE, HOME] as const);
+      const front = await page.evaluate(() => (window as any).__rt.runtime.vm.tab.id as number);
+      const field = page.locator('[m-input="palette"]');
+      const ui = () => page.evaluate(() => (window as any).__rt.runtime.ui.palette);
+      const closed = () => page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open);
+      const sent = () => page.evaluate(() => T.rtSent().filter(([type]) => ['navigateTab', 'newTab', 'search', 'activateTab'].includes(type)));
+      const toast = () => page.evaluate(() => (window as any).__rt.runtime.vm.toast?.text ?? null);
+      const clear = () => page.evaluate(() => T.rtSentClear());
+      const commandL = () => page.evaluate(() => (window as any).__rt.runtime.openPalette({ address: true }));
+      const selection = () => field.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!));
+
+      await t.test('⌘L: the whole address selected; Return goes there in the same tab', async () => {
+        await commandL();
+        await field.waitFor();
+        assert.equal(await field.inputValue(), HOME);
+        assert.equal(await selection(), HOME, 'typed over at once');
+        await field.fill('https://notes.example/field?day=2');
+        await clear();
+        await page.keyboard.press('Enter');
+        await closed();
+        const [first, ...rest] = await sent();
+        assert.deepEqual([first[0], first[1].tabId, first[1].url, rest.length], ['navigateTab', front, 'https://notes.example/field?day=2', 0]);
+      });
+      await t.test('words typed there search in the same tab too', async () => {
+        await commandL();
+        await field.fill('quiet city bridges walk');
+        await clear();
+        await page.keyboard.press('Enter');
+        await closed();
+        const [first] = await sent();
+        assert.deepEqual([first[0], first[1].tabId, first[1].query], ['navigateTab', front, 'quiet city bridges walk']);
+      });
+      await t.test('⇧⏎ opens it in a new tab instead, ⌘⏎ in one behind with the bar staying', async () => {
+        await commandL();
+        await field.fill('other.example/a');
+        await clear();
+        await page.keyboard.press('Shift+Enter');
+        await closed();
+        let [first] = await sent();
+        assert.deepEqual([first[0], first[1].url, !!first[1].background], ['newTab', 'https://other.example/a', false]);
+        await commandL();
+        await field.fill('other.example/b');
+        await clear();
+        await page.keyboard.press('Meta+Enter');
+        await page.waitForFunction(() => T.rtSent().some(([type]) => type === 'newTab'));
+        [first] = await sent();
+        assert.deepEqual([first[1].url, first[1].background, (await ui()).open], ['https://other.example/b', true, true]);
+        assert.equal(await toast(), null, 'its row in the sidebar shows it');
+        await page.keyboard.press('Escape');
+        await closed();
+      });
+      await t.test('a click on the address does as ⌘L; ⌘T still opens a new tab', async () => {
+        for (const at of ['.margin-sidebar .address', '.m-toolbar-address']) {
+          const address = page.locator(at).first();
+          if (!(await address.count())) continue;
+          await address.click();
+          await field.waitFor();
+          assert.equal(await field.inputValue(), HOME, at);
+          assert.equal((await ui()).inPlace, front, at);
+          await page.keyboard.press('Escape');
+          await closed();
+        }
+        await page.evaluate(() => (window as any).__rt.runtime.openPalette({ newTab: true }));
+        await field.waitFor();
+        assert.equal((await ui()).inPlace ?? null, null);
+        await field.fill('other.example/c');
+        await clear();
+        await page.keyboard.press('Enter');
+        await closed();
+        assert.equal((await sent())[0][0], 'newTab');
+      });
+      await t.test('an address with a name and password in it: shown without them', async () => {
+        await page.evaluate((url) => {
+          const rt = (window as any).__rt as HarnessRt;
+          const tabs = Object.fromEntries(Object.entries(rt.mock.state.tabs as Record<string, any>).map(([id, tab]) => [id, tab.active ? { ...tab, url } : tab]));
+          rt.mock.state = { ...rt.mock.state, tabs };
+          rt.host.setState(rt.mock.state);
+        }, 'https://sam:secret@notes.example/field');
+        await commandL();
+        assert.equal(await field.inputValue(), 'https://notes.example/field');
+        await page.keyboard.press('Escape');
+        await closed();
+      });
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+}

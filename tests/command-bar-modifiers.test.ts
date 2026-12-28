@@ -25,6 +25,30 @@ test('the keys: Arc\'s ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behin
   assert.equal(paletteWay(keys('⌘'), undefined), 'background', 'no OS said: the Mac\'s');
 });
 
+test('the page\'s address edited (⌘L): ⏎ there in its own tab; ⇧⏎, ⌥⏎, ⌥⇧⏎ a new tab in front; ⌘⏎ and ⌥⌘⏎ as in ⌘T\'s bar', () => {
+  const held: [string, string][] = [['', 'plain'], ['⇧', 'tab'], ['⌥', 'tab'], ['⌥⇧', 'tab'], ['⌘', 'background'], ['⌥⌘', 'card'], ['⇧⌘', 'none'], ['⌃', 'none']];
+  for (const [keysHeld, way] of held) assert.equal(paletteWay(keys(keysHeld), 'mac', true), way, `${keysHeld || 'nothing'}⏎`);
+  const state = { ...smallState(), history: { query: 'old', rows: [{ url: 'https://past.example/old', title: 'Old notes', key: 'hist:00000000000000a1', visits: 3, last: Date.now(), searchPage: false }] } } as any;
+  const rows = (query: string, inPlace: number | null = 13) => paletteItems(state, { windowId: W, tabId: 13, palette: { open: true, query, inPlace } } as any, { browser: 'safari', os: 'mac', features: { history: true } } as any);
+  const run = (row: any, way: any) => requestFor('palette.run', row?.id, { state, ui: { windowId: W, tabId: 13 }, row, way });
+  const row = (query: string, id: string) => rows(query).find((i) => i.id === id || i.id.startsWith(id));
+  // What's typed, a search, a page of the history: the tab in front goes there.
+  const go = row('example.org', 'go');
+  assert.deepEqual(run(go, 'plain'), { kind: 'send', type: 'navigateTab', payload: { tabId: 13, windowId: W, url: 'https://example.org' } });
+  assert.deepEqual(run(row('cats and dogs', 'go'), 'plain'), { kind: 'send', type: 'navigateTab', payload: { tabId: 13, windowId: W, query: 'cats and dogs' } });
+  assert.deepEqual(run(rows('old').find((i) => i.kind === 'history'), 'plain'), { kind: 'send', type: 'navigateTab', payload: { tabId: 13, windowId: W, url: 'https://past.example/old' } });
+  // …or a new tab has it, in front, behind or as the card, the page kept.
+  assert.deepEqual(run(go, 'tab'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://example.org' } });
+  assert.deepEqual(run(row('cats and dogs', 'go'), 'tab'), { kind: 'send', type: 'search', payload: { windowId: W, query: 'cats and dogs' } });
+  assert.deepEqual(run(go, 'background'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://example.org', background: true } });
+  assert.deepEqual(run(go, 'card'), { kind: 'local', name: 'palette.card', arg: { url: 'https://example.org' } });
+  // An open tab: switched to, as ever. The page's own row: none, its address is in the field.
+  const other = rows('mail').find((i) => i.id === 'tab:12');
+  assert.deepEqual(run(other, 'plain'), { kind: 'send', type: 'activateTab', payload: { tabId: 12 } });
+  assert.deepEqual(run(other, 'tab'), { kind: 'send', type: 'activateTab', payload: { tabId: 12 } });
+  assert.ok(!rows('docs').some((i) => i.id === 'tab:13') && rows('docs', null).some((i) => i.id === 'tab:13'));
+});
+
 test('a row\'s page: an address or a search, a tab\'s, a pin\'s, an archived or past page\'s; never an app, a command, Margin\'s own page', () => {
   assert.deepEqual(rowPage({ action: { type: 'newTab', url: 'https://a.example/' } }), { url: 'https://a.example/' });
   assert.deepEqual(rowPage({ action: { local: 'navigate', url: 'https://a.example/' } }), { url: 'https://a.example/' });

@@ -327,7 +327,8 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
         "w2",
         json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" }, "url": "https://two/" }),
     );
-    for kind in ["resetPin", "resetFavorite"] {
+    // (An edited address, `navigateTab`, goes the same way.)
+    for kind in ["resetPin", "resetFavorite", "navigateTab"] {
         let n = s.done().len();
         s.input(&json!({ "type": "library", "request": { "type": kind, "item": "w1", "url": "https://p/", "windowId": 1 } }));
         let out =

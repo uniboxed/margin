@@ -755,7 +755,7 @@ export function installToolbar(rt: Rt) {
       if (key.startsWith('ext:')) void perform('extension', key.slice(4));
       else if (key === 'back' || key === 'forward' || key === 'reload') navigate(key);
       else if (key === 'controls' || key === 'extensions') tools(el, key === 'extensions');
-      else if (key === 'address') dispatch('palette.open');
+      else if (key === 'address') { close(); rt.openAddress(tab); }
       else if (key === 'copy') copy(el);
       else if (key === 'camera') camera();
       else void perform(key);

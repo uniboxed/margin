@@ -55,6 +55,8 @@ export type UiState = {
   focused?: boolean,
   sidebar?: SidebarState | null,
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
+    /** The tab whose address is edited (⌘L, or a click on it): what's chosen goes there in it, not in a new tab. */
+    inPlace?: number | string | null,
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
@@ -1425,6 +1427,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   const features = platform?.features ?? null;
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
+    inPlace: ui.palette?.inPlace ?? null,
     keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,

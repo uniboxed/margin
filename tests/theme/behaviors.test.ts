@@ -155,7 +155,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
       await t.test('palette: focused as it opens, typing re-ranks, arrows move, Enter runs, Escape closes, opened again empty', async () => {
         await mount();
-        await click('.address');
+        // (Not by a click on the address: that edits the page's own, command-bar-address.test.ts.)
+        await ev(() => T.rtDispatch('palette.open'));
         assert.equal((await ui()).palette.open, true);
         assert.equal((await ev(() => T.rtFocus()))!.input, 'palette', 'the field has the focus');
         const before = (await vm()).rows;
@@ -184,7 +185,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         else assert.fail(`row ${second}`);
         assert.equal((await ui()).palette.open, false, 'closed by the choice');
         // Opened again: an empty field (a theme's m-if keeps its block), focused.
-        await click('.address');
+        await ev(() => T.rtDispatch('palette.open'));
         const focus = (await ev(() => T.rtFocus()))!;
         assert.deepEqual([focus.input, focus.value], ['palette', '']);
         assert.equal((await vm()).query, '');

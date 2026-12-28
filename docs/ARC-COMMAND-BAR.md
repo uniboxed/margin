@@ -810,8 +810,9 @@ into, next to `CommandBarSelectionFlags`): the screen's tab in front, tab behind
 - **⌥⌘⏎**: the preview card at the page or search (`peek.go`, Quick Tab's own way to the card; behaviors/card.ts
   `openAt`). Without Margin.app's card: a new tab.
 - A row of no page (an installed app, a command, Margin's own pages) runs as ⏎ alone (but for the keys that open nothing).
-- ⌘L's bar in Margin opens a new tab with ⏎ alone (it never replaced the page), so its ⇧⏎ and ⌥⏎ follow ⌘T's: open
-  for Tirth (below).
+- **⌘L's bar** (and a click on the address, the sidebar's or the page toolbar's) goes there in the tab in front with ⏎, as
+  Arc's (since 2026-12-28, decisions/2026-12-28-the-address-edits-the-page.md; before, a new tab): ⇧⏎, ⌥⏎ and ⌥⇧⏎ a new
+  tab in front, ⌘⏎ behind, ⌥⌘⏎ the preview card.
 
 **Checked in Margin.app on the real screen** (this branch installed, 2026-12-05, a test page in front, the items removed
 after): ⌥⏎ on an address: the split of the page in front and the new page, the new pane on the right, focused, shown as
@@ -828,5 +829,5 @@ window: 764–766 pt again.
 ### Still to check on screen
 - The width at another window size (fixed 766, or a share?); the shadow's numbers (hard on a dark page).
 - ⌘L: Arc drops it down from the sidebar's address field (`overCommandBarPlaceholder`); in a split, over the panes (seen
-  2026-12-05, not measured). Whether Margin's ⌘L should replace the page as Arc's does (Tirth's call).
+  2026-12-05, not measured).
 - Text sizes and weights (from Arc's font setting).
