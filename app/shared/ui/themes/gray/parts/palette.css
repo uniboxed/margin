@@ -14,7 +14,9 @@
 .gray .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--words); caret-color: var(--words); font: 13px/16px var(--k-font); }
 .gray .palette .query::placeholder { color: var(--grayed); }
 .gray .palette .site-pill { flex: none; padding: 1px 6px 2px; background: var(--site); color: var(--site-ink, #ffffff); font-weight: 700; white-space: nowrap; }
-.gray .palette .site-hint { flex: none; color: var(--quiet); white-space: nowrap; }
+.gray .palette .site-hint { flex: none; padding: 0; border-radius: 0; background: none; font: inherit; color: var(--quiet); white-space: nowrap; }
+.gray .palette .site-hint:hover { color: var(--words); }
+.gray .palette .site-hint:active kbd { box-shadow: var(--thin-down); }
 .gray .palette .site-hint kbd { margin-left: 4px; padding: 0 5px 1px; background: var(--face); box-shadow: var(--thin-up); color: var(--words); font: inherit; }
 /* What it found: a list with its columns' heads, always as high. */
 .gray .run-list { margin: 0 12px; padding: 2px; }

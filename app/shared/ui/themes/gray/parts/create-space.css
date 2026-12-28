@@ -19,8 +19,7 @@
 .gray .ns-chip { width: 100%; padding: 0; text-align: left; }
 .gray .ns-chip > .g-field { flex: 1; padding-right: 24px; overflow: hidden; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
 .gray .ns-chip:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
-.gray .ns-theme { margin-top: 6px; }
-.arcadia.gray .margin-sidebar .ns-theme svg.k-i { width: 16px; height: 16px; }
+.gray .ns-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; }
 .gray .ns-rule { height: 2px; margin: 0 5px; background: var(--etched); }
 .gray .ns-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 9px 8px 8px; }
 .gray .ns-create:not(.ready) { box-shadow: var(--up); }

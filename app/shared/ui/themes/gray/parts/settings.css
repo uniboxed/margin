@@ -17,7 +17,11 @@
 .gray .pane-head { margin: 0 0 12px; }
 .gray .pane-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .gray .pane-help { margin: 0; }
-.gray .sheet > .g-foot { padding: 8px; }
+.gray .sheet > .g-foot { align-items: center; padding: 8px; }
+.gray .settings-search { position: relative; flex: 0 1 230px; display: flex; min-width: 0; margin-right: auto; }
+.gray .settings-search > input { flex: 1; padding-left: 27px; }
+.gray .settings-search > input::placeholder { color: var(--grayed); }
+.arcadia.gray .settings-search svg.k-i { position: absolute; z-index: 1; left: 6px; top: 5px; width: 16px; height: 16px; pointer-events: none; }
 /* Where seven names don't fit: their pictures, and the name of the one in front. */
 @container (max-width: 55em) {
   .gray .settings-category:not(.selected) { padding: 0 8px 1px; }

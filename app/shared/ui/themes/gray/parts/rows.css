@@ -39,7 +39,6 @@
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row).active > .title { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
 .gray .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
 .gray .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .45; }
-.gray .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .65; }
 .gray .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; background: var(--face); box-shadow: var(--thin-down); color: transparent; }
 @media (prefers-contrast: more) { .gray .margin-sidebar :is(.tab, .pin)[m-selected] > .title { outline: 2px solid var(--words); outline-offset: -2px; } }
 .gray .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
@@ -54,6 +53,7 @@
 .gray .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
 .gray .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 20px; height: 24px; margin-left: auto; padding: 0; border-radius: 0; color: var(--words); }
 .gray .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 1px dotted var(--words); outline-offset: -3px; }
+.gray .row-sound:not(.muted) .k-off, .gray .row-sound.muted .k-i:not(.k-off) { display: none; }
 .arcadia.gray .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
 /* A name typed where it stands: marked, nothing round it, nothing moved. */
 .gray .margin-sidebar .m-renaming { --mark: var(--navy); --mark-fg: var(--navy-words); }

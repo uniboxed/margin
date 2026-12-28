@@ -5,6 +5,14 @@
 .gray .margin-sidebar .bar > .bar-button:focus-visible { outline: 1px dotted var(--words); outline-offset: -5px; }
 .gray .start-mark { flex: none; width: 16px; height: 16px; }
 .arcadia.gray .margin-sidebar .bar .archive-icon.k-i { width: 16px; height: 16px; opacity: 1; }
+/* (While files come in: a strip of blocks along the Library's button, its picture up out of its way.) */
+.gray .margin-sidebar .bar > .archive { position: relative; }
+.arcadia.gray .margin-sidebar .bar .archive:has(> .receiving) .archive-icon.k-i { transform: translateY(-3px); }
+.gray .receiving { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 4px; overflow: hidden; background: var(--list); box-shadow: 0 0 0 1px var(--lo); }
+.gray .receiving::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--mark-navy) 0 3px, transparent 3px 4px); clip-path: inset(0 calc(100% - var(--received, 0) * 100%) 0 0); }
+.gray .receiving.unsure::before { clip-path: none; animation: gray-receiving 1.2s steps(6) infinite alternate; }
+@keyframes gray-receiving { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+@media (prefers-reduced-motion: reduce) { .gray .receiving.unsure::before { animation: none; opacity: .6; } }
 .gray .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; gap: 3px; min-width: 0; height: 28px; }
 /* A space: a button with its picture and its name, pressed in while it's the one shown. */
 .gray .margin-sidebar .chip { flex: 1 1 0; display: block; min-width: 28px; max-width: 160px; height: 28px; margin: 0; padding: 0; border-radius: 0; font: 400 12px/16px var(--k-font); }

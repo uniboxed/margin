@@ -42,7 +42,7 @@
                   </button>
                   <m-else><button class="mini-btn" disabled aria-label="Next track"><!-- icon: next --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"></svg></button></m-else>
                 </m-if>
-                <button class="mini-btn mini-volume" aria-label="Mute or unmute" m-class:muted="{{track.muted}}" m-action="media.mute">
+                <button class="mini-btn mini-volume" data-help="{{track.sound}}" aria-label="{{track.sound}}" m-class:muted="{{track.muted}}" m-action="media.mute">
                   <!-- icon: sound+mute --><svg class="fill-icon" viewBox="0 0 20 20" aria-hidden="true"></svg>
                 </button>
               </div>

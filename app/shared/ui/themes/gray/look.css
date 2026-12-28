@@ -166,6 +166,79 @@
 .gray .margin-sidebar .space-pane { margin-bottom: 6px; padding: 0 3px 3px; background: var(--list); box-shadow: inset 1px 0 var(--lo), inset -1px -1px var(--hi), inset 2px 0 var(--dk), inset -2px -2px var(--lt); }
 .gray .margin-sidebar:not(:has(> .favorites)) .space-pane { padding-top: 3px; box-shadow: var(--down); }
 
+/* ---- What Margin draws itself (themes/README.md): each a window of the same make ------------------------------------ */
+.arcadia.gray {
+  --own-paper: var(--face);
+  --own-ink: var(--words);
+  --own-line: var(--k-line);
+  --own-surface: var(--list);
+  --own-key: light-dark(#000080, #a9b4ff);
+  --own-on-key: light-dark(#ffffff, #10121f);
+  --own-lift: var(--up);
+  --own-r: 0px;
+  --own-edge: 1px solid #000000;
+  --own-font: var(--k-font);
+  --own-button: var(--face);
+  --own-on-button: var(--words);
+  --own-main: var(--face);
+  --own-on-main: var(--words);
+  --own-button-r: 0px;
+  --own-button-edge: 0;
+  --own-bar: var(--navy);
+  --own-on-bar: var(--navy-words);
+  --own-hi: var(--hi);
+  --own-lo: var(--lo);
+  /* Drawn point by point of lines: the arrows, a list's arrow on its button, a tick, a slider's groove. */
+  --ink: linear-gradient(var(--words), var(--words)) no-repeat;
+  --l-lo: linear-gradient(var(--lo), var(--lo)) no-repeat;
+  --l-hi: linear-gradient(var(--hi), var(--hi)) no-repeat;
+  --l-dk: linear-gradient(var(--dk), var(--dk)) no-repeat;
+  --l-face: linear-gradient(var(--face), var(--face)) no-repeat;
+  --drop: var(--ink) right 7px top 11px / 7px 1px, var(--ink) right 8px top 12px / 5px 1px, var(--ink) right 9px top 13px / 3px 1px, var(--ink) right 10px top 14px / 1px 1px,
+    var(--l-face) right 4px top 3px / 14px calc(100% - 7px), var(--l-lo) right 3px top 3px / 15px calc(100% - 6px), var(--l-hi) right 3px top 2px / 16px calc(100% - 5px), var(--l-dk) right 2px top 2px / 17px calc(100% - 4px);
+  --tick: var(--ink) 3px 5px / 1px 3px, var(--ink) 4px 6px / 1px 3px, var(--ink) 5px 7px / 1px 3px, var(--ink) 6px 6px / 1px 3px, var(--ink) 7px 5px / 1px 3px, var(--ink) 8px 4px / 1px 3px, var(--ink) 9px 3px / 1px 3px;
+}
+@layer margin-controls {
+  ::selection { background: var(--navy); color: var(--navy-words); }
+  select, input { border-radius: 0; }
+  select { appearance: none; height: 25px; padding: 0 24px 0 7px; border: 0; background: var(--drop), var(--list); box-shadow: var(--down); color: var(--words); font: 400 12px/16px var(--k-font); }
+  select:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+  option { background: var(--list); color: var(--words); }
+  input[type="checkbox"] { appearance: none; flex: none; width: 13px; height: 13px; margin: 0; background: var(--list); box-shadow: var(--down); }
+  input[type="checkbox"]:checked { background: var(--tick), var(--list); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; height: 25px; background: var(--l-dk) 0 12px / 100% 1px, var(--l-lo) 0 11px / 100% 1px, var(--l-hi) 0 14px / 100% 1px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 11px; height: 21px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); }
+  ::-webkit-scrollbar { width: 17px; height: 17px; }
+  ::-webkit-scrollbar-track { background: var(--dither); }
+  ::-webkit-scrollbar-corner { background: var(--face); }
+  ::-webkit-scrollbar-thumb { min-height: 20px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-button:vertical:is(:start:decrement, :end:increment) { display: block; width: 17px; height: 17px; background: var(--ink) 8px 6px / 1px 1px, var(--ink) 7px 7px / 3px 1px, var(--ink) 6px 8px / 5px 1px, var(--ink) 5px 9px / 7px 1px, var(--face); box-shadow: var(--up); }
+  ::-webkit-scrollbar-button:vertical:end:increment { background: var(--ink) 5px 7px / 7px 1px, var(--ink) 6px 8px / 5px 1px, var(--ink) 7px 9px / 3px 1px, var(--ink) 8px 10px / 1px 1px, var(--face); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 0; background: var(--face); box-shadow: var(--frame-up), 2px 2px 0 rgb(0 0 0 / 35%); color: var(--words); }
+  .ui-bar { display: flex; align-items: center; gap: 4px; height: 22px; min-height: 22px; padding: 0 2px 0 6px; border: 0; background: var(--navy); color: var(--navy-words); font: 700 12px/22px var(--k-font); letter-spacing: 0; }
+  .ui-title { flex: 1; min-width: 0; color: inherit; font: inherit; letter-spacing: 0; }
+  .ui-close, .ui-button, .ui-tool, .ui-tab { background: var(--face); box-shadow: var(--up); color: var(--words); font-weight: 400; }
+  .ui-close { flex: none; display: grid; place-content: center; width: 20px; height: 18px; min-height: 0; padding: 0; }
+  .ui-close svg { width: 10px; height: 10px; stroke-width: 3; }
+  .ui-heading { opacity: 1; font-weight: 400; }
+  .ui-button { min-height: 25px; padding: 0 12px; border: 0; font: 400 12px/16px var(--k-font); }
+  .ui-main { box-shadow: var(--up-default); }
+  .ui-tab.ui-on { background: var(--dither); box-shadow: var(--down); }
+  .ui-button:enabled:active, .ui-tool:enabled:active, .ui-close:active { box-shadow: var(--pressed); transform: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 1; color: var(--grayed); text-shadow: 1px 1px var(--hi); }
+  .ui-link { background: none; color: light-dark(#0000c8, #a9b4ff); text-decoration: underline; }
+  .ui-field { height: 25px; min-height: 25px; padding: 0 7px; border: 0; background: var(--list); box-shadow: var(--down); color: var(--words); font: 400 12px/16px var(--k-font); }
+  .ui-field:focus-visible { outline: 0; }
+  .ui-note { opacity: 1; color: var(--quiet); }
+  .ui-foot { border: 0; background: var(--etched); }
+}
+
 /* Its icons' insides, in the sixteen colours of the day. */
 /* (--paper: none in a row that's chosen, where the outline is white and a white inside would hide it.) */
 .arcadia.gray .k-2 { fill: var(--paper, light-dark(#fff, #5d5d62)); }

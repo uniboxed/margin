@@ -4,14 +4,17 @@
       <div class="g-cap"><span class="g-name">{{editor.labels.title}}</span></div>
       <div class="editor-body">
         <div class="row">
-          <input class="emoji g-field" type="text" m-input="space-emoji" maxlength="8" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+          <input class="emoji g-field" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
           <input class="name g-field" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
         </div>
         <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
           <m-for each="editor.colors" as="c">
-            <button class="swatch" role="radio" title="{{c.color}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+            <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
           </m-for>
         </div>
+        <m-if test="editor.hasProfiles">
+          <button class="theme-choice g-drop" aria-haspopup="menu" m-action="menu.open" m-arg="profile"><span class="g-field">{{editor.profileLabel}}</span></button>
+        </m-if>
         <m-if test="editor.hasThemes">
           <button class="theme-choice g-btn" m-action="themes.open" m-arg="{{editor.id}}"><span>{{editor.themeLabel}}</span></button>
         </m-if>

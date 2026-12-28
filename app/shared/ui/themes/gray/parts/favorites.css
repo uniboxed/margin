@@ -12,6 +12,9 @@
 .gray .favorite-tile:focus-visible { outline: 0; }
 .gray .favorite-tile:focus-visible > .look-name { outline: 1px dotted var(--words); outline-offset: -1px; }
 .gray .favorite-tile > .drift-dot { flex: none; order: -1; width: 5px; height: 5px; margin: 0 -7px 0 0; background: var(--mark-navy); }
+.gray .margin-sidebar .fav-sound { flex: none; display: grid; place-items: center; width: 20px; height: 24px; margin-left: auto; padding: 0; border-radius: 0; color: var(--words); }
+.gray .margin-sidebar .fav-sound:is(:hover, :focus-visible) { outline: 1px dotted var(--words); outline-offset: -3px; }
+.arcadia.gray .margin-sidebar .fav-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
 .gray .favorite-tile.muted > .avatar { opacity: .65; }
 /* More than six: their pictures four side by side, the one in front pressed in. */
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 6px 5px 26px; }
@@ -21,6 +24,8 @@
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile:is(:hover, :focus-visible) { background: var(--face); box-shadow: var(--thin-up); }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile.active { background: var(--dither); box-shadow: var(--thin-down); }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .drift-dot { position: absolute; right: 4px; top: 4px; margin: 0; }
+.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; margin: 0; background: var(--list); box-shadow: 0 0 0 1px var(--twig); }
+.arcadia.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg.k-i { width: 14px; height: 14px; }
 .gray .favorites.m-drop-into { outline: 1px dotted var(--words); outline-offset: -4px; }
 .gray .favorites-drop { display: none; }
 .gray:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }

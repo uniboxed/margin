@@ -25,14 +25,13 @@
  },
  "bottom": {
   "[m-list-more]": "the taskbar always has its raised edge, whether the list goes on under it or not",
-  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
   "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
  },
  "library": {
   "prefers-reduced-motion": "nothing in it moves by itself, and the slide it comes in with is Margin's",
   "[m-changed]": "its pictures are still, so none has to skip its first drawing",
   "[m-grounded]": "a space's card is a window in the system's own colors, its background only its frame",
-  ":active": "every push button's states are in look.css (.g-btn), one for all of them"
+  "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the sidebar"
  },
  "menu": {
   ".danger": "Windows 95 marked no command as dangerous; the question that follows has the warning sign",
@@ -73,7 +72,8 @@
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
  },
  "site-panel": {
-  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
+  "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
+  "[m-pointed]": "a window has no arrow to the button that opened it"
  },
  "split": {
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"

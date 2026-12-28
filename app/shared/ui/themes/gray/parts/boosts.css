@@ -1,0 +1,11 @@
+/* The Boost editor: a box of tools with its caption, its samples in a row of sunken wells. */
+@layer margin-boosts {
+  .ui-window { font: 12px/16px var(--k-font); }
+  .ui-bar { height: 28px; min-height: 28px; padding: 3px; }
+  .ui-bar button { height: 20px; min-height: 20px; }
+  .ui-bar .ui-title { color: var(--navy-words); }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; }
+  .samples { gap: 1px; padding: 0; background: none; box-shadow: none; }
+  .well { height: 34px; }
+}

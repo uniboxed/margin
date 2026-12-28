@@ -1,42 +1,29 @@
-/* The site's card: a small window, its tools a toolbar, its settings a list of check boxes; the extensions a menu. */
-.arcadia.gray m-site-panel { width: min(230px, 100vw - 12px); padding: 3px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); color: var(--words); font: 12px/16px var(--k-font); animation: none; }
-.arcadia.gray m-site-panel button { height: 26px; border-radius: 0; font-weight: 400; }
-.arcadia.gray m-site-panel button[hidden] { display: none; }
-.arcadia.gray m-site-panel:not(.site-card) button:enabled:is(:hover, :focus-visible) { --paper: transparent; background: var(--navy); color: var(--navy-words); outline: 0; }
-.arcadia.gray m-site-panel [data-tool=extensions]::after { content: ""; width: 4px; height: 7px; margin-left: auto; background: currentColor; clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 3px 4px, 3px 5px, 2px 5px, 2px 6px, 1px 6px, 1px 7px, 0 7px); }
-.arcadia.gray m-site-panel[m-pointed] { transform-origin: var(--tip) 0; }
-.arcadia.gray m-site-panel.site-card { width: min(270px, 100vw - 12px); padding: 9px 10px 8px; }
-.arcadia.gray .site-card strong { flex: none; display: flex; align-items: center; height: 25px; margin: 5px 0 4px; padding: 0; font: 700 12px/16px var(--k-font); opacity: 1; }
-.arcadia.gray .site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.arcadia.gray .site-card .site-actions { grid-auto-flow: column; }
-.arcadia.gray .site-card .site-actions + .site-actions { margin-top: 4px; }
-.arcadia.gray .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
-.arcadia.gray .site-card .site-manage { grid-column: 1 / -1; }
-.arcadia.gray .site-tiles > div { position: relative; }
-.arcadia.gray .site-card :is(section, footer) button { justify-content: center; background: var(--face); box-shadow: var(--up); }
-.arcadia.gray .site-card section button { height: 30px; padding: 0; }
-.arcadia.gray .site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { box-shadow: var(--pressed); }
-.arcadia.gray .site-card button:disabled { opacity: 1; color: var(--grayed); }
-.arcadia.gray .site-card button:disabled svg { opacity: .5; }
-.arcadia.gray .site-card .site-actions svg { width: 18px; height: 18px; }
-.arcadia.gray .site-card .site-pin { font-size: 14px; }
-.arcadia.gray .site-card .site-pin m-ext-icon { width: 18px; height: 18px; }
-.arcadia.gray .site-tiles button[data-tool=pin] { position: absolute; right: 2px; bottom: 2px; width: 13px; height: 13px; border-radius: 0; background: var(--navy); box-shadow: none; color: var(--navy-words); }
-.arcadia.gray .site-tiles [data-tool=pin] svg { width: 11px; height: 11px; }
-/* A setting: its check box, its words, what it is now under them. */
-.arcadia.gray .site-card button.site-setting { gap: 8px; height: 38px; padding: 0 4px; background: none; box-shadow: none; color: var(--words); font: 12px/15px var(--k-font); text-align: left; }
-.arcadia.gray .site-setting > * { pointer-events: none; }
-.arcadia.gray .site-setting small { padding: 0; color: var(--quiet); font: 11px/14px var(--k-font); opacity: 1; }
-.arcadia.gray .site-setting svg { box-sizing: border-box; flex: none; width: 26px; height: 26px; padding: 4px; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
-.arcadia.gray .site-setting[aria-pressed=true] svg { background: var(--dither); box-shadow: var(--pressed); }
-.arcadia.gray .site-card .site-setting[aria-pressed]::after { content: none; }
-.arcadia.gray .site-card .site-setting:enabled:hover { outline: 1px dotted var(--words); outline-offset: -1px; }
-.arcadia.gray .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 10px; border: 0; background: var(--etched); }
-.arcadia.gray .site-card .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 25px; padding: 0 9px 0 6px; box-shadow: var(--thin-down); }
-.arcadia.gray .site-host svg { width: 14px; height: 14px; }
-.arcadia.gray .site-card footer button { width: 34px; height: 25px; padding: 0; }
-.arcadia.gray .site-card .site-origin { padding: 8px 2px 2px; white-space: normal; overflow-wrap: anywhere; }
-.arcadia.gray .site-card .site-origin[hidden] { display: none; }
-.arcadia.gray m-site-panel button:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
-/* (A pinned extension's pin is pressed in; the navy it had was dark on dark.) */
-.arcadia.gray m-site-panel:not(.site-card) button[data-tool=pin][aria-pressed=true]:not(:hover) { background: var(--dither); box-shadow: var(--thin-down); color: var(--words); }
+/* The site's card: a small window with its caption, its tools a toolbar, its settings a list of check boxes; the extensions a menu. */
+@layer margin-site-panel {
+  :host { width: min(270px, 100vw - 12px); padding: 3px 3px 9px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); color: var(--words); font: 12px/16px var(--k-font); animation: none; }
+  :host::before, :host::after { content: none; }
+  :host > :not(header) { margin-inline: 8px; }
+  .ui-bar { margin-bottom: 8px; }
+  .ui-title { padding: 0; opacity: 1; }
+  .ui-heading { display: flex; align-items: center; gap: 7px; padding: 9px 0 6px; font: 400 12px/16px var(--k-font); }
+  .ui-heading::after { content: ""; flex: 1; height: 2px; background: var(--etched); }
+  .ui-button { height: 30px; padding: 0; }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]) { box-shadow: var(--pressed); }
+  .site-actions, .site-tiles { gap: 4px; }
+  .site-actions svg { width: 18px; height: 18px; }
+  .site-tiles .site-pin { font-size: 14px; }
+  .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
+  .site-tiles [data-tool="pin"] { right: 2px; bottom: 2px; width: 13px; height: 13px; background: var(--navy); box-shadow: none; color: var(--navy-words); }
+  .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
+  .ui-row { width: auto; font: 400 12px/15px var(--k-font); }
+  .ui-row:enabled:is(:hover, :focus-visible) { --paper: transparent; background: var(--navy); outline: 0; &, small, svg { color: var(--navy-words); } }
+  button.site-setting { gap: 8px; height: 38px; padding: 0 4px; }
+  .site-setting small { font: 11px/14px var(--k-font); }
+  .site-setting svg { box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+  .site-setting[aria-pressed="true"] svg { background: var(--dither); box-shadow: var(--pressed); }
+  .site-setting[aria-pressed]::after { content: none; }
+  .ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 10px; font: 400 12px/16px var(--k-font); }
+  .site-host { height: 25px; padding: 0 9px 0 6px; border-radius: 0; background: none; box-shadow: var(--thin-down); }
+  footer > button { width: 34px; height: 25px; }
+  hr { margin: 5px 8px; height: 2px; background: var(--etched); }
+}

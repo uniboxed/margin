@@ -2,7 +2,7 @@
        it can still be pressed. -->
   <m-if test="palette.open">
     <div class="palette-layer">
-      <button class="backdrop" aria-label="Close" m-action="palette.close"></button>
+      <button class="backdrop" tabindex="-1" aria-label="Close" m-action="palette.close"></button>
       <div class="palette g-win" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Command bar" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
         <div class="g-cap" aria-hidden="true"><span class="g-name">Run</span><button class="g-x" tabindex="-1" aria-label="Close" m-action="palette.close"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button></div>
         <div class="run-top">
@@ -17,7 +17,7 @@
             </m-if>
             <m-if test="palette.site"><span class="site-pill" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">{{palette.site.name}}</span></m-if>
             <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
-            <m-if test="palette.siteHint"><span class="site-hint">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></span></m-if>
+            <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
           </div>
         </div>
         <div class="run-list g-well">

@@ -33,6 +33,11 @@
               <m-settings class="settings-slot"></m-settings>
             </div>
           </section>
-          <div class="g-foot"><button class="g-btn g-default" m-action="tab.close" m-arg="{{tab.id}}">Close</button></div>
+          <div class="g-foot">
+            <m-if test="settingsTab.canSearch">
+              <label class="settings-search"><!-- icon: search --><svg viewBox="0 0 15 15" aria-hidden="true"></svg><input class="g-field" type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+            </m-if>
+            <button class="g-btn g-default" m-action="tab.close" m-arg="{{tab.id}}">Close</button>
+          </div>
         </div>
       </main>
