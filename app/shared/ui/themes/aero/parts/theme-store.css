@@ -36,8 +36,8 @@
   .cap { padding-top: 8px; }
   .cap b { font: 14px/1.4 var(--k-font); }
   .cap .line { color: var(--k-muted); }
-  .back .b { border-color: rgb(0 0 0 / 30%); background: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 78%) 48%, rgb(226 230 235 / 88%) 50%, rgb(240 243 247 / 92%)); color: #111111; }
-  .back .b:hover { background: linear-gradient(#eaf6fd, #d9f0fc 48%, #bee6fd 50%, #a7d9f5); }
+  .back .b { border-color: rgb(0 0 0 / 30%); background: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 78%) 48%, rgb(226 230 235 / 88%) 50%, rgb(240 243 247 / 92%)) #e8ebef; color: #111111; }
+  .back .b:hover { background: linear-gradient(#eaf6fd, #d9f0fc 48%, #bee6fd 50%, #a7d9f5) #cfeafb; }
   .big { box-shadow: 0 0 0 1px light-dark(#8fa3b7, #0a1219), 0 3px 12px rgb(0 0 0 / 28%); }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--w-pane), 0 0 0 4px var(--w-btn-hov-edge); }
   .one { padding: 0 9px; }
