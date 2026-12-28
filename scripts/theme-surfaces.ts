@@ -1,0 +1,723 @@
+// Every surface of a theme and how each is drawn with nothing but a headless browser (scripts/theme-sheet.ts draws
+// them, tests/theme/theme-sheet.test.ts holds that they still draw): the real theme in Margin's real runtime, over an
+// invented library (ui/theme-store/sample.ts, and the crowded one below). A surface finds what it presses by what it
+// does (its action, its row), so a theme with parts of its own draws too; only its crop names classes, each a list to
+// try, the whole window when none is there.
+import { buildSync } from 'esbuild';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Browser, Page } from 'playwright';
+import { PAGE_CSS, PAGES, sampleState } from '../app/shared/ui/theme-store/sample.ts';
+import { toStorage } from '../extension/shared/stored.ts';
+import { backgroundOf } from '../extension/shared/space-background.ts';
+import { themePackage } from './build.ts';
+import { iconPng } from '../tests/theme/page-card.ts';
+import { harnessScript, themeDir, themeForPage } from '../tests/theme/package.ts';
+import { MAC_KEYS } from '../tests/theme/settings-page.ts';
+import type { Harness } from '../tests/theme/harness.ts';
+
+declare const T: Harness;
+
+export type Mode = 'light' | 'dark';
+type Box = { x: number, y: number, width: number, height: number };
+/** What of the window is kept: all of it, the first of these that's drawn (with a margin), or several together. */
+type Crop = 'window' | { around: string[], all?: boolean, margin?: number } | Box;
+/** A surface: drawn on the stage, it answers its crop there, or its picture when it has a page of its own. */
+export type Surface = { id: string, group: string, title: string, draw(s: Stage): Promise<Crop | Buffer> };
+
+const WINDOW: [number, number] = [1280, 800];
+// (Fixed, so a picture changes only when its theme does: the days in the Library and "2 hours ago".)
+const NOW = Date.UTC(2026, 11, 9, 15, 30);
+const HOUR = 3_600_000;
+
+// ---- the invented library, crowded ----
+
+const inBox = (x: number, y: number, r: number) => Math.hypot(Math.max(0, Math.abs(x - 63.5) - (60 - r)), Math.max(0, Math.abs(y - 63.5) - (60 - r))) <= r;
+const app = (bg: [number, number, number], ink: [number, number, number], on: (x: number, y: number) => boolean) =>
+  iconPng(128, (x, y) => (!inBox(x, y, 28) ? [0, 0, 0, 0] : on(x, y) ? [...ink, 255] : [...bg, 255]));
+const APPS = [
+  { bundleId: 'example.sketchbook', name: 'Sketchbook', icon: app([246, 96, 72], [255, 255, 255], (x, y) => Math.abs(x - y) < 9 && x > 34 && x < 94) },
+  { bundleId: 'example.ledger', name: 'Ledger', icon: app([34, 139, 104], [255, 255, 255], (x, y) => x > 34 && x < 94 && [42, 64, 86].some((l) => Math.abs(y - l) < 5)) },
+  { bundleId: 'example.mixer', name: 'Tape Mixer', icon: app([44, 47, 58], [250, 196, 72], (x, y) => [40, 64, 88].some((c, i) => Math.hypot(x - c, y - [80, 48, 68][i]) < 11 || (Math.abs(x - c) < 2.5 && y > 32 && y < 96))) },
+];
+const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
+
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown };
+
+const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
+const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
+const COLORS = ['', '#e0865a', '#3fa58a', '#c0577d', '#d8a531', '#5b9a4b', '#5c7fa8', '#9b5bd0', '#4a6fd4', '#b0713f', '#3a3f55', '#d5513f', '#e07aa8', '#2f93a8', '#7a8a3a'];
+
+/** The library as Margin stores it: the store's sample, and (`full`) every state a row can be in. */
+export function library(theme: string, settings: Record<string, unknown>, o: Library = {}): any {
+  const s = sampleState(theme, settings, { page: o.page }) as any;
+  s.apps = APPS;
+  if (o.spaces) {
+    s.spaces = Array.from({ length: o.spaces }, (_, i) => s.spaces[i] ?? { id: `s${i}`, name: NAMES[i], emoji: EMOJI[i], color: COLORS[i], theme });
+  }
+  if (o.background) s.spaces[0].background = backgroundOf(o.background);
+  if (o.empty) {
+    s.tabs = {}; s.tabSpace = {}; s.pins = []; s.folders = []; s.favorites = [];
+  }
+  for (const [id, t] of Object.entries(s.tabs as Record<string, any>)) t.mid = `t-${id}`;
+  if (o.full) {
+    const tab = (id: number, title: string, url: string, extra = {}) => {
+      s.tabs[id] = { id, windowId: 1, index: 200 - id, title, url, favIconUrl: '', active: false, lastActive: 200 - id, mid: `t-${id}`, ...extra };
+      s.tabSpace[id] = 'home';
+    };
+    s.tabs[102].sleeping = { at: NOW - 6 * HOUR, how: 'page' };
+    tab(110, 'Slow roads through the Alentejo, a week with a borrowed car and no plan at all', 'https://wayfarer.example/alentejo');
+    tab(111, 'Alentejo on a map', 'https://wayfarer.example/map', { openerId: 't-110' });
+    tab(112, 'Podcast: the bench by the window', 'https://tidal-radio.example/bench', { audible: true, muted: true });
+    // (A page still loading shows on its letter, before it has an icon.)
+    tab(113, 'forum.unlisted.example', 'https://forum.unlisted.example/', { loading: true });
+    tab(117, 'unlisted.example', 'https://unlisted.example/');
+    s.tabs[114] = { ...s.tabs[113], id: 114, index: 86, title: 'Tape Mixer', url: 'app://example.mixer', target: { kind: 'app', bundleId: 'example.mixer', name: 'Tape Mixer' }, mid: 't-114' };
+    s.tabSpace[114] = 'home';
+    tab(115, 'Spacing in folders', 'https://forge.example/spacing');
+    tab(116, 'Overview', 'https://gauge.example/overview');
+    s.splits = [{ id: 'pair', spaceId: 'home', axis: 'horizontal', panes: ['115', '116'], ratios: [0.5, 0.5] }];
+    s.folders.push({ id: 'type', spaceId: 'home', name: 'Type', open: false, pos: 2, emoji: '' }, { id: 'week', spaceId: 'home', name: 'Dinner', open: false, pos: 3 });
+    const pin = (id: string, title: string, url: string, folderId?: string, pos = 9, extra = {}) => s.pins.push({ id, spaceId: 'home', url, title, pos, ...(folderId ? { folderId } : {}), ...extra });
+    s.pins.find((p: any) => p.id === 'p4').folderId = 'type';
+    pin('p5', 'Specimen: a warm grotesque', 'https://northtype.example/warm', 'type', 1);
+    pin('p6', 'Letters cut in slate', 'https://lantern.example/slate', 'type', 2);
+    pin('p7', 'Weeknight dal', 'https://breadnotes.example/dal', 'week', 0);
+    pin('p8', 'Tomatoes, twice', 'https://breadnotes.example/tomatoes', 'week', 1);
+    pin('p9', 'Ledger', 'app://example.ledger', undefined, 4, { target: { kind: 'app', bundleId: 'example.ledger', name: 'Ledger' } });
+  }
+  if (o.appInFront) {
+    for (const t of Object.values(s.tabs as Record<string, any>)) t.active = false;
+    s.tabs[114].active = true;
+  }
+  if (o.split) {
+    // (The pages of the split are the first of the list.)
+    const panes = [100, 101, 102, 104].slice(0, o.split);
+    for (const id of panes) { delete s.tabs[id].sleeping; delete s.tabs[id].loading; }
+    s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
+  }
+  if (o.archive) {
+    const gone: [string, string, number][] = [
+      ['How a shutter curtain is cut', 'https://lantern.example/shutter', 1], ['Rye at 80%', 'https://breadnotes.example/rye', 3], ['Ferry times', 'https://wayfarer.example/ferry', 5],
+      ['Invoice 118', 'https://mail.example/118', 22], ['The long tail of small caps', 'https://northtype.example/small-caps', 26], ['Pull request: folder spacing', 'https://forge.example/pull/12', 30],
+      ['Wind warnings', 'https://nimbus.example/wind', 52], ['Sunday set', 'https://tidal-radio.example/sunday', 60], ['Return flights', 'https://skylark.example/return', 80],
+      ['Contact sheet, roll nine', 'https://photos.example/nine', 200], ['Week 48', 'https://taskly.example/w48', 220], ['A shed with a north window', 'https://lantern.example/shed', 400],
+    ];
+    s.archive = gone.map(([title, url, h], i) => ({ id: `a${i}`, url, title, spaceId: 'home', favIconUrl: '', closedAt: NOW - h * HOUR }));
+  }
+  return s;
+}
+
+// The core's commands for the window (margin-core library/commands.rs), a few with their keys, as the page gets them.
+const COMMANDS = {
+  item: 't-100', row: 100,
+  list: JSON.parse(readFileSync(new URL('../tests/fixtures/commands.json', import.meta.url), 'utf8')).list
+    .filter((c: { title: { space?: unknown }[] }) => !c.title.some((t) => t.space)),
+};
+const HISTORY = [
+  { url: 'https://wayfarer.example/lisbon/viewpoints', title: 'Lisbon’s viewpoints, on foot', key: 'hist:00000000000000a1', visits: 6, last: NOW - HOUR, searchPage: false },
+  { url: 'https://skylark.example/lisbon', title: 'Flights to Lisbon in May', key: 'hist:00000000000000a2', visits: 3, last: NOW - 26 * HOUR, searchPage: false },
+];
+const BRIEF_AI = {
+  loaded: true, onDevice: true, keys: { cloud: false },
+  backends: [{ id: 'on-device', label: 'On this Mac', key: false, needsModel: false, small: '', large: '' }, { id: 'cloud', label: 'Cloud provider', key: true, needsModel: false, small: 'small-model', large: 'large-model' }],
+  settings: { small: { backend: 'on-device', model: '', port: null }, large: { backend: 'cloud', model: '', port: null } },
+};
+/** What Margin.app on the Mac says it can do (margin-core page/hello.rs), so every setting and menu is there. */
+const FEATURES = {
+  spaceThemes: true, nestedTabs: true, sleepTabs: 'close', newSplit: true, blockGestures: true, newTabHint: true, search: 'app', history: true, shortcuts: MAC_KEYS,
+  haptics: true, spaceTransitions: true, fillsPanes: true, pip: true, appDock: { apps: [], hideFromDock: true }, browserChoice: true, saveMemory: true, defaultBrowser: { default: false }, quickWindows: true,
+  briefAi: BRIEF_AI, importThemes: true, userThemes: [], themeStore: { state: 'ready', rows: [] },
+  profileNames: { names: { safari: { 's-default': 'Personal', 's-work': 'Work' } }, fallback: { safari: 's-default' } },
+};
+
+// ---- a page to draw in ----
+
+const bundled = (contents: string) => buildSync({
+  stdin: { contents, resolveDir: fileURLToPath(new URL('../app/shared/ui/', import.meta.url)), sourcefile: 'entry.ts', loader: 'ts' },
+  bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'silent',
+}).outputFiles[0].text;
+const once = <V>(make: () => V) => { let made: V | undefined; return () => (made ??= make()); };
+const harness = once(harnessScript);
+const packed = new Map<string, ReturnType<typeof themeForPage>>();
+const pkg = (id: string) => { let p = packed.get(id); if (!p) packed.set(id, p = themeForPage(themeDir(id))); return p; };
+const STORE = new URL('../app/shared/ui/theme-store/', import.meta.url);
+
+type Mount = {
+  size?: [number, number],
+  /** Margin as a window (its own buttons), or filling the screen. */
+  look?: 'windowed' | 'fullscreen',
+  library?: Library, settings?: Record<string, unknown>, features?: Record<string, unknown>,
+  /** What's in the page area: a page (default), or one of Margin's own, in Margin.app's window or in the browser's own tab. */
+  over?: 'page' | 'own' | 'browser',
+  /** What Margin asks its core for, answered. */
+  answers?: Record<string, unknown>,
+  ui?: Record<string, unknown>,
+};
+
+export class Stage {
+  readonly page: Page;
+  readonly id: string;
+  readonly mode: Mode;
+  constructor(page: Page, id: string, mode: Mode) { this.page = page; this.id = id; this.mode = mode; }
+
+  /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
+  static async open(browser: Browser, id: string, mode: Mode) {
+    const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
+    context.setDefaultTimeout(5000);
+    const page = await context.newPage();
+    const stage = new Stage(page, id, mode);
+    page.on('pageerror', (e) => stage.errors.push(e.message));
+    await page.route('**/*', (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>' });
+      const file = new URL(`.${pathname}`, STORE);
+      if (!/^\/pictures\/[a-z0-9.-]+$/.test(pathname) || !existsSync(file)) return route.abort();
+      return route.fulfill({ contentType: 'image/webp', body: readFileSync(file) });
+    });
+    await page.goto('http://margin.test/');
+    await stage.load();
+    return stage;
+  }
+  errors: string[] = [];
+  close() { return this.page.context().close(); }
+
+  /** A page of its own, for what Margin.app draws in a panel or a window of its own: `width` by `height`, its picture. */
+  async aside(width: number, height: number, draw: (page: Page) => Promise<unknown>, clear = true): Promise<Buffer> {
+    const page = await this.page.context().newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    try {
+      await page.setViewportSize({ width, height });
+      await page.route('**/*', (route) => route.abort());
+      if (clear) await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await draw(page);
+      const png = await page.screenshot({ animations: 'disabled' });
+      if (errors.length) throw new Error(errors.join('; '));
+      return png;
+    } finally { await page.close(); }
+  }
+  private async load() {
+    await this.page.evaluate((now) => {
+      // (Margin's own panels close their roots; opened here, to press what's in them and to wait for their pictures.)
+      const attach = Element.prototype.attachShadow, roots = (window as any).__roots = new Set<ShadowRoot>();
+      Element.prototype.attachShadow = function (init) { const root = attach.call(this, { ...init, mode: 'open' }); roots.add(root); return root; };
+      Date.now = () => now;
+      Math.random = () => 0.3;
+    }, NOW);
+    await this.page.addScriptTag({ content: harness() });
+    const loaded = await this.page.evaluate(([p, id]) => T.loadBuiltin(p, id), [pkg(this.id), this.id] as const);
+    if (!loaded.ok) throw new Error(`${this.id} didn't load`);
+  }
+
+  /** The runtime made anew over a library, a page in its page area, everything still. */
+  async mount(o: Mount = {}) {
+    const { page, id } = this;
+    const [width, height] = o.size ?? WINDOW;
+    await page.mouse.up();
+    await page.mouse.move(-10, -10);
+    await page.setViewportSize({ width, height });
+    const own = o.over === 'own';
+    const theme = { [id]: { sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
+    const { sidebarWidth: _, ...settings } = o.settings ?? {};
+    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth ? { themes: theme } : {}) }, o.library);
+    await page.evaluate(([state, width, height, look, own, tab, features, answers, ui]) => {
+      const w = window as any;
+      w.__roots.clear();
+      document.querySelectorAll('.sample-page,.sample-lights,[data-extra]').forEach((e) => e.remove());
+      T.mountRuntime({
+        container: 'document', width, height, mode: tab ? 'inpage' : look, ...(tab ? { inNewTab: true } : own ? { appWindow: true } : { hosted: true }),
+        platform: { browser: 'safari', os: 'mac', app: !tab, features }, prepare: (mock: { state: unknown }) => { mock.state = state; },
+      } as never);
+      const { host } = w.__rt, send = host.send.bind(host);
+      host.send = async (type: string, payload: any) => (type in answers ? (answers as any)[type] : send(type, payload));
+      if (ui) T.rtSetUi(ui as never);
+    }, [state, width, height, o.look ?? 'windowed', own, o.over === 'browser', { ...FEATURES, ...o.features }, o.answers ?? {}, o.ui ?? null] as const);
+    await this.dress(o.over !== 'browser');
+  }
+
+  /** The pages in the page area (a split's: one in each pane) and the window's own buttons, where the app puts them. */
+  async dress(pages = true) {
+    await this.page.evaluate(([css, html, dark, pages]) => {
+      if (!document.head.querySelector('[data-sample]')) document.head.append(Object.assign(document.createElement('style'), { textContent: css })), document.head.lastElementChild!.setAttribute('data-sample', '');
+      document.querySelectorAll('.sample-page,.sample-lights').forEach((e) => e.remove());
+      const own = [...document.querySelectorAll('m-window-controls')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      if (own[0] && !own[0].querySelector('button')) {
+        const r = own[0].getBoundingClientRect();
+        const lights = document.createElement('div');
+        lights.className = 'sample-lights';
+        lights.innerHTML = '<i></i><i></i><i></i>';
+        Object.assign(lights.style, { left: `${r.left + Math.max(0, (r.width - 52) / 2)}px`, top: `${r.top + (r.height - 12) / 2}px` });
+        document.body.append(lights);
+      }
+      const area = document.querySelector('m-page'), { host, runtime } = (window as any).__rt;
+      if (!pages || !area || host.launcher) return;
+      const put = (what: string, on: Element) => {
+        const el = document.createElement('div');
+        el.className = `sample-page${dark ? ' dark' : ''}`;
+        el.innerHTML = what;
+        // (Below the page's toolbar, as the app puts its window.)
+        const top = on.getBoundingClientRect().top;
+        const bar = [...document.querySelectorAll('m-page-toolbar')].map((b) => b.getBoundingClientRect()).find((r) => r.height > 0 && Math.abs(r.top - top) < 4);
+        if (bar && on === area) el.style.top = `${bar.bottom - top}px`;
+        on.append(el);
+      };
+      if (runtime.vm.tab?.isApp || /^app:/.test(runtime.vm.tab?.url ?? '')) return put('', area);
+      const panes = [...area.querySelectorAll('m-pane')];
+      if (panes.length) panes.forEach((pane, i) => put(html[i % 2 ? 'chart' : 'article'], pane)); else put(html.article, area);
+      const card = document.querySelector('m-preview-page');
+      if (card) put(html.chart, card);
+    }, [PAGE_CSS, PAGES, this.mode === 'dark', pages] as const);
+  }
+
+  /** Drawn and still: its frames, fonts and pictures there, Margin's own panels' too. */
+  async still(frames = 3) {
+    await this.page.evaluate(async (n) => {
+      await T.rtFrames(n);
+      const images = [document, ...(window as any).__roots].flatMap((r: ParentNode) => [...r.querySelectorAll('img')]);
+      await Promise.race([Promise.all(images.filter((i) => i.src && i.getClientRects().length).map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 1500))]);
+      await document.fonts.ready;
+      await T.rtFrames(1);
+    }, frames);
+  }
+
+  /** What the app has told the page of its window, changed. */
+  host(patch: Record<string, unknown>) { return this.page.evaluate(async (p) => { const { host, runtime } = (window as any).__rt; Object.assign(host, p); runtime.render(); await T.rtFrames(2); }, patch); }
+  run(name: string, arg?: unknown) { return this.page.evaluate(([n, a]) => { T.rtBehavior(n as string, a); }, [name, arg] as const); }
+  ui(patch: Record<string, unknown>) { return this.page.evaluate((p) => { T.rtSetUi(p as never); }, patch); }
+  settings(patch: Record<string, unknown>) { return this.page.evaluate((p) => { T.rtSettings(p); }, patch); }
+
+  /** The middle of a row (`tab`, `pin`, `favorite`, `folder`, `split`, by its id) or of what runs an action. */
+  async at(kind: string, id?: string | number): Promise<[number, number]> {
+    const found = await this.page.evaluate(([kind, id]) => {
+      const { view } = (window as any).__rt.runtime;
+      const seen = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const rows = (kind as string).includes('.') ? view.actionElements(kind).filter((e: Element) => id == null || view.actionOf(e)?.arg === id)
+        : view.marked('m-drag', kind).filter((e: Element) => id == null || view.subjectOf(e)?.id === id);
+      const el = rows.find(seen);
+      if (!el) return null;
+      el.scrollIntoView({ block: 'nearest' });
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2] as [number, number];
+    }, [kind, id ?? null] as const);
+    if (!found) throw new Error(`no ${kind}${id == null ? '' : ` ${id}`} drawn`);
+    return found;
+  }
+  async hover(kind: string, id?: string | number, dx = 0) { const [x, y] = await this.at(kind, id); await this.page.mouse.move(x + dx, y); }
+  async click(kind: string, id?: string | number) { const [x, y] = await this.at(kind, id); await this.page.mouse.click(x, y); }
+  async menu(kind: string, id?: string | number, dx = 0) { const [x, y] = await this.at(kind, id); await this.page.mouse.click(x + dx, y, { button: 'right' }); }
+
+  /** A surface's picture, a PNG at 2x. */
+  async picture(surface: Surface) {
+    const drawn = await surface.draw(this);
+    return Buffer.isBuffer(drawn) ? drawn : this.shoot(drawn);
+  }
+  async shoot(crop: Crop): Promise<Buffer> {
+    await this.still();
+    const view = this.page.viewportSize()!;
+    let clip: Box | undefined;
+    if (crop !== 'window' && !('around' in crop)) clip = crop;
+    else if (crop !== 'window') {
+      const box = await this.page.evaluate(([list, all]) => {
+        const roots = [document, ...(window as any).__roots] as ParentNode[];
+        // (A slot is often a layer as big as the window, or has no box of its own: what's in it then.)
+        const boxes = (el: Element, depth = 0): DOMRect[] => {
+          const r = el.getBoundingClientRect(), st = getComputedStyle(el);
+          if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) return [];
+          const layer = r.width >= innerWidth - 1 && r.height >= innerHeight - 1;
+          if (r.width > 1 && r.height > 1 && !layer) return [r];
+          return depth > 4 ? [] : [...el.children, ...(el.shadowRoot?.children ?? [])].flatMap((c) => boxes(c, depth + 1));
+        };
+        let out: number[] | null = null;
+        for (const sel of list) {
+          for (const root of roots) for (const el of root.querySelectorAll(sel)) for (const r of boxes(el)) {
+            out = out ? [Math.min(out[0], r.left), Math.min(out[1], r.top), Math.max(out[2], r.right), Math.max(out[3], r.bottom)] : [r.left, r.top, r.right, r.bottom];
+          }
+          if (out && !all) return out;
+        }
+        return out;
+      }, [crop.around, crop.all ?? false] as const);
+      if (!box) throw new Error(`nothing drawn for ${crop.around.join(', ')}`);
+      const m = crop.margin ?? 24;
+      const x = Math.max(0, Math.floor(box[0] - m)), y = Math.max(0, Math.floor(box[1] - m));
+      clip = { x, y, width: Math.min(view.width, Math.ceil(box[2] + m)) - x, height: Math.min(view.height, Math.ceil(box[3] + m)) - y };
+      if (clip.width < 8 || clip.height < 8) throw new Error(`${crop.around.join(', ')} is outside the window`);
+    }
+    const png = await this.page.screenshot({ animations: 'disabled', caret: 'initial', ...(clip ? { clip } : {}) });
+    if (this.errors.length) throw new Error(this.errors.splice(0).join('; '));
+    return png;
+  }
+}
+
+// ---- the surfaces ----
+
+const SIDE: Crop = { around: ['.margin-sidebar'], margin: 14 };
+const full: Library = { full: true };
+const surfaces: Surface[] = [];
+const add = (group: string, id: string, title: string, draw: Surface['draw']) => surfaces.push({ id, group, title, draw });
+/** A surface that's a mount, something done in it, and a crop. */
+const on = (group: string, id: string, title: string, mount: Mount, crop: Crop = 'window', act?: (s: Stage) => Promise<unknown>) =>
+  add(group, id, title, async (s) => { await s.mount(mount); await act?.(s); return crop; });
+
+const MEDIA = [{ id: 'tab:103', source: 'tab', tabId: 103, title: 'Late-night focus set, two hours', subtitle: 'Tidal Radio', artwork: ART, playing: true, muted: false, canPrev: true, canNext: true, updatedAt: NOW }];
+
+on('window', 'window', 'The window, crowded', { library: full }, 'window');
+on('window', 'window-fullscreen', 'The full-screen look', { library: full, look: 'fullscreen' }, 'window');
+on('window', 'window-app', 'An app in front, media playing', { library: { full: true, appInFront: true }, ui: { media: MEDIA } }, 'window');
+on('window', 'window-right', 'The sidebar on the right', { library: full, settings: { sidebarSide: 'right' } }, 'window');
+on('window', 'window-hidden', 'The sidebar hidden', { library: full, settings: { sidebarPinnedOpen: false } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.dress(); });
+on('window', 'window-over', 'The sidebar out over the page', { library: full, settings: { sidebarPinnedOpen: false } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); });
+on('window', 'window-small', 'A small window', { library: full, size: [760, 520] }, 'window');
+on('window', 'window-empty', 'An empty space', { library: { empty: true }, over: 'own' }, 'window');
+
+on('sidebar', 'sidebar', 'The sidebar', { library: full, ui: { media: MEDIA } }, SIDE);
+on('sidebar', 'sidebar-narrow', 'At its narrowest', { library: full, settings: { sidebarWidth: 160 }, ui: { media: MEDIA } }, SIDE);
+on('sidebar', 'sidebar-wide', 'At its widest', { library: full, settings: { sidebarWidth: 500 }, ui: { media: MEDIA } }, SIDE);
+on('sidebar', 'sidebar-tall', 'All of its rows', { library: full, size: [900, 1160] }, SIDE);
+
+on('rows', 'row-hover', 'A tab under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('tab', 101));
+on('rows', 'row-pressed', 'A tab pressed', { library: full, size: [900, 1160] }, SIDE, async (s) => { await s.hover('tab', 101); await s.page.mouse.down(); });
+on('rows', 'pin-hover', 'A pin under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('pin', 'p1'));
+on('rows', 'folder-hover', 'A folder under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('folder', 'trip'));
+on('rows', 'favorite-hover', 'A favorite under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('favorite', 'fb'));
+on('rows', 'row-rename', 'A tab being renamed', { library: full, size: [900, 1160] }, SIDE, (s) => s.run('tab.rename', 101));
+on('rows', 'folder-rename', 'A folder being renamed', { library: full, size: [900, 1160] }, SIDE, (s) => s.run('folder.rename', 'trip'));
+on('rows', 'row-drag', 'A tab dragged, its place shown', { library: full, size: [900, 1160] }, SIDE, async (s) => {
+  const from = await s.at('tab', 101), to = await s.at('tab', 110);
+  await s.page.mouse.move(...from);
+  await s.page.mouse.down();
+  await s.page.mouse.move(from[0] + 6, from[1] + 8, { steps: 3 });
+  // (To the right, so that the line shows past the row on its way.)
+  await s.page.mouse.move(to[0] + 90, to[1] + 13, { steps: 6 });
+});
+
+const bottom = (n: number) => on('spaces', `spaces-${n}`, `${n} spaces at the bottom`, { library: { full: true, spaces: n } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 });
+bottom(3); bottom(8); bottom(15);
+on('spaces', 'space-title', 'The space’s name under the pointer', { library: full }, { around: ['.space-title'], margin: 60 }, async (s) => {
+  const r = await s.page.locator('.space-title').first().boundingBox();
+  if (r) await s.page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+});
+on('spaces', 'space-editor', 'A space edited', { library: full }, SIDE, (s) => s.run('space.edit', 'home'));
+on('spaces', 'space-new', 'Create a Space', { library: full }, 'window', async (s) => { await s.run('newSpace.open'); await s.dress(); });
+
+const LIB: Crop = { around: ['.library'], margin: 14 };
+const thumb = (a: string, b: string, k: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${a}"/><circle cx="${30 + k * 12}" cy="${36 + k * 4}" r="${16 + k * 2}" fill="${b}"/><path d="M0 ${92 - k * 4}q30-${18 + k * 3} 60 0t60 0v40H0z" fill="${b}" opacity=".55"/></svg>`;
+const SHOTS = [['Harbour.png', '#28536b', '#c2948a'], ['Bench by the window.png', '#7ea8be', '#f6f0ed'], ['Roll nine.png', '#bbb193', '#28536b'], ['Rehearsal.mov', '#3b2f4a', '#e2a63d'], ['Tram stop.png', '#e4572e', '#fff3e0'], ['Slate letters.png', '#4a5859', '#f4d6cc'], ['Loaf.png', '#c97b2d', '#fff2d8'], ['North window.png', '#a8c5a0', '#3d5a45']];
+const ANSWERS = {
+  media: { allowed: true, rows: SHOTS.map(([title], i) => ({ id: `m${i}`, kind: title.endsWith('.mov') ? 'video' : 'image', title, at: NOW - i * 9 * HOUR, size: 10, folder: 'Desktop', local: true })) },
+  downloads: { folder: 'Downloads', rows: [['Boarding pass.pdf', 'file', 84], ['Contact sheet.zip', 'file', 20480], ['Field recording.wav', 'audio', 9100], ['Tram map.png', 'image', 640]].map(([title, kind, kb], i) => ({ id: `d${i}`, title, kind, size: (kb as number) * 1024, at: NOW - i * 11 * HOUR })) },
+  'history.activity': { rows: [{ kind: 'request', title: 'Slate specimen, 24 pages', at: NOW - 2 * HOUR, url: 'https://northtype.example/slate' }] },
+  'easel.list': [['Lisbon, day by day', 14], ['Shed ideas', 6], ['Untitled', 1]].map(([title, count], i) => ({ id: `e${i}`, title, count, updated: NOW - i * 30 * HOUR })),
+};
+const RULES = [['wayfarer.example', 'trip', true], ['*.forge.example', 'studio', true], ['skylark.example/lis', 'trip', false]].map(([pattern, spaceId, enabled], order) => ({ id: `r${order}`, pattern, spaceId, enabled, order }));
+const BOOSTS = [['lantern.example', 'Serif', 'Normal', 110], ['forge.example', 'Site', 'Mono', 100]].map(([site, font, tone, size]) => JSON.stringify({ site, enabled: true, font, tone, size }));
+const SECTIONS: [string, string][] = [['easels', 'Easels'], ['routing', 'Link Routing'], ['media', 'Media'], ['downloads', 'Downloads'], ['spaces', 'Spaces'], ['boosts', 'Boosts'], ['archive', 'Archived Tabs']];
+for (const [section, title] of SECTIONS) {
+  on('library', `library-${section}`, title, { library: { full: true, archive: true }, answers: ANSWERS, settings: section === 'boosts' ? { siteBoosts: BOOSTS } : {}, size: section === 'spaces' ? [1280, 800] : [900, 800] }, LIB, async (s) => {
+    if (section === 'routing') await s.page.evaluate((r) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, airTraffic: r }; rt.host.setState(rt.mock.state); }, RULES);
+    if (section === 'media') await s.page.evaluate((thumbs) => { const { host } = (window as any).__rt, send = host.send; host.send = async (type: string, p: any) => (type === 'media' && p?.thumbs ? { thumbs } : send(type, p)); }, await thumbs(s.page));
+    await s.run('library.open');
+    await s.run('library.section', section);
+    if (section === 'media') await s.page.waitForFunction(() => [...(window as any).__roots].some((r: ParentNode) => r.querySelectorAll('.grid img').length >= 6), null, { timeout: 2000 }).catch(() => {});
+  });
+  if (section === 'spaces') continue; // (there's always a space)
+  on('library', `library-${section}-empty`, `${title}, empty`, { size: [900, 800], answers: { media: { allowed: false, rows: [] }, downloads: {}, 'history.activity': { rows: [] }, 'easel.list': [] } }, LIB, async (s) => { await s.run('library.open'); await s.run('library.section', section); });
+}
+// (The app sends its files' pictures as PNGs or JPEGs: drawn once in each page.)
+const thumbs = (page: Page) => page.evaluate(async (list) => {
+  const w = window as any;
+  return w.__thumbs ??= Object.fromEntries(await Promise.all(list.map(async (svg, i) => {
+    const img = new Image(120, 120);
+    img.src = `data:image/svg+xml;base64,${btoa(svg)}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: 120, height: 120 });
+    c.getContext('2d')!.drawImage(img, 0, 0, 120, 120);
+    return [`m${i}`, c.toDataURL('image/png')];
+  })));
+}, SHOTS.map(([, a, b], i) => thumb(a, b, i % 5)));
+
+const BAR: Crop = { around: ['.palette', 'm-palette'], margin: 40 };
+const extra = (patch: Record<string, unknown>) => (s: Stage) => s.page.evaluate((p) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, ...p }; rt.host.setState(rt.mock.state); }, patch);
+const palette = (typed = '', newTab = true) => async (s: Stage) => {
+  await s.page.evaluate((newTab) => { (window as any).__rt.runtime.openPalette({ newTab }); }, newTab);
+  if (typed) await s.page.keyboard.insertText(typed);
+};
+const found: Library = { full: true, archive: true };
+on('palette', 'palette-new', 'The command bar for a new tab', { library: found }, 'window', palette());
+on('palette', 'palette-results', 'With results', { library: found }, BAR, async (s) => { await extra({ history: { query: 'lis', rows: HISTORY, fresh: [] }, search: { query: 'lis', items: ['lisbon weather', 'lisbon tram 28', 'list of typefaces'] } })(s); await palette('lis')(s); });
+on('palette', 'palette-hover', 'A result under the pointer', { library: found }, BAR, async (s) => { await palette('lis')(s); await s.hover('palette.run', await resultAt(s, 2)); });
+on('palette', 'palette-commands', 'Margin’s commands', { library: found }, BAR, async (s) => { await extra({ commands: COMMANDS })(s); await palette()(s); await s.page.keyboard.press('Tab'); });
+on('palette', 'palette-site', 'A site chosen to search', { library: found }, BAR, async (s) => { await palette('youtube')(s); await s.page.keyboard.press('Tab'); await s.page.keyboard.insertText('slow bread'); });
+on('palette', 'palette-address', 'For the address in front', { library: found }, BAR, (s) => s.page.evaluate(() => { const rt = (window as any).__rt.runtime; rt.openPalette({ newTab: false, query: rt.vm.tab.url, selectAll: true }); }));
+on('palette', 'palette-none', 'Nothing found', { library: { empty: true } }, BAR, palette('margin://nothing here'));
+const resultAt = (s: Stage, n: number) => s.page.evaluate((n) => (window as any).__rt.runtime.vm.palette.rows[n]?.id, n);
+
+// (In Margin.app's window a new tab is the bar over an empty page; in the browser's own tab it's a page of its own.)
+on('launcher', 'launcher', 'A new tab in Margin', { over: 'own', library: found }, 'window', palette());
+on('launcher', 'launcher-browser', 'A new tab in the browser', { over: 'browser', library: found }, 'window');
+on('launcher', 'launcher-small', 'In a small window', { over: 'browser', library: found, size: [760, 620] }, 'window');
+
+// (A list open beside another: both.)
+const MENU: Crop = { around: ['m-menu [role=menu]', 'm-menu'], margin: 40 };
+const menu = (id: string, title: string, kind: string, row?: string | number, act?: (s: Stage) => Promise<unknown>) =>
+  on('menus', `menu-${id}`, title, { library: full }, MENU, async (s) => { await s.menu(kind, row); await act?.(s); });
+menu('tab', 'A tab’s menu', 'tab', 101);
+menu('tab-group', 'A tab’s menu, a list in it open', 'tab', 101, async (s) => {
+  const id = await s.page.evaluate(() => (window as any).__rt.runtime.vm.menu.items.find((i: any) => String(i.id).startsWith('group-'))?.id);
+  if (!id) throw new Error('no list in the menu');
+  await s.click('menu.run', id);
+});
+const itemOf = async (s: Stage, words: string) => {
+  const id = await s.page.evaluate((w) => (window as any).__rt.runtime.vm.menu?.items.find((i: any) => String(i.label).includes(w))?.id, words);
+  if (!id) throw new Error(`no ${words} in the menu`);
+  return id as string;
+};
+menu('pin', 'A pin’s menu', 'pin', 'p1');
+menu('favorite', 'A favorite’s menu', 'favorite', 'fa');
+menu('folder', 'A folder’s menu', 'folder', 'trip');
+menu('space', 'A space’s menu', 'space.switch', 'studio');
+on('menus', 'menu-add', 'The + menu', { library: full }, MENU, (s) => s.click('menu.open', 'add'));
+menu('folder-icon', 'A folder’s icons', 'folder', 'trip', async (s) => { await s.click('menu.run', await itemOf(s, 'Icon')); });
+on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { around: ['m-folder-card'], margin: 60 }, async (s) => {
+  await s.hover('folder', 'type');
+  await s.page.mouse.move(...(await s.at('folder', 'type')).map((v) => v + 2) as [number, number]);
+  await s.page.waitForFunction(() => !!document.querySelector('m-folder-card:not([m-closing]) *'));
+});
+
+// ---- the page's toolbar, its panels, a split ----
+
+const TOOLBAR = { pageToolbar: true, toolbarPins: [['Notes', 'ext.notes'], ['Tide', 'ext.tide']].map(([name, id]) => JSON.stringify({ profile: 's-default', name, id })) };
+const EXTENSIONS = [['Notes', 'ext.notes'], ['Tide', 'ext.tide'], ['Reading ruler', 'ext.ruler'], ['Colour picker', 'ext.color']].map(([name, id]) => ({ name, id }));
+const mark = (c: [number, number, number], on: (x: number, y: number) => boolean) => iconPng(64, (x, y) => (on(x, y) ? [...c, 255] : [0, 0, 0, 0]));
+const EXTENSION_ICONS = {
+  'ext.notes': { src: mark([240, 160, 40], (x, y) => x > 12 && x < 52 && y > 8 && y < 56 && !(y > 20 && y < 26 && x > 20 && x < 44) && !(y > 34 && y < 40 && x > 20 && x < 44)), plain: false },
+  'ext.tide': { src: mark([0, 0, 0], (x, y) => Math.abs(y - 32 - 9 * Math.sin(x / 7)) < 4), plain: true },
+  'ext.ruler': { src: mark([80, 120, 220], (x, y) => y > 22 && y < 42 && !(x % 12 < 3 && y < 32)), plain: false },
+};
+const tools = { extensionIcons: EXTENSION_ICONS, pageTool: EXTENSIONS };
+const pressed = (tool: string) => async (s: Stage) => {
+  const b = s.page.locator(`m-page-toolbar:not([m-face]) [data-tool=${tool}]`).first();
+  await b.click();
+  await s.page.locator('m-site-panel').waitFor();
+};
+const TOP: Crop = { around: ['m-page-toolbar'], margin: 60 };
+const PANEL: Crop = { around: ['m-site-panel'], margin: 40 };
+on('toolbar', 'toolbar', 'The page’s toolbar', { library: full, settings: TOOLBAR, answers: tools }, TOP);
+on('toolbar', 'toolbar-window', 'The toolbar over its page', { library: full, settings: TOOLBAR, answers: tools }, 'window');
+on('toolbar', 'toolbar-narrow', 'In a narrow window', { library: full, settings: TOOLBAR, answers: tools, size: [640, 500] }, TOP);
+on('toolbar', 'site-panel', 'The site’s panel', { library: full, settings: TOOLBAR, answers: tools }, PANEL, pressed('controls'));
+on('toolbar', 'site-extensions', 'The site’s extensions', { library: full, settings: TOOLBAR, answers: tools }, PANEL, async (s) => {
+  await pressed('controls')(s);
+  await s.page.locator('m-site-panel button', { hasText: /Manage|Extensions/ }).first().click();
+  await s.page.locator('m-site-panel', { hasText: 'Reading ruler' }).waitFor();
+});
+on('split', 'split-two', 'A split of two', { library: { full: true, split: 2 } }, 'window');
+on('split', 'split-three', 'A split of three, two stacked', { library: { full: true, split: 3, tree: { axis: 'horizontal', kids: ['100', { axis: 'vertical', kids: ['101', '102'], ratios: [0.5, 0.5] }], ratios: [0.55, 0.45] } } }, 'window');
+on('split', 'split-four', 'A split of four', { library: { full: true, split: 4, tree: { axis: 'horizontal', kids: [{ axis: 'vertical', kids: ['100', '101'], ratios: [0.5, 0.5] }, { axis: 'vertical', kids: ['102', '104'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] } } }, 'window');
+on('split', 'split-toolbars', 'A split of two, a toolbar on each', { library: { full: true, split: 2 }, settings: TOOLBAR, answers: tools }, 'window');
+on('split', 'split-row', 'A split in the sidebar, under the pointer', { library: { full: true, split: 2 }, size: [900, 1160] }, SIDE, (s) => s.hover('split', 'front'));
+
+// ---- a space's colour ----
+
+const picker = async (s: Stage) => { await s.menu('space.switch', 'home'); await s.click('menu.run', await itemOf(s, 'Edit Theme Color')); await s.page.waitForFunction(() => T.rtPanel().open); };
+on('color', 'color-picker', 'The space’s colour chosen', { library: full }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
+on('color', 'color-picker-chosen', 'With colours chosen', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
+on('color', 'color-window', 'A space with its own colours', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, 'window');
+
+// ---- Margin's own pages ----
+
+/** The window grown until nothing of its page is scrolled away. */
+const tall = async (s: Stage) => {
+  await s.still();
+  const more = await s.page.evaluate(() => Math.max(0, ...[document, ...(window as any).__roots].flatMap((r: ParentNode) => [...r.querySelectorAll('*')])
+    .filter((e) => !e.closest('.margin-sidebar') && e.clientHeight > 100 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => e.scrollHeight - e.clientHeight)));
+  const { width, height } = s.page.viewportSize()!;
+  if (more > 0) await s.page.setViewportSize({ width, height: Math.min(4000, height + more) });
+};
+const BROWSERS = { chosen: 'safari', browsers: [
+  { id: 'safari', name: 'Safari', short: 'Safari', installed: true }, { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'missing' },
+  { id: 'firefox', name: 'Firefox', short: 'Firefox', installed: true, running: true, outside: false, linked: true, extension: 'on', profiles: 1, hostFile: 'ok' }, { id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: false },
+] };
+const CATEGORIES: [string, string][] = [['appearance', 'Appearance'], ['tabs', 'Tabs'], ['browsing', 'Browsing'], ['apps', 'Apps'], ['browser', 'Browser'], ['brief', 'Smart Intelligence'], ['keyboard', 'Keyboard']];
+on('settings', 'settings', 'Settings, as it opens', { library: full, over: 'own', ui: { settingsPage: true } }, 'window');
+for (const [category, title] of CATEGORIES) {
+  on('settings', `settings-${category}`, `Settings: ${title}`, { library: full, over: 'own', size: [1100, 640], settings: { browserSetup: BROWSERS }, ui: { settingsPage: true, settingsCategory: category } }, { around: ['m-page', 'm-launcher', '.settings-page'], margin: 0 }, tall);
+}
+
+const inStore = (what: string) => `[data-theme-store] ${what}`;
+const STORE_PAGE: Mount = { library: full, over: 'own', ui: { themesPage: true } };
+const storeReady = (s: Stage) => s.page.locator(inStore('.cap')).first().waitFor();
+// (The theme next to this one, one it isn't in.)
+const other = (s: Stage) => (s.id === 'luna' ? 'arcadia' : 'luna');
+const onePage = (id: (s: Stage) => string) => async (s: Stage) => { await storeReady(s); await s.page.locator(inStore(`.card[data-id="${id(s)}"] .cap`)).click(); await s.page.locator(inStore('.one h1')).waitFor(); };
+on('store', 'store', 'The theme store', STORE_PAGE, 'window', storeReady);
+on('store', 'store-tall', 'All of its front page', STORE_PAGE, { around: ['m-page', 'm-launcher'], margin: 0 }, async (s) => { await storeReady(s); await tall(s); });
+on('store', 'store-theme', 'This theme’s page, with its options', STORE_PAGE, { around: ['m-page', 'm-launcher'], margin: 0 }, async (s) => { await onePage((x) => x.id)(s); await tall(s); });
+on('store', 'store-other', 'Another theme’s page', STORE_PAGE, 'window', onePage(other));
+on('store', 'store-trying', 'A theme tried', STORE_PAGE, 'window', async (s) => {
+  await onePage(other)(s);
+  await s.page.locator(inStore('button'), { hasText: 'Try It' }).first().click();
+  await s.page.locator('[data-theme-try]').waitFor();
+});
+
+// ---- what Margin says ----
+
+const over = (id: string, title: string, ui: Record<string, unknown>, part: string) => on('notices', id, title, { library: full, ui }, { around: [part], margin: 40 });
+over('notice', 'A notice', { notice: { id: 'n', text: 'Safari has a new window open outside Margin.', actions: [{ id: 'show', label: 'Show it here' }, { id: 'leave', label: 'Leave it' }] } }, 'm-notice');
+over('prompt', 'A question', { prompt: { id: 'p', title: 'Delete “Weekend in Lisbon”?', text: 'Its three pins go to Archived Tabs.', actions: [{ id: 'delete', label: 'Delete', primary: true, danger: true }, { id: 'cancel', label: 'Cancel' }] } }, 'm-prompt');
+over('toast', 'A toast', { toast: { id: 't', text: 'Link copied' } }, 'm-toast');
+on('notices', 'update', 'A new version', { library: full, ui: { updateAvailable: true } }, SIDE);
+on('notices', 'tooltip', 'What a button does', { library: full, settings: TOOLBAR, answers: tools }, { around: ['m-tool-hint'], margin: 60 }, async (s) => {
+  await s.page.locator('m-page-toolbar [data-tool=copy]').first().hover();
+  await s.page.locator('m-tool-hint').waitFor();
+});
+on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, (s) => s.hover('space.switch', 's5'));
+
+// ---- the page area with no page yet ----
+
+const AREA: Crop = { around: ['m-page'], margin: 0 };
+type State = Parameters<Harness['rtPageState']>;
+const state = (id: string, title: string, ...args: State) => on('opening', id, title, { library: { full: true, appInFront: true }, size: [900, 520] }, AREA, async (s) => { await s.page.evaluate((a) => { T.rtPageState(...a); }, args); await s.dress(false); });
+state('page-loading', 'An app opening', 'loading', 'Tape Mixer', 'example.mixer');
+state('page-minimized', 'Its windows minimized', 'minimized', 'Tape Mixer', 'example.mixer', null, true);
+state('page-outside', 'It’s open outside Margin', 'outside', 'Tape Mixer', 'example.mixer');
+state('page-elsewhere', 'It’s in another window', 'elsewhere', 'Tape Mixer', 'example.mixer');
+on('opening', 'page-slow', 'A page that takes long', { library: full, size: [900, 520] }, AREA, async (s) => { await s.page.evaluate(() => { T.rtPageSlow(true); }); await s.dress(false); });
+on('opening', 'start', 'Margin starting', { library: full, size: [900, 520] }, 'window', async (s) => { await s.page.evaluate(() => { T.rtStartup(null); }); await s.dress(false); });
+on('opening', 'start-stuck', 'It couldn’t start', { library: full, size: [900, 520] }, 'window', async (s) => { await s.page.evaluate(() => { T.rtStartup('Safari didn’t open.'); }); await s.dress(false); });
+
+// ---- over the page ----
+
+on('over', 'preview', 'A link’s preview', { library: full }, 'window', async (s) => {
+  await s.page.evaluate(() => { T.rtCard({ url: 'https://wayfarer.example/lisbon', title: 'Lisbon in four slow days', loading: false }); });
+  await s.dress();
+});
+on('over', 'quick-tab', 'Quick Tab', { library: found, ui: { peek: { url: '', littleArc: true } } }, { around: ['m-preview'], margin: 40 });
+on('over', 'easel', 'An easel', { library: full, answers: { ...ANSWERS, 'easel.read': {
+  id: 'e0', revision: 1, title: 'Lisbon, day by day', cards: [
+    { kind: 'note', color: 0, x: 40, y: 40, text: 'Arrive Tuesday. Nothing planned but the ferry.' }, { kind: 'note', color: 2, x: 300, y: 60, text: 'Cork, sardines, a tile for the shed' },
+    { kind: 'link', color: 3, x: 560, y: 40, text: 'https://wayfarer.example/lisbon' }, { kind: 'ink', color: 1, x: 90, y: 260, points: [0, 40, 30, 10, 60, 34, 90, 4, 120, 30, 150, 8] },
+  ] } } }, 'window', async (s) => {
+  await s.run('easel.open');
+  await s.page.locator('[data-easels] button', { hasText: 'Lisbon' }).first().click();
+  await s.page.locator('[data-easels] input[aria-label="Easel name"]').waitFor();
+});
+on('over', 'easel-list', 'Its easels', { library: full, answers: ANSWERS }, 'window', async (s) => { await s.run('easel.open'); await s.page.locator('[data-easels] button', { hasText: 'Lisbon' }).first().waitFor(); });
+on('over', 'boost', 'A site’s look changed', { library: full, settings: { siteBoosts: BOOSTS } }, { around: ['[data-boosts]'], margin: 30 }, async (s) => { await s.run('boost.open'); await s.page.locator('[data-boosts] main').waitFor(); });
+on('over', 'boost-gallery', 'Its ready-made looks', { library: full }, { around: ['[data-boosts]'], margin: 30 }, async (s) => { await s.run('boost.gallery'); await s.page.locator('[data-boosts] main').waitFor(); });
+
+// ---- Smart Intelligence ----
+
+const DAY = {
+  space: 'home', request: 1, enabled: true, at: NOW - HOUR, calendar: { request: 1, status: 'ready', events: ['10:00  Slate and grotesques, with Ines', '13:30  Dentist', '18:00  Rehearsal'] },
+  activity: { enabled: true, remembered: true, storageError: false, unreadable: false, apps: ['Tape Mixer', 'Ledger'], summaries: ['An hour in Tape Mixer, then the numbers for November.'], shown: [{ name: 'Tape Mixer', at: NOW - 2 * HOUR }], saved: [{ title: 'Yesterday', text: 'Lisbon, mostly: a map, two flights and a bench.' }] },
+};
+const topics = (page: Page) => page.evaluate(() => {
+  const tab = (id: string, title: string, visits: number) => ({ id: `b-${id.repeat(64)}`, title, activity: { at: Date.now() - visits * 1_800_000, visits, kept: visits > 3 } });
+  T.rtSetUi({ briefPreview: { space: 'home', request: 1, digest: true, mode: 'grouped', groups: [
+    { topic: 'Lisbon', tabs: [tab('a', 'Lisbon in four slow days', 5), tab('b', 'Flights to Lisbon', 2)] }, { topic: 'Type', tabs: [tab('c', 'Letters cut in slate', 4)] },
+  ] } } as never);
+});
+on('smart', 'brief', 'The Brief', { library: full, over: 'own', size: [1100, 760], ui: { briefPage: true } }, { around: ['m-page', 'm-launcher'], margin: 0 }, async (s) => { await s.still(); await s.ui({ briefSession: DAY }); await topics(s.page); await tall(s); });
+
+// ---- what the app draws in a window of its own ----
+
+const quickBar = once(() => bundled("import { createQuickBar } from './quick-bar.ts'; import { loadTheme } from './theme-loader.ts'; globalThis.QB = { createQuickBar, loadTheme };"));
+const QUICK = {
+  quickId: 'quick-1', browser: 'safari', profile: 's-work', host: 'lantern.example', url: 'https://lantern.example/bench', title: 'A bench by the window', space: 'home', spaceName: 'Home', key: '⌘O',
+  actions: ['close', 'minimize', 'zoom', 'copy', 'open'], spaces: [{ id: 'studio', name: 'Studio', emoji: '●', color: '#e0865a' }, { id: 'trip', name: 'Lisbon', emoji: '▲', color: '#3fa58a' }],
+};
+const quick = (id: string, title: string, height: number, open: boolean) => add('apart', id, title, (s) => s.aside(980, height, async (page) => {
+  await page.addScriptTag({ content: quickBar() });
+  await page.evaluate(async ([p, bar, names, dark]) => {
+    const w = window as any;
+    const files = Object.fromEntries(Object.entries(p.files as Record<string, string>).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]));
+    const theme = await w.QB.loadTheme({ ...p, files });
+    if (!theme.ok) throw new Error('the theme didn’t load');
+    // (The quick window under it.)
+    document.body.style.background = dark ? '#1b1c20' : '#fff';
+    const it = w.QB.createQuickBar({ doc: document, theme: { template: theme.template, sheets: [theme.sheet, theme.settingsSheet], marks: theme.marks }, perform() {}, resize() {}, keys() {} });
+    it.show(bar, names);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await document.fonts.ready;
+  }, [pkg(s.id), QUICK, FEATURES.profileNames, s.mode === 'dark'] as const);
+  if (!open) return;
+  await page.locator('m-quick-bar :is(.quick-more,.qb-more)').click();
+  await page.locator('m-quick-bar :is(.quick-menu-item,.qb-menu-item)').first().waitFor();
+}));
+quick('quick-bar', 'The bar over a quick window', 52, false);
+quick('quick-bar-spaces', 'Its spaces to open in', 260, true);
+
+// (Margin.app's whole page, its part played: the fingers rest half way from a space in another theme to one in this.)
+add('apart', 'slide', 'A space sliding in from another theme', (s) => slide(s, 1));
+add('apart', 'slide-back', 'This theme going, the other coming', (s) => slide(s, -1));
+const slide = (s: Stage, way: 1 | -1) => s.aside(...WINDOW, async (page) => {
+  const { mountOverlay } = await import('../tests/theme/overlay-fixture.ts');
+  const next = other(s), themes = way > 0 ? [next, s.id] : [s.id, next];
+  const lib = library(s.id, { sidebarPinnedOpen: true, spaceTransition: 'slide' }, { full: true });
+  lib.spaces = lib.spaces.slice(0, 2).map((sp: any, i: number) => ({ ...sp, theme: themes[i] }));
+  for (const t of Object.values(lib.tabs as Record<string, any>)) t.windowId = 7;
+  lib.activeSpaceByWindow = { 7: 'home' };
+  const stored = { ...toStorage(lib, ['spaces', 'pins', 'favorites', 'folders', 'splits', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'safari-web-extension://margin', since: 1, synced: true }),
+    apps: APPS, picks: { spaces: { home: 't-100', studio: `t-${Object.keys(lib.tabSpace).find((id) => lib.tabSpace[id] === 'studio')}` }, afterClose: {}, splitWith: {} } };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate((packages) => { (window as any).themePackage = (id: string) => (packages[id] ? JSON.stringify(packages[id]) : null); }, Object.fromEntries(themes.map((id) => [id, themePackage(id)])));
+  await mountOverlay(page);
+  await page.evaluate(([state, theme]) => { const w = window as any; w.send('state', { state }); w.send('theme', { theme }); }, [stored, themePackage(themes[0])] as const);
+  await page.waitForFunction((id) => { const { drawnAhead, swapsPending } = (window as any).marginApp.stats(); return !swapsPending && drawnAhead.some((d: any) => d.space === 'studio' && d.theme === id); }, themes[1]);
+  // (As far as half of the window, wherever that is in this theme's own slide.)
+  await page.evaluate(async () => {
+    const w = window as any, frame = () => new Promise((r) => requestAnimationFrame(r)), phase = (p: string) => w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: p }));
+    const layer = () => [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible');
+    phase('mayBegin'); phase('began');
+    for (let i = 0; i < 200; i++) {
+      const at = document.querySelector('[m-swipe="spaces"]')!.getBoundingClientRect(), x = at.left + at.width / 2, y = at.top + at.height * 0.6;
+      document.elementFromPoint(x, y)?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: 9, deltaY: 0, clientX: x, clientY: y }));
+      await frame();
+      const over = layer();
+      if (over && Math.abs(over.getBoundingClientRect().left) < innerWidth * 0.55) return;
+    }
+    throw new Error('it never came half way');
+  });
+}, false);
+
+const pipScript = once(() => bundled("import { createPip } from './pip.ts'; globalThis.createPip = createPip;"));
+add('apart', 'pip', 'Picture in picture', (s) => s.aside(420, 236, async (page) => {
+  await page.addScriptTag({ content: pipScript() });
+  await page.evaluate(async (art) => {
+    const pip = (window as any).createPip({ doc: document, perform() {}, screens: () => [{ left: 0, top: 0, width: 1512, height: 870 }], moveTo() {}, shown() {}, keep() {} });
+    pip.show({ id: 3, title: 'Rehearsal, third take', host: 'tidal-radio.example', manual: false, playing: true, time: 72, duration: 300, aspect: 16 / 9 });
+    const el = document.querySelector('m-pip')!, canvas = el.querySelector('canvas')!, img = new Image();
+    img.src = art;
+    await img.decode();
+    el.removeAttribute('m-waiting');
+    el.setAttribute('m-hover', '');
+    Object.assign(canvas, { width: 840, height: 472 });
+    canvas.getContext('2d')!.drawImage(img, 0, 14, 64, 36, 0, 0, 840, 472);
+  }, ART.replace('viewBox="0 0 64 64"', 'width="840" height="840" viewBox="0 0 64 64"'));
+}));
+
+const quitPage = once(() => {
+  const at = new URL('../app/shared/ui/quit-prompt.', import.meta.url);
+  return readFileSync(new URL(`${at}html`), 'utf8').replace(/<script.*?<\/script>/, () => `<script>${bundled("import './quit-prompt.ts';")}</script>`);
+});
+add('apart', 'quit', 'Margin asked to quit', (s) => s.aside(480, 180, async (page) => {
+  await page.addInitScript(() => { (window as any).webkit = { messageHandlers: { margin: { postMessage: async (m: { op: string }) => (m.op === 'hello' ? { note: '2 apps and 14 tabs stay open where they are.' } : null) } } }; });
+  await page.goto('about:blank');
+  await page.setContent(quitPage());
+  await page.locator('.card').waitFor();
+}, false));
+
+export const SURFACES: readonly Surface[] = surfaces;
+
+/** What no headless browser can draw, and why. */
+export const NOT_DRAWN: readonly (readonly [what: string, why: string])[] = [
+  ['A tab that’s unread', 'Margin has no such state: a tab is asleep, loading, playing sound or none of them.'],
+  ['Smart Intelligence’s chat', 'Margin.app draws it with the system’s own controls (SmartChat.swift), in no theme.'],
+  ['The Mac’s quit question', 'Margin.app draws its own (QuitPrompt.swift); `quit` is the page of it that other systems show.'],
+  ['The window’s three buttons', 'macOS’s own where a theme leaves them to it: gray dots stand in their place.'],
+  ['Liquid Glass', 'A material of the system’s, which only Margin.app’s web view has: its fallback is drawn.'],
+  ['A switch’s knob', 'The browser’s own control: this WebKit draws it square, the Mac’s round.'],
+  ['Lists of a form, open', 'The system’s own menus (a `select`’s): only their closed field is drawn.'],
+  ['Pages and apps', 'Invented pages stand in the page area; an app in front is an empty page area.'],
+];

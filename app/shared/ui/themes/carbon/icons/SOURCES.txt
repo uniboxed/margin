@@ -4,6 +4,7 @@ ones it draws, their paths joined and rounded.
 
 https://github.com/carbon-design-system/carbon
 
-Drawn for Margin instead: folder-open, tabs, window, layout, split, space-new.
+Drawn for Margin instead: folder-open, tabs, window, layout, split, space-new,
+columns, rows, main, stacked.
 
 Licence (Apache License 2.0): LICENSE-CarbonIcons.txt

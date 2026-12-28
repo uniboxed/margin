@@ -38,10 +38,10 @@ export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Ob
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
  *  (its compact menus, bar over the page, Library panels) it draws for these too. */
 export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && Object.hasOwn(ARCADIA_LOOKS, id));
-// Their names, as Settings' theme picker shows them (ui/settings-form.ts).
-export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: 'Pixel',
-  blocks: 'De Stijl', crowd: 'Transit', fluent: 'Fluent', adwaita: 'Adwaita', carbon: 'Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
-  dots: 'Dot Matrix', metro: 'Metro', aqua: 'Aqua', aero: 'Aero', luna: 'Luna', gray: 'Chicago' });
+// Their names, as Settings' theme picker shows them (ui/settings-form.ts): what each is like. Ids never change: spaces keep them.
+export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: '8-Bit',
+  blocks: 'Mondrian', crowd: 'Transit Map', fluent: 'Windows 11', adwaita: 'GNOME', carbon: 'IBM Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
+  dots: 'Dot Matrix', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';

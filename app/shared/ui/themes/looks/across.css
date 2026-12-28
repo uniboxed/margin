@@ -99,7 +99,8 @@
 }
 .arcadia.look:is(.look-side, .look-lid):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { overflow: visible !important; clip-path: none; }
 
-/* The Library comes in between the bars, which stay: only the sidebar's own rows go. */
+/* The Library comes in between the bars, which stay (the window's buttons in a strip with it): only the sidebar's own rows go. */
+.arcadia.look-strip { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
 .arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: var(--k-top); bottom: var(--k-foot); }
 .arcadia.look:is(.look-strip, .look-foot, .look-side, .look-lid):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
 .arcadia.look:is(.look-strip, .look-foot, .look-side, .look-lid):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }

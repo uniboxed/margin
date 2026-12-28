@@ -56,8 +56,9 @@ my-theme/
 
 ## Margin's looks (built-ins on Arcadia's window)
 
-Every built-in but Arcadia is a look: Liquid Glass, Material, Pixel, De Stijl, Transit, Fluent, Adwaita, Carbon, shadcn, One UI,
-Dot Matrix, Metro, Aqua, Aero, Luna and Chicago. A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
+Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
+Windows 7 (`aero`), Windows XP (`luna`) and Windows 95 (`gray`). A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.
@@ -167,7 +168,7 @@ order. `--k-strip` is its height, `--k-page-top` the room between it and the pag
 ```
 
 Everything in `top` is laid out by the strip itself (a flex row), so `order` puts each where you like: the window's buttons at
-the right end are one rule. `m-window-controls` says where they go, and Margin.app puts them there.
+the right end are one rule.
 
 ```css
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
@@ -191,7 +192,8 @@ parts, laid out in a column: `m-fit` marks a column of spaces `m-crowded` when i
 <div class="lid" m-resize-box="inset"><span class="docked-only" aria-hidden="true">{{tab.title}}</span><!-- part: address --></div>
 ```
 
-Its top corners are rounded, the page's under it not. In a split it's over both pages; a page's own strip is `split`'s (rules only).
+Its top corners are rounded, the page's under it not. With the window's buttons in it (`top` is), the Library needs none of its own:
+`--row-buttons: visible; --library-buttons: none; --buttons-top: -36px`, as in `lid/rules.css`. In a split it's over both pages; a page's own strip is `split`'s (rules only).
 `side` and `lid` need the list in a box of its own (`<div class="list" data-swipe-box>`), or a sliding space would be drawn over
 them; the build says so.
 
@@ -272,6 +274,15 @@ What holds in all of them, and what your rules must leave so:
 - **Icons**: one `<g id="name">` a line in `icons.svg`, the same names in every look. The build puts them where the template says
   `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar (`ui/look-marks.ts`). Never Arcadia's,
   another look's, or a system's own symbols.
+- **The window's buttons** are a small piece, `controls`: Arcadia's own stand between `<!-- look: controls -->` and
+  `<!-- /look: controls -->` in its template, and a look has parts.html's there, three plain dots in its ink (`--dot` and
+  `--sign` on `.window-controls`, base.css, recolour them), until its `look.html` has `<!-- part: controls -->` (or it owns `top` and `library` and draws them there): its own
+  markup, signs and order. Elsewhere than the start of the top row: move the box with CSS (it's an item of
+  `.top`, which is the bar across the window where there's one), and take back the room kept for it, `--k-lead` in bar.css.
+  The part comes twice: the second is the Library's, which covers the sidebar, so they stay where they were as it comes in
+  (`.library > .window-controls`: `--pad` from the left, `--buttons-top` from the top, the row's own top in your look; a look
+  with a bar or a strip across the window keeps that one's and hides this).
+  `tests/theme/window-buttons.test.ts` holds each look to all three, there and pressable at every width on both sides.
 - **The ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
 
 ### As quick as Arcadia
@@ -296,6 +307,20 @@ MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its o
 The size cap is 256 KB of CSS and of HTML as built, with 5% kept free. An owned part's shared rules make room for yours (the
 Library's are 76 KB). What isn't owned is Arcadia's: a class or a part changed in `arcadia/` or `looks/` reaches every look that
 doesn't own it, and a new function in Arcadia's part fails the check of each look that does until it has it too.
+
+## Seeing all of a theme
+
+`node scripts/theme-sheet.ts luna` draws every surface of a theme, light and dark, with no app and no screen: the window in
+each of its forms, every row's states, the Library, the command bar, the menus, Settings, the store, notices, splits, a
+space sliding in from another theme. A PNG each at 2x and sheets of them with their names, in `dist/theme-sheet/luna/`, in
+about twenty seconds (under a minute on a busy Mac).
+
+- `--only palette,settings`: some of them (a name, a group, or how a name begins); `--mode dark`; `--out <folder>`.
+- `--across settings`: those in all the built-in themes, side by side (`--themes luna,aqua`: in these).
+- `--list`: every surface, and what can't be drawn this way and why.
+
+What it draws is in `scripts/theme-surfaces.ts`: a new surface is one entry there. `tests/theme/theme-sheet.test.ts` fails when
+one no longer draws.
 
 ## A built-in's pictures
 
@@ -432,7 +457,8 @@ Margin's slots:
 | `<m-settings>` | the `settings` part (put it in your launcher) | `settingsForm` (Settings open) |
 | `<m-quick-bar>` | the `quick-bar` part (guarded: Margin's own bar over a quick window, below); Margin's own when a theme has none | `quickBar` |
 | `<m-picker>` | the `background-picker` part (guarded: Edit Theme Color drawn by your theme, below); placed by Margin at `--m-picker-x`, `--m-picker-y` | `picker` |
-| `<m-window-controls>`, `<m-drag-region>` | the window's buttons and where a drag moves it (windowed mode) | always |
+| `<m-window-controls>` | the window's three buttons, yours to draw ("The window's buttons" below); Margin's plain ones when it's empty and there's no `window-controls` part | `window.buttons` |
+| `<m-drag-region>` | where a drag moves the window and a double-click zooms it: never over a button | always |
 
 Parts are `<template m-part="name">` anywhere in the template: `menu`, `folder-card`,
 `menu-item`, `space-editor`, `palette`, `palette-row`, `notice`, `prompt`,
@@ -445,6 +471,33 @@ theme that gives it a way out says so on the slot, `--m-exit: 1` while it's clos
 the slot or in its part once it's marked, as with Reduce Motion's `animation: none`: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
 so: `m-menu[m-closing] { --m-exit: 1 }` and `m-menu[m-closing] .tab-menu { animation: … }`. Shown again before then,
 the slot drops the mark and keeps the part.
+
+### The window's buttons
+
+Close, minimize and full screen are your theme's, in its own style, order and place, in Margin's own window whatever its
+mode. macOS's and Windows' own aren't shown. Put them in `<m-window-controls>` (or a `window-controls` part), as ordinary
+buttons:
+
+```html
+<m-window-controls class="controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button m-attr:aria-label="{{window.closeLabel}}" m-action="window.close">…</button>
+  <button m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize">…</button>
+  <button m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen">…</button>
+</m-window-controls>
+```
+
+- `window.close` closes this Margin window; its tabs stay in their spaces. `window.minimize` puts Margin away, a click in
+  the Dock or the taskbar away (over the whole display on the Mac: all of Margin, as Hide Margin). `window.fullscreen` goes
+  between a window and full screen where the app has both; on the Mac, where Margin always covers the display, between
+  Margin around the page and the page alone, to the display's edges. `window.fullLabel` says what a press does now and
+  `window.full` which way it is: draw the third sign by it.
+- `window.focused` is false while another app is in front: make them quieter, still there to press. The pointer on any of
+  them is `:hover` on their box (`.controls:hover .sign`), so every sign can show at once, as on the Mac.
+- Give each a name (the three labels), a focus ring and at least 20 × 20 points to press, and keep them off a
+  `<m-drag-region>`. They're in your sidebar's top as a rule: check the narrowest width, both sides, and the sidebar out over the page.
+- An empty `<m-window-controls>` gets three plain dots in your text colour, in the middle of its box, signs on hover. A
+  theme that shows the box only in a window (`[data-mode="windowed"]`) shows them only there.
+- `window.minimise`, the action's name until 2026-12-28, still works.
 
 ### Long lists (`window`)
 
@@ -510,7 +563,8 @@ it in mind:
 - **The page.** `<m-preview-page>` is measured as laid out (offsets, not the box as drawn: a scale on the card never moves
   the window). While `preview.loading` (its window isn't in place yet) paint it opaque (your panel's colour, a spinner):
   the window is under it. Once `preview.ready`, it must be clear and take no pointer (`pointer-events: none`): the card's
-  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again.
+  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again, in its page's own colour when
+  that's known: `background: var(--m-peek-color, <your ground>)`, or a dark page turns light for that moment.
 - **The dim.** Dim the page area around the card only, never over `<m-preview-page>`: Margin's window is above the hosted
   windows, so a dim drawn over the card's page darkens it. The built-ins use an element at the card's place with
   `box-shadow: 0 0 0 100vmax <dim>` (`<m-preview>`'s `overflow: hidden` keeps it in the page area); light and dark each
@@ -850,7 +904,8 @@ Modes: style `[data-mode="fullscreen|windowed|inpage"]` by binding
 One versioned object (`ui/view-model.ts`, `VM_VERSION`), the same in every
 host. Immutable: rows that didn't change are the same objects.
 
-- `window`: `id`, `mode`, `focused`, `sidebar` (`open`, `hidden`, `peek`),
+- `window`: `id`, `mode`, `focused` (in front, or an app Margin shows is), `buttons`, `full`, `closeLabel`, `minimizeLabel`,
+  `fullLabel` ("The window's buttons" above), `sidebar` (`open`, `hidden`, `peek`),
   `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden`. Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
@@ -1055,7 +1110,7 @@ else is ignored and logged.
   page with them open; in Margin.app, its Settings tab), `settings.run` (a
   button of Settings), `settings.category` (one of the Settings page's
   categories, `settingsTab.categories[].id`),
-  `launcher.more`, `window.close`, `window.minimise`, `window.fullscreen`, `window.new` (a Margin window of its own, as
+  `launcher.more`, `window.close`, `window.minimize`, `window.fullscreen` ("The window's buttons"), `window.new` (a Margin window of its own, as
   ⌘N: the command bar's New Window).
 - Only Margin's behaviors and menus run `tab.move`, `tab.pinAt`,
   `tab.moveToSpace`, `pin.move`, `folder.move`, `folder.setName`,

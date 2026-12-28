@@ -92,15 +92,6 @@ export async function drawTheme(box: HTMLElement, pkg: StoredPackage, shot: Draw
     undo = () => { runtime.destroy(); theme.unload(); before(); };
     page.innerHTML = PAGES.article;
     inner.querySelector('m-page')?.append(page);
-    // (Where the theme says the window's own buttons go, as the app places them: ui/host-app.ts chromeRects.)
-    const at = [...inner.querySelectorAll('m-window-controls')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0 && r.height > 0);
-    if (at) {
-      const lights = inner.createElement('div');
-      lights.className = 'sample-lights';
-      lights.append(...[1, 2, 3].map(() => inner.createElement('i')));
-      lights.style.cssText = `left:${at.left + Math.max(0, (at.width - 52) / 2)}px;top:${at.top + (at.height - 12) / 2}px`;
-      inner.body.append(lights);
-    }
     if (shot === 'palette') runtime.openPalette({ newTab: false });
   } catch {
     undo();

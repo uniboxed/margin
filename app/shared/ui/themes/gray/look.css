@@ -1,4 +1,4 @@
-/* Chicago: Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
+/* Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
    title, tabs as a tree, a taskbar. The grey and the navy are its own; the space's colour is in what floats. */
 .arcadia.gray {
   --space-default: #000080;
@@ -73,15 +73,13 @@
   --k-drag-x: 76px;
   --k-drag-w: calc(100vw - 76px);
 }
-.arcadia.gray[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.gray[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 90px); }
 .gray .card-edge { box-shadow: 0 0 0 1px var(--edge), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; border-radius: 0; box-shadow: var(--up), 3px 3px 9px rgb(0 0 0 / 32%); }
 /* The title bar and the toolbar. */
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { background: linear-gradient(90deg, light-dark(#000080, #15235c), light-dark(#1084d0, #2a6fb0)) no-repeat 3px 3px / calc(100% - 6px) 26px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
-.gray .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 11px; color: #fff; font-size: 13.5px; font-weight: 700; line-height: 26px; }
-.arcadia.gray[data-mode="windowed"] .look-caption { padding-left: 80px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; color: #fff; }
+.gray .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 80px; color: #fff; font-size: 13.5px; font-weight: 700; line-height: 26px; }
 .gray .margin-sidebar .top :is(.nav, .keep-open) { width: 32px; height: 30px; margin: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--k-fg); }
 .gray .margin-sidebar .top :is(.nav, .keep-open):active { box-shadow: var(--down); }
 .gray .margin-sidebar .top :is(.nav, .keep-open)::before { background: none; transform: none; }

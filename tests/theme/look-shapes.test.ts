@@ -77,7 +77,7 @@ const read = (page: Page) => page.evaluate(async () => {
     const x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
     if (cut(el, x, y)) return [];
     const at = document.elementFromPoint(x, y);
-    return [{ what: el.getAttribute('aria-label') ?? (el.textContent!.trim() || el.className), b, inside: el.parentElement!.closest('button, .tab, .pin, .space-title') !== null || (!!el.closest('.address-bar') && !el.matches('.address')),
+    return [{ what: el.getAttribute('aria-label') ?? (el.textContent!.trim() || el.className), b, windows: el.matches('.window-button'), inside: el.parentElement!.closest('button, .tab, .pin, .space-title') !== null || (!!el.closest('.address-bar') && !el.matches('.address')),
       hit: el.contains(at), at: at ? `${at.localName}.${at.className}` : null, dragged: drags.some((d) => x > d.left && x < d.right && y > d.top && y < d.bottom) }];
   });
   // (The page itself, under Margin's toolbar in its card.)
@@ -143,9 +143,9 @@ for (const [name, engine] of ENGINES) {
         const corner = side === 'left' ? now.toggle!.left - (beside && beside.left < now.toggle!.left ? beside.right : 0) : W - now.toggle!.right - (beside && beside.right > now.toggle!.right ? W - beside.left : 0);
         if (shapes[0] === 'lid') assert.ok(within(now.toggle!, now.lid!), `${at}: the sidebar's button on the page's box`);
         else assert.ok(corner >= 0 && corner <= 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, c])}`);
-        assert.equal(!!c, mode === 'windowed', `${at}: room for the window's buttons`);
+        assert.ok(c, `${at}: the window's buttons are there`);
         if (c) {
-          assert.ok(now.press.every((p) => apart(p.b, c)) && now.drags.every((d) => apart(d, c)), `${at}: nothing over the window's buttons ${JSON.stringify(c)}`);
+          assert.ok(now.press.every((p) => p.windows || apart(p.b, c)) && now.drags.every((d) => apart(d, c)), `${at}: nothing over the window's buttons ${JSON.stringify(c)}`);
           if (shapes[0] === 'lid') assert.ok(within(c, now.lid!) && c.right >= now.lid!.right - 20, `${at}: they're at the page's box's far end ${JSON.stringify(c)}`);
           if (shapes.includes('title-bar')) assert.ok(c.right >= W - 20 && within(c, now.strip!), `${at}: they're at the title bar's right end ${JSON.stringify(c)}`);
         }
