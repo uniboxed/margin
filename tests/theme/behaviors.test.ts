@@ -666,7 +666,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(result.frozen, label);
           assert.equal(result.pushed, -20, label);
           assert.equal(result.back[0], 20, label);
-          assert.equal(result.last, 40, label);
+          // (MS-DOS's stands in whole columns of 9 px once it's let go: four of them.)
+          assert.equal(result.last, String(id) === 'dos' ? 36 : 40, label);
           assert.deepEqual(result.resizing, [true, false], label);
           assert.equal(result.dirty, false, label);
           if (arcadiaBuilt(id)) {
