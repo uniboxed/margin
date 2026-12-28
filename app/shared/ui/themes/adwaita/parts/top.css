@@ -20,7 +20,7 @@
 @media (prefers-reduced-motion: no-preference) { .adwaita .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 120ms var(--out), transform 120ms var(--out); } }
 
 /* The window's buttons: a sign on a grey disc of 24, and 34 to press where there's room. */
-.adwaita .window-controls { order: 9; flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: clamp(0px, 100% - 250px, 3px); height: 47px; margin: 0; padding: 0; color: var(--fg); }
+.adwaita .window-controls { order: 9; flex: 0 1 auto; min-width: 72px; display: flex; align-items: center; justify-content: flex-end; gap: clamp(0px, 100% - 250px, 3px); height: 47px; margin: 0; padding: 0; color: var(--fg); }
 .adwaita .window-controls:empty { display: none; }
 .adwaita .adw-control { position: relative; flex: 0 1 34px; min-width: 24px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; }
 .adwaita .adw-control svg { display: block; width: min(24px, 100% - 3px); aspect-ratio: 1; border-radius: 50%; background: var(--field); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
@@ -74,7 +74,9 @@
 .arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after,
 .arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav:not(.spacer + .nav + .nav + .nav)) { transform: translateX(var(--card-shift)); }
 .arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { transform: translateX(calc(var(--card-shift) / 2)); }
-.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .look-new, .top > .spacer + .nav + .nav + .nav, .address-tools, m-site-tools) { transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .look-new, .top > .spacer + .nav + .nav + .nav, .address-tools) { transform: translateX(calc(-1 * var(--card-shift))); }
+/* (Margin places the site's own buttons with a transform: theirs is a `translate` beside it.) */
+.arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar m-site-tools { translate: calc(-1 * var(--card-shift)) 0; }
 .arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { transform: translateX(calc(-1 * var(--card-shift))); }
 .arcadia.adwaita[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { transform: translateX(calc(var(--card-shift) / -2)); }
 .arcadia.adwaita:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar :is(.top > .nav, .top > .look-new, .address-bar) { opacity: calc(1 - var(--lib-wide)); }
