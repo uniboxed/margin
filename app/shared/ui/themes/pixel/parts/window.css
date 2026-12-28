@@ -40,7 +40,7 @@
 .pixel .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }
 .pixel[data-sidebar="hidden"] .peek-zone { display: block; }
 .pixel[data-side="right"] .peek-zone { left: auto; right: 0; }
-.pixel .launcher-slot { overflow: hidden; background: var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .launcher-slot { container-type: inline-size; overflow: hidden; background: var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
 
 /* The Library beside it: Margin slides or narrows the page's whole stack. */
 .pixel[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
