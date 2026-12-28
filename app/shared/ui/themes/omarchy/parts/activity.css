@@ -26,7 +26,7 @@
   .visit:is(:hover, :focus-within) > .remove { opacity: 1; }
   .visit:is(:hover, :focus-within) > .ui-row { padding-right: 34px; background: var(--o-hover); }
   /* Media: pictures four to a row, a thin line round each; the one pointed at has the border. */
-  .grid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; padding: 2px 8px 6px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 6px; padding: 2px 8px 6px; }
   .ui-card { aspect-ratio: 16 / 9; border: 0; border-radius: 0; background: var(--o-fill); box-shadow: 0 0 0 1px var(--o-hair); }
   .ui-card:is(:hover, :focus-visible) { outline: 2px solid var(--o-accent); outline-offset: 0; }
   .ui-card em { font-size: 15px; opacity: 1; color: var(--o-muted); }
@@ -38,17 +38,29 @@
   .empty small { font-size: 13px; text-wrap: balance; }
   .note { border-radius: 0; border: 1px solid var(--o-line); background: none; }
 
+  /* In the Library: only its pane; its name is the tile's head's, and Refresh stands at that head's end, as a sign. */
+  dialog.docked { padding: 0; background: none; }
   .docked .ui-window { border: 0; background: none; box-shadow: none; }
   .docked .ui-bar { padding: 4px 6px; min-height: 0; }
   .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .docked .ui-bar > .ui-button { position: absolute; top: -32px; right: 3px; display: grid; place-content: center; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: none; font-size: 0; }
+  .docked .ui-bar > .ui-button::before { content: ""; width: 16px; height: 16px; background: currentColor; clip-path: path("M13.52 7.71A5.5 5.5 0 1 1 12.44 4.72L11.24 5.61A4 4 0 1 0 12.02 7.79ZM12 1.75H13.5V6.25H9V4.75H12Z"); }
+  .docked .ui-bar > .ui-button:hover { background: var(--o-hover); }
+  .docked .ui-bar > .ui-button:active { background: var(--o-press); }
   .docked .ui-field { height: 30px; padding: 0 9px 0 27px; border: 1px solid var(--o-line); background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
-  .docked .ui-bar .ui-button, .docked nav .ui-button, .docked .ui-foot .ui-button { min-height: 24px; padding: 0 8px; }
   .docked .ui-list { padding: 0 6px; }
   .docked .row > .ui-row, .docked .visit > .ui-row { gap: 8px; padding: 0 8px; font-size: 13px; }
   .docked .row:is(:hover, :focus-within) > .ui-row:not(:last-child) { padding-right: 34px; }
   .docked .ui-row b { width: 16px; height: 16px; background: none; }
   .docked .ui-row strong { font-weight: 400; }
   .docked .ui-heading { margin: 0; }
-  .docked nav { border-top: 1px solid var(--o-hair); padding: 6px; }
-  .docked .ui-foot { gap: 4px; padding: 6px; }
+  .docked .grid { padding: 2px 1px 6px; }
+  .docked .ui-list:has(.grid) .ui-heading { padding-left: 0; }
+  /* What's shown, then how many and the way out: two lines of quiet type. */
+  .docked .ui-foot { gap: 4px; padding: 6px 6px 2px; }
+  .docked .ui-foot .ui-tab { min-height: 24px; padding: 0 8px; }
+  .docked nav { gap: 0; padding: 0 0 4px 14px; border: 0; }
+  .docked nav .ui-button { min-height: 24px; padding: 0 8px; border-color: transparent; background: none; color: var(--o-muted); font-size: 12px; }
+  .docked nav .ui-button:hover { background: var(--o-hover); color: var(--o-fg); }
+  .docked nav .ui-button:active { background: var(--o-press); }
 }

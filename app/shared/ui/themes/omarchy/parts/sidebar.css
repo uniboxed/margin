@@ -46,4 +46,4 @@
 /* The Library comes in as the tile beside the page: the sidebar's tiles fade, the bar over them stays (looks/across.css). */
 .arcadia.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
 /* A space being made: its form (create-space.css) in the list's place. */
-.arcadia.creating .margin-sidebar .space-pane { display: none; }
+.arcadia.creating .margin-sidebar :is(.space-pane, .head) { display: none; }

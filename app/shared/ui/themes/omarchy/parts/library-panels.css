@@ -7,7 +7,9 @@
   .ui-field[type="search"] { padding-left: 27px; background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
   form { gap: 6px; padding: 0 6px; }
   form .ui-field { flex: 1 1 100%; margin: 0; }
-  form .ui-select { flex: 1 1 90px; width: auto; height: 28px; }
+  /* (The chevron: two strokes, as the icons'.) */
+  form .ui-select { appearance: none; flex: 1 1 90px; width: auto; height: 28px; padding-right: 26px; background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 14px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 9px) 52% / 6px 6px no-repeat, var(--o-fill); }
+  form .ui-select:hover { background-color: var(--o-hover); }
   form .ui-button { flex: 0 0 auto; height: 28px; }
   .ui-list { margin-top: 2px; padding: 0 6px 8px; }
   .ui-row { gap: 8px; min-height: 28px; padding: 0 8px; border: 0; font-weight: 400; }
@@ -21,7 +23,7 @@
   section label { margin: 0; color: var(--o-muted); opacity: 1; font-size: 12px; }
   section label:hover { color: var(--o-fg); }
   section label:focus-within { outline: 1px solid var(--o-fg); }
-  section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; }
+  section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; font-size: 14px; }
   .ui-switch { width: 14px; height: 14px; margin: 0 6px; padding: 0; border: 1px solid var(--o-line); background: var(--o-fill); }
   .ui-switch::after { width: 3px; height: 7px; margin: 1px auto 0; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(42deg); }
   .ui-switch:not(.ui-on)::after { content: none; }
