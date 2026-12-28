@@ -1360,9 +1360,11 @@ func hostedTests() {
     check("hosted: …its row again: the app shown again at once", engine.shown == HostTarget.app("com.apple.TextEdit").id && window.hosted == editWindow)
 
     // ---- Safari and Chrome picked as apps ----
-    let before = library.items().count
+    let beforeChrome = library.items().count
     run { session.openApp("com.google.Chrome", windowId: 1) }
-    check("hosted: Chrome picked: not supported yet, nothing added or launched", library.items().count == before && !w.calls.contains { $0.contains("Chrome") })
+    check("hosted: Chrome picked: a new page in Chrome, in a space of Safari's too (not Chrome hosted as an app)", library.items().count == beforeChrome + 1
+          && library.items().contains { $0.value["url"] as? String == "about:blank" && library.target(ofItem: $0.id) == .web(browser: "chrome", profile: nil) }, "\(library.items().map { library.target(ofItem: $0.id) as Any })")
+    let before = library.items().count
     run { session.openApp("com.apple.Safari", windowId: 1) }
     check("hosted: Safari picked: a new web item in Safari (not Safari hosted as an app)", library.items().count == before + 1
           && library.items().contains { $0.value["url"] as? String == "about:blank" } && engine.shown == safari)
