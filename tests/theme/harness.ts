@@ -551,7 +551,7 @@ const withRuntime = Object.assign(T, {
   rtClosest(selector: string, ancestor: string) { return [...rt.target.querySelectorAll(selector)].some((el) => el.closest(ancestor)); },
   rtSetScroll(selector: string, px: number) { const el = rt.target.querySelector(selector)!; el.scrollTop = px; return el.scrollTop; },
   rtSetUi(patch: Partial<UiState>) { rt.runtime!.setUi(patch); return true; },
-  rtToast(text: string) { rt.runtime!.showToast(text); },
+  rtShowToast(text: string) { rt.runtime!.showToast(text); },
   rtWarnings() { return rt.warnings!.slice(); },
   rtPerformedFull() { return rt.host.performed.map((p) => [p.name, p.arg ?? null]); },
   rtAttr(selector: string, name: string, nth = 0) { return rt.target.querySelectorAll(selector)[nth]?.getAttribute(name) ?? null; },

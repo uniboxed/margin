@@ -2048,8 +2048,8 @@ for (const [engineName, engine] of ENGINES) {
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
         assert.equal(await page.locator('.bar .add').getAttribute('aria-expanded'), 'true');
-        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab'], 'Arc\'s items, in its order');
-        assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T']);
+        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab', 'Settings…'], 'Arc\'s items, in its order, and Margin\'s Settings');
+        assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T', '']);
         assert.deepEqual([menu.width, menu.right], [210, Math.round(add.right)], 'its right edge on the button\'s');
         assert.ok(menu.bottom <= add.top - 10, `over the button, its arrow between (${menu.bottom}, ${add.top})`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.bar .add .plus-icon')!).rotate), '45deg', '"+" as ×');

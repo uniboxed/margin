@@ -136,7 +136,7 @@ for (const [name, engine] of ENGINES) test(`what Margin still needs is open besi
     assert.equal((await opened()).length, 2);
     // (Settings as it's drawn in the page area then: at its Browser page, the permission first.)
     await page.evaluate(() => { const w = window as any; w.send('marginPage', { page: 'settings' }); w.send('pageHosted', { on: false }); w.send('pageState', { state: 'empty' }); });
-    await page.waitForFunction(() => /Margin can’t show your apps and pages yet/.test(document.body.innerText));
+    await page.waitForFunction(() => /Let Margin show your apps and pages/.test(document.body.innerText));
     assert.match(await page.evaluate(() => document.body.innerText), /Open System Settings/);
   } finally { await browser.close(); }
 });

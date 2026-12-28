@@ -365,7 +365,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         const count = (await sent()).length;
         const chip = await rect('.chip', 1);
         await page.mouse.click(chip.x, chip.y, { button: 'right' });
-        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space…']);
+        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space…']);
         const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space…')))!;
         await page.mouse.click(del.x, del.y);
         assert.equal((await sent()).length, count, 'nothing yet');

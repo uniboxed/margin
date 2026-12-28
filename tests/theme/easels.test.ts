@@ -194,11 +194,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await activity.getByText('Stop Showing').click();
         await activity.getByText('Photo.jpg').waitFor({state:'detached'});
         await activity.getByText('Done').click();
-        await page.locator('.folder[aria-expanded], .folder-head[aria-expanded]').first().click({ button: 'right' });
-        await page.locator('m-menu button').filter({ hasText: 'Change Icon' }).first().click();
-        await page.locator('m-menu button').filter({ hasText: 'Ideas' }).first().click();
-        assert.deepEqual(await page.evaluate(() => T.rtSent().find(([type]) => type === 'setFolderIcon')),
-          ['setFolderIcon', { folderId: 'personal-f0', emoji: '💡' }]);
+        // (Its icon chosen in the picker: tests/theme/space-editor.test.ts.)
         await page.evaluate(() => {
           const rt = (window as any).__rt as HarnessRt;
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map(f => ({ ...f, emoji: '💡' })) };

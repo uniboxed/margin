@@ -84,7 +84,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
         const { context, page, ev } = await open(browser, id, dir, 'light');
         await page.clock.install();
         for (const [text, ms] of [['Copied Current URL', 1800], ['Not enough room for “GitHub” in Split View', 4000]] as const) {
-          await ev((s) => { T.rtToast(s); }, text);
+          await ev((s) => { T.rtShowToast(s); }, text);
           await page.clock.runFor(ms - 100);
           assert.equal(await ev(() => T.rtCount('m-toast .toast-pill, m-toast[m-default]')), 1, `${text}: still there`);
           await page.clock.runFor(2200);

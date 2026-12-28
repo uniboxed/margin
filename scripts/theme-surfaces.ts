@@ -485,7 +485,7 @@ menu('favorite', 'A favorite’s menu', 'favorite', 'fa');
 menu('folder', 'A folder’s menu', 'folder', 'trip');
 menu('space', 'A space’s menu', 'space.switch', 'studio');
 on('menus', 'menu-add', 'The + menu', { library: full }, MENU, (s) => s.click('menu.open', 'add'));
-menu('folder-icon', 'A folder’s icons', 'folder', 'trip', async (s) => { await s.click('menu.run', await itemOf(s, 'Icon')); });
+on('menus', 'icon-picker', 'The icons to choose from', { library: full }, { around: ['margin-icon-picker'], margin: 24 }, async (s) => { await s.menu('folder', 'trip'); await s.click('menu.run', await itemOf(s, 'Icon')); await s.page.locator('margin-icon-picker').waitFor(); });
 on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { around: ['m-folder-card'], margin: 60 }, async (s) => {
   await s.hover('folder', 'type');
   await s.page.mouse.move(...(await s.at('folder', 'type')).map((v) => v + 2) as [number, number]);
@@ -656,9 +656,9 @@ const quick = (id: string, title: string, height: number, open: boolean) => add(
 quick('quick-bar', 'The bar over a quick window', 52, false);
 quick('quick-bar-spaces', 'Its spaces to open in', 260, true);
 
-// (Margin.app's whole page, its part played: the fingers rest half way from a space in another theme to one in this.)
-add('apart', 'slide', 'A space sliding in from another theme', (s) => slide(s, 1));
-add('apart', 'slide-back', 'This theme going, the other coming', (s) => slide(s, -1));
+// (Margin.app's whole page, its part played: the fingers past half way and lifted, the space slid in, and its own theme half in over the one it came in in.)
+add('apart', 'slide', 'This theme coming in over another, half way', (s) => slide(s, 1));
+add('apart', 'slide-back', 'Another coming in over this one, half way', (s) => slide(s, -1));
 const slide = (s: Stage, way: 1 | -1) => s.aside(...WINDOW, async (page) => {
   const { mountOverlay } = await import('../tests/theme/overlay-fixture.ts');
   const next = other(s), themes = way > 0 ? [next, s.id] : [s.id, next];
@@ -673,19 +673,29 @@ const slide = (s: Stage, way: 1 | -1) => s.aside(...WINDOW, async (page) => {
   await mountOverlay(page);
   await page.evaluate(([state, theme]) => { const w = window as any; w.send('state', { state }); w.send('theme', { theme }); }, [stored, themePackage(themes[0])] as const);
   await page.waitForFunction((id) => { const { drawnAhead, swapsPending } = (window as any).marginApp.stats(); return !swapsPending && drawnAhead.some((d: any) => d.space === 'studio' && d.theme === id); }, themes[1]);
-  // (As far as half of the window, wherever that is in this theme's own slide.)
+  // (Held where it's half in: its opacity is an animation's, the card's way and the rims a clock's.)
   await page.evaluate(async () => {
     const w = window as any, frame = () => new Promise((r) => requestAnimationFrame(r)), phase = (p: string) => w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: p }));
     const layer = () => [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible');
     phase('mayBegin'); phase('began');
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 30; i++) {
       const at = document.querySelector('[m-swipe="spaces"]')!.getBoundingClientRect(), x = at.left + at.width / 2, y = at.top + at.height * 0.6;
       document.elementFromPoint(x, y)?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: 9, deltaY: 0, clientX: x, clientY: y }));
       await frame();
-      const over = layer();
-      if (over && Math.abs(over.getBoundingClientRect().left) < innerWidth * 0.55) return;
     }
-    throw new Error('it never came half way');
+    phase('ended');
+    for (let i = 0; i < 300; i++) {
+      await frame();
+      const coming = layer()?.getAnimations()[0];
+      if (!coming) continue;
+      const half = Number(coming.effect!.getComputedTiming().duration) / 2, at = performance.now() + half;
+      performance.now = () => at;
+      for (let id = Number(setTimeout(() => {})); id > 0; id--) clearTimeout(id);
+      coming.pause(); coming.currentTime = half;
+      for (let n = 0; n < 3; n++) await frame();
+      return;
+    }
+    throw new Error('its theme never came in');
   });
 }, false);
 
