@@ -27,8 +27,8 @@
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button, .window-button, .address, .address-tool, .title-more):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 
 /* Out over the page: seven cells of one width, 40 high. */
-.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .top > :is(.keep-open, .nav) { flex: 1 1 0; width: auto; height: 40px; order: 1; border: 0; }
-.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { flex: 3 1 0; width: auto; height: 40px; order: 2; }
+.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .top > :is(.keep-open, .nav) { flex: 1 1 20px; width: auto; height: 40px; order: 1; border: 0; }
+.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { flex: 3 1 60px; width: auto; height: 40px; order: 2; }
 .arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .window-button { border: 0; }
 /* The Library in the sidebar's place: the page's own cells step back, the window's stay. */
 .arcadia.carbon .margin-sidebar .strip :is(.nav, .address-bar) { transition: opacity 110ms var(--c-std); }

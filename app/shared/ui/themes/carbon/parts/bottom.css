@@ -1,5 +1,5 @@
 /* Full-bleed buttons of 48, as at the foot of a Carbon panel: a secondary one, the primary, its other half. */
-.margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: stretch; gap: 0; height: 48px; margin: 0; padding: 0; box-shadow: none; }
+.margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: stretch; gap: 0; height: 48px; margin: 0; padding: 0; box-shadow: none; container: foot / inline-size; }
 .arcadia.carbon .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 0; color: #ffffff; opacity: 1; transition: background-color 70ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .bar .bar-button::before { content: none; }
 .arcadia.carbon .margin-sidebar .bar .bar-button svg.k-i { width: 20px; height: 20px; opacity: 1; transform: none; }
@@ -24,4 +24,6 @@
 .margin-sidebar .bar .receiving.unsure::before { transform: scaleX(0.35); animation: carbon-unsure 1.4s linear infinite; }
 @keyframes carbon-unsure { from { translate: -40% 0; } to { translate: 105% 0; } }
 .arcadia.creating .margin-sidebar .bar { display: none; }
+/* (A narrow sidebar: the sign alone.) */
+@container foot (max-width: 184px) { .arcadia.carbon .margin-sidebar .bar .new-tab-row { justify-content: center; padding: 0; } .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row, .add svg.k-i) { transition: none; } .margin-sidebar .bar .receiving.unsure::before { animation: none; } }

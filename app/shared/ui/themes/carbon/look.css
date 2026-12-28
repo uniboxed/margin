@@ -32,6 +32,7 @@
   --c-redtext: light-dark(#c21a23, #ff8389);
   --c-green: light-dark(#198038, #42be65);
   --c-yellow: #f1c21b;
+  --c-pick: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 20px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%) calc(100% - 15px) 52% / 6px 6px no-repeat;
   --c-lift: 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
   /* How things move: Carbon's productive curves and times. */
   --c-in: cubic-bezier(0, 0, 0.38, 0.9);
@@ -85,6 +86,26 @@
   --frame-inset: 0px;
   --float-inset: 0px;
   --pad: 0px;
+
+  /* What Margin draws itself, and the windows of the app's own. */
+  --own-paper: light-dark(#ffffff, #262626);
+  --own-ink: light-dark(#161616, #f4f4f4);
+  --own-line: light-dark(#e0e0e0, #393939);
+  --own-surface: light-dark(#f4f4f4, #333333);
+  --own-key: var(--c-line);
+  --own-on-key: #ffffff;
+  --own-lift: 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
+  --own-r: 0px;
+  --own-edge: 1px solid light-dark(#e0e0e0, #393939);
+  --own-font: "IBM Plex Sans", system-ui, sans-serif;
+  --own-button: light-dark(#393939, #6f6f6f);
+  --own-on-button: #ffffff;
+  --own-main: var(--c-fill);
+  --own-on-main: #ffffff;
+  --own-button-r: 0px;
+  --own-button-edge: 0;
+  --own-bar: #161616;
+  --own-on-bar: #f4f4f4;
 }
 /* The one color: the space's own (blue unless it has one), as a fill white words are read on, as words, as a line, as the
    ring around what has the keys. Said again on a space sliding in, which has its own. */
@@ -104,4 +125,63 @@
 /* (Windows' own high contrast and more contrast: every line and second word as strong as the text.) */
 @media (prefers-contrast: more) {
   .arcadia.carbon { --c-rule: var(--c-strong); --c-edge: var(--c-text); --c-text2: var(--c-text); --k-line: var(--c-strong); --k-muted: var(--c-text); }
+}
+
+/* ---- what Margin draws itself (themes README): Carbon's own buttons, fields, tables and toggles --------------------------- */
+
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--c-fill) 32%, transparent); }
+  input, textarea { caret-color: var(--c-text); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }
+  input[type="checkbox"]:checked { background: var(--c-text); }
+  input[type="checkbox"]:checked::before { content: ""; box-sizing: border-box; width: 5px; height: 9px; margin-top: -2px; border: solid var(--c-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--c-edge) 0 0) 0 50% / 100% 2px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--c-text); }
+  input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb { background: var(--c-line); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-tabs, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card { border-radius: 0; }
+  .ui-window { border: 0; box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); }
+  .ui-title { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+  .ui-heading { color: var(--c-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; }
+  /* A button is a block of color, its words at its start. */
+  .ui-button { min-height: 32px; padding: 0 24px 0 16px; border: 0; background: var(--c-second); box-shadow: none; color: #ffffff; font-size: 14px; font-weight: 400; transform: none; }
+  .ui-button:hover { background: var(--c-secondh); }
+  .ui-button:active { background: var(--c-secondp); transform: none; }
+  .ui-main, .ui-button.ui-on { background: var(--c-fill); color: #ffffff; }
+  .ui-main:hover, .ui-button.ui-on:hover { background: var(--c-fillh); }
+  .ui-main:active, .ui-button.ui-on:active { background: var(--c-fillp); }
+  .ui-danger { background: var(--c-red); color: #ffffff; }
+  .ui-danger:hover { background: var(--c-redh); }
+  .ui-danger:active { background: var(--c-redp); }
+  .ui-tool, .ui-close { border: 0; background: none; box-shadow: none; color: var(--c-text); }
+  .ui-tool:hover, .ui-close:hover { background: var(--c-hover); }
+  .ui-tool:active, .ui-close:active { background: var(--c-press); transform: none; }
+  .ui-tool.ui-on { background: var(--c-sel); box-shadow: inset 0 -2px 0 var(--c-line); }
+  .ui-link { color: var(--c-link); font-weight: 400; }
+  .ui-link:hover { text-decoration: underline; }
+  /* A few to choose one of: tabs, the line on top of the one chosen. */
+  .ui-tabs { gap: 0; padding: 0; border: 0; background: var(--c-sel); box-shadow: none; }
+  .ui-tab { border: 0; background: none; box-shadow: none; color: var(--c-text2); font-size: 14px; font-weight: 400; }
+  .ui-tab:hover { background: var(--c-selh); color: var(--c-text); }
+  .ui-tab.ui-on { background: var(--c-layer); box-shadow: inset 0 2px 0 var(--c-line); color: var(--c-text); font-weight: 600; }
+  /* A field has a line under it, and the ring once it has the keys. */
+  .ui-field, .ui-select { min-height: 40px; padding: 0 16px; border: 0; background: var(--k-field); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); font-size: 14px; font-weight: 400; }
+  .ui-field:hover, .ui-select:hover { background: var(--c-hover); }
+  .ui-select { appearance: none; padding-right: 40px; background: var(--c-pick), var(--k-field); }
+  .ui-select:hover { background: var(--c-pick), var(--c-hover); }
+  .ui-field::placeholder { color: var(--c-text2); opacity: 1; }
+  .ui-field:focus, .ui-field:focus-within, .ui-select:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--c-focus); }
+  .ui-row:hover { background: var(--c-hover); }
+  .ui-row:active { background: var(--c-press); }
+  .ui-card { border: 0; background: var(--c-layer); box-shadow: none; }
+  .ui-note { color: var(--c-text2); font-size: 12px; opacity: 1; }
+  .ui-foot { border-color: var(--c-rule); }
+  .ui-switch { width: 32px; height: 16px; border: 0; border-radius: 8px; background: var(--c-strong); box-shadow: none; }
+  .ui-switch.ui-on { background: var(--k-on); }
+  .ui-button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--c-bg); }
+  .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
 }

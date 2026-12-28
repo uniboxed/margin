@@ -55,9 +55,8 @@
                   </m-else>
                 </m-if>
                 <span class="title">{{r.title}}</span>
-                <m-if test="r.subtitle"><span class="detail">{{r.subtitle}}</span></m-if>
+                <span class="where"><m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if><m-if test="r.subtitle"><span class="detail">{{r.subtitle}}</span></m-if></span>
                 <span class="spacer"></span>
-                <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
                 <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row. -->
                 <m-if test="r.deletable"><button class="go-button row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><!-- icon: close --><svg viewBox="0 0 16 16"></svg></button></m-if>
                 <m-if test="r.goes">

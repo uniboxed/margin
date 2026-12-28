@@ -1,1 +1,9 @@
-
+/* A theme on trial: Carbon's toast, its edge blue, its two buttons as high as it is. */
+@layer margin-try-bar {
+  .ui-window { gap: 0; align-items: stretch; min-height: 48px; padding: 0; border: 0; border-left: 3px solid #78a9ff; border-radius: 0; background: #393939; box-shadow: var(--c-lift); color: #ffffff; font: 400 14px/18px var(--k-font); }
+  .ui-title { align-self: center; padding: 0 24px 0 16px; color: #ffffff; font-weight: 600; }
+  .ui-button { height: 48px; min-height: 48px; padding: 0 16px; border-radius: 0; background: #6f6f6f; color: #ffffff; }
+  .ui-button:hover { background: #5e5e5e; }
+  .ui-main { padding-right: 40px; background: var(--c-fill); }
+  .ui-main:hover { background: var(--c-fillh); }
+}

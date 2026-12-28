@@ -1,1 +1,37 @@
-
+/* Easels, Link Routing and Boosts in the Library: a page as the archive's: its name large and light, a table, its buttons a
+   set along the foot. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; font: 400 14px/18px var(--k-font); overflow: hidden; }
+  .ui-bar { min-height: 0; padding: 24px 16px 20px; border: 0; background: none; }
+  .ui-title { flex: 1; overflow: hidden; font: 300 28px/36px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+  .ui-field { flex: none; width: auto; height: 48px; margin: 0; background: var(--c-layer); }
+  form { gap: 1px; padding: 0 0 1px; }
+  form .ui-field { flex: 1 1 100%; margin: 0; height: 40px; }
+  form .ui-select { flex: 1 1 90px; width: auto; height: 40px; background: var(--c-pick), var(--c-layer); }
+  form .ui-select:hover { background: var(--c-pick), var(--c-hover); }
+  form .ui-button { flex: 0 0 auto; height: 40px; }
+  .ui-list { padding: 0 0 16px; scrollbar-width: none; }
+  .ui-row { gap: 16px; min-height: 48px; padding: 0 16px; border: 0; box-shadow: inset 0 -1px 0 var(--c-rule); font-weight: 400; }
+  .item { height: 56px; }
+  .item i { flex: none; display: grid; place-items: center; width: 16px; height: 100%; background: none; color: var(--c-text2); }
+  .item svg { width: 16px; height: 16px; }
+  .item span { min-width: 0; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+  .item small { margin: 2px 0 0; line-height: 16px; }
+  section label { color: var(--c-text2); opacity: 1; font-size: 12px; }
+  section label:hover { color: var(--c-text); }
+  section label:focus-within { outline: 2px solid var(--c-focus); }
+  section .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; }
+  output { padding: 8px 16px; }
+  .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--c-rule); }
+  .ui-foot .ui-button { flex: 1 1 auto; min-height: 48px; height: 48px; padding: 0 16px; background: var(--c-fill); text-align: left; }
+  .ui-foot .ui-button:hover { background: var(--c-fillh); }
+  .ui-foot .ui-button:active { background: var(--c-fillp); }
+  .ui-foot .ui-button + .ui-button { background: var(--c-second); }
+  .ui-foot .ui-button + .ui-button:hover { background: var(--c-secondh); }
+  .ui-foot .ui-button + .ui-button:active { background: var(--c-secondp); }
+  .ui-foot small { padding: 8px 16px; }
+  .empty { align-items: flex-start; gap: 8px; padding: 32px 16px; text-align: left; }
+  .empty svg { width: 32px; height: 32px; margin-bottom: 16px; color: var(--c-line); opacity: 1; }
+  .empty strong { font: 400 20px/28px var(--k-font); letter-spacing: 0; }
+  .empty small { max-width: 320px; font-size: 14px; line-height: 20px; }
+}

@@ -1,6 +1,6 @@
 /* Tiles of 48, a 1 pt line between them and under them; as many side by side as Margin balances them. */
 .favorites { --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 1px) / var(--fav-cols, 3) - 0.1px); --fewer: calc((100% - (var(--fav-few, 3) - 1) * 1px) / var(--fav-few, 3) - 0.1px); flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 48px - 100%) * 999)), 1fr)); gap: 1px; padding: 0 0 1px; background: var(--c-rule); }
-.favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--c-layer); color: var(--c-text); text-decoration: none; cursor: default; outline: none; transition: background-color 110ms var(--c-std); }
+.favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--tile, var(--frame, var(--c-layer))); color: var(--c-text); text-decoration: none; cursor: default; outline: none; transition: background-color 110ms var(--c-std); }
 .arcadia.look .favorite-tile.open:not(.active) { box-shadow: none; }
 .favorite-tile:hover { background: var(--c-hover); }
 .favorite-tile:active { background: var(--c-press); }
