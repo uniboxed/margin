@@ -1,0 +1,12 @@
+    <!-- A new version: a card of the phone's own suggestions, low in the list. (Off until the app can say what it would do.) -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title"><span class="u-badge" aria-hidden="true"></span>New Margin Version Available</div>
+          <div class="release-controls">
+            <button disabled aria-description="Unavailable"><!-- icon: stop --><svg viewBox="0 0 24 24" aria-hidden="true"></svg>Automatic Updates</button>
+            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+          </div>
+        </div>
+      </div>
+    </m-if>
