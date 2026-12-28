@@ -30,8 +30,8 @@
 .one-ui .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--key); background: var(--wash); }
 .arcadia.one-ui.creating .margin-sidebar .favorites { display: none; }
 
-/* On the taskbar. */
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorites { display: flex; gap: 0; max-width: 100%; max-height: none; height: 50px; box-sizing: border-box; padding: 3px 5px; overflow: auto hidden; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); scrollbar-width: none; }
+/* On the taskbar: as many whole ones as there's room for, the rest by scrolling. */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorites { display: flex; gap: 0; max-width: calc(round(down, 100% - 10px, var(--k-tile)) + 10px); max-height: none; height: 50px; box-sizing: border-box; padding: 3px 5px; overflow: auto hidden; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); scrollbar-width: none; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile { flex: none; width: var(--k-tile); height: 44px; padding: 0 0 2px; border-radius: 20px; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile .look-name { display: none; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile.active { background: none; }

@@ -2,7 +2,7 @@
    (or in a tile) its pills are the last rows of the sidebar. */
 .one-ui .margin-sidebar .bar { flex: none; position: relative; z-index: 4; display: flex; flex-direction: column-reverse; gap: 8px; box-sizing: border-box; height: auto; margin: 0; padding: 0 0 12px; background: none; box-shadow: none; }
 .one-ui .u-dock { flex: none; min-width: 0; }
-.one-ui .u-tabs { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 50px; padding: 0 4px; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); --fg: var(--k-fg); --hover: var(--k-hover); --press: var(--k-press); }
+.one-ui .u-tabs { flex: none; container: u-bar / inline-size; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 50px; padding: 0 4px; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); --fg: var(--k-fg); --hover: var(--k-hover); --press: var(--k-press); }
 .one-ui .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin: 0; padding: 0; border-radius: 21px; background: none; color: var(--k-fg); isolation: auto; }
 .one-ui .margin-sidebar .bar .bar-button::before { content: none; }
 .arcadia.one-ui .margin-sidebar .bar .bar-button svg.k-i { width: 23px; height: 23px; opacity: 1; transform: none; pointer-events: none; }
@@ -24,8 +24,13 @@
 .one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 42px; font-weight: 700; }
 .one-ui .margin-sidebar .chip.active .chip-face { padding: 0 13px 0 11px; background: var(--wash); color: var(--key); }
 .one-ui .margin-sidebar .chip.active .u-name { display: block; }
-/* (Five or more: no room for a name between them.) */
+/* (A name only where at least "Home" fits whole beside the others.) */
 .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .u-name { display: none; }
+@container u-bar (max-width: 268px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(4)) .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: 38px; } .one-ui .margin-sidebar .chip.active .chip-face { gap: 5px; padding: 0 9px 0 8px; } }
+@container u-bar (max-width: 222px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 194px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(2)) .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 160px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
 .one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .one-ui .margin-sidebar .chip.iconless:not(.active) .chip-face::after, .one-ui .margin-sidebar .chip.making .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 .one-ui .margin-sidebar .chip.making { pointer-events: none; }

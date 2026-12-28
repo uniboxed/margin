@@ -7,7 +7,7 @@
           <ul class="settings-categories">
             <m-for each="settingsTab.categories" as="c">
               <li>
-                <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+                <button class="settings-category" title="{{c.label}}" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
                   <span class="category-icon" aria-hidden="true">
                     <m-if test="c.isAppearance"><!-- icon: appearance --><svg viewBox="0 0 24 24"></svg></m-if>
                     <m-if test="c.isTabs"><!-- icon: tabs --><svg viewBox="0 0 24 24"></svg></m-if>
