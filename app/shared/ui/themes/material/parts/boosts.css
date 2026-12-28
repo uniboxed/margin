@@ -19,7 +19,8 @@
   .tones .ui-tab[aria-pressed="true"] { background: none; box-shadow: none; }
   .tones .ui-tab[aria-pressed="true"] i { border-radius: 50%; box-shadow: 0 0 0 2px var(--sc-high), 0 0 0 4px var(--primary); }
   .well { height: 40px; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); }
-  .editor .tray .well:nth-child(2) svg { width: 24px; height: 24px; }
+  .editor .tray .well { padding: 0; }
+  .editor .tray .well svg { flex: none; width: 20px; min-width: 20px; max-width: none; height: 20px; }
   .well:not(:disabled):hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
   .well.on { background: var(--primary); color: var(--on-primary); }
   .field select { height: 32px; background: var(--drop), var(--sc-highest); }
