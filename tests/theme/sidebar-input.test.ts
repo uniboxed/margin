@@ -115,7 +115,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const tiled = !!bar.closest('.omarchy'), theirs = tiled ? 100 : 0;
           // (Reload can be in the address beside the row, as in Ubuntu's path.)
           const late = own || bar.querySelector('[aria-label=Reload]') ? null : document.querySelector('.margin-sidebar .address-bar [aria-label=Reload]');
-          const buttons = [...bar.querySelectorAll(own || tiled ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
+          // (KDE Plasma's is a whole toolbar, the address and New in it, under a title bar with a pin.)
+          const buttons = [...bar.querySelectorAll(own || tiled || bar.closest('.plasma') ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
             const b = el.getBoundingClientRect();
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
             return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };

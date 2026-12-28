@@ -1,7 +1,7 @@
 <!-- The bar over a quick window: Dolphin's toolbar in little, the window's buttons at its right end. -->
 <template m-part="quick-bar">
   <div class="arcadia quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}" m-style:--space-color="{{quickBar.color}}">
-    <div class="quick-bar">
+    <div class="quick-bar" m-ground="space">
       <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
         <m-if test="quickBar.profile"><span class="quick-profile"><!-- icon: profile --><svg class="line-icon"></svg><span>{{quickBar.profile}}</span></span></m-if>
         <span class="quick-host">{{quickBar.where}}</span>

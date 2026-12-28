@@ -1,6 +1,8 @@
 .arcadia.plasma.quick-bar-root { --quick-row: 34; --quick-rows: 10; --quick-menu: 56; position: relative; font: 13px/18px var(--k-font); }
-.plasma.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 8px; background: var(--head); box-shadow: inset 0 -1px var(--head-line); color: var(--k-fg); }
-.plasma.quick-bar-root.blurred .quick-bar { background: var(--k-page); }
+.plasma.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 6px 4px 8px; isolation: isolate; background: var(--wall); background-color: var(--head); color: var(--k-fg); }
+/* As Margin's own window it stands on the wallpaper of the space it opens in, or on that space's background: 4 px of it shows under it. */
+.plasma.quick-bar-root .quick-bar::after { content: ""; position: absolute; z-index: -1; inset: 0 0 4px; background: var(--head); }
+.plasma.quick-bar-root.blurred .quick-bar::after { background: var(--k-page); }
 .arcadia.plasma.quick-bar-root .quick-lights { flex: none; display: flex; gap: 0; margin: 0; }
 .arcadia.plasma.quick-bar-root button.quick-light { position: relative; display: grid; place-items: center; width: 24px; height: 24px; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
 .arcadia.plasma.quick-bar-root .quick-light::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--k-fg); opacity: 0; transition: opacity 100ms ease-in-out; }
@@ -9,7 +11,7 @@
 .plasma.quick-bar-root .quick-light svg { position: relative; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; }
 .plasma.quick-bar-root .quick-light[m-hover] svg { stroke: var(--head); }
 .plasma.quick-bar-root .quick-close[m-hover] svg { stroke: #fcfcfc; }
-.plasma.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(32px, 100% - 6px); padding: 0; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(32px, 100% - 2px); padding: 0; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); }
 .plasma.quick-bar-root .quick-field { position: relative; flex: 1; min-width: 0; gap: 8px; padding: 0 32px 0 10px; background: light-dark(var(--btn), var(--view)); }
 .plasma.quick-bar-root :is(.quick-field[m-hover], .quick-go:has([m-hover])) { box-shadow: inset 0 0 0 1px var(--accent); }
 .plasma.quick-bar-root .quick-field:active { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); }
