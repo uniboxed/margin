@@ -1,5 +1,6 @@
 // The command bar at the page's address, in Playwright's WebKit and Chromium (headless). ⌘L and a click on the address (the
 // sidebar's or the page toolbar's) edit it: Return goes there in the same tab, ⇧⏎ in a new one, ⌘⏎ in one behind.
+// The hint beside the field does what Tab does.
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -129,6 +130,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         }, 'https://sam:secret@notes.example/field');
         await commandL();
         assert.equal(await field.inputValue(), 'https://notes.example/field');
+        await page.keyboard.press('Escape');
+        await closed();
+      });
+      await t.test('the hint with nothing typed: Actions; a click on it does as Tab, the keys staying in the field', async () => {
+        await page.evaluate(() => T.rtDispatch('palette.open'));
+        const hint = page.locator('.site-hint');
+        await hint.waitFor();
+        assert.match((await hint.textContent())!.replace(/\s+/g, ' '), /Actions/);
+        await hint.click();
+        await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site === 'actions');
+        assert.equal(await field.evaluate((el) => el === document.activeElement), true);
+        assert.equal(await hint.count(), 0, 'gone once there');
+        await page.keyboard.press('Tab');
+        await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site == null);
         await page.keyboard.press('Escape');
         await closed();
       });

@@ -6,8 +6,9 @@
 // the selection, wrapping; Enter runs the selected row (palette.run), ⌥⏎ in a split, ⌘⏎ in a tab behind (the palette
 // staying open), ⌥⌘⏎ in the preview card (Arc's: extension/shared/palette-ways.ts); Escape
 // closes. Tab: a site's search (on a site's name), or the Actions scope (with
-// nothing typed: Margin's commands only; Tab again leaves it). The pointer resting on a row selects it, and pressing one keeps
-// the focus in the field. A history row's ✕ (and ⇧⌫ on one reached with ↑/↓, ⇧⌦ on the selected one) deletes it.
+// nothing typed: Margin's commands only; Tab again leaves it), as does a press on the hint that says so (palette.scope).
+// The pointer resting on a row selects it, and pressing one keeps the focus in the field. A history row's ✕
+// (and ⇧⌫ on one reached with ↑/↓, ⇧⌦ on the selected one) deletes it.
 // The new-tab palette (`palette.newTab`) is the same.
 // Closed, the focus goes back where it was, unless what was chosen opens a
 // new tab (what's typed meanwhile would go into the page left).
@@ -93,6 +94,27 @@ export function installPalette(rt: Rt) {
     rt.host.searchHistory?.(text);
   }
 
+  // A site's search or the Actions scope left. (`restore`: what was typed before it back in the field; else the field
+  // emptied.)
+  function leaveSite(restore = true) {
+    const p = rt.ui.palette;
+    const text = restore ? p.before ?? '' : '';
+    rt.setUi({ palette: { ...p, site: null, query: text, before: undefined, selected: 0, noComplete: true } });
+    suggest(text);
+  }
+
+  // Tab, or a press on the hint: the site named searched, else Margin's commands with nothing typed, or out of them.
+  function scope() {
+    const p = rt.ui.palette;
+    if (!p.open) return false;
+    const typed = p.query ?? '';
+    if (p.site === ACTIONS_SCOPE) { if (!typed) leaveSite(); return true; }
+    const site = p.site ? null : siteFor(typed);
+    if (site) rt.setUi({ palette: { ...p, site: site.id, before: typed, query: '', selected: 0, noComplete: true } });
+    else if (!p.site && !typed.trim()) rt.setUi({ palette: { ...p, site: ACTIONS_SCOPE, before: typed, query: '', selected: 0, noComplete: true } });
+    return true;
+  }
+
   // The new-tab launcher's field (`m-input="launcher"`, Arcadia's #query):
   // Enter goes to what's typed (an address) or searches for it, as the
   // palette's first row would, in this tab.
@@ -113,13 +135,6 @@ export function installPalette(rt: Rt) {
       }
       return;
     }
-    // (`restore`: what was typed before it back in the field; else the field emptied.)
-    const leaveSite = (restore = true) => {
-      const p = rt.ui.palette;
-      const text = restore ? p.before ?? '' : '';
-      rt.setUi({ palette: { ...p, site: null, query: text, before: undefined, selected: 0, noComplete: true } });
-      suggest(text);
-    };
     // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
     // kept to come back to); a Backspace in the empty field leaves it, what was typed back; Escape leaves it with the
     // field emptied, the palette open (seen on Arc 1.174.3, 2026-12-05). Tab otherwise keeps the focus in the field.
@@ -127,12 +142,7 @@ export function installPalette(rt: Rt) {
     // nothing typed, and Tab again with nothing typed back out (Arc's toggle between the two), or as a site's.
     if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      const p = rt.ui.palette;
-      const typed = p.query ?? '';
-      if (p.site === ACTIONS_SCOPE) { if (!typed) leaveSite(); return; }
-      const site = p.site ? null : siteFor(typed);
-      if (site) rt.setUi({ palette: { ...p, site: site.id, before: typed, query: '', selected: 0, noComplete: true } });
-      else if (!p.site && !typed.trim()) rt.setUi({ palette: { ...p, site: ACTIONS_SCOPE, before: typed, query: '', selected: 0, noComplete: true } });
+      scope();
       return;
     }
     if (rt.ui.palette.site && e.key === 'Backspace' && (e.target as HTMLInputElement).value === '') { e.preventDefault(); leaveSite(); return; }
@@ -217,6 +227,7 @@ export function installPalette(rt: Rt) {
 
   return {
     pointAt,
+    scope,
     onInput(name: string, value: string) {
       if (name === 'palette') edit(value);
     },

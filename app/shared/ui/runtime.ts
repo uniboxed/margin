@@ -1949,6 +1949,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         behaviors.palette?.closed(false);
         onPalette?.('close');
         return true;
+      case 'palette.scope': return behaviors.palette.scope();
       case 'tab.preview':
       case 'tab.markdown':
       case 'tab.easel':

@@ -110,6 +110,8 @@ export const ACTIONS = Object.freeze({
   'palette.open': 'none',
   'palette.close': 'none',
   'palette.run': 'row',
+  // The hint at the field's end pressed (`palette.siteHint`): what Tab does, the site searched or Margin's commands.
+  'palette.scope': 'none',
   // A history row's ✕ ("Delete Suggestion", Arc's; ⇧⌫ on it): its page gone from Margin's history (Margin.app's).
   'palette.forget': 'row',
   'menu.open': 'menu',
@@ -443,7 +445,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | nav.back, .forward, .reload | none     | host, else goBack, goForward, reload | { windowId }                     |
 // | nav.stop           | none              | host, else stop               | { windowId }                            |
 // | nav.reloadOrStop   | none              | nav.stop while the tab in front loads (runtime.ts), else nav.reload     |
-// | palette.open, .close | none            | local                         |                                         |
+// | palette.open, .close, .scope | none     | local                         |                                         |
 // | palette.run        | row id            | the row's own request         | shared/search.ts rankPalette's action:  |
 // |                    |                   |                               | activateTab, openPin, restoreArchive,   |
 // |                    |                   |                               | newTab, search; or local: navigate,     |
@@ -498,7 +500,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
-const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
+const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'palette.scope', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',

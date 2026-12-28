@@ -1408,6 +1408,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
   const site = siteById(p.site);
   if (site) return { site: { name: site.name, color: site.color, ink: siteInk(site), verb: siteVerb(site) }, siteHint: null };
   const named = p.open ? siteFor(p.query ?? '') : null;
+  // (Nothing typed: what Tab does there, Margin's commands.)
+  if (p.open && !(p.query ?? '').trim()) return { site: null, siteHint: { name: 'Actions', verb: '' } };
   return { site: null, siteHint: named ? { name: named.name, verb: siteVerb(named) } : null };
 }
 
