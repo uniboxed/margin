@@ -3543,9 +3543,9 @@ final class HostEngine {
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }
         missing(seen.filter { h in !h.isPage && !list.contains { $0.number == h.window } })
-        let tops = left == now ? [] : overTop(list, seen).filter { w in !past.contains { $0.number == w.number } }
+        let tops = left == now ? [] : overTop(list, seen)
         for w in tops where (popovers[w.number] ?? nil) == nil { popovers[w.number] = NSEdgeInsets() } // (all of its window: nothing's asked of its browser)
-        letThrough(left == now ? [] : past + tops)
+        letThrough(left == now ? [] : past + tops.filter { w in !past.contains { $0.number == w.number } })
         letInFront(left == now ? nil : extra)
         if loose { restack?() }
         if let stray { strayed(stray) }
