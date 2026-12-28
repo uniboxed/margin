@@ -13,7 +13,7 @@
 .liquid-glass .folder-tab > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font-size: 13px; font-weight: 650; }
 .liquid-glass .folder-words { min-width: 0; }
 .liquid-glass .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.liquid-glass .folder-words > small { color: var(--k-surface-muted); font-size: 11.5px; line-height: 14px; }
+.liquid-glass .folder-words > small { color: var(--k-surface-muted); font-size: 11px; line-height: 14px; }
 .arcadia.liquid-glass .folder-tab[m-chosen] { background: var(--blue); color: #ffffff; }
 .liquid-glass .folder-tab[m-chosen] small { color: inherit; }
 .liquid-glass .folder-none { margin: 0; padding: 14px; color: var(--k-surface-muted); text-align: center; }

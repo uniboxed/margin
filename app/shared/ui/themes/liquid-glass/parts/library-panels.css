@@ -8,7 +8,7 @@
   .ui-list { padding: 0; scrollbar-width: none; }
   .ui-row { min-height: 48px; padding: 5px 8px 5px 10px; border: 0; border-radius: 14px; font-weight: 450; }
   .ui-row strong { font-weight: 550; }
-  .ui-row small { margin: 0; color: var(--k-muted); font-size: 11.5px; line-height: 15px; opacity: 1; }
+  .ui-row small { margin: 0; color: var(--k-muted); font-size: 11px; line-height: 15px; opacity: 1; }
   .item { gap: 11px; }
   .item i { flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--k-field); color: var(--k-fg); }
   .item:hover { background: var(--k-hover); }

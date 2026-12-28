@@ -6,7 +6,7 @@
   .ui-card:focus-visible { outline: 0; box-shadow: var(--focus); }
   .ui-row { gap: 11px; min-height: 46px; padding: 5px 10px; border: 0; border-radius: 14px; font: 450 13px/18px var(--k-font); }
   .ui-row strong { font-weight: 550; }
-  .ui-row small { margin: 0; font-size: 11.5px; line-height: 15px; }
+  .ui-row small { margin: 0; font-size: 11px; line-height: 15px; }
   .ui-row:hover { background: var(--k-select); }
   .ui-row:active { background: var(--k-press); }
   .ui-row:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent); }

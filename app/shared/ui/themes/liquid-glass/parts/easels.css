@@ -16,6 +16,6 @@
   .grid button { min-height: 128px; border: 0; border-radius: 20px; background: var(--own-surface); box-shadow: 0 0 0 .5px var(--own-line), 0 2px 8px rgb(0 0 0 / 7%); }
   .grid button:hover { background: light-dark(#fbfbfd, #41414a); }
   .grid button:focus-visible { outline: 0; box-shadow: var(--focus); }
-  .grid strong { font: 600 13.5px/18px var(--k-font); }
+  .grid strong { font: 600 13px/18px var(--k-font); }
   .empty strong { font: 700 20px/26px var(--k-font); letter-spacing: -.3px; }
 }

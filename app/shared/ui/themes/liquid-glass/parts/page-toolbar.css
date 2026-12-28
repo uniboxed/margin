@@ -16,12 +16,12 @@
 .arcadia.liquid-glass m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 /* The compact bar, and the developer's. */
 .arcadia.liquid-glass[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; }
-.arcadia.liquid-glass m-page-toolbar[m-developer] .m-tool-url { font: 450 11.5px/16px ui-monospace, Menlo, monospace; }
+.arcadia.liquid-glass m-page-toolbar[m-developer] .m-tool-url { font: 450 12px/16px ui-monospace, Menlo, monospace; }
 .arcadia.liquid-glass[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
 /* Margin's bar over a browser window's own top band. */
 .arcadia.liquid-glass m-chrome { font: 500 13px/18px var(--k-font); }
 .arcadia.liquid-glass m-chrome-bar { gap: 10px; padding: 0 14px; background: var(--frame); color: var(--k-fg); font: 500 13px/18px var(--k-font); }
 .arcadia.liquid-glass[m-background] m-chrome-bar { background: var(--k-page); color: var(--k-surface-fg); }
 .arcadia.liquid-glass m-chrome-title { font-weight: 650; }
-.arcadia.liquid-glass m-chrome-host { padding: 0 13px; border-radius: 13px; background: var(--k-field); color: inherit; font: 500 12.5px/26px var(--k-font); opacity: 1; }
+.arcadia.liquid-glass m-chrome-host { padding: 0 13px; border-radius: 13px; background: var(--k-field); color: inherit; font: 500 13px/26px var(--k-font); opacity: 1; }
 @media (prefers-reduced-motion: no-preference) { .arcadia.liquid-glass m-page-toolbar button { transition: background-color 140ms ease-out; } }

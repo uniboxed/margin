@@ -18,7 +18,7 @@
 /* Margin starting; held up, what's wrong with two choices. */
 .arcadia.liquid-glass > m-startup { background: radial-gradient(90% 60% at 8% 2%, color-mix(in srgb, var(--glow-a) 40%, transparent), transparent 74%), radial-gradient(90% 56% at 90% 100%, color-mix(in srgb, var(--glow-c) 34%, transparent), transparent 74%), var(--k-page); color: var(--k-surface-fg); font: 450 14px/20px var(--k-font); }
 .arcadia.liquid-glass > m-startup > [m-startup-spin] { display: none; }
-.arcadia.liquid-glass > m-startup [m-startup-action] { height: 36px; padding: 0 20px; border: 0; border-radius: 18px; background: var(--blue); color: #ffffff; font: 590 13.5px/18px var(--k-font); }
+.arcadia.liquid-glass > m-startup [m-startup-action] { height: 36px; padding: 0 20px; border: 0; border-radius: 18px; background: var(--blue); color: #ffffff; font: 590 13px/18px var(--k-font); }
 .arcadia.liquid-glass > m-startup [m-startup-action] ~ [m-startup-action] { background: var(--own-button); color: var(--k-surface-fg); }
 .arcadia.liquid-glass > m-startup [m-startup-action]:active { opacity: .76; }
 .arcadia.liquid-glass > m-startup [m-startup-action]:focus-visible { outline: 0; box-shadow: var(--focus); }

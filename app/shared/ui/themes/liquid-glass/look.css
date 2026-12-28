@@ -194,7 +194,7 @@
   .ui-tool { border-radius: 15px; }
   .ui-tool:enabled:hover { background: var(--k-select); }
   .ui-tabs { gap: 2px; padding: 3px; border: 0; border-radius: 17px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%)); }
-  .ui-tab { min-height: 28px; border: 0; border-radius: 14px; background: none; color: var(--own-ink); font: 500 12.5px/16px var(--k-font); }
+  .ui-tab { min-height: 28px; border: 0; border-radius: 14px; background: none; color: var(--own-ink); font: 500 12px/16px var(--k-font); }
   .ui-tab:enabled:hover:not(.ui-on) { background: var(--k-select); }
   .ui-tab.ui-on { background: light-dark(#ffffff, #5a5a64); box-shadow: 0 0 0 .5px var(--own-line), 0 1px 4px rgb(0 0 0 / 14%); color: var(--own-ink); }
   .ui-field { height: 32px; min-height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); color: var(--own-ink); font: 400 13px/18px var(--k-font); }

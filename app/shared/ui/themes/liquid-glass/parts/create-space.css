@@ -7,7 +7,7 @@
 .liquid-glass .ns-card { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 -7px; border-radius: 17px; background: var(--glass); box-shadow: var(--glass-edge); font-size: 24px; line-height: 1; transform: rotate(-7deg) translateY(3px); }
 .liquid-glass .ns-card:nth-child(2) { z-index: 1; width: 62px; height: 62px; margin-top: -8px; border-radius: 20px; background: var(--k-surface); font-size: 28px; transform: none; }
 .liquid-glass .ns-card:last-child { transform: rotate(7deg) translateY(3px); }
-.liquid-glass .ns-title { flex: none; margin: 0; font: 700 19px/24px var(--k-font); letter-spacing: -.3px; text-align: center; }
+.liquid-glass .ns-title { flex: none; margin: 0; font: 700 20px/26px var(--k-font); letter-spacing: -.3px; text-align: center; }
 .liquid-glass .ns-text { flex: none; margin: 5px 8px 18px; color: var(--k-muted); text-align: center; text-wrap: balance; }
 .liquid-glass .ns-field { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 9px; min-height: 42px; margin-bottom: 8px; padding: 0 12px; border-radius: 15px; background: var(--k-field); box-shadow: var(--glass-edge); }
 .liquid-glass .ns-name { padding-left: 7px; }
@@ -15,14 +15,14 @@
 .liquid-glass .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--k-hover); color: var(--k-muted); }
 .liquid-glass .ns-icon-box:hover { background: var(--k-press); color: var(--k-fg); }
 .arcadia.liquid-glass .margin-sidebar .ns-icon-box .ns-plus { width: 15px; height: 15px; pointer-events: none; }
-.liquid-glass .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 9px; outline: 0; background: transparent; color: var(--k-fg); font: 400 16px/28px var(--k-font); text-align: center; caret-color: transparent; cursor: default; }
+.liquid-glass .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 9px; outline: 0; background: transparent; color: var(--k-fg); font: 400 15px/28px var(--k-font); text-align: center; caret-color: transparent; cursor: default; }
 .liquid-glass .ns-emoji:focus { box-shadow: 0 0 0 2px var(--accent); }
 .liquid-glass .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
-.liquid-glass .ns-input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); font: 450 13.5px/18px var(--k-font); }
+.liquid-glass .ns-input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); font: 450 13px/18px var(--k-font); }
 .liquid-glass :is(.ns-input, .ns-emoji)::placeholder { color: var(--k-muted); }
 .arcadia.liquid-glass .margin-sidebar .ns-field svg.ns-row-icon { flex: none; width: 17px; height: 17px; color: var(--k-muted); }
 .liquid-glass .ns-label { flex: none; }
-.liquid-glass .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 28px; margin-left: auto; padding: 0 8px 0 11px; border-radius: 14px; background: var(--k-hover); color: inherit; font: 500 12.5px/16px var(--k-font); outline: 0; }
+.liquid-glass .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 28px; margin-left: auto; padding: 0 8px 0 11px; border-radius: 14px; background: var(--k-hover); color: inherit; font: 500 12px/16px var(--k-font); outline: 0; }
 .liquid-glass .ns-chip:hover { background: var(--k-press); }
 .liquid-glass .ns-chip:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .liquid-glass .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

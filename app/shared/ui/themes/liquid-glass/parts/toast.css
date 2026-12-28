@@ -1,6 +1,6 @@
 /* What just happened: a capsule near the page's foot. */
 .liquid-glass .toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(var(--card-top) + 20px); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
-.liquid-glass .toast-pill { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 42px; max-width: min(460px, 100%); padding: 8px 20px; border-radius: 21px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 13.5px/18px var(--k-font); overflow-wrap: anywhere; }
+.liquid-glass .toast-pill { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 42px; max-width: min(460px, 100%); padding: 8px 20px; border-radius: 21px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 13px/18px var(--k-font); overflow-wrap: anywhere; }
 .liquid-glass .toast-pill:has(.toast-action) { padding-right: 7px; }
 .liquid-glass .toast-text { min-width: 0; }
 .liquid-glass .toast-action { flex: none; height: 28px; padding: 0 14px; border-radius: 14px; background: var(--own-button); color: var(--k-surface-fg); font: 600 13px/18px var(--k-font); white-space: nowrap; pointer-events: auto; }

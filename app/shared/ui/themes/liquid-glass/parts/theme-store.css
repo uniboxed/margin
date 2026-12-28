@@ -7,9 +7,9 @@
   .face, .big { border-radius: 18px; }
   .face { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 6px 20px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 34%)); }
   .big { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 14px 44px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 40%)); }
-  .cap b { font: 650 14px/19px var(--k-font); }
-  .head h1 { font: 700 32px/38px var(--k-font); letter-spacing: -.7px; }
-  .one h2, .foot h2 { font: 700 18px/24px var(--k-font); letter-spacing: -.3px; }
+  .cap b { font: 650 14px/20px var(--k-font); }
+  .head h1 { font: 700 26px/32px var(--k-font); letter-spacing: -.5px; }
+  .one h2, .foot h2 { font: 700 17px/22px var(--k-font); letter-spacing: -.3px; }
   .th span { border-radius: 11px; }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--accent); }
 }

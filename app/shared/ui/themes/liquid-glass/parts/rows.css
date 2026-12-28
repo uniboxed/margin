@@ -62,7 +62,7 @@
 /* Between the kept and today's: a hairline, Clear at its end with the pointer in the sidebar. */
 .liquid-glass .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 0; padding: 0 10px; }
 .liquid-glass .today-split > .rule { flex: 1; height: 1px; background: var(--k-line); }
-.liquid-glass .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 22px; margin-right: -8px; padding: 0 9px 0 7px; border-radius: 11px; background: none; color: var(--k-muted); font: 550 11.5px/16px var(--k-font); outline: 0; }
+.liquid-glass .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 22px; margin-right: -8px; padding: 0 9px 0 7px; border-radius: 11px; background: none; color: var(--k-muted); font: 550 12px/16px var(--k-font); outline: 0; }
 .liquid-glass .margin-sidebar:hover .clear, .liquid-glass .margin-sidebar .clear:focus-visible, .liquid-glass.m-dragging .margin-sidebar .clear { display: flex; }
 .liquid-glass .margin-sidebar .clear:hover { background: var(--k-hover); color: var(--k-fg); }
 .liquid-glass .margin-sidebar .clear:active { background: var(--k-press); }
@@ -71,7 +71,7 @@
 .arcadia.liquid-glass .margin-sidebar .clear svg.k-i { width: 12px; height: 12px; }
 /* A split: its panes on one track, the one in front on the lens. */
 .liquid-glass .margin-sidebar .split-row { gap: 2px; padding: 3px; background: var(--k-behind); box-shadow: inset 0 0 0 .5px var(--k-line); }
-.liquid-glass .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(var(--k-row) - 6px); padding: 0 7px; border-radius: max(0px, var(--k-r) - 3px); outline: 0; background: none; color: inherit; font-size: 12.5px; container-type: inline-size; }
+.liquid-glass .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(var(--k-row) - 6px); padding: 0 7px; border-radius: max(0px, var(--k-r) - 3px); outline: 0; background: none; color: inherit; font-size: 12px; container-type: inline-size; }
 .liquid-glass .margin-sidebar .split-pane-btn:hover { background: var(--k-hover); }
 .liquid-glass .margin-sidebar .split-pane-btn:active { background: var(--k-press); }
 .liquid-glass .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--k-active); box-shadow: var(--k-active-shadow); font-weight: var(--k-active-weight); }
@@ -124,7 +124,7 @@
 .liquid-glass .margin-sidebar .drop-hint { display: none; }
 .arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins:not(.has) { display: flex; align-items: center; justify-content: center; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: inset 0 0 0 1px var(--k-line); }
 .arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins.m-drop-into:not(.has) { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
-.arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font: 500 12.5px/18px var(--k-font); }
+.arcadia.liquid-glass.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font: 500 13px/18px var(--k-font); }
 .arcadia.liquid-glass[m-starting] .tabs::after { content: ""; flex: none; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: 0 34px 0 var(--k-hover), 0 68px 0 var(--k-hover); }
 @media (prefers-contrast: more) {
   .liquid-glass .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .liquid-glass .margin-sidebar .split-row.active .split-pane-btn.active { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
