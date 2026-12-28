@@ -257,6 +257,7 @@ final class HostEngine {
     var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
     var safariCopyLink: ((String) -> String?)? // which run of the copy's that list is from
     var safariLinked: ((String?, @escaping () -> Bool) async -> Bool)? // (false from the second: given up)
+    var safariExtensionOff: (() -> Bool)? // why it wasn't: Margin's extension is turned off there
     var pagesAhead: (() async -> (profile: String, window: Int, placement: HostPlacement?)?)? // where the space's next page would open
     var layoutDrawn: (() -> (mark: Int, drawn: () -> Bool)?)?
     var onBare: ((Bool) -> Void)?
@@ -284,6 +285,13 @@ final class HostEngine {
     // ---- opening an app: shared by every pick of it, never given up half way ----
 
     enum Outcome { case ready(Host), failed(HostStep, String) }
+    // Margin without the permission it places windows with, which nothing can be opened without; nil: it has it. (From 27.3
+    // it's turned on in another place: decisions/2026-12-17-accessibility-prompt-27-3.md.)
+    var lacksAccess: HostStep? {
+        guard !sys.trusted else { return nil }
+        if #available(macOS 27.3, *) { return .protection }
+        return .accessibility
+    }
     // `wanted`: the newest pick's that waits for it; none waits (`picks`): it finishes by itself, out of sight.
     // `ahead`: nobody's pick, made before one.
     // `closes`: its row was closed meanwhile.
@@ -413,7 +421,7 @@ final class HostEngine {
     private func start(_ target: HostTarget, rect: CGRect?, takeOutside: Bool, again: Bool = true) async -> Outcome {
         let id = target.id, t0 = sys.now(), was = inFront
         guard case .app(let bundle) = target else { return .failed(.window, "not an app") }
-        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         late[bundle]?.closes = false
         await closing[bundle]?.value
         while !sys.running(bundleId: bundle).isEmpty, sys.running(bundleId: bundle).allSatisfy({ !sys.processRuns(pid: $0.pid) }), sys.now() - t0 < 3 { await sys.sleep(options.every) }
@@ -475,7 +483,7 @@ final class HostEngine {
             if !byMargin { if marked { goesHome(app, from) } } else if sys.processRuns(pid: pid), opening[id]?.closes != true { awaitsLate(id, bundle) }
             if isFront(pid), !quitting { await afterLoss() } // (in front with nothing to show: the keys back)
             if byMargin, !sys.processRuns(pid: pid) { launched[pid] = nil; saveMarker(); endedByItself(id, bundle) }
-            return sys.processRuns(pid: pid) ? .failed(.window, "showed no window") : .failed(.launch, "quit while it was starting")
+            return sys.processRuns(pid: pid) ? .failed(.window, "showed no window") : .failed(.ended, "quit while it was starting")
         }
         let h = Host(id: id, target: target, app: app, byMargin: byMargin, ax: ax, window: found, at: sys.now())
         h.bundle = { [sys] in sys.bundleURL(pid: pid) }
@@ -496,7 +504,7 @@ final class HostEngine {
         let placed = await place(h)
         await readButtons(h)
         await offStages(pid)
-        guard hosts[id] === h else { return .failed(.launch, "quit while it was starting") }
+        guard hosts[id] === h else { return .failed(.ended, "quit while it was starting") }
         if !ran { leavesFull(h, within: 2) }
         count("opened")
         emit(.opened(id, ms: ms(t0)))

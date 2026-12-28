@@ -506,7 +506,7 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
     status: status[BROWSER_CHOICE]?.text ?? '', error: !!status[BROWSER_CHOICE]?.error,
   }));
   for (const b of browsers) {
-    // (Safari says no needs beyond being installed; a browser not installed and not chosen: nothing to set up.)
+    // (One that says no needs beyond being installed, or isn't installed and not chosen: nothing to set up.)
     const needs = BROWSER_NEEDS.filter((n) => n.applies(b) && (n.id === 'installed' || b.installed));
     if (needs.length < 2 && b.id !== chosen.id) continue;
     if (!b.installed && b.id !== chosen.id) continue;

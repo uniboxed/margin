@@ -80,15 +80,10 @@ const notices = createAppNotices({
   send: (type, payload) => host?.send(type, payload),
   frontTab: () => host?.frontTabId ?? null,
   // The overlay's own notice (a theme it couldn't draw): Settings opens Margin's Settings in this window.
-  local: (kind, action, values) => {
+  local: (kind, action) => {
     if (kind === 'theme-failed' && action === 'settings') void host?.send('openLauncher', { settings: true });
     // Margin.app's picker on Safari's folder (app/engines/webkit/safari/SafariFolderGrant.swift).
     if (kind === 'safari-profile' && action === 'allow') void host?.send('allowSafariProfiles', {});
-    // Margin.app's question about a Safari the person opened (margin-core session/restart.rs): every answer goes back,
-    // Not now too (its time out, closed: `expires`), so the show waiting on it goes on.
-    if (kind === 'safari-restart') void host?.send('safariRestart', { action: action === 'restart' ? 'restart' : 'later' });
-    // A page's browser open outside Margin (margin-core session/outside.rs): quit as Settings › Browser's button does it.
-    if (kind === 'browser-outside' && action === 'quit') host?.perform?.('browser.fix', { browser: values?.id, action: 'quit' });
     // Margin's links from other apps (margin-core session/links.rs): a rule's link moved back to the space it was opened
     // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
     // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
@@ -1848,12 +1843,6 @@ function onMessage(msg: any) {
     // The app's own word about what it hosts: its notice, its names filled in.
     case 'hostNote':
       if (msg.kind === 'safari-profile') notices.say(msg.kind, { space: msg.space });
-      // (A space's Chrome or Edge profile Margin couldn't start: margin-core session/hosting.rs browser_copy.)
-      if (msg.kind === 'browser-profile' || msg.kind === 'browser-start') notices.say(msg.kind, { browser: msg.browser, space: msg.space });
-      // (Margin.app's question about a Safari the person opened: its answer comes back through `local`.)
-      if (msg.kind === 'safari-restart') notices.say(msg.kind);
-      // (A page's browser open outside Margin: `id`, the browser its Quit is for.)
-      if (msg.kind === 'browser-outside') notices.say(msg.kind, { browser: msg.browser, id: msg.id });
       // (A link from another app a rule opened in another space, and the question whether Margin should be the default
       // browser: margin-core session/links.rs.)
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });

@@ -93,45 +93,29 @@ private func hostChoiceTests() {
     }
 }
 
-// Safari's runs as the shell reads them (LateHostEngine): the person's own, started again as Margin's once they say so
-// (margin-core session/restart.rs); the ones Margin starts; and the windows its menu opens only to wake a profile.
+// Safari's runs as the shell reads them (LateHostEngine): the person's own (margin-core session/outside.rs), the ones Margin
+// starts, and the windows its menu opens only to wake a profile.
 private func hostSafariRunTests() {
     let safari = FakeHostWorld.safari
     func world() -> (FakeHostWorld, HostEngine) { let w = FakeHostWorld(); return (w, HostEngine(system: w, marker: nil, pid: FakeHostWorld.own, observation: w)) }
     do {
         let (w, e) = world(), late = LateHostEngine { e }
         let theirs = w.start(safari), before = late.safariRun()
-        check("restart: a Safari the person opened read as theirs: not one Margin started, nothing of it hosted", before == HostSafariRun(pid: theirs, hosting: false, hosted: false), "\(String(describing: before))")
-        let r = hostRun { await late.restartSafari(pid: theirs) }
-        let now = w.pid(safari)
-        check("restart: asked to quit, its exit waited for, then started again with no Dock icon and a new window empty",
-              r == .restarted(now) && now != theirs && !w.processRuns(pid: theirs) && w.policy(pid: now) == .accessory && w.calls.filter { !$0.hasPrefix("assign") } == ["terminate \(theirs)", "launch \(safari)"]
-              && w.lastArguments.suffix(2) == ["-NewWindowBehavior", "1"], "\(String(describing: r)) \(w.calls) \(w.lastArguments)")
-        check("restart: from then on the Safari Margin started", late.launchedPid(bundleId: safari) == now && late.safariRun() == HostSafariRun(pid: now, hosting: true, hosted: false))
-        let again = hostRun { await late.restartSafari(pid: now) }
-        check("restart: never one Margin started", again == .notRestarted("Margin hosts it already"), "\(String(describing: again))")
-    }
-    do {
-        // One that doesn't quit (it asks about a download, and the person keeps it): still theirs.
-        let (w, e) = world(), theirs = w.start(safari)
-        w.runsOn = [safari]
-        let r = hostRun { await e.restartSafari(pid: theirs) }
-        check("restart: one that doesn't quit: why said, never started again, still the person's",
-              r == .notRestarted("it didn't quit within 6 s") && w.processRuns(pid: theirs) && w.calls == ["terminate \(theirs)"] && e.safariRun()?.hosting == false, "\(String(describing: r)) \(w.calls)")
+        check("safari run: a Safari the person opened read as theirs: not one Margin started, nothing of it hosted", before == HostSafariRun(pid: theirs, hosting: false, hosted: false), "\(String(describing: before))")
     }
     do {
         // Margin's told apart by its own launch: one this Margin didn't start (a Margin before it may have, with the same
         // arguments: they aren't read) isn't.
         let (w, e) = world()
-        check("restart: no Safari running: nothing read", e.safariRun() == nil && e.appRuns(bundleId: safari) == false)
+        check("safari run: no Safari running: nothing read", e.safariRun() == nil && e.appRuns(bundleId: safari) == false)
         let p = w.start(safari, policy: .accessory), earlier = e.safariRun()
         w.quitNow(p)
         let mine = hostRun { await e.start(bundleId: safari) }??.pid ?? 0
-        check("restart: a Safari this Margin started is Margin's; one it didn't start isn't",
+        check("safari run: a Safari this Margin started is Margin's; one it didn't start isn't",
               mine != 0 && e.safariRun() == HostSafariRun(pid: mine, hosting: true, hosted: false) && earlier == HostSafariRun(pid: p, hosting: false, hosted: false) && e.appRuns(bundleId: safari) == true,
               "\(String(describing: e.safariRun())) \(String(describing: earlier))")
         let made = hostRun { await e.start(bundleId: safari) }??.pid
-        check("restart: ...asked for again: the same one, started once", made == mine && w.calls.filter { $0 == "launch \(safari)" }.count == 1, "\(w.calls)")
+        check("safari run: ...asked for again: the same one, started once", made == mine && w.calls.filter { $0 == "launch \(safari)" }.count == 1, "\(w.calls)")
     }
     do {
         // Looked for by the session as it waits for the profile's link: its window counted at that look (the press's evidence

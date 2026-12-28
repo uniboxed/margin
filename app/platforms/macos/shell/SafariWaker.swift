@@ -185,6 +185,11 @@ final class SafariWaker {
              + "in \(secs(since: started)) s, before Margin's own window is asked")
     }
 
+    // Margin's extension is turned off in Safari, as last read while a copy was waited for: read first after this long, and
+    // again as often. And how long that wait lasts before its loader says so.
+    private(set) var extensionOff = false
+    private static let extensionLook = 5.0, slowAfter = 10.0
+
     // A profile's copy linked, waking it through Safari's menu if it has no window. Evidence decides, time only paces
     // (Tirth, 2026-11-17: "time only paces retries and drives feedback"): its link taken the moment it comes (never a
     // fixed wait first); Safari's menu pressed once Safari's own copies have had their turn (a copy of a window it
@@ -196,6 +201,9 @@ final class SafariWaker {
     // `wakeIf`: asked right before each press and at each look; false: not woken, or no longer waited for.
     func linked(_ profile: String?, wakeIf wanted: (() -> Bool)? = nil) async -> Bool {
         let p = session.resolve(profile)
+        extensionOff = false
+        var readAt = now() + Self.extensionLook, slow = false
+        defer { if slow { session.sayLinkSlow(false) } }
         if menuRun != nil { refreshMenuRun() }
         if links.safariProfiles().contains(p) {
             linkedProfile(p)
@@ -260,6 +268,17 @@ final class SafariWaker {
                 note("Safari quit while its profile's copy was waited for (\(secs(since: started)) s)")
                 return false
             }
+            // (Margin's extension turned off in Safari: no copy of it will ever link. Read once its link is late, as macOS says it
+            // for Safari as a whole, not for one profile; on, or not known: waited for on.)
+            if extensionOff {
+                note("a Safari profile not linked: Margin's extension is turned off in Safari: not waited for (\(secs(since: started)) s)")
+                return false
+            }
+            if now() >= readAt {
+                readAt = now() + Self.extensionLook
+                session.readSafariExtension { [weak self] on in if on == false { self?.extensionOff = true } }
+            }
+            if !slow, now() - started >= Self.slowAfter { slow = true; session.sayLinkSlow(true) }
             let t = now()
             let opened = engine.wokenWindows(bundleId: safariIdentifier, profile: p) - seenBefore // (also parks them out of sight now)
             // (A copy that linked before and lost its link, a window Margin made of its profile still hosted: it links again

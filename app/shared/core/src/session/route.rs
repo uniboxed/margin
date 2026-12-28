@@ -30,6 +30,8 @@ impl EarlyWord {
     }
 }
 const EARLY_WORDS: usize = 32;
+/// What a copy may say of a page in a window Margin hosts (extension/shared/notices.ts has the words).
+const COPY_NOTICES: &[&str] = &["not-responding", "updated-while-open"];
 
 /// Which of a copy's windows Margin draws (`drawn`, background/link.ts), as the copy is told on change: true only for
 /// the ones in `hosted` (the windows the session hosts for its profile, every role), false for every other (the
@@ -123,6 +125,10 @@ impl Core {
             Some("quickKey") => return self.quick_key(profile, msg),
             Some("quickClosed") => return self.quick_gone(profile, msg),
             _ => {}
+        }
+        // (Any browser's: what its copy has to say of the page in front in a window Margin hosts, `copy_notice`.)
+        if json::string(msg.get("type")) == Some("notice") {
+            return self.copy_notice(profile, window, msg);
         }
         // (Any browser's: a key the person assigned to the copy's navigation command, in a window Margin hosts.)
         if json::string(msg.get("type")) == Some("appCommand") {
@@ -274,6 +280,35 @@ impl Core {
             }
         }
         self.ports.push(target, &text);
+    }
+
+    /// A copy's word about a page of Margin's in front (`notice { kind, tabId }`, background/notices.ts): that Margin in it
+    /// doesn't answer any more, or is an older copy's. Told to the Margin window showing that item, by the UI's number for
+    /// it; its button comes back as `noticeAction` (`notice_action`). Any other kind is the browser's own windows'.
+    fn copy_notice(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        let ours = self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && Some(*id) == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && Some(*id) == window)
+        });
+        let Some(kind) = json::string(msg.get("kind")).filter(|k| COPY_NOTICES.contains(k)) else { return };
+        let Some((item, number)) = ours.then(|| self.ui_number(profile, msg)).flatten() else { return };
+        let its = self.read(|s| s.shown.iter().find(|(_, i)| **i == item).map(|(w, _)| *w));
+        let Some(w) = its.and_then(|w| self.ports.window(Some(w))) else { return };
+        self.note(format!("Margin's window {w}: {item}: {kind}, said by its copy"));
+        let note = json!({ "type": "notice", "kind": kind, "tabId": number });
+        self.ports.push(w, &json!({ "type": "push", "msg": note }).to_string());
+    }
+
+    /// A button of such a notice, chosen: told to the copy of the page it's about, by that copy's own tab.
+    pub(crate) fn notice_action(&self, payload: &Object) {
+        // (`tabId`: its item by now, `ui_request`.)
+        let Some(item) = json::string(payload.get("tabId")) else { return };
+        let Some(p) = self.open_item(item).and_then(|o| o.profile) else { return };
+        let Some(tab) = self.read(|s| s.safari_tabs.get(item).copied()) else { return };
+        let text = |k: &str| json::string(payload.get(k)).unwrap_or("").to_string();
+        let ask = object(json!({ "notice": text("notice"), "action": text("action"), "tabId": tab }));
+        let Some(c) = self.rc() else { return };
+        self.exec.spawn(async move { c.tell(&p, "noticeAction", ask).await });
     }
 
     fn keep_early(&self, item: &str, browser: &str, profile: &str, window: i64, tab: i64, msg: Object) {

@@ -484,6 +484,11 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   // What a button asks; anything else isn't one.
   assert.deepEqual(browserFixOf('browserFix:chrome:extensions'), { browser: 'chrome', action: 'extensions' });
   for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
+  // Safari's extension turned off there is said here too, with the way to turn it on (until 2026-12-28 only "Safari is installed").
+  const off = { chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true, running: true, outside: false, linked: false, extension: 'off' }] };
+  const its = fieldsIn(settingsFields({ browserSetup: off }, mac), 'browser');
+  assert.match(byId(its)['browserNeed:safari:extension'].label, /^✗ Margin is added to Safari but turned off/);
+  assert.deepEqual(its.filter((x) => x.isButton).map((x) => x.id), ['browserFix:safari:extensions']);
   // A table: each need says whether it applies, from what the browser said.
   assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'outside', 'linked']);
 });

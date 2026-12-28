@@ -14,7 +14,7 @@ use margin_core::geometry::Rect;
 use margin_core::host::layout::{Placement, Size};
 use margin_core::library::Library;
 use margin_core::page::Pace;
-use margin_core::session::{LibraryEdit, LibraryView, PaneLayout, Ports, restart::SafariRun};
+use margin_core::session::{LibraryEdit, LibraryView, PaneLayout, Ports, outside::SafariRun};
 use serde_json::{Map, Value, json};
 
 use super::window::{MarginWindow, Surface};
@@ -228,6 +228,10 @@ impl<S: Surface> Ports for WinPorts<S> {
         let now = self.0.now();
         self.0.with(window, |w| w.set_minimized(label, app, restorable, now));
     }
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_failed(label, app, why, now));
+    }
     fn host_picture(&self, host: &str, wait: f64) -> Option<String> {
         let (window, page) =
             self.0.engine.borrow().pictured.iter().find(|(h, _, _)| h == host).map(|(_, w, p)| (*w, *p))?;
@@ -327,7 +331,7 @@ impl<S: Surface> Ports for WinPorts<S> {
     }
     fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
-    fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
+    fn set_panes_unopened(&self, _window: i64, _items: &[(String, &str)]) {}
     fn draws_unopened(&self) -> bool {
         false
     }

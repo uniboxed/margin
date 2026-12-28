@@ -201,7 +201,7 @@ fn a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown()
 }
 
 #[test]
-fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_draws_the_one_before() {
+fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_has_its_card() {
     let (s, world, lib) = session();
     item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
     item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
@@ -212,7 +212,14 @@ fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_draws_the_one_
         c => usual(c),
     });
     assert_eq!(kinds(&seen), ["engine open"]);
-    assert_eq!(s.done(), ["a1: not shown, a2 asked for since", "app:com.b: launch failed: no such app"]);
+    assert_eq!(
+        s.done(),
+        [
+            "a1: not shown, a2 asked for since",
+            "app:com.b: launch failed: no such app",
+            "Margin's window 1: a2 couldn't be shown: its card (start)"
+        ]
+    );
     assert_eq!(s.core().shown_in(1), None);
     assert_eq!(s.core().requested_in(1), None, "no longer asked for");
     let a = acts(&world);
@@ -2198,8 +2205,8 @@ fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_tol
     let Command::Waker { args, .. } = &seen[0] else { panic!() };
     assert_eq!(Value::Object(args.clone()), json!({ "profile": "p-e1", "browser": "edge" }));
     assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
-    // (Not: the person told, nothing opened.)
-    for (why, kind) in [("profile", "browser-profile"), ("start", "browser-start")] {
+    // (Not: its card says why, nothing opened.)
+    for why in ["profile", "start"] {
         let (s, world, lib) = session();
         s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
         lib.put(
@@ -2219,12 +2226,8 @@ fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_tol
             c => usual(c),
         });
         assert_eq!(kinds(&seen), ["waker ensureLinked"], "{why}");
-        let pushed = named(&acts(&world), "push");
-        assert!(
-            pushed.iter().any(|p| p[2].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok())
-                == Some(json!({ "type": "hostNote", "kind": kind, "browser": "Edge", "space": "Work" }))),
-            "{why}: {pushed:?}"
-        );
+        let cards = named(&acts(&world), "setFailed");
+        assert_eq!(cards, [json!(["setFailed", 1, "https://a/", "com.microsoft.edgemac", why])]);
     }
 }
 
@@ -2658,7 +2661,7 @@ fn a_chrome_item_with_no_profile_opens_in_its_first_copy_linked_where_any_profil
     s.input(&json!({ "type": "options", "options": { "browsers": ["chrome"] } }));
     let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false }));
     assert!(seen.is_empty() && asked.is_empty(), "{seen:?}");
-    assert_eq!(s.done(), ["c1: no chrome profile"]);
+    assert_eq!(s.done(), ["c1: no chrome profile", "Margin's window 1: c1 couldn't be shown: its card (silent)"]);
     // On, a copy linked: its first by its id, nothing asked of the waker.
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "itemWindows": ["chrome"], "anyBrowserProfile": true } }));
@@ -2677,11 +2680,17 @@ fn a_chrome_item_with_no_profile_opens_in_its_first_copy_linked_where_any_profil
         _ => None,
     });
     assert_eq!(open, Some(json!({ "kind": "chrome", "profile": "p-c9", "role": "main", "item": "c1" })));
-    // On, not started: the person told (`browser-start`), nothing opened.
+    // On, not started: its card says so, nothing opened.
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "anyBrowserProfile": true } }));
     let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false, "why": "start" }));
     assert_eq!(asked.len(), 1);
     assert!(!seen.iter().any(|c| matches!(c, Command::Engine { op, .. } if op == "open")), "{seen:?}");
-    assert_eq!(s.done(), ["chrome: a space's profile not linked nor started: browser-start said"]);
+    assert_eq!(
+        s.done(),
+        [
+            "chrome: a space's profile not linked nor started: start",
+            "Margin's window 1: c1 couldn't be shown: its card (start)"
+        ]
+    );
 }

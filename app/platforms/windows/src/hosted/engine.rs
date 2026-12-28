@@ -1006,8 +1006,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             EngineOp::Focus
             | EngineOp::FocusPages
             | EngineOp::ActivateShown
-            | EngineOp::ReleaseScreen
-            | EngineOp::RestartSafari => json!({}),
+            | EngineOp::ReleaseScreen => json!({}),
         })
     }
 

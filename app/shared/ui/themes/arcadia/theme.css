@@ -300,13 +300,16 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    pointer let through) in every other state, so it can fade out over the
    window that's shown: the part in it goes at once, the card in 120 ms.
    Starting (m-starting, before the first data): the same card, no words. */
-.arcadia .page-loader {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
+:is(.arcadia .page-loader, .arcadia > :is(m-startup, m-page-restore), .arcadia m-pane > m-pane-loader) {
+  color-scheme: light dark;
+  --load-bg: light-dark(#fff, #1b1b1f);
+  --load-tile: light-dark(color-mix(in srgb, var(--space-color) 24%, #fff), color-mix(in srgb, var(--space-color) 26%, #1b1b1f));
+  --load-ring: light-dark(color-mix(in srgb, var(--space-color) 58%, #26252b), color-mix(in srgb, var(--space-color) 72%, #fff));
   --load-arc: conic-gradient(transparent 12%, var(--load-ring));
   --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
+  --load-fg: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.55));
+}
+.arcadia .page-loader {
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -320,21 +323,20 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 /* Margin's start (m-startup: Margin.app's own window while its default browser gets ready): the loader's card over the
    whole window, the tile and its ring alone (no app's icon, no words); held up, what's wrong under it with two choices. */
 .arcadia > m-startup {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
-  --load-arc: conic-gradient(transparent 12%, var(--load-ring));
-  --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
   background: var(--load-bg);
   color: var(--load-fg);
 }
 .arcadia > m-startup > [m-startup-spin] { display: none; }
 .arcadia > m-startup [m-startup-action] { padding: 7px 16px; border: 0; border-radius: 10px; background: var(--load-tile); box-shadow: inset var(--load-edge); color: var(--load-ring); font-weight: 600; }
-/* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still, its words ("… is in
-   another window. Click to show it here."); in front again, or clicked, the window takes the item back. */
-.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
+/* Its item in another Margin window (m-page-state="elsewhere"), or not to be shown here as it is ("minimized", "outside":
+   what to do is Margin's, m-page-restore): the card, still, its icon faded and its words to be read. */
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; transition: none; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark { opacity: .55; }
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark::after { animation: none; opacity: 0; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.page-loader, m-page-restore) { --load-fg: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.76)); }
+.arcadia:is([m-page-state="minimized"],[m-page-state="outside"]) .opening-label { font-weight: 600; }
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { color: light-dark(rgba(0, 0, 0, 0.86), rgba(255, 255, 255, 0.92)); }
+.arcadia > m-page-restore > [m-restore-detail] { color: var(--load-fg); opacity: 1; }
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the frame, the words on a chip. */
 .arcadia > m-page-picture { background: var(--frame); }
 .arcadia > m-page-picture > [m-picture-label] { background: var(--active); color: var(--fg); }
@@ -356,15 +358,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .opening-mark.with-icon::after { width: 46px; height: 46px; }
 .opening-icon { grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
 .opening-label { position: absolute; top: calc(100% + 14px); max-width: min(420px, 100% - 48px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--load-fg); font-size: 13px; }
-@media (prefers-color-scheme: dark) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-bg: #1b1b1f; --load-tile: color-mix(in srgb, var(--space-color) 26%, #1b1b1f); --load-ring: color-mix(in srgb, var(--space-color) 72%, #fff); --load-fg: rgba(255, 255, 255, 0.55); }
-}
 /* More contrast: black on white (white on black), the tile outlined, the ring's arc solid. */
 @media (prefers-contrast: more) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-tile: var(--load-bg); --load-ring: #000; --load-fg: #000; --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :is(.arcadia .page-loader, .arcadia > m-startup) { --load-bg: #000; --load-ring: #fff; --load-fg: #fff; }
+  .arcadia[m-page-state] :is(.page-loader, m-startup, m-page-restore, m-pane-loader) { --load-bg: light-dark(#fff, #000); --load-tile: var(--load-bg); --load-ring: light-dark(#000, #fff); --load-fg: light-dark(#000, #fff); --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
 }
 
 /* Starting (m-starting: the theme's first frame, before its data): the
@@ -2186,12 +2182,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    once): the page card's loader in the pane, opaque, on the card's ground: the soft tile in the space's colour with the
    app's icon in it, the thin ring turning around it, the words under it. */
 .arcadia m-pane > m-pane-loader {
-  --load-bg: #fff;
-  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
-  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
-  --load-arc: conic-gradient(transparent 12%, var(--load-ring));
-  --load-edge: 0 0 0 0 transparent;
-  --load-fg: rgba(0, 0, 0, 0.5);
   container-type: size;
   display: grid;
   grid-template: "mark" 56px "label" auto / minmax(0, auto);
@@ -2218,15 +2208,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .arcadia m-pane-loader[m-with-icon] > m-pane-spinner { width: 46px; height: 46px; }
 .arcadia m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 13px; }
-@media (prefers-color-scheme: dark) {
-  .arcadia m-pane > m-pane-loader { --load-bg: #1b1b1f; --load-tile: color-mix(in srgb, var(--space-color) 26%, #1b1b1f); --load-ring: color-mix(in srgb, var(--space-color) 72%, #fff); --load-fg: rgba(255, 255, 255, 0.55); }
-}
-@media (prefers-contrast: more) {
-  .arcadia m-pane > m-pane-loader { --load-tile: var(--load-bg); --load-ring: #000; --load-fg: #000; --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  .arcadia m-pane > m-pane-loader { --load-bg: #000; --load-ring: #fff; --load-fg: #fff; }
-}
 @media (prefers-reduced-motion: reduce) { .arcadia m-pane-loader > m-pane-spinner { animation: none; } }
 
 

@@ -71,8 +71,7 @@ fn fetch_json(f: &suggest::Fetch) -> Value {
 }
 
 /// The requests the UI makes that need nothing here (its scroll, the copy's own waking).
-pub const QUIET: &[&str] =
-    &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab", "noticeAction"];
+pub const QUIET: &[&str] = &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab"];
 
 /// The first `n` characters of a text as Swift's `prefix(_:)` counts them (whole characters: a scalar that extends the
 /// one before it stays with it).
@@ -274,19 +273,38 @@ impl Core {
                 }
                 return none();
             }
-            // (A browser of the person's quit as they answered, said by the platform: outside.rs.)
+            // (A browser of the person's asked to quit as they chose, and gone, said by the platform: outside.rs.)
+            "outside.quitting" => {
+                self.outside_stage(
+                    json::string(payload.get("browser")).unwrap_or(""),
+                    json::string(payload.get("why")),
+                );
+                return none();
+            }
             "outside.gone" => {
                 self.outside_gone(json::string(payload.get("browser")).unwrap_or(""));
+                return none();
+            }
+            // (The card of an item that couldn't be shown: asked for again by its button, or by the platform once what was
+            // in the way, `why`, is put right: failed.rs.)
+            "failed.retry" => {
+                if let Some(w) = self.ports.window(window) {
+                    self.retry_failed(w);
+                }
+                return none();
+            }
+            "failed.over" => {
+                self.failed_over(json::string(payload.get("why")).unwrap_or(""), json::string(payload.get("browser")));
+                return none();
+            }
+            // (A button of a notice a copy said about a page: route.rs `copy_notice`.)
+            "noticeAction" => {
+                self.notice_action(&payload);
                 return none();
             }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();
-                return ok();
-            }
-            // (The safari-restart notice's answer, its button's or its going unanswered: restart.rs.)
-            "safariRestart" => {
-                self.safari_restart_answer(json::string(payload.get("action")).unwrap_or(""));
                 return ok();
             }
             "startup.skip" => {
@@ -434,7 +452,10 @@ impl Core {
     /// list as its own (`of`: that window, its own item in front, kept on its card while another hosts too: so its row stays
     /// highlighted, its split laid out, ready for when it's in front again); without one, the window hosting.
     pub(crate) fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        let carded: Option<i64> = self.outside.borrow().keys().chain(self.minimized.borrow().keys()).min().copied();
+        let carded: Option<i64> = {
+            let (outside, minimized, failed) = (self.outside.borrow(), self.minimized.borrow(), self.failed.borrow());
+            outside.keys().chain(minimized.keys()).chain(failed.keys()).min().copied()
+        };
         let (window, front, mut listed) = self.read(|s| {
             let window = of
                 .or(s.hosting_window)

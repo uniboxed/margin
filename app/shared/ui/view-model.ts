@@ -16,6 +16,8 @@
 // list, the space, the whole model) IS `prev`'s object. The renderer skips a
 // row whose item is the same object (ui/render.ts), so this is what keeps an
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
+import { pageCard } from './page-card.ts';
+import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
@@ -113,7 +115,7 @@ export type UiState = {
    * Margin.app's own window: an item is being opened in the page area (its name, as the app says it): the page card's
    * loader; `bundleId`: the app whose icon it shows (the app's own, the browser's for a web item), from the state's `apps`.
    * */
-  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean, outside?: boolean } | null,
+  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean, outside?: boolean, failed?: boolean, browser?: PageBrowser | null, why?: string | null, activates?: boolean } | null,
   /**
    * Margin.app's own window: the keys an app reads as it starts still held as it's to be started (their symbols, the
    * app's name): the loader says to let go of them (`letGoWords`).
@@ -688,17 +690,19 @@ function fresh(input: ViewModelInput): ViewModel {
   // takes it back.)
   // (Its app has only minimized windows (Tirth, 2026-12-03): saying so, with Show it here when its window can be brought
   // back, else that it can't be shown here.)
-  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07): saying so, with Open in Margin.)
+  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07); or it couldn't be shown: page-card.ts.)
   const minimized = ui.pageOpening?.minimized === true;
   const restorable = minimized && ui.pageOpening?.restorable === true;
   const outside = ui.pageOpening?.outside === true;
-  const loadingLabel = minimized ? (restorable ? `${loadingName || 'This app'} is minimized.` : `${loadingName || 'This app'} is minimized and can't be shown here.`)
-    : outside ? `${loadingName || 'This app'} is open outside Margin.`
+  const { browser: cardBrowser = null, why: cardWhy = null, activates = false } = ui.pageOpening ?? {};
+  const card = minimized || outside || ui.pageOpening?.failed === true
+    ? pageCard({ state: minimized ? 'minimized' : outside ? 'outside' : 'failed', name: loadingName, browser: cardBrowser, why: cardWhy, restorable, activates }) : null;
+  const loadingLabel = card ? card.label
     : ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
   // (The keys an app reads as it starts held: its loader says to let go of them, its start waits for them.)
   // (Margin's start too: its default browser waits for them as any app; its name, never "Getting you started".)
-  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !minimized && !outside ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
+  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !card ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
   const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null, ...(minimized ? { minimized, restorable } : {}) } : null;
   if (!state) {
     return {

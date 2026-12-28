@@ -51,7 +51,7 @@ extension HostEngine {
 
     private func startSafari(for id: HostID?) async -> SafariStart {
         let bundle = options.safariBundle, t0 = sys.now()
-        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         await recovered()
         await closing[bundle]?.value
         // (One that ended is still listed for a moment.)
@@ -130,7 +130,7 @@ extension HostEngine {
         var gave = false
         let linked = await safariLinked?(profile) { if givenUp() { gave = true }; return !gave } == true
         guard !gave, !givenUp() else { return .failed(given.step, given.why) }
-        guard linked else { return .failed(.window, "Safari's extension didn't link") }
+        guard linked else { return safariExtensionOff?() == true ? .failed(.extensionOff, "Margin's extension is off in Safari") : .failed(.link, "Safari's extension didn't link") }
         let linkedIn = ms(t0)
         return await run.asks.take {
             guard !givenUp() else { return .failed(given.step, given.why) }
@@ -189,7 +189,7 @@ extension HostEngine {
         let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
         let t1 = sys.now()
         guard let made = role == .main ? await requestSafariWindow?(profile) : await requestRoleWindow?(profile, role) else {
-            return givenUp() ? .failed(given.step, given.why) : .failed(.window, "Safari's extension wasn't asked for a window (no link)")
+            return givenUp() ? .failed(given.step, given.why) : .failed(.link, "Safari's extension wasn't asked for a window (no link)")
         }
         var number: Int?
         let t2 = sys.now() // (the ask can wait for a link that went down)
@@ -656,20 +656,17 @@ extension HostEngine {
         guard closing[options.safariBundle] == nil, let app = runningSafari else { return nil }
         return HostSafariRun(pid: app.pid, hosting: launched[app.pid]?.identifies(app) == true, hosted: hosts.values.contains { $0.pid == app.pid })
     }
-    // The person's own Safari quit, as they answered, and started again as Margin's.
-    func restartSafari(pid: pid_t) async -> HostSafariRestart {
-        guard !quitting else { return .notRestarted("Margin quits") }
-        guard let app = runningSafari, app.pid == pid else { return .notRestarted("that Safari isn't running any more") }
-        guard launched[pid] == nil else { return .notRestarted("Margin hosts it already") }
-        let t0 = sys.now()
-        guard sys.terminate(pid: pid) else { return .notRestarted("it didn't take the quit ask") }
-        while sys.processRuns(pid: pid), sys.now() - t0 < options.quitWait { await sys.sleep(options.lookEvery) }
-        guard !sys.processRuns(pid: pid) else { return .notRestarted("it didn't quit within \(Int(options.quitWait)) s") }
-        switch await safariOn() {
-        case .on(let run): note("Safari restarted as Margin's in \(ms(t0)) ms"); return .restarted(run.app.pid)
-        case .failed(.outside, _): return .notRestarted("Safari was opened independently during the restart")
-        case .failed(_, let why): return .notRestarted("it quit, and " + why)
-        }
+    // Margin's own Safari in front for the person, a window of its own to do something in (its Extensions settings), until
+    // they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts.
+    func safariForPerson() async {
+        guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow else { return }
+        let pid = run.app.pid, t0 = sys.now()
+        note("Safari in front for the person")
+        run.asksNow = true
+        defer { run.asksNow = false }
+        _ = sys.unhide(pid: pid)
+        _ = await run.ax.frontmost(pid: pid) { true }
+        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) { await sys.sleep(0.5) }
     }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool {
         guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle, app.identifies(sys.app(pid: pid)),

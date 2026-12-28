@@ -138,7 +138,7 @@ export type Host = {
    * (`pageOpening`: its name), the card opaque with the loader; `empty`: nothing to show, the launcher.
    * Undefined in every other host (the page is the browser's own).
    */
-  readonly pageState?: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside',
+  readonly pageState?: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed',
   readonly pageOpening?: string | null,
   /** The app whose icon the loader shows (its bundle id: the app's, or the browser's for a web item), as the app says it. */
   readonly pageOpeningBundleId?: string | null,
@@ -146,10 +146,12 @@ export type Host = {
   readonly pageStarting?: boolean,
   /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try again and Continue without Safari. Null: not held up. */
   readonly pageStuck?: string | null,
-  /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is slow…" under the loader. */
+  /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is taking a while…" under the loader. */
   readonly pageSlow?: boolean,
   /** The minimized card's window can be brought back (its Show it here): only while `pageState` is `minimized`. */
   readonly pageRestorable?: boolean,
+  /** On the `outside` and `failed` cards: what a quit waits for, or why it couldn't be shown (page-card.ts has the words). Null: none to tell. */
+  readonly pageWhy?: string | null,
   readonly outsideActivates?: boolean,
   /** A split's panes are tiles in Margin's Space (macOS's single-Space route): a cut pane's window across starts at its pane's start, its rest past the pane's end (margin-core `pane_frame`). */
   readonly paneTiles?: boolean,

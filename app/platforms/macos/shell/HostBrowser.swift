@@ -30,7 +30,7 @@ extension HostEngine {
     }
     private func startBrowser(_ bundle: String) async -> BrowserStart {
         let t0 = sys.now()
-        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         await recovered()
         await closing[bundle]?.value
         // (One that ended is still listed for a moment.)
@@ -128,7 +128,7 @@ extension HostEngine {
             }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
             guard let made = await requestBrowserWindow?(profile, its.item, role, o.ahead && o.picks == 0) else {
-                return givenUp() ? .failed(given.step, given.why) : .failed(.window, "\(name)'s extension wasn't asked for a window (no link)")
+                return givenUp() ? .failed(given.step, given.why) : .failed(.link, "\(name)'s extension wasn't asked for a window (no link)")
             }
             var number: Int?
             let t2 = sys.now() // (the ask can wait for a link that went down)

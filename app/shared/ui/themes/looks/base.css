@@ -330,7 +330,7 @@
 .look .settings-category.selected { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 
 /* The page card while a page opens, and one pane's. */
-.arcadia.look .page-loader, .arcadia.look > m-startup, .arcadia.look m-pane > m-pane-loader {
+.arcadia.look .page-loader, .arcadia.look > :is(m-startup, m-page-restore), .arcadia.look m-pane > m-pane-loader {
   --load-bg: var(--k-page);
   --load-tile: color-mix(in srgb, var(--accent) 20%, var(--k-page));
   --load-ring: color-mix(in srgb, var(--accent) 70%, var(--k-surface-fg));

@@ -134,7 +134,7 @@ private func pageWindows() {
     for c in cases {
         let r = HostRig()
         c.breaks(r)
-        let step: HostStep = c.why == "couldn't be started" ? .launch : .window, got = r.open("page")
+        let step: HostStep = c.why == "couldn't be started" ? .launch : c.why.contains("link") ? .link : .window, got = r.open("page")
         check("page: \(c.what): said, in good time", got == .failed(step, c.why) && r.world.clock < c.within, "\(got) after \(r.world.clock) s")
         r.shows("page: ...nothing shown, the keys Margin's")
         check("page: ...its loader gone", r.loading.last == "" && r.loading.first == "page", "\(r.loading)")
@@ -142,6 +142,14 @@ private func pageWindows() {
         c.mends(r)
         r.open("page")
         r.shows("page: ...all well again: shown at its next pick", "page")
+    }
+    // Margin's extension turned off in Safari, as macOS said it while its copy was waited for: that, so its card can.
+    do {
+        let r = HostRig()
+        r.engine.safariLinked = { _, _ in false }
+        r.engine.safariExtensionOff = { true }
+        let got = r.open("page")
+        check("page: Margin's extension turned off in Safari: said as that", got == .failed(.extensionOff, "Margin's extension is off in Safari"), "\(got)")
     }
     // A copy that links late (its first link in a new Safari took 5 s): the loader until then, then the page.
     do {
@@ -553,7 +561,7 @@ private func safariQuestions() {
 // ---- the person's own Safari, open already ----
 
 private func ownSafari() {
-    // Left as it is (the session asks whether to restart it), and "Not now" is that: also as Margin quits.
+    // Left as it is (its page's card says so, margin-core session/outside.rs): also as Margin quits.
     do {
         let r = HostRig(), w = r.world, p = w.start(safari, windows: 2), before = w.windows(of: p).map { w.wins[$0]?.frame }
         let got = r.open("page")
@@ -564,38 +572,23 @@ private func ownSafari() {
         check("own Safari: ...left alone, as Margin quits too", w.processRuns(pid: p) && w.windows(of: p).map { w.wins[$0]?.frame } == before
               && w.windows(of: p).allSatisfy { w.wins[$0]?.spaces == [theirs] } && !w.calls.contains { $0.contains("\(p)") }, "\(w.calls)")
     }
-    // Restarted as Margin's, as the person answered: the page then opens in it.
+    // Quit, as the person had Margin ask it, or by themselves: the page then opens in one of Margin's.
     do {
         let r = HostRig(), w = r.world, p = w.start(safari)
         r.open("page")
-        let run = r.engine.safariRun(), got = r.run { await r.engine.restartSafari(pid: p) }
-        check("own Safari: restarted: asked to quit once, started anew as Margin's", run == HostSafariRun(pid: p, hosting: false, hosted: false) && got == .restarted(r.its) && r.its != p
-              && r.times("terminate \(p)") == 1 && r.engine.safariRun() == HostSafariRun(pid: r.its, hosting: true, hosted: false), "\(String(describing: got)) \(w.calls)")
+        check("own Safari: read as theirs", r.engine.safariRun() == HostSafariRun(pid: p, hosting: false, hosted: false))
+        w.quitNow(p)
         r.open("page")
+        check("own Safari: gone: Margin's own started", r.its != p && r.engine.safariRun().map { $0.pid == r.its && $0.hosting } == true, "\(w.calls)")
         r.shows("own Safari: ...the page in it", "page")
         check("own Safari: ...without its toolbar", !w.toolbars.contains(r.window("page")))
     }
-    // Opened again by the person before Margin's is: theirs, left alone.
+    // Margin's own in front for the person (its Extensions settings, from a page's card), until they're back in Margin.
     do {
-        let r = HostRig(), w = r.world, p = w.start(safari)
-        w.quitTakes[safari] = 1
-        w.after(1.01) { w.start(safari) }
-        let got = r.run { await r.engine.restartSafari(pid: p) }
-        check("own Safari: opened again by the person as it restarts: that one is left alone", got == .notRestarted("Safari was opened independently during the restart")
-              && w.processRuns(pid: r.its) && r.times("launch") == 0 && r.times("terminate") == 1, "\(String(describing: got)) \(w.calls)")
-    }
-    // It asks about a page as it quits: never quit by force, and still the person's.
-    do {
-        let r = HostRig(), w = r.world, p = w.start(safari)
-        w.asksAtQuit = [safari]
-        let got = r.run { await r.engine.restartSafari(pid: p) }
-        check("own Safari: it asks something as it's to quit: not restarted, its question left",
-              got == .notRestarted("it didn't quit within 6 s") && w.questions[p] != nil && r.times("launch") == 0, "\(String(describing: got)) \(w.calls)")
-        check("own Safari: ...still the person's", { if case .failed(.outside, _) = r.open("page") { true } else { false } }())
-        w.answers(p, quits: true)
-        r.waits(1)
-        r.open("page")
-        r.shows("own Safari: ...quit by them: the page in one of Margin's", "page")
+        let r = HostRig(), w = r.world
+        r.safariOn()
+        _ = r.run { Task { await r.engine.safariForPerson() }; await w.sleep(1) }
+        check("own Safari: Margin's shown to the person: in front, to be used", r.front == "Safari", "\(r.front) \(w.calls.suffix(4))")
     }
 }
 
@@ -1230,7 +1223,7 @@ private func chromiumPages() {
     }
     // What can go wrong, said by its name.
     let cases: [(what: String, breaks: (Chromium) -> Void, step: HostStep, why: String)] = [
-        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _, _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
+        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _, _, _ in nil } }, .link, "Chrome's extension wasn't asked for a window (no link)"),
         ("it makes no window", { $0.copy.makesWindow = false; $0.r.engine.options.windowWait = 2 }, .window, "no new Chrome window within 2 s"),
         ("the person's own is open", { $0.r.world.start($0.bundle) }, .outside, "com.google.Chrome is already open outside Margin. Its windows were left in place."),
     ]

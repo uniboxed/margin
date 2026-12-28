@@ -613,12 +613,12 @@ const withRuntime = Object.assign(T, {
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
   // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
-    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside';
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false, why: string | null = null) {
+    const named = state !== 'empty' && state !== 'shown';
     // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.
     // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.
-    // `outside`: its item's app is open outside Margin: its card, with Open in Margin.)
-    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable });
+    // `outside`: its item's app is open outside Margin: its card, with Open in Margin. `failed`: it couldn't be shown, `why`.)
+    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable, pageWhy: why });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
@@ -1294,7 +1294,7 @@ const withRuntime = Object.assign(T, {
   // A split's panes kept whose window didn't open (Margin.app's `paneUnopened`): their items. What each pane draws then:
   // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
   // pointer.
-  rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
+  rtPanesUnopened(items: string[], whys: Record<string, string> = {}) { Object.assign(rt.host, { panesUnopened: items, paneWhys: whys }); rt.host.setState(rt.mock.state); },
   // Margin's bar over a hosted window's own top band (host-app.ts `withStrip`, behaviors/chrome.ts), by item; what each
   // `<m-chrome>` draws: its box, its bar, its words and colours.
   rtHostChrome(map: Record<string, { bar: number }>) {

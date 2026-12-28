@@ -436,8 +436,10 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .my-theme > m-startup { background: linear-gradient(var(--well), var(--well)) center / 246px 28px no-repeat, radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); color: var(--ink); font-size: 14px; }
 .my-theme > m-startup > [m-startup-spin] { display: none; }
 .my-theme > m-startup [m-startup-action] { border: 0; border-radius: 0; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); }
-/* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still. */
-.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .6; visibility: visible; pointer-events: none; transition: none; }
+/* Its item in another Margin window (m-page-state="elsewhere"), or not to be shown as it is: the card, still, its shapes
+   faded and its words to be read. */
+.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; transition: none; }
+.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.opening-glass, .opening-icon, .opening-frame, .opening-caret) { opacity: .45; }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-fill { animation: none; transform: scaleX(0); }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening .opening-glass { animation: none; }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-head { white-space: normal; } /* (its words whole: wrapped above the bar) */

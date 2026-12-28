@@ -531,6 +531,14 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// Its card for an item that couldn't be shown (none: no card), and why.
+    pub fn set_failed(&self, label: Option<&str>, app: Option<&str>, why: Option<&str>, now: f64) {
+        let new = self.page.borrow_mut().set_failed(label, app, why);
+        if new {
+            self.settle(now);
+        }
+    }
+
     pub fn set_stuck(&self, why: Option<&str>) {
         let new = self.page.borrow_mut().set_stuck(why);
         if new {

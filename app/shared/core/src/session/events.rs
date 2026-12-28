@@ -7,6 +7,7 @@
 //! forgotten, closed or drawn again is here.
 
 use super::engine_op::EngineOp;
+use super::failed::why;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -48,7 +49,23 @@ impl Core {
                 }
                 return;
             }
-            "quitByUser" | "windowClosed" | "closed" => self.host_gone(host),
+            "quitByUser" | "windowClosed" | "closed" => {
+                let its: Vec<String> =
+                    self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
+                for item in &its {
+                    self.pane_why(item, if kind == "quitByUser" { why::QUIT } else { why::CLOSED });
+                }
+                // (A page's browser gone from under it: its window's card says so.)
+                let page = |i: &String| self.open_item(i).is_some_and(|o| o.profile.is_some());
+                let lost: Vec<(i64, String)> = if kind == "quitByUser" {
+                    let shown = self.read(|s| s.shown.clone());
+                    shown.into_iter().filter(|(_, i)| its.contains(i) && page(i)).collect()
+                } else {
+                    Vec::new()
+                };
+                self.host_gone(host);
+                self.browser_quit(lost);
+            }
             // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
             // showing its item (outside.rs).
             "broughtForward" => return self.bring_forward(host),

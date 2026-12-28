@@ -307,8 +307,11 @@ final class PageCore {
     func setMinimized(_ label: String?, app: String?, restorable: Bool) -> Bool {
         withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_minimized(page, l, ln, lh, a, an, ah, restorable) } }
     }
-    func setOutside(_ label: String?, app: String?) -> Bool {
-        withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_outside(page, l, ln, lh, a, an, ah) } }
+    func setOutside(_ label: String?, app: String?, why: String?) -> Bool {
+        withText(label) { l, ln, lh in withText(app) { a, an, ah in withText(why) { w, wn, wh in margin_page_set_outside(page, l, ln, lh, a, an, ah, w, wn, wh) } } }
+    }
+    func setFailed(_ label: String?, app: String?, why: String?) -> Bool {
+        withText(label) { l, ln, lh in withText(app) { a, an, ah in withText(why) { w, wn, wh in margin_page_set_failed(page, l, ln, lh, a, an, ah, w, wn, wh) } } }
     }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }

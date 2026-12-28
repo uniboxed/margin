@@ -99,7 +99,7 @@ test('the copies of the lists agree', () => {
   assert.deepEqual([...FEATURES].sort(), Object.values(names).sort(), 'app/shared/ui/platform.ts FEATURES');
   assert.deepEqual([...MAC_FEATURES].sort(), list('app/platforms/macos/ffi/src/features.rs').map((f) => names[f]).sort(), 'the Mac\'s, in the tests');
   assert.deepEqual([...WINDOWS_FEATURES].sort(), list('app/platforms/windows/src/features.rs').map((f) => names[f]).sort(), 'Windows\', in the tests');
-  assert.deepEqual(PAGE_BROWSERS, rows.map(({ id, name, engine, tabbed }) => ({ id, name, engine, tabbed })), 'the browsers, in the tests');
+  assert.deepEqual(PAGE_BROWSERS, rows.map(({ id, name, engine, tabbed, bundles }) => ({ id, name, engine, tabbed, bundle: bundles[0] })), 'the browsers, in the tests');
   assert.match(table, /pub const DEFAULT: &str = ALL\[0\]\.id;/);
   assert.equal(DEFAULT_BROWSER, ids[0]);
   // The helper that opens Margin when a browser opens has no core of its own.
