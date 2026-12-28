@@ -84,9 +84,11 @@ func themesScenario() async {
   let pictured = await waitJS(c.webView, inStore + "return !!page?.querySelector('.my-theme') && page.querySelectorAll('.tab .title').length > 1 && page.defaultView.innerWidth === 768")
   let picture = await js(c.webView, inStore + "return JSON.stringify([!!store, card?.textContent ?? null, page?.body?.innerHTML?.length ?? null, page?.defaultView?.innerWidth ?? null])") as? String ?? ""
   check("the theme store draws it itself, from the package the app keeps", pictured, picture)
+  // (Waited for: a card put elsewhere in the list has its drawing made again, and between the two there is none.)
+  let invented = await waitJS(c.webView, inStore + "window.e2eDrawing = page?.defaultView; return page?.querySelector('.tab .title')?.textContent.trim() === 'This week'")
   let ownTabs = await js(c.webView, inStore + "return page?.querySelector('.tab .title')?.textContent.trim() ?? ''") as? String ?? ""
-  check("…over the invented library, never the person's", ownTabs == "This week", ownTabs)
-  _ = await js(c.webView, inStore + "window.e2eDrawing = page?.defaultView; marginApp.receive(JSON.stringify({ type: 'marginPage', page: null })); return true")
+  check("…over the invented library, never the person's", invented, ownTabs)
+  _ = await js(c.webView, "marginApp.receive(JSON.stringify({ type: 'marginPage', page: null })); return true")
   let givenBack = await waitJS(c.webView, "return window.e2eDrawing?.closed === true && marginApp.storeParts() === null")
   check("…given back as the store closes", givenBack)
 
