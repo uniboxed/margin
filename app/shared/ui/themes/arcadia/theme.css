@@ -269,10 +269,6 @@ m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; height: 28px;
 m-page-toolbar[m-developer] button svg { width: 17px; height: 17px; }
 m-page-toolbar[m-developer] .m-tool-url svg { width: 14px; height: 14px; }
 m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
-m-page-toolbar[m-developer] button:disabled { opacity: .6; }
-@container (max-width: 680px) {
-  m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; }
-}
 m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) {
   margin-left: var(--rule); position: relative; --rule: 17px;
 }
@@ -1279,7 +1275,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 6px; padding: 0 4px; border-radius: 4.5px;
   background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.14)); color: inherit; font: inherit; font-size: 10px; font-weight: 700; white-space: nowrap;
 }
-.arcadia :is(m-page-toolbar,m-site-tools) button[aria-expanded=true] { background: color-mix(in srgb,currentColor 10%,transparent); }
+.arcadia :is(m-page-toolbar,m-site-tools) button:is([aria-expanded=true],[aria-busy=true]) { background: color-mix(in srgb,currentColor 10%,transparent); }
 .arcadia m-site-panel {
   --tool-bg: var(--surface); --tool-fg: var(--surface-ink);
   width: min(242px,100vw - 12px); border-radius: 13px;
@@ -1315,13 +1311,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .arcadia m-site-panel.site-card { --badge: oklch(from var(--space-color) .46 min(c, .13) h); }
 }
 .arcadia .site-card strong {
-  display: flex; align-items: center; flex: none; padding: 11px 0 10px; line-height: 17px; opacity: 1; font-size: 14px; font-weight: 700;
+  flex: none; padding: 11px 0 10px; line-height: 17px; opacity: 1; font-size: 14px; font-weight: 700;
 }
-.arcadia .site-card strong button {
-  width: auto; height: 20px; padding: 0 5px; margin-left: auto; border-radius: 5px;
-  font-size: 12px; font-weight: 600; color: var(--surface-link); opacity: 0;
-}
-.arcadia .site-card strong:is(:hover, :focus-within, :has(+ section:hover), :has(+ .site-setting:hover)) button { opacity: 1; }
 .arcadia .site-card section { display: grid; gap: 8px; flex: none; grid-auto-columns: minmax(0,1fr); }
 .arcadia .site-card .site-actions { grid-auto-flow: column; }
 .arcadia .site-card .site-actions + .site-actions { margin-top: 6px; }
@@ -1332,12 +1323,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: linear-gradient(light-dark(white,#ffffff12),transparent);
   box-shadow: 0 1px 5px #0002,inset 0 0 0 .5px color-mix(in srgb,currentColor 35%,transparent);
 }
-.arcadia .site-card .site-actions button:disabled { opacity: 1; }
 .arcadia .site-card .site-actions svg { width: 19px; height: 19px; }
 .arcadia .site-card .site-actions [data-tool=boost] svg { width: 17px; height: 17px; }
 .arcadia .site-card .site-actions [data-tool=camera] svg { width: 21px; height: 21px; }
 .arcadia .site-card .site-actions [data-tool=scan] svg { width: 19px; height: 20px; }
-.arcadia .site-card .site-actions button:disabled svg { opacity: .65; }
 .arcadia .site-card .site-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 6px; }
 .arcadia .site-card .site-manage { grid-column: 1/-1; }
 .arcadia .site-tiles > div { position: relative; }
@@ -2101,6 +2090,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .preview-backdrop:not(.ready) .preview-page { background: var(--panel); pointer-events: auto; }
+/* (Closing over its page: that page's own colour.) */
+.preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--panel)); }
 .preview-backdrop.quick-tab .preview-page { display: none; }
 .preview-backdrop.loading .preview-page::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--panel-fg) 18%, transparent); border-top-color: color-mix(in srgb, var(--panel-fg) 70%, transparent); animation: arcadia-spin 0.9s linear infinite; }
 @keyframes arcadia-preview-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }

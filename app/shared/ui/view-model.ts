@@ -23,7 +23,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
-import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { commandIcon, commandKeys } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
@@ -60,6 +60,8 @@ export type UiState = {
   fullPage?: boolean,
   sidebar?: SidebarState | null,
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
+    /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
+    split?: boolean,
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
@@ -1585,7 +1587,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         kind: item.kind,
         title: item.title ?? '',
         subtitle: item.detail ?? item.subtitle ?? '',
-        badge: item.badge ?? '',
+        badge: (paletteUi.split && item.badge === SWITCH_TO_TAB ? 'Open in Split View' : item.badge) ?? '',
         // The badge's space's color ('' for Archived, Search…): a tag can match that space's chip.
         spaceColor: item.spaceColor ?? '',
         emoji: item.emoji ?? '',

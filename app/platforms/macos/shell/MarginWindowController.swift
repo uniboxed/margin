@@ -3865,13 +3865,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private static let toolbarAX = SafariChromeAX()
     private var toolInFlight = false
     private var toolHandoff: Int?
+    private var sharing: PageShare? // (its menu, while it's open)
 
     // The click and the menu closing both normally raise the hosted page. A
     // native tool takes the keyboard itself. Cancel only pending hand-backs
     // from before this request, including one scheduled on Space return.
     func pageWillSendTool(_ payload: JSONObject) {
-        guard let hosted, pageState == .shown, let action = payload["action"] as? String,
-              let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return }
+        guard let hosted, pageState == .shown, let action = payload["action"] as? String else { return }
+        // (Share's menu is Margin's own: the keys stay for it.)
+        if action != "share" { guard let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return } }
         pressGeneration &+= 1
         backLook += 1
         toolHandoff = pageWantsKeyboard ? hosted : nil
@@ -3881,7 +3883,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // including a split's secondary pane. Never copy a card thumbnail or send image bytes into theme DOM.
     private func pageTool(_ payload: JSONObject) async -> JSONObject {
         let unavailable: JSONObject = ["ok": true, "result": false]
-        guard !toolInFlight, let session = (owner?.source as? LibraryWindowSource)?.session,
+        // (Another one of these under way: no error, that one goes on.)
+        guard !toolInFlight else { return ["ok": true, "result": "busy"] }
+        guard let session = (owner?.source as? LibraryWindowSource)?.session,
               let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
               let open = session.open[item], let profile = open.profile, let target = session.engine.target(ofWindow: session.engine.shownWindow ?? 0), target.id == open.host, target.copyWindow != nil,
               let action = payload["action"] as? String, let url = payload["url"] as? String,
@@ -3896,7 +3900,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard current() else { return unavailable }
         toolInFlight = true
         defer { toolInFlight = false }
-        if action == "screenshot" {
+        if action == "share" {
+            guard let box = PageShare.box(payload["at"]), !options.harness, !PrivateCalls.inTests else { return unavailable }
+            let share = PageShare(address, title: String((payload["title"] as? String ?? "").prefix(300))) { [weak self] in
+                guard let self else { return }
+                sharing = nil
+                if appActive() { keysBack("the share menu closed") } // (else what was picked is in front)
+            }
+            sharing = share
+            activate("the share menu")
+            share.show(under: box, of: webView)
+            return ["ok": true, "result": true]
+        }
+        // (Its words are read from the same picture.)
+        if action == "screenshot" || action == "text" {
             guard let window = target.itemPage == nil ? session.safariWindows[SafariKey(profile, open.host.safariRole)] : session.engine.copyWindow(of: number),
                   let tabId = session.safariTabs[item] else { return unavailable }
             let answer = await session.links.request(profile: profile, "hostPicture", [
@@ -3904,10 +3921,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             ])
             guard answer.error == nil, let result = answer.result, result["screenshot"] as? Bool == true,
                   let data = result["data"] as? String, current(), session.safariTabs[item] == tabId,
-                  let image = Self.toolbarImage(data), !PrivateCalls.inTests else { return unavailable }
+                  let picture = Self.toolbarPicture(data), !PrivateCalls.inTests else { return unavailable }
             let pasteboard = NSPasteboard.general
+            if action == "text" {
+                guard let lines = await Task.detached(priority: .userInitiated, operation: { PageText.lines(in: picture.bytes) }).value else { return unavailable }
+                guard !lines.isEmpty else { return ["ok": true, "result": "no text"] }
+                pasteboard.clearContents()
+                return ["ok": true, "result": pasteboard.setString(lines.joined(separator: "\n"), forType: .string)]
+            }
             pasteboard.clearContents()
-            return ["ok": true, "result": pasteboard.writeObjects([image])]
+            return ["ok": true, "result": pasteboard.setData(picture.bytes, forType: NSPasteboard.PasteboardType(picture.type))]
         }
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
         if let its = target.itemPage { return ["ok": true, "result": await browserTool(tool, its.browser, profile, item, number, session) { current($0) }] }
@@ -3986,15 +4009,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
-    static func toolbarImage(_ text: String) -> NSPasteboardItem? {
+    // A picture a copy sent, checked: a whole JPEG or PNG.
+    static func toolbarPicture(_ text: String) -> (bytes: Data, type: String)? {
         guard text.utf8.count <= 16 * 1024 * 1024,
               let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
               let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
               let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1,
               CGImageSourceGetStatus(source) == .statusComplete,
               let type = CGImageSourceGetType(source) as String?, type == (prefix.contains("png") ? "public.png" : "public.jpeg") else { return nil }
-        let item = NSPasteboardItem()
-        return item.setData(bytes, forType: NSPasteboard.PasteboardType(type)) ? item : nil
+        return (bytes, type)
     }
 
     // The panel owns the path. The page only supplies an initial name and one of two export formats.
