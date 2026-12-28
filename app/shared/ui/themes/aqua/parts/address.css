@@ -27,7 +27,7 @@
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .address-bar { order: 4; flex: 1; min-width: 0; margin: 4px 0 0 8px; }
 .arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .address-bar { margin: 4px 8px 0 2px; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .address-word { display: block; position: absolute; left: 0; right: 0; top: 24px; color: var(--k-fg); font: 400 10.5px/13px var(--k-font); text-align: center; pointer-events: none; }
-.arcadia.aqua.creating .margin-sidebar .address-bar { visibility: hidden; }
+.arcadia.aqua.creating .margin-sidebar :is(.address-bar, .address-tools) { visibility: hidden; }
 .arcadia.aqua[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
 .arcadia.aqua[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
 @container (max-width: 520px) { .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .address-word { display: none; } }
