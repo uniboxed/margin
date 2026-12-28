@@ -25,7 +25,7 @@
                             <span class="label">{{f.label}}</span>
                             <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
                           </span>
-                          <m-if test="f.isToggle"><input class="toggle" m-input="setting-toggle"></m-if>
+                          <m-if test="f.isToggle"><input class="toggle" m-input="setting-toggle"><span class="state" aria-hidden="true">{{f.state}}</span></m-if>
                           <m-if test="f.isChoice"><select class="choice" m-input="setting-choice"></select></m-if>
                           <m-if test="f.isNumber"><input class="number" m-input="setting-number"></m-if>
                           <m-if test="f.isColor"><input class="color" m-input="setting-color"></m-if>

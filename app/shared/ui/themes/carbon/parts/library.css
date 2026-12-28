@@ -73,7 +73,7 @@
 
 /* Nothing in it: at the start of the page, as Carbon has it: the place's sign, a heading, a line, what to do. */
 .arcadia .lib-empty { display: flex; flex-direction: column; align-items: flex-start; padding: 32px 16px 48px; }
-.arcadia .lib-empty-line { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 24px; background: var(--c-layer); color: var(--c-line); }
+.arcadia .lib-empty-line { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 24px; color: var(--c-line); }
 .arcadia.carbon .library .lib-empty-line svg.k-i { width: 32px; height: 32px; }
 .arcadia .lib-empty-title { font: 400 20px/28px var(--k-font); }
 .arcadia .lib-empty-text { max-width: 320px; margin: 8px 0 0; color: var(--c-text2); font: 400 14px/20px var(--k-font); text-wrap: pretty; }

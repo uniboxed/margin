@@ -106,7 +106,7 @@
 .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon, .cell-site) { display: none; }
 
 /* Clear: a ghost button at the end of Today's heading, while the pointer is in the sidebar. */
-.margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 0; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--c-sel); color: var(--c-link); font: 400 14px/18px var(--k-font); }
+.margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 1px; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--c-sel); color: var(--c-link); font: 400 14px/18px var(--k-font); }
 .margin-sidebar:hover .clear, .arcadia.m-dragging .margin-sidebar .clear, .margin-sidebar .clear:focus-visible { display: flex; }
 .arcadia.m-dragging .margin-sidebar .clear { pointer-events: none; }
 .margin-sidebar .clear:hover { background: var(--c-selh); }

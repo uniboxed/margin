@@ -50,11 +50,13 @@
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--c-fill); color: #ffffff; }
   .ui-tool[data-tool="pin"]:not(.site-tiles *) { width: 40px; padding: 0; justify-content: center; }
   .ui-tool.ui-on { box-shadow: none; }
-  .ui-title { padding: 0 16px; }
+  .ui-title { padding: 8px 16px; }
   .ui-note { padding-inline: 16px; }
   .site-setting .ui-note { padding: 0; }
   .site-actions .ui-button, .site-tiles .ui-button { height: 48px; padding: 0; border-radius: 0; background: var(--c-layer); color: var(--c-text); }
   .site-actions .ui-button:hover, .site-tiles .ui-button:hover { background: var(--c-hover); }
   .site-actions .ui-button:active, .site-tiles .ui-button:active { background: var(--c-press); }
-  .site-tiles .ui-button.site-pin { height: 64px; }
+  .site-tiles .ui-button { height: 64px; }
+  .site-tiles .ui-button.site-manage { height: 48px; }
+  .site-tiles .ui-button[data-tool="pin"] { height: 24px; }
 }
