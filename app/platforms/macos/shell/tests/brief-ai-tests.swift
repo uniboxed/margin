@@ -3,7 +3,7 @@
 // printed read whole, the exit, a time limit kept, a program that never reads its stdin, only the two CLIs looked
 // for); a key that isn't there stopping a request before it's sent; the on-device model's schema made from Margin's.
 
-import Foundation
+import AppKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -36,6 +36,21 @@ func briefAITests() {
             let limit = Date().addingTimeInterval(3)
             while chat.busy && Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
             return !chat.busy
+        }
+        // Its panel in the look of the space's theme, and in the new one as that changes: the conversation stays.
+        do {
+            let shade = Dictionary(uniqueKeysWithValues: OwnLook.needed.map { ($0, "#808080" as Any) })
+            func look(_ mode: String, _ r: Int) -> OwnLook? { OwnLook(["theme": "t", "mode": mode, "r": r, "light": shade, "dark": shade] as JSONObject) }
+            let parent = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 900, height: 700), styleMask: .borderless, backing: .buffered, defer: true)
+            let panel = SmartChatPanel(chat, beside: parent, look: look("light", 4))
+            let first = (panel.appearance?.name, panel.contentView?.layer?.cornerRadius)
+            chat.draft = "half a question"
+            panel.wear(look("dark", 9))
+            check("Ask in the look of the space's theme, and in its new one while it's open, what was typed kept",
+                  first.0 == .aqua && first.1 == 4 && panel.appearance?.name == .darkAqua && panel.contentView?.layer?.cornerRadius == 9 && panel.worn.look?.dark == true && chat.draft == "half a question")
+            panel.wear(nil)
+            check("Ask with no theme's look: the system's", panel.appearance == nil && panel.contentView?.layer?.cornerRadius == 16 && panel.worn.look == nil)
+            parent.close()
         }
         chat.draft = " "
         chat.send()

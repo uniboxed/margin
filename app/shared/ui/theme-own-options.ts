@@ -52,7 +52,7 @@ const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[he
 const exchange = (from: string, to: string): Paint => swap(Object.fromEntries(from.match(/.{6}/g)!.map((c, i) => [`#${c}`, `#${to.slice(i * 6, i * 6 + 6)}`])));
 /** Macintosh's two values as another screen has them: its icons, black and white over that, as dim, and what's said on the accent as its paper. */
 const tinted = (value: string, name: string, map: Record<string, string>, dim: string, paper: string): Choice => ({ ...scheme(value, name, swap(map)),
-  css: (css) => decl(decl(css, ['--bit'], (v) => `${v} brightness(${dim})`), ['--on-accent'], () => `oklch(from var(--accent) clamp(.2, (0.67 - l) * 1000, ${paper})`) });
+  css: (css) => decl(decl(css, ['--bit', '--bit-pic'], (v) => `${v} brightness(${dim})`), ['--on-accent'], () => `oklch(from var(--accent) clamp(.2, (0.67 - l) * 1000, ${paper})`) });
 /** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
 const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
   (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c,\s*([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)

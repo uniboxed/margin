@@ -27,11 +27,14 @@ export function spaceThemeId(space: { theme?: string } | null | undefined, setti
   return PACKAGE_THEMES[0];
 }
 
-/** Whether space `id` is drawn dark where its background says neither: as its theme was given a light or dark
- *  (ui/theme-options.ts; Margin.app's web view is drawn in it too), else as the system is. */
-export function spaceDark(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any, system: boolean): boolean {
+/** The light or dark space `id`'s theme was given (ui/theme-options.ts; Margin.app's web view is drawn in it too); null: none. */
+export function spaceScheme(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any): 'light' | 'dark' | null {
   const space = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s) => s?.id === id) : null;
-  const scheme = space ? schemeOf(state!.settings, spaceThemeId(space, state!.settings, features)) : null;
+  return space ? schemeOf(state!.settings, spaceThemeId(space, state!.settings, features)) : null;
+}
+/** Whether space `id` is drawn dark where its background says neither: as its theme's, else as the system is. */
+export function spaceDark(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any, system: boolean): boolean {
+  const scheme = spaceScheme(state, id, features);
   return scheme ? scheme === 'dark' : system;
 }
 

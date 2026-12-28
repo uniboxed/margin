@@ -81,7 +81,11 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     private var pinchSaid = false
     /// The theme's look for it (OwnLook.swift): in its page's `hello`, and told as it changes (`pipLook`).
     var look: OwnLook? {
-        didSet { if ready, look?.json != oldValue?.json { tell(#"{"type":"pipLook","look":\#(look?.json ?? "null")}"#) } }
+        didSet {
+            guard look?.json != oldValue?.json else { return }
+            panel?.appearance = look?.appearance
+            if ready { tell(#"{"type":"pipLook","look":\#(look?.json ?? "null")}"#) }
+        }
     }
     /// Where its place is kept (nil: nowhere, a test's).
     var defaults: UserDefaults? = .standard
@@ -140,6 +144,8 @@ final class PipPanelController: NSObject, OverlayPageOwner {
         pages.bridge.register(webView, self)
         let said = OverlaySystemAppearance.set(true, for: webView)
         if said != "on" { Diagnostics.note("picture in picture: system appearance \(said) (its plain look)") }
+        // (With that on and the Mac dark, WebKit draws `color-scheme: light` dark all the same: a light space's buttons were dark.)
+        panel.appearance = look?.appearance
         panel.contentView = webView
         self.panel = panel
         self.webView = webView

@@ -101,9 +101,17 @@ func marginWindowTests() {
 
     // ---- Margin made active with ⌘ held: macOS's ⌘`, or ⌘O in a small window on another Desktop (2026-12-28) ----
     do {
-        let turn = MarginWindowController.isTurn
-        check("made active with ⌘ held on its own Desktop: macOS's ⌘`; not without ⌘", turn(true, true, nil) && turn(true, true, 5) && !turn(true, false, nil))
-        check("made active with ⌘ held from another Desktop, and again as its own arrives: no turn, it goes there", !turn(false, true, nil) && !turn(true, true, 0.6))
+        // (Each activation: whether its Desktop is seen, ⌘ held, Margin's own asking; when. The last one's answer.)
+        func turn(_ all: (Bool, Bool, Bool, TimeInterval)...) -> Bool {
+            var a = MarginWindowController.Activations(), last = false
+            for (seen, command, asked, at) in all { last = a.isTurn(seen: seen, command: command, asked: asked, at: at) }
+            return last
+        }
+        check("made active with ⌘ held on its own Desktop: macOS's ⌘`; not without ⌘", turn((true, true, false, 9)) && !turn((true, false, false, 9)))
+        check("made active with ⌘ held from another Desktop, and again as its own arrives: no turn, it goes there",
+              !turn((false, true, false, 9)) && !turn((false, true, false, 9), (true, true, false, 9.6)))
+        check("the ⌘` after that is one, and after its Dock icon at once", turn((false, true, false, 9), (true, true, false, 11)) && turn((false, false, false, 9), (true, true, false, 9.9)))
+        check("made active by its own asking with ⌘ held, its Desktop in view (a small window on another display): no turn", !turn((true, true, true, 9)))
     }
 
     // ---- nothing shown and Margin in front: the keys are the sidebar's (2026-12-28: ⌘Z after Clear went to an empty window) ----

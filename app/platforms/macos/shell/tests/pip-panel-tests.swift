@@ -178,6 +178,19 @@ private func pipPresenceFront() {
         check("pip panel: a gesture record made for the tap", false)
     }
 
+    // A theme's look, light on a dark Mac or the other way: the panel is that for its page's glass, colours and `light-dark()`.
+    do {
+        let shade = Dictionary(uniqueKeysWithValues: OwnLook.needed.map { ($0, "#808080" as Any) })
+        func look(_ mode: String?) -> OwnLook? { OwnLook(["theme": "t", "mode": mode ?? NSNull(), "light": shade, "dark": shade] as JSONObject) }
+        pip.look = look("light")
+        let light = pip.panel?.appearance?.name, told = pip.pushed.last { $0.hasPrefix(#"{"type":"pipLook""#) } != nil
+        pip.look = look("dark")
+        let dark = pip.panel?.appearance?.name
+        pip.look = look(nil)
+        check("pip panel: as light or dark as the theme's look says, told to its page", light == .aqua && dark == .darkAqua && pip.panel?.appearance == nil && told, "\(light?.rawValue ?? "-") \(dark?.rawValue ?? "-")")
+        pip.look = nil
+    }
+
     // Its place kept for the next one: its page's word kept as said, and given back in its `hello`.
     let suite = testSuite("pip")
     pip.defaults = UserDefaults(suiteName: suite)

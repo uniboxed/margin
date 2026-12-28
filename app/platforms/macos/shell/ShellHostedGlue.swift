@@ -311,6 +311,7 @@ extension Shell {
         // 20:20:59, "Safari still active after 500 ms", the woken window then came up in full screen): Margin made the
         // window server's front process too, as a click on its window would (`makeMarginFront`, the menu bar's way).)
         session.activateMargin = { [weak self] in
+            self?.marginWindows?.asksFront()
             NSApp.activate()
             if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
         }
@@ -378,6 +379,9 @@ extension Shell {
         }
         windows.switching = { [weak self] in self?.host?.switching ?? false }
         windows.onIntelligence = { [weak self] controller, tab in self?.showChat(controller, tab: tab) }
+        windows.onLook = { [weak self] controller in
+            if let chat = self?.chatPanel, chat.source.window == controller.id { chat.wear(controller.look) }
+        }
         windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in

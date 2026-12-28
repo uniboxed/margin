@@ -359,7 +359,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         }
         webView.onPress = { [weak self] phase, at, local in self?.pressed(phase, at: at, local: local) }
         webView.takesEditKeys = { [weak panel] in panel?.allowKey == true }
-        panel.lostKey = { [weak self] in self?.pressedElsewhere() }
+        panel.lostKey = { [weak self] in self?.lostKeys() }
         pages.bridge.register(webView, self)
         panel.contentView = webView
         self.panel = panel
@@ -441,6 +441,14 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
     // A press in another window, or the keys gone to one: its menu closes.
     func pressedElsewhere() { if room != nil || typing { tell(#"{"type":"pressOutside"}"#) } }
+    // (The press that opens it also brings its window in front, which gets the keys a moment later: taken back, the menu left
+    // open. It closed at once, 2026-12-28.)
+    private func lostKeys() {
+        guard typing, ProcessInfo.processInfo.systemUptime - frontedAt < 1, NSEvent.pressedMouseButtons == 0,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return pressedElsewhere() }
+        DispatchQueue.main.async { [weak self] in if let self, typing { panel?.makeKey() } }
+    }
+    private var frontedAt = -Double.infinity
 
     private func tellRoom() {
         tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(sky?.cornerRadii(of: window)?.first ?? QuickBarMath.defaultRadius))}"#)
@@ -465,9 +473,15 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private func comesFront() {
         guard let ax, let owner, !owner.isFront(self) else { return }
         let (pid, window) = (pid, window), alone = owner.becomesFront(pid, window)
-        hand.press { [weak owner] in
+        frontedAt = ProcessInfo.processInfo.systemUptime
+        hand.press { [weak self, weak owner] in
             let raised = QuickBarAX.raise(ax)
-            DispatchQueue.main.async { MainActor.assumeIsolated { if alone || raised { owner?.takesKeys(pid, window, alone) } } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard alone || raised, !(alone && self?.typing == true) else { return } // (its menu's field has them by now)
+                    owner?.takesKeys(pid, window, alone)
+                }
+            }
         }
     }
 

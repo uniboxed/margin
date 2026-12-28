@@ -9,6 +9,7 @@ import { contrast, hexToRgb, oklchOf } from '../app/shared/ui/color.ts';
 import { ownOptions, painted, paintText } from '../app/shared/ui/theme-own-options.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { panelScheme } from '../app/shared/ui/easel-style.ts';
+import { builtinThemeCss } from '../scripts/build.ts';
 import { optionCount } from '../app/shared/ui/theme-store/options.ts';
 import { storeThemes } from '../app/shared/ui/theme-store/entries.ts';
 
@@ -111,6 +112,14 @@ test('a color scheme: every way a color is written, painted; words on it as easy
       assert.match(p(before.color), /^#[0-9a-f]{6}$/);
     }
   }
+});
+
+test('Macintosh on another screen: every filter that draws its icons in its two values is as dim', () => {
+  const sheet = builtinThemeCss('macintosh'), filters = (css: string) => css.match(/--bit[\w-]*:[^;{}]*/g)!;
+  assert.ok(filters(sheet).length >= 2);
+  const screens = ownOptions('macintosh').find((o) => o.id === 'palette')!.choices.filter((c) => c.value !== null);
+  assert.equal(screens.length, 2);
+  for (const c of screens) for (const f of filters(c.css!(sheet))) assert.match(f, /invert\(1\) brightness\(\.\d+\)$/, `${c.name}: ${f}`);
 });
 
 test('one theme\'s own options: each named, none twice, none of the shared ones\', and the person\'s own accent over a scheme', () => {

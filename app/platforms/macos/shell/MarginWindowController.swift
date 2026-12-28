@@ -1516,7 +1516,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (AppKit gives them to one as a menu of Margin's closes too, and to the same one each time Margin came in front after,
     // without asking `canBecomeKey`: taken for a turn, it put the page in front, and the menu just opened closed. They're
     // given up then, 2026-12-23.)
-    private var turnPressed: Bool { turn != nil || CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) && owner?.menuOpenLately != true }
+    private var turnPressed: Bool {
+        turn != nil || CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) && owner?.menuOpenLately != true && owner?.askedLately != true
+    }
     func stopHasKeys() {
         if turn != nil { return awaitTurn() }
         guard NSApp.isActive else { return }
@@ -1530,9 +1532,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // nobody's, the stops in their places again.)
         DispatchQueue.main.async { [weak self] in
             guard let self, !isClosed, stopIsKey else { return }
-            if owner?.turns(from: self) == true { return owner?.front?.stopsLetGo() ?? () }
-            if hosted != nil, pageState == .shown { return owner?.desktop?.turnOn(Self.serverOrder()) ?? () }
+            // (With nothing shown, given up before the next window comes: still the stop's then, macOS put Margin back in front
+            // with it as the person next went to another app, 2026-12-28.)
             stopsLetGo()
+            if owner?.turns(from: self) == true { return owner?.front?.stopsLetGo() ?? () }
+            if hosted != nil, pageState == .shown { owner?.desktop?.turnOn(Self.serverOrder()) }
         }
     }
     // (Kept by a stop as the next Margin window came in front with nothing to show, its next ⌘` went from there: nowhere, then to
@@ -1717,16 +1721,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // after (up to 50): waited for. ⌘ is still held then, as it isn't after a click on Margin's Dock icon or ⌘Tab. (On another
     // Desktop it's held for something else, a small window's ⌘O, a launcher's shortcut: Margin stayed there unseen, 2026-12-28.
     // Nor as its Desktop arrives after that, macOS making Margin active once more: taken for a turn, it had macOS bring Margin
-    // back in front as the person next went to another app.)
+    // back in front as the person next went to another app. Nor when Margin itself asked to be in front, `asked`: its Desktop
+    // is in view as a small window's on another display.)
     private var turn: (from: [Int], since: Date)?
-    private var calledAway: Date? // made active with another Desktop shown
-    static let arrives: TimeInterval = 1.5
-    static func isTurn(seen: Bool, command: Bool, sinceCalled: TimeInterval?) -> Bool { seen && command && sinceCalled.map { $0 > arrives } != false }
+    struct Activations {
+        static let arrives: TimeInterval = 1.5
+        private var away = -Double.infinity // made active with another Desktop shown, ⌘ held
+        mutating func isTurn(seen: Bool, command: Bool, asked: Bool, at now: TimeInterval) -> Bool {
+            let arriving = now - away <= Self.arrives
+            away = !seen && command ? now : -.infinity
+            return seen && command && !asked && !arriving
+        }
+    }
+    private var active = Activations()
     func turnBegins() {
-        guard options.onDesktop, !isClosed, hosted != nil, pageState == .shown, !NSApp.isActive, !options.harness else { return }
-        let seen = isSeen, called = calledAway.map { Date().timeIntervalSince($0) }
-        calledAway = seen ? nil : Date()
-        guard Self.isTurn(seen: seen, command: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), sinceCalled: called) else { return stopsOpen(false) }
+        guard options.onDesktop, !isClosed, !NSApp.isActive, !options.harness else { return }
+        let asked = owner?.askedLately == true
+        let turns = active.isTurn(seen: isSeen, command: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), asked: asked, at: ProcessInfo.processInfo.systemUptime)
+        guard asked || hosted != nil && pageState == .shown else { return }
+        guard turns else { return stopsOpen(false) }
         turn = (Self.serverOrder(), Date())
         awaitTurn()
     }
@@ -4664,10 +4677,17 @@ final class MarginWindows {
         return p
     }()
     private var pipMade = false
-    /// A window's page said what its theme draws Margin's own windows in: picture in picture's now.
+    /// A window's page said what its theme draws Margin's own windows in: picture in picture's now, and Ask's beside it.
     func looked(_ controller: MarginWindowController) {
         if pipMade, controller === front ?? controllers.first { pip.look = controller.look }
+        onLook?(controller)
     }
+    var onLook: ((MarginWindowController) -> Void)?
+    /// Margin asks macOS to be the app in front. With ⌘ held (⌘O or ⌘↩ in a small window) that looks like macOS's own ⌘` for a
+    /// moment: `askedLately`, no turn.
+    func asksFront() { askedFront = CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) ? ProcessInfo.processInfo.systemUptime : -.infinity }
+    private var askedFront = -Double.infinity
+    var askedLately: Bool { ProcessInfo.processInfo.systemUptime - askedFront < MarginWindowController.Activations.arrives }
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }
@@ -5444,6 +5464,7 @@ final class MarginWindows {
 
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
+        if pipMade { pip.look = controller.look } // (its own space's theme, told while another window was in front)
         usedAt[controller.id] = (usedAt.values.max() ?? 0) + 1
         for c in controllers { c.sayFront() }
         onKey?(controller.id)

@@ -15,7 +15,7 @@
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
-import { newSpaceTheme, spaceDark, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
@@ -510,6 +510,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return stored;
     }
     return ahead.value;
+  }
+  // The light or dark the space shown is drawn in whatever the Mac is: its background's, one with nothing drawn too, or its
+  // theme's; null: the system's.
+  function shownScheme(): 'light' | 'dark' | null {
+    const drawn = view.rootElement()?.getAttribute('m-appearance') ?? backgroundShown(vm?.space)?.appearance;
+    return drawn === 'light' || drawn === 'dark' ? drawn : spaceScheme(host.getState() as any, vm?.space?.id, (host.platform as any)?.features);
   }
   // The theme's panel the sidebar floats in (m-ground="float"), once looked up.
   let groundPanel: HTMLElement | null = null;
@@ -2707,10 +2713,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  space shown; null: it says nothing. An imported theme's: its colours and corners. */
     ownLook(): OwnLook | null {
       const root = destroyed ? null : view.rootElement();
-      return root && readOwnLook(root, themeInfo.id, { plain: !theme.own });
+      return root && readOwnLook(root, themeInfo.id, { plain: !theme.own, mode: shownScheme() });
     },
     /** What that look hangs on: read again as this changes. */
-    ownLookKey: () => JSON.stringify([themeInfo.id, view.rootElement()?.getAttribute('m-appearance') ?? null, vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.id] ?? null]),
+    ownLookKey: () => JSON.stringify([themeInfo.id, shownScheme(), vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.id] ?? null]),
     /**
      * The ground above the window (`above` points of it, and the window's first `below`, none where the page card starts
      * sooner): ui/top-ground.ts. The ground of the space shown, the one's sliding in over it as far as it's come.

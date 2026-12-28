@@ -13,6 +13,9 @@ export function ownMenusOnly(root: Document | ShadowRoot) {
     seen.add(e);
     const at = e.composedPath()[0] as Element | undefined;
     if (e.defaultPrevented || at?.closest?.(FIELDS)) return;
+    // (WebKit tells nobody what's selected in a closed root: there, words that can be. It selects the one pressed; with none, the
+    // app's web view leaves its menu out.)
+    if (at && !('getSelection' in root)) { if (getComputedStyle(at).webkitUserSelect === 'text') return; }
     const words = (root as Document).getSelection?.();
     if (at && words && !words.isCollapsed && words.containsNode(at, true)) return;
     e.preventDefault();

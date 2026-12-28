@@ -432,14 +432,27 @@ private struct ChatView: View {
     }
 }
 
+// Its look, which can change with the space's colour while it's open: the conversation stays.
+final class SmartChatLook: ObservableObject {
+    @Published var look: OwnLook?
+    init(_ look: OwnLook?) { self.look = look }
+}
+private struct ChatRoot: View {
+    @ObservedObject var worn: SmartChatLook
+    let chat: ChatView
+    var body: some View { chat.owned(worn.look, ground: .clear) }
+}
+
 final class SmartChatPanel: NSPanel {
     let chat: SmartChat
+    let worn: SmartChatLook
     var source: ChatSource { chat.source }
     var dismissed: (() -> Void)?
     override var canBecomeKey: Bool { true }
 
     init(_ model: SmartChat, beside parent: NSWindow, look: OwnLook? = nil) {
         chat = model
+        worn = SmartChatLook(look)
         let area = parent.frame.insetBy(dx: 14, dy: 14)
         let width = min(380, area.width)
         let rect = NSRect(x: area.maxX - width, y: area.minY, width: width, height: area.height)
@@ -452,14 +465,19 @@ final class SmartChatPanel: NSPanel {
         level = parent.level
         collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
         minSize = NSSize(width: 320, height: 400)
-        contentView = NSHostingView(rootView: ChatView(chat: model) { [weak self] in self?.close() }.owned(look, ground: .clear))
+        contentView = NSHostingView(rootView: ChatRoot(worn: worn, chat: ChatView(chat: model) { [weak self] in self?.close() }))
         contentView?.wantsLayer = true
-        contentView?.layer?.cornerRadius = look.map { min($0.r, 24) } ?? 16
         contentView?.layer?.masksToBounds = true
-        contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         isOpaque = false
         backgroundColor = .clear
+        wear(look)
+    }
+
+    func wear(_ look: OwnLook?) {
+        if worn.look?.json != look?.json { worn.look = look }
         appearance = look?.appearance
+        contentView?.layer?.cornerRadius = look.map { min($0.r, 24) } ?? 16
+        effectiveAppearance.performAsCurrentDrawingAppearance { contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor }
     }
 
     func checkSource() { if !chat.current() { close() } }

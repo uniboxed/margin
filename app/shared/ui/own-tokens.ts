@@ -113,8 +113,8 @@ export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: stri
 }
 
 /** The look as the theme's root has it now. The values are read on an element of the page's own, never drawn: nothing is put
- *  in the theme's. */
-export function readOwnLook(root: Element, theme: string, options?: { plain?: boolean }): OwnLook | null {
+ *  in the theme's. `mode`: the light or dark its space is drawn in (none given: as the Mac is). */
+export function readOwnLook(root: Element, theme: string, { mode = null, ...options }: { plain?: boolean, mode?: OwnLook['mode'] } = {}): OwnLook | null {
   const doc = root.ownerDocument, win = doc.defaultView!, own = win.getComputedStyle(root);
   if (!own.getPropertyValue('--own-paper').trim()) return null;
   // (A colour computed in another space, `oklch(…)`: as it's painted.)
@@ -133,8 +133,8 @@ export function readOwnLook(root: Element, theme: string, options?: { plain?: bo
   probe.hidden = true;
   doc.documentElement.append(probe);
   try {
-    const now = win.getComputedStyle(probe), mode = root.getAttribute('m-appearance');
-    return ownLook(theme, mode === 'light' || mode === 'dark' ? mode : null, (token) => own.getPropertyValue(token), (property, value, dark) => {
+    const now = win.getComputedStyle(probe);
+    return ownLook(theme, mode, (token) => own.getPropertyValue(token), (property, value, dark) => {
       const set = property.startsWith('border-top-') && property !== 'border-top-left-radius' ? 'border-top' : property;
       probe.style.cssText = `color-scheme:${dark ? 'dark' : 'light'}`;
       // (A value that isn't one for this property is no style at all: nothing said.)

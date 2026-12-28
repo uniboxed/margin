@@ -26,6 +26,20 @@ Seen while going through the app on the real screen.
   flat and on round themes (only square corners with two different colours have them); the light half read as dark with the Mac dark; "Opened by you" and Omarchy's
   title cut at their ends.
 
+A second reading of these fixes found what they left or brought:
+
+- **The look's light or dark** was only known for a space with colours or a picture: a space (or a theme) set to Light or Dark alone had the quit question,
+  Ask and picture in picture as the Mac is. Picture in picture's buttons were dark in a light space on a dark Mac, and in Helvetica (its page read the
+  theme's list of fonts where it's still text). It kept the look of the window that spoke last, with two windows in spaces of different themes, and
+  an open Ask kept its colours as the space's changed.
+- **⌘O in a small window on another display,** Margin's Desktop in view on the first, was still taken for macOS's ⌘`: not when Margin itself asked to be in front.
+  And a ⌘` right after coming back by the Dock icon did nothing for 1.5 s: that wait is only for a ⌘ held as Margin was called.
+- **After ⌘` from a Margin window with nothing shown to one with a page,** the next switch to another app was undone 14 ms later: macOS gave the keys back to
+  the invisible window ⌘` lands on, and Margin in front with it. It gives them up before the next window comes.
+- **A small window's menu closed at once** when the press that opened it also brought the window in front: its window got the keys a moment later. The menu takes them back.
+- **Macintosh on Phosphor or Portable** had sites' and apps' icons in full white: dimmed with the rest again.
+- **Selected words in the theme store** had lost their right-click menu in WebKit, which tells nobody of a selection in a closed root.
+
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 
 **Looked at, right as it is:** a new folder made right before a quit, a stop signal and a hard kill was there after each start; the window's three buttons; Margin put away and back; Cloth, Burn and Ripple, 60 frames a second each.

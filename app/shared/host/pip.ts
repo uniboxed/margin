@@ -45,7 +45,8 @@ function dress(look: OwnLook | null) {
   typed.add(look.theme);
   void post('themePackage', { id: look.theme }).then((text) => {
     const pkg = typeof text === 'string' ? JSON.parse(text) : null;
-    for (const f of pkg?.manifest?.fonts ?? []) {
+    const own = typeof pkg?.manifest === 'string' ? JSON.parse(pkg.manifest) : null; // (its theme.json, as text)
+    for (const f of own?.fonts ?? []) {
       if (f.family !== family || !pkg.files?.[f.file]) continue;
       const bytes = Uint8Array.from(atob(pkg.files[f.file]), (c) => c.charCodeAt(0));
       document.fonts.add(new FontFace(family, bytes, { weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}) }));

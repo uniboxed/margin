@@ -13,12 +13,15 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { scaled } from '../support/wait.ts';
 import { PIP } from '../../app/shared/ui/pip-motion.ts';
+import { themePackage } from '../../scripts/build.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
   stdin: { contents: `import { createPip } from './pip.ts'; globalThis.createPip = createPip;`, resolveDir: fileURLToPath(new URL('../../app/shared/ui/', import.meta.url)), sourcefile: 'entry.ts', loader: 'ts' },
   bundle: true, format: 'iife', write: false, target: 'es2022',
 }).outputFiles[0].text;
+
+const hostPage = buildSync({ entryPoints: [fileURLToPath(new URL('../../app/shared/host/pip.ts', import.meta.url))], bundle: true, format: 'iife', write: false, target: 'es2022' }).outputFiles[0].text;
 
 // Two displays' visible frames (points from the top left of the main display): the main one under its menu bar and
 // above its Dock, and a second to its right.
@@ -276,6 +279,27 @@ for (const [name, engine] of ENGINES) {
     } finally {
       await browser.close();
     }
+  });
+
+  test(`picture in picture's page in ${name}: in the theme's look and its own font, from the package the app answers with`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      // (As Margin.app answers `themePackage`: the package's text, its theme.json text in that.)
+      const pkg = JSON.stringify(themePackage('ubuntu')), family = JSON.parse(JSON.parse(pkg).manifest).fonts[0].family as string;
+      const shade = { paper: '#ffffff', ink: '#111111', muted: '#444444', line: '#cccccc', surface: '#ffffff', key: '#1144aa', onKey: '#ffffff', button: '#eeeeee', onButton: '#111111', main: '#1144aa', onMain: '#ffffff', rim: '#cccccc', buttonRim: '#cccccc' };
+      const look = { theme: 'ubuntu', mode: 'light', r: 12, buttonR: 6, rim: 1, buttonRim: 0, font: [family, 'system-ui'], light: shade, dark: shade };
+      await page.evaluate((text) => {
+        (window as any).asked = [];
+        (window as any).webkit = { messageHandlers: { margin: { postMessage: async (m: any) => { (window as any).asked.push(m.op); return m.op === 'themePackage' && m.id === 'ubuntu' ? text : null; } } } };
+      }, pkg);
+      await page.addScriptTag({ content: hostPage });
+      await page.evaluate((l) => (window as any).marginPip.receive(JSON.stringify({ type: 'pipLook', look: l })), look);
+      await page.waitForFunction((f) => [...document.fonts].some((x) => x.family.replace(/["']/g, '') === f), family, { timeout: scaled(4000) });
+      assert.ok(await page.evaluate((f) => document.fonts.load(`500 13px "${f}"`, 'Back').then((all) => all.length > 0), family), 'the file that has those letters');
+    } finally { await browser.close(); }
   });
 
   test(`picture in picture in ${name}: real H.264 frames from the page's encoder drawn in its canvas, a key frame asked when one is missing`, { skip: absent(engine) }, async (t) => {
