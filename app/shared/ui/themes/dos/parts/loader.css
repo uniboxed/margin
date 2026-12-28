@@ -11,7 +11,6 @@
 @keyframes dos-run { to { transform: translateX(198px); } }
 /* It's somewhere else (its window minimized, on another desktop, out of Margin): the same box, nothing running. */
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { min-height: 100px; }
-.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening:is(::before, ::after) { content: none; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::before, .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::after { content: none; }
 
 /* Margin's own start, over the whole window: the track and the block alone. */

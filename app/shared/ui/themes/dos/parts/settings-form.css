@@ -31,7 +31,7 @@
   background: linear-gradient(#000000, #000000) right 8px top 4px / 2px 10px no-repeat, linear-gradient(#000000, #000000) right 6px top 11px / 6px 1px no-repeat, linear-gradient(#000000, #000000) right 7px top 12px / 4px 1px no-repeat, linear-gradient(#000000, #000000) right 8px top 13px / 2px 1px no-repeat, linear-gradient(#000000, #000000) right 5px top 10px / 8px 1px no-repeat,
     linear-gradient(90deg, #0000aa calc(100% - 22px), var(--g-paper) 0 calc(100% - 18px), #00aa00 0);
 }
-.arcadia.dos .settings-form select.choice:hover { --c: 1; background-color: transparent; color: #55ffff; }
+.arcadia.dos .settings-form select.choice:hover { color: #55ffff; }
 .arcadia.dos .settings-form .number { width: 72px; text-align: right; }
 .arcadia.dos .settings-form .shortcut { width: 144px; text-align: center; cursor: default; }
 .arcadia.dos .settings-form .shortcut.recording { background: #ffff55; color: #000000; }
