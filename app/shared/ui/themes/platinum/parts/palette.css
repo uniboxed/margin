@@ -20,9 +20,12 @@
 .platinum .bf { fill: var(--o-frame); }
 .platinum .by { fill: #ffcc33; }
 .platinum .bo { fill: #cc8800; }
-.platinum .site-hint:hover > .pt-bev { background: var(--o-hover); }
-.platinum .site-hint:active > .pt-bev { background: var(--o-on); box-shadow: var(--o-in); }
-.platinum .site-hint:focus-visible > .pt-bev { outline: 2px solid var(--o-ring); }
+/* (What has a window of its own to look through, at the row's end.) */
+.platinum .find-more { display: flex; gap: 2px; margin-left: auto; }
+.platinum .find-more > .find-place { min-width: 84px; }
+.platinum button.find-place:hover > .pt-bev { background: var(--o-hover); }
+.platinum button.find-place:active > .pt-bev { background: var(--o-on); box-shadow: var(--o-in); }
+.platinum button.find-place:focus-visible > .pt-bev { outline: 2px solid var(--o-ring); }
 .arcadia.look.platinum .palette .site-hint, .arcadia.look.platinum .palette .site-hint kbd { color: var(--o-ink); }
 .platinum .site-hint kbd { margin-left: 3px; padding: 0 3px; border: 1px solid var(--o-shade); font: 12px/13px var(--k-font); }
 .platinum .site-pill { max-width: 200px; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; background: var(--site); color: var(--site-ink, #ffffff); font: 12px/16px var(--o-bold); }
@@ -76,6 +79,7 @@
 .platinum .palette .cap { font: 12px/16px var(--o-bold); color: inherit; }
 @media (prefers-color-scheme: dark) { .arcadia.platinum:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
 .arcadia.platinum[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+@media (max-width: 680px) { .platinum .find-more { display: none; } }
 @media (max-width: 560px) { .platinum .find-head > .pt-th:nth-child(2), .platinum .find-kind { width: 110px; } .platinum .palette .results { background: var(--o-list); } }
 /* A low window: without the row of bevels. */
 @media (max-height: 420px) { .platinum .find-where { display: none; } .platinum .palette { top: 10px; max-height: calc(100% - 26px); } }
