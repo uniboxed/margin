@@ -21,7 +21,7 @@
 .quick-bar-root.aero .quick-open kbd { flex: none; margin: 0; color: light-dark(#4a5866, #b9cada); font: 12px/1.2 var(--k-font); opacity: 1; }
 .quick-bar-root.aero .quick-go .quick-more { justify-content: center; width: 24px; border-left: 1px solid light-dark(#a5a5a5, #0a1118); }
 .aero .quick-more svg { width: 10px; height: 10px; }
-.quick-bar-root.aero .quick-lights { position: absolute; top: 0; right: 9px; display: flex; overflow: hidden; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; }
+.quick-bar-root.aero .quick-lights { position: absolute; top: 0; right: 9px; display: flex; gap: 0; overflow: hidden; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; }
 .quick-bar-root.aero .window-button { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 20px; padding: 0; border: 0; border-radius: 0; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 28%) 47%, light-dark(rgb(40 66 96 / 34%), rgb(0 0 0 / 42%)) 50%, light-dark(rgb(150 180 210 / 30%), rgb(120 150 180 / 20%))); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); }
 .quick-bar-root.aero .window-button + .window-button { border-left: 1px solid light-dark(#33485f, #04070b); }
 .quick-bar-root.aero .window-button.close { width: 46px; background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); }

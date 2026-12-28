@@ -8,7 +8,7 @@
     radial-gradient(74% 30% at 60% 112%, light-dark(rgb(255 255 255 / 92%), rgb(185 230 255 / 50%)), rgb(255 255 255 / 0)),
     radial-gradient(96% 74% at 60% 112%, light-dark(rgb(176 240 255 / 82%), rgb(70 165 220 / 38%)), rgb(176 240 255 / 0)),
     radial-gradient(52% 62% at 4% 104%, light-dark(rgb(150 226 130 / 55%), rgb(50 130 90 / 34%)), rgb(150 226 130 / 0)),
-    linear-gradient(light-dark(color-mix(in srgb, var(--desk) 46%, #06386f), color-mix(in srgb, var(--desk) 20%, #030b16)), light-dark(color-mix(in srgb, var(--desk) 52%, #1d86cc) 62%, color-mix(in srgb, var(--desk) 30%, #06213a) 62%), light-dark(color-mix(in srgb, var(--desk) 40%, #5cc0ea), color-mix(in srgb, var(--desk) 34%, #0b3a5c)));
+    linear-gradient(light-dark(color-mix(in srgb, var(--desk) 46%, #06386f), color-mix(in srgb, var(--desk) 20%, #030b16)), light-dark(color-mix(in srgb, var(--desk) 52%, #1d86cc), color-mix(in srgb, var(--desk) 30%, #06213a)) 62%, light-dark(color-mix(in srgb, var(--desk) 40%, #5cc0ea), color-mix(in srgb, var(--desk) 34%, #0b3a5c)));
   background-attachment: local; }
 /* The icons on the desktop: down the left side, or in a row over the window where there's no room beside it. */
 .aero .pin-tiles { justify-self: start; position: absolute; top: 14px; left: 10px; bottom: 14px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 88px; align-content: start; gap: 4px 2px; margin: 0; padding: 0; list-style: none; }
@@ -53,8 +53,11 @@
   .aero .pin-tiles { position: static; justify-self: stretch; grid-auto-flow: row; grid-template: none / repeat(auto-fill, 88px); justify-content: center; margin-bottom: 18px; }
 }
 /* The Brief, on a page of its own: a report on white under a strip of the glass. */
-.aero .brief-page { height: 100%; overflow-y: auto; overscroll-behavior: none; background: var(--w-pane); color: var(--k-fg); font: 13px/1.5 var(--k-font); }
+.aero .brief-page { height: 100%; padding: 0; overflow-y: auto; overscroll-behavior: none; background: var(--w-pane); color: var(--k-fg); font: 13px/1.5 var(--k-font); }
 .aero .brief-page header { padding: 26px max(28px, 50% - 340px) 18px; border-bottom: 1px solid var(--w-strip-line); background: var(--w-strip); }
-.aero .brief-page header span { color: var(--w-ink); }
-.aero .brief-page header h1 { margin: 3px 0 0; color: var(--w-head); font: 24px/1.3 var(--k-font); }
+.aero .brief-page > * { max-width: none; }
+.aero .brief-page header span { color: var(--w-ink); font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 1; }
+.aero .brief-page header h1 { margin: 2px 0 0; color: var(--w-head); font: 24px/1.3 var(--k-font); letter-spacing: 0; }
+.arcadia.aero .brief-page .settings-form .setting-group { margin: 20px 0 6px; padding: 0; border: 0; font: 15px/1.4 var(--k-font); }
+.arcadia.aero .brief-page .settings-form > .help { font-size: 13px; }
 .aero .brief-page > .settings-slot { display: block; padding: 18px max(28px, 50% - 340px) 48px; }

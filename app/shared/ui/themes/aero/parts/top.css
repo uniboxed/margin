@@ -70,6 +70,7 @@
 .aero .window-button.close svg { stroke: #61190c; }
 .aero .window-button path { opacity: 1; transition: none; }
 .aero .window-controls:not([data-front], :hover) .window-button svg, .aero .window-button:active svg { background: none; }
+.arcadia.aero .margin-sidebar .top .window-controls:not(:has(.window-button)) { display: none; }
 .aero .window-controls:not([data-full]) .shrink, .aero .window-controls[data-full="false"] .shrink, .aero .window-controls[data-full="true"] .grow { display: none; }
 .aero .window-controls:hover .window-button:not(.close) { background: linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 42%) 47%, light-dark(rgb(40 76 116 / 34%), rgb(20 40 62 / 60%)) 50%, light-dark(rgb(170 206 240 / 46%), rgb(120 160 200 / 34%))); }
 .arcadia.aero .window-controls .window-button:not(.close):is(:hover, :focus-visible) { background: radial-gradient(80% 62% at 50% 108%, #a8f3ff, rgb(130 230 255 / 0)), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 9px light-dark(rgb(90 190 255 / 80%), rgb(90 190 255 / 60%)); }

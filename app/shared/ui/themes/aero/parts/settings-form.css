@@ -3,8 +3,8 @@
 .aero .settings-form .setting-group { display: flex; align-items: center; gap: 9px; margin: 17px 0 5px; color: var(--w-head); font: 15px/1.4 var(--k-font); }
 .aero .settings-form .setting-group:first-child { margin-top: 6px; }
 .aero .settings-form .setting-group::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
-.aero .settings-form .setting { display: grid; grid-template-columns: minmax(0, 43%) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 33px; padding: 0 4px 0 9px; }
-.aero .settings-form .setting:has(> .toggle) { grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: 8px; min-height: 28px; }
+.aero .settings-form .setting { display: grid; grid-template-columns: minmax(0, 43%) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 33px; box-sizing: border-box; padding: 4px 4px 4px 9px; }
+.aero .settings-form .setting:has(> .toggle) { grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: 8px; min-height: 28px; padding-block: 3px; }
 .aero .settings-form .setting > .toggle { order: -1; }
 .aero .settings-form .setting.stacked { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 6px; }
 .aero .settings-form .setting.disabled { color: var(--k-muted); }

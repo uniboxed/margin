@@ -29,7 +29,7 @@
 .aero .palette .result.empty { justify-content: center; color: var(--k-muted); }
 .aero .palette .avatar { flex: none; width: 24px; height: 24px; }
 .aero .palette img.avatar { box-sizing: border-box; padding: 4px; border-radius: 0; }
-.aero .palette img.avatar.app { padding: 1px; }
+.arcadia.aero .palette img.avatar.app { width: 24px; height: 24px; margin: 0; padding: 2px; }
 .aero .palette .avatar.letter { width: 16px; height: 16px; margin: 0 4px; border-radius: 2px; }
 .aero .palette .avatar:is(.emoji, .search-glyph) { display: grid; place-items: center; font-size: 15px; }
 .aero .palette .search-glyph svg { width: 17px; height: 17px; color: var(--k-muted); }
@@ -55,8 +55,10 @@
 .aero .palette .cmd-chip-folder { flex: none; width: 14px; height: 14px; }
 .aero .palette .keys { flex: none; display: inline-flex; gap: 2px; }
 .aero .palette .result.disabled > * { opacity: 0.5; }
-@media (prefers-color-scheme: dark) { .arcadia.aero:not([m-appearance="light"]) .palette .cmd-icon img { filter: invert(1); } }
-.arcadia.aero[m-appearance="dark"] .palette .cmd-icon img { filter: invert(1); }
+/* (Pictures of the theme's icons in their colours, their signs in black: in the dark lifted, so both show; turned round, a
+   folder would be blue.) */
+@media (prefers-color-scheme: dark) { .arcadia.aero:not([m-appearance="light"]) .palette .cmd-icon img { opacity: 1; filter: contrast(0.38) brightness(1.75) saturate(2.4); } }
+.arcadia.aero[m-appearance="dark"] .palette .cmd-icon img { opacity: 1; filter: contrast(0.38) brightness(1.75) saturate(2.4); }
 .arcadia.aero[m-appearance="light"] .palette.dark-ink .cmd-icon img { filter: none; }
 
 /* In the strip: the field over the address, the list under it, as wide as it. */

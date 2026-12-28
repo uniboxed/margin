@@ -3,6 +3,12 @@
 .arcadia.aero m-pane { border-radius: 0; box-shadow: 0 0 0 1px var(--w-rim); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
 .arcadia.aero m-divider { background: linear-gradient(90deg, var(--w-shine), rgb(255 255 255 / 0) 2px calc(100% - 2px), var(--w-shine)), var(--frame); }
 .arcadia.aero m-divider[m-axis="column"] { background: linear-gradient(var(--w-shine), rgb(255 255 255 / 0) 2px calc(100% - 2px), var(--w-shine)), var(--frame); }
+/* (The band over a page that's under another: a caption of glass with that page's name.) */
+.arcadia.aero m-divider[m-band] { background: linear-gradient(var(--w-shine), var(--w-shine)) 0 1px / 100% 1px no-repeat, var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); }
+.arcadia.aero m-divider > m-band-title { left: 9px; opacity: 1; color: var(--w-glass-ink); font: 13px/18px var(--k-font); text-shadow: var(--w-halo); }
+.arcadia.aero[m-background] m-divider > m-band-title { color: var(--m-fg); text-shadow: none; }
+/* (Between two pages' tools as well, where the page area is clear.) */
+.arcadia.aero[m-page-toolbar] m-divider:not([m-axis="column"]) { box-shadow: 0 -33px 0 var(--frame); }
 /* (Its grip: three small knobs, blue glass under the pointer.) */
 .arcadia.aero m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 6px; height: 34px; border: 1px solid light-dark(#6f8296, #060a0f); border-radius: 3px; transform: translate(-50%, -50%); background: radial-gradient(1px 1px at 50% 10px, light-dark(#3f5165, #c8dbec) 98%, rgb(0 0 0 / 0)), radial-gradient(1px 1px at 50% 16px, light-dark(#3f5165, #c8dbec) 98%, rgb(0 0 0 / 0)), radial-gradient(1px 1px at 50% 22px, light-dark(#3f5165, #c8dbec) 98%, rgb(0 0 0 / 0)), linear-gradient(90deg, light-dark(#f7fafd, #4a5d70), light-dark(#c9d6e4, #26343f)); }
 .arcadia.aero m-divider[m-axis="column"]::after { width: 34px; height: 6px; background: linear-gradient(light-dark(#f7fafd, #4a5d70), light-dark(#c9d6e4, #26343f)); }
