@@ -1,7 +1,8 @@
-// The command bar at the page's address, in Playwright's WebKit and Chromium (headless). ⌘L and a click on the address (the
-// sidebar's or the page toolbar's) edit it: Return goes there in the same tab, ⇧⏎ in a new one, ⌘⏎ in one behind.
-// Whatever of the bar is pressed, the field keeps the keys, and Escape closes it. The hint beside the field does what Tab
-// does.
+// The command bar at the page's address, the keys it keeps, and View History, in Playwright's WebKit and Chromium
+// (headless). ⌘L and a click on the address (the sidebar's or the page toolbar's) edit it: Return goes there in the same
+// tab, ⇧⏎ in a new one, ⌘⏎ in one behind. Whatever of the bar is pressed, the field keeps the keys (they went to the
+// page), and Escape closes it. The hint beside the field does what Tab does. View History lists the pages by day, opens
+// one in a new tab and deletes one, the keys staying in the list.
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ const TITLE = 'Field notes';
 const HOME = 'https://notes.example/field?day=1';
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  test(`the command bar at the address in ${name}`, { skip: absent(engine) }, async (t) => {
+  test(`the command bar at the address, its keys, and View History in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' });
@@ -166,6 +167,34 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site == null);
         await page.keyboard.press('Escape');
         await closed();
+      });
+      await t.test('View History: every page by day, found by any words, opened in a new tab, deleted with ✕', async () => {
+        assert.equal(await page.evaluate(() => T.rtDispatch('activity.history')), true);
+        const panel = page.locator('[data-activity]');
+        const visits = panel.locator('.visit');
+        await visits.first().waitFor();
+        assert.deepEqual(await visits.locator('strong').allTextContents(), ['Quiet city', 'Bridges', 'Old maps']);
+        const days = await panel.locator('h3').allTextContents();
+        assert.equal(days.length, 2);
+        assert.equal(days[0], 'Today');
+        assert.equal(await panel.locator('header [aria-pressed=true]').textContent(), 'History');
+        const search = panel.locator('input[type=search]');
+        assert.equal(await search.evaluate((el) => el === (el.getRootNode() as ShadowRoot).activeElement), true, 'the field has the keys');
+        await page.keyboard.type('city quiet');
+        await page.waitForFunction(() => document.querySelector('[data-activity]')!.shadowRoot!.querySelectorAll('.visit').length === 1);
+        await search.fill('');
+        await page.waitForFunction(() => document.querySelector('[data-activity]')!.shadowRoot!.querySelectorAll('.visit').length === 3);
+        // ✕ on the first: gone from the list and from Margin's history, the keys on the next one's.
+        await visits.first().hover();
+        await visits.first().locator('.remove').click();
+        assert.deepEqual(await visits.locator('strong').allTextContents(), ['Bridges', 'Old maps']);
+        assert.deepEqual(await page.evaluate(() => (window as any).__rt.host.forgotten), ['https://city.example/quiet']);
+        assert.equal(await visits.first().locator('.remove').evaluate((el) => el === (el.getRootNode() as ShadowRoot).activeElement), true);
+        await clear();
+        await visits.last().locator('button').first().click();
+        assert.equal(await panel.count(), 0, 'closed');
+        const [first] = await sent();
+        assert.deepEqual([first[0], first[1].url], ['newTab', 'https://maps.example/old']);
       });
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }

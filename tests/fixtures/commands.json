@@ -877,6 +877,31 @@
       "closes": true
     },
     {
+      "id": "view-history",
+      "command": "view-history",
+      "title": [
+        {
+          "text": "View History"
+        }
+      ],
+      "words": [
+        "view history",
+        "history",
+        "show history",
+        "recently visited",
+        "browsing history"
+      ],
+      "icon": "history",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "activity.history",
+          null
+        ]
+      ]
+    },
+    {
       "id": "recent-media",
       "command": "recent-media",
       "title": [

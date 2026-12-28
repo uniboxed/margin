@@ -460,8 +460,8 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const themeStore = ['themes.open'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
-  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion".
-  const history = ['palette.forget'];
+  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion"; View History's list.
+  const history = ['palette.forget', 'activity.history'];
   // The hint beside the command bar's field, clicked: what Tab does.
   const scope = ['palette.scope'];
   // Picture in picture (docs/PICTURE-IN-PICTURE.md): the command bar's, for the item in front.

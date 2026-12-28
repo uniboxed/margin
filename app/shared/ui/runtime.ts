@@ -1993,6 +1993,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'activity.history': return behaviors.activity.open(false, undefined, true);
       case 'activity.media': return behaviors.activity.open(false);
       case 'activity.downloads': return behaviors.activity.open(true);
       case 'boost.gallery': return behaviors.boosts.open(true);

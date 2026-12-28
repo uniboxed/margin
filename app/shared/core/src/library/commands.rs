@@ -129,6 +129,13 @@ pub const CATALOGUE: &[Spec] = &[
         "quick-tab",
         Some("little-arc"),
     ),
+    spec(
+        "view-history",
+        "View History",
+        &["History", "Show History", "Recently Visited", "Browsing History"],
+        "history",
+        None,
+    ),
     spec("recent-media", "Media History", &["Recent Media", "Videos", "Audio"], "easel", None),
     spec("recent-downloads", "Downloads", &["Download History", "Downloaded Files"], "folder", None),
     spec("boost-gallery", "Boost Gallery", &["Browse Boosts"], "boost", None),
@@ -625,6 +632,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
     out.push(plain("close-window", w.new_windows, vec![("window.close", Value::Null)]));
+    out.push(plain("view-history", true, vec![("activity.history", Value::Null)]));
     out.push(plain("recent-media", true, vec![("activity.media", Value::Null)]));
     out.push(plain("recent-downloads", true, vec![("activity.downloads", Value::Null)]));
     out.push(plain("boost-gallery", true, vec![("boost.gallery", Value::Null)]));

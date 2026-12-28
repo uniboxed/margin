@@ -849,10 +849,14 @@ impl HistoryStore {
         true
     }
 
+    /// The panel's list of a section, newest first (ui/behaviors/activity.ts): each page's latest visit that was one
+    /// (`pages`: every page's), those with every word typed in their title or address.
     pub fn activity(&mut self, section: &str, query: &str, now: f64) -> Vec<Value> {
         self.ready(now);
         let q = clip(query.trim(), QUERY_MAX).to_lowercase();
+        let words: Vec<&str> = q.split_whitespace().collect();
         let mask = match section {
+            "pages" => 0,
             "downloads" => 4,
             "media" => 3,
             "preview" => 8,
@@ -864,22 +868,20 @@ impl HistoryStore {
             .pages
             .values()
             .filter_map(|p| {
-                let v = p.visits.iter().rev().find(|v| v.activity & mask != 0 && now - v.at <= MAX_AGE)?;
-                if !q.is_empty()
-                    && !p.row.title.to_lowercase().contains(&q)
-                    && !p.row.address.to_lowercase().contains(&q)
-                {
-                    return None;
-                }
-                Some((v, &p.row))
+                let its = |v: &&Visit| (mask == 0 || v.activity & mask != 0) && now - v.at <= MAX_AGE;
+                let v = p.visits.iter().rev().find(its)?;
+                let found = words.iter().all(|t| p.title_lc.as_str().contains(t) || p.url_lc.as_str().contains(t));
+                found.then_some((v, &p.row))
             })
             .collect();
         matches.sort_by(|a, b| b.0.at.total_cmp(&a.0.at).then(a.1.address.cmp(&b.1.address)));
         matches
             .into_iter()
-            .take(200)
+            .take(if mask == 0 { 500 } else { 200 })
             .map(|(v, row)| {
-                let kind = if mask >= 8 {
+                let kind = if mask == 0 {
+                    "page"
+                } else if mask >= 8 {
                     section
                 } else if section == "downloads" {
                     "request"

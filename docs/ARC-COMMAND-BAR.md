@@ -771,6 +771,8 @@ Each step its own branch, tests in both engines, the gate once before main.
   cases), and draws an answer's new pages below the rows already shown (the first 8), never above them; the next key
   ranks them freely. ✕ on the hovered or selected row, or ⇧⌫ on a row reached with ↑/↓ (⇧⌫ right after typing a
   capital stays a letter's delete), or ⇧⌦: the page's visits removed (`historyDelete`), the bar open.
+- **View History** (the core's command, since 2026-12-28; `activity.history`): every page visited, newest first, by day,
+  in the panel of Media and Downloads (`ui/behaviors/activity.ts`): searched by any words, opened in a new tab, deleted.
 - **Settings › Browsing** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, no History rows
   shown (the core answers none; the store stays until cleared), and Margin's prompt offers to clear: The Last Hour, Today, All History, Keep It), "Clear history…" (the same ranges, Today since
   this computer's midnight). "Clear what the command bar learned" stays its own.
