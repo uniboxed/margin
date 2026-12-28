@@ -1,31 +1,267 @@
-/* Mac OS 9's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Mac OS 9 (DESIGN.md): not one frame but a small desktop. The tabs are a list window, the page a document window of its own,
+   the player a palette, the spaces the tabs of pop-up windows on the bottom edge beside a control strip. What's here is what
+   its parts (parts/) share: the colors, a window and its bar, a button, a field, a list, a scroll bar. Every edge is one
+   point and hard: a black line, white from the upper left, dark at the lower right. Nothing is eased, nothing is blurred. */
 .arcadia.platinum {
-  --space-default: #666699;
-  --k-font: Geneva, Verdana, system-ui, sans-serif;
-  --k-tint: 0%;
-  --k-base-light: #dddddd;
-  --k-base-dark: #3f3f43;
+  --space-default: #6666cc;
+  /* The faces and their edges. Dark is a scheme of its own: Mac OS 9 had none. */
+  --o-face: light-dark(#dddddd, #424247);
+  --o-frame: light-dark(#cccccc, #38383d);
+  --o-pane: light-dark(#eeeeee, #4a4a50);
+  --o-hi: light-dark(#ffffff, #6c6c74);
+  --o-lo: light-dark(#aaaaaa, #2b2b2f);
+  --o-lo2: light-dark(#999999, #232326);
+  --o-lo3: light-dark(#777777, #1b1b1e);
+  --o-ink: light-dark(#000000, #f4f4f7);
+  --o-sub: light-dark(#555555, #c2c2ca);
+  --o-dim: light-dark(#6b6b6b, #9a9aa3);
+  --o-line: #000000;
+  --o-rib1: light-dark(#ffffff, #74747d);
+  --o-rib2: light-dark(#777777, #1a1a1c);
+  --o-shade: light-dark(#888888, #1d1d20);
+  --o-edge: light-dark(#222222, #000000);
+  --o-well: light-dark(#ffffff, #1d1d20);
+  /* A list: its rows, the white line between them, its headers, the sorted one and its column. */
+  --o-list: light-dark(#eeeeee, #2c2c30);
+  --o-col: light-dark(#dddddd, #252529);
+  --o-rule: light-dark(#ffffff, #3a3a3f);
+  --o-head: light-dark(#cccccc, #4c4c52);
+  --o-sorted: light-dark(#888888, #62626b);
+  --o-solo: light-dark(#555555, #2b2b2f);
+  /* What's chosen: a name on its chip; a row in a list box; a line in a menu. */
+  --o-chip: light-dark(#000000, #f4f4f7);
+  --o-chip-ink: light-dark(#ffffff, #000000);
+  --o-hl: light-dark(#ccccff, #4a4a8c);
+  --o-hl-ink: light-dark(#000000, #ffffff);
+  --o-hover: light-dark(#ccccff, #44445f);
+  /* Pressed in. */
+  --o-on: light-dark(#888888, #232326);
+  --o-on-lo: light-dark(#555555, #121214);
+  --o-down: light-dark(#666666, #1b1b1e);
+  /* The accent's ramp, from the lightest: scroll bars, menus, rings, triangles (the option Variation). */
+  --o-a1: #ccccff;
+  --o-a2: light-dark(#9999ff, #8686ea);
+  --o-a3: #6666cc;
+  --o-a4: #333399;
+  --o-a5: light-dark(#000088, #1d1d66);
+  --o-a6: light-dark(#000055, #121240);
+  --o-ring: light-dark(#6666cc, #8686ea);
+  --o-trk: light-dark(#bbbbbb, #2b2b30);
+  --o-trk2: light-dark(#cccccc, #36363c);
+  --o-track: light-dark(#aaaaaa, #232327);
+  /* A window behind: flat, its lines gray. */
+  --o-behind: light-dark(#555555, #5e5e68);
+  --o-behind-ink: light-dark(#555555, #b6b6be);
+  --o-note: light-dark(#ffffcc, #55522c);
+  --o-note-ink: light-dark(#000000, #ffffff);
+  /* The icons': their outline, three tones of the accent, the white in them. */
+  --i-n: light-dark(#333366, #d6d6ff);
+  --i-l: light-dark(#ccccff, #a6a6f8);
+  --i-m: light-dark(#9999ff, #7474dc);
+  --i-d: light-dark(#6666cc, #5252b4);
+  --i-w: light-dark(#ffffff, #26262a);
+  /* Its two faces: the bold one on titles, menus and buttons, the light one on lists and words (fonts/SOURCES.txt). */
+  --o-bold: "Platinum System", "Platinum Views", system-ui, sans-serif;
+  /* Edges by name. */
+  --o-up: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-lo2);
+  --o-up2: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-lo2), inset 2px 2px var(--o-hi), inset -2px -2px var(--o-lo2);
+  --o-in: inset 1px 1px var(--o-on-lo), inset -1px -1px var(--o-lo), inset 2px 2px var(--o-on-lo), inset -2px -2px var(--o-lo);
+  --o-soft: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-lo);
+  --o-sunk: -1px -1px 0 var(--o-lo), 1px 1px 0 var(--o-hi), -1px 0 0 var(--o-lo), 0 1px 0 var(--o-hi);
+  --o-groove: linear-gradient(var(--o-shade) 50%, var(--o-hi) 50%);
+  --o-drop: 2px 1px 0 -1px var(--o-line), 1px 2px 0 -1px var(--o-line), 2px 2px 0 -1px var(--o-line);
+  --o-push: inset 1px 1px var(--o-face), inset -1px -1px var(--o-lo3), inset 2px 2px var(--o-hi), inset -2px -2px var(--o-lo);
+  --o-ribs: linear-gradient(var(--o-frame) 50%, transparent 50%) right top / 1px 2px repeat-y, linear-gradient(transparent 50%, var(--o-frame) 50%) left top / 1px 2px repeat-y, linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 2px;
+  --o-dots: radial-gradient(circle at .5px .5px, var(--o-rib1) .7px, transparent .75px) 0 0 / 3px 3px, radial-gradient(circle at 1.5px 1.5px, var(--o-rib2) .7px, transparent .75px) 0 0 / 3px 3px;
+  --o-bar: linear-gradient(var(--o-a4) 1px, var(--o-a3) 1px 2px, var(--o-a2) 2px 3px, var(--o-a1) 3px 4px, #eeeeee 4px 5px, var(--o-a1) 5px 6px, var(--o-a2) 6px 7px, var(--o-a3) 7px 8px, var(--o-a4) 8px 9px, var(--o-a6) 9px);
+  --o-pole: repeating-linear-gradient(135deg, var(--o-a3) 0 7px, #dddddd 7px 14px);
+  /* Two arrows chasing each other, 16 by 16: a short wait. */
+  --o-chase: linear-gradient(var(--o-ink), var(--o-ink)) 5px 1px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 12px 1px / 1px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 2px / 10px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 2px 3px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 9px 3px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 2px 4px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 8px 4px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 1px 5px / 3px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 12px 9px / 3px 2px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 11px / 5px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 11px 11px / 3px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 12px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 10px 12px / 4px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 13px / 10px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 3px 14px / 1px 1px no-repeat, linear-gradient(var(--o-ink), var(--o-ink)) 6px 14px / 5px 1px no-repeat;
+  /* The desktop: the space's color in a good deal of gray, always darker than the windows, in a weave of four points. */
+  --k-tint: 38%;
+  --k-tint-dark: 17%;
+  --k-base-light: #5c5c62;
+  --k-base-dark: #1e1e24;
+  --o-weave: conic-gradient(rgb(0 0 0 / 7%) 25%, transparent 0 50%, rgb(0 0 0 / 7%) 0 75%, transparent 0) 0 0 / 4px 4px;
+  /* What the looks' shared rules read (looks/base.css). */
+  --k-font: "Platinum Views", system-ui, sans-serif;
   --k-own: 0%;
-  --k-accent: light-dark(#333399, #b3b3ff);
-  --k-fg: light-dark(#000000, #f2f2f4);
-  --k-muted: light-dark(#444444, #c2c2c8);
-  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
-  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
-  --k-line: light-dark(#888888, #62626a);
-  --k-field: light-dark(#ffffff, #2a2a2d);
-  --k-field-hover: light-dark(#ffffff, #2a2a2d);
-  --k-surface: light-dark(#ffffff, #2a2a2d);
-  --k-surface-fg: light-dark(#000000, #f2f2f4);
-  --k-surface-muted: light-dark(#444444, #c2c2c8);
-  --k-select: light-dark(#333399, #6666cc);
-  --k-select-fg: #fff;
-  --k-page: light-dark(#dddddd, #3f3f43);
-  --k-page-card: light-dark(#ffffff, #2a2a2d);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-accent: var(--o-a4);
+  --k-fg: var(--o-ink);
+  --k-muted: var(--o-sub);
+  --k-hover: var(--o-hover);
+  --k-press: var(--o-hover);
+  --k-active: transparent;
+  --k-behind: transparent;
+  --k-line: var(--o-shade);
+  --k-field: var(--o-well);
+  --k-field-hover: var(--o-well);
+  --k-surface: var(--o-face);
+  --k-surface-fg: var(--o-ink);
+  --k-surface-muted: var(--o-sub);
+  --k-surface-line: var(--o-line);
+  --k-select: var(--o-a4);
+  --k-select-fg: #ffffff;
+  --k-page: var(--o-face);
+  --k-page-card: var(--o-pane);
+  --k-shadow: var(--o-drop);
+  --k-size: 12px;
+  --k-weight: 400;
+  --k-active-weight: 400;
+  --k-row: 24px;
+  --k-gap: 0px;
+  --k-row-pad: 6px;
+  --k-icon-gap: 6px;
+  --k-tile: 60px;
   --k-r: 0px;
   --k-r-field: 0px;
   --k-r-card: 0px;
-  --own-paper: light-dark(#dddddd, #3f3f43); --own-ink: light-dark(#000000, #f2f2f4); --own-surface: light-dark(#ffffff, #2a2a2d); --own-line: light-dark(#888888, #62626a);
-  --own-key: light-dark(#333399, #b3b3ff); --own-r: 0px; --own-font: Geneva, Verdana, system-ui, sans-serif;
+  --k-mark: 16px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 16px;
+  /* Where the windows stand: --frame-inset between them, six points of frame round each, twenty of bar and one of line over it. */
+  --frame-inset: 8px;
+  --frame-radius: 0px;
+  --float-inset: 0px;
+  --o-rim: 6px;
+  --pad: var(--frame-inset);
+  --card-inset: calc(var(--frame-inset) + var(--o-rim));
+  --k-foot: 26px;
+  --k-lid: 55px;
+  font: 12px/16px var(--k-font);
+  font-synthesis: none;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
 }
+.arcadia.platinum.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--card-inset); --card-top: var(--card-inset); }
+.arcadia.platinum[m-page-toolbar] { --k-lid: 22px; }
+@media (prefers-contrast: more) {
+  .arcadia.platinum { --o-sub: var(--o-ink); --o-dim: var(--o-sub); --o-rule: light-dark(#999999, #77777f); --o-lo: light-dark(#555555, #000000); --o-hi: light-dark(#ffffff, #b0b0b8); --o-behind-ink: var(--o-ink); }
+}
+
+/* ---- The icons' paint ---- */
+.arcadia.platinum svg.k-i { color: var(--i-n); stroke-width: 0; stroke-linecap: butt; stroke-linejoin: miter; }
+.platinum svg:is(.k-i, .pt-px) { overflow: visible; shape-rendering: crispEdges; }
+.platinum .p-n { stroke: var(--i-n); }
+.platinum .p-l { stroke: var(--i-l); }
+.platinum .p-m { stroke: var(--i-m); }
+.platinum .p-d { stroke: var(--i-d); }
+.platinum .p-w { stroke: var(--i-w); }
+.platinum .p-y { stroke: #ffcc33; }
+.platinum .p-o { stroke: #cc8800; }
+.platinum .p-r { stroke: #cc3333; }
+.platinum .p-t { stroke: #339999; }
+.platinum .p-u { stroke: #99cccc; }
+.platinum .p-green { stroke: #339966; }
+.platinum .p-gray { stroke: #888888; }
+.platinum .p-c { stroke: light-dark(#cccccc, #62626b); }
+.platinum .p-e { stroke: #eeeeee; }
+.platinum .p-v { stroke: #333399; }
+.platinum .p-k { stroke: #000000; }
+.platinum .p-h { stroke: rgb(0 0 0 / 24%); }
+/* A space is a folder in its own color, its sign on the front. */
+.platinum .pt-space { --c: var(--space-color); position: relative; flex: none; display: block; width: 16px; height: 16px; }
+.platinum .pt-space > svg { display: block; width: 100%; height: 100%; overflow: visible; shape-rendering: crispEdges; }
+.platinum .pt-space .sf-n { stroke: light-dark(oklch(from var(--c) .33 min(c, .1) h), oklch(from var(--c) .89 min(c, .07) h)); }
+.platinum .pt-space .sf-l { stroke: light-dark(oklch(from var(--c) .88 min(c, .1) h), oklch(from var(--c) .78 min(c, .12) h)); }
+.platinum .pt-space .sf-m { stroke: light-dark(oklch(from var(--c) .75 min(c, .17) h), oklch(from var(--c) .6 min(c, .16) h)); }
+.platinum .pt-space .sf-d { stroke: light-dark(oklch(from var(--c) .57 min(c, .17) h), oklch(from var(--c) .47 min(c, .15) h)); }
+.platinum .pt-space > span { position: absolute; left: 0; right: 2px; top: 5px; display: block; width: auto; height: 8px; overflow: visible; color: light-dark(oklch(from var(--c) .33 min(c, .1) h), oklch(from var(--c) .95 .02 h)); font: 8px/8px system-ui, sans-serif; text-align: center; text-shadow: none; white-space: nowrap; }
+
+/* ---- What every window of it is made of ---- */
+/* A window: a black line, a light and a dark edge, two points of frame, a groove, the contents' own line. */
+.platinum .pt-win { position: relative; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up), var(--o-drop); color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .pt-body { position: relative; margin: 0 4px 4px; border: 1px solid var(--o-line); background: var(--o-face); box-shadow: -1px -1px 0 var(--o-lo2), 1px 1px 0 var(--o-hi), -1px 0 0 var(--o-lo2), 0 1px 0 var(--o-hi); }
+/* Its bar: a box, six ribs, the title, ribs, boxes. Flat and gray behind another app. */
+.platinum .pt-bar { position: relative; flex: none; display: flex; align-items: flex-start; height: 20px; padding: 3px 3px 0; }
+.platinum .pt-rib { flex: 1 1 0; min-width: 8px; height: 12px; margin: 0 4px; background: var(--o-ribs); }
+.platinum .pt-name { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 16px; margin: -2px 0 0; padding: 0 1px; font: 12px/16px var(--o-bold); color: var(--o-ink); }
+.platinum .pt-name > :is(img, svg) { flex: none; width: 16px; height: 16px; }
+.platinum .pt-name > span { min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum [data-front="false"] { --o-frame: var(--o-face); --o-line: var(--o-behind); --o-rib1: transparent; --o-rib2: transparent; }
+.platinum [data-front="false"] .pt-name { color: var(--o-behind-ink); }
+.platinum [data-front="false"] .pt-name img { opacity: .6; }
+/* A box in a bar, 13 points to look at and 24 by 20 to press: its face shaded from the upper left, the accent's under the pointer, dark while pressed. */
+.platinum .pt-box { position: relative; z-index: 1; flex: none; width: 13px; height: 13px; padding: 0; border: 1px solid; border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); border-radius: 0; }
+.platinum .pt-box::before { content: ""; position: absolute; inset: 0; border: 1px solid #222222; pointer-events: none;
+  background: var(--o-sign, linear-gradient(transparent, transparent)) no-repeat, linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 9px 1px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 1px 9px no-repeat, var(--b4, #888888); }
+.platinum .pt-box::after { content: ""; position: absolute; inset: -5px -6px -4px -6px; }
+.platinum .pt-box:hover { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
+.platinum .pt-box:active { --b1: #444444; --b2: #999999; --b3: #555555; --b4: #888888; }
+.platinum .pt-box:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+.platinum .pt-box > * { display: none; }
+.platinum .pt-fold::before { background: linear-gradient(#222222, #222222) 0 3px / 9px 1px no-repeat, linear-gradient(#222222, #222222) 0 5px / 9px 1px no-repeat, linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 9px 1px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 1px 9px no-repeat, var(--b4, #888888); }
+.platinum .pt-zoom::before { background: linear-gradient(#222222, #222222) 5px 0 / 1px 6px no-repeat, linear-gradient(#222222, #222222) 0 5px / 6px 1px no-repeat, linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 9px 1px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 1px 9px no-repeat, var(--b4, #888888); }
+.platinum .pl-full.full::before { background: linear-gradient(#222222, #222222) 2px 2px / 5px 5px no-repeat, linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 9px 1px no-repeat, linear-gradient(var(--b3, #cccccc), var(--b3, #cccccc)) 0 0 / 1px 9px no-repeat, var(--b4, #888888); }
+.platinum [data-front="false"] .pt-box:not(:hover, :active) { border-color: transparent; }
+.platinum [data-front="false"] .pt-box:not(:hover, :active)::before { border-color: var(--o-behind); background: none; }
+/* A palette (the player, a notice, the site's controls): a thin frame, a dotted bar with a smaller box. */
+.platinum .pt-pal { position: relative; padding: 1px 2px 2px; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up), var(--o-drop); color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .pt-pal-bar { display: flex; align-items: center; gap: 3px; height: 11px; padding: 0 0 1px; }
+.platinum .pt-pal-bar::after { content: ""; flex: 1; height: 8px; background: var(--o-dots); }
+.platinum .pt-pal-bar > .pt-box { width: 9px; height: 9px; }
+.platinum .pt-pal-bar > .pt-box::before { background: linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%); }
+.platinum .pt-pal-body { position: relative; border: 1px solid var(--o-line); background: var(--o-face); }
+/* The strip under a bar. */
+.platinum .pt-strip { position: relative; flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft); }
+
+/* ---- What's in them ---- */
+/* A bevel button: up, under the pointer, in, on, not now. */
+.platinum .pt-bev { position: relative; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid; border-color: var(--o-shade) var(--o-edge) var(--o-edge) var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); color: var(--o-ink); font: 12px/16px var(--o-bold); opacity: 1; }
+.platinum .pt-bev svg { flex: none; width: 16px; height: 16px; opacity: 1; pointer-events: none; }
+.platinum .pt-bev:enabled:hover { background: var(--o-hover); }
+.platinum .pt-bev:is(:enabled:active, .on, [aria-pressed="true"].pt-latch, [aria-expanded="true"]) { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); color: #ffffff; --i-n: #ffffff; --i-w: #ffffff; }
+.platinum .pt-bev:disabled { border-color: var(--o-lo); background: var(--o-face); box-shadow: none; color: var(--o-dim); --i-n: var(--o-dim); --i-l: transparent; --i-m: transparent; --i-d: transparent; }
+.platinum .pt-bev:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 0; z-index: 1; }
+/* A push button; the one Return presses has a ring round it. */
+.platinum .pt-btn { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 58px; height: 20px; padding: 1px 9px 0; border: 1px solid var(--o-line); border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); white-space: nowrap; opacity: 1; }
+.platinum .pt-btn:enabled:hover { background: var(--o-hover); }
+.platinum .pt-btn:enabled:active { background: var(--o-down); box-shadow: inset 1px 1px var(--o-edge), inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; }
+.platinum .pt-btn:is(:disabled, [aria-disabled="true"]) { border-color: var(--o-dim); background: none; box-shadow: none; color: var(--o-dim); }
+.platinum .pt-def { margin: 3px; }
+.platinum .pt-def::before { content: ""; position: absolute; z-index: -1; inset: -4px; border: 1px solid var(--o-line); border-radius: 7px; box-shadow: inset 1px 1px var(--o-face), inset -1px -1px var(--o-lo3), inset 2px 2px light-dark(#aaaaaa, #9a9aa4), inset -2px -2px light-dark(#aaaaaa, #62626b); pointer-events: none; }
+.platinum .pt-btn:focus-visible { outline: 1px dotted var(--o-ink); outline-offset: -5px; }
+.platinum .pt-btn:focus-visible:active { outline-color: #ffffff; }
+/* A field: a black line in a groove, white; the ring only while it has the keys. */
+.platinum .pt-field { box-sizing: border-box; min-width: 0; height: 22px; padding: 1px 5px 0; border: 1px solid var(--o-line); border-radius: 0; outline: 0; background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); caret-color: var(--o-ink); }
+.platinum .pt-field::placeholder { color: var(--o-sub); opacity: 1; }
+.platinum .pt-field:is(:focus, .has-keys:focus-within) { box-shadow: 0 0 0 2px var(--o-ring); }
+.platinum :is(input, textarea)::selection { background: var(--o-hl); color: var(--o-hl-ink); }
+.platinum .pt-word { flex: none; padding-top: 1px; font: 12px/16px var(--o-bold); white-space: nowrap; }
+/* A pop-up menu, closed: two triangles behind a groove at its end. */
+.platinum .pt-pop { position: relative; display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; max-width: 100%; padding: 1px 28px 0 8px; border: 1px solid var(--o-line); border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); white-space: nowrap; }
+.platinum .pt-pop::after { content: ""; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 20px; border-left: 1px solid var(--o-lo); box-shadow: inset 1px 0 var(--o-hi); pointer-events: none;
+  background: linear-gradient(var(--o-ink), var(--o-ink)) 9px 3px / 1px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 4px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 5px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 6px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 9px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 10px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 11px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 9px 12px / 1px 1px; background-repeat: no-repeat; }
+.platinum .pt-pop > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.platinum .pt-pop:hover { background: var(--o-hover); }
+.platinum .pt-pop:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+/* A column's header; the sorted one is dark, pressed in. */
+.platinum .pt-th { position: relative; flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 21px; padding: 0 8px 1px; border: 0; border-bottom: 1px solid var(--o-line); border-radius: 0; background: var(--o-head); box-shadow: inset 1px 1px var(--o-hi), inset -1px 0 var(--o-lo2), inset 0 -1px var(--o-lo2); color: var(--o-ink); font: 12px/16px var(--k-font); white-space: nowrap; }
+.platinum .pt-sorted { background: var(--o-sorted); box-shadow: inset 1px 1px var(--o-solo), inset -1px -1px var(--o-lo); }
+.platinum .pt-line { flex: none; height: 2px; margin: 0; border: 0; background: var(--o-groove); }
+/* A scroll bar is there all the time, both arrows at its end; pale, with no thumb, when everything fits. */
+.platinum .pt-scroll { overflow-x: hidden; overflow-y: scroll; overscroll-behavior: contain; }
+.platinum .pt-scroll::-webkit-scrollbar { width: 16px; height: 16px; background: var(--o-track); }
+.platinum .pt-scroll::-webkit-scrollbar-track { border-left: 1px solid var(--o-line); background: var(--o-track); box-shadow: inset 1px 1px var(--o-lo3), inset 2px 2px var(--o-shade), inset -1px 0 var(--o-trk2), inset -2px 0 var(--o-trk); }
+.platinum .pt-scroll::-webkit-scrollbar-track:disabled { background: var(--o-pane); box-shadow: none; }
+.platinum .pt-scroll::-webkit-scrollbar-thumb { min-height: 24px; border: solid var(--o-line); border-width: 1px 0 1px 1px;
+  background: repeating-linear-gradient(var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 7px 8px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
+.platinum .pt-scroll::-webkit-scrollbar-thumb:active { background-color: var(--o-a3); }
+.platinum .pt-scroll::-webkit-scrollbar-corner { background: var(--o-face); }
+.platinum .pt-scroll::-webkit-scrollbar-button { display: none; width: 16px; height: 16px; border-top: 1px solid var(--o-line); border-left: 1px solid var(--o-line); background-color: var(--o-face); background-repeat: no-repeat; box-shadow: var(--o-soft); }
+.platinum .pt-scroll::-webkit-scrollbar-button:vertical:end { display: block; }
+.platinum .pt-scroll::-webkit-scrollbar-button:active { background-color: var(--o-on); }
+.platinum .pt-scroll::-webkit-scrollbar-button:vertical:end:decrement { background-image: linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)); background-size: 2px 1px, 4px 1px, 6px 1px, 8px 1px; background-position: 6px 5px, 5px 6px, 4px 7px, 3px 8px; }
+.platinum .pt-scroll::-webkit-scrollbar-button:vertical:end:increment { background-image: linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)), linear-gradient(var(--o-ink), var(--o-ink)); background-size: 8px 1px, 6px 1px, 4px 1px, 2px 1px; background-position: 3px 6px, 4px 7px, 5px 8px, 6px 9px; }
+.platinum .pt-scroll::-webkit-scrollbar-button:disabled { background-color: var(--o-pane); box-shadow: none; opacity: .5; }
+
+/* ---- The desktop and the page's window ---- */
+.platinum .page { box-shadow: 0 0 0 100vmax var(--ground); }
+/* The weave, on what shows of the desktop: the sidebar's side, and the strips above, beside and under the page. */
+.platinum .margin-sidebar::before, .platinum .margin-sidebar > .bar::before, .platinum .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; opacity: var(--k-ground); background: var(--o-weave); pointer-events: none; }
+.platinum .margin-sidebar::before { inset: 0; }
+/* The frame's three sides; its bar is the lid's (parts/sidebar.css). */
+.arcadia.platinum .card-edge { clip-path: inset(0 -16px -16px -16px);
+  box-shadow: 0 0 0 1px var(--o-line), 1px 1px 0 1px var(--o-hi), -1px 0 0 1px var(--o-lo2), 0 0 0 4px var(--o-frame), 1px 1px 0 4px var(--o-lo2), -1px 0 0 4px var(--o-hi), 0 0 0 6px var(--o-line), 2px 1px 0 5px var(--o-line), 1px 2px 0 5px var(--o-line), 2px 2px 0 5px var(--o-line); }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { clip-path: none; }
+.arcadia.platinum:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
