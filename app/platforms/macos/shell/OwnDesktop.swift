@@ -85,6 +85,7 @@ final class OwnDesktop {
         if arriving { waiting.append(body) } else { body() }
     }
     private func arrived() {
+        StartTrace.mark(id == 0 ? "no Desktop of its own: on the one shown" : "its own Desktop there")
         (arriving, entering, afterAll) = (false, false, false)
         let all = waiting
         waiting = []
@@ -113,6 +114,7 @@ final class OwnDesktop {
     // Under the cover, which stays (`uncover`). None to be had: the one shown.
     func enter() {
         guard !quitting else { return }
+        StartTrace.mark("its own Desktop asked for")
         arriving = true
         asks { [self] in entering = true; enters() }
     }

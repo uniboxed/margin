@@ -202,7 +202,14 @@ try {
 } catch {}
 
 const decode = (text: string) => { const bin = atob(text); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
-const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(resolve, 100); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); resolve(undefined); })); });
+/** Two frames on; the window's size as the first was drawn, null if none came in time (the window not seen). */
+const nextFrame = () => new Promise<[number, number] | null>((resolve) => {
+  const t = setTimeout(() => resolve(null), 100);
+  requestAnimationFrame(() => {
+    const size: [number, number] = [innerWidth, innerHeight];
+    requestAnimationFrame(() => { clearTimeout(t); resolve(size); });
+  });
+});
 
 // ---- the Mac window's pointer --------------------------------------------------------------
 // The window reports its latest point in CSS pixels, even when a menu has
@@ -817,6 +824,7 @@ function makeNextSpaces() {
  */
 async function mount(pkg: any, { fallback = false, preview: previewing = false, giveWay = null }: { fallback?: boolean, preview?: boolean, giveWay?: (() => boolean) | null } = {}): Promise<unknown> {
   if (!host) return false;
+  const began = performance.now();
   const id = typeof pkg?.id === 'string' ? pkg.id : '(no id)';
   let loaded: Awaited<ReturnType<typeof loadTheme>> | null = null;
   let why: string | null = null;
@@ -861,6 +869,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       return DEFERRED;
     }
   }
+  const read = performance.now();
   if (!fallback && !previewing) themeFailure = null;
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
@@ -940,9 +949,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   hitsSoon();
   reportWant();
   if (!saidReady && host.getState()) {
-    await nextFrame();
+    const laidOut = performance.now();
+    // (The size it was drawn at, by frames that came: Margin.app needs no other drawing when that's its window's by then. And
+    // how long each part took since its script began, for the start's log.)
+    const size = await nextFrame();
     saidReady = true;
-    void post('ready').catch(() => {});
+    void post('ready', { size, ms: [began, read, laidOut, performance.now()].map(Math.round) }).catch(() => {});
   }
   return true;
 }

@@ -599,9 +599,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard panelHeld, panel.isVisible else { return }
         revealMark = probeFirstFrame()
     }
+    // The size its page's first drawing was in a frame at, as its page said with its readiness (nil: no frame came then).
+    private var drewAt: CGSize?
+    // That was the size it's shown at: no other drawing to ask for, only what it was told since to wait for. (Asked for all the
+    // same until 2026-12-28, two frames more behind all the page does once it has drawn: 110 to 340 ms on a large library.)
+    private var drewWhole: Bool { atLaunchSize && drewAt == webView.bounds.size }
 
     private func probeFirstFrame() -> UInt64? {
         let before = drawnMark
+        StartTrace.mark("its first frame at that size asked for")
         pushLayout(pageStateJSON)
         return drawnMark > before ? drawnMark : nil
     }
@@ -615,7 +621,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return
         case .probe:
             // (Not numbered: nothing to wait for, shown now.)
-            revealMark = probeFirstFrame() ?? 0
+            if drewWhole { StartTrace.mark("its first drawing was at that size already") }
+            revealMark = drewWhole ? drawnMark : probeFirstFrame() ?? 0
             revealIfDrawn()
         case .show:
             reveal()
@@ -3312,6 +3319,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
         isFullScreen = on
+        if on { StartTrace.mark("its window over the display") }
         Diagnostics.note("Margin's window \(id): \(on ? "in full screen (its own Space)" : "windowed")")
         // (In full screen the base never takes the mouse: everything that does is the panel's. Windowed, its buttons. On
         // the Desktop too, so no click goes through it to another app's window behind.)
@@ -4360,6 +4368,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var look: OwnLook?
 
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "ready" {
+            let size = (body["size"] as? [Any] ?? []).compactMap { num($0) }, ms = (body["ms"] as? [Any] ?? []).compactMap { int($0) }
+            drewAt = size.count == 2 ? CGSize(width: size[0], height: size[1]) : nil
+            if ms.count == 4, !isReady { Diagnostics.note("Margin's window \(id): its page drew first \(ms[0]) ms after its script began: its theme read in \(ms[1] - ms[0]) ms, laid out in \(ms[2] - ms[1]), \(drewAt == nil ? "no frame came" : "in a frame") \(ms[3] - ms[2]) ms later") }
+        }
         if op == "ownLook" {
             look = OwnLook(body["look"])
             owner?.looked(self)
@@ -4507,7 +4520,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if warn { Diagnostics.warn(line) } else { Diagnostics.note(line) }
         case .drawn:
             // (Kept by the core: a switch's freeze reads it, HostEngine `layoutDrawn`.)
-            break
+            if let mark = revealMark, mark > 0, core.drawnThrough(mark) { StartTrace.mark("its page says that frame is drawn") }
         }
     }
 
@@ -4542,6 +4555,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         isReady = false
         hasTabSelection = false
         asked = false
+        drewAt = nil
         (stateSent, stateWaits) = (nil, false)
         revealMark = nil
         sidebarResizing(false)
