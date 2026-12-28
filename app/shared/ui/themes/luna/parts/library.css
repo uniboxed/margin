@@ -95,5 +95,7 @@
 .luna .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .lc-folder { font-weight: 700; --k-icon: 16px; }
 .luna .lc-folder .folder-icon { position: relative; flex: none; }
+.arcadia.luna .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.luna .lc-folder.open .fold-front svg.k-i { opacity: 1; }
 .luna .lc-folder .folder-mark { position: absolute; right: -4px; bottom: -4px; font-size: 9px; line-height: 1; }
 .luna .lc-rule { height: 1px; margin: 5px 9px; background: currentColor; opacity: .3; }

@@ -45,6 +45,7 @@
 /* A space's name, its profile and keys: a tooltip over its button. (Fixed: in the row it would count as its overflow, which
    is what m-fit measures.) */
 .luna .margin-sidebar .chip-tip { position: fixed; z-index: 3; bottom: 39px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; min-height: 21px; padding: 1px 6px 2px; border: 1px solid var(--x-tip-edge); background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.3 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.arcadia.luna.look .margin-sidebar .spaces .chip .chip-tip { left: auto; right: auto; } /* (over its own button, wherever that is along the taskbar) */
 .luna .margin-sidebar .chip:nth-last-of-type(-n+3):nth-of-type(n+4) .chip-tip { translate: calc(30px - 100%); }
 .luna .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .luna .tip-profile, .luna .tip-keys { opacity: .8; }
