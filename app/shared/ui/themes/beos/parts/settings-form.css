@@ -21,7 +21,7 @@
 .beos .settings-form ::placeholder { color: var(--b-doc-dim); opacity: 1; }
 .beos .settings-form :is(input.number, input.shortcut, textarea) { box-sizing: border-box; width: 86px; height: 24px; padding: 0 7px; border: 0; border-radius: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 12px/20px var(--k-font); outline: none; }
 .beos .settings-form input.shortcut { width: 140px; }
-.beos .settings-form textarea { width: 100%; height: auto; min-height: 60px; padding: 4px 7px; line-height: 16px; resize: vertical; }
+.beos .settings-form .setting textarea { width: 100%; height: auto; min-height: 60px; padding: 4px 7px; line-height: 16px; resize: vertical; }
 .beos .settings-form :is(input.number, input.shortcut, textarea):focus, .beos .settings-form input.shortcut.recording { box-shadow: var(--b-typed); }
 /* A pop-up: the panel's gray, one line of light, a small black triangle. */
 .beos .settings-form select { -webkit-appearance: none; appearance: none; max-width: 100%; height: 24px; padding: 0 23px 0 9px; border: 0; border-radius: 0; background: linear-gradient(45deg, transparent 50%, var(--b-ink) 50%) right 12px top 10px / 4px 4px no-repeat, linear-gradient(135deg, var(--b-ink) 50%, transparent 50%) right 8px top 10px / 4px 4px no-repeat, var(--b-panel); box-shadow: var(--b-pop); color: var(--b-ink); font: 400 12px/22px var(--k-font); text-overflow: ellipsis; outline: none; }

@@ -17,5 +17,6 @@
 .beos .look-count { display: none; }
 /* Narrow: the icon gives way before the name. */
 @container (max-width: 200px) { .beos .margin-sidebar .space-title { justify-content: flex-start; gap: 5px; padding: 1px 24px 0 7px; } .beos .space-title .title-chevron { width: 24px; } }
+@container (max-width: 172px) { .beos .margin-sidebar .space-title .emoji { display: none; } }
 .arcadia.beos[m-starting] .space-title .emoji { display: none; }
 .arcadia.beos[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; background: var(--b-l1); }

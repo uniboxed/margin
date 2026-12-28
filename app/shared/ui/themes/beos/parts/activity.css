@@ -19,12 +19,12 @@
   .note { border-radius: 0; background: var(--b-tip); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--b-tip-ink); }
   nav small, footer output { color: var(--b-dim); }
   footer { border: 0; }
-  .docked .ui-window { padding: 0; background: none; box-shadow: none; }
+  .docked .ui-window { padding: 0; background: var(--b-panel); box-shadow: none; }
   .docked .ui-window::before { content: none; }
-  .docked .ui-bar { display: flex; flex-wrap: wrap; height: auto; min-height: 0; margin: 0; padding: 0 0 7px; gap: 6px; background: none; box-shadow: none; }
+  .docked .ui-bar { display: flex; flex-wrap: wrap; height: auto; min-height: 0; margin: 0; padding: 8px 9px 7px; gap: 6px; background: none; box-shadow: none; }
   .docked .ui-title { display: none; }
   .docked .ui-field { flex: 1 1 120px; width: auto; }
-  .docked .ui-list { margin: 1px; }
-  .docked footer { padding: 7px 1px 0; }
+  .docked .ui-list { margin: 1px 0; }
+  .docked footer { padding: 7px 9px 8px; }
   .docked footer output { padding: 2px 3px 0; }
 }

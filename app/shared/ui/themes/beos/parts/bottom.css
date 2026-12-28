@@ -1,11 +1,12 @@
+/* (Over the player's window: a desktop's hint comes there.) */
 /* The board: desktops of 46 by 34, joined, light lines between and a dark one round them; the current one has a black frame and
    a black name. From four on, or in a narrow bar: 30 by 22, as many in a row as fit, each with its icon in its window. */
-.beos .margin-sidebar .bar { --w: 46px; --h: 34px; position: relative; isolation: isolate; flex: none; display: flex; align-items: flex-start; gap: 1px; height: auto; margin: 0; padding: 1px 6px 33px 9px; background: none; box-shadow: none; color: #fff; font: 400 11px/15px var(--k-font); }
+.beos .margin-sidebar .bar { --w: 46px; --h: 34px; position: relative; z-index: 5; isolation: isolate; flex: none; display: flex; align-items: flex-start; gap: 1px; height: auto; margin: 0; padding: 1px 6px 33px 9px; background: none; box-shadow: none; color: #fff; font: 400 11px/15px var(--k-font); }
 /* (Two points more at its end: the last one's dark line isn't what makes it too full.) */
 .beos .margin-sidebar .spaces { flex: 0 1 auto; display: flex; gap: 1px; min-width: 0; height: auto; margin-right: -2px; padding-right: 2px; }
 .beos .margin-sidebar .bar.many { --w: 30px; --h: 24px; flex-wrap: wrap; padding-bottom: 13px; }
 .beos .margin-sidebar .bar.many .spaces { display: contents; }
-.beos .margin-sidebar .bar:has(> [m-crowded]) { --w: 27px; --h: 24px; }
+.beos .margin-sidebar .bar:has(> [m-crowded]) { --w: 25px; --h: 24px; }
 .beos .margin-sidebar :is(.chip, .bar > .add) { position: static; isolation: auto; z-index: auto; flex: none; display: block; width: var(--w); min-width: 0; max-width: none; height: var(--h); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; outline: none; }
 /* (The lines are the cells' own: the light one over every cell's dark one.) */
 .beos .margin-sidebar .bar > .add { position: relative; }
@@ -41,7 +42,7 @@
 .beos .chip.active .look-name { background: var(--b-name); color: var(--b-name-ink); }
 .beos .bar.many .look-name, .beos .bar:has(> [m-crowded]) > :is(.spaces, .add) .look-name { display: none; }
 .beos .bar:has(> [m-crowded]) { padding-bottom: 13px; }
-.beos .margin-sidebar .bar:has(> [m-crowded]) > .archive { width: 26px; height: 24px; margin-left: 4px; }
+.beos .margin-sidebar .bar:has(> [m-crowded]) > .archive { width: 24px; height: 24px; margin-left: 3px; }
 .beos .bar:has(> [m-crowded]) > .archive .look-name { display: none; }
 .arcadia.beos .margin-sidebar .bar:has(> [m-crowded]) .archive-icon.k-i { width: 24px; height: 24px; margin: 0; }
 /* New, a key at the board's end. */

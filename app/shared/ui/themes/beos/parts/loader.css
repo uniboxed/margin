@@ -4,7 +4,8 @@
 .beos .opening-mark { align-self: start; height: 10px; }
 /* It isn't starting, it's somewhere else: no pole, its words in the middle. */
 .arcadia.beos:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { display: none; }
-.arcadia.beos:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { grid-row: 1 / 3; align-self: center; font-weight: 700; }
+.arcadia.beos:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { grid-row: 1 / 3; align-self: center; font-weight: 700; white-space: normal; text-wrap: balance; }
+.arcadia.beos:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { width: min(330px, 100% - 24px); }
 /* Margin's own start, over its whole window: the desktop, and the small window with the pole alone; held up, what's wrong
    and two buttons. */
 .arcadia.beos > m-startup { background: var(--ground); color: #fff; font: 13px/18px var(--k-font); }

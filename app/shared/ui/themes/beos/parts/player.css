@@ -43,6 +43,7 @@
 /* Too narrow for the display: the keys share the room. */
 @container (max-width: 212px) {
   .beos .b-lcd { display: none; }
+  .beos .mini-card > .b-tab b { padding: 1px 9px 0 10px; }
   .beos .mini-controls { flex: 1; }
   .beos .mini-btn { flex: 1 1 24px; width: auto; min-width: 24px; }
 }
