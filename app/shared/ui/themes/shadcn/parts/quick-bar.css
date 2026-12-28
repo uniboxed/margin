@@ -27,7 +27,7 @@ m-quick-bar .shadcn.blurred button.quick-light:not([m-hover]) { background: none
 .shadcn .quick-go button[m-hover] { background: color-mix(in srgb, var(--on-primary) 14%, transparent); }
 .shadcn .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 0 12px; font-size: 14px; font-weight: 500; }
 .shadcn .quick-open b { font-weight: 600; }
-m-quick-bar .shadcn .quick-open kbd { flex: none; display: inline-grid; place-items: center; height: 20px; margin: 0; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--on-primary) 16%, transparent); font: 500 12px/1 var(--k-font); opacity: 1; }
+m-quick-bar .shadcn .quick-open kbd { flex: none; display: inline-grid; place-items: center; height: 20px; margin: 0; padding: 0 5px; border-radius: 5px; background: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 30%)); font: 500 12px/1 var(--k-font); opacity: 1; }
 .shadcn .quick-more { display: grid; place-items: center; width: 30px; }
 .shadcn .quick-go .quick-more { border-left: 1px solid color-mix(in srgb, var(--on-primary) 24%, transparent); }
 .shadcn .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 0; width: 244px; max-height: calc(100% - 8px); margin: 0; padding: 0; overflow: hidden; border-radius: 10px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 10px 15px -3px rgb(0 0 0 / 14%), 0 4px 6px -4px rgb(0 0 0 / 14%); transform-origin: 90% 0; }
