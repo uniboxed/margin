@@ -132,8 +132,8 @@
 
 /* What several parts share. */
 .liquid-glass :is(input, textarea)::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }
-.liquid-glass .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--blue)) 72%, #000000); }
-@supports (color: oklch(from red l c h)) { .liquid-glass .letter { --letter-ground: oklch(from var(--letter, var(--blue)) min(l, .56) c h); } }
+.liquid-glass .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--blue)) 64%, #000000); }
+@supports (color: oklch(from red l c h)) { .liquid-glass .letter { --letter-ground: oklch(from var(--letter, var(--blue)) min(l, .5) c h); } }
 @keyframes glass-fade { from { opacity: 0; } }
 @keyframes glass-gone { to { opacity: 0; } }
 @keyframes glass-rise { from { opacity: 0; transform: translateY(8px); } }
@@ -200,7 +200,7 @@
   .ui-field { height: 32px; min-height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); color: var(--own-ink); font: 400 13px/18px var(--k-font); }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-field:focus { outline: 0; box-shadow: var(--focus); }
   .ui-switch { position: relative; flex: none; width: 40px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: light-dark(rgb(0 0 0 / 17%), rgb(255 255 255 / 24%)); }
-  .ui-switch::after { width: 24px; height: 16px; left: 2px; top: 2px; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 22%); }
+  .ui-switch::after { content: ""; position: absolute; width: 24px; height: 16px; left: 2px; top: 2px; margin: 0; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 22%); }
   .ui-switch.ui-on { background: var(--own-main); }
   .ui-switch.ui-on::after { transform: translateX(12px); }
   .ui-switch:focus-visible { outline: 0; box-shadow: var(--focus); }

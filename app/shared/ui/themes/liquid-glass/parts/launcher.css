@@ -20,7 +20,7 @@
 .liquid-glass .archive-item + .archive-item { border-top: 1px solid transparent; }
 .liquid-glass .archive-row { display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 12px; border-radius: 16px; color: inherit; }
 .liquid-glass .archive-row .avatar { flex: none; width: 20px; height: 20px; border-radius: 6px; object-fit: contain; }
-.liquid-glass .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font: 650 11.5px/1 var(--k-font); }
+.liquid-glass .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font: 650 11.5px/1 var(--k-font); }
 .liquid-glass .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .liquid-glass .archive-row .when { flex: none; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }
 .liquid-glass .archive-item .archive-row:hover { background: var(--k-select); }

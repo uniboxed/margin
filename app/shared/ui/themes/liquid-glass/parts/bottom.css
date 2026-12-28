@@ -15,8 +15,8 @@
 .liquid-glass .receiving::before { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--received, 0)); }
 .liquid-glass .receiving.unsure::before { transform: none; }
 .liquid-glass .spaces { display: flex; align-items: center; justify-content: center; gap: 0; min-width: 0; height: 34px; }
-.liquid-glass .margin-sidebar .chip { --dot: color-mix(in srgb, var(--k-fg) 52%, transparent); position: static; flex: 1 1 34px; display: grid; min-width: 24px; max-width: 36px; height: 34px; padding: 0; background: none; color: var(--k-fg); outline: 0; }
-.liquid-glass .chip-face { position: relative; display: grid; place-items: center; height: 34px; }
+.liquid-glass .margin-sidebar .chip { --dot: color-mix(in srgb, var(--k-fg) 52%, transparent); position: static; flex: 1 1 34px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 24px; max-width: 36px; height: 34px; padding: 0; background: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 34px; }
 .liquid-glass .chip-face::before { content: ""; position: absolute; inset: 2px max(0px, calc((100% - 30px) / 2)); border-radius: 15px; }
 .liquid-glass .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
 .liquid-glass .chip:not(.active):active .chip-face::before { background: var(--k-press); }

@@ -3,6 +3,7 @@
   :host > [m-slow-label] { padding: 6px 15px; border-radius: 15px; background: var(--sheet); color: var(--k-surface-fg); box-shadow: var(--rim), var(--k-shadow); font: 550 13px/18px var(--k-font); }
   :host > [m-restore-detail] { opacity: 1; color: var(--k-surface-muted); font: 450 14px/20px var(--k-font); }
   :host > [m-restore-action], m-pane-retry { height: 36px; min-width: 96px; padding: 0 20px; border: 0; border-radius: 18px; background: var(--blue); box-shadow: none; color: #ffffff; font: 590 13px/18px var(--k-font); }
+  [m-startup-action] { padding: 0 20px; border-radius: 18px; }
   :host > [m-restore-action]:hover, m-pane-retry:is(:hover, [m-hover]) { background: color-mix(in srgb, var(--blue) 90%, #000000); }
   :host > [m-restore-action]:active, m-pane-retry:active { opacity: .76; }
   :host > [m-restore-action]:focus-visible { outline: 0; box-shadow: var(--focus); }

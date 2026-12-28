@@ -25,7 +25,7 @@
 .liquid-glass .palette .avatar { flex: none; width: 24px; height: 24px; }
 .liquid-glass .palette img.avatar { width: 20px; height: 20px; margin: 0 2px; border-radius: 5px; object-fit: contain; }
 .liquid-glass .palette img.avatar.app { width: 28px; height: 28px; margin: 0 -2px; border-radius: 0; }
-.liquid-glass .palette .avatar.letter { display: grid; place-items: center; width: 20px; height: 20px; margin: 0 2px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font-size: 12px; font-weight: 650; line-height: 1; }
+.liquid-glass .palette .avatar.letter { display: grid; place-items: center; width: 20px; height: 20px; margin: 0 2px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font-size: 12px; font-weight: 650; line-height: 1; }
 .liquid-glass .palette :is(.avatar.emoji, .avatar.search-glyph) { display: grid; place-items: center; font-size: 17px; line-height: 1; color: var(--k-surface-muted); }
 .arcadia.liquid-glass .palette .search-glyph svg.k-i { width: 19px; height: 19px; }
 .liquid-glass .palette [aria-selected="true"] .avatar { color: inherit; }
@@ -57,7 +57,7 @@
 .arcadia.liquid-glass .palette .cmd-chip-folder.k-i { flex: none; width: 15px; height: 15px; }
 .liquid-glass .palette .keys { flex: none; display: inline-flex; gap: 3px; color: var(--k-surface-muted); }
 .liquid-glass .palette [aria-selected="true"] .keys { color: inherit; }
-.liquid-glass .palette [aria-selected="true"] .cap { background: rgb(255 255 255 / 20%); }
+.liquid-glass .palette [aria-selected="true"] .cap { background: rgb(0 0 0 / 18%); }
 .liquid-glass .palette .result[aria-disabled="true"]:is(:hover, :active) { background: none; }
 .liquid-glass .palette .result.disabled > * { opacity: .45; }
 .liquid-glass .palette .result.disabled[aria-selected="true"] { background: var(--k-select); color: inherit; }

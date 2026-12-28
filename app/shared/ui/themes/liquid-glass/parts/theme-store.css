@@ -3,6 +3,7 @@
   :host { font: 450 13px/18px var(--k-font); background: var(--k-page); color: var(--k-surface-fg); }
   .find input { height: 34px; padding-left: 36px; border-radius: 17px; }
   .find > svg { left: 13px; z-index: 1; opacity: 1; color: var(--k-surface-muted); }
+  .pick select { height: 100%; padding: 0 25px 0 11px; background: none; border-radius: inherit; }
   .groups button { height: 32px; padding: 0 15px; border-radius: 16px; }
   .face, .big { border-radius: 18px; }
   .face { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 6px 20px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 34%)); }

@@ -7,7 +7,7 @@
 .liquid-glass .opening-mark::after, .arcadia.liquid-glass > m-startup::after { content: ""; position: absolute; width: 100px; height: 100px; left: -12px; top: -12px; border-radius: 50px; background: var(--ring); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
 .arcadia.liquid-glass > m-startup::after { grid-area: 1 / 1; position: static; width: 28px; height: 28px; }
 .arcadia.liquid-glass > m-startup:has([m-startup-stuck])::after { content: none; }
-.arcadia.liquid-glass > m-startup:has([m-startup-stuck])::before { content: "!"; color: var(--k-surface-muted); font: 600 34px/1 var(--k-font); }
+.arcadia.liquid-glass > m-startup:has([m-startup-stuck])::before { --bang: var(--k-surface-muted); background: radial-gradient(3px at 50% 53px, var(--bang) 90%, transparent), radial-gradient(2.500px at 50% 23px, var(--bang) 90%, transparent), radial-gradient(2.500px at 50% 42px, var(--bang) 90%, transparent), linear-gradient(var(--bang), var(--bang)) 50% 23px / 5px 19px no-repeat, var(--tile); }
 .liquid-glass .opening-mark:not(.with-icon)::after { left: 24px; top: 24px; width: 28px; height: 28px; }
 .liquid-glass .opening-label { grid-area: 2 / 1; max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--k-surface-muted); font: 500 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }

@@ -10,7 +10,7 @@
 .liquid-glass .tab-menu .menu-icon { flex: none; display: flex; width: 26px; color: var(--k-surface-muted); }
 .arcadia.liquid-glass .tab-menu .menu-icon svg.k-i { width: 17px; height: 17px; }
 .liquid-glass .tab-menu .menu-icon:empty { display: none; }
-.liquid-glass .tab-menu:has(.menu-icon:not(:empty)) .menu-icon:empty { display: flex; }
+.liquid-glass .tab-menu:has(.menu-item:not([data-icon=return]) > .menu-icon:not(:empty)) .menu-icon:empty, .liquid-glass m-menu[m-stacked] .tab-menu:has(.menu-icon:not(:empty)) .menu-icon:empty { display: flex; }
 .liquid-glass .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .liquid-glass .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px 0 16px; border: solid currentColor; border-width: 1.500px 1.500px 0 0; border-radius: 1px; transform: rotate(45deg); opacity: .7; }
 .liquid-glass .tab-menu .menu-item[data-icon=return] { font-weight: 600; }

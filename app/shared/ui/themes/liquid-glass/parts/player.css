@@ -9,7 +9,7 @@
 .liquid-glass .mini-card { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 9px 0 8px; }
 .liquid-glass .mini-info { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; height: 38px; padding: 0; border-radius: 15px; background: none; color: inherit; text-align: left; outline: 0; }
 .liquid-glass .mini-art { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 .5px var(--k-line), 0 1px 3px rgb(0 0 0 / 14%); }
-.liquid-glass .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font-size: 14px; font-weight: 650; }
+.liquid-glass .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font-size: 14px; font-weight: 650; }
 .liquid-glass .mini-text { min-width: 0; flex: 1; display: grid; }
 .liquid-glass :is(.mini-title, .mini-sub) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .liquid-glass .mini-title { font-size: 13px; line-height: 16px; font-weight: 590; }

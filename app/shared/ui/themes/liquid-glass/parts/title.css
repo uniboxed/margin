@@ -4,8 +4,11 @@
 .liquid-glass .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .liquid-glass .space-title > .look-count { display: block; flex: none; padding-top: 4px; color: var(--k-muted); font: 500 12px/16px var(--k-font); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .liquid-glass .space-title > :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 13px; background: none; color: var(--k-muted); opacity: 0; outline: 0; }
-.liquid-glass .space-title > .title-chevron { order: 1; margin-left: -3px; }
-.liquid-glass .space-title > .title-more { order: 2; margin-left: auto; }
+/* (At rest they take no room, so a narrow panel still says the name whole.) */
+.liquid-glass .space-title > .title-chevron { order: 1; margin: 0 -30px 0 -3px; }
+.liquid-glass .space-title > .title-more { position: absolute; right: 4px; }
+.liquid-glass .space-title:is(:hover, :has(:focus-visible)) { padding-right: 37px; }
+.liquid-glass .space-title:is(:hover, :has(:focus-visible)) > .title-chevron, .liquid-glass .space-title > .title-chevron[aria-expanded="false"] { margin-right: 0; }
 .liquid-glass .space-title:is(:hover, :has(:focus-visible)) > :is(.title-chevron, .title-more), .liquid-glass .space-title > .title-chevron[aria-expanded="false"] { opacity: 1; }
 .liquid-glass .space-title > :is(.title-chevron, .title-more):hover { background: var(--k-hover); color: var(--k-fg); }
 .liquid-glass .space-title > :is(.title-chevron, .title-more):active { background: var(--k-press); }

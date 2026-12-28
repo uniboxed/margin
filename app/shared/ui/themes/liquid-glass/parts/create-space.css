@@ -28,12 +28,13 @@
 .liquid-glass .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.liquid-glass .margin-sidebar .ns-chip svg.k-i { flex: none; width: 13px; height: 13px; }
 .liquid-glass .ns-info { display: none; }
-.liquid-glass .ns-colors { flex-wrap: wrap; justify-content: space-between; gap: 4px 2px; padding: 8px 9px; }
-.liquid-glass .new-space .swatch, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatch { position: relative; flex: none; width: 26px; height: 26px; padding: 0; border-radius: 13px; background: none; box-shadow: none; outline: 0; }
-.liquid-glass .new-space .swatch::before, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatch::before { content: ""; position: absolute; inset: 3px; border-radius: 10px; background: radial-gradient(76% 46% at 50% 10%, rgb(255 255 255 / 50%), transparent), var(--chip-color); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 22%); }
-.liquid-glass .new-space .swatch[aria-checked="true"], .liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--chip-color); }
-.liquid-glass .new-space .swatch[aria-checked="true"]::before, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatch[aria-checked="true"]::before { inset: 4px; }
-.liquid-glass .new-space .swatch:focus-visible, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatch:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.liquid-glass .ns-colors { flex-wrap: wrap; gap: 4px 0; padding: 7px 8px; }
+/* (Eight in a row where they fit, else four and four: the drops keep their size, the buttons share the width.) */
+.liquid-glass :is(.new-space, .editor) .swatch { flex: 0 0 clamp(12.5%, (196px - 100%) * 999, 25%); display: grid; place-items: center; height: 28px; padding: 0; border-radius: 14px; background: none; box-shadow: none; outline: 0; }
+.liquid-glass :is(.new-space, .editor) .swatch::before { content: ""; width: 20px; height: 20px; border-radius: 10px; background: radial-gradient(76% 46% at 50% 10%, rgb(255 255 255 / 50%), transparent), var(--chip-color); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 22%); outline: 2px solid transparent; outline-offset: 2px; }
+.liquid-glass :is(.new-space, .editor) .swatch:hover::before { width: 22px; height: 22px; border-radius: 11px; }
+.liquid-glass :is(.new-space, .editor) .swatch[aria-checked="true"]::before { width: 18px; height: 18px; outline-color: var(--chip-color); }
+.liquid-glass :is(.new-space, .editor) .swatch:focus-visible::before { outline: 3px solid var(--accent); }
 .liquid-glass .ns-actions { flex: none; display: grid; gap: 8px; margin-top: auto; padding: 12px 0 2px; }
 .liquid-glass .ns-actions button { height: 36px; border-radius: 18px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--k-fg); font: 590 13px/18px var(--k-font); outline: 0; }
 .liquid-glass .ns-actions .ns-create { opacity: .6; }

@@ -27,7 +27,7 @@
 .arcadia.liquid-glass:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { top: 100%; }
 .liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; object-fit: contain; }
 .liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon) * 1.25); height: calc(var(--k-icon) * 1.25); margin: calc(var(--k-icon) * -.125); border-radius: 0; }
-.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 22%), transparent), var(--letter-ground); color: #ffffff; font: 650 10.5px/1 var(--k-font); }
+.liquid-glass .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font: 650 10.5px/1 var(--k-font); }
 .liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover { background: var(--k-hover); }
 .liquid-glass .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active { background: var(--k-press); }
