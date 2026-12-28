@@ -83,7 +83,7 @@ The space's colour is the light. The accent is for what's chosen and for the one
 Only `transform` and `opacity`. One spring, `--spring`, which goes 1% past its end and settles.
 
 - A menu fades in, 90 ms, and out, 130. The one from + grows from its button, 240.
-- A card over the page grows from 96%, 300 ms. A dialog, a toast and a notice move into place, 260.
+- A card over the page grows from 96%, 200 ms. A dialog, a toast and a notice move into place, 260.
 - A switch's drop runs across, 320. The + turns to a ×.
 - A page on its way: a ring turns round its icon, once a second.
 - With Reduce Motion nothing moves; what comes is there.
