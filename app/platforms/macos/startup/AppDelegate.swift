@@ -32,7 +32,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private let made: Void = StartTrace.mark("its app delegate being made (the storyboard's)")
-    private let shell = Shell.forApp()
+    private let shell = Shell.forApp(showsWindow: AppDelegate.seemsOpened)
+    // Not started in the background nor for a link, as far as can be told before AppKit's launch (at login too: told in it, and
+    // the page asked for ahead is let go of then).
+    private static let seemsOpened = !CommandLine.arguments.contains("--background") && !CommandLine.arguments.contains("--watch") && !isFresh(linkNoteAt)
     private var terminating: DispatchSourceSignal?
     // The executable as it was at launch; quits once another build is in its place.
     private var bundle: BundleWatch?
@@ -116,6 +119,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.note("Margin.app started again \(ended ? "after it ended without its quit, what it had open still there" : "after an update with its window open before"): Margin's own window opened")
         } else if background || Self.startedForLink() {
             startedInBackground = true
+            if Self.seemsOpened { shell.pages.dropsAhead() }
             NSApp.setActivationPolicy(.accessory)
             Diagnostics.note(atLogin ? "Margin.app opened at login: no window" : background ? "Margin.app started with --background: no window" : "Margin.app started for a link (the extension's note): no window")
             StartTrace.done("started in the background: no window to time")
@@ -277,12 +281,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // Started by the extension handler for a copy's link (SafariWebExtensionHandler.swift
     // launchApp): it left a note in its container a moment before. Read once and removed.
     static func startedForLink() -> Bool {
-        let note = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Containers/\(marginExtensionIdentifier)/Data/Library/Caches/margin-launch")
-        guard let at = (try? FileManager.default.attributesOfItem(atPath: note.path))?[.modificationDate] as? Date else { return false }
-        try? FileManager.default.removeItem(at: note)
-        return Date().timeIntervalSince(at) < 15
+        guard let at = linkNoteAt else { return false }
+        try? FileManager.default.removeItem(at: linkNote)
+        return isFresh(at)
     }
+    private static var linkNote: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Containers/\(marginExtensionIdentifier)/Data/Library/Caches/margin-launch")
+    }
+    private static var linkNoteAt: Date? { (try? FileManager.default.attributesOfItem(atPath: linkNote.path))?[.modificationDate] as? Date }
+    private static func isFresh(_ at: Date?) -> Bool { at.map { Date().timeIntervalSince($0) < 15 } == true }
 
     // Links another app opened, with Margin macOS's default browser (docs/LINK-ROUTING.md): each http(s) address opened by
     // the session, in Margin's window or a small one where the person is (Shell `opens`). Anything else handed to Margin (an

@@ -188,8 +188,9 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its shell made")
     }
 
-    // The app's own: the window server and NSWorkspace, Carbon's hot keys.
-    static func forApp() -> Shell {
+    // The app's own: the window server and NSWorkspace, Carbon's hot keys. `showsWindow`: this start opens Margin's window, as
+    // far as is known by now: its page is asked for as soon as its settings are read, before anything else is made.
+    static func forApp(showsWindow: Bool = false) -> Shell {
         StartTrace.mark("its shell's options")
         var options = Options()
         options.safariData = SafariProfiles.safariFolder
@@ -217,7 +218,9 @@ final class Shell: ExtensionLinkDelegate {
         link.relay = RelayHub()
         Connector.installHostFiles()
         StartTrace.mark("Chrome's and Edge's host files checked")
-        return Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
+        let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
+        if showsWindow { shell.pages.loadsAhead(size: MarginWindowController.centred().size) }
+        return shell
     }
 
     // At launch, before start() (AppDelegate.startShell): which private calls are there. With no resolver nothing is

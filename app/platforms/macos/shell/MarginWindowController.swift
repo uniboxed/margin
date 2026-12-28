@@ -396,7 +396,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let frame = options.harness ? (options.frame ?? Self.harnessFrame) : (options.frame ?? Self.centred())
         window = MarginWindow(frame: frame, harness: options.harness, singleSpace: options.singleSpace, onDesktop: options.onDesktop)
         StartTrace.mark("its window being made")
-        webView = pages.makeWebView(size: frame.size)
+        let ahead = options.harness ? nil : pages.takesAhead()
+        webView = ahead?.view ?? pages.makeWebView(size: frame.size)
+        loadedAhead = ahead?.asked
         StartTrace.mark("its web view made")
         homePanel = MarginPanel(frame: frame, harness: options.harness)
         // (Its Desktop's own, as the window under it: `floats`. And Mission Control has Margin with its sidebar then.)
@@ -479,8 +481,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (A test's window: full screen is its state only, at once, or as its stand-in answers.)
         if options.harness, options.alwaysFullScreen { firstAsked = true; tryFullScreen("its first ask") }
         pages.ready { [weak self] in
+            guard let self else { return }
+            // (Asked for already: what it has said by now, in a turn of its own as it'd have come.)
+            if let at = loadedAhead {
+                loadAsked = at
+                return DispatchQueue.main.async { [weak self] in if let self, !isClosed { pages.bridge.hears(webView) } }
+            }
+            pages.bridge.hears(webView)
             StartTrace.mark("its page asked to load")
-            self?.loadPage()
+            loadPage()
         }
         guard !options.harness else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + options.showWithin) { [weak self] in self?.showByItself() }
@@ -4537,9 +4546,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ---- navigation: only overlay.html ----
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        let url = action.request.url
-        let ours = url?.scheme == OverlaySchemeHandler.scheme && url?.host == "app" && url?.path == OverlaySchemeHandler.page.path && action.targetFrame?.isMainFrame == true
-        decisionHandler(ours ? .allow : .cancel)
+        decisionHandler(OverlaySchemeHandler.isPage(action) ? .allow : .cancel)
     }
 
     // Its page's process died: loaded again (its state comes with the new hello).
@@ -4564,6 +4571,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
     private var loadAsked = 0.0
+    private let loadedAhead: Double? // (OverlayPages `loadsAhead`)
     private func loadPage() {
         loadAsked = ProcessInfo.processInfo.systemUptime
         webView.load(URLRequest(url: OverlaySchemeHandler.page))
