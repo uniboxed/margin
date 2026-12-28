@@ -19,6 +19,7 @@ final class DesktopLook {
     var marginFront: () -> Bool = { false } // by the window server: the workspace's word can be a few ms late
     var comeBack: () -> Void = {} // raised, with the keys: Margin's Dock icon clicked, or ⌘Tab
     var heldFront: () -> Bool = { false } // an app Margin holds is the front one, by the window server
+    var bringsFront: () -> Bool = { false } // ...by Margin's own doing just now, not a click on it
     // Whether that app hides the others now: its own menus were up until just now, or ⌥ is held (its Dock icon's menu says Hide
     // Others then; ⌥⌘H over it is Margin's).
     private var menusAt = -10.0

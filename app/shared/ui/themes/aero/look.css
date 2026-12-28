@@ -84,6 +84,7 @@
 .aero .margin-sidebar .favorite-tile { border: 1px solid var(--glass-edge); border-radius: 4px; background: var(--glass); }
 .aero .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px var(--glow); }
 .aero .margin-sidebar .tabs-section { padding-top: 2px; }
+.aero .margin-sidebar .m-renaming { --mark: light-dark(rgb(38 116 214 / 34%), rgb(178 214 255 / 40%)); }
 .aero .margin-sidebar .space-title { height: 30px; padding: 0 4px; color: var(--k-title-fg, var(--fg)); font-size: 14px; font-weight: 600; }
 .aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) { border: 1px solid transparent; padding: 0 8px; }
 .aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active) { border-color: light-dark(#a9cdee, rgb(255 255 255 / 22%)); }

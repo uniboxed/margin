@@ -855,7 +855,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
 | `m-drag` | `tab`, `split`, `pin`, `folder`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |
 | `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
-| `m-rename` | `space`, `folder`, `tab` | double-click edits the name in place |
+| `m-rename` | `space`, `folder`, `tab` (a split's part too), `pin`, `favorite` | double-click edits the name in place: the element itself, where it stands, in its own letters, with nothing round it (`m-renaming` below) |
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window |
 | `m-scroller` | `tabs` | your own scroller for the tab list: Margin sets `--m-scroller-top` and `--m-scroller-size` (px, in the list's box) for its knob and marks it `m-scrolling` while the list scrolls (0.9 s after the last scroll, or until the pointer comes onto `m-resize`) |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
@@ -904,7 +904,11 @@ attribute's only value: nothing can be made empty.
 
 Classes and variables Margin sets for you to style:
 
-- `m-pressed` (a row while pressed), `m-renaming` (a name being edited);
+- `m-pressed` (a row while pressed);
+- `m-renaming` (a name being edited: your own element, now with a caret in it and its name selected). Margin draws no
+  line or field round it, and yours should stay as it is too: the same place, letters and box, so nothing on the row
+  moves. Only the marking is yours to choose, `::selection` (by default the text's own colour at a quarter): on a row
+  of a solid colour, one that shows on it;
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after`, `m-drop-into`, `m-drop-end` (where it lands), `m-landing`

@@ -404,9 +404,6 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--focus); }
 .my-theme.m-drag-tab .folders:empty { display: block; min-height: var(--row-h); outline: 2px dashed var(--line); outline-offset: -2px; }
 
-/* A name edited in place (Margin's m-rename). */
-.m-renaming { outline: none; box-shadow: inset 0 0 0 2px var(--focus); background: var(--panel); color: var(--panel-ink); min-width: 2ch; padding: 0 3px; text-overflow: clip; }
-
 /* The page card while an item opens (Margin.app: the root's m-page-state): opaque, exactly over the page's place,
    whatever the app behind it is doing. A meter of eight cells that fills in steps in the space's colour; over it an
    hourglass, Margin's words in the pixel type and a block cursor. It stays there, see-through, in every other state,

@@ -187,6 +187,7 @@ extension Shell {
             guard let engine else { return false }
             return (engine.hidden ? engine.goAway : engine.pids).contains { engine.isFront($0) }
         }
+        desktop?.bringsFront = { [weak engine] in engine?.bringsFront == true }
         desktop?.marginFront = { [weak engine] in engine?.isFront(ProcessInfo.processInfo.processIdentifier) == true }
         desktop?.turnOn = { [weak engine] in engine?.turnOn(from: $0) }
     }

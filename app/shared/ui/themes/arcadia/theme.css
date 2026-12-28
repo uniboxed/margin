@@ -800,21 +800,16 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 4.5px; }
 .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
 .margin-sidebar .pin.nested { margin-left: 16px; }
-/* A name edited in place (Margin's m-rename): a field. */
-.margin-sidebar .m-renaming {
-  flex: 1;
-  min-width: 0;
-  height: 26px;
-  line-height: 26px;
-  margin-right: 2px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--input);
-  color: var(--fg);
-  outline: 2px solid var(--drop);
-  text-overflow: clip;
-  cursor: auto;
-}
+/* A name edited in place (Margin's m-rename), Arc's (measured in a picture of a tab being renamed): the name where it
+   was, in its own letters, with no field or line round it; only the text is marked, 17 pt high, in the colour of the
+   folders' outline at a third (a look's own: --mark and --mark-fg). The × and ••• beside it go until it's done, their
+   room the name's. */
+.margin-sidebar .m-renaming[contenteditable] { --folder-tint: var(--space-shown); min-width: 1ch; }
+.margin-sidebar .m-renaming::selection { background: var(--mark, color-mix(in srgb, var(--folder-ink) 33%, transparent)); color: var(--mark-fg, currentcolor); }
+.margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .title-more) { visibility: hidden; }
+.margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -21px; }
+.margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
+.arcadia:not(.look) .margin-sidebar .m-renaming { line-height: 17px; }
 
 /* "+ New Tab", the first row of the tab list: its words fainter than its + (Arc's). */
 .margin-sidebar .new-tab-row { color: var(--faint); }
@@ -2679,13 +2674,13 @@ a.lc-row:hover { background: var(--hover); }
   position: relative; display: block; flex: none; width: 22px; height: 16px; margin-left: -1.5px;
   --folder-tint: var(--folder-color, var(--space-color));
 }
-.folder-icon, .lib-rail, .arcadia m-pane {
+.folder-icon, .m-renaming, .lib-rail, .arcadia m-pane {
   --folder-dark: color-mix(in srgb, var(--folder-tint) 64%, #002537);
   --folder-mid: color-mix(in srgb, var(--folder-tint) 65%, #fff);
   --folder-light: color-mix(in srgb, var(--folder-tint) 8%, #fff);
 }
 @supports (color: color(from hsl(from red h s 50%) xyz-d65 calc(x * min(1, .1 / y)) min(y, .1) z)) {
-  .folder-icon, .lib-rail, .arcadia m-pane {
+  .folder-icon, .m-renaming, .lib-rail, .arcadia m-pane {
     --folder-pure: hsl(from var(--folder-tint) h s 50%);
     --folder-dark: color(from var(--folder-pure) xyz-d65 calc(x * min(1, .1 / y)) min(y, .1) calc(z * min(1, .1 / y)));
     --folder-mid: color(from var(--folder-tint) xyz-d65 calc(x * min(1, .495 / y) + (.95 - x) * max(0, (.306 - y) / (1 - y))) clamp(.306, y, .495) calc(z * min(1, .495 / y) + (1.089 - z) * max(0, (.306 - y) / (1 - y))));
@@ -2693,7 +2688,7 @@ a.lc-row:hover { background: var(--hover); }
     --folder-light: color(from var(--folder-lift) srgb calc(r + (1 - r) * alpha) calc(g + (1 - g) * alpha) calc(b + (1 - b) * alpha) / 1);
   }
 }
-.folder-icon, .lib-rail { --folder-ink: light-dark(var(--folder-dark), var(--folder-light)); }
+.folder-icon, .m-renaming, .lib-rail { --folder-ink: light-dark(var(--folder-dark), var(--folder-light)); }
 .folder-icon i { position: absolute; left: 1.5px; bottom: 0; width: 16px; height: 16px; transform-origin: 0 100%; }
 .folder-icon .fold-front { height: 12px; }
 .folder-icon svg { position: absolute; left: -1px; top: -1px; width: 18px; height: 18px; fill: var(--folder-mid); stroke: var(--folder-ink); stroke-width: 1.5; }

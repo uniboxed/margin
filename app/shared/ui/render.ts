@@ -345,7 +345,9 @@ template{display:none!important}
 .m-landing{opacity:0!important;visibility:visible!important}
 [m-selected][aria-selected=true]{outline:2px solid var(--accent,var(--m-accent,#2876dc));outline-offset:-2px;background-color:color-mix(in srgb,var(--accent,var(--m-accent,#2876dc)) 17%,transparent)}
 .m-drag-ghost [m-drag-count]{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;min-width:21px;height:21px;padding:0 6px;border-radius:12px;background:#1765cb;color:white;background:AccentColor;color:AccentColorText;box-shadow:0 1px 4px #0003;font:600 12px system-ui}
-[contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text}
+[contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text;text-overflow:clip!important}
+[contenteditable].m-renaming:is(:focus,:focus-visible){outline:none}
+.m-renaming::selection{background:color-mix(in srgb,currentcolor 25%,transparent)}
 `;
 
 // `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-slides`, `m-page-state`, `m-starting`, `m-startup`, `m-command` and `m-option` are the host's and the

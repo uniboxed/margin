@@ -94,6 +94,9 @@
 .luna .margin-sidebar .space-title:hover { background: linear-gradient(90deg, var(--head-1) 20%, var(--head-2)); }
 .luna .margin-sidebar .space-title .emoji { width: 20px; height: 20px; margin-left: -4px; font-size: 13px; line-height: 20px; }
 .luna .margin-sidebar .space-title :is(.title-chevron, .title-more) { width: 20px; height: 20px; border-radius: 10px; color: var(--head-fg); }
+.luna .margin-sidebar .space-title > .title-chevron { margin-left: -4px; }
+.luna .margin-sidebar .m-renaming { --mark: var(--k-active); --mark-fg: #fff; }
+.luna .margin-sidebar .active > .m-renaming { --mark: #fff; --mark-fg: #1f4fa3; }
 .luna .margin-sidebar .tabs-section { padding-top: 0; }
 .luna .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 5px 0; border: 1px solid var(--panel-edge); border-top: 0; background: var(--body); }
 .luna .margin-sidebar .today-split { margin-top: 11px; }

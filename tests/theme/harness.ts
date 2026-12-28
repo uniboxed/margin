@@ -877,6 +877,8 @@ const withRuntime = Object.assign(T, {
     if (!el) return null;
     return { tag: el.localName, cls: el.className && typeof el.className === 'string' ? el.className : '', input: el.getAttribute('m-input'), editable: el.isContentEditable, value: el.value ?? null, text: el.textContent.trim().slice(0, 60) };
   },
+  // The window's keys gone from what has the focus, or back: it stays the field there is.
+  rtKeys(on: boolean) { rt.target.activeElement!.dispatchEvent(new FocusEvent(on ? 'focus' : 'blur')); },
   rtRect(selector: string, nth = 0) {
     const el = rt.target.querySelectorAll(selector)[nth];
     if (!el) return null;

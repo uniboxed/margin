@@ -3119,6 +3119,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
+    // What Margin itself brings in front takes the keys with it, a field of Margin's in use or not: a name double-clicked whose
+    // tab isn't the one in front was left at once, and a palette opened while an app loads typed into that app. Back to the
+    // field each time, that app the front one still. Not once it's pressed there (its button is down as the keys go).
+    private(set) var keysKept = 0
+    private func keepsKeys() -> Bool {
+        guard let desktop = owner?.desktop, desktop.bringsFront() else { return false }
+        if NSEvent.pressedMouseButtons != 0, let page = window.pageRect, page.contains(ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)) { return false }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !isClosed, hasKeys, pageWantsKeyboard, !panel.isKeyWindow, owner?.desktop?.away != true else { return }
+            keysKept += 1
+            if keysKept == 1 || keysKept % 50 == 0 { Diagnostics.note("Margin's window \(id): what it brought in front took the keys from a field of Margin's: the field's again (\(keysKept) so far)") }
+            panel.makeKey()
+        }
+        return true
+    }
+
     // macOS's ⌘` in a field of Margin's turns the windows under it, the keys gone with them: back to the field. Only when
     // those windows did change places: Spotlight takes the keys with ⌘ held too.
     private var keysOver: [Int] = []
@@ -3128,7 +3144,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return Array(Self.serverOrder().filter(its.contains).prefix(2))
     }
     private func panelLostKeys() {
-        guard options.onDesktop, hasKeys, pageWantsKeyboard, CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), NSEvent.pressedMouseButtons == 0 else { return }
+        guard options.onDesktop, hasKeys, pageWantsKeyboard, !keepsKeys(), CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), NSEvent.pressedMouseButtons == 0 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
             guard let self, !isClosed, hasKeys, pageWantsKeyboard, !panel.isKeyWindow, owner?.desktop?.away != true, frontApps() != keysOver else { return }
             keysOver = frontApps()
