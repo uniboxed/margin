@@ -1,0 +1,12 @@
+/* Split View: one document window with its pages side by side, as an editor's window was split: a bar of frame between them
+   with a ridged grip, a line in the accent round the page that has the keys. */
+.arcadia.platinum m-pane { border-radius: 0; box-shadow: none; --m-pane-ground: var(--o-frame); }
+.arcadia.platinum m-divider { background: var(--o-frame); }
+.arcadia.platinum m-divider[m-axis="row"] { box-shadow: inset 1px 0 var(--o-line), inset -1px 0 var(--o-line), inset 2px 0 var(--o-hi), inset -2px 0 var(--o-lo2); }
+.arcadia.platinum m-divider[m-axis="column"] { box-shadow: inset 0 1px var(--o-line), inset 0 -1px var(--o-line), inset 0 2px var(--o-hi), inset 0 -2px var(--o-lo2); }
+.arcadia.platinum m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 15px); width: 4px; height: 30px; background: linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 4px 2px; transition: none; transform: none; }
+.arcadia.platinum m-divider[m-axis="column"]::after { left: calc(50% - 15px); top: calc(50% - 2px); width: 30px; height: 4px; background: linear-gradient(90deg, var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 4px; }
+.arcadia.platinum m-divider:is(:hover, :focus-visible, [m-dragging]) { background: var(--o-hover); }
+.arcadia.platinum m-divider:is(:hover, :focus-visible, [m-dragging])::after { --o-rib1: var(--o-a1); --o-rib2: var(--o-a4); }
+.arcadia.platinum m-pane[m-focused]::after { content: ""; position: absolute; z-index: 1; inset: 0; box-shadow: inset 0 0 0 2px var(--o-a3); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .arcadia.platinum m-divider::after { transition: none; } }

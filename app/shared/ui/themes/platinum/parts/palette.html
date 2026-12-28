@@ -1,0 +1,74 @@
+  <!-- The command bar: the Find window. A row of bevel buttons (what's searched, what Tab does, and the lists that have a window
+       of their own), the field with its ring, a list of what was found with its kind, and below it the one that's chosen
+       with what Return does. -->
+  <m-if test="palette.open">
+    <div class="palette-layer">
+      <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
+      <div class="palette pt-win" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
+        <div class="pt-bar"><button class="pt-box find-close" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button><span class="pt-rib"></span><span class="pt-name" aria-hidden="true"><!-- icon: search --><svg class="find-mark" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>Find</span></span><span class="pt-rib find-far"></span></div>
+        <div class="pt-body find-body">
+          <div class="find-where pt-strip">
+            <span class="find-place on"><span class="pt-bev on"><m-if test="palette.site"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><circle class="bi" fill="#99ccee" cx="14" cy="12" r="9.5"></circle><path fill="#339966" d="M8 6l5-1 2 4-4 4-4-2zM16 12l5 1-2 6-4-2z"></path></svg><m-else><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><circle class="bi bl" cx="11.5" cy="10.5" r="7"></circle><circle class="bi bw" cx="11.5" cy="10.5" r="4.8"></circle><path class="bi bo" d="M16 15l3-2 7 7-3 3z"></path></svg></m-else></m-if></span><m-if test="palette.site"><span class="site-pill" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">{{palette.site.name}}</span><m-else><span>Everything</span></m-else></m-if></span>
+            <m-if test="palette.siteHint"><button class="site-hint find-place" type="button" m-action="palette.scope"><span class="pt-bev"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi bf" d="M4.5 5.5h19v14h-19z"></path><path fill="#333399" d="M5 9h18v4H5z"></path><path stroke="#ffffff" d="M8 11h9"></path><path stroke="#777777" d="M8 7.5h7M8 15.5h9"></path></svg></span><span class="hint-words">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></span></button></m-if>
+          </div>
+          <div class="search">
+            <span class="pt-word" aria-hidden="true">Find:</span>
+            <span class="find-field pt-field has-keys">
+              <m-if test="palette.fieldIcon"><img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}"></m-if>
+              <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
+            </span>
+          </div>
+          <div class="find-list">
+            <div class="find-head" aria-hidden="true"><span class="pt-th pt-sorted">Name</span><span class="pt-th">Kind</span><i class="pt-th"></i></div>
+            <div class="results pt-scroll" id="margin-results" role="listbox">
+              <m-for each="palette.rows" as="r">
+                <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
+                <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
+                  <m-if test="r.isCommand">
+                    <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>
+                    <span class="cmd-title">
+                      <m-for each="r.parts" as="p">
+                        <m-if test="p.isText"><span class="cmd-words">{{p.text}}</span>
+                          <m-else><span class="cmd-chip" m-class:folder="{{p.isFolder}}" m-style:--capsule="{{p.color}}"><m-if test="p.emoji"><span class="cmd-chip-icon" aria-hidden="true">{{p.emoji}}</span><m-else><m-if test="p.isFolder"><!-- icon: folder --><svg class="cmd-chip-folder" viewBox="0 -.5 16 16" aria-hidden="true"></svg><m-else><span class="cmd-chip-dot" aria-hidden="true"></span></m-else></m-if></m-else></m-if><span class="cmd-chip-name">{{p.text}}</span></span></m-else>
+                        </m-if>
+                      </m-for>
+                    </span>
+                    <span class="find-kind"><span class="badge">Command</span><m-if test="r.hasKeys"><span class="keys" m-attr:aria-label="{{r.keys}}"><m-for each="r.keyCaps" as="k"><kbd class="cap">{{k.label}}</kbd></m-for></span></m-if></span>
+                    <m-else>
+                    <m-if test="r.isSearch">
+                      <span class="avatar search-glyph" aria-hidden="true"><!-- icon: search --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></span>
+                      <m-else>
+                        <m-if test="r.isOpen">
+                          <span class="avatar search-glyph web-glyph" aria-hidden="true"><!-- icon: globe --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></span>
+                          <m-else>
+                            <m-if test="r.emoji">
+                              <span class="avatar emoji">{{r.emoji}}</span>
+                              <m-else>
+                                <m-if test="r.icon">
+                                  <img class="avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}">
+                                  <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else>
+                                </m-if>
+                              </m-else>
+                            </m-if>
+                          </m-else>
+                        </m-if>
+                      </m-else>
+                    </m-if>
+                    <span class="title">{{r.title}}</span>
+                    <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
+                    <span class="find-kind"><m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
+                      <m-if test="r.deletable"><button class="go-button row-x pt-bev" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><!-- icon: close --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button></m-if>
+                      <m-if test="r.goes"><span class="go-button"><svg class="pt-sub" viewBox="0 -.5 6 11" aria-hidden="true"><path d="M0 0h1M0 1h2M0 2h3M0 3h4M0 4h5M0 5h6M0 6h5M0 7h4M0 8h3M0 9h2M0 10h1"></path></svg></span></m-if></span>
+                    </m-else>
+                  </m-if>
+                </a>
+              </m-for>
+              <m-if test="palette.noMatches">
+                <div class="result empty">No matches</div>
+              </m-if>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </m-if>

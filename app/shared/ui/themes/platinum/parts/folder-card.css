@@ -1,0 +1,22 @@
+/* A closed folder's card: a pop-up window, its tab on its upper edge. */
+.platinum m-folder-card { filter: none; }
+.platinum .folder-card { position: relative; width: min(326px, 100vw - 16px); padding: 0; background: none; box-shadow: none; color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .fc-tab { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: fit-content; max-width: 220px; height: 24px; margin-bottom: -2px; padding: 1px 13px 0 11px; border: solid var(--o-line); border-width: 1px 1px 0; border-radius: 2px 2px 0 0; background: var(--o-frame); box-shadow: inset 1px 1px var(--o-hi), inset -1px 0 var(--o-lo2); font: 12px/16px var(--o-bold); }
+.platinum .fc-tab > span { min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .fc-tab svg { flex: none; width: 16px; height: 16px; }
+.platinum .fc-win { padding-top: 4px; }
+.platinum .folder-find { gap: 8px; height: 38px; padding: 0 10px; }
+.platinum .folder-find > svg { flex: none; width: 16px; height: 16px; }
+.platinum .folder-find > input { flex: 1; }
+.platinum .folder-tabs { max-height: min(312px, 60vh); background: var(--o-list); }
+.platinum .folder-tab { display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: var(--k-row); padding: 0 8px 1px 10px; border-radius: 0; border-bottom: 1px solid var(--o-rule); color: var(--o-ink); font: 12px/16px var(--k-font); text-align: left; }
+.platinum .folder-tab:hover { background: var(--o-hover); }
+.platinum .folder-tab[m-chosen] { background: var(--o-hl); color: var(--o-hl-ink); }
+.platinum .folder-tab:is(.avatar), .platinum .folder-tab > :is(.avatar, .avatar.app) { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 0; }
+.platinum .folder-words { flex: 1; display: flex; gap: 10px; min-width: 0; padding-top: 1px; }
+.platinum .folder-words > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .folder-words > small { flex: none; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--o-sub); font: inherit; }
+.platinum .folder-tab[m-chosen] small { color: inherit; }
+.platinum .folder-none { margin: 0; padding: 14px 12px; text-align: center; color: var(--o-sub); }
+@media (prefers-reduced-motion: no-preference) { .platinum m-folder-card:not([m-closing]) .folder-card { animation: platinum-zoom 90ms steps(4); transform-origin: 0 24px; } .platinum m-folder-card[m-left] .folder-card { transform-origin: 100% 24px; } }
+@keyframes platinum-zoom { from { opacity: 0; } }

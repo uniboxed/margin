@@ -1,0 +1,46 @@
+/* Settings' fields: etched boxes, names at the right of their column, what's chosen at the left of its. */
+.platinum .settings-form { --names: 218px; display: flex; flex-direction: column; gap: 19px; color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .setting-group { position: relative; padding: 13px 12px 11px; border: 1px solid var(--o-shade); box-shadow: 1px 1px 0 var(--o-hi), inset 1px 1px 0 var(--o-hi); }
+.platinum .setting-group:not(:has(.group-label)) { padding: 0; border: 0; box-shadow: none; }
+.platinum .group-label { position: absolute; top: -9px; left: 9px; margin: 0; padding: 0 4px; background: var(--o-pane); font: 12px/16px var(--o-bold); }
+.platinum .setting-rows { display: flex; flex-direction: column; gap: 8px; border-radius: 0; }
+.platinum .setting { display: grid; grid-template-columns: minmax(0, var(--names)) minmax(0, 1fr); gap: 2px 9px; align-items: start; }
+.platinum .setting > .label { min-width: 0; padding-top: 3px; text-align: right; font: 12px/16px var(--o-bold); }
+.platinum .setting > :is(.pop-up, input, textarea, button) { grid-column: 2; justify-self: start; }
+.platinum .setting > .help { grid-column: 2; max-width: 400px; color: var(--o-sub); font: 12px/15px var(--k-font); text-wrap: pretty; }
+.platinum .setting > .help.error { color: light-dark(#aa0000, #ff9da5); }
+.platinum .setting.joined { margin-top: -2px; }
+.platinum .setting.joined > .label:empty { padding: 0; }
+.platinum .setting.disabled { color: var(--o-dim); }
+.platinum .setting.info { display: flex; align-items: center; gap: 7px; margin: 0; }
+.platinum .setting.info > span { min-width: 0; text-wrap: pretty; }
+.platinum .ready-mark { flex: none; width: 16px; height: 16px; }
+/* A check box, twelve points, its word beside it. */
+.platinum .setting.checks { grid-template-columns: minmax(0, var(--names)) 12px minmax(0, 1fr); gap: 1px 6px; }
+.platinum .setting.checks > .label { grid-column: 3; padding-top: 1px; text-align: left; }
+.platinum .setting.checks > .help { grid-column: 3; }
+.arcadia.platinum .settings-form input.toggle { grid-column: 2; -webkit-appearance: none; appearance: none; position: relative; box-sizing: border-box; width: 12px; height: 12px; margin: 2px 0 0 3px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); transition: none; }
+.arcadia.platinum .settings-form input.toggle::before { content: ""; position: absolute; left: 1px; top: -3px; width: 13px; height: 12px; border: 0; border-radius: 0; background: var(--o-ink) !important; box-shadow: none; clip-path: polygon(10px 0, 12px 0, 12px 2px, 11px 2px, 11px 3px, 10px 3px, 10px 5px, 9px 5px, 9px 6px, 8px 6px, 8px 8px, 7px 8px, 7px 9px, 6px 9px, 6px 10px, 4px 10px, 4px 9px, 3px 9px, 3px 8px, 2px 8px, 2px 7px, 1px 7px, 1px 5px, 3px 5px, 3px 6px, 4px 6px, 4px 7px, 5px 7px, 5px 6px, 6px 6px, 6px 5px, 7px 5px, 7px 3px, 8px 3px, 8px 2px, 9px 2px, 9px 1px, 10px 1px); opacity: 0; transform: none !important; transition: none; }
+.arcadia.platinum .settings-form input.toggle:checked { background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
+.arcadia.platinum .settings-form input.toggle:checked::before { opacity: 1; }
+.platinum .setting:hover input.toggle:enabled { background: var(--o-hover); }
+.arcadia.platinum .settings-form input.toggle:active { background: var(--o-on); }
+.platinum .settings-form input.toggle:disabled { opacity: .45; }
+.platinum .settings-form input.toggle:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+/* A pop-up menu; the open list is the system's. */
+.platinum .pop-up { position: relative; display: inline-flex; max-width: 100%; }
+.arcadia.platinum .settings-form .choice { -webkit-appearance: none; appearance: none; box-sizing: border-box; max-width: 100%; height: 20px; margin: 0; padding: 1px 28px 0 9px; border: 1px solid var(--o-line); border-radius: 4px; outline: 0; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); text-overflow: ellipsis; }
+.platinum .pop-up::after { content: ""; position: absolute; top: 2px; right: 2px; bottom: 2px; width: 20px; border-left: 1px solid var(--o-lo); box-shadow: inset 1px 0 var(--o-hi); pointer-events: none;
+  background: linear-gradient(var(--o-ink), var(--o-ink)) 9px 2px / 1px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 3px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 4px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 5px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 9px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 10px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 11px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 9px 12px / 1px 1px; background-repeat: no-repeat; }
+.arcadia.platinum .settings-form .choice:enabled:hover { background: var(--o-hover); }
+.arcadia.platinum .settings-form .choice:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
+.platinum .settings-form .choice:disabled { color: var(--o-dim); }
+.platinum .settings-form :is(.number, .shortcut) { border-radius: 0; }
+.platinum .settings-form .number { width: 66px; }
+.platinum .settings-form .shortcut { width: 150px; }
+.platinum .settings-form .shortcut.recording { background: var(--o-hl); color: var(--o-hl-ink); }
+.platinum .settings-form :is(input, textarea):disabled { color: var(--o-dim); }
+.platinum .settings-form .list { justify-self: stretch; height: auto; min-height: 58px; padding: 4px 5px; resize: vertical; border-radius: 0; }
+.platinum .settings-form .color { width: 44px; height: 20px; padding: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-face); }
+.platinum .settings-form .setting-button { border-radius: 4px; }
+@media (max-width: 760px) { .platinum .settings-form { --names: 38%; } }

@@ -1,0 +1,52 @@
+/* A link's page in a window over the page's: its bar and strip, and under them the page, a window of its own. */
+.platinum .preview-slot { position: fixed; z-index: 50; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); overflow: hidden; border-radius: 0; pointer-events: none; --preview-dim: light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 46%)); }
+.platinum .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.platinum .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; background: transparent; pointer-events: none; }
+.platinum .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .platinum .preview-scrim.over { pointer-events: auto; }
+.platinum .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.platinum :is(.preview-dim, .preview-card) { position: absolute; border-radius: 0; left: round(down, clamp(6px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(6px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(6px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); }
+.platinum .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.platinum .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 100ms steps(3) both; }
+.platinum .preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 100ms steps(3) both; }
+/* (Its frame is its shadow: the box itself is where the page's window goes.) */
+.platinum .preview-card { display: flex; flex-direction: column; pointer-events: none; color: var(--o-ink); font: 12px/16px var(--k-font); transform-origin: 50% 40%; animation: arcadia-preview-in 120ms steps(4) both;
+  box-shadow: 0 0 0 1px var(--o-line), 1px 1px 0 1px var(--o-hi), -1px 0 0 1px var(--o-lo2), 0 0 0 4px var(--o-frame), 1px 1px 0 4px var(--o-lo2), -1px -1px 0 4px var(--o-hi), 0 0 0 6px var(--o-line), 2px 2px 0 5px var(--o-line); }
+.platinum .preview-backdrop.closing .preview-card { animation: arcadia-preview-out 100ms steps(3) both; }
+.platinum .preview-bar { flex: none; box-sizing: border-box; height: 52px; pointer-events: auto; background: var(--o-frame); }
+.platinum .preview-bar > .pt-bar { height: 19px; margin-top: -4px; padding: 3px 0 0; }
+.platinum .preview-bar .preview-close { margin-left: -1px; }
+.platinum .preview-bar .pt-name { max-width: 70%; }
+.platinum .preview-strip { display: flex; align-items: center; box-sizing: border-box; height: 37px; padding: 0 9px 1px; border: solid var(--o-line); border-width: 1px 0; background: var(--o-face); box-shadow: var(--o-soft); }
+.platinum .preview-strip > .preview-btn.pt-bev { width: 28px; height: 23px; }
+.platinum .preview-strip > .pt-bev + .pt-bev { margin-left: -1px; }
+.platinum .preview-host { flex: 1 1 0; min-width: 0; margin: 0 8px; padding-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .preview-strip > .preview-btn.primary { margin-left: 8px; }
+.platinum .preview-strip > .preview-more { margin-left: 5px; }
+.platinum .quick-lens { flex: none; width: 16px; height: 16px; margin-right: 9px; }
+.platinum .preview-field { flex: 1 1 0; height: 24px; }
+.platinum .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.platinum .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+.platinum .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.platinum .preview-backdrop.ready .preview-page { transition: background-color .1s steps(3); }
+.platinum .preview-backdrop:not(.ready) .preview-page { background: var(--o-pane); pointer-events: auto; }
+.platinum .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--o-pane)); }
+.platinum .preview-backdrop.quick-tab .preview-page { display: none; }
+.platinum .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 16px; background: var(--o-chase); animation: platinum-chase 800ms steps(8) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .platinum .preview-card { animation-name: arcadia-preview-fade-in; }
+  .platinum .preview-backdrop.closing .preview-card { animation-name: arcadia-preview-fade-out; }
+  .platinum .preview-backdrop.loading .preview-page::after { animation: none; }
+}
+/* No bar of the window's own to cover: the card may be as tall as the page. */
+.platinum .preview-backdrop.bare:not(.quick-tab) > :is(.preview-dim, .preview-card) { top: calc(12px - var(--m-bar-height, 0px)); bottom: 14px; }
+/* Quick Tab's finds, a list under its field. */
+.platinum .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.platinum .quick-options { overflow-y: auto; pointer-events: auto; background: var(--o-list); }
+.platinum .quick-option { display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: calc(var(--k-row) + 2px); padding: 0 10px 1px; border-radius: 0; border-bottom: 1px solid var(--o-rule); font: 12px/16px var(--k-font); text-align: left; }
+.platinum .quick-option:hover { background: var(--o-hover); }
+.platinum .quick-option.chosen { background: var(--o-hl); color: var(--o-hl-ink); }
+.platinum :is(.quick-option img, .quick-letter) { flex: none; width: 16px; height: 16px; text-align: center; }
+.platinum :is(.quick-name, .quick-site) { min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum :is(.quick-site, .quick-source) { padding-top: 1px; color: var(--o-sub); }
+.platinum .quick-option.chosen :is(.quick-site, .quick-source) { color: inherit; }
+.platinum .quick-source { flex: none; margin-left: auto; }
