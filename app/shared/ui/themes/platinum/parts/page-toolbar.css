@@ -11,7 +11,7 @@
 .arcadia.platinum m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: light-dark(#f4f4ff, #26262f); box-shadow: var(--o-sunk); border-color: var(--o-line); }
 .arcadia.platinum m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.platinum m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.platinum m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
-.arcadia.platinum[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 340px; justify-content: flex-start; }
+.arcadia.platinum[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 340px; max-width: calc(100cqw - 76px); justify-content: flex-start; }
 .arcadia.platinum[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 23px; }
 /* (As wide as the button before it, so the address itself is in the middle.) */
 .arcadia.platinum[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -28px; }
