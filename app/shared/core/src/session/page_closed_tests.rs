@@ -84,7 +84,9 @@ fn answers(left: Option<Vec<i64>>) -> impl FnMut(&Command) -> Value {
 
 fn goes(s: &Session, world: &World, kind: &str, host: &str, left: Option<Vec<i64>>) -> Vec<Command> {
     world.hosted.borrow_mut().retain(|h| h != host);
-    *world.shown.borrow_mut() = None;
+    // (A split's others stay, one of them the one shown: HostEngine `gone`.)
+    let others = s.core().layout_of(1).map(|l| l.items().filter_map(|i| s.core().host_of(i)).collect::<Vec<_>>());
+    *world.shown.borrow_mut() = others.unwrap_or_default().into_iter().find(|h| h != host);
     let out = s.input(&json!({ "type": "hostEvent", "kind": kind, "host": host }));
     pump(s, world, out, &mut answers(left))
 }

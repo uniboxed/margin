@@ -339,13 +339,16 @@ fn prepare_parks_the_other_windows_item_and_waits_for_full_screen_and_the_page_a
         "Margin's window 2: its item a1 shown in another window now: its card, until it's in front again"
     );
     assert_eq!(s.done()[1], "Margin's window 1 not in full screen (it always is while hosting is on: test): asked");
-    // No page area within its wait: nothing hosted, said, its looks remeasured (3 s at 0.05: 62 looks).
+    // No page area within its wait: nothing opened, said, its looks remeasured (3 s at 0.05: 62 looks).
     *world.placement.borrow_mut() = None;
     item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a2", "windowId": 1 } }));
     let seen = pump(&s, &world, out, &mut usual);
-    assert!(seen.is_empty());
-    assert_eq!(s.done().last().map(String::as_str), Some("Margin's window 1: no page area (test)"));
+    // (Its card then, the one shown before put away for it: failed.rs.)
+    assert_eq!(kinds(&seen), ["engine parkShown"]);
+    let last: Vec<String> = s.done().into_iter().rev().take(2).collect();
+    let card = "Margin's window 1: a2 couldn't be shown: its card (no reason known)";
+    assert_eq!(last, [card, "Margin's window 1: no page area (test)"]);
     assert_eq!(named(&acts(&world), "remeasure").len(), 62, "each of the wait's 62 looks");
 }
 
