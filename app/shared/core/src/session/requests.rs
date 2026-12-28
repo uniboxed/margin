@@ -1377,20 +1377,25 @@ impl Core {
     }
 
     /// An installed app picked (`app.open`) in a Margin window (None: the front one): an item of the window's space
-    /// (the one it has for that app, else a new one), then shown. Safari: a new web item; Chrome and Edge: nothing.
+    /// (the one it has for that app, else a new one), then shown. A browser Margin opens pages in: a new page there.
     pub(crate) async fn open_app(&self, bundle: &str, window: Option<i64>) {
-        if crate::shortcuts::is_chromium_bundle(bundle) {
-            return self.note(format!("{bundle}: Chrome and Edge aren't hosted yet"));
-        }
         let Some(w) = self.ports.window(window) else { return self.note(format!("{bundle}: no Margin window")) };
         if bundle.to_lowercase() == OWN_APP {
             // Margin picked inside Margin: never hosted in itself. A surprise instead, as a new web item.
             self.perform("newTab", object(json!({ "windowId": w, "url": OWN_APP_SURPRISE, "title": "Margin" })));
             return self.note("Margin picked in its own palette: the surprise".into());
         }
-        if self.options.borrow().safari_bundles.iter().any(|b| b == bundle) {
-            // Safari itself: a new web item, in the space's Safari profile.
-            self.perform("newTab", object(json!({ "windowId": w, "url": "about:blank", "title": "New Tab" })));
+        let safari = || self.options.borrow().safari_bundles.iter().any(|b| b == bundle).then_some(browsers::DEFAULT);
+        if let Some(browser) = browsers::of_mac_bundle(bundle).map(|b| b.id).or_else(safari) {
+            // A new page in that browser, whichever the space's own is: in the space's profile when it's the same one,
+            // else in the browser's default.
+            let mut payload = object(json!({ "windowId": w, "url": "about:blank", "title": "New Tab" }));
+            let space = self.space_of_window(w).and_then(|id| self.library.item("spaces", &id)).unwrap_or(Value::Null);
+            let its = space.get("browser").and_then(Value::as_str).unwrap_or(browsers::DEFAULT);
+            if its != browser {
+                payload.insert("target".into(), Target::Web { browser: browser.into(), profile: None }.json());
+            }
+            self.perform("newTab", payload);
             return;
         }
         let space = self.space_of_window(w).or_else(|| self.spaces().into_iter().next().map(|(id, _)| id));
