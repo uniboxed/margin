@@ -5,6 +5,7 @@
   :host::before, :host::after { content: none; }
   .ui-title { opacity: 1; }
   .ui-heading { padding: 8px 12px 4px; opacity: 1; font: 300 12px/14px var(--k-font); }
+  .ui-note { padding: 8px 12px; opacity: 1; font: 300 12px/14px var(--k-font); }
   section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); }
   .site-actions { grid-auto-flow: column; border-bottom: 1px solid var(--blk); }
   .site-actions svg { width: 16px; height: 16px; }
