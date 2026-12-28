@@ -15,5 +15,5 @@
 .fluent .notice .w-button.danger:hover { background: #b3261a; color: #fff; }
 .arcadia.fluent[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 .arcadia.fluent[m-sidebar-fixed] .notice { bottom: calc(var(--k-foot) + 6px); }
-@keyframes fluent-from-edge { from { opacity: 0; transform: translateX(calc(48px * var(--m-toward-page, 1))); } }
+@keyframes fluent-from-edge { from { transform: translateX(calc(48px * var(--m-toward-page, 1))); } }
 @media (prefers-reduced-motion: no-preference) { .fluent .notice { animation: fluent-from-edge 250ms var(--w-in); } }
