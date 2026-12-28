@@ -6,12 +6,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE, themeDir } from './package.ts';
 import type { Harness } from './harness.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 declare const T: Harness;
 const script = harnessScript();
-const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
@@ -80,7 +80,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       await page.route('**/*', (route) => route.abort());
       await page.setContent('<!doctype html><html><body></body></html>');
       await page.addScriptTag({ content: script });
-      assert.equal((await page.evaluate((pkg) => T.loadBuiltin(pkg, 'pixel'), themeForPage(PIXEL))).ok, true);
+      assert.equal((await page.evaluate((pkg) => T.loadBuiltin(pkg, 'pixel'), themeForPage(themeDir('pixel')))).ok, true);
       await page.evaluate(() => {
         Object.assign(window, { __appTheme: 'pixel', __drawing: false });
         T.mountRuntime({ container: 'document', width: 1280, height: 800, appWindow: true, themeComing: true, replies: { setSpace: true }, settings: { pageToolbar: true },

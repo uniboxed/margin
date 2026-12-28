@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { motionAdvice, motionNotes } from '../scripts/theme-motion.ts';
+import { builtinThemeSource } from '../scripts/build.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { readTheme } from './theme/package.ts';
 import { motionSummary } from '../app/shared/ui/theme-motion.ts';
 
 test('motion: transitions and keyframes of layout properties are noted, with their lines', () => {
@@ -28,11 +31,10 @@ test('motion: transitions and keyframes of layout properties are noted, with the
 });
 
 test('motion: the built-in themes animate layout only where it\'s deliberate', () => {
-  const notes = (id: string) => motionNotes(readFileSync(new URL(`../app/shared/ui/themes/${id}/theme.css`, import.meta.url), 'utf8')).filter(n => n.reason === 'layout');
-  assert.deepEqual(notes('neubrutalism'), []);
-  assert.deepEqual(notes('pixel'), [], 'the playing bars scale, not grow');
+  const notes = (css: string) => motionNotes(css).filter(n => n.reason === 'layout');
   // (Arcadia's card edge used to follow the sidebar by its left side; with Margin's own window the sidebar stays docked.)
-  assert.deepEqual(notes('arcadia'), []);
+  for (const id of PACKAGE_THEMES) assert.deepEqual(notes(builtinThemeSource(id)), [], id);
+  assert.deepEqual(notes(readTheme().css), [], 'nor the theme kit\'s example');
 });
 
 test('motion: list timing, nested hovers, keyframes, delayed fills and continuous effects', () => {

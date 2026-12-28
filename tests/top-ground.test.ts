@@ -100,18 +100,10 @@ test('Liquid Glass\'s lights go on over the sidebar and end where the page card 
   assert.ok(Array.from({ length: hidden.cols * hidden.rows }, (_, i) => off(cell(hidden, i), flat)).every((d) => d <= 0.5), 'the sidebar hidden: no lights');
 });
 
-test('the ground\'s texture goes on above the window: every theme\'s own, a space\'s as strong as in the window; one two spaces share is drawn once as they slide', () => {
-  const { doc, canvases } = page();
+test('the ground\'s texture goes on above the window: a space\'s as strong as in the window, no theme\'s (Pixel\'s dots start under its sidebar); one two spaces share is drawn once as they slide', () => {
+  const { doc } = page();
   const said = (now: Ground, next: Ground | null = null, p = 0) => topTextures(doc, now, next, p).map(({ url, ...t }) => { assert.match(url, /^data:image\//); return t; });
-  for (const id of PACKAGE_THEMES) for (const appearance of ['light', 'dark'] as const) {
-    const g = theme(id, appearance) as { ground: { texture: string | null } };
-    assert.equal(said(g as Ground).length, g.ground.texture ? 1 : 0, `${id} in ${appearance}: ${g.ground.texture}`);
-  }
-  // Neubrutalism's dots: 18 pt apart, 1.2 pt round, drawn twice as fine as shown.
-  const before = canvases.length, [dots] = said(theme('neubrutalism')), tile = canvases.find((c) => c.width === 36)!;
-  assert.deepEqual([dots.side, dots.opacity, tile.height, tile.drawn[0].box, tile.drawn[0].what.round], [18, 1, 36, [0, 0, 36, 36], [9, 9, 0, 9, 9, 1.2]]);
-  assert.equal(canvases.length, before, 'drawn once and kept');
-  // A space's own.
+  for (const id of PACKAGE_THEMES) for (const appearance of ['light', 'dark'] as const) assert.deepEqual(said(theme(id, appearance)), [], `${id} in ${appearance}`);
   const look = (texture: string, amount: number) => colours({ colors: ['#3a7bd5'], intensity: 1, texture, amount }) as { look: { texture: { opacity: number } } };
   for (const [texture, side] of [['grain', 120], ['sand', 120], ['denim', 120], ['tweed', 160], ['dots', 16], ['grid', 22]] as const) {
     const g = look(texture, 0.6);

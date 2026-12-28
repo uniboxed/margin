@@ -678,7 +678,7 @@ test('cornerFill: what the theme draws around the page\'s rounded corners, from 
   const getStyle = (e: any) => ({ ...base, ...e.style });
   const getBox = () => ({ width: 1000, height: 800 });
   const radius = (r: string) => ({ borderTopLeftRadius: r, borderTopRightRadius: r, borderBottomRightRadius: r, borderBottomLeftRadius: r });
-  // Neubrutalism: a 3 px ink border (its inner edge is the rounded page area), an ink shadow 6 px down and right over
+  // A hard-edged card: a 3 px ink border (its inner edge is the rounded page area), an ink shadow 6 px down and right over
   // the space's colour as a spread: ink at the bottom right only.
   const nb = { borderTopWidth: '3px', borderLeftWidth: '3px', borderRightWidth: '3px', borderBottomWidth: '3px', borderTopStyle: 'solid', borderTopColor: 'rgb(17, 17, 17)', ...radius('18px'), boxShadow: 'rgb(17, 17, 17) 6px 6px 0px 0px, rgb(255, 222, 0) 0px 0px 0px 1512px' };
   assert.deepEqual(cornerFill(el(nb) as any, { getStyle, getBox }), { fills: ['rgb(255, 222, 0)', 'rgb(255, 222, 0)', 'rgb(17, 17, 17)', 'rgb(255, 222, 0)'], edge: { width: 3, color: 'rgb(17, 17, 17)' } });
@@ -1075,7 +1075,7 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(slid({ overflowX: 'hidden', overflowY: 'auto' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({ contain: 'paint' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({})), { rects: [], all: true }, 'nothing clips: every row over the page counts');
-  // A swipe whose rows reach the sidebar's edges (Pixel's, Neubrutalism's `--m-swipe-bleed`: ui/behaviors/swipe.ts)
+  // A swipe whose rows reach the sidebar's edges (a theme's `--m-swipe-bleed`: ui/behaviors/swipe.ts)
   // clips with a clip-path past its box, not overflow: its rows slid under the page are nothing there either
   // (2026-12-10: they counted, and Margin.app's catch fill shaded the hosted page in their shape for the whole swipe).
   // The space's head and its list each slide (two parts), one row of each 18 px into the page.

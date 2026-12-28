@@ -38,8 +38,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await ev(() => { for (const f of T.rtState().folders) T.rtApply('toggleFolder', f.id); });
           await page.waitForFunction(() => !document.querySelector('.folder.open'));
         };
+        // (The card stands 4 px from the list its folder is in: at the sidebar's edge in Arcadia, further in where a look
+        // frames its list.)
+        const list = () => ev((i) => { const r = document.querySelectorAll('.folder')[i].closest('.tabs-section')!.getBoundingClientRect(); return [r.left, r.right]; }, folder);
         const box = async (s: string, i = 0) => (await page.locator(s).nth(i).boundingBox())!;
-        const at = async (s: string, i = 0) => { const b = await box(s, i); await page.mouse.move(b.x + 50, b.y + 8); await page.mouse.move(b.x + 52, b.y + 10); };
+        const at = async (s: string, i = 0) => { await page.locator(s).nth(i).scrollIntoViewIfNeeded(); const b = await box(s, i); await page.mouse.move(b.x + 50, b.y + 8); await page.mouse.move(b.x + 52, b.y + 10); };
         const away = async () => { await page.mouse.move(600, 688); await page.mouse.move(600, 690); };
         const cards = () => ev(() => document.querySelectorAll('m-folder-card:not([m-closing]) .folder-card').length);
         const shown = () => page.waitForFunction(() => !!document.querySelector('m-folder-card:not([m-closing]) .folder-card'), null, { timeout: scaled(4000) });
@@ -66,7 +69,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await focused(), null, 'pointing at a folder takes no keys');
         await elapse(200, 'its open motion over');
         const row = await box('.folder', folder), card = await box('.folder-card');
-        assert.ok(card.x >= row.x + row.width && card.x - (row.x + row.width) < 16, `beside the sidebar: ${card.x}`);
+        assert.ok(card.x >= row.x + row.width && Math.abs(card.x - (await list())[1] - 4) < 1, `beside the sidebar: ${card.x}`);
         assert.ok(card.y >= 8 && card.y + card.height <= 692, 'inside the window');
 
         // Across to it: it stays, and its field has the keys now (Margin.app's window).
@@ -152,7 +155,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await shown();
         await elapse(200, 'its open motion over');
         const other = await box('.folder', folder), left = await box('.folder-card');
-        assert.ok(left.x + left.width <= other.x && other.x - left.x - left.width < 16, `on its left: ${left.x}`);
+        assert.ok(left.x + left.width <= other.x && Math.abs((await list())[0] - 4 - left.x - left.width) < 1, `on its left: ${left.x}`);
         await away();
         await gone();
 

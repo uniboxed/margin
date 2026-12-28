@@ -2,7 +2,6 @@
 // its name from the one table every list of themes reads (themes/packages.ts), and Margin's own two: the group it's in
 // and whose icons and letters it draws. Only what's true of the theme as it ships: no counts, ratings or praise.
 import arcadia from '../themes/arcadia/theme.json' with { type: 'json' };
-import neubrutalism from '../themes/neubrutalism/theme.json' with { type: 'json' };
 import pixel from '../themes/pixel/theme.json' with { type: 'json' };
 import liquidGlass from '../themes/liquid-glass/theme.json' with { type: 'json' };
 import material from '../themes/material/theme.json' with { type: 'json' };
@@ -23,7 +22,7 @@ import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../themes/packages.ts';
 import { themeSides, type Side } from '../sidebar-side.ts';
 
 const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number, sidebarDefault: number }, settings: Record<string, unknown> }> = {
-  arcadia, neubrutalism, pixel, 'liquid-glass': liquidGlass, material, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
+  arcadia, 'liquid-glass': liquidGlass, material, pixel, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
 };
 
 /** The store's groups, in its order. Margin's own table: a theme.json can't put its theme in one. */
@@ -31,18 +30,18 @@ export const THEME_GROUPS = Object.freeze([
   { id: 'design', name: 'Design systems', themes: ['liquid-glass', 'material', 'fluent', 'adwaita', 'carbon', 'shadcn', 'one-ui', 'dots'] },
   { id: 'retro', name: 'Retro', themes: ['aqua', 'aero', 'luna', 'gray', 'metro', 'pixel'] },
   { id: 'job', name: 'Made for a job', themes: ['blocks', 'crowd'] },
-  { id: 'margin', name: 'Margin’s own', themes: ['arcadia', 'neubrutalism'] },
+  { id: 'margin', name: 'Margin’s own', themes: ['arcadia'] },
 ] as const);
 export type ThemeGroup = typeof THEME_GROUPS[number]['id'];
 
 // Whose icons a licence file in a theme's icons/ is for, by its name; a theme with none has icons drawn for it.
 const ICON_SETS: Record<string, string> = {
   GnomeIcons: 'GNOME', FluentIcons: 'Fluent UI', Phosphor: 'Phosphor', Ionicons: 'Ionicons', CarbonIcons: 'Carbon',
-  Pixelarticons: 'Pixelarticons', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
+  Pixelarticons: 'Pixelarticons', Iconoir: 'Iconoir', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
 };
 const FONT_NAMES: Record<string, string> = {
   Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
-  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex', ArchivoBlack: 'Archivo Black', Archivo: 'Archivo',
+  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex',
   Figtree: 'Figtree', PressStart2P: 'Press Start 2P', PixelifySans: 'Pixelify Sans',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);

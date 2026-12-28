@@ -10,7 +10,7 @@ import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { enginesInScope } from './theme/engines.ts';
 
 const THEME_TESTS = readdirSync(new URL('./theme/', import.meta.url)).filter((n) => n.endsWith('.test.ts')).sort().map((n) => `tests/theme/${n}`);
-const OWN = ['tests/theme/arcadia.test.ts', 'tests/theme/liquid-glass.test.ts', 'tests/theme/material.test.ts', 'tests/theme/neubrutalism.test.ts', 'tests/theme/pixel.test.ts'];
+const OWN = ['tests/theme/arcadia.test.ts', 'tests/theme/example.test.ts'];
 const AGNOSTIC = THEME_TESTS.filter((f) => !OWN.includes(f));
 const LOOPED = ['tests/theme/easels.test.ts', 'tests/theme/background.test.ts', 'tests/theme/behaviors.test.ts', 'tests/theme/picker.test.ts', 'tests/theme/page-state.test.ts', 'tests/theme/feedback.test.ts', 'tests/theme/security.test.ts', 'tests/theme/sidebar-input.test.ts', 'tests/theme/space-settle.test.ts', 'tests/theme/next-space.test.ts', 'tests/theme/intents.test.ts', 'tests/theme/row-icons.test.ts', 'tests/theme/space-themes.test.ts', 'tests/theme/nested-indent.test.ts', 'tests/theme/favorites-drop.test.ts', 'tests/theme/mini-player.test.ts', 'tests/theme/peek-card.test.ts', 'tests/theme/folder-card.test.ts', 'tests/theme/split-view.test.ts', 'tests/theme/card-over-split.test.ts', 'tests/theme/pane-ring.test.ts', 'tests/theme/empty-dblclick.test.ts', 'tests/theme/split-drop.test.ts', 'tests/theme/split-tree.test.ts', 'tests/theme/split-moves.test.ts', 'tests/theme/chrome.test.ts', 'tests/theme/pane-cover.test.ts', 'tests/theme/command-rows.test.ts', 'tests/theme/history-rows.test.ts', 'tests/theme/quick-bar.test.ts', 'tests/theme/space-appearance.test.ts', 'tests/theme/tab-selection.test.ts', 'tests/theme/pane-toolbars.test.ts', 'tests/theme/split-background.test.ts', 'tests/theme/split-row.test.ts', 'tests/theme/theme-store.test.ts', 'tests/theme/theme-options.test.ts'];
 const MAC_E2E = ['tests/e2e/chromium-hosted.test.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/webkit-chat.test.ts'];
@@ -64,13 +64,14 @@ test('the UI runtime, the host page or the harness: the theme-agnostic tests, ag
   }
 });
 
-test('a theme\'s folder: its own tests, and its entries in the tests that loop over the themes', () => {
-  const p = plan(['app/shared/ui/themes/pixel/theme.css']);
-  assert.deepEqual(p.themes.files, [...LOOPED, 'tests/theme/pixel.test.ts'].sort());
-  assert.equal(p.themes.scope, 'pixel');
-  const both = plan(['app/shared/ui/themes/pixel/theme.css', 'app/shared/ui/render.ts']);
-  assert.deepEqual(both.themes.files, [...AGNOSTIC, 'tests/theme/pixel.test.ts'].sort());
-  assert.equal(both.themes.scope, 'reference,pixel');
+test('the theme kit\'s example: its own tests, and its entries in the tests that loop over the themes', () => {
+  const p = plan(['skills/margin-theme/template/theme.css']);
+  assert.equal(p.unit, true);
+  assert.deepEqual(p.themes.files, [...LOOPED, 'tests/theme/example.test.ts'].sort());
+  assert.equal(p.themes.scope, 'my-theme');
+  const both = plan(['skills/margin-theme/template/theme.css', 'app/shared/ui/render.ts']);
+  assert.deepEqual(both.themes.files, [...AGNOSTIC, 'tests/theme/example.test.ts'].sort());
+  assert.equal(both.themes.scope, 'reference,my-theme');
 });
 
 test('a look on Arcadia\'s window: the looks\' own test, and the look in the tests that loop over the themes; what the looks share: two of them', () => {
@@ -86,8 +87,8 @@ test('a look on Arcadia\'s window: the looks\' own test, and the look in the tes
 });
 
 test('a theme test file itself: that file, in every theme it has (and no end-to-end tests)', () => {
-  const own = plan(['tests/theme/neubrutalism.test.ts']);
-  assert.deepEqual(own.themes.files, ['tests/theme/neubrutalism.test.ts']);
+  const own = plan(['tests/theme/example.test.ts']);
+  assert.deepEqual(own.themes.files, ['tests/theme/example.test.ts']);
   assert.deepEqual(kinds(own), ['theme 1/1', 'mac: webkit']);
   const p = plan(['tests/theme/behaviors.test.ts']);
   assert.deepEqual(p.themes.files, ['tests/theme/behaviors.test.ts']);
@@ -131,19 +132,20 @@ test('Rust and the app only: no browser tests', () => {
 });
 
 test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a file\'s first where it has no Arcadia', () => {
-  const three = [['arcadia', 1], ['neubrutalism', 2], ['pixel', 3]];
-  const two = [['neubrutalism', 2], ['pixel', 3]];
+  const three = [['arcadia', 1], ['my-theme', 2], ['pixel', 3]];
+  const two = [['my-theme', 2], ['pixel', 3]];
   assert.deepEqual(themesInScope(three, undefined, ''), three);
   assert.deepEqual(themesInScope(three, undefined, 'all'), three);
   assert.deepEqual(themesInScope(three, undefined, 'pixel'), [['pixel', 3]]);
   assert.deepEqual(themesInScope(three, undefined, 'reference'), [['arcadia', 1]]);
-  assert.deepEqual(themesInScope(two, undefined, 'reference'), [['neubrutalism', 2]]);
+  assert.deepEqual(themesInScope(two, undefined, 'reference'), [['my-theme', 2]]);
   assert.deepEqual(themesInScope(three, undefined, 'reference, pixel'), [['arcadia', 1], ['pixel', 3]]);
+  assert.deepEqual(themesInScope(three, undefined, 'my-theme'), [['my-theme', 2]], 'the theme kit\'s example');
   assert.deepEqual(themesInScope(two, undefined, 'arcadia'), [], 'a file without the theme runs none');
   const pkgs = [{ id: 'arcadia' }, { id: null }];
   assert.deepEqual(themesInScope(pkgs, (p) => p.id, 'pixel'), [{ id: null }], 'a package with no id (MARGIN_THEMES) is always kept');
   // A look on Arcadia's window: in Arcadia's row, its own id and folder in place of Arcadia's; none unless it's named.
-  assert.deepEqual(themesInScope([['arcadia', ARCADIA, 1], ['pixel', 'p', 3]] as const, undefined, 'luna'), [['luna', themeDir('luna'), 1]]);
+  assert.deepEqual(themesInScope([['arcadia', ARCADIA, 1], ['my-theme', 'p', 3]] as const, undefined, 'luna'), [['luna', themeDir('luna'), 1]]);
   assert.equal(themesInScope([['arcadia', ARCADIA]] as const, undefined, 'looks').length, Object.keys(ARCADIA_LOOKS).length);
   assert.throws(() => themesInScope(three, undefined, 'arcadai'), /isn't a built-in theme/);
 });

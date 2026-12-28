@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 import { motion } from '../support/motion.ts';
@@ -20,7 +20,7 @@ import { motion } from '../support/motion.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['default', ARCADIA]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE], ['default', ARCADIA]] as const;
 const script = harnessScript();
 const W = 1280, H = 800;
 
@@ -462,7 +462,8 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top, card.width, card.height]);
           // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
           assert.equal(r.above, toolbar ? Math.min(24, card.top) : 0);
-          assert.ok(r.radius >= 6, `its corners said: ${r.radius}`);
+          assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
+          if (id === 'arcadia') assert.ok(r.radius >= 6, `its corners: ${r.radius}`); // (a look has its own, square ones too)
           assert.match(String(await clip()), /^path\(/, 'the page cut under it');
           // Its buttons beside it, each by its name.
           const labels = await ev(() => [...document.querySelectorAll('.preview-round')].map((b) => b.getAttribute('aria-label')));

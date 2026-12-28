@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { ARCADIA, MATERIAL, GLASS, NEO, PIXEL, harnessScript, themeForPage, themesInScope } from './package.ts';
+import { ARCADIA, EXAMPLE, harnessScript, themeForPage, themesInScope } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
 declare const __rt: HarnessRt;
 const script = harnessScript();
 const viewport = { width: 1400, height: 900 };
-const themes = [['arcadia', ARCADIA], ['material', MATERIAL], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 
 async function mount(page: Page, theme = 'arcadia', dir = ARCADIA, os = 'mac', windowed = false) {
   await page.route('**/*', route => route.abort());

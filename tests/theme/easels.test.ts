@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
-const themes = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const pageScript = buildSync({ entryPoints: ['extension/shared/boosts.ts'], bundle: true, write: false, format: 'iife', globalName: 'Styles' }).outputFiles[0].text;
 

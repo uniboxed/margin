@@ -860,8 +860,8 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { frameWhenHidden: false } }]);
         // Theme: the profile's here. (In Margin.app's window each space has its own, chosen in the theme store:
         // space-themes.test.ts, theme-store.test.ts.)
-        await page.selectOption('.settings-form select >> nth=0', 'neubrutalism');
-        assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { theme: 'neubrutalism' } }]);
+        await page.selectOption('.settings-form select >> nth=0', 'pixel');
+        assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { theme: 'pixel' } }]);
         await page.click('label:has-text("Next tab") input');
         await page.keyboard.press('Control+Alt+KeyN');
         const saved = (await lastSent('updateSettings'))![1].patch.shortcuts;

@@ -259,7 +259,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     }
   };
   flatten(tree, true, pinnedFlat);
-  // Top-level `pinned` stays compatible with card-grouped themes (liquid-glass, neubrutalism, pixel),
+  // Top-level `pinned` stays compatible with card-grouped themes (an imported one's own layout),
   // with `shownFlat` exposing each top-level folder's visible descendants (subfolders and pins).
   const pinned: (ShownFolder | ShownPinItem)[] = tree.map((item) => {
     if (item.kind !== 'folder') return item;

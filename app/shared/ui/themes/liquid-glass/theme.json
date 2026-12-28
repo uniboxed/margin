@@ -2,14 +2,15 @@
   "format": 2,
   "id": "liquid-glass",
   "name": "Liquid Glass",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "Margin",
   "tagline": "Clear panels over your color",
   "description": "The sidebar is one floating sheet of glass over your space’s color, with glass buttons and a glass command bar. In Margin’s own window on macOS 26 and later it’s the system’s own glass.",
+  "licence": "Icons: MIT, see icons/LICENSE-Iconoir.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "systemMaterials": true,
   "settings": {
-    "sidebarWidth": { "type": "length", "default": "264px", "min": 200, "max": 420, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 276, "min": 180, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 420, "sidebarDefault": 264 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 180, "sidebarMax": 500, "sidebarDefault": 276 }
 }

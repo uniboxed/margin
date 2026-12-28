@@ -25,6 +25,14 @@
   --k-mark: 18px;
   --k-mark-s: 15px;
   --k-r-field: 0px;
+  --k-switch: 48px;
+  --k-switch-h: 24px;
+  --k-off: light-dark(#8d8d8d, #6f6f6f);
+  --k-on: light-dark(#198038, #42be65);
+  --k-knob: 18px;
+  --k-knob-h: 18px;
+  --k-knob-in: 3px;
+  --k-knob-shadow: none;
   --k-r-card: 0px;
   --k-size: 14px;
   --k-weight: 400;
@@ -59,7 +67,7 @@
 .carbon .margin-sidebar .today-split { height: 38px; margin-top: 8px; padding: 0 16px; border-top: 1px solid var(--k-line); }
 .carbon .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 12px; letter-spacing: 0.32px; }
 .carbon .margin-sidebar .today-split .rule { visibility: hidden; }
-.carbon .margin-sidebar .mini-player { --k-player: inset 0 1px 0 var(--k-line); margin: 0 0 1px; }
+.carbon .margin-sidebar .mini-player { --k-player: inset 0 1px 0 var(--k-line); box-shadow: none; margin: 0 0 1px; }
 
 .carbon .margin-sidebar .bar { height: 56px; padding: 0 8px; }
 /* The spaces: a switch in a line. */

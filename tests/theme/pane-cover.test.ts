@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { APPS, decodePng, px } from './page-card.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
@@ -22,7 +22,7 @@ import { eventually } from '../support/wait.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const SHOTS = process.env.PANE_COVER_SHOTS ?? '';
 
@@ -77,7 +77,7 @@ for (const [name, engine] of ENGINES) {
         // Themed as the page card's loader: its ground.
         const ground = await ev(() => ({ pane: [T.rtComputed('m-pane-loader', 'background-color'), T.rtComputed('m-pane-loader', 'background-image')], card: [T.rtComputed('m-page-loader', 'background-color'), T.rtComputed('m-page-loader', 'background-image')] }));
         assert.equal(ground.pane[0], ground.card[0], `its ground's colour the page card loader's: ${JSON.stringify(ground)}`);
-        if (id !== 'pixel') assert.equal(ground.pane[1], ground.card[1], `its ground the page card loader's: ${JSON.stringify(ground)}`); // (Pixel's card also has its meter's slot in its ground: the pane's has it in its meter)
+        if (id !== 'my-theme') assert.equal(ground.pane[1], ground.card[1], `its ground the page card loader's: ${JSON.stringify(ground)}`); // (The example's card also has its meter's slot in its ground: the pane's has it in its meter)
         // Opaque: nothing behind a pane still loading shows through (the page behind see-through, its alpha read).
         const shot = await page.screenshot({ omitBackground: true, animations: 'disabled' });
         if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${id}-${name}.png`), shot); }

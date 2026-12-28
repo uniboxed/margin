@@ -13,6 +13,9 @@
 // space's background; `sites`: its tabs marked by their sites.
 export interface Look { bar?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
+  'liquid-glass': { title: true, cards: true },
+  material: { cards: true },
+  pixel: { title: true },
   blocks: { bar: true, cards: true },
   crowd: { sites: true },
   fluent: { bar: true, rows: true },
@@ -27,12 +30,12 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   luna: { bar: true, rows: true, names: true, cards: true },
   gray: { bar: true, rows: true, names: true, cards: true },
 });
-export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material', ...Object.keys(ARCADIA_LOOKS)]);
+export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
  *  (its compact menus, bar over the page, Library panels) it draws for these too. */
 export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && Object.hasOwn(ARCADIA_LOOKS, id));
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts).
-export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', neubrutalism: 'Neubrutalism', pixel: 'Pixel', 'liquid-glass': 'Liquid Glass', material: 'Material',
+export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: 'Pixel',
   blocks: 'Blocks', crowd: 'Crowd', fluent: 'Fluent', adwaita: 'Adwaita', carbon: 'Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
   dots: 'Dots', metro: 'Metro', aqua: 'Aqua', aero: 'Aero', luna: 'Luna', gray: 'Gray' });
 

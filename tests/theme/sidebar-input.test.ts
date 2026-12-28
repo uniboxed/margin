@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Locator } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { ARCADIA, GLASS, MATERIAL, NEO, PIXEL, harnessScript, themeForPage, themesInScope } from './package.ts';
+import { ARCADIA, EXAMPLE, harnessScript, themeForPage, themesInScope } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
-const themes = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const delayedHighlights = (elements: Locator) => elements.evaluateAll((els) => els.filter((el) => {
   const style = getComputedStyle(el);

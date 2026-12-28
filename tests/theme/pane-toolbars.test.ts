@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { until } from '../support/wait.ts';
@@ -23,7 +23,7 @@ import { frames } from '../support/frames.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['material', MATERIAL]] as const;
+const THEMES = [['arcadia', ARCADIA]] as const;
 const script = harnessScript();
 const near = (a: number, b: number, e = 1.5) => Math.abs(a - b) <= e;
 

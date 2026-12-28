@@ -111,29 +111,22 @@ func storeScenario() async {
   check("the window and a new quick bar read the same preference", enabled && made.quickBars.instantHighlights())
   let status = { (key: String) async -> String in await js(c.webView, "return JSON.stringify(marginApp.storeStatus(\(jsonString(key) ?? "''")))") as? String ?? "" }
 
-  // ---- a theme of the person's own: Pixel's package under an id of its own, imported ----
-  guard let data = try? Data(contentsOf: URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!).appendingPathComponent("theme.pixel.json")),
-        let pkg = (try? JSONSerialization.jsonObject(with: data)) as? JSONObject, let manifestText = pkg["manifest"] as? String,
-        let html = pkg["html"] as? String, let css = pkg["css"] as? String else { return check("Pixel's package", false) }
+  // ---- a theme of the person's own: the theme kit's (skills/margin-theme/template) under an id of its own, imported ----
+  let kit = URL(fileURLWithPath: env["MARGIN_EXAMPLE_THEME"]!)
+  guard let manifestText = try? String(contentsOf: kit.appendingPathComponent("theme.json"), encoding: .utf8),
+        let css = try? String(contentsOf: kit.appendingPathComponent("theme.css"), encoding: .utf8) else { return check("the theme kit's theme", false) }
   func manifest(_ version: String) -> String {
     var m = (try? JSONSerialization.jsonObject(with: Data(manifestText.utf8))) as? JSONObject ?? [:]
     m["id"] = id
-    m["name"] = "Shared Pixel"
+    m["name"] = "Shared Theme"
     m["author"] = "E2E Author"
     m["version"] = version
     return String(data: (try? JSONSerialization.data(withJSONObject: m, options: [.sortedKeys])) ?? Data(), encoding: .utf8) ?? "{}"
   }
   let folder = root.appendingPathComponent("theme", isDirectory: true)
   let fm = FileManager.default
-  try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+  try? fm.copyItem(at: kit, to: folder)
   try? manifest("1.0.0").write(to: folder.appendingPathComponent("theme.json"), atomically: true, encoding: .utf8)
-  try? html.write(to: folder.appendingPathComponent("theme.html"), atomically: true, encoding: .utf8)
-  try? css.write(to: folder.appendingPathComponent("theme.css"), atomically: true, encoding: .utf8)
-  for (path, b64) in pkg["files"] as? [String: String] ?? [:] {
-    guard let bytes = Data(base64Encoded: b64) else { continue }
-    try? fm.createDirectory(at: folder.appendingPathComponent(path).deletingLastPathComponent(), withIntermediateDirectories: true)
-    try? bytes.write(to: folder.appendingPathComponent(path))
-  }
   shell.userThemes.pick = { folder }
   shell.themeAsked("theme.import", [:], window: c.id)
   _ = await waitPage(c.webView, "return marginApp.preview().shown === true")
@@ -182,7 +175,7 @@ func storeScenario() async {
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let installed = await until(5, { (entry()?["store"] as? JSONObject)?["version"] as? String == "1.0.0" })
   check("Use Theme: installed as the store's (its version and package recorded)", installed, "\(entry() ?? [:])")
-  let drawn = await waitPage(c.webView, "return marginApp.stats().themeDrawn === '\(id)' && !!document.querySelector('.pixel')")
+  let drawn = await waitPage(c.webView, "return marginApp.stats().themeDrawn === '\(id)' && !!document.querySelector('.my-theme')")
   check("…chosen for the space in front and drawn", drawn && shell.hostedSettings?.chosenTheme != id, "\(String(describing: shell.hostedSettings?.chosenTheme))")
   let rowInstalled = await waitPage(c.webView, "return (marginApp.storeState()?.rows ?? []).some((r) => r.id === '\(id)' && r.state === 'installed')")
   check("…its row in Themes says installed, at once", rowInstalled)

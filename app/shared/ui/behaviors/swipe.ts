@@ -161,7 +161,7 @@ export function installSwipe(rt: Rt) {
   // The neighbouring spaces drawn beside the one shown, as Arc does (requested 2026-11-07): the theme's own sidebar
   // rendered off screen with that space shown (rt.spaceView), its moving part (`data-swipe-pane`, else
   // `.space-pane` or `.swipes`) copied, inert, beside the real one, so the theme's own swipe rule moves both.
-  // (A theme may move several parts: Neubrutalism and Pixel move the space's head and its list, each `.swipes`.)
+  // (A theme may move several parts: the space's head and its list, each `.swipes`.)
   // A space drawn as its neighbour's copy would be (the theme's own sidebar rendered off screen with that space shown,
   // its moving parts copied, and its theme root's custom properties as drawn for it, its colour among them); null: it
   // can't be. The page's work of a swipe's first move (10-18 ms on the Mac, 2026-12-11), so done ahead where it can be

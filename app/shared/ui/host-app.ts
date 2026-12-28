@@ -215,7 +215,7 @@ export function clipPathBox(value: string | undefined, r: { left: number, top: n
  * (2026-11-20: its rows counted, over 64 of them, and Margin.app covered the
  * hosted page with its own card and the sidebar's shadow for the whole
  * swipe). A `clip-path` clips all inside it, positioned or not (`clipPathBox`): a swipe whose rows reach the
- * sidebar's edges (`--m-swipe-bleed`: Pixel's, Neubrutalism's) is cut by one, and its rows slid under the page
+ * sidebar's edges (`--m-swipe-bleed`) is cut by one, and its rows slid under the page
  * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10, Tirth). Boxes inside another are left out. `all`: more than `limit`
  * (the app then takes the whole window, never letting the page miss one).
  * `keepEqual`: of nested boxes with the same bounds (Arcadia's palette layer and its backdrop, over the whole
@@ -383,7 +383,7 @@ export function splitShadows(value: string): string[] {
  * (app/platforms/macos/shell/MarginWindowController.swift `pageGround`). `fills`, each corner's colour outside the card
  * (top left, clockwise), and `edge`, the card's border (width and colour) when it has one. A corner's fill is the colour at the
  * page area's corner point (outside the card's own rounded edge; inside it, its border or what's behind it): of the
- * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Arcadia's, Pixel's; Neubrutalism's offset ink shadow at its bottom right), else
+ * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Blocks'; an offset ink shadow at its bottom right, Pixel's), else
  * the nearest background an ancestor draws. A blurred shadow is left out (Arcadia's soft card shadow: a few levels
  * darker there on screen). Null: nothing found (the app's window colour is used). Computed styles only: no pixel read.
  * `ground`: the colour Margin draws under the theme at a point of the window (a space's background: ui/runtime.ts

@@ -51,7 +51,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         await only();
         await shown('zed');
         await shown('mine');
-        assert.deepEqual((await drawn('zed')).rows.slice(0, 1), ['This week'], 'the invented library');
+        assert.ok((await drawn('zed')).rows.includes('The quiet return of the film camera'), 'the invented library');
         const own = await page.evaluate(() => Object.values((window as any).__rt.host.getState().tabs as Record<string, { title: string }>).map((x) => x.title));
         assert.ok(!(await drawn('zed')).rows.some((x) => own.includes(x)), 'none of the person\'s tabs');
         const frame = await card(page, 'mine').locator('iframe').evaluate((f: HTMLIFrameElement) => ({ inert: f.inert, hidden: f.getAttribute('aria-hidden'), pointer: getComputedStyle(f).pointerEvents, tab: f.tabIndex, src: f.src,

@@ -1,6 +1,5 @@
-// noir.test: NOIR, a dark portfolio. Big type in Archivo Black and Space
-// Grotesk (the neubrutalism theme's bundled OFL fonts, served from the
-// repo, not copied), a grid of work, a dark theme-color. SVG icon.
+// noir.test: NOIR, a dark portfolio. Big type in Archivo Black and
+// Archivo (OFL, fonts/), a grid of work, a dark theme-color. SVG icon.
 import { art, doc, esc, icon, type Site } from './common.ts';
 
 const ICON = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">';

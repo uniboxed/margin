@@ -20,7 +20,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const address = el.querySelector('.m-tool-url')!;
         const style = getComputedStyle(el);
         return {
-          address: address.textContent, border: getComputedStyle(address).borderLeftWidth,
+          address: address.textContent, face: getComputedStyle(address).fontFamily, corner: getComputedStyle(address).borderTopLeftRadius,
           height: el.getBoundingClientRect().height, color: style.color, background: style.backgroundColor,
           buttons: [...el.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
         };
@@ -61,8 +61,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.ok(await bar.evaluate(el => !!el.closest('[m-instant-highlights]')), 'staged toolbar follows the preference');
       const settings = await appearance();
       assert.equal(settings.address, 'margin://settings');
-      assert.equal(settings.border, '2px');
-      assert.equal(settings.height, 40);
+      assert.match(settings.face, /Pixelify Sans/, 'the toolbar in the next space\'s theme');
+      assert.notEqual(website.face, settings.face);
+      assert.equal(settings.corner, '0px');
+      assert.equal(settings.height, 32);
       assert.match(await form.textContent() ?? '', /This space uses Pixel\./);
       assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeAfterSwipe), work.id);
       // A real edit during the slide belongs to the target, even if its

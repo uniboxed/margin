@@ -1,5 +1,5 @@
-// The runtime's behaviors (app/shared/ui/behaviors/) with Neubrutalism,
-// Pixel and Liquid Glass (the built-in themes that share the sidebar's classes) in real engines, Playwright's WebKit and Chromium, headless, on a blank page
+// The runtime's behaviors (app/shared/ui/behaviors/) with the theme kit's example
+// (a theme with a sidebar of its own; Arcadia's: arcadia.test.ts) in real engines, Playwright's WebKit and Chromium, headless, on a blank page
 // whose every network request is refused; real pointer, wheel and keyboard
 // input through Playwright. The host is the mock (ui/host.ts): each test
 // checks the messages it received. `npm run test:theme`.
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL, NEO, PIXEL, GLASS } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { SLOW, eventually, scaled } from '../support/wait.ts';
@@ -21,9 +21,7 @@ const script = harnessScript();
 // Each theme's sidebar: its root, the page's left inset docked, and its
 // width setting's default, bounds and a 50 px drag (snapped to its step).
 const THEMES = [
-  ['neubrutalism', NEO, { root: '.nb', docked: 278, def: 256, min: 200, max: 400, dragged: 306 }],
-  ['pixel', PIXEL, { root: '.pixel', docked: 286, def: 252, min: 200, max: 360, dragged: 304 }],
-  ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
+  ['my-theme', EXAMPLE, { root: '.my-theme', docked: 286, def: 252, min: 200, max: 360, dragged: 304 }],
 ] as const;
 const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
 
@@ -465,7 +463,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(row.x, row.y);
         await page.mouse.down();
         await page.mouse.move(chip.x, chip.y, { steps: 8 });
-        // A drag selects no text, whatever the theme lets be selected (Neubrutalism's and Pixel's rows can be: Chromium on
+        // A drag selects no text, whatever the theme lets be selected (the example's rows can be: Chromium on
         // Linux let a selection take the gesture over, its copy left where it began, CI 2026-12-03).
         assert.equal(await ev(() => document.getSelection()?.toString() ?? ''), '', 'no text selected by the drag');
         await eventually(async () => assert.ok((await ev(() => T.rtClasses('.chip', 1)))!.includes('m-drop-into'),
@@ -562,14 +560,14 @@ for (const [name, engine] of ENGINES) {
       await context.route('**/*', (route) => route.abort());
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
       await page.addScriptTag({ content: script });
-      const pkg = themeForPage(NEO);
+      const pkg = themeForPage(EXAMPLE);
       const html = pkg.html.replace('m-action="folder.toggle" m-arg="{{g.id}}"', 'm-action="folder.toggle"');
       assert.notEqual(html, pkg.html, 'the toggle without its argument');
-      assert.equal((await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [{ ...pkg, html }, 'neubrutalism'] as const)).ok, true);
+      assert.equal((await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [{ ...pkg, html }, 'my-theme'] as const)).ok, true);
       await page.evaluate(() => T.mountRuntime());
-      // On its chevron, beside the name: the toggle's own double-click (a press on the name is the name's).
-      await page.evaluate(() => T.rtBox('.folder-head .chev', 0));
-      const box = await page.evaluate(() => T.rtRect('.folder-head .chev', 0));
+      // On its arrow, beside the name: the toggle's own double-click (a press on the name is the name's).
+      await page.evaluate(() => T.rtBox('.folder-head .arrow', 0));
+      const box = await page.evaluate(() => T.rtRect('.folder-head .arrow', 0));
       assert.ok(box, 'a folder drawn');
       await page.mouse.dblclick(box.x, box.y);
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
@@ -583,7 +581,7 @@ for (const [name, engine] of ENGINES) {
 
 // A hosted drag through the real theme runtime. Check every intermediate layout, including a
 // state push and cancellation before the next display frame. No network or real host window.
-const themes = themesInScope([['arcadia', ARCADIA], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS]] as const);
+const themes = themesInScope([['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const);
 for (const [name, engine] of ENGINES) {
   test(`live sidebar layouts in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
@@ -636,7 +634,7 @@ for (const [name, engine] of ENGINES) {
           assert.equal(result.last, 40, label);
           assert.deepEqual(result.resizing, [true, false], label);
           assert.equal(result.dirty, false, label);
-          if (arcadiaBuilt(id) || id === 'material') {
+          if (arcadiaBuilt(id)) {
             for (const [, inset, edge] of [...result.before, result.back]) {
               assert.ok(inset, label);
               assert.equal(inset, edge, label);

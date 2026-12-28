@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fakeBrowser } from './fake-browser.ts';
+import { builtinThemeCss, builtinThemeHtml } from '../scripts/build.ts';
 
 const store: Record<string, any> = {}; // stored JSON
 const sets: string[][] = [];
@@ -19,7 +20,9 @@ globalThis.browser = fakeBrowser({
 });
 const fileFetch = async (url: string) => {
   try {
-    const bytes = await readFile(new URL(url));
+    // (A look on Arcadia's window is put together as it's built: scripts/build.ts.)
+    const built = /\/themes\/([a-z-]+)\/theme\.(html|css)$/.exec(url);
+    const bytes = built ? Buffer.from((built[2] === 'html' ? builtinThemeHtml : builtinThemeCss)(built[1])) : await readFile(new URL(url));
     return { ok: true, status: 200, text: async () => bytes.toString('utf8'), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) };
   } catch {
     return { ok: false, status: 404 };
@@ -30,15 +33,15 @@ const { readThemePackage, storeActiveTheme, activeThemeId, STORED_THEME } = awai
 const { pageKeys } = await import('../extension/shared/stored.ts');
 
 test('a built-in theme\'s package: its three texts and the files theme.json names, as base64', async () => {
-  const neo = await readThemePackage('neubrutalism');
-  assert.equal(neo.id, 'neubrutalism');
-  assert.ok(neo.html.includes('<m-page'));
-  assert.deepEqual(Object.keys(neo.files).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/archivo-latin-ext.woff2', 'fonts/archivo-latin.woff2']);
-  assert.ok(Object.values(neo.files).every((b) => /^[A-Za-z0-9+/]+=*$/.test(b)));
+  const pixel = await readThemePackage('pixel');
+  assert.equal(pixel.id, 'pixel');
+  assert.ok(pixel.html.includes('<m-page'));
+  assert.deepEqual(Object.keys(pixel.files).sort(), ['fonts/pixelify-sans-latin-ext.woff2', 'fonts/pixelify-sans-latin.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
+  assert.ok(Object.values(pixel.files).every((b) => /^[A-Za-z0-9+/]+=*$/.test(b)));
   const arcadia = await readThemePackage('arcadia');
   assert.deepEqual(arcadia.files, {}, 'Arcadia bundles nothing');
   await assert.rejects(readThemePackage('../../evil'), /no built-in theme/);
-  assert.equal(activeThemeId({ theme: 'neubrutalism' }), 'neubrutalism');
+  assert.equal(activeThemeId({ theme: 'pixel' }), 'pixel');
   assert.equal(activeThemeId({ theme: 'gone' }), 'arcadia');
 });
 
@@ -54,8 +57,8 @@ test('the active theme is kept in storage for pages, written again only when it 
   store[STORED_THEME] = { ...store[STORED_THEME], pkg: { ...store[STORED_THEME].pkg, css: 'old' } };
   await storeActiveTheme();
   assert.equal(sets.length, writes + 1, 'another build\'s files (the same version): written again');
-  store.settings = { theme: 'neubrutalism' };
+  store.settings = { theme: 'pixel' };
   await storeActiveTheme();
-  assert.equal(store[STORED_THEME].id, 'neubrutalism');
+  assert.equal(store[STORED_THEME].id, 'pixel');
   assert.ok(!pageKeys([STORED_THEME]).includes(STORED_THEME), 'pages read it once (their first, full read), not with every read');
 });

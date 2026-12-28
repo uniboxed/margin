@@ -24,6 +24,17 @@
   --k-mark-s: 14px;
   --k-mark-menu: 18px;
   --k-r-field: 17px;
+  --k-switch: 42px;
+  --k-switch-h: 22px;
+  --k-off-edge: inset 0 0 0 1px var(--k-line);
+  --k-off: transparent;
+  --k-on: var(--fg);
+  --k-knob: 14px;
+  --k-knob-h: 14px;
+  --k-knob-in: 4px;
+  --k-knob-off: var(--k-muted);
+  --k-knob-lit: #d71921;
+  --k-knob-shadow: none;
   --k-r-card: 20px;
   --k-size: 14px;
   --k-weight: 400;

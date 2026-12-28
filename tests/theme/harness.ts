@@ -3,7 +3,7 @@
 // Node drives it with page.evaluate through `window.T`.
 import { sanitizeCss } from '../../app/shared/ui/sanitize.ts';
 import { buildTemplate, View } from '../../app/shared/ui/render.ts';
-import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/theme-loader.ts';
+import { loadTheme, sanitizeTheme } from '../../app/shared/ui/theme-loader.ts';
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
 import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
@@ -61,7 +61,6 @@ const unpack = (pkg: PagePackage): ThemePackage => ({ ...pkg, files: Object.from
 // stylesheet, then only the files theme.json names, by plain paths in the package.
 const PACKAGE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 async function readBuiltin(id: string, readFile: (path: string) => Promise<string | Uint8Array>): Promise<ThemePackage> {
-  if (!BUILTIN_THEMES.includes(id)) throw new Error(`no built-in theme ${JSON.stringify(id)}`);
   const asText = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? v : new TextDecoder().decode(v); };
   const [manifest, html, css] = await Promise.all(['theme.json', 'theme.html', 'theme.css'].map(asText));
   let raw: any = null;
@@ -85,20 +84,20 @@ function host(width: number, height: number) {
 const state: { theme: ThemeResult | null, views: Handle[], log: Layout[], actions: [string, unknown][], refused: { name: string, arg: unknown, reason: string }[] } = { theme: null, views: [], log: [], actions: [], refused: [] };
 
 const T = {
-  async loadNeo(pkg: PagePackage) {
+  async loadExample(pkg: PagePackage) {
     const theme = await loadTheme(unpack(pkg));
     state.theme = theme;
     return {
       ok: theme.ok,
       removed: theme.report.removed,
       errors: theme.report.errors,
-      fonts: ['Archivo Black', 'Archivo'].map((f) => document.fonts.check(`16px "${f}"`)),
+      fonts: ['Press Start 2P', 'Pixelify Sans'].map((f) => document.fonts.check(`16px "${f}"`)),
     };
   },
 
-  // Renders Neubrutalism with the mock view model, in a shadow root (or the
+  // Renders the theme kit's example with the mock view model, in a shadow root (or the
   // document), and keeps the view for the steps below.
-  mountNeo({ width = 1440, height = 900, container = 'shadow', closed = false } = {}) {
+  mountExample({ width = 1440, height = 900, container = 'shadow', closed = false } = {}) {
     const mock = new MockState();
     let target: Target;
     let el: HTMLElement | null = null;
@@ -115,7 +114,7 @@ const T = {
       run: (name, arg) => state.actions.push([name, arg]),
       log: (entry) => state.refused.push(entry),
     });
-    // (loadNeo first, with a package that loads)
+    // (loadExample first, with a package that loads)
     const view = new View(target, (state.theme as LoadedTheme).template, {
       sheets: [(state.theme as LoadedTheme).sheet],
       onAction: (name, arg) => dispatch(name, arg),
@@ -287,7 +286,7 @@ const T = {
   // the clock is coarse (WebKit's is 1 ms), a sample is `batch` views given
   // the same update back to back, and the time divided by `batch`.
   async bench({ runs = 50, warm = 5, batch = 1 } = {}) {
-    const theme = state.theme as LoadedTheme; // (loadNeo first, with a package that loads)
+    const theme = state.theme as LoadedTheme; // (loadExample first, with a package that loads)
     const out: Record<string, { js: number[], layout: number[] }> = {};
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     const record = (label: string, js: number, layout: number) => { (out[label] ??= { js: [], layout: [] }); out[label].js.push(js / batch); out[label].layout.push(layout / batch); };
@@ -376,10 +375,10 @@ function arrive() {
 
 // (Named, the same object as T, for its type: Harness below.)
 const withRuntime = Object.assign(T, {
-  // Neubrutalism (or another built-in theme, with its font families) as a
+  // The theme kit's example (or a built-in theme, with its font families) as a
   // built-in theme: its files read from the package handed over as the
   // extension reads them for Margin.app (readBuiltin), then loaded.
-  async loadBuiltin(pkg: PagePackage, id = 'neubrutalism', families = ['Archivo Black', 'Archivo']) {
+  async loadBuiltin(pkg: PagePackage, id = 'my-theme', families = ['Press Start 2P', 'Pixelify Sans']) {
     const p = unpack(pkg);
     const text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
     const read: string[] = [];

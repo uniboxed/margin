@@ -187,7 +187,7 @@ test('cornerFill with Margin\'s ground: outside the card its colour, under a sha
   // A rounded card with no shadow left (the theme's ground gave way): each corner Margin's colour at that point of the window.
   assert.deepEqual(cornerFill(el(radius('10px')) as any, { getStyle, getBox, ground })?.fills, ['rgb(26, 1, 0)', 'rgb(126, 1, 0)', 'rgb(126, 81, 0)', 'rgb(26, 81, 0)']);
   assert.deepEqual(asked, [[260.5, 8.5], [1259.5, 8.5], [1259.5, 807.5], [260.5, 807.5]], 'asked in the window\'s pixels');
-  // Neubrutalism's ink shadow still painted at the bottom right: the ink there, Margin's ground at the others.
+  // A hard shadow still painted at the bottom right: the ink there, Margin's ground at the others.
   const nb = { borderTopWidth: '3px', borderLeftWidth: '3px', borderRightWidth: '3px', borderBottomWidth: '3px', borderTopStyle: 'solid', borderTopColor: 'rgb(17, 17, 17)', ...radius('18px'), boxShadow: 'rgb(17, 17, 17) 6px 6px 0px 0px' };
   assert.deepEqual(cornerFill(el(nb) as any, { getStyle, getBox, ground: () => 'rgb(1, 2, 3)' })?.fills, ['rgb(1, 2, 3)', 'rgb(1, 2, 3)', 'rgb(17, 17, 17)', 'rgb(1, 2, 3)']);
   // A square card: the corner points are inside it: what's behind it, as before (Margin's ground isn't under the card).

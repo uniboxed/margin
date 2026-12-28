@@ -46,7 +46,7 @@ export type Site = {
   routes: Route[],
   /** its folder in files/ and in the made files, when not its host's name */
   dir?: string,
-  /** serves the neubrutalism theme's fonts at /fonts/ */
+  /** serves the site's own fonts (fonts/) at /fonts/ */
   fonts?: boolean,
   longTitle?: string,
 };

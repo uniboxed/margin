@@ -19,6 +19,15 @@
   --k-mark: 19px;
   --k-mark-s: 15px;
   --k-r-field: 4px;
+  --k-switch: 40px;
+  --k-off: transparent;
+  --k-off-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 54%));
+  --k-knob: 12px;
+  --k-knob-h: 12px;
+  --k-knob-in: 4px;
+  --k-knob-off: light-dark(rgb(0 0 0 / 61%), rgb(255 255 255 / 79%));
+  --k-knob-on: 1.15;
+  --k-knob-shadow: none;
   --k-r-card: 8px;
   --k-size: 14px;
   --k-weight: 400;

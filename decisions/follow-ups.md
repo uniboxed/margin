@@ -91,8 +91,8 @@ Things to revisit. Remove an item once it's done.
   Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
   before a release.
-- **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): the four themes with a layout of their own (Liquid Glass, Material,
-  Neubrutalism, Pixel) have no `folder-card` part yet; a pin with no tab open shows its site, not when it was last used (the library keeps no such time).
+- **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): a pin with no tab open shows its site, not when it was last used
+  (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
 - **A preview card closes in the panel's colour, not its page's** (decisions/2026-12-27-the-preview-card-without-a-bar.md): a dark page's
@@ -107,5 +107,3 @@ Things to revisit. Remove an item once it's done.
   once more for a frame.
 - **A theme from somebody else drawn in the store** (decisions/2026-12-27-theme-drawings.md): Margin for Windows has no store of them yet
   (its host would answer `theme.package`), and in its engine a theme that only asks `prefers-color-scheme` would be drawn in the system's.
-- **Two theme tests hold Arcadia's sizes for every look** (`folder-card`, `peek-card`, seen 2026-12-27): run for Luna alone (`MARGIN_TEST_THEMES=luna`)
-  they fail on the card's place and its square corners, as CI would after a change to Luna.

@@ -45,15 +45,12 @@ pub const MAX_BYTES: usize = 4_718_592;
 pub const MAX_THEMES: usize = 50;
 /// A package's files, at most.
 pub const MAX_PACKAGE_FILES: usize = 64;
-/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`), and an earlier name of one that saved settings
-/// still mean it by (Neubrutalism's until 2026-11-10: the extension's state/model.ts OLD_NAMES): an imported theme
-/// takes neither.
-pub const BUILTINS: [&str; 19] = [
+/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`): an imported theme takes none of them.
+pub const BUILTINS: [&str; 17] = [
     "arcadia",
-    "neubrutalism",
-    "pixel",
     "liquid-glass",
     "material",
+    "pixel",
     "blocks",
     "crowd",
     "fluent",
@@ -67,10 +64,7 @@ pub const BUILTINS: [&str; 19] = [
     "aero",
     "luna",
     "gray",
-    "neo-brutalism",
 ];
-/// A built-in's earlier name, as saved settings may still say it, and the built-in it means now.
-pub const ALIASES: [(&str, &str); 1] = [("neo-brutalism", "neubrutalism")];
 
 /// ui/theme-schema.ts: a theme's id is 1–41 of a–z, 0–9 and `-`, starting with a letter or digit.
 pub fn id_ok(id: &str) -> bool {
@@ -471,11 +465,10 @@ impl BuiltinThemes {
         Self { root, cache: HashMap::new() }
     }
 
-    /// The package's JSON as its file has it; `None`: not a built-in (an earlier name means the built-in it is now),
-    /// or its file missing, not UTF-8 or not a package of that id.
-    pub fn message(&mut self, chosen: &str) -> Option<String> {
-        let id = ALIASES.iter().find(|(old, _)| *old == chosen).map_or(chosen, |(_, now)| *now);
-        if !BUILTINS.contains(&id) || ALIASES.iter().any(|(old, _)| *old == id) {
+    /// The package's JSON as its file has it; `None`: not a built-in, or its file missing, not UTF-8 or not a package
+    /// of that id.
+    pub fn message(&mut self, id: &str) -> Option<String> {
+        if !BUILTINS.contains(&id) {
             return None;
         }
         if let Some(text) = self.cache.get(id) {
@@ -940,22 +933,20 @@ mod tests {
             json!({ "id": id, "manifest": "{}", "html": "<div></div>", "css": "", "files": { "a.woff2": "AA==" } })
                 .to_string()
         };
-        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material"] {
+        for id in ["arcadia", "pixel", "liquid-glass", "material"] {
             fs::write(tmp.path().join(format!("theme.{id}.json")), package(id)).expect("written");
         }
-        // A file named for one, saying another; one with a file that isn't base64 text; an earlier name's own file.
+        // A file named for one, saying another; one with a file that isn't base64 text.
         fs::write(tmp.path().join("theme.pixel.json"), package("arcadia")).expect("written");
         fs::write(
             tmp.path().join("theme.material.json"),
             r#"{"id":"material","manifest":"{}","html":"","css":"","files":{"a":1}}"#,
         )
         .expect("written");
-        fs::write(tmp.path().join("theme.neo-brutalism.json"), package("neo-brutalism")).expect("written");
         fs::write(tmp.path().join("theme.mine.json"), package("mine")).expect("written");
         let mut b = BuiltinThemes::new(Some(tmp.path().to_path_buf()));
         assert_eq!(b.message("arcadia"), Some(package("arcadia")), "the file's own text");
         assert_eq!(b.message("liquid-glass"), Some(package("liquid-glass")));
-        assert!(b.message("neo-brutalism").is_some_and(|t| t.contains(r#""id":"neubrutalism""#)), "the earlier name");
         assert_eq!(b.message("pixel"), None, "a file naming another id");
         assert_eq!(b.message("material"), None, "not a package");
         assert_eq!(b.message("mine"), None, "an imported theme's id is no built-in");

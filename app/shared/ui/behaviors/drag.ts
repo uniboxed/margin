@@ -117,7 +117,7 @@ export function installDrag(rt: Rt) {
     if (e.button === 0 && (dragging ?? pending)?.pointerType === 'mouse') reset();
   }, true);
   // A press on a row that can move, and the drag after it: no text selected, whatever the theme lets be selected
-  // (Neubrutalism's and Pixel's rows can be). WebKit selected the titles the pointer went over, Chromium on Linux let the
+  // (an imported one's rows can be). WebKit selected the titles the pointer went over, Chromium on Linux let the
   // selection take the gesture over (the copy left where the drag began, no drop: CI, 2026-12-03).
   rt.listen(container, 'selectstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
   rt.listen(container, 'dragstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });

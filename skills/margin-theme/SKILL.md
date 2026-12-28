@@ -15,8 +15,8 @@ the network, and Margin's checker removes or refuses anything else.
 - `reference/README.md`: the full theme guide. It covers the template language (`{{bindings}}`, `<m-if>`, `<m-for>`,
   `m-action`, behaviours), every part and slot, the view model, the actions, motion, a space's background, the
   security rules and the size caps. Read the parts you need before writing; it's the source of truth.
-- `template/`: a complete working theme to start from (Margin's Neubrutalism under the id `my-theme`). It uses every
-  binding, behaviour and part.
+- `template/`: a complete working theme to start from under the id `my-theme`: an 8-bit game, with a layout of its
+  own. It uses every binding, behaviour and part.
 - `scripts/check-theme.mjs`: Margin's own import check, bundled to run with Node alone:
   `node scripts/check-theme.mjs <folder>`. It prints what's wrong, what Margin would remove, and motion that may not be
   smooth, and exits 1 when Margin wouldn't use the theme.
@@ -25,7 +25,8 @@ the network, and Margin's checker removes or refuses anything else.
 
 1. **Start from a copy of `template/`** in a new folder, unless the person gave you a theme to change. Give it its own
    `id` in `theme.json` (lower-case letters, digits and dashes, 1–41 characters, not a built-in's: `arcadia`,
-   `neubrutalism`, `pixel`, `liquid-glass`, `material`), a `name`, `author` and `version`.
+   `liquid-glass`, `material`, `pixel`, `blocks`, `crowd`, `fluent`, `adwaita`, `carbon`, `shadcn`, `one-ui`, `dots`,
+   `metro`, `aqua`, `aero`, `luna`, `gray`), a `name`, `author` and `version`.
 2. **Change the look in `theme.css` first.** Colours, type, spacing, shapes and motion cover most requests. Change
    `theme.html` only when the layout itself must change, and keep every part and slot the template has.
 3. **Keep the ways back out.** The `launcher`, `settings`, `prompt` and `notice` parts, `<m-launcher>`, `<m-prompt>`

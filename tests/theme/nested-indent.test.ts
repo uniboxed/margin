@@ -1,31 +1,28 @@
-// The pinned area's indentation with nested folders, in every built-in theme, in real engines (Playwright's WebKit and
+// The pinned area's indentation with nested folders, in Arcadia and the theme kit's example, in real engines (Playwright's WebKit and
 // Chromium, headless, every network request refused). Depth 0 and 1 (a loose pin, a folder, a pin in a folder) are
 // drawn exactly where they were before nested folders (the numbers below: measured on 93722290, in Work's space of the
 // fixture, 1280 × 800); a sub-folder's row lines up with its parent's pins, and only a deeper level (depth 2: the pins
-// in a sub-folder) moves further right, by the step the theme already gives one level (Arcadia 16 px, Material 20 px,
-// Liquid Glass 14 px; Neubrutalism and Pixel indent no level, their folders are boxes: 14 px). `npm run test:theme`.
+// in a sub-folder) moves further right, by the step the theme already gives one level (Arcadia 16 px; the
+// example indents no level, its folders are boxes: 14 px). `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 
 type Lefts = { row: number, icon: number, title: number };
-// Measured on the base tree (93722290), the same in both engines (Pixel's folder glyph: 30 in WebKit, 29.75 in Chromium).
+// Measured on the base tree (93722290), the same in both engines (the example's folder glyph: 30 in WebKit, 29.75 in Chromium).
 const BASE: Record<string, { loosePin: Lefts, folder: Lefts, folderPin: Lefts, step: number }> = {
   // (Arc's, measured: docs/ARC-SIDEBAR.md.)
   arcadia: { loosePin: { row: 8, icon: 18, title: 43 }, folder: { row: 8, icon: 16.5, title: 43 }, folderPin: { row: 24, icon: 34, title: 59 }, step: 16 },
-  'liquid-glass': { loosePin: { row: 18, icon: 27, title: 51 }, folder: { row: 18, icon: 43, title: 65 }, folderPin: { row: 32, icon: 41, title: 65 }, step: 14 },
-  neubrutalism: { loosePin: { row: 14, icon: 24, title: 50 }, folder: { row: 11, icon: 21, title: 44 }, folderPin: { row: 21, icon: 31, title: 57 }, step: 14 },
-  pixel: { loosePin: { row: 16, icon: 34, title: 59 }, folder: { row: 16, icon: 23.5, title: 41 }, folderPin: { row: 22, icon: 40, title: 65 }, step: 14 }, // (2026-12-08: the light/dark redraw, no panel round the sidebar)
-  material: { loosePin: { row: 12, icon: 28, title: 58 }, folder: { row: 12, icon: 28, title: 56 }, folderPin: { row: 32, icon: 48, title: 78 }, step: 20 },
+  'my-theme': { loosePin: { row: 16, icon: 34, title: 59 }, folder: { row: 16, icon: 23.5, title: 41 }, folderPin: { row: 22, icon: 40, title: 65 }, step: 14 },
 };
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.5, `${what}: ${a} (want ${b})`);
 
@@ -65,8 +62,8 @@ for (const [name, engine] of ENGINES) {
         const check = (m: Awaited<ReturnType<typeof measure>>, when: string) => {
           for (const k of ['loosePin', 'folder', 'folderPin'] as const) {
             for (const part of ['row', 'icon', 'title'] as const) {
-              // (Pixel's folder glyph: a quarter pixel apart between the engines, as on the base tree.)
-              near(m[k]![part], base[k]![part] - (id === 'pixel' && k === 'folder' && part === 'icon' && name === 'chromium' ? 0.25 : 0), `${when}: ${k} ${part}`);
+              // (The example's folder glyph: a quarter pixel apart between the engines, as on the base tree.)
+              near(m[k]![part], base[k]![part] - (id === 'my-theme' && k === 'folder' && part === 'icon' && name === 'chromium' ? 0.25 : 0), `${when}: ${k} ${part}`);
             }
           }
         };

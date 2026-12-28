@@ -69,7 +69,9 @@ test('the store’s facts are the theme’s own, and each theme is in one group'
     assert.ok(!taglines.has(f.tagline), `${id}: a tagline of its own`);
     taglines.add(f.tagline);
     // Its icons and letters are named as the licences beside them say.
-    assert.equal(f.icons === 'Drawn for it', !existsSync(new URL('icons/', dir)), `${id}: ${f.icons}`);
+    // (LICENSE-Margin.txt: drawn for it.)
+    const drawn = !existsSync(new URL('icons/', dir)) || existsSync(new URL('icons/LICENSE-Margin.txt', dir));
+    assert.equal(f.icons === 'Drawn for it', drawn, `${id}: ${f.icons}`);
     assert.equal(f.letters === 'Your system’s', !existsSync(new URL('fonts/', dir)), `${id}: ${f.letters}`);
     assert.doesNotMatch(`${f.icons} ${f.letters}`, /[a-z][A-Z]{1}[a-z]+[A-Z]/, `${id}: a licence file’s name read as words`);
   }

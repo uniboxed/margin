@@ -24,6 +24,18 @@
   --k-mark: 20px;
   --k-mark-s: 16px;
   --k-r-field: 0px;
+  --k-switch: 50px;
+  --k-switch-h: 20px;
+  --k-switch-r: 0px;
+  --k-off: light-dark(#a6a6a6, #6b6b6b) content-box;
+  --k-off-edge: inset 0 0 0 2px light-dark(#a6a6a6, #7a7a7a), inset 0 0 0 4px var(--k-page, var(--card));
+  --k-on-edge: inset 0 0 0 2px light-dark(#a6a6a6, #7a7a7a), inset 0 0 0 4px var(--k-page, var(--card));
+  --k-knob: 12px;
+  --k-knob-h: 20px;
+  --k-knob-in: 0px;
+  --k-knob-off: var(--fg);
+  --k-knob-lit: var(--fg);
+  --k-knob-shadow: none;
   --k-r-card: 0px;
   --k-size: 20px;
   --k-weight: 300;
@@ -107,5 +119,5 @@
 .metro .margin-sidebar .bar .bar-button :is(.line-icon, .fill-icon) { opacity: 1; }
 .metro .margin-sidebar .chip .chip-face::before { border-radius: 0; }
 .metro .margin-sidebar .chip.active .chip-face::before { background: var(--accent); }
-.metro .margin-sidebar .mini-player { --k-player: none; margin: 0 calc(-1 * var(--pad)) 0; }
+.metro .margin-sidebar .mini-player { --k-player: inset 0 1px 0 var(--k-line); box-shadow: none; margin: 0 calc(-1 * var(--pad)) 0; }
 

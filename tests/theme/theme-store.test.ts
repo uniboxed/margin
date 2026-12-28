@@ -1,4 +1,4 @@
-// The theme store's page (docs/THEME-STORE.md; ui/theme-store/page.ts) as it's drawn, in every built-in theme's window and
+// The theme store's page (docs/THEME-STORE.md; ui/theme-store/page.ts) as it's drawn, in four built-in themes' windows and
 // both engines: its cards, turning over for a pointer that rests on one and for the keyboard, never for one passing;
 // search, groups and orders; a theme's own page; one used, tried, put back; narrow windows; gone with its pictures as it's
 // left; kept over the change of theme it makes. Its list: tests/theme-store.test.ts.
@@ -20,7 +20,7 @@ declare const T: Harness;
 const script = harnessScript();
 const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
 const NAMES = PACKAGE_THEMES.map((id) => (PACKAGE_THEME_NAMES as Record<string, string>)[id]);
-const DRAWN = ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material'].map((id) => [id] as const);
+const DRAWN = ['arcadia', 'pixel', 'liquid-glass', 'material'].map((id) => [id] as const);
 
 const store = (page: Page) => page.locator('[data-theme-store]');
 const card = (page: Page, id: string) => store(page).locator(`.card[data-id=${id}]`);
@@ -57,6 +57,7 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.deepEqual(await ids(page), [...PACKAGE_THEMES]);
           assert.deepEqual(await store(page).locator('.cap b').allTextContents(), NAMES);
           assert.ok((await store(page).locator('.cap .line').allTextContents()).every((x) => x.length > 10));
+          assert.match(await store(page).locator('.store').evaluate((e) => getComputedStyle(e).fontFamily), /(sans-serif|monospace)$/, 'in the theme\'s letters, or the system\'s: never the browser\'s own');
           assert.deepEqual(await store(page).locator('.used.now').evaluateAll((all) => all.map((u) => u.closest<HTMLElement>('.card')!.dataset.id)), [id]);
           await page.waitForFunction(() => { const i = document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('img')!; return i.complete && i.naturalWidth > 0; });
           assert.ok(pictures.every((p) => /^\/pictures\/[a-z0-9-]+\.card\.light\.webp$/.test(p)), `only the cards' own, light: ${pictures.filter((p) => !p.includes('.card.light'))}`);

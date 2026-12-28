@@ -157,7 +157,6 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Theme | Its own |
   |---|---|
   | Arcadia | Selected tab: White, In the space's color |
-  | Neubrutalism | Pattern: Dots, Grid, None |
   | Pixel | Palette: Arcade, Handheld, Berry, Ink. Pattern |
   | Liquid Glass | Panels: Glass, Solid. Colored light behind them |
   | Material | Color style: Tonal, Vibrant, Expressive, Neutral |

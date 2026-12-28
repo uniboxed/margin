@@ -3,7 +3,7 @@
 // nothing taken out and all its fonts; the sidebar's button is in the window's corner, windowed or full screen, on
 // either side; every button of its top can be pressed, none of them where a drag moves the window; the page starts
 // under its bar, and with the sidebar hidden or Margin's toolbar on it's where a page is without one; the space's name
-// clears the address, with favorites and with none; all of it from the narrowest sidebar the look allows to the widest.
+// clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest.
 // A look is held to the rest of what Arcadia is by the theme tests that take each theme in turn, when it's named
 // (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`.
 import { test } from 'node:test';
@@ -48,7 +48,9 @@ for (const [name, engine] of ENGINES) {
           const b = box(el);
           return b && (!top.contains(el) || (b.top + b.bottom) / 2 < row.bottom) ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
-        return { pressed, toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
+        // (Liquid Glass' capsule, behind back, forward and reload.)
+        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b && (b.top + b.bottom) / 2 < row.bottom);
+        return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 
@@ -57,6 +59,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
         const now = await read();
         assert.ok(Math.abs(now.side!.right - now.side!.left - wide) <= 1, `${at}: as wide as asked`);
+        if (id === 'liquid-glass') assert.ok(now.capsule && now.three.length > 0, `${at}: a capsule, and buttons on it`);
+        if (now.capsule) assert.ok(Math.abs(now.capsule.left - Math.min(...now.three.map((b) => b!.left))) < 1 && Math.abs(now.capsule.right - Math.max(...now.three.map((b) => b!.right))) < 1, `${at}: the capsule as wide as the buttons there's room for: ${JSON.stringify([now.capsule, now.three])}`);
         for (const p of now.pressed) {
           assert.equal(p.dragged, false, `${at}: ${p.what} where a drag moves the window`);
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);

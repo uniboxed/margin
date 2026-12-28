@@ -2,11 +2,11 @@
   "format": 2,
   "id": "material",
   "name": "Material",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "Margin",
   "tagline": "Pill rows in your space’s own palette",
   "description": "Material 3, the look of recent Pixel phones. Every shade is worked out from your space’s color, rows are pills, and New Tab is one big button.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-GoogleSansFlex.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-GoogleSansFlex.txt. Icons: Apache License 2.0, see icons/LICENSE-MaterialSymbols.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Google Sans Flex", "file": "fonts/google-sans-flex-latin.woff2", "weight": "100 900",
@@ -15,7 +15,7 @@
       "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF" }
   ],
   "settings": {
-    "sidebarWidth": { "type": "length", "default": "280px", "min": 200, "max": 420, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 280, "min": 180, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 420, "sidebarDefault": 280 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 180, "sidebarMax": 500, "sidebarDefault": 280 }
 }

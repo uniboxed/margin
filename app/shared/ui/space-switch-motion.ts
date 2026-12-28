@@ -332,7 +332,7 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
   for (const p of props.slice(0, 4)) el.style.setProperty(p, 'transparent', 'important');
   el.style.setProperty('box-shadow', look.fillText, 'important');
   el.style.setProperty('outline-color', 'transparent', 'important');
-  // (A theme's own transition of them, Neubrutalism's shadow's: none, or the card would fade while it's pictured.)
+  // (A theme's own transition of them, its shadow's: none, or the card would fade while it's pictured.)
   el.style.setProperty('transition', 'none', 'important');
   const put = ([p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
   // (Back with no transition, read so it's taken, then its own transition: the theme's never runs on our way back, its
@@ -351,8 +351,8 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
  *  the card or beside an element it's in (to the theme's root, `cardHosts`), positioned (absolute or fixed), inside its box (each edge at most `FOLLOW_INSET` in from the card's), at
  *  least half its size. Each frame of the motion (`move`), one is laid out at the card in between, its own insets from
  *  the card kept, as a hosted window is resized with the card. At the end (`undo`) it's as the theme draws it again
- *  (the card's own box by then: nothing moves). Before (2026-12-09, Tirth's recording, Settings shown, Neubrutalism
- *  to Arcadia and back), they were drawn at the new card from the start, under a picture cut at the card in between.
+ *  (the card's own box by then: nothing moves). Before (2026-12-09, Tirth's recording, Settings shown, another
+ *  theme to Arcadia and back), they were drawn at the new card from the start, under a picture cut at the card in between.
  *  The new card's part past the old one stayed hidden until the picture had gone (Settings' left edge cut off); the
  *  other way, the old card's page showed beside the new one. The card itself isn't moved: its box is the page's place,
  *  which the app is told each frame. The card's other siblings (the sidebar, the card itself with its fill shadow) are
@@ -425,7 +425,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
     list.push({ el: h, belowBar, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
   // What each element the card is in draws itself in its ::before and ::after: a theme's ground over its whole window,
-  // cut out at its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
+  // cut out at its own new card only (Pixel's dots, Liquid Glass's lights). Cleared from the card in between as
   // its other parts are (render.ts CARD_CUT_CSS: the clip path each is given, in its own box), or it's drawn over what's
   // in the card while the card is elsewhere than the new one (Tirth, 2026-12-10: Material to Pixel, Pixel's dots over the
   // left of the page before the card had moved).
@@ -486,7 +486,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
         s.setProperty('border-radius', corner.map((v) => `${v}px`).join(' '), 'important');
       }
       // The rest of the theme cleared from the card in between: only the card's own (a hosted window, the page in it)
-      // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: Neubrutalism's
+      // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: another theme's
       // fields over the hosted window's edge, 2026-12-09.)
       for (const k of cleared) {
         // The card's fill must clear the content. Cutting the toolbar out with it

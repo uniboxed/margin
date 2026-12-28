@@ -17,9 +17,9 @@ import { MockState, pngIcon } from './theme/view-model.ts';
 
 const leaks = (text: string) => /evil\.test|javascript:|vbscript:|expression\(/i.test(text);
 
-// --- Built-in themes pass the same rules as anyone's -------------------------
+// --- The theme kit's example passes the rules (skills/margin-theme/; the built-in themes: ui-theme.test.ts) ----------
 
-test('Neubrutalism passes the sanitizer with nothing removed', () => {
+test('the example passes the sanitizer with nothing removed', () => {
   const t = readTheme();
   const r = sanitizeTheme({ ...t, files: Object.keys(t.files) });
   assert.deepEqual(r.errors, []);
@@ -32,13 +32,13 @@ test('Neubrutalism passes the sanitizer with nothing removed', () => {
   assert.ok(!/@import|url\(/.test(r.css), 'no imports or URLs in the theme');
 });
 
-test('Neubrutalism bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
+test('the example bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
   const t = readTheme();
-  for (const f of ['fonts/archivo-black-latin.woff2', 'fonts/archivo-latin.woff2']) {
+  for (const f of ['fonts/press-start-2p-latin.woff2', 'fonts/pixelify-sans-latin.woff2']) {
     assert.ok(t.files[f], f);
     assert.equal(t.files[f].subarray(0, 4).toString('latin1'), 'wOF2', `${f} is woff2`);
   }
-  for (const f of ['fonts/OFL-ArchivoBlack.txt', 'fonts/OFL-Archivo.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
+  for (const f of ['fonts/OFL-PressStart2P.txt', 'fonts/OFL-PixelifySans.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
   assert.doesNotMatch(t.html + t.css + t.manifest, /fonts\.googleapis|fonts\.gstatic|https?:\/\//);
 });
 

@@ -885,7 +885,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
 // - else (a split's or a card's several windows; the card not readable): the circle alone (`heldSwap`), the new theme
 //   drawn whole in it.
 // Without the motion (reduced motion, the page not on screen, no view transitions; `marginApp.setMotion(false)`) and
-// with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after Neubrutalism's 1190×911), the
+// with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after 1190×911), the
 // theme before stays on screen (its picture: the app's cover, `appCover`, or else the document's view transition,
 // overlay.html) until the hosted window has taken the new
 // page area (the app's `hostedFrame`), at most HOSTED_WAIT_MS; then the new theme, the hosted window under it already its

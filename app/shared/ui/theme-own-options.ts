@@ -37,16 +37,16 @@ const cartridge = (c1: number, c2: number, h1: number, down = 0): Paint => (l, c
 /** shadcn's other greys. */
 const greys = (c1: number, h1: number): Paint => (l, c) => (c < 0.012 && l > 0.05 && l < 0.999 ? [l, c1 * Math.min(1, (1 - l) * 9, l * 4), h1] : null);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
-/** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. */
-const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--inverse-primary'],
-  (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c, ([\d.]+)\) h\)/, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`));
+/** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
+const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
+  (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c, ([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)
+    .replace(/min\(c, ([\d.]+)\) calc\(h \+ 60\)/g, (_, most) => `min(c, ${+(Number(most) * Math.min(container, 1.8)).toFixed(3)}) calc(h + ${60 + turn})`));
 
 // ---- patterns ------------------------------------------------------------------------------------------------------------
 
-const DOTTED = /radial-gradient\((var\(--dots(?:-now)?\)) 1px,\s*transparent 1(?:\.2)?px\)( 0(?:px)? 0(?:px)? ?\/ ?\d+px \d+px)?/g;
+const DOTTED = /radial-gradient\((var\(--dots\)) 1px,\s*transparent 1px\)( 0(?:px)? 0(?:px)? ?\/ ?\d+px \d+px)?/g;
 const grid = (css: string) => css.replace(DOTTED, (_, color, at = '') => `linear-gradient(${color} 1px,transparent 1px)${at},linear-gradient(90deg,${color} 1px,transparent 1px)${at}`);
 const plain = (css: string) => css.replace(DOTTED, (_, _color, at = '') => `none${at}`);
-const PATTERN: OwnOption = { id: 'pattern', name: 'Pattern', choices: [own(null, 'Dots'), own('grid', 'Grid', grid), own('none', 'None', plain)] };
 
 // ---- the tab in front -----------------------------------------------------------------------------------------------------
 
@@ -59,15 +59,14 @@ const smaller = (sel: string, room: number, size: number, more = '', rest = '') 
 
 const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   arcadia: [front('White', '--active')],
-  neubrutalism: [PATTERN],
   pixel: [
     { id: 'palette', name: 'Palette', sample: ['#f3eee2', '#1d1b36', '#2b2340'], choices: [scheme(null, 'Arcade'), scheme('handheld', 'Handheld', cartridge(0.075, 0.05, 128, 0.07)), scheme('berry', 'Berry', cartridge(0.03, 0.075, 350)), scheme('ink', 'Ink', cartridge(0, 0, 0))] },
-    PATTERN,
+    { id: 'pattern', name: 'Pattern', choices: [own(null, 'Dots'), own('grid', 'Grid', grid), own('none', 'None', plain)] },
   ],
   'liquid-glass': [
     // (As macOS's own Reduce Transparency has it, in this theme alone.)
     { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('solid', 'Solid', (css) => css.replace(/@media \(prefers-reduced-transparency:\s*reduce\)/g, '@media all'))] },
-    { id: 'lights', name: 'Colored light behind them', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--glow-a', '--glow-b', '--glow-c', '--glow-a-to', '--glow-b-to', '--glow-c-to'], () => 'transparent'))] },
+    { id: 'lights', name: 'Colored light behind them', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--glow-a', '--glow-b', '--glow-c'], () => 'transparent'))] },
   ],
   material: [{ id: 'palette', name: 'Color style', choices: [own(null, 'Tonal'), own('vibrant', 'Vibrant', roles(1.35, 2.6)), own('expressive', 'Expressive', roles(1, 2, 60)), own('neutral', 'Neutral', roles(0.35, 0.3))] }],
   blocks: [{ id: 'palette', name: 'Colors', sample: ['#e0201b', '#1746a8', '#ffd20a'], choices: [scheme(null, 'Primary'),
@@ -100,7 +99,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'pattern', name: 'Pinstripes', choices: [own(null, 'On'), own('none', 'Off', (css) => decl(css, ['--stripes'], () => 'none'))] },
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
-  luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.05 : l, Math.min(c * 0.14, 0.018), 285]))] }],
+  luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
 };
 /** Fluent's wash of the space's color, this many times as strong. */

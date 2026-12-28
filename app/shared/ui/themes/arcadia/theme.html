@@ -21,6 +21,7 @@
        it round with the sidebar on the right, the zone placed there in theme.css). -->
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
+  <!-- look: ground -->
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
     <header class="top">
       <m-window-controls class="window-controls"></m-window-controls>
@@ -53,6 +54,7 @@
          tools at its right: Copy URL, and Site Boosts. -->
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <!-- look: address -->
         <m-if test="address.host">
           <span class="host">{{address.host}}</span>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>

@@ -75,7 +75,6 @@ m-site-row:has(m-site-tools)>:first-child{padding-right:38px!important}
 m-site-row:has(m-site-tools>button:nth-child(2))>:first-child{padding-right:66px!important}
 m-site-row:has(m-site-tools>button:nth-child(3))>:first-child{padding-right:94px!important}
 m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
-.m3 m-site-tools{margin-top:-6px}
 [m-site-tools] .address-bar .address-tool.inert{display:none!important}
 [m-site-tools] .address-bar .address-tools{right:34px}
 [m-site-tools] .address-bar .address{padding-right:38px}

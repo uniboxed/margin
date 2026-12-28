@@ -78,7 +78,7 @@ test('Settings: what a field saves is checked against the field, never taken fro
   for (const bad of ['-1', '', 'x', 'Infinity']) assert.equal(saveField(f.archiveAfterHours, bad, {}), null, bad);
   assert.deepEqual((saveField(f.blockGestures, false, {}) as Saved).payload.patch, { blockGestures: false });
   assert.equal(saveField(f.blockGestures, 'false', {}), null, 'a toggle takes a boolean');
-  assert.deepEqual((saveField(f.theme, 'neubrutalism', {}) as Saved).payload.patch, { theme: 'neubrutalism' });
+  assert.deepEqual((saveField(f.theme, 'pixel', {}) as Saved).payload.patch, { theme: 'pixel' });
   assert.equal(saveField(f.theme, 'evil', {}), null, 'only a listed theme');
   assert.equal(saveField(f.theme, 'arcadia', {}), null, 'the one already chosen: nothing');
   assert.deepEqual((saveField(f.neverSleepSites, 'https://Mail.Example.com/x\nnews.test, bad host!', {}) as Saved).payload.patch, { neverSleepSites: ['mail.example.com', 'news.test', 'bad'] });

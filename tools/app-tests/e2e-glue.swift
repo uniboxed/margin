@@ -1581,7 +1581,7 @@ func glueResumeScenario() async {
   // ---- a theme per space (2026-11-20): each window draws the theme of the space it shows ----
   do {
     // (One theme's root drawn, that one: the theme before gone.)
-    let rootIs = { (cls: String) in "return !!document.querySelector('.\(cls)') && document.querySelectorAll('.arcadia, .pixel, .m3').length === 1" }
+    let rootIs = { (cls: String) in "return !!document.querySelector('.\(cls == "arcadia" ? "arcadia:not(.look)" : cls)') && document.querySelectorAll('.arcadia').length === 1" }
     let before = library.snapshot()
     let firstSpace = ((before["openTabs"] as? JSONObject)?["activeSpaceByWindow"] as? JSONObject)?[String(c.id)] as? String ?? ""
     check("a theme per space: the window draws Arcadia to start with", await waitJS(c.webView, rootIs("arcadia")))
@@ -1592,14 +1592,14 @@ func glueResumeScenario() async {
     _ = library.perform("setSpace", ["windowId": c.id, "spaceId": firstSpace])
     check("a theme per space: back to the first space: Arcadia again", await waitJS(c.webView, rootIs("arcadia")))
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": "material"])
-    check("a theme per space: the space shown given Material (its menu, Settings): drawn at once", await waitJS(c.webView, rootIs("m3")))
+    check("a theme per space: the space shown given Material (its menu, Settings): drawn at once", await waitJS(c.webView, rootIs("material")))
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": NSNull()])
     check("a theme per space: none again: the profile's (Arcadia)", await waitJS(c.webView, rootIs("arcadia")))
     // Mid-swipe (the sidebar `m-swiping`, as ui/behaviors/swipe.ts marks it): another theme waits for it to land.
     let marked = await js(c.webView, "const el = document.querySelector('.margin-sidebar'); el?.classList.add('m-swiping'); return !!el") as? Bool == true
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": "pixel"])
     try? await Task.sleep(nanoseconds: 400_000_000)
-    let waited = await js(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.pixel')") as? Bool == true
+    let waited = await js(c.webView, "return !!document.querySelector('.arcadia:not(.look)') && !document.querySelector('.pixel')") as? Bool == true
     _ = await js(c.webView, "document.querySelector('.margin-sidebar')?.classList.remove('m-swiping'); return true")
     let landed = await waitJS(c.webView, rootIs("pixel"))
     check("a theme per space: a theme come mid-swipe waits for it to land, then drawn", marked && waited && landed, "marked \(marked) waited \(waited) landed \(landed)")

@@ -11,7 +11,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -20,10 +20,7 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, []],
-  ['liquid-glass', GLASS, []],
-  ['material', MATERIAL, ['Google Sans Flex']],
-  ['neubrutalism', NEO, ['Archivo Black', 'Archivo']],
-  ['pixel', PIXEL, ['Press Start 2P', 'Pixelify Sans']],
+  ['my-theme', EXAMPLE, ['Press Start 2P', 'Pixelify Sans']],
 ] as const);
 const script = harnessScript();
 const SHOTS = process.env.MARGIN_SHOTS ?? '';
@@ -93,7 +90,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal(top.selected, true, 'often visited, its title typed from its start: the top hit');
             assert.match(top.text, /Rust Programming Language/);
             assert.match(top.text, /History/i, 'says where it\'s from');
-            if (id !== 'neubrutalism' && id !== 'pixel') assert.match(top.text, /rust-lang\.org/, 'its address after its title');
+            if (id !== 'my-theme') assert.match(top.text, /rust-lang\.org/, 'its address after its title');
             const untitled = rows.find((r) => r.id === 'history:00000000000000a3')!;
             assert.match(untitled.text, /crates\.io/, 'no title: its address');
             assert.ok(top.x, 'a ✕ in the row');

@@ -33,6 +33,11 @@
   --k-mark: 18px;
   --k-mark-s: 14px;
   --k-r-field: 14px;
+  --k-off: linear-gradient(light-dark(#fff, #4a4a4e), light-dark(#e2e2e4, #2f2f33));
+  --k-off-edge: inset 0 0 0 1px light-dark(#8a8a8e, #0d0d0f), inset 0 2px 2px rgb(0 0 0 / 12%);
+  --k-on: linear-gradient(#d3e6fb, #7db4ef 48%, #4d97e6 52%, #9fd0fb);
+  --k-on-edge: inset 0 0 0 1px #2f5e9e;
+  --k-check: #0b1d33;
   --k-r-card: 8px;
   --k-size: 13px;
   --k-weight: 400;

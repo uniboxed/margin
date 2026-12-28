@@ -3,7 +3,7 @@
 // port. Nothing here reaches the network: the pictures are drawn (art.ts),
 // the raster files are made in memory (make-media.mts), the video is a
 // committed file made by make-video.mts (files/<site>/), and fonts are the
-// system's or the neubrutalism theme's bundled ones. README.md lists the
+// system's or its own under fonts/. README.md lists the
 // sites and what each one is for.
 //
 //   const site = await startSite();          // { port, url(host, path), sites, close }
@@ -31,7 +31,7 @@ export { SITES };
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FILES = join(HERE, 'files');
-const FONTS = fileURLToPath(new URL('../../../app/shared/ui/themes/neubrutalism/fonts/', import.meta.url));
+const FONTS = fileURLToPath(new URL('./fonts/', import.meta.url));
 const TYPES: Record<string, string> = { '.webm': 'video/webm', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json' };
 
 let made: ReturnType<typeof media>; // the raster files, made once a process (startSite, before any request)

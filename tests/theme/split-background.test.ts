@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { decodePng } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { until } from '../support/wait.ts';
@@ -18,7 +18,7 @@ declare const T: Harness;
 declare const __rt: HarnessRt;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = themesInScope([['arcadia', ARCADIA], ['material', MATERIAL], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL]] as const);
+const THEMES = themesInScope([['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const);
 const script = harnessScript();
 const W = 1280, H = 800;
 const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0.4, appearance: 'light' };

@@ -41,6 +41,11 @@
   --k-mark-menu: 18px;
   --k-folder: light-dark(#5c4a00, #e6c04a);
   --k-r-field: 0px;
+  --k-switch-r: 0px;
+  --k-off: light-dark(#fff, #1c1c1f);
+  --k-off-edge: var(--down);
+  --k-on: light-dark(#fff, #1c1c1f);
+  --k-on-edge: var(--down);
   --k-r-card: 0px;
   --k-size: 13px;
   --k-weight: 400;
@@ -121,6 +126,7 @@
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar .bar-button { width: 34px; height: 29px; border-radius: 0; background: var(--face); box-shadow: var(--up); }
 .gray .margin-sidebar .spaces:not([m-crowded]) { justify-content: flex-start; gap: 4px; }
 .gray .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 0 1 150px; height: 29px; margin: 0; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 1 1 auto; }
 .gray .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .look-name { font-size: 13px; }
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 11px; }
 .gray .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0 !important; border-radius: 0 !important; background: var(--face); box-shadow: var(--up); }

@@ -9,7 +9,8 @@
 // - the workflow, the lockfiles, the build script or this plan changed, a nightly run, by hand, or no base to compare
 //   with: everything, every theme, both engines;
 // - a theme's folder changed (app/shared/ui/themes/<id>/): that theme's own browser tests (tests/theme/<id>.test.ts) and
-//   its entries in the tests that loop over the themes (those calling themesInScope), nobody else's;
+//   its entries in the tests that loop over the themes (those calling themesInScope), nobody else's; the theme kit's
+//   example (skills/margin-theme/template/, tests/theme/example.test.ts) the same;
 // - what the theme suite's code reaches changed (app/shared/ui/, app/shared/host/, the harness and helpers in
 //   tests/theme/, the fixtures, or any module those import): the theme-agnostic browser tests (every
 //   tests/theme/*.test.ts but a theme's own) against the reference theme (MARGIN_TEST_THEMES=reference: Arcadia,
@@ -36,7 +37,7 @@ const ALL = /^(\.github\/workflows\/ci\.yml|package(-lock)?\.json|tsconfig(\.tes
 // (tests/support/), and build the connector for the Chromium relay's test.)
 const REACH = {
   // (DECISIONS.md and decisions/: tests/decisions.test.ts keeps them, decisions/README.md.)
-  unit: /^(extension|app|tests|types|scripts|tools|decisions)\/|^DECISIONS\.md$/,
+  unit: /^(extension|app|tests|types|scripts|skills|tools|decisions)\/|^DECISIONS\.md$/,
   e2e: /^(extension|app\/shared\/(host|connector|ui)|types|scripts|tests\/(e2e|fixtures|support))\/|^tests\/fake-app\.ts$/,
   rust: /\.rs$|(^|\/)Cargo\.(toml|lock)$|^rustfmt\.toml$|^scripts\/rust-test\.sh$|^tests\/fixtures\//,
   app: /^(app|tools|extension|tests\/fixtures)\/|\.swift$/,
@@ -105,6 +106,9 @@ export type Plan = {
 const LOOKS_TEST = 'tests/theme/looks.test.ts';
 const LOOKS_SAMPLE = ['fluent', 'dots'];
 
+// The theme kit's example, a theme with a layout of its own (tests/theme/package.ts EXAMPLE).
+const EXAMPLE = { id: 'my-theme', folder: 'skills/margin-theme/template/', test: 'tests/theme/example.test.ts' };
+
 export function plan(files: string[], { everything = false, root = ROOT } = {}): Plan {
   const all = everything || files.some((f) => ALL.test(f));
   const reaches = (re: RegExp) => all || files.some((f) => re.test(f));
@@ -123,7 +127,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   // WebKit they're on one Mac: GitHub's macOS runners are few for a public repository, and a run asking for 8 at once
   // had jobs never acquired, cancelled after 15 minutes (run 46901996656, 2026-12-02).
   const THEME_SHARDS = 2;
-  const own = new Map(PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]).filter(([, f]) => themeTests.includes(f)));
+  const own = new Map([...PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]), [EXAMPLE.id, EXAMPLE.test] as [string, string]].filter(([, f]) => themeTests.includes(f)));
   const owns = new Set(own.values());
   const looped = themeTests.filter((f) => readFileSync(join(root, f), 'utf8').includes('themesInScope('));
   const agnostic = themeTests.filter((f) => !owns.has(f));
@@ -131,11 +135,11 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   let themes: Plan['themes'];
   if (all) themes = { files: themeTests, scope: '', shards: THEME_SHARDS, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
   else {
-    const inFolder = (id: string) => files.some((f) => f.startsWith(`app/shared/ui/themes/${id}/`));
+    const inFolder = (id: string) => files.some((f) => f.startsWith(id === EXAMPLE.id ? EXAMPLE.folder : `app/shared/ui/themes/${id}/`));
     const inTheme = (f: string) => ['looks', ...PACKAGE_THEMES].some((id) => f.startsWith(`app/shared/ui/themes/${id}/`));
     // (What the looks on Arcadia's window share (themes/looks/) changed: held up by two of them, one with a bar across
     // the window and one without, and all of them in their own test.)
-    const changedThemes = PACKAGE_THEMES.filter((id) => inFolder(id) || (inFolder('looks') && LOOKS_SAMPLE.includes(id)));
+    const changedThemes = [...PACKAGE_THEMES, EXAMPLE.id].filter((id) => inFolder(id) || (inFolder('looks') && LOOKS_SAMPLE.includes(id)));
     const changedTests = files.filter((f) => themeTests.includes(f));
     const reach = themeSuiteReach(root);
     const runtime = files.filter((f) => !inTheme(f) && !themeTests.includes(f) && (reach.has(f)

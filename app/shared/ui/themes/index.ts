@@ -2,7 +2,7 @@
 // background, the state model and the build can import this registry):
 // Arcadia's sidebar width. What every built-in theme looks like is its
 // package (themes/packages.ts, drawn by ui/runtime.ts); a package theme without
-// an entry here (Neubrutalism) keeps its settings as saved.
+// an entry here keeps its settings as saved.
 import arcadia from './arcadia/theme.ts';
 
 // (By id: a theme's settings, for the ones whose settings the background knows.)

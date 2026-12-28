@@ -9,7 +9,7 @@
 // another's type sizes can be changed, whatever it is. What one theme alone has (its color schemes, its pattern):
 // ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
-import { PACKAGE_THEMES, arcadiaBuilt } from './themes/packages.ts';
+import { PACKAGE_THEMES } from './themes/packages.ts';
 import { ownCss, ownOptions, painted, type OwnChosen, type OwnId } from './theme-own-options.ts';
 
 export type OptionId = 'scheme' | 'accent' | 'tint' | 'font' | 'text' | 'rows' | 'tiles' | 'corners' | 'gap' | 'shadow' | OwnId;
@@ -56,9 +56,9 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, neubrutalism: 10, pixel: 16, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
-/** (Their pages have a hard shadow of 4 px, which stays inside the window.) */
-const LEAST_GAP: Readonly<Record<string, number>> = { neubrutalism: 6, pixel: 6 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
+/** (Its page has a hard shadow of 6 px, which stays inside the window.) */
+const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
 const MOST_GAP = 28;
 /** Square all through (their corners are drawn so, a stepped one in Pixel's), so nothing to make rounder or squarer. */
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua']);
@@ -67,7 +67,7 @@ const LINED = new Set(['pixel', 'blocks', 'gray']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero']);
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray']);
 /** No space's color in the ground these start with. */
@@ -168,8 +168,6 @@ const both = (space: string, tint: Chosen['tint']) => (tint !== 'more' && tint !
 const isDark = (hex: string) => oklchOf(hexToRgb(hex)!)[0] < 0.5;
 /** Material's many surfaces, each its own share: kept apart by as many times as much instead. */
 export const TONES = { none: 0, more: 2.2, most: 3.4 } as const;
-/** Neubrutalism's light ground, a color of its own lightness and at most so strong. */
-export const SOFT = { none: [0.955, 0.012], more: [0.86, 0.14], most: [0.82, 0.18] } as const;
 
 // ---- a theme's sheet with them --------------------------------------------------------------------------------------
 
@@ -185,7 +183,7 @@ type Change = (value: string) => string;
 function changes(id: string, c: Chosen): Map<string, Change[]> {
   const out = new Map<string, Change[]>();
   const on = (names: string[], f: Change) => { for (const n of names) out.set(n, [...(out.get(n) ?? []), f]); };
-  const look = arcadiaBuilt(id) && id !== 'arcadia';
+  const look = id !== 'arcadia';
   if (c.text) {
     const k = TEXT[c.text];
     const size = (n: number) => (n > 0 && n < TITLE ? n * k : n);
@@ -199,64 +197,51 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     const k = CORNERS[c.corners];
     const corner = (n: number) => (k <= 1 || n > 99 ? n * k : Math.min(Math.max(MOST_CORNER, n), n * k));
     on(['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-      '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--m-toolbar-radius'], (v) => eachPx(v, corner));
+      '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'], (v) => eachPx(v, corner));
     on(['clip-path'], (v) => v.replace(/round ([^)]*)/g, (_, r) => `round ${eachPx(r, corner)}`));
   }
   if (c.font) {
     const font = FONTS[c.font];
     // The theme's own text: the face its root has. Its titles' and its labels' other faces, and code's, stay.
-    const text = /^\s*("Archivo"|"Pixelify Sans"|-apple-system|system-ui)/;
+    const text = /^\s*(-apple-system|system-ui)/;
     on(['font-family'], (v) => (text.test(v) ? font : v));
     on(['font'], (v) => v.replace(/^(.*?\d(?:px|em)(?:\/[\w.%]+)?\s+)(.+)$/, (all, head, face) => (text.test(face) ? head + font : all)));
     on(['--k-font', '--font'], () => font);
   }
   if (c.gap !== undefined) {
-    const px = `${c.gap}px`, more = Math.max(0, c.gap - 8);
-    on(['--frame-inset', '--card-inset', '--gutter', '--inset'], (v) => (/^\s*\d+px\s*$/.test(v) && v.trim() !== '0px' ? px : v));
+    const px = `${c.gap}px`, more = Math.max(0, c.gap - Math.max(8, GAPS[id]));
+    on(['--frame-inset'], (v) => (/^\s*\d+px\s*$/.test(v) && v.trim() !== '0px' ? px : v));
     // (Crowd's and Metro's have none of their own.)
     if (GAPS[id] === 0) on(['--frame-inset'], () => px);
-    on(['--gap'], (v) => (id === 'pixel' && v.trim() === '18px' ? `${c.gap! + 2}px` : id === 'liquid-glass' && v.trim() === '8px' ? px : v));
-    if (id === 'pixel') on(['--frame-top'], (v) => v.replace('8px', px));
-    // Beside the sidebar, whose own edge is 8 px in already.
-    if (arcadiaBuilt(id)) on(['--card-left'], (v) => v.replace('calc(var(--width) + ', `calc(${more}px + var(--width) + `));
-    if (id === 'material') on(['--card-left'], (v) => (v.trim() === 'var(--width)' ? `calc(var(--width) + ${more}px)` : v));
+    // Beside the sidebar, whose own edge is as far in already.
+    on(['--card-left'], (v) => v.replace('calc(var(--width) + ', `calc(${more}px + var(--width) + `));
   }
   if (c.accent) {
     const own = c.accent === 'space' ? null : c.accent;
-    if (look) {
+    if (id === 'material') {
+      // (Its roles are all made from the one color: from this one instead.)
+      on(['--primary', '--on-primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
+        (v) => (own ? v.replaceAll('var(--space-color)', own) : v));
+    } else if (look) {
       on(['--k-own'], () => (own ? '0%' : '100%'));
       on(['--k-accent'], (v) => own ?? v);
       const strong = own ? under(own, 0.5) : 'color-mix(in srgb, var(--space-color) 78%, #000)';
       if (id === 'blocks') on(['--blue'], () => strong);
       if (id === 'luna') on(['--k-active'], () => strong);
-    } else if (id === 'arcadia' || id === 'liquid-glass') {
-      const space = id === 'arcadia' ? 'var(--space-shown)' : 'var(--space)';
-      on(['--accent'], () => own ?? space);
+    } else {
+      on(['--accent'], () => own ?? 'var(--space-shown)');
       on(['--on-accent'], (v) => (own ? onto(own) : v));
-      // (What's chosen in Arcadia's command bar is the space's color: the accent's, once there's one.)
-      if (own && id === 'arcadia') {
+      // (What's chosen in its command bar is the space's color: the accent's, once there's one.)
+      if (own) {
         on(['--pick-ink'], () => onto(own));
         on(['background'], (v) => (v.includes('var(--space-color) 86%') ? own : v));
         on(['color'], (v) => (v.trim() === 'var(--space-color)' ? own : v));
       }
-    } else if (own) {
-      const space = /var\(--space(-color)?\)/g;
-      on(['--tint-strong', '--accent-hi', '--accent', '--accent-ink', '--primary', '--on-primary', '--primary-container', '--on-primary-container',
-        '--secondary-container', '--on-secondary-container', '--inverse-primary', '--load-tile', '--load-ring'], (v) => v.replace(space, own));
     }
   }
   if (c.tint) {
     const t = c.tint;
     const share = (own: string) => round(tintShare(Number(own) / 100, t) * 100);
-    // A share of a space's color over a plain light or dark: `color-mix(in srgb, var(--space) 13%, #eef0f3)`.
-    const over = /(var\(--[\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi;
-    const mixed = (names: string[], n: (own: string) => string) => on(names, (v) => v.replace(over, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${n(own)}%, ${plain}`));
-    // A plain ground with some of it mixed in, and the one a space sliding in brings.
-    const paint = painted(id, c) ?? ((hex: string) => hex);
-    const plain = (hexes: string[], names: string[]) => {
-      const mine = new Set(hexes.map(paint));
-      for (const [n, s] of [...names.map((x) => [x, 'var(--space)']), ['--ground-to', 'var(--space-to)']]) on([n], (v) => (mine.has(v.trim()) ? `color-mix(in srgb, ${held(s, t, isDark(v.trim()))} ${share('0')}%, ${v.trim()})` : v));
-    };
     if (id === 'arcadia') {
       // (Its light and its dark are one color, `--base`: the space's, as each takes it, stands beside it.)
       on(['--base'], (v) => `${v};--held:${both('var(--space-color)', t)}`);
@@ -264,16 +249,13 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       on(['--frame-own'], (v) => v.replace('var(--space-color) 30%', `var(--held) ${share('30')}%`));
       on(['--frame-to'], (v) => v.replace('var(--space-to) 30%', `var(--held-to) ${share('30')}%`));
       on(['background'], (v) => v.replace('var(--card-color) 30%', `${both('var(--card-color)', t)} ${share('30')}%`));
-    } else if (look) {
-      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d+)%/, (_, own) => `${share(own)}%`));
+    } else {
+      // (Material's many surfaces, each its own share: kept apart by as many times as much instead.)
+      const more = id === 'material' ? (own: string) => round(Number(own) * TONES[t]) : share;
+      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d+)%/, (_, own) => `${more(own)}%`));
+      if (id === 'material') on(['--sc-lowest', '--sc', '--sc-high', '--sc-highest'], (v) => v.replace(/(var\([\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${more(own)}%, ${plain}`));
       on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark)} var(--k-tint${dark})`));
-    } else if (id === 'liquid-glass') mixed(['--ground', '--ground-to'], share);
-    else if (id === 'material') mixed(['--surface', '--sc-lowest', '--sc-low', '--sc', '--sc-high', '--sc-highest', '--frame-to', '--float-to', '--frame-solid-to'], (own) => round(Number(own) * TONES[t]));
-    else if (id === 'neubrutalism') {
-      const [l, most] = SOFT[t];
-      on(['--tint', '--ground-to'], (v) => v.replace(/ 0?\.9 min\(c, 0?\.1\) h/, ` ${l} min(c, ${most}) h`));
-      if (t !== 'none') plain(['#16151a'], ['--ground']);
-    } else if (id === 'pixel') plain(['#f3eee2', '#1d1b36'], ['--ground', '--paper']);
+    }
   }
   return out;
 }
@@ -295,13 +277,8 @@ function rules(id: string, c: Chosen): string {
   if (c.tiles) out += `.favorite-tile :is(.avatar,.fav){zoom:${c.tiles === 'large' ? 1.25 : 0.9}}`;
   if (c.shadow) {
     const s = SHADOWS[c.shadow];
-    if (id === 'neubrutalism') out += `.nb .page{--card-shadow:${c.shadow === 'none' ? '0 0 #0000' : s}!important}`;
-    else if (id === 'liquid-glass') out += c.shadow === 'none' ? '.lg .page{--page-edge:transparent}' : `.lg .page:not([m-split])::after{content:"";position:absolute;inset:-1px;border-radius:inherit;box-shadow:${s};pointer-events:none}`;
-    else {
-      const root = arcadiaBuilt(id) ? '.arcadia' : '.m3';
-      const shown = `${root}:is(.framed,:not([data-sidebar="hidden"],[data-sidebar="peek"]))`;
-      out += `${shown} .page:not([m-resize-clipped])~.card-edge,${shown} .page[m-resize-clipped]::after{box-shadow:${s}!important}`;
-    }
+    const shown = '.arcadia:is(.framed,:not([data-sidebar="hidden"],[data-sidebar="peek"]))';
+    out += `${shown} .page:not([m-resize-clipped])~.card-edge,${shown} .page[m-resize-clipped]::after{box-shadow:${s}!important}`;
   }
   return out;
 }

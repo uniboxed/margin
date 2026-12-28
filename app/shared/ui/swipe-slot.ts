@@ -47,7 +47,7 @@ export function sheetCurve(from: number, velocity: number, to: number): { durati
 
 export type SwipeSlot = {
   el: HTMLElement,
-  /** Its moving parts: `data-swipe-pane`, else `.space-pane` or `.swipes` (Neubrutalism and Pixel move two). */
+  /** Its moving parts: `data-swipe-pane`, else `.space-pane` or `.swipes` (a theme may move two). */
   panes: HTMLElement[],
   /** Each one's place in `el`, at rest. */
   bases: { left: number, top: number, width: number, height: number }[],

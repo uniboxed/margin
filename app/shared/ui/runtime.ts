@@ -418,8 +418,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
   let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
-  const lit = !!themeGround(themeInfo.id, null, 'light')?.lights; // this theme's ground has lights, as wide as what's beside the page
-  // (An imported theme may fade its ground, as Neubrutalism does: read as the fade begins it's the old colour, so again as it ends.)
+  const lit = !!themeGround(themeInfo.id, null, 'light')?.faded; // this theme's ground has lights, as wide as what's beside the page
+  // (An imported theme may fade its ground: read as the fade begins it's the old colour, so again as it ends.)
   if (!knowsGround(themeInfo.id)) {
     const faded = (e: Event) => { if (view.pageEl && (e.target as Node).contains(view.pageEl)) onTopGround?.(); };
     container.addEventListener('transitionend', faded);
@@ -524,7 +524,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     });
     // The root marked first, before anything here reads the page's layout: a read resolves the theme's styles, and one
     // made before the mark (the page card measured for the layer, below) gave a theme drawn anew a first look without
-    // the background, which its transitions then went from (Neubrutalism's ground round the card fading out; under a
+    // the background, which its transitions then went from (a ground round the card fading out; under a
     // theme swap's cover WebKit held that fade at its start till Margin's window showed again: the ground solid over
     // the background, then its texture all at once. Tirth, 2026-12-09).
     const root = view.rootElement() as HTMLElement | null;
@@ -935,7 +935,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
       ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo.id))
-      : fallback && checkCssValue(fallback) ? { color: fallback, texture: null, lights: null, vars: {} } : null);
+      : fallback && checkCssValue(fallback) ? { color: fallback, under: null, faded: false, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
   function followWait(id: string | null) {
@@ -950,7 +950,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const card = (): ThemeGround | null => {
       const root = view.rootElement() as HTMLElement | null;
       const c = root ? loaderColor(root) : 'Canvas';
-      return c !== 'Canvas' && checkCssValue(c) ? { color: c, texture: null, lights: null, vars: {} } : null;
+      return c !== 'Canvas' && checkCssValue(c) ? { color: c, under: null, faded: false, vars: {} } : null;
     };
     groundWhole({ spaceId: next, why: 'wait' }, (_raw, appearance) => otherGround(next, appearance === 'dark') ?? card());
   }
@@ -2493,7 +2493,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
         const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
-        return ground ? { ground } : around ? { ground: { color: around, texture: null, lights: null, vars: {} } } : null;
+        return ground ? { ground } : around ? { ground: { color: around, under: null, faded: false, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);
       if (!from) return null;

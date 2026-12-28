@@ -105,10 +105,15 @@ async function contrasts(page: Page): Promise<Record<string, number>> {
       if (w < 8 || h < 8 || e.closest('[disabled],[aria-disabled=true]')) continue;
       const seen = (at: number) => { const top = document.elementFromPoint(at, y + h / 2), in_ = top?.shadowRoot?.elementFromPoint(at, y + h / 2) ?? top; return !in_ || e.contains(in_) || in_.contains(e); };
       if (![x + 2, x + w / 2, x + w - 2].every(seen)) continue; // (behind what's on top)
-      // The color painted most there is what the words are on.
-      const px = g.getImageData(x, y, w, h).data, count = new Map<number, number>();
-      for (let i = 0; i < px.length; i += 4) { const k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; count.set(k, (count.get(k) ?? 0) + 1); }
-      const [k] = [...count].sort((a, b) => b[1] - a[1])[0], paper = [k >> 16, (k >> 8) & 255, k & 255];
+      // The color painted most there is what the words are on (near ones as one: over a soft light no two are the same, and
+      // the words' own would be the most).
+      const px = g.getImageData(x, y, w, h).data, count = new Map<number, number[]>();
+      for (let i = 0; i < px.length; i += 4) {
+        const k = ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4), c = count.get(k) ?? [0, 0, 0, 0];
+        c[0]++; c[1] += px[i]; c[2] += px[i + 1]; c[3] += px[i + 2];
+        count.set(k, c);
+      }
+      const [n, ...sum] = [...count.values()].sort((a, b) => b[0] - a[0])[0], paper = sum.map((v) => Math.round(v / n));
       dot.fillStyle = `rgb(${paper.join()})`; dot.fillRect(0, 0, 1, 1);
       dot.fillStyle = getComputedStyle(e).webkitTextFillColor || getComputedStyle(e).color; dot.fillRect(0, 0, 1, 1);
       const a = lum(dot.getImageData(0, 0, 1, 1).data), b = lum(paper);
@@ -172,7 +177,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             // (Where Margin.app puts the web page's window: told, not only drawn.)
             if (o.id === 'gap') {
               const told = await page.evaluate(() => { const l = T.rtLayouts().at(-1); return l ? { left: l.left, right: l.right, top: l.top, bottom: l.bottom } : null; });
-              ok(told && (['left', 'right', 'top', 'bottom'] as const).every((k) => Math.abs(told[k]! - it.page[k]) <= (id === 'neubrutalism' ? 3 : 2)), `${at}: the app was told ${JSON.stringify(told)}, the page is ${JSON.stringify(it.page)} from the edges`);
+              ok(told && (['left', 'right', 'top', 'bottom'] as const).every((k) => Math.abs(told[k]! - it.page[k]) <= 2), `${at}: the app was told ${JSON.stringify(told)}, the page is ${JSON.stringify(it.page)} from the edges`);
             }
             if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);

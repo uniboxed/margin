@@ -26,7 +26,7 @@ const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [
 
 test('the theme choice lists the built-ins, then the imported themes by name (only valid ids, never a built-in\'s twice)', () => {
   const f = byId(settingsFields({ theme: 'mine' }, { userThemes: LIST }));
-  assert.deepEqual(f.theme.options.map((o) => o.id), [...PACKAGE_THEMES, 'mine', 'rtl'].filter((id) => id !== 'pixel' || f.theme.options.some((o) => o.id === 'pixel')));
+  assert.deepEqual(f.theme.options.map((o) => o.id), [...PACKAGE_THEMES, 'mine', 'rtl']);
   assert.equal(f.theme.value, 'mine');
   assert.equal(f.theme.options.find((o) => o.id === 'rtl')!.label, 'Safetxt.exe', 'bidi controls out');
   assert.equal(byId(settingsFields({ theme: 'gone' }, { userThemes: LIST })).theme.value, 'arcadia', 'an id no longer listed: Arcadia');
@@ -98,22 +98,22 @@ test('saving a theme\'s own setting: updateThemeSettings for that theme only, ch
 // Margin's one sidebar width (2026-12-09): a space with another theme keeps the sidebar as wide as the space before it.
 test('the sidebar\'s width: Margin\'s one (sharedSidebarWidth), every theme\'s as near as it allows, over its own saved one', () => {
   const ARC = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
-  const PIX = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 200, max: 360 } }, layout: { sidebarMin: 200, sidebarMax: 360 } };
+  const BOX = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 200, max: 360 } }, layout: { sidebarMin: 200, sidebarMax: 360 } };
   const NONE = { settings: { dense: { type: 'toggle', default: false } } };
-  const themes = { arcadia: { sidebarWidth: 330, tint: 'red' }, pixel: { sidebarWidth: '300px' }, none: { dense: true } };
+  const themes = { arcadia: { sidebarWidth: 330, tint: 'red' }, boxy: { sidebarWidth: '300px' }, none: { dense: true } };
   // None set yet: each theme's own as saved.
   assert.deepEqual(themeOwnSettings({ themes }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' });
   assert.equal(themeOwnSettings({}, ARC, 'arcadia'), null);
   // Set: over every theme's own, in its type, within its limits (the setting's and the layout's).
   assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, ARC, 'arcadia'), { sidebarWidth: 280, tint: 'red' });
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, PIX, 'pixel'), { sidebarWidth: '280px' });
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 480 }, PIX, 'pixel'), { sidebarWidth: '360px' }, 'past its max: its max');
-  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 170 }, PIX, 'pixel'), { sidebarWidth: '200px' }, 'under its min: its min');
-  assert.deepEqual(themeOwnSettings({ sharedSidebarWidth: 291.6 }, PIX, 'pixel'), { sidebarWidth: '292px' }, 'whole px; none saved of its own');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, BOX, 'boxy'), { sidebarWidth: '280px' });
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 480 }, BOX, 'boxy'), { sidebarWidth: '360px' }, 'past its max: its max');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 170 }, BOX, 'boxy'), { sidebarWidth: '200px' }, 'under its min: its min');
+  assert.deepEqual(themeOwnSettings({ sharedSidebarWidth: 291.6 }, BOX, 'boxy'), { sidebarWidth: '292px' }, 'whole px; none saved of its own');
   assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, NONE, 'none'), { dense: true }, 'a theme without the setting: its own');
   for (const bad of ['280', '280px', null, NaN, Infinity, {}]) assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: bad }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' }, `not a width: ${String(bad)}`);
   // Settings has no field for it (Tirth, 2026-12-10: the sidebar's edge sets it); a theme's other settings still shown.
-  const T = { id: 'pixel', name: 'Pixel', ...PIX, settings: { ...PIX.settings, dots: { type: 'toggle', default: true, label: 'Dots' } } };
+  const T = { id: 'boxy', name: 'Boxy', ...BOX, settings: { ...BOX.settings, dots: { type: 'toggle', default: true, label: 'Dots' } } };
   const f = byId(settingsFields({ themes, sharedSidebarWidth: 280 }, {}, { theme: T }));
   assert.equal(f['themeSetting:sidebarWidth'], undefined);
   assert.ok(f['themeSettings'] && f['themeSetting:dots'], 'its other settings, under its group');
