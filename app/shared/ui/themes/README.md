@@ -100,6 +100,20 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
   sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
   (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
 
+## Seeing all of a theme
+
+`node scripts/theme-sheet.ts luna` draws every surface of a theme, light and dark, with no app and no screen: the window in
+each of its forms, every row's states, the Library, the command bar, the menus, Settings, the store, notices, splits, a
+space sliding in from another theme. A PNG each at 2x and sheets of them with their names, in `dist/theme-sheet/luna/`, in
+about twenty seconds.
+
+- `--only palette,settings`: some of them (a name, a group, or how a name begins); `--mode dark`; `--out <folder>`.
+- `--across settings`: those in all the built-in themes, side by side (`--themes luna,aqua`: in these).
+- `--list`: every surface, and what can't be drawn this way and why.
+
+What it draws is in `scripts/theme-surfaces.ts`: a new surface is one entry there. `tests/theme/theme-sheet.test.ts` fails when
+one no longer draws.
+
 ## A built-in's pictures
 
 The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
