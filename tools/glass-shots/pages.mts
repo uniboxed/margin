@@ -38,7 +38,7 @@ const later = 'await new Promise((r) => setTimeout(r, 300));';
 const STATES: Record<string, { start: string, then?: string, page?: boolean, space?: boolean }> = {
   sidebar: { start: MOUNT },
   palette: { start: MOUNT, then: `T.rtDispatch('palette.open'); ${later} const q = document.querySelector('[m-input="palette"]'); q.value = 'li'; q.dispatchEvent(new Event('input', { bubbles: true }));` },
-  menu: { start: MOUNT, then: `${later} T.rtBox('.today .tab', 1); const r = T.rtRect('.today .tab', 1); for (const type of ['mousedown', 'contextmenu']) document.elementFromPoint(r.x, r.y).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: r.x, clientY: r.y }));` },
+  menu: { start: MOUNT, then: `${later} T.rtBox('.tabs .tab', 1); const r = T.rtRect('.tabs .tab', 1); for (const type of ['mousedown', 'contextmenu']) document.elementFromPoint(r.x, r.y).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: r.x, clientY: r.y }));` },
   editor: { start: MOUNT, then: `T.rtDispatch('space.edit', T.rtVmFull().space);` },
   notice: { start: MOUNT, then: `T.rtSetUi({ notice: { id: 'n', text: 'That tab is no longer open.', actions: [{ id: 'ok', label: 'OK', primary: true }] } });` },
   launcher: { start: `T.mountRuntime({ container: 'document', platform: { browser: 'safari', os: 'mac' }, mode: 'fullscreen', appWindow: true });`, page: false },
