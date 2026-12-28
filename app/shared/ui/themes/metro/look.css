@@ -76,6 +76,8 @@
 @keyframes metro-rise { from { transform: translateY(18px); opacity: 0; } }
 @keyframes metro-fall { from { transform: translateY(-100%); } }
 @keyframes metro-swing { from { transform: perspective(1200px) rotateX(-38deg); opacity: 0; } }
+/* (A notice swings too, but never see-through: it's read and pressed from its first frame.) */
+@keyframes metro-notice { from { transform: perspective(1200px) rotateX(-38deg); } }
 @keyframes metro-turn { from { transform: perspective(900px) rotateY(-24deg); opacity: 0; } }
 @keyframes metro-shown { from { opacity: 0; } }
 @keyframes metro-gone { to { opacity: 0; } }
