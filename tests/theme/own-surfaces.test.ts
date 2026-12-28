@@ -53,7 +53,8 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(theme, async () => {
             const it = theme === 'arcadia' ? model : await every(theme);
             // (In Luna the theme's page is another theme's, with its own options.)
-            for (const [view, all] of model.controls) if (theme !== 'luna' || view !== 'store-theme') assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
+            // (A color editor of the theme's own turns “Texture” into buttons and “Texture amount”.)
+            for (const [view, all] of model.controls) if (theme !== 'luna' || view !== 'store-theme') assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c) && !(view === 'picker' && [...it.controls.get(view)!].some((own) => own.startsWith(`${c} `)))), [], `${view} has every control`);
             assert.deepEqual(it.wrong, []);
             assert.deepEqual(it.errors, []);
           });
