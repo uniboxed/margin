@@ -41,7 +41,7 @@ nothing else has a color. What's a list is a table.
 | Lines | hairlines `#e0e0e0` / `#393939`; under a field `#8d8d8d` |
 | The bar | 4 px at the start of the row in front, 2 px on top of the tab in front, both in the accent |
 | Accent | the space's color, blue without one: `--c-fill` as deep as white needs, `--c-link` and `--c-line` as each ground needs |
-| Shadow | one, `0 2px 6px`, for what lies over something: a menu, the command bar, a notice, the sidebar out over the page |
+| Shadow | one, `0 2px 6px`, for what lies over something: a menu, the command bar, a notice, the sidebar out over the page; in the dark with a hairline round it |
 
 **States.** Under the pointer one gray further; chosen the next; pressed two further. With the keys: a 2 px ring inside the
 edge, white in the header and in the dark. Off: a gray, no line.
@@ -62,12 +62,15 @@ player and the buttons on the bottom edge stay solid.
 | Command bar | a search over a data table with a head, tags for where each thing is, and a line that says the keys |
 | Menus | the overflow menu: rows of 40, a hairline between groups, red words that turn into a red row |
 | New Tab | a page with a large light greeting and tiles on the grid, an arrow at a tile's foot |
-| Settings | the side navigation and a form: a label over each group, structured lists, toggles, number and content switchers |
+| Settings | the side navigation and a form: a label of 12 over each field, lists to choose from, toggles with On or Off beside them, what a setting does in small under it |
 | Library | the side navigation and a page: a title, the table's toolbar, a head for each day. Spaces are tiles with their color along the top |
 | Create or edit a space | a form in a side panel, its button set along the foot |
 | Question | a small modal: a label, a heading, a set of two buttons edge to edge |
 | Notice, toast, update | inline and toast notifications with the colored edge |
 | Site's panel | a panel of the header, structured lists and a small toggle |
+| Easel | a page under the header, a sheet of dots 16 apart, its tools in one bar of cells |
+| Boosts | a panel with the header, fields and tiles; its gallery's two lists are a content switcher |
+| Opening | the large loading ring; a page put away shows its sign, a sentence and one button |
 
 ## Its icons
 
