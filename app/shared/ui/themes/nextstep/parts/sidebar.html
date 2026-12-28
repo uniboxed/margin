@@ -59,7 +59,7 @@
       <button class="window-button nx-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f grow" d="M3 3h4L3 7zM12 12H8l4-4z"/><path class="f shrink" d="M7 7H3l4-4zM8 8h4l-4 4z"/></svg></button>
     </m-window-controls>
     <m-drag-region class="spacer"></m-drag-region>
-    <span class="nx-name" aria-hidden="true"><span class="nx-page">{{tab.title}}</span><m-if test="address.host"><span class="nx-host">&nbsp; — &nbsp;{{address.host}}</span></m-if></span>
+    <span class="nx-name" aria-hidden="true"><span class="nx-page">{{tab.title}}</span><m-if test="address.host"><m-if test="tab.isApp"><m-else><span class="nx-host">&nbsp; — &nbsp;{{address.host}}</span></m-else></m-if></m-if></span>
   </div>
 
   <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>

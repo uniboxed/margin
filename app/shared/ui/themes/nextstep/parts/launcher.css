@@ -1,9 +1,12 @@
 /* The empty page: Find or Open on the workspace. */
 .nextstep .launcher { box-sizing: border-box; height: 100%; padding: max(24px, 16vh) 24px 32px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--ground); color: var(--n-fg); font: 13px/20px var(--n-font); -webkit-font-smoothing: antialiased; }
 .nextstep .nx-open { position: relative; box-sizing: border-box; width: min(684px, 100%); margin: 0 auto; padding: 33px 12px 12px; border: 1px solid #000000; background: var(--n-face); }
-.nextstep .search-field { display: flex; align-items: center; gap: 12px; }
+.nextstep .launcher :is(.search-field, .nx-ways) { display: flex; align-items: center; gap: 12px; }
 .nextstep .nx-glass { flex: none; width: 48px; height: 48px; background: var(--p-glass) center / contain no-repeat; }
 .nextstep .launcher .launcher-query { flex: 1; height: 32px; padding: 0 9px 1px; font-size: 18px; }
+.nextstep .launcher .nx-ask { flex: 1; min-width: 0; height: 32px; padding: 0 9px 1px; border: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-hint); font: 18px/28px var(--n-font); text-align: left; outline: none; }
+.nextstep .launcher .nx-ask:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+.nextstep .launcher .nx-doors { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .nextstep .launcher h2 { display: flex; align-items: center; gap: 9px; margin: 10px 0 6px; color: var(--n-second); font: 12px/18px var(--n-font); }
 .nextstep .launcher h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0); }
 .nextstep .launcher ul { margin: 0; padding: 0; list-style: none; }

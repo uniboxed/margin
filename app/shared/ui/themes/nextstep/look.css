@@ -69,9 +69,14 @@
   /* The workspace: the space's own hue at the slate's depth, and nothing else takes it. */
   --n-ground-light: oklch(from var(--space-color) 0.46 min(c, 0.055) h);
   --n-ground-dark: oklch(from var(--space-color) 0.27 min(c, 0.045) h);
-  --frame-own: light-dark(var(--n-ground-light), var(--n-ground-dark));
-  --k-to-light: oklch(from var(--space-to) 0.46 min(c, 0.055) h);
-  --k-to-dark: oklch(from var(--space-to) 0.27 min(c, 0.045) h);
+  --n-to-light: oklch(from var(--space-to) 0.46 min(c, 0.055) h);
+  --n-to-dark: oklch(from var(--space-to) 0.27 min(c, 0.045) h);
+  /* (More of the space's color, an option: over a ground that's dark in both.) */
+  --k-tint: 0%;
+  --k-tint-dark: 0%;
+  --frame-own: light-dark(color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--n-ground-light)), color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--n-ground-dark)));
+  --k-to-light: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--n-to-light));
+  --k-to-dark: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--n-to-dark));
 
   /* The shared rules' own names for them. */
   --k-font: var(--n-font);
@@ -123,7 +128,7 @@
   font-variant-ligatures: none;
 }
 @supports not (color: oklch(from red 0.5 min(c, 0.1) h)) {
-  .arcadia.nextstep { --n-ground-light: #555577; --n-ground-dark: #23233a; --k-to-light: #555577; --k-to-dark: #23233a; }
+  .arcadia.nextstep { --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; }
 }
 @media (prefers-contrast: more) {
   .arcadia.nextstep { --n-second: var(--n-fg); --n-off: light-dark(#333333, #c4c4d2); --n-hint: var(--n-fg); --n-sel-2: #000000; }
@@ -177,7 +182,7 @@
 .nextstep .nx-key:active:enabled { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
 .nextstep .nx-key:disabled { color: var(--n-off); }
 .nextstep .nx-ret:not(.danger) { position: relative; padding-right: 34px; text-align: left; }
-.nextstep .nx-ret:not(.danger):is(::before, ::after) { content: ""; position: absolute; right: 9px; top: calc(50% - 6px); width: 17px; height: 11px; background: var(--n-so); mask: var(--p-ret) center / 100% no-repeat; pointer-events: none; }
+.nextstep .nx-ret:not(.danger)::before, .nextstep .nx-ret:not(.danger)::after { content: ""; position: absolute; right: 9px; top: calc(50% - 6px); width: 17px; height: 11px; background: var(--n-so); mask: var(--p-ret) center / 100% no-repeat; pointer-events: none; }
 .nextstep .nx-ret:not(.danger)::after { background: var(--n-sl); mask-image: var(--p-ret-lit); }
 /* A place on a shelf: a 40 px picture on a plate, its name below; the chosen one white. */
 .nextstep .nx-place { position: relative; display: block; flex: none; box-sizing: border-box; width: 88px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--n-fg); font: 13px/15px var(--n-font); text-align: center; outline: none; }

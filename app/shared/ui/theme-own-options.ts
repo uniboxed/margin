@@ -6,7 +6,8 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner'
+  | 'workspace' | 'display' | 'dock'; // (NeXTSTEP's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -57,6 +58,30 @@ const front = (name: string, token = '--k-active'): OwnOption => ({ id: 'front',
 /** A big space name, smaller: its room, its type. */
 const smaller = (sel: string, room: number, size: number, more = '', rest = '') => own('small', 'Small', (css) => `${css}.arcadia${sel}{--k-title-room:${room}px}${sel} .margin-sidebar .space-title{font-size:${size}px;${more}}${rest}`);
 
+// ---- NeXTSTEP's ----------------------------------------------------------------------------------------------------------
+
+/** The four grays of the first of its screens, for each color the theme writes (its words stay read: second ones take the first's). */
+const GRAYS = Object.fromEntries(([
+  ['#000000', '#1d1d2a #121224 #22244b #22223a #23233a #1a1a26 #111122 #064881 #6b4d28 #7a0000 #333333 #444444'],
+  ['#555555', '#3b3b4c #2e2e3e #26263a #62627a #33333f #333344 #334444 #443355 #444455 #55556a #7a7a96 #8a6636'],
+  ['#aaaaaa', '#77778a #8c8ca0 #8c8c8c #5c5c78 #575767 #aaaab7 #888896 #a4a4bc #b08c5c #00cc33'],
+  ['#ffffff', '#c4c4d2 #d4d4d4 #d6d6e2 #dcdce8 #e4e4e4 #f0d9b0 #d9bb8a #cda874 #7db8f0 #ffb0b0 #00ff33'],
+] as const).flatMap(([gray, of]) => of.split(' ').map((c) => [c, gray])));
+/** A color of a picture as gray as it looks, its lights and darks a little further apart. */
+const asGray = (hex: string) => { const c = hexToRgb(hex)!, v = Math.min(1, Math.max(0, (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b - 0.5) * 1.25 + 0.5)); return rgbToHex({ r: v, g: v, b: v }); };
+/** Everything it draws in those four: its colors, its pictures (kept in the sheet, as SVG), the sites' icons. Pages keep theirs. */
+const megaPixel = (css: string) => `${css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, v: string) => (v.includes('data:') ? all : `${name}:${paintText(v, (c) => GRAYS[c] ?? c)}`))
+  .replace(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/g, (_, svg: string) => `data:image/svg+xml;base64,${btoa(paintText(atob(svg), asGray))}`)}
+.arcadia.nextstep{--n-ground-light:#555555;--n-ground-dark:#000000;--k-to-light:#555555;--k-to-dark:#000000;--frame-own:light-dark(#555555,#000000)}.nextstep :is(img,.avatar.letter){filter:grayscale(1) contrast(1.25)}`;
+/** Its workspace in one color, whatever the space's. */
+const workspace = (light: string, dark: string) => (css: string) => `${css}.arcadia.nextstep{--n-ground-light:${light};--n-ground-dark:${dark};--n-to-light:${light};--n-to-dark:${dark}}`;
+/** Its Dock not beside the page: the page has the column's room. */
+const docked = '.arcadia.nextstep:not([data-sidebar="hidden"],[data-sidebar="peek"],[m-sidebar-fixed])';
+const noColumn = `${docked}{--k-side:0px;--card-far:1px}`;
+const inSidebar = `${noColumn}${docked} .margin-sidebar>.side{position:static;order:1;display:block;width:auto;flex:none;transform:none!important;translate:none!important}${docked} .margin-sidebar>.nx-viewer{order:2}
+${docked} .margin-sidebar>.side>.docked-only{display:none}${docked} .favorites{display:grid;grid-template-columns:repeat(auto-fill,64px);max-height:128px}
+${docked}:is(.library-open,[m-library-swipe]) .margin-sidebar>.side{opacity:max(0,calc(1 - var(--lib-p)/.55))!important}${docked}.library-open:not([m-library-swipe]) .margin-sidebar>.side{visibility:hidden!important}`;
+
 const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   arcadia: [front('White', '--active')],
   pixel: [
@@ -101,6 +126,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  nextstep: [
+    { id: 'workspace', name: 'Workspace', help: 'What lies behind the windows.', choices: [own(null, 'From the space'), own('slate', 'Slate', workspace('#555577', '#23233a')), own('gray', 'Gray', workspace('#555555', '#262626'))] },
+    { id: 'display', name: 'Display', help: 'MegaPixel: four grays, as on the first of its screens.', choices: [own(null, 'Color'), own('grays', 'MegaPixel', megaPixel)] },
+    { id: 'dock', name: 'Dock', choices: [own(null, 'Beside the page'), own('sidebar', 'In the sidebar', (css) => css + inSidebar), own('none', 'Hidden', (css) => `${css}${noColumn}.arcadia.nextstep .margin-sidebar>.side{display:none!important}`)] },
+  ],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {

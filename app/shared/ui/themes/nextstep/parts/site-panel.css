@@ -1,6 +1,6 @@
 /* The Site Inspector: a black bar with its name, keys, the site's extensions and settings in boxes, a foot. */
 .arcadia.nextstep m-site-panel { --tool-bg: var(--n-face); --tool-fg: var(--n-fg); width: min(278px, 100vw - 12px); padding: 0 0 9px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; color: var(--n-fg); font: 13px/20px var(--n-font); overscroll-behavior: none; scrollbar-width: none; animation: none; }
-.arcadia.nextstep m-site-panel:is(::before, ::after) { content: none; }
+.arcadia.nextstep m-site-panel::before, .arcadia.nextstep m-site-panel::after { content: none; }
 .arcadia.nextstep m-site-panel[m-pointed] { overflow: hidden auto; }
 .arcadia.nextstep m-site-panel > .own-bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 22px; margin: 0 0 10px; padding: 0 26px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; }
 .arcadia.nextstep m-site-panel > .own-bar b { overflow: hidden; font: 700 13px/20px var(--n-font); white-space: nowrap; text-overflow: ellipsis; }
