@@ -59,7 +59,8 @@
   clip-path: polygon(100% 0, calc(100% - 100vw) 0, calc(100% - 100vw) var(--k-top), 0 var(--k-top), 0 calc(100% - var(--k-foot)), calc(100% - 100vw) calc(100% - var(--k-foot)), calc(100% - 100vw) 100%, 100% 100%);
 }
 
-/* The Library comes in between the bars, which stay: only the sidebar's own rows go. */
+/* The Library comes in between the bars, which stay (the window's buttons in a strip with it): only the sidebar's own rows go. */
+.arcadia.look-strip { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
 .arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: var(--k-top); bottom: var(--k-foot); }
 .arcadia.look:is(.look-strip, .look-foot):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
 .arcadia.look:is(.look-strip, .look-foot):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }

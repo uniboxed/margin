@@ -5,6 +5,6 @@ icons.svg holds the ones it draws, their paths joined and rounded.
 https://github.com/halfmage/pixelarticons
 
 Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
-unpin, layout, split, detach, star-off.
+unpin, layout, split, detach, star-off, columns, rows, main, stacked.
 
 Licence (MIT): LICENSE-Pixelarticons.txt

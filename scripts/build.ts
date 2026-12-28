@@ -262,7 +262,10 @@ export function builtinThemeHtml(id: string, trial?: Trial) {
     if (!html.includes(at)) throw new Error(`Arcadia's template has no ${at}`);
     html = html.replace(at, `${at} ${more}`);
   }
-  html = withOwnParts(html, own, id).replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return its[name] ?? shared[name] ?? ''; })
+  // (Up to `/look: name` is Arcadia's own: in its place, the looks' part of that name.)
+  html = withOwnParts(html, own, id)
+    .replace(/<!-- look: (\w+) -->([\s\S]*?)<!-- \/look: \1 -->/g, (_, name, ours) => { placed.add(name); return its[name] ?? shared[name] ?? ours; })
+    .replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return its[name] ?? shared[name] ?? ''; })
     .replaceAll(/class="arcadia(?=[ "])/g, `class="arcadia ${classes}`);
   html = withIcons(id, html);
   for (const name of Object.keys(its)) if (!placed.has(name)) throw new Error(`${id}/look.html: there's no place for its ${name}: Arcadia's template has none, or a part ${id} owns leaves it out (\`<!-- look: ${name} -->\` there, or the HTML itself)`);

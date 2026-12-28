@@ -22,9 +22,16 @@ pub const FEATURES: &[Feature] = &[
     Feature::EaselFiles,
     Feature::BareCards,
     Feature::ThemeScheme,
+    Feature::WindowLook,
 ];
 
-/// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over.
-pub fn with(covers_title: bool) -> Vec<Feature> {
-    FEATURES.iter().copied().filter(|f| covers_title || *f != Feature::BareCards).collect()
+/// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over, and Margin's
+/// window is only ever a window where it may leave the display's whole size (`MarginWindows.Options.alwaysFullScreen`).
+pub fn with(covers_title: bool, window_look: bool) -> Vec<Feature> {
+    let there = |f: &Feature| match f {
+        Feature::BareCards => covers_title,
+        Feature::WindowLook => window_look,
+        _ => true,
+    };
+    FEATURES.iter().copied().filter(there).collect()
 }
