@@ -489,8 +489,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ sidebarSide: 'right' }));
         await frames(page);
         const right = await toggle.boundingBox();
-        // (One on the page's box has it at that box's end, beside the sidebar.)
-        assert.ok(right && right.x > (ubuntu ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
+        // (One on the page's box has it at that box's end, beside the sidebar; Mondrian's window buttons, three planes, stand between.)
+        assert.ok(right && right.x > (ubuntu || String(id) === 'blocks' ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
@@ -537,7 +537,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(seam.hit, title + ' toolbar takes clicks');
           if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
           // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
-          const top = ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
+          const top = ARCADIA_LOOKS[id]?.strip || ARCADIA_LOOKS[id]?.lid ? (await layout()).top : topOfPage;
           assert.ok(near(seam.bottom, top), `stable hosted inset: ${seam.bottom} ${top}`);
           if (content) {
             const from = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
@@ -588,7 +588,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : gap || 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'blocks' ? 6 : gap || 8; // (Mondrian's black frame is 6 px.)
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });
