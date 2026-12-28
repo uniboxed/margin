@@ -14,7 +14,7 @@
 .metro .pick button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: 2px; }
 .metro .pick-field { height: 150px; min-height: 0; margin-top: 12px; }
 .metro .pick-field [m-knob] { border-radius: 0; box-shadow: 0 0 0 2px #000; }
-.metro .pick-field [m-picker-empty] { padding: 12px; background: var(--box-hover); }
+.metro .pick-field [m-picker-empty] { inset: auto 0 0; padding: 5px 10px 6px; background: var(--chrome); color: var(--k-surface-muted); place-items: center start; text-align: left; }
 .metro .pick-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .metro .pick-words { flex: 1; min-width: 0; }
 .metro .pick-round { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border: 2px solid currentColor; }
