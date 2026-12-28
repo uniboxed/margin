@@ -1,0 +1,12 @@
+/* A toast: a dark pill at the bottom of the page, in its middle, a flat button at its end. */
+.adwaita .toast-slot { position: fixed; z-index: 60; left: calc((100vw + var(--side-l) - var(--side-r)) / 2); bottom: 24px; display: flex; justify-content: center; width: max-content; max-width: calc(100vw - var(--width) - 24px); pointer-events: none; transform: translateX(-50%); }
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { left: 50%; max-width: calc(100vw - 24px); }
+.adwaita[data-side="right"] .toast-slot { bottom: 24px; }
+.adwaita .toast-pill { display: flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; min-height: 46px; padding: 6px 6px 6px 18px; border-radius: 23px; background: #505053; box-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%); color: #ffffff; font-family: var(--k-font); font-size: 14px; font-weight: 700; line-height: 20px; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.adwaita .toast-pill:not(:has(.toast-action)) { padding-right: 18px; }
+.adwaita .toast-text { min-width: 0; }
+.adwaita .toast-action { flex: none; box-sizing: border-box; min-height: 34px; margin-left: 6px; padding: 0 17px; border-radius: 17px; background: rgb(255 255 255 / 10%); color: inherit; font-size: 14px; font-weight: 700; line-height: 20px; white-space: nowrap; pointer-events: auto; }
+.adwaita .toast-action:hover { background: rgb(255 255 255 / 15%); }
+.adwaita .toast-action:active { background: rgb(255 255 255 / 30%); }
+.adwaita .toast-action:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .toast-pill { animation: adwaita-up 250ms var(--out); } }

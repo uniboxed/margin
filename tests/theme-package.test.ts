@@ -36,7 +36,7 @@ test('a built-in theme\'s package: its three texts and the files theme.json name
   const pixel = await readThemePackage('pixel');
   assert.equal(pixel.id, 'pixel');
   assert.ok(pixel.html.includes('<m-page'));
-  assert.deepEqual(Object.keys(pixel.files).sort(), ['fonts/pixelify-sans-latin-ext.woff2', 'fonts/pixelify-sans-latin.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
+  assert.deepEqual(Object.keys(pixel.files).sort(), ['fonts/ark-pixel-10.woff2', 'fonts/press-start-2p-latin-ext.woff2', 'fonts/press-start-2p-latin.woff2']);
   assert.ok(Object.values(pixel.files).every((b) => /^[A-Za-z0-9+/]+=*$/.test(b)));
   const arcadia = await readThemePackage('arcadia');
   assert.deepEqual(arcadia.files, {}, 'Arcadia bundles nothing');

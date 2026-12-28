@@ -1,0 +1,22 @@
+
+    <!-- The address: a line to type in, its prompt first; a click opens the command bar. Its tools at the end. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <span class="px-prompt" aria-hidden="true"></span>
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+            <!-- icon: link --><svg class="line-icon"></svg>
+          </button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+            <!-- icon: boost --><svg class="line-icon"></svg>
+          </button>
+        </span>
+      </m-if>
+    </div>
+

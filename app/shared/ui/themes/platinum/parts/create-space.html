@@ -1,0 +1,29 @@
+        <!-- Create a Space, in the list's place: the new space's folder in the color it will have, its name, and Create. -->
+        <m-if test="newSpace">
+          <section class="new-space" data-swipe-pane aria-label="Create a Space">
+            <div class="ns-art" aria-hidden="true"><span class="pt-space"><svg class="pt-px" viewBox="0 -.5 16 16" aria-hidden="true"><path class="p-h" stroke-width="1" d="M15 5h1M15 6h1M15 7h1M15 8h1M15 9h1m-1 1h1m-1 1h1m-2 1h2M3 13h12"></path><path class="sf-l" stroke-width="1" d="M2 3h5M2 4h1M7 4h7M2 5h11M2 6h1M2 7h1M2 8h1M2 9h1M2 10h1"></path><path class="sf-m" stroke-width="1" d="M3 4h4M3 6h10M3 7h10M3 8h10M3 9h10M3 10h10"></path><path class="sf-d" stroke-width="1" d="M13 5h1M13 6h1M13 7h1M13 8h1M13 9h1m-1 1h1M2 11h12"></path><path class="sf-n" stroke-width="1" d="M2 2h5M1 3h1M7 3h7M1 4h1M14 4h1M1 5h1M14 5h1M1 6h1M14 6h1M1 7h1M14 7h1M1 8h1M14 8h1M1 9h1M14 9h1M1 10h1m12 0h1M1 11h1m12 0h1M2 12h12"></path></svg><span>{{newSpace.emoji}}</span></span></div>
+            <h2 class="ns-title">Create a Space</h2>
+            <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+            <div class="ns-field ns-name">
+              <span class="ns-icon-box pt-bev"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="ns-plus" viewBox="0 -.5 16 16" aria-hidden="true"></svg></span>
+              <input class="ns-input pt-field" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">
+              <m-for each="newSpace.colors" as="c">
+                <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+              </m-for>
+            </div>
+            <m-if test="newSpace.hasProfiles">
+              <div class="ns-field ns-profile" title="The browser profile this space's tabs open in">
+                <span class="ns-label pt-word">Profile:</span>
+                <button class="ns-chip pt-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span></button>
+              </div>
+            </m-if>
+            <div class="ns-actions">
+              <button class="ns-cancel pt-btn" m-action="newSpace.cancel">Cancel</button>
+              <button class="ns-create pt-btn pt-def" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+            </div>
+          </section>
+        </m-if>
+        <!-- Pulled past the last space: a new tab comes up at the edge, and lights when letting go makes a space. -->
+        <div class="pull-new" aria-hidden="true"><span class="pull-button pt-bev"><!-- icon: plus --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></span></div>

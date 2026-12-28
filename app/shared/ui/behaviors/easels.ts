@@ -40,7 +40,7 @@ export function installEasels(rt: Rt) {
 }
 
 function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
-  const { doc, win, container } = rt;
+  const { doc, win } = rt;
   const el = <T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', text = '') => {
     const n = doc.createElement(tag);
     n.className = cls;

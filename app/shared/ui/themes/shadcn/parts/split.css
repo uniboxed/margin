@@ -1,0 +1,10 @@
+/* Split View: panes as cards, a small grip on the line between two, a ring round the one with the keys. */
+.arcadia.shadcn { --pane-shadow: 0 0 0 1px var(--k-line), 0 1px 3px 0 rgb(0 0 0 / 8%); } /* (none where a pane reaches the display's edge: Arcadia's) */
+.arcadia.shadcn m-pane { --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); border-radius: var(--card-radius); box-shadow: var(--pane-shadow); }
+.arcadia.shadcn m-divider { background: var(--frame); }
+.arcadia.shadcn m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 14px); width: 4px; height: 28px; border-radius: 2px; background: light-dark(#c4c4c4, #4a4a4a); }
+.arcadia.shadcn m-divider[m-axis="column"]::after { left: calc(50% - 14px); top: calc(50% - 2px); width: 28px; height: 4px; }
+.arcadia.shadcn m-divider:hover::after { background: var(--k-muted); }
+.arcadia.shadcn m-divider:is(:focus-visible, [m-dragging])::after { background: var(--k-fg); }
+.arcadia.shadcn m-divider:focus-visible { outline: none; }
+.arcadia.shadcn m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ring); pointer-events: none; }

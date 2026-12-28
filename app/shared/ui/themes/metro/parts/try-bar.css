@@ -1,0 +1,9 @@
+/* The bar while a theme is tried: a band of the accent, as a toast is. */
+@layer margin-try-bar {
+  :host { gap: 10px; padding: 8px 8px 8px 20px; border-radius: 0; background: var(--fill); color: #fff; box-shadow: none; font: 400 17px/24px var(--k-font); }
+  .ui-title { font: inherit; letter-spacing: 0; text-transform: none; }
+  .ui-button { height: 36px; border-color: #fff; color: #fff; font: 400 15px/20px var(--k-font); }
+  .ui-button:enabled:hover { background: rgb(0 0 0 / 22%); }
+  .ui-main { background: #fff; color: #000; }
+  .ui-main:enabled:hover { background: #e4e4e4; color: #000; }
+}

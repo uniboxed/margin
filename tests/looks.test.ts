@@ -38,6 +38,10 @@ test('every icon of a look is its own: none of Arcadia\'s left, none another loo
   }
 });
 
+test('light-dark() is of two colors: of two numbers it is no value at all, and the whole declaration goes unseen', () => {
+  for (const id of PACKAGE_THEMES) assert.deepEqual(builtinThemeSource(id).match(/[^;{}]*light-dark\(\s*-?[\d.]+[^;{}]*/g) ?? [], [], id);
+});
+
 test('a look is put together whole: its parts and icons all placed, its classes on the window, its sheets accepted', () => {
   for (const id of LOOKS) {
     const html = builtinThemeHtml(id);

@@ -1,0 +1,107 @@
+/* The title bar and the toolbar, across the window (the address between them: address.css); with the sidebar out over the
+   page its own, as a small window's. */
+.luna .margin-sidebar .top .spacer { align-self: stretch; flex: 1; min-width: 8px; }
+.luna .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: var(--fg); }
+.luna .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; opacity: 1; pointer-events: none; }
+.luna .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.arcadia.luna[data-side="right"] .toggle-icon { scale: -1 1; }
+.luna .margin-sidebar .nav:not(.loading) > .nav-stop, .luna .margin-sidebar .nav.loading > .nav-reload { visibility: hidden; }
+.luna .margin-sidebar .nav-stop { color: light-dark(#cf2b16, #ff8a78); }
+.arcadia.luna.creating .margin-sidebar .top .nav { visibility: hidden; }
+
+/* Over the window. */
+.luna .strip { --x-caption-now: var(--x-caption); }
+.luna .strip:not([data-front]) { --x-caption-now: var(--x-caption-off); }
+.luna .strip:not([data-front]) .look-caption { color: light-dark(#eef3ff, #b9c6ec); text-shadow: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
+  display: grid; grid-template: var(--k-caption) var(--k-bar) / var(--k-pad) repeat(4, var(--k-btn)) minmax(0, 1fr) auto; gap: 0; align-items: center; justify-items: center; padding: 0;
+  background: linear-gradient(light-dark(#fffef8, #3c4870), light-dark(#fffef8, #3c4870)) 0 var(--k-caption) / 100% 1px no-repeat, var(--x-caption-now) 0 0 / 100% var(--k-caption) no-repeat; box-shadow: 0 1px 0 var(--k-line);
+}
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top > :is(.keep-open, .nav) { grid-row: 2; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav { grid-column: 3; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav + .nav { grid-column: 4; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav + .nav + .nav { grid-column: 5; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-column: 2; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { display: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-drag { grid-area: 1 / 1 / 2 / -1; place-self: stretch; margin-right: 84px; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { grid-template-columns: var(--k-pad) repeat(3, var(--k-btn)) minmax(0, 1fr) auto var(--k-btn) var(--k-pad); }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-column: 7; order: 0; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav { grid-column: 2; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav + .nav { grid-column: 3; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer + .nav + .nav + .nav { grid-column: 4; }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .throbber { grid-column: 6; }
+.arcadia.luna .margin-sidebar .top .look-caption { grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; justify-self: start; box-sizing: border-box; max-width: calc(100% - 100px); padding: 0 0 1px 9px; color: #fff; font: 700 14px/20px var(--caption-font); text-shadow: var(--x-etch); pointer-events: none; }
+.luna .caption-word { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .caption-icon { flex: none; width: 16px; height: 16px; border-radius: 2px; }
+.arcadia.luna .margin-sidebar .top :is(.keep-open, .nav):is(:hover, :focus-visible) { border-color: light-dark(#cecebe, #6072a8); background: light-dark(#fff, #3a466e); box-shadow: inset 0 -1px 2px rgb(0 0 0 / 14%); }
+.arcadia.luna .margin-sidebar .top :is(.keep-open, .nav):active { border-color: light-dark(#9d9c8c, #6072a8); background: light-dark(#dedccb, #1b2238); box-shadow: inset 1px 1px 2px rgb(0 0 0 / 25%); }
+/* Back and Forward: white arrows on round green glass. */
+.arcadia.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav)::before { content: ""; position: static; z-index: auto; inset: auto; grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 34% 22%, #d9f5cc, #6cc45a 34%, #2f9a26 70%, #1f7a19); box-shadow: 0 0 0 1px light-dark(#fff, #cfe8c8), 0 0 0 2px light-dark(#4b8f45, #2a6a27); }
+.arcadia.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) svg { position: relative; width: 16px; height: 16px; color: #fff; opacity: 1; }
+.arcadia.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):is(:hover, :focus-visible, :active) { border-color: transparent; background: none; box-shadow: none; }
+.arcadia.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):hover::before { background: radial-gradient(circle at 34% 22%, #f0ffe8, #8adb77 34%, #40b335 70%, #2a8f22); }
+.arcadia.luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):active::before { background: radial-gradient(circle at 60% 78%, #7ccc6b, #2f9a26 45%, #1b6d15); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .throbber { grid-area: 2 / 7; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 34px; margin-right: 6px; border: 1px solid; border-color: light-dark(#d8d4c3, #4b5a86) light-dark(#fff, #4b5a86) light-dark(#fff, #4b5a86) light-dark(#d8d4c3, #4b5a86); background: light-dark(#fff, #12182a); pointer-events: none; }
+.luna .throbber svg { width: 28px; height: 28px; }
+.luna .mark-page { fill: light-dark(#e9e3d0, #f4f1e8); }
+.luna .mark-dots { fill: #17120e; }
+.luna .mark-red { fill: #e8452f; }
+.luna .mark-blue { fill: #3a5be8; }
+
+/* The sidebar's own: the same two strips at its width. */
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top {
+  flex: none; position: relative; display: grid; grid-template: 30px 36px / auto minmax(0, 1fr) repeat(3, auto); align-items: center; box-sizing: border-box;
+  height: 66px; margin: 0 calc(-1 * var(--pad)); padding: 0 5px; overflow: hidden;
+  background: linear-gradient(light-dark(#fffef8, #3c4870), light-dark(#fffef8, #3c4870)) 0 30px / 100% 1px no-repeat, var(--x-bar-face) 0 30px / 100% 36px no-repeat, var(--x-caption-now) 0 0 / 100% 30px no-repeat;
+  box-shadow: 0 1px 0 var(--k-line);
+}
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top > :is(.keep-open, .nav, .spacer) { grid-row: 2; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .throbber { display: none; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-drag { grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin: 0 78px 0 -5px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-caption { max-width: calc(100% - 78px); padding-left: 4px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top { grid-template-columns: repeat(3, auto) minmax(0, 1fr) auto; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .keep-open { order: 2; }
+/* (With the tools over the page: the title bar alone, the sidebar's button at its end on the sidebar's side, beside the window's
+   buttons on the right.) */
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { grid-template: var(--k-caption) / auto minmax(0, 1fr) auto; background: var(--x-caption-now); box-shadow: none; }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .throbber { display: none; }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 1 / 1; z-index: 2; width: 28px; height: 24px; margin-left: 4px; }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open svg * { color: #fff; }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / 45%); background: rgb(255 255 255 / 18%); }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open:active { background: rgb(0 0 0 / 22%); }
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.look-caption, .look-drag) { grid-area: 1 / 2 / 2 / -1; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 1 / 1 / 2 / -1; align-self: center; justify-self: end; margin: 0 80px 0 0; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.look-caption, .look-drag) { grid-column: 1 / -1; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-caption { max-width: calc(100% - 128px); }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-drag { margin-right: 112px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { border-radius: var(--float-radius) var(--float-radius) 0 0; }
+
+/* The window's buttons: two of blue glass and a red one, white signs and a white line round each; brighter under the
+   pointer, darker pressed, pale while another window is in front. 24 wide to press, 21 drawn. */
+.arcadia.luna .window-controls { position: relative; z-index: 2; flex: none; display: flex; gap: 0; width: auto; min-width: 0; height: 28px; margin: 0; padding: 0; }
+.arcadia.luna .margin-sidebar .top .window-controls { grid-row: 1; grid-column: 1 / -1; align-self: center; justify-self: end; margin: 0 3px 0 0; }
+.arcadia.luna .window-button { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 28px; padding: 0; border-radius: 0; }
+.arcadia.luna .window-button svg {
+  display: block; box-sizing: border-box; width: 21px; height: 21px; border: 1px solid light-dark(#fff, #dbe5ff); border-radius: 3px;
+  background: radial-gradient(circle at 24% 16%, #a9c4fb, #5b8bf0 26%, #2f64dd 60%, #1c4cc4); box-shadow: inset -1px -1px 2px rgb(0 20 110 / 45%); fill: #fff;
+}
+.arcadia.luna .window-button.shut svg { background: radial-gradient(circle at 24% 16%, #f8c3ac, #ea7f5f 26%, #d5492b 60%, #b52f12); box-shadow: inset -1px -1px 2px rgb(110 10 0 / 45%); }
+.arcadia.luna .window-controls:hover .window-button svg { filter: brightness(1.07); }
+.arcadia.luna .window-controls .window-button:hover svg { background: radial-gradient(circle at 24% 16%, #dbe7ff, #86b0ff 30%, #4d86fa 62%, #2f66ea); filter: none; }
+.arcadia.luna .window-controls .shut:hover svg { background: radial-gradient(circle at 24% 16%, #ffe0d0, #ffa484 30%, #f36a43 62%, #d84a24); }
+.arcadia.luna .window-controls .window-button:active svg { background: radial-gradient(circle at 70% 80%, #4f7ce4, #1f49b8 45%, #143587); box-shadow: inset 1px 1px 2px rgb(0 10 70 / 60%); filter: none; }
+.arcadia.luna .window-controls .shut:active svg { background: radial-gradient(circle at 70% 80%, #d9694a, #a5310f 45%, #7a1f06); box-shadow: inset 1px 1px 2px rgb(70 0 0 / 60%); }
+.luna .window-button:focus-visible { outline: none; }
+.luna .window-button:focus-visible svg { outline: 2px solid #ffcf6b; outline-offset: 0; }
+.arcadia.luna .window-controls:not([data-front], :hover) svg { border-color: light-dark(#dfe7fb, #8f9cc4); background: light-dark(#93abea, #46548a); box-shadow: none; }
+.arcadia.luna .window-controls:not([data-front], :hover) .shut svg { background: light-dark(#cf9a98, #7a4a55); }
+.arcadia.luna .window-button path { opacity: 1; stroke: none; transition: none; }
+.arcadia.luna .window-controls[data-full] .grow, .arcadia.luna .window-controls:not([data-full]) .shrink { display: none; }
+
+/* A page loading: the mark's ball and tile go up and down in turn. */
+@media (prefers-reduced-motion: no-preference) {
+  .luna .throbber.loading :is(.mark-red, .mark-blue) { animation: luna-hop 1s ease-in-out infinite alternate; }
+  .luna .throbber.loading .mark-blue { animation-direction: alternate-reverse; }
+}
+@keyframes luna-hop { from { translate: 0 0; } to { translate: 0 -190px; } }

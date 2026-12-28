@@ -1,0 +1,84 @@
+/* The page's window stands 7 points from Margin's edges and 8 from the Deskbar: a tab of 23 over a frame of five. The
+   page's box is exactly what's inside the frame. */
+.arcadia.beos { --frame-inset: 12px; --frame-top: calc(var(--frame-inset) + 23px); --frame-radius: 0px; --float-inset: 0px; --float-radius: 0px; --pad: 0px; --b-side: 13px; }
+.beos :is(.page, .card-edge, .launcher-slot, .page-loader) { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); }
+.beos .page { box-shadow: 0 0 0 100vmax var(--ground); }
+.beos .page[m-resize-clipped]::before { content: ""; position: absolute; inset: var(--m-resize-inset); box-shadow: inherit; pointer-events: none; }
+.arcadia.beos:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+
+.beos .card-edge { pointer-events: none; }
+.beos .card-edge > .b-page-frame { inset: -5px; }
+/* A window that can be made bigger has a small line across its frame, 22 points from the lower corner. */
+.beos .b-page-frame::before, .beos .b-page-frame::after { content: ""; position: absolute; background: var(--b-l2); }
+.beos .b-page-frame::before { right: 0; bottom: 22px; width: 5px; height: 1px; }
+.beos .b-page-frame::after { right: 22px; bottom: 0; width: 1px; height: 5px; }
+.arcadia.beos:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge > :is(.b-page-frame, .b-tabs, .b-stub) { display: none; }
+.beos .page[m-resize-clipped] ~ .card-edge > .b-page-frame { opacity: 0; }
+
+/* The row the tabs stand in, from Margin's upper edge to the frame. A tab is as long as its title and ends 40 points before
+   its window does: that desktop, and all of it over the tabs, moves Margin's window. */
+.beos .b-tabs { position: absolute; left: -5px; right: -5px; bottom: calc(100% + 3px); height: 25px; display: flex; pointer-events: none; }
+.beos .b-pane-top { position: relative; flex: 1 1 0; min-width: 0; display: flex; }
+.beos .b-tabs .b-tab { position: relative; flex: 0 1 auto; min-width: 34px; max-width: calc(100% - 40px); pointer-events: auto; }
+.beos .b-tabs .b-desk { flex: 1 1 40px; min-width: 40px; height: 32px; margin-top: -10px; pointer-events: auto; }
+.beos .b-tab > .b-box { margin: 0 -3px; }
+.beos .b-tab .b-name { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; padding: 1px 16px 0 20px; border: 0; background: none; color: inherit; font: 700 13px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; outline: none; }
+.beos .b-tab .b-name:focus-visible { box-shadow: inset 0 0 0 2px var(--b-focus); }
+/* Side by side, each over its own pane; stacked or nested, one after the other over the whole, as windows put together. */
+.beos .b-tabs.split > i { display: none; }
+.beos .b-tabs.split .b-pane-top { flex: 0 1 auto; max-width: 50%; }
+.beos .b-tabs.split .b-desk { flex: 0 0 0; min-width: 0; }
+.beos .b-tabs.split .b-tab { max-width: 100%; }
+.beos .b-tabs.split .b-pane-top:last-child { flex: 1 1 0; }
+.beos .b-tabs.split .b-pane-top:last-child .b-desk { flex: 1 1 40px; min-width: 40px; }
+.beos .b-tabs.split:not(.column):is(:has(> i:nth-child(1)):not(:has(> div:nth-of-type(3))), :has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))), :has(> i:nth-child(3))) .b-pane-top { flex: var(--share) 1 0; max-width: none; }
+.beos .b-tabs.split:not(.column):is(:has(> i:nth-child(1)):not(:has(> div:nth-of-type(3))), :has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))), :has(> i:nth-child(3))) .b-desk { flex: 1 1 40px; min-width: 40px; }
+/* Behind something of Margin's that's in front (the Library, the command bar, Settings' own), the page's tab is gray; in a
+   split, the pane without the keys. */
+.beos .b-tabs.split .b-tab:not(.front), .arcadia.beos.library-open .b-tabs, .arcadia.beos:has(> :is(.palette-layer, [data-easels], [data-boosts], [data-activity])) .b-tabs {
+  --b-tab: var(--b-idle); --b-tab-hi: var(--b-idle-hi); --b-tab-lo: var(--b-idle-lo); --b-tab-ink: var(--b-idle-ink);
+  --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c);
+}
+
+/* The window's buttons: a yellow stub in Margin's corner; alone there while the sidebar is away, the page's tab moved aside. */
+.beos .b-stub { display: block; width: 70px; height: 26px; background: var(--b-tab); box-shadow: inset 1px 1px 0 var(--b-tab-hi), inset -1px 0 0 var(--b-tab-lo), 1px 0 0 var(--b-l4); }
+.beos .b-stub { --b-x-line: var(--b-x-deep); }
+.beos .b-stub .window-controls { display: flex; width: 70px; min-width: 0; height: 26px; margin: 0; padding: 0 0 0 4px; }
+.beos .b-stub .b-box { width: 21px; height: 26px; margin: 0; }
+.beos .window-controls[data-full] .grow, .beos .window-controls:not([data-full]) .shrink { display: none; }
+/* The signs come for all three at once. */
+.beos .b-stub .window-controls:is(:hover, :focus-within) .bx > svg { opacity: 1; }
+.beos .b-stub .b-box:disabled { opacity: .42; }
+.beos .b-stub.alone { position: absolute; left: calc(-1 * var(--card-left)); top: calc(-1 * var(--card-top)); border-bottom: 1px solid var(--b-l4); height: 27px; pointer-events: auto; }
+.arcadia.beos:not([data-sidebar="hidden"]) .b-stub.alone { display: none; }
+.arcadia.beos.has-buttons[data-sidebar="hidden"]:not([data-side="right"]) .b-tabs { padding-left: 78px; }
+
+/* The page while an item opens: a panel, with a small window in it (its part). */
+.beos .page-loader { display: grid; place-items: center; overflow: hidden; background: var(--b-panel); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia.beos:is([m-page-state="loading"], [m-starting][m-page-state="empty"], [m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; }
+.arcadia.beos:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { pointer-events: auto; }
+/* (Starting, before there are words: the pole alone.) */
+.arcadia.beos[m-starting][m-page-state="empty"] .page-loader::before { content: ""; grid-area: 1 / 1; width: 280px; height: 60px; background: var(--b-panel); box-shadow: var(--b-frame); }
+.arcadia.beos[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; width: 240px; height: 9px; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); box-shadow: 0 0 0 1px var(--b-l4); }
+
+.beos .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }
+.arcadia.beos[data-sidebar="hidden"] .peek-zone { display: block; }
+/* (Hidden, a thin gray edge says where the Deskbar went.) */
+.arcadia.beos.framed[data-sidebar="hidden"] .peek-zone { box-shadow: inset 2px 0 0 var(--b-panel); }
+.beos .launcher-slot { overflow: hidden; color: var(--b-ink); font: 13px/18px var(--k-font); }
+
+/* At the right nothing is turned round: the Deskbar in the other corner, the page's window at its left. */
+.arcadia.beos[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
+.arcadia.beos[data-side="right"] .peek-zone { left: auto; right: 0; }
+.arcadia.beos.framed[data-side="right"][data-sidebar="hidden"] .peek-zone { box-shadow: inset -2px 0 0 var(--b-panel); }
+.arcadia.beos[data-side="right"] .b-stub.alone { left: auto; right: calc(-1 * var(--card-left)); }
+
+/* The Library coming in, and wide: the page's window goes along as one. */
+.arcadia.beos[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
+.arcadia.beos[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
+.arcadia.beos[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.arcadia.beos[m-library-clipped] .page::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 100%); }
+.arcadia.beos[m-library-clipped][data-side="right"] .page::before { clip-path: inset(0 100% 0 -100vw); }
+.arcadia.beos[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--width); right: var(--card-far); transform: translateX(var(--card-shift)); }
+.arcadia.beos[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--width); transform: translateX(calc(-1 * var(--card-shift))); }
+@media print { .beos .page { box-shadow: none !important; } }

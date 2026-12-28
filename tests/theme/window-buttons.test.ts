@@ -114,17 +114,22 @@ for (const [name, engine] of ENGINES) {
       for (const b of rest) await page.mouse.click(b.x, b.y);
       assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n.startsWith('window.'))), NAMES);
       // (By what's drawn, however a theme draws it: the first two change as the pointer comes onto the third.)
-      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); return (await page.screenshot({ clip: { x: of[0].left, y: of[0].top, width: of.at(-1)!.right - of[0].left, height: of[0].bottom - of[0].top } })).toString('base64'); };
+      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const each = []; for (const b of of) each.push((await page.screenshot({ clip: { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top } })).toString('base64')); return each.join(); };
       const two = rest.slice(0, 2);
       const over = await seen(two);
       await page.mouse.move(700, 500);
+      // (Or at rest too, as Windows' are: then the buttons look different without them.)
+      const without = over === await seen(two) ? await page.addStyleTag({ content: '[aria-label="Close Window"] > *, [aria-label="Minimize"] > * { visibility: hidden !important; }' }) : null;
       assert.notEqual(over, await seen(two), 'every sign shown with the pointer on one');
+      await without?.evaluate((el) => (el as Element).remove());
 
       // Not in front: another look, there all the same.
-      const front = await seen(rest);
+      // (In Windows 95 it's the title bar they're in that turns gray, the buttons staying as they are: a strip of it beside them too.)
+      const bar = id === 'gray' ? [...rest, { ...rest[0], left: Math.min(...rest.map((b) => b.left)) - 12, right: Math.min(...rest.map((b) => b.left)) - 4 }] : rest;
+      const front = await seen(bar);
       await page.evaluate(() => { (__rt.host as unknown as { focused: boolean }).focused = false; T.rtSetUi({ sidebarDocked: false } as any); });
       there(await read(page), 'not in front', 'Exit Full Screen');
-      assert.notEqual(await seen(rest), front, 'another look with the window not in front');
+      assert.notEqual(await seen(bar), front, 'another look with the window not in front');
 
       // Where Margin always covers the display: the third leaves the page alone on it, and back.
       await mount({ look: false });

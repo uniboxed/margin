@@ -1,0 +1,31 @@
+/* Icons-only tasks: as high as the panel, edge to edge. The 3 px line lies on the panel's very edge, gray for what's open, blue
+   in front or under the pointer. */
+.plasma .favorites { flex: 0 1 auto; display: flex; min-width: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; color: var(--k-fg); }
+.plasma .favorite-tile { position: relative; flex: none; display: grid; place-items: center; width: calc(var(--k-tile) + 6px); height: var(--k-tile); outline: none; }
+.plasma .favorite-tile::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; }
+.plasma .favorite-tile .avatar { width: calc(var(--k-tile) - 18px); height: calc(var(--k-tile) - 18px); border-radius: 6px; object-fit: contain; }
+.arcadia.plasma .favorite-tile .avatar.letter { font-size: 15px; }
+.arcadia.plasma .favorite-tile .avatar.app { width: calc(var(--k-tile) - 12px); height: calc(var(--k-tile) - 12px); margin: 0; border-radius: 0; }
+.plasma .favorite-tile.open { background: var(--task); }
+.plasma .favorite-tile.open::before { background: var(--task-line); }
+.plasma .favorite-tile:hover { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.plasma .favorite-tile.active { background: var(--prs); }
+.plasma .favorite-tile:is(:hover, .active)::before { background: var(--accent); }
+.plasma .favorite-tile:active { background: color-mix(in srgb, var(--accent) 58%, transparent); }
+.plasma .favorite-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.plasma .favorite-tile.muted .avatar { opacity: .65; }
+.plasma .favorite-tile .drift-dot { position: absolute; right: 7px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--win); }
+.plasma .favorite-tile > .fav-sound { position: absolute; right: 2px; top: 4px; display: grid; place-items: center; width: 24px; height: 20px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }
+.plasma .favorite-tile > .fav-sound svg.k-i { padding: 1px; border-radius: 4px; background: var(--win); }
+.arcadia.plasma .margin-sidebar .fav-sound svg.k-i { width: 16px; height: 16px; }
+.plasma .fav-sound:not(.muted) .k-off, .plasma .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.plasma .favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.plasma .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
+/* Where the first one goes, while a tab is dragged. */
+.plasma .favorites-drop { display: none; }
+.plasma:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; flex: none; width: 132px; height: var(--k-tile); }
+.plasma .favorites-drop-zone { position: absolute; inset: 5px 4px; border: 1px dashed var(--k-muted); border-radius: 5px; }
+.plasma .favorites-drop.m-drop-into .favorites-drop-zone { border: 1px solid var(--accent); background: var(--prs); }
+/* Out over the page: four in a row under the list. */
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .favorites { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .favorite-tile { width: auto; }

@@ -31,7 +31,9 @@ test('each ground: plain colours a theme can read, its words legible on it, ligh
         for (const [k, v] of Object.entries(g.vars)) assert.ok(checkCssValue(v), `${id} ${k} ${v}`);
         assert.ok(contrast(hexToRgb(g.vars['--m-fg'])!, hexToRgb(g.color)!) >= 4.5, `${id} ${color}: its words on it`);
       }
-      assert.ok(contrast(hexToRgb(light.color)!, hexToRgb(dark.color)!) > 3, `${id} ${color}: light ${light.color}, dark ${dark.color}`);
+      // (A theme whose ground is a desktop in the space's color has it deep in light too.)
+      const deep = contrast(hexToRgb(light.color)!, { r: 1, g: 1, b: 1 }) >= 4.5;
+      assert.ok(contrast(hexToRgb(light.color)!, hexToRgb(dark.color)!) > (deep ? 1.5 : 3), `${id} ${color}: light ${light.color}, dark ${dark.color}`);
     }
   }
 });

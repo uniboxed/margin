@@ -1,0 +1,11 @@
+  <!-- A notice in the page's top corner, a small window of its own: its light closes it, its words by the sign, its buttons
+       at the foot with the blue one right-most. -->
+  <template m-part="notice">
+    <div class="notice" role="status">
+      <button class="notice-close gem gem-red" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><!-- icon: close --><svg></svg></button>
+      <span class="text">{{notice.text}}</span>
+      <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">
+        <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+      </m-for></div></m-if>
+    </div>
+  </template>

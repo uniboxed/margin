@@ -1,0 +1,16 @@
+/* The Boost editor and the gallery. */
+@layer margin-boosts {
+  .ui-title { font-size: 14px; line-height: 20px; }
+  .ui-close { margin-right: 8px; }
+  .ui-button { font-size: 13px; }
+  .editor .ui-close { width: 24px; height: 24px; margin: 0; }
+  .editor .ui-button { padding: 0 8px; }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; stroke-width: 2; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+  aside nav:has(> [aria-pressed]) { justify-self: start; gap: 0; padding: 3px; border-radius: 8px; background: var(--soft); box-shadow: none; }
+  aside nav > [aria-pressed] { height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); box-shadow: none; }
+  aside nav > [aria-pressed="true"] { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--k-surface-fg); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+  label:has(> input[type="checkbox"]) { min-height: 24px; }
+  .samples { background: var(--soft); box-shadow: none; }
+}

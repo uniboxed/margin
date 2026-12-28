@@ -1,0 +1,48 @@
+/* The sidebar's slot reaches to the page: the Deskbar, 8 points of desktop, and the page window's frame of 5. */
+.beos .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--b-side) 0 0;
+  background: var(--ground); color: var(--b-ink); font: 13px/18px var(--k-font); -webkit-font-smoothing: antialiased;
+}
+.arcadia.beos[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+/* Out over the page: a strip of the desktop with the Deskbar on it, where it always is. */
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; width: calc(var(--width) - 5px); padding-right: 8px; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
+.arcadia.beos[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transition: transform 120ms linear, visibility 0s linear 120ms; }
+  .arcadia.beos[data-sidebar="peek"] .margin-sidebar { transition: transform 120ms linear; }
+}
+.arcadia.beos.m-resizing .margin-sidebar { transition: none !important; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
+
+.beos .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
+/* The head: the space's name beside the window's buttons. */
+.beos .margin-sidebar .b-head { position: absolute; z-index: 1; left: 0; right: var(--b-side); top: 0; height: 27px; container-type: inline-size; }
+.arcadia.beos.has-buttons .margin-sidebar .b-head { left: 71px; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { right: 8px; }
+.beos .margin-sidebar .top > .b-stub { position: relative; z-index: 2; }
+
+/* A space slides over whole: its name, its rows, its Deskbar's length. */
+.beos .margin-sidebar.m-swiping { overflow: clip; }
+.beos .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.beos .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.beos .downloads-slot { flex: none; margin: 0 7px 0 8px; }
+
+/* Its width changes at the desktop between it and the page; the dotted grip in the tray says so. */
+.beos .resizer { position: absolute; z-index: 3; top: 0; right: 3px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.beos .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: var(--b-focus); opacity: 0; }
+.beos .resizer.m-resizing::after { opacity: 1; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* Under the Library the Deskbar goes at once; the window's buttons stay in their corner. */
+.arcadia.beos:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: 1; transform: none; }
+.arcadia.beos.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+.arcadia.beos.creating .margin-sidebar :is(.space-pane, .swipes) { display: none; }
+
+.arcadia.beos[data-side="right"] .margin-sidebar { left: auto; right: 0; padding: 0 0 0 var(--b-side); }
+.arcadia.beos[data-side="right"] .margin-sidebar .b-head { left: var(--b-side); right: 0; }
+.arcadia.beos.has-buttons[data-side="right"] .margin-sidebar .b-head { left: calc(var(--b-side) + 71px); }
+.arcadia.beos[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 0 0 8px; border-right: 0; border-left: 1px solid var(--b-edge); }
+.arcadia.beos[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(101%); }
+.arcadia.beos.has-buttons[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { left: 79px; right: 0; }
+.arcadia.beos[data-side="right"] .resizer { right: auto; left: 3px; }
+.arcadia.beos[data-side="right"] .downloads-slot { margin: 0 8px 0 7px; }

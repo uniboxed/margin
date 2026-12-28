@@ -1,0 +1,3 @@
+These icons were drawn for Margin and are part of it: its licence covers them,
+the GNU General Public License, version 3 (the LICENSE file at the root of
+this repository).

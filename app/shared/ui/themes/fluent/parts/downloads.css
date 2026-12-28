@@ -1,0 +1,17 @@
+/* What's coming in, at the pane's foot: a row of the browser's downloads each, its bar filling. */
+@layer margin-downloads {
+  :host { color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  ul { gap: 4px; padding: 0 0 6px; }
+  .ui-card { border-radius: 8px; background: var(--w-flyout); box-shadow: 0 0 0 1px var(--w-stroke-flyout), var(--w-lift); animation: fluent-in 83ms linear; }
+  .ui-card:hover { background: var(--w-control-hover); }
+  button { border-radius: 4px; }
+  .open { grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; padding: 10px 12px; }
+  .open svg { width: 20px; height: 20px; color: var(--accent); opacity: 1; }
+  .ui-title { font: 400 13px/18px var(--k-font); }
+  .ui-note { color: var(--w-dim); font: 400 12px/16px var(--k-font); opacity: 1; }
+  .bar { height: 4px; margin-top: 6px; border-radius: 2px; background: color-mix(in srgb, var(--w-ink) 18%, transparent); }
+  .bar i { border-radius: 2px; background: var(--accent); }
+  .ui-tool { width: 28px; height: 28px; border-radius: 4px; }
+  .ui-tool:hover { background: var(--k-select); }
+  :focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+}

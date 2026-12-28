@@ -1,0 +1,8 @@
+<!-- KDE Plasma's own of the small pieces (looks/parts.html): the window's buttons, thin signs with no ground at the right end of
+     the title bar: down, up (a diamond while it fills the screen), ✕. -->
+<!-- part: controls -->
+<m-window-controls class="window-controls plasma-buttons" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7l5 5 5-5"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="grow" d="M4 11l5-5 5 5"/><path class="shrink" d="M4 9l5-5 5 5-5 5z"/></svg></button>
+  <button class="window-button quit" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg></button>
+</m-window-controls>

@@ -1,0 +1,13 @@
+  <!-- The page while an app or a page opens: the Copying box on the desktop. A sheet flies out of a folder toward what's
+       opening, blocks run along the bar. Margin's words under them, its own button where it has one ("Show it here"). -->
+  <template m-part="page-loader">
+    <div class="opening g-win" role="status">
+      <div class="g-cap" aria-hidden="true"><span class="g-name">{{pageLoader.name}}</span></div>
+      <div class="opening-show" aria-hidden="true">
+        <span class="copying"><svg class="copy-art" viewBox="0 0 176 44" shape-rendering="crispEdges" aria-hidden="true"><path fill="#000000" d="M6 12h13l3 3h23v24H6z"></path><path fill="#ffd95e" d="M7 13h11l3 3h23v22H7z"></path><path fill="#fff3b8" d="M7 13h11l3 3h23v1H8v21H7z"></path><path fill="#a87c00" d="M43 18h1v20H8v-1h35z"></path><g class="fly"><path fill="#000000" d="M40 6h15v1h1v1h1v1h1v1h1v17H40z"></path><path fill="#ffffff" d="M41 7h13v4h4v15H41z"></path><path fill="#808080" d="M43 11h8v1h-8zM43 14h13v1H43zM43 17h13v1H43zM43 20h9v1h-9z"></path></g></svg></span>
+        <span class="opening-mark" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"><m-else><!-- icon: globe --><svg viewBox="0 0 24 24"></svg></m-else></m-if></span>
+      </div>
+      <span class="opening-label">{{pageLoader.label}}</span>
+      <span class="opening-bar" aria-hidden="true"></span>
+    </div>
+  </template>

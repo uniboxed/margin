@@ -1,0 +1,7 @@
+/* What stands in a page's place: Margin's words under the small window, on a label; its buttons as every other. */
+@layer margin-page-cards {
+  .ui-note { padding: 2px 8px 1px; background: var(--o-pane); color: var(--o-ink); }
+}
+.arcadia.platinum m-page-slow > [m-slow-label] { border: 1px solid #000000; border-radius: 0; background: var(--o-note); box-shadow: var(--o-drop); color: var(--o-note-ink); font: 12px/16px var(--k-font); }
+.arcadia.platinum m-page-restore > [m-restore-detail] { color: var(--o-ink); font: 12px/16px var(--k-font); }
+.arcadia.platinum m-pane > m-pane-unopened { background: var(--o-pane); color: var(--o-ink); font: 12px/16px var(--k-font); }

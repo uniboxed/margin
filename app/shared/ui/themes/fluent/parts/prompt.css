@@ -1,0 +1,15 @@
+/* A content dialog: the window under smoke, a white sheet with the title and the words, the buttons on the strip below. */
+.fluent .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(0 0 0 / 30%); }
+.fluent .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: none; border-radius: 8px; background: var(--w-base); box-shadow: var(--w-dialog-lift); color: var(--w-ink); font: 400 14px/20px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
+.fluent .prompt-body { padding: 24px 24px 28px; border-radius: 8px 8px 0 0; background: var(--w-dialog); }
+.fluent .prompt-title { font: 600 20px/28px var(--k-font); }
+.fluent .prompt-text { margin-top: 12px; }
+.fluent .prompt-text:empty { display: none; }
+.fluent .prompt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 23px 24px 24px; border-top: 1px solid var(--w-stroke-flyout); }
+.fluent .prompt-actions .w-button { width: 100%; min-width: 0; white-space: normal; }
+.fluent .prompt-actions .w-button:is(.primary, .danger) { order: -1; }
+.fluent .prompt-actions .w-button:only-child { grid-column: 2; }
+.fluent .prompt-actions:has(button:nth-child(3)) { grid-template-columns: 1fr; }
+.fluent .prompt .w-button.danger { background: var(--w-red); border-color: rgb(0 0 0 / 14%); color: #fff; }
+.fluent .prompt .w-button.danger:hover:not(:disabled) { background: #b3261a; color: #fff; }
+@media (prefers-reduced-motion: no-preference) { .fluent .prompt-layer { animation: fluent-in 83ms linear; } .fluent .prompt { animation: fluent-dialog 250ms var(--w-in); } }
