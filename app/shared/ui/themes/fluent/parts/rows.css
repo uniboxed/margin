@@ -60,9 +60,9 @@
 
 /* The heading over today's tabs, a line above it. */
 .fluent .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 46px; padding: 8px 4px 0 12px; color: var(--fg); }
-.fluent .margin-sidebar .pins:not(.has) ~ .today-split, .fluent .margin-sidebar .pins-section:not(:has(.pins.has)) ~ .today-split { height: 38px; padding-top: 0; }
+.fluent .margin-sidebar .pins-section:not(.pinned) ~ .today-split { height: 38px; padding-top: 0; }
 .fluent .margin-sidebar .today-split .rule { position: absolute; left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); top: 5px; height: 1px; background: var(--k-line); }
-.fluent .margin-sidebar .pins-section:not(:has(.pins.has)) ~ .today-split .rule { display: none; }
+.fluent .margin-sidebar .pins-section:not(.pinned) ~ .today-split .rule { display: none; }
 .fluent .today-word { flex: 1; min-width: 0; font: 600 14px/20px var(--k-font); }
 .fluent .margin-sidebar .clear { flex: none; display: block; height: 28px; margin: 0; padding: 0 10px 1px; border-radius: 4px; background: none; color: var(--accent); font: 400 14px/20px var(--k-font); opacity: 0; }
 .arcadia.fluent[m-background] .margin-sidebar .clear { color: var(--fg); }

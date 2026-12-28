@@ -83,7 +83,7 @@
 
 /* Spaces: a small window for each, its title bar and the pane in it, on its own space's background. */
 .arcadia.fluent[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
-.arcadia.fluent.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--k-line), 8px 0 16px rgb(0 0 0 / 12%); }
+.arcadia.fluent.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-color) 13%, transparent), transparent), var(--frame); box-shadow: 1px 0 0 var(--k-line); }
 .arcadia.fluent[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.fluent[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 .fluent .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 20px; padding: 28px 28px 32px; overflow-x: auto; overscroll-behavior: contain; }
@@ -123,5 +123,5 @@
 .arcadia.fluent[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }
 .arcadia.fluent[data-side="right"] .lib-main { left: 0; right: var(--lib-split); border-radius: 0 8px 0 0; }
 .arcadia.fluent[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
-.arcadia.fluent[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--k-line), -8px 0 16px rgb(0 0 0 / 12%); }
+.arcadia.fluent[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--k-line); }
 @media (prefers-reduced-motion: reduce) { .fluent .library .lib-section::after, .fluent.m-drag-space .lib-card { transition: none; } }

@@ -1,6 +1,6 @@
 /* The bar over the page: the browser's toolbar, its address a box in the middle. */
-.fluent m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--bar-base, var(--w-card))); --m-toolbar-color: var(--m-tab-ink, var(--w-ink)); gap: 2px; padding: 0 6px; border-bottom-color: color-mix(in srgb, currentColor 9%, transparent); font: 400 14px/20px var(--k-font); }
-.arcadia.fluent m-page-toolbar[m-system="light"], .arcadia.fluent[m-appearance="light"] m-page-toolbar { --bar-base: #fbfbfb; }
+.fluent m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--bar-base, light-dark(#f7f7f7, #2b2b2b))); --m-toolbar-color: var(--m-tab-ink, var(--w-ink)); gap: 2px; padding: 0 6px; border-bottom-color: color-mix(in srgb, currentColor 9%, transparent); font: 400 14px/20px var(--k-font); }
+.arcadia.fluent m-page-toolbar[m-system="light"], .arcadia.fluent[m-appearance="light"] m-page-toolbar { --bar-base: #f7f7f7; }
 .arcadia.fluent m-page-toolbar[m-system="dark"], .arcadia.fluent[m-appearance="dark"] m-page-toolbar { --bar-base: #2b2b2b; }
 .fluent m-page-toolbar button { width: 36px; height: 28px; border-radius: 4px; }
 .arcadia.fluent m-page-toolbar button svg.k-i { width: 17px; height: 17px; }
@@ -11,6 +11,7 @@
 .fluent m-page-toolbar .m-tool-stop { position: absolute; }
 .fluent m-page-toolbar:not([m-loading]) .m-tool-stop, .fluent m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .fluent m-page-toolbar .m-tool-url { box-sizing: border-box; height: 30px; padding: 0 12px 1px; border: 1px solid color-mix(in srgb, currentColor 11%, transparent); border-bottom-color: color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px; background: color-mix(in srgb, currentColor 4%, transparent); font: 400 14px/20px var(--k-font); }
+.fluent m-page-toolbar:not([m-developer], [style*="--m-tab-color"]) .m-tool-url { background: var(--w-input); }
 .fluent m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
 .fluent[m-page-toolbar="compact"] m-page-toolbar :is(.m-tool-url, [data-tool="copy"]) { height: 26px; }
 .fluent[m-page-toolbar="compact"] m-page-toolbar:not([m-developer]) .m-tool-url { min-width: min(380px, 38cqw); }

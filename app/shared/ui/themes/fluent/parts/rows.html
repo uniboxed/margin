@@ -3,7 +3,7 @@
         <!-- icon: up --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
       </button>
       <section class="tabs-section" m-scroll="tabs">
-        <div class="pins-section">
+        <div class="pins-section" m-class:pinned="{{space.hasPinned}}">
           <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
             <m-for each="space.pinnedFlat" as="g">
               <m-if test="g.isFolder">
