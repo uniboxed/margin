@@ -501,7 +501,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(held.length > 0 && held.every((f) => f.swiping && !f.settling && f.offset === -60), `half of 120 px, held while they rest: ${JSON.stringify(held.slice(-2))}`);
         await motion(st, 'held over more than five frames of the fingers\' 400 ms rest', () => assert.ok(held.length > 5, `${held.length} frames`));
         // The next space's colour mixed in as far as it's drawn while the fingers hold it (Arc: the colour with the swipe).
-        const mixed = await page.evaluate(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return { blend: r.style.getPropertyValue('--m-space-blend'), color: r.style.getPropertyValue('--m-space-blend-color'), work: (window as any).__rt.mock.state.spaces.find((s: any) => s.id === 'work').color }; });
+        const mixed = await page.evaluate(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return { blend: T.rtSlide().p, color: r.style.getPropertyValue('--m-space-blend-color'), work: (window as any).__rt.mock.state.spaces.find((s: any) => s.id === 'work').color }; });
         assert.ok(Math.abs(parseFloat(mixed.blend) - 60 / width) < 0.002 && mixed.color === mixed.work, `the next space's colour 60 px of ${width} in: ${JSON.stringify(mixed)}`);
         assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n === 'haptic.alignment')), [], 'no tick short of halfway');
         // On past halfway, still moving as they lift: the next space.
