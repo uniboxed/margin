@@ -125,8 +125,11 @@ export function installScroll(rt: Rt) {
     shownTimer = setTimeout(hideScroller, SHOWN_MS);
   }
   // A scroll over the resize edge (it lies over the list's own edge, where the knob is): the list's, as anywhere in it.
+  let at = ''; // where the pointer is: what scrolls under a still one makes WebKit send a move of its own
+  const place = (e: MouseEvent) => `${e.clientX},${e.clientY}`;
   rt.listen(container, 'wheel', (e: WheelEvent) => {
     endFollow();
+    at = place(e);
     if (e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('[m-resize]')) return;
     const el = list();
     if (!el || el.scrollHeight <= el.clientHeight) return;
@@ -134,7 +137,9 @@ export function installScroll(rt: Rt) {
     el.scrollBy({ top: e.deltaY * k, behavior: 'instant' });
   }, { capture: true, passive: true });
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
-    if (shownTimer != null && !e.buttons && e.target instanceof Element && e.target.closest('[m-resize]')) hideScroller();
+    const now = place(e), moved = now !== at;
+    at = now;
+    if (moved && shownTimer != null && !e.buttons && e.target instanceof Element && e.target.closest('[m-resize]')) hideScroller();
   }, { capture: true, passive: true });
 
   // ---- the row in front kept in sight ----
