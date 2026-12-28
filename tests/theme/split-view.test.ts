@@ -135,7 +135,7 @@ for (const [name, engine] of ENGINES) {
           // outside it but the card's shadow every pane has.
           // (A look that owns the split may draw it around the pane, in the gap: as wide. Omarchy's tiles all have a border:
           // the others' is another color, as said above.)
-          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && (id === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
           else {
             assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
             assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
