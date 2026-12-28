@@ -219,6 +219,9 @@ func marginWindowTests() {
           [#selector(NSApplication.orderFrontStandardAboutPanel(_:)), #selector(NSApplication.hide(_:)), #selector(NSApplication.hideOtherApplications(_:)),
            #selector(NSApplication.unhideAllApplications(_:)), #selector(NSApplication.terminate(_:))].allSatisfy { sel in bar.items[0].submenu?.items.contains { $0.action == sel } == true }
           && bar.items[0].submenu?.items.last?.keyEquivalent == "q")
+    check("hosted: Settings… is ⌘, right after About in Margin's menu, and opens Margin's own Settings",
+          key(.settings).map { $0 == (",", .command) } == true && MarginMenu.item(.settings, in: bar)?.title == "Settings…"
+          && bar.items[0].submenu?.items.firstIndex { $0.representedObject as? String == MarginMenuAction.settings.rawValue } == 2 && MarginMenuAction.settings.effect == .settings)
     check("hosted: Edit's keys for the UI's fields (copy, paste, select all)",
           [#selector(NSText.copy(_:)), #selector(NSText.paste(_:)), #selector(NSText.cut(_:)), #selector(NSText.selectAll(_:))].allSatisfy { sel in items.contains { $0.action == sel } })
     check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true
@@ -333,12 +336,21 @@ func marginWindowTests() {
     source.perform("updateSettings", ["patch": ["defaultBrowser": true, "defaultBrowserAsked": true], "windowId": 3])
     check("default browser: the switch asks macOS, the answer kept, the switch's value never kept",
           asked == [true] && source.drawnSettings["defaultBrowserAsked"] as? Bool == true && settingsLibrary.liveValues("settings")["defaultBrowser"] == nil, "\(asked) \(settingsLibrary.liveValues("settings"))")
+    check("default browser: …what macOS is being asked drawn while its question is up",
+          source.drawnSettings["defaultBrowserPending"] as? Bool == true && source.drawnSettings["defaultBrowser"] as? Bool == false)
     macDefault = true
     finish?()
-    check("default browser: macOS's change done: read again and drawn", source.drawnSettings["defaultBrowser"] as? Bool == true && changed > drawnBefore + 1)
-    let n = changed
+    check("default browser: macOS's change done: read again and drawn",
+          source.drawnSettings["defaultBrowser"] as? Bool == true && source.drawnSettings["defaultBrowserPending"] == nil && changed > drawnBefore + 1)
     source.perform("updateSettings", ["patch": ["defaultBrowser": false], "windowId": 3])
-    check("default browser: turned off: Safari asked for, nothing else drawn again until macOS says so", asked == [true, false] && changed == n)
+    check("default browser: turned off: asked for, the question drawn", asked == [true, false] && source.drawnSettings["defaultBrowserPending"] as? Bool == false)
+    let n = changed
+    finish?()
+    check("default browser: …the answer no: drawn as macOS still has it", source.drawnSettings["defaultBrowser"] as? Bool == true
+          && source.drawnSettings["defaultBrowserPending"] == nil && settingsLibrary.liveValues("settings")["defaultBrowserPending"] == nil && changed == n + 1)
+    check("default browser: turned off, the links go back to the browser from before, Safari with none known or gone",
+          LinkBrowser.back(before: "org.mozilla.firefox") { _ in true } == "org.mozilla.firefox"
+          && LinkBrowser.back(before: "org.mozilla.firefox") { _ in false } == LinkBrowser.safari && LinkBrowser.back(before: nil) { _ in true } == LinkBrowser.safari)
     source.defaultBrowser = nil
     check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])

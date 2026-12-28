@@ -3701,6 +3701,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // never fall through to closing an unrelated foreground tab.
             push(#"{"type":"command","name":"close-selection"}"#)
         case .source(let type): ask(type, [:])
+        case .settings: ask("openLauncher", ["settings": true]) // (as the command bar's Settings opens them)
         case .newWindow: _ = owner?.openNew(from: self)
         case .closeWindow: closeByPerson()
         }
@@ -4611,7 +4612,7 @@ final class MarginWindows {
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in
-            guard action != .newWindow else { return true }
+            guard action != .newWindow, action != .settings else { return true }
             guard let self, let front = self.front else { return false }
             return action != .intelligence || self.canAsk?(front) == true
         }
@@ -5179,6 +5180,11 @@ final class MarginWindows {
 
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
+        // (No window: Settings open one first.)
+        if action == .settings, controllers.allSatisfy(\.closeHeld) {
+            if !lastCloses({ $0.opens().run(action) }) { opens().run(action) }
+            return
+        }
         usedAt[controller.id] = (usedAt.values.max() ?? 0) + 1
         onKey?(controller.id)
     }

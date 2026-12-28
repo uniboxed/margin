@@ -64,7 +64,7 @@ export const toolGlyphs = {
 };
 
 export const menuGlyphs = {
-  space, easel, boost, split, more, move, pin, unpin, link, sound, markdown, duplicate,
+  space, easel, boost, split, more, move, pin, unpin, link, sound, markdown, duplicate, settings,
   folder: line(folder, 1.78),
   tab: line(tab + 'M12 8.9v6.2M8.9 12h6.2', 2.15),
   return: line('M15.3 5 8.2 12l7.1 7', 2.4),

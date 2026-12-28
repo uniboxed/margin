@@ -1119,7 +1119,13 @@ func hostedScenario() async {
   let command = Combo.parse("Meta+KeyQ")!
   shell.track()
   check("quit: no Margin window open: ⌘Q isn't held", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
-  let own = made.open()
+  // Settings… (⌘,) in Margin's menu: there with no window too, one opened for it.
+  check("menu: no Margin window open: Settings… is there, New Tab isn't", made.menuTarget.enabled(.settings) && !made.menuTarget.enabled(.newTab))
+  made.perform(.settings)
+  check("menu: Settings…: a window opened, its Settings asked for", made.controllers.count == 1 && made.controllers.first?.asks.contains("openLauncher") == true, "\(made.controllers.map(\.asks))")
+  let own = made.controllers.first ?? made.open()
+  made.perform(.settings)
+  check("menu: Settings… with a window open: in that one", made.controllers.count == 1 && own.asks.filter { $0 == "openLauncher" }.count == 2, "\(own.asks)")
   frontApps.bringToFront(1) // (another app in front)
   shell.track()
   check("quit: another app in front: ⌘Q is that app's", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
