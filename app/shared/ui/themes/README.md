@@ -963,11 +963,10 @@ Classes and variables Margin sets for you to style:
   for what doesn't slide to take its light or dark). And while its background is drawn (a space with one, below),
   `m-space-blend-background` and its palette as `--m-space-blend-bg`, `--m-space-blend-fg`, `--m-space-blend-fg-2`,
   `--m-space-blend-accent`, `--m-space-blend-hover`, `--m-space-blend-selected` (the `--m-bg` and the rest it will
-  have). In Margin.app's own window, where each space has its own theme, a space of another built-in theme (with no
-  background of its own) slides in the same way: Margin draws that theme's own ground (its colour, dots or lights:
-  `ui/theme-grounds.ts`) whole under yours, the root has `m-space-blend-background` with a palette for it, and your
-  ground gives way to it; as it lands, that ground (and these, as at the end of the slide) stays until its theme is
-  drawn (with Margin's cover and circle). Otherwise all are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
+  have). In Margin.app's own window, where each space has its own theme, a space of another theme slides in just the same,
+  drawn by yours, and its own theme comes in over the window as it lands (`ui/next-space.ts`). (Margin for Windows, which has no
+  such drawing of it ready, draws a built-in theme's own ground, `ui/theme-grounds.ts`, under yours meanwhile: the root has
+  `m-space-blend-background` with a palette for it, kept until that theme is drawn.) Otherwise all are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
   whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
   the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
   one). It lies in your document, under your root: what you mix from the space's colour at the root is resolved
@@ -976,10 +975,10 @@ Classes and variables Margin sets for you to style:
   needs a copy outside it: the copy's dark isn't the page's), its `color-scheme` (for your `light-dark()`s) and its
   `color` (inherited as your root resolved it). Every built-in theme does (Arcadia's copy rules); nothing of
   it applies at rest;
-  With the default transition ("With the slide"), a space of another theme needs none of this in Margin.app's own window: it comes
-  in as one solid window in its own theme (`ui/next-space.ts`), your template and style sheet drawn once more in a still copy that
-  nothing can be pressed in, all of it sliding over the space before. The copy must look as your theme does at rest: don't let
-  what's seen at rest wait for an animation or for the pointer;
+  When a space of your theme is switched to from one of another, your whole window fades in over that one: your template and
+  style sheet drawn once more in a still copy, ahead of time, and then for real under it. The copy must look as your theme does
+  at rest: don't let what's seen at rest wait for an animation or for the pointer. Draw the card's shadow on an element of its
+  own exactly on `<m-page>` (Arcadia's `.card-edge`): it's faded out and in while the card goes from one theme's place to the other's;
 - `--m-menu-x`, `--m-menu-y` (`<m-menu>`), `--m-reveal-zone` (`m-peek`), `--m-page-left`, `--m-page-top`,
   `--m-page-right`, `--m-page-bottom`, `--m-page-radius` (on the root while the preview card is up: the page's place),
   `--m-<setting>` (your settings);

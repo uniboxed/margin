@@ -1,49 +1,9 @@
 // The part of a theme's sidebar a space swipe moves (`m-swipe="spaces"`), measured: its moving parts, each one's place
-// in it, how far past its edges its slide shows, and how far away the space beside it lies. One rule for the swipe
-// (behaviors/swipe.ts) and for the next space drawn in its own theme (next-space.ts), so both slides are one.
+// in it, how far past its edges its slide shows, and how far away the space beside it lies (behaviors/swipe.ts).
 
 // The least room between a space's moving parts and its neighbour's beside them (px; Arcadia's own: its sidebar's
 // padding, 8 px each side).
 const SWIPE_GAP = 16;
-// ---- the next space's own theme coming in with it (next-space.ts) ----
-/** All of it in by this much of the slide. */
-export const FADE_FULL = 0.65;
-export const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
-/** How much of it shows with its space `q` of the way in (0 to 1): from nothing, all of it at FADE_FULL. */
-export const fadeAt = (q: number) => smooth(q / FADE_FULL);
-/** A click's or a key's slide: it comes in over this long instead. */
-export const FADE_MS = 180;
-/** As good as all in, for what would be seen in it: this much of the way (of FADE_FULL, or of FADE_MS): nine tenths shown. */
-export const FADE_NEARLY = 0.8;
-
-// ---- it coming over as a sheet, the whole window's width (next-space.ts) ----
-/** The space it brings is asked of the app this much of the way in: what's left to cover then is a strip at the edge, and
- *  the app's own change of windows is hardly ever seen, under it by the time it comes. */
-export const SHEET_ASK = 0.93;
-/** Its spring (s): Arc's own for its pages (0.4), a little quicker: the whole window goes by, not a sidebar's list. */
-const SHEET_RESPONSE = 0.36;
-/** A click's or a key's first speed (ways a second): under way in its first frame. */
-export const SHEET_START = 5;
-const SHEET_REST = 0.003;
-
-/**
- * A sheet's settle from `from` to `to` (parts of its way), at `velocity` (parts a second): how long, and its curve
- * (0 to 1 at even times). A critically damped spring to within SHEET_REST of its end, what's left of the way laid over
- * it so that it ends in its place: a list's spring stops half a pixel short, the window's width that's four, a jump.
- */
-export function sheetCurve(from: number, velocity: number, to: number): { duration: number, points: number[] } | null {
-  const way = to - from;
-  if (Math.abs(way) < 0.0005) return null;
-  const w = (2 * Math.PI) / SHEET_RESPONSE, v = Math.max(0, Math.min(w, velocity / way));
-  const left = (t: number) => (1 + (w - v) * t) * Math.exp(-w * t);
-  let t = 0;
-  while (left(t) > SHEET_REST && t < 1) t += 1 / 240;
-  const n = Math.max(1, Math.round(t * 240)), rest = left(n / 240);
-  const points = Array.from({ length: n + 1 }, (_, i) => Math.round(Math.min(1, 1 - left(i / 240) + rest * smooth(i / n)) * 10000) / 10000);
-  points[0] = 0;
-  points[n] = 1;
-  return { duration: Math.round((n / 240) * 1000), points };
-}
 
 export type SwipeSlot = {
   el: HTMLElement,

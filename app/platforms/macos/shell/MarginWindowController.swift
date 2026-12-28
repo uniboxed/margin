@@ -4090,27 +4090,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             SafariFolderGrant.ask(over: nil)
             return ["ok": true, "result": true]
         }
-        // A space that came in in its own theme (ui/next-space.ts): the page area it has there comes with the request, so
-        // its windows are placed once, at it; those shown until now never are.
-        if type == "setSpace", let layout = payload["layout"] as? JSONObject {
-            var payload = payload
-            payload["layout"] = nil
-            let panesChanged = takeLayout(layout)
-            let answer = ask(type, payload)
-            updatePage()
-            if hosting, panesChanged { owner?.onPanes?(self) }
-            return answer ?? ["ok": true, "result": true]
-        }
         return ask(type, payload) ?? ["ok": true, "result": true]
-    }
-
-    // A page area its page will have, taken before anything is placed at it (whether a split's panes changed with it).
-    private func takeLayout(_ geometry: JSONObject) -> Bool {
-        guard !isClosed, let data = PageLayout.bytes(geometry) else { return false }
-        return data.withUnsafeBytes { bytes in
-            guard case .layout(true, let panesChanged) = core.said("layout", bytes.bindMemory(to: UInt8.self), content: contentFrame) else { return false }
-            return panesChanged
-        }
     }
 
     func pageTheme(_ themeId: String) -> String? { owner?.theme(id, themeId) }

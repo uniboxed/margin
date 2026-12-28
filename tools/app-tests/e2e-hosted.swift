@@ -26,14 +26,12 @@ final class FakeWindowSource: MarginWindowSource {
   var state: JSONObject
   var onChange: (() -> Void)?
   var asked: [(type: String, payload: JSONObject)] = []
-  var onAsk: ((String) -> Void)?
   init(_ state: JSONObject) { self.state = state }
   func stateText(window: Int? = nil) -> String { jsonString(state) ?? "null" }
   func spaceTheme(window: Int) -> String? { nil }
   func spaceAppearance(window: Int) -> SpaceAppearance? { nil }
   @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
     asked.append((type, payload))
-    onAsk?(type)
     if type == "updateSettings", let patch = payload["patch"] as? JSONObject {
       var settings = state["settings"] as? JSONObject ?? [:]
       settings.merge(patch) { _, new in new }
@@ -306,8 +304,7 @@ func hostedScenario() async {
   c.toggleFullScreen()
   check("windowed again", await waitJS(c.webView, "return marginApp.appWindow().mode === 'windowed'") && c.mode == "windowed")
 
-  // ---- a space that comes in in its own theme (app/shared/ui/next-space.ts, 2026-12-27): its theme given to the page
-  // ahead, and the page area it has there with the request, taken before anything is asked of the app ----
+  // ---- a space's own theme, given to the page ahead of the switch to it (app/shared/ui/next-space.ts) ----
   do {
     let theme = windows.theme
     windows.theme = { _, id in id == "liquid-glass" ? #"{"id":"liquid-glass"}"# : nil }
@@ -318,28 +315,6 @@ func hostedScenario() async {
       """) as? [String]
     check("a space's theme read ahead: its package's JSON for the page, nothing for one there isn't", given == ["liquid-glass", "null", "null"], "\(String(describing: given))")
     windows.theme = theme
-    c.setHosting(true)
-    _ = await until(5) { c.hostedPlacement != nil && c.hostedPlacement?.page == c.window.pageRect }
-    let own = c.window.pageRect ?? .zero, content = c.contentFrame // (both on the screen)
-    func geometry(_ r: CGRect) -> JSONObject {
-      ["insets": ["left": r.minX - content.minX, "top": r.minY - content.minY, "right": content.maxX - r.maxX, "bottom": content.maxY - r.maxY], "radius": 8,
-       "container": ["width": content.width, "height": content.height], "windowId": c.id, "mode": c.mode, "pageHosted": true]
-    }
-    var areaAsAsked: CGRect?
-    source.onAsk = { if $0 == "setSpace" { areaAsAsked = c.hostedPlacement?.page } } // (where its windows go, asked for within)
-    let next = CGRect(x: own.minX + 24, y: own.minY + 40, width: own.width - 24, height: own.height - 40)
-    func ask(_ r: CGRect) async {
-      _ = await js(c.webView, "await webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'setSpace', payload: { spaceId: 'home', layout: \(jsonString(geometry(r)) ?? "null") } }); return true")
-    }
-    await ask(next)
-    let request = source.asked.last { $0.type == "setSpace" }
-    check("a space asked for with its own page area: the area taken before the app is asked, the request without it",
-          areaAsAsked == next && c.window.pageRect == next && request?.payload["spaceId"] as? String == "home" && request?.payload["layout"] == nil,
-          "area \(String(describing: areaAsAsked)) then \(String(describing: c.window.pageRect)) of \(next) request \(String(describing: request))")
-    source.onAsk = nil
-    await ask(own)
-    check("… and back to the page's own", c.window.pageRect == own, "\(String(describing: c.window.pageRect)) was \(own)")
-    c.setHosting(false)
   }
   c.setHosting(true)
   check("a desktop shell can measure a hosted page without entering full screen",
