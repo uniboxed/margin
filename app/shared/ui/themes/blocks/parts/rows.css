@@ -34,7 +34,7 @@
 .blocks .margin-sidebar .row-sound { order: 2; position: relative; flex: none; align-self: stretch; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: auto; margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--yellow); color: #0c0c0e; }
 .blocks .margin-sidebar .row-sound.muted { background: var(--gray); color: var(--k-fg); }
 .blocks .margin-sidebar .row-sound:hover { background: #0c0c0e; color: #ffffff; }
-.blocks .margin-sidebar .row-sound svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; }
+.arcadia.blocks .margin-sidebar .row-sound svg.k-i { grid-area: 1 / 1; opacity: 1; width: 16px; height: 16px; }
 .blocks .row-sound:not(.muted) .k-off, .blocks .row-sound.muted .k-i:not(.k-off) { display: none; }
 
 /* Close: a cell at the row's end, under the pointer. */
@@ -172,6 +172,8 @@
 .blocks .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: 0; box-sizing: border-box; width: calc(var(--cell) + 2px); height: 34px; display: grid; place-items: center; padding: 0; border: solid var(--line); border-width: var(--l1) var(--l1) var(--l1) 0; border-radius: 0; background: var(--red); color: #ffffff; }
 .blocks .scroll-jump.up { top: 0; border-top: 0; }
 .blocks .scroll-jump.down { bottom: 0; border-bottom: 0; }
+/* (Two things play: the second one's line stands over the first.) */
+.blocks .margin-sidebar:has(.mini-card + .mini-card) .scroll-jump.down { bottom: 8px; }
 .blocks .margin-sidebar .scroll-jump:hover { background: #0c0c0e; }
 .blocks .margin-sidebar .scroll-jump svg.k-i { width: 14px; height: 14px; }
 .blocks .scroll-jump[hidden], .blocks.m-dragging .scroll-jump, .blocks .m-swipe-ghost .scroll-jump { display: none; }

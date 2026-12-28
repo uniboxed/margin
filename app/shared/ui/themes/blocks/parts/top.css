@@ -1,6 +1,7 @@
 /* The window's planes: red as high as the strip, yellow over blue beside it. Behind another window they're gray, still there. */
-.arcadia.blocks .window-controls { flex: none; display: grid; grid-template-columns: 34px 46px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: var(--l1); width: 82px; min-width: 82px; height: auto; margin: 0; padding: 0; background: var(--line); }
+.arcadia.blocks .window-controls { flex: none; display: grid; grid-template-columns: 34px 46px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; justify-items: stretch; align-content: stretch; gap: var(--l1); width: 82px; min-width: 82px; height: auto; margin: 0; padding: 0; background: var(--line); }
 .blocks .bk-min, .blocks .bk-full, .blocks .bk-close { position: relative; display: grid; place-items: center; width: auto; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: var(--gray); color: var(--k-fg); }
+.blocks .bk-close, .blocks .bk-min, .blocks .bk-full { align-self: stretch; justify-self: stretch; }
 .blocks .bk-close { grid-area: 1 / 2 / 3 / 3; }
 .blocks .bk-min { grid-area: 1 / 1; }
 .blocks .bk-full { grid-area: 2 / 1; }
