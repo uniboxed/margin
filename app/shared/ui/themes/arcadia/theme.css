@@ -2649,7 +2649,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
 .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
-.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 13px; }
+.lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
 .lc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
@@ -2664,6 +2664,7 @@ a.lc-row:hover { background: var(--hover); }
 .lc-row .fav, .lc-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lc-folder { font-weight: 600; --folder-color: var(--card-color); }
+.lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
 .lc-clear { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
@@ -2705,6 +2706,10 @@ a.lc-row:hover { background: var(--hover); }
 .margin-sidebar .folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
 .margin-sidebar .folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
 .margin-sidebar .folder.open .folder-icon i::after { opacity: 1; }
+/* (The same on a space's card in the Library.) */
+.lc-folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
+.lc-folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
+.lc-folder.open .folder-icon i::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .folder[m-changed] .folder-icon i { transition: transform .25s ease; }
   .margin-sidebar .folder[m-changed] .folder-icon i::after { transition: opacity .25s ease; }
