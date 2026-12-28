@@ -46,6 +46,8 @@
 /* Growing out of its link, whichever card it is: the whole page dimmed, its header with it. */
 .shadcn .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 .shadcn .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 8px; animation: shadcn-fade 150ms ease-out both; }
+/* (Closing over its page: that page's own color, or a dark one turns light for that moment.) */
+.arcadia.shadcn .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
 .shadcn .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
 .shadcn .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 2px 5px rgb(0 0 0 / 16%); pointer-events: auto; }
 .shadcn .preview-round:hover { background: light-dark(#f4f4f4, #262626); }
