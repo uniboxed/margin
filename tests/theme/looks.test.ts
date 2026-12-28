@@ -52,8 +52,9 @@ for (const [name, engine] of ENGINES) {
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b);
-        return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
+        // (Reload may stand in the address, as Files has it.)
+        const three = [...side.querySelectorAll('.top .nav, .address-bar .nav')].map(box).filter((b) => b);
+        return { pressed, three, lid: box(side.querySelector('.lid')), capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 
@@ -77,7 +78,8 @@ for (const [name, engine] of ENGINES) {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
         }, side);
-        assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
+        if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
+        else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
       }
