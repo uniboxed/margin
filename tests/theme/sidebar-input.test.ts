@@ -110,10 +110,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await T.rtFrames(2);
           // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has.)
           const own = document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
-          const buttons = [...bar.querySelectorAll(own ? '.nav, .keep-open' : 'button')].map((el) => {
+          // (Reload can be in the address beside the row, as in Ubuntu's path.)
+          const late = own || bar.querySelector('[aria-label=Reload]') ? null : document.querySelector('.margin-sidebar .address-bar [aria-label=Reload]');
+          const buttons = [...bar.querySelectorAll(own ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
             const b = el.getBoundingClientRect();
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
-            return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
+            return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
           const box = (getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
@@ -138,7 +140,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            await page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], .macintosh .lid .nav[aria-label="${label}"]`).click({ timeout: 3000 });
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], .macintosh .lid .nav[aria-label="${label}"]`);
+            await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
           await page.mouse.move(1000, 500);

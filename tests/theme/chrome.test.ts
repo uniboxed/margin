@@ -415,12 +415,12 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
         await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
         await frames(page);
-        await checkToggle(left);
+        await checkToggle(ubuntu ? await besideThree(left) : left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
-        assert.equal((await layout()).top, (await underStrip() ?? await plainTop()) + 40);
+        assert.equal((await layout()).top, (await underStrip() ?? await plainTop()) + gap + 40);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join below Developer Mode');
         // (Its bar gone, the page of a look that rounds only the corners under it has all four round.)
-        if (!ARCADIA_LOOKS[id]?.bar) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
+        if (!ARCADIA_LOOKS[id]?.bar && !ubuntu) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
         if (arcadiaBuilt(id)) {
           assert.equal(await bar.locator('button:disabled').count(), 0, 'nothing in it that does nothing');
@@ -482,7 +482,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const right = await toggle.boundingBox();
         // (One on the page's box has it at that box's end, beside the sidebar.)
-        assert.ok(right && right.x > (ARCADIA_LOOKS[id]?.lid ? 900 : 960));
+        assert.ok(right && right.x > (ubuntu ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
@@ -500,8 +500,7 @@ for (const [name, engine] of ENGINES) {
         await bar.locator('[data-tool=copy]').click();
         assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: full }]);
         // (Windows 95's title bar has the window's own buttons in that corner: its toggle right beside them.)
-        const three = String(id) === 'gray' ? (await page.locator('.margin-sidebar .window-controls').boundingBox())! : null;
-        await checkToggle(three ? { ...right, x: three.x - right.width } : right);
+        await checkToggle(ubuntu || String(id) === 'gray' ? await besideThree(right) : right);
         assert.deepEqual(await bar.locator('[data-tool=back], [data-tool=forward], [data-tool=reload]').evaluateAll(
           els => els.map(el => el.getAttribute('data-tool'))), ['back', 'forward', 'reload']);
         await toggle.click();
@@ -581,7 +580,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

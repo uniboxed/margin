@@ -45,7 +45,7 @@
 .ubuntu .quick-list { min-height: 0; overflow: hidden auto; }
 .arcadia.ubuntu .quick-list .quick-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; background: none; color: inherit; }
 .arcadia.ubuntu .quick-list .quick-menu-item.chosen { background: var(--k-active); color: var(--u-strong); }
-.ubuntu .quick-tile { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--row-color, #888) 82%, #000); font-size: 14px; }
+.ubuntu .quick-tile { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--row-color, #888) 82%, #000); color: #ffffff; font-size: 14px; }
 .ubuntu .iconless > .quick-tile::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
 .ubuntu .quick-label { font-weight: 473; }
 .ubuntu .quick-none { margin: 0; padding: 10px; color: var(--k-muted); text-align: center; }
