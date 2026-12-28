@@ -59,6 +59,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'platinum.highlight': 'what is chosen in a list box as --o-hl',
   'platinum.letters': 'its bold face as var(--o-bold)',
   'platinum.pattern': 'the desktop\'s weave as --o-weave',
+  'omarchy.palette': 'its colors in the dark as they were (Tokyo Night): #1a1b26, #7aa2f7 and the others written out',
+  'omarchy.daylight': 'its colors in the light as they were (Flexoki): #fffcf0, #205ea6 and the others written out',
+  'omarchy.name': 'a space in the bar as .chip with .chip-n, .chip-front, .chip-name and .chip-icon in it',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */
