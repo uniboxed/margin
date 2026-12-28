@@ -17,7 +17,7 @@
 .arcadia.aqua m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .arcadia.aqua m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 /* The compact bar (32 high), and the developer's: a line between its groups, its address in letters of one width. */
-.arcadia.aqua[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; height: 22px; justify-content: flex-start; }
+.arcadia.aqua[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; height: 24px; justify-content: flex-start; }
 .arcadia.aqua m-page-toolbar[m-developer] { gap: 0; padding-right: 6px; }
 .arcadia.aqua m-page-toolbar[m-developer] .m-tool-url { font: 400 11px/16px ui-monospace, Menlo, monospace; }
 .arcadia.aqua m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 14px; }

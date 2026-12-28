@@ -31,6 +31,7 @@
 .arcadia.aqua .site-card .site-pin { font-size: 15px; font-weight: 700; }
 .arcadia.aqua .site-card .site-pin m-ext-icon { width: 18px; height: 18px; }
 .arcadia.aqua .site-card .site-tiles button[data-tool=pin] { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.arcadia.aqua .site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -4px; }
 .arcadia.aqua .site-tiles [data-tool=pin] svg { width: 9px; height: 9px; }
 .arcadia.aqua .site-tiles button[data-tool=pin][aria-pressed=false] { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
 /* A setting: its drop, its name, what it is now under it. */

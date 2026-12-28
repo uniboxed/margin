@@ -8,6 +8,8 @@
 .aqua .window-controls[data-front] .gem-green { --gem: #56b93b; --gem-top: #2f8a1f; --gem-foot: #c4f29a; --gem-edge: #23661a; }
 .aqua .gem svg { position: relative; width: 14px; height: 14px; margin-top: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0; }
 .aqua .window-controls:is(:hover, :has(:focus-visible)) .gem svg { opacity: 1; }
+/* (Pressed a little above and beside what is drawn, as each small button here.) */
+.aqua .gem::after { content: ""; position: absolute; inset: -2px 0 0; }
 .aqua .gem:active::before { filter: brightness(.72); }
 .aqua .gem:focus-visible { outline: 0; }
 .aqua .gem:focus-visible::before { box-shadow: var(--glow); }
@@ -56,3 +58,5 @@
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { min-width: 32px; padding: 2px 0 0; }
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: none; }
 }
+.aqua :is(.margin-sidebar .clear, .margin-sidebar .split-pane-btn, .release-controls button)::after, .arcadia.aqua[m-page-toolbar] .margin-sidebar .top .keep-open::after { content: ""; position: absolute; inset: -2px 0; }
+.aqua :is(.margin-sidebar .clear, .release-controls button) { position: relative; z-index: 1; }

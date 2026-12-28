@@ -14,7 +14,7 @@
 .aqua .margin-sidebar .theme-choice { align-self: stretch; }
 .aqua .margin-sidebar .editor .actions { flex-wrap: wrap; gap: 6px; }
 .aqua .margin-sidebar .editor .actions .primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
-.aqua .margin-sidebar .editor .actions .delete { color: light-dark(#a51d17, #ffb1aa); }
+.aqua .margin-sidebar .editor .actions .delete { color: light-dark(#a51d17, #ffffff); }
 .aqua .margin-sidebar .editor .delete.confirming { font-weight: 700; }
 .aqua .margin-sidebar .editor .delete:disabled { color: var(--gel-words); opacity: .45; }
 .aqua .margin-sidebar :is(.theme-choice, .editor .actions button):active { filter: brightness(.82); }

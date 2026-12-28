@@ -10,8 +10,10 @@
 .aqua .channels { flex: none; display: grid; grid-template-columns: repeat(5, 84px); justify-content: center; height: 58px; padding: 1px 0 3px; border-bottom: 1px solid var(--groove); font: 400 11px/14px var(--k-font); }
 .aqua .channel { grid-row: 1; display: grid; justify-items: center; align-content: start; min-width: 0; height: 54px; padding: 3px 2px 0; border-radius: 4px; }
 .aqua .c-web { grid-column: 1; } .aqua .c-site { grid-column: 2; } .aqua .c-tab { grid-column: 3; } .aqua .c-app { grid-column: 4; } .aqua .c-command { grid-column: 5; }
-.aqua .channel.off { opacity: .34; }
-.aqua .channels:has(.c-web.live) .c-web.off, .aqua .channels:has(.c-site.live) .c-site.off, .aqua .channels:has(.c-tab.live) .c-tab.off, .aqua .channels:has(.c-app.live) .c-app.off, .aqua .channels:has(.c-command.live) .c-command.off { opacity: 1; }
+.aqua .channel.off { color: var(--k-muted); }
+.aqua .channel.off .ch-art { opacity: .36; }
+.aqua .channels:has(.c-web.live) .c-web.off, .aqua .channels:has(.c-site.live) .c-site.off, .aqua .channels:has(.c-tab.live) .c-tab.off, .aqua .channels:has(.c-app.live) .c-app.off, .aqua .channels:has(.c-command.live) .c-command.off { color: inherit; }
+.aqua .channels:has(.c-web.live) .c-web.off .ch-art, .aqua .channels:has(.c-site.live) .c-site.off .ch-art, .aqua .channels:has(.c-tab.live) .c-tab.off .ch-art, .aqua .channels:has(.c-app.live) .c-app.off .ch-art, .aqua .channels:has(.c-command.live) .c-command.off .ch-art { opacity: 1; }
 .aqua .ch-art svg { display: block; width: 32px; height: 32px; }
 .aqua .channel.live { position: relative; padding: 0; background: none; }
 .aqua :is(.c-web.live ~ .c-web.live, .c-site.live ~ .c-site.live, .c-tab.live ~ .c-tab.live, .c-app.live ~ .c-app.live, .c-command.live ~ .c-command.live) { display: none; }

@@ -74,7 +74,7 @@
 /* Today: the list's second header, clear. */
 .aqua .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 3px 0 24px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); color: var(--k-fg); font: 400 11.5px/16px var(--k-font); }
 .aqua .margin-sidebar .today-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.aqua .margin-sidebar .clear { flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 6px; border-radius: 0; background: none; color: var(--k-muted); font: 400 11.5px/16px var(--k-font); opacity: 1; }
+.aqua .margin-sidebar .clear { flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 6px; border-radius: 0; background: none; color: light-dark(var(--k-muted), #d6d7dd); font: 400 11.5px/16px var(--k-font); opacity: 1; }
 .aqua .margin-sidebar .clear:hover { color: var(--k-fg); text-decoration: underline; }
 .aqua .margin-sidebar .clear:active { background: rgb(0 0 0 / 14%); }
 .aqua .margin-sidebar .clear:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px light-dark(#6b9ee6, #7fb0f2); }
