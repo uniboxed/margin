@@ -27,8 +27,7 @@
   "[m-scrolling]": "the list has a scroll bar that stays, so there is no knob to come and go",
   ".m-swiping": "the scroll bar is part of the list and slides with it",
   ".m-settling": "the scroll bar is part of the list and slides with it",
-  "[m-changed]": "a pin put back is there at once, so there is nothing to spring",
-  ".app": "look.css has a site's picture and an app's for every list"
+  "[m-changed]": "a pin put back is there at once, so there is nothing to spring"
  },
  "sidebar": {
   "[m-scrolling]": "the list has a scroll bar that stays, so the edge has no knob to make way for",

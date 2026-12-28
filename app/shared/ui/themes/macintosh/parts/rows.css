@@ -9,6 +9,8 @@
 /* A row: 24, its picture 16 and 8 in, its name 7 after it. */
 .macintosh :is(.tab, .pin, .folder, .split-row) { position: relative; isolation: isolate; flex: none; display: flex; align-items: center; gap: 7px; height: var(--rh); padding: 0 6px 0 8px; border: 0; border-radius: 0; outline: 0; background: var(--wht); color: var(--blk); box-shadow: none; font: 400 var(--k-size)/16px var(--k-font); text-decoration: none; }
 .macintosh :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; }
+/* (An app's has air round it: bigger, so it looks as big.) */
+.macintosh :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .macintosh :is(.tab, .pin, .folder, .split-pane-btn) .title { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .macintosh .pins :is(.pin.nested, .folder) { padding-left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
 .macintosh .tab.child-tab { padding-left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
