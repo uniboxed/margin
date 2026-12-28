@@ -35,7 +35,7 @@
 .liquid-glass .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
 .liquid-glass .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 30px; }
 .liquid-glass .spaces[m-crowded] .chip.iconless { --dot: color-mix(in srgb, var(--chip-color, var(--k-fg)) 62%, var(--k-fg)); }
-.liquid-glass .spaces[m-crowded] .chip-face::after { left: calc(50% - 2.500px); top: calc(50% - 2.500px); width: 5px; height: 5px; }
+.liquid-glass .spaces[m-crowded] .chip-face::after { left: 1px; right: 1px; top: calc(50% - 2.500px); width: auto; height: 5px; border-radius: 0; background: radial-gradient(circle closest-side, var(--dot) calc(100% - .5px), transparent); }
 .liquid-glass .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { opacity: 0; transform: scale(.3); }
 .liquid-glass .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 1; transform: none; }
 .arcadia.liquid-glass[m-starting] .spaces::before { content: ""; width: 96px; height: 14px; border-radius: 7px; background: var(--k-hover); }

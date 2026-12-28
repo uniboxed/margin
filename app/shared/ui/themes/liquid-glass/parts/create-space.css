@@ -21,7 +21,8 @@
 .liquid-glass .ns-input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); font: 450 13px/18px var(--k-font); }
 .liquid-glass :is(.ns-input, .ns-emoji)::placeholder { color: var(--k-muted); }
 .arcadia.liquid-glass .margin-sidebar .ns-field svg.ns-row-icon { flex: none; width: 17px; height: 17px; color: var(--k-muted); }
-.liquid-glass .ns-label { flex: none; }
+/* (The word goes in a sidebar too narrow for it and the profile's name.) */
+.liquid-glass .ns-label { flex: none; max-width: clamp(0px, (100% - 150px) * 999, 90px); overflow: hidden; white-space: nowrap; }
 .liquid-glass .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 28px; margin-left: auto; padding: 0 8px 0 11px; border-radius: 14px; background: var(--k-hover); color: inherit; font: 500 12px/16px var(--k-font); outline: 0; }
 .liquid-glass .ns-chip:hover { background: var(--k-press); }
 .liquid-glass .ns-chip:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
