@@ -1517,7 +1517,9 @@ const preview = {
   store: false,
   bar: createPreviewBar({
     onUse: () => usePreview(),
-    onCancel: (why) => { void endPreview(why === 'timeout' ? 'The preview ended by itself after 30 seconds; nothing changed.' : null); },
+    // (What Escape closes first: a menu, a question, a panel, the command bar, an editor or a name being typed.)
+    busy: () => popupOpen() || !!runtime?.ui.palette?.open || !!runtime?.busy(),
+    onCancel: (why) => { void endPreview(why === 'timeout' ? 'The preview ended by itself after 30 seconds without a click or a key. Nothing changed.' : null); },
   }),
 };
 /** Which of Settings' theme lines the preview and its save report on: Import's, Load Unpacked's, or a store theme's
