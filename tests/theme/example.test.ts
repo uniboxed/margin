@@ -387,7 +387,9 @@ for (const [name, engine] of ENGINES) {
 
       await t.test('the palette: SELECT DESTINATION, the > field focused, at most eight rows then it scrolls, driven from the keyboard', async () => {
         await mount();
-        // (Not by a click on the address: that edits the page's own, command-bar-address.test.ts.)
+        // (Not by a click on the address: that edits the page's own, command-bar-address.test.ts. The pointer off the
+        // list, where the test before leaves it: it selects the row it's on.)
+        await page.mouse.move(1430, 890);
         await ev(() => T.rtDispatch('palette.open'));
         assert.equal(await count('.palette'), 1);
         assert.deepEqual(await text('.palette-title'), ['SELECT DESTINATION']);
