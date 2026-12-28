@@ -37,6 +37,9 @@ const cartridge = (c1: number, c2: number, h1: number, down = 0): Paint => (l, c
 /** shadcn's other greys. */
 const greys = (c1: number, h1: number): Paint => (l, c) => (c < 0.012 && l > 0.05 && l < 0.999 ? [l, c1 * Math.min(1, (1 - l) * 9, l * 4), h1] : null);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
+/** Macintosh's two values as another screen has them: its icons, black and white over that, as dim, and what's said on the accent as its paper. */
+const tinted = (value: string, name: string, map: Record<string, string>, dim: string, paper: string): Choice => ({ ...scheme(value, name, swap(map)),
+  css: (css) => decl(decl(css, ['--bit'], (v) => `${v} brightness(${dim})`), ['--on-accent'], () => `oklch(from var(--accent) clamp(.2, (0.67 - l) * 1000, ${paper})`) });
 /** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
 const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
   (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c,\s*([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)
@@ -101,6 +104,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  macintosh: [
+    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#0a1420', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#20261a', '#ffffff': '#b4bfa0' }, '.72', '.79) .045 121')] },
+    { id: 'pattern', name: 'Desktop pattern', help: 'Between the windows, and in an empty space.', choices: [own(null, 'Each space its own'), ...['Gray', 'Light', 'Dark', 'Dots', 'Rain', 'Brick', 'Scale', 'Tile'].map((name) => own(name.toLowerCase(), name, (css) => `${css}.arcadia.macintosh.macintosh.macintosh,.macintosh :is(.mac-desk,.launcher-ground)[data-pattern][data-pattern]{--desk:var(--p-${name === 'Gray' ? 'desk' : name.toLowerCase()})}`))] },
+    { id: 'sites', name: 'Icons', help: 'Of sites and apps, and the signs of spaces.', choices: [own(null, 'Black and white'), own('color', 'In their colors', (css) => `${css}.macintosh :is(.avatar:not(.letter),.mac-sign,.opening-icon,m-pane-loader>img,.menu-icon svg){filter:none!important;mix-blend-mode:normal!important}.macintosh .mac-sign{background:none;color:inherit}.macintosh .mac-sign::after{content:none}`)] },
+  ],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {

@@ -1,6 +1,6 @@
 /* The bare desktop: its pattern, the pins on it as pictures with their names on plates, the Open box in the middle. */
 /* (Its points meet those of the joints: laid from the window's corner.) */
-.macintosh .launcher-ground { --lx: var(--card-left); --ly: calc(var(--card-top) + var(--k-lid)); position: absolute; left: calc(-1 * var(--lx)); top: calc(-1 * var(--ly)); right: 0; bottom: 0; background: var(--desk, var(--p-desk)); }
+.macintosh .launcher-ground { --lx: var(--card-left); --ly: calc(var(--card-top) + var(--k-lid)); position: absolute; left: calc(-1 * var(--lx)); top: calc(-1 * var(--ly)); right: 0; bottom: 0; background: var(--wash), var(--desk, var(--p-desk)); }
 .macintosh[data-side="right"] .launcher-ground { --lx: var(--card-far); }
 .macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .launcher-ground { --ly: var(--card-top); }
 .macintosh .launcher { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 24px 24px 40px; overflow-y: auto; overscroll-behavior: none; color: var(--blk); font: 400 16px/20px var(--k-font); }

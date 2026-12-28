@@ -25,7 +25,7 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .macintosh m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
 .macintosh m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
 .macintosh m-menu[m-keyboard] .tab-menu .menu-item:focus:not(.inert),
-.macintosh m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--blk); color: var(--wht); }
+.macintosh m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--accent); color: var(--on-accent); }
 .macintosh m-menu:not([m-keyboard]) .menu-item.confirming:hover > .menu-label, .macintosh m-menu[m-keyboard] .menu-item.confirming:focus > .menu-label { background: none; box-shadow: none; }
 .macintosh m-menu[m-keyboard] .tab-menu .menu-item.inert:focus { box-shadow: inset 0 0 0 1px var(--blk); }
 /* The one from +: over the bar of spaces, the cell under it black. */

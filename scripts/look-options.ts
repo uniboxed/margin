@@ -43,6 +43,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'dots.letters': 'dotted letters in var(--matrix)',
   'metro.tilecolor': 'a tile\'s color as --tile',
   'aqua.pattern': 'its pinstripes as --stripes',
+  'macintosh.palette': 'its two values written out, #000000 and #ffffff, its icons\' filter as --bit',
+  'macintosh.pattern': 'its desktop as var(--desk) on .mac-desk and .launcher-ground, its patterns as --p-gray to --p-tile',
+  'macintosh.sites': 'icons as .avatar, a space\'s sign as .mac-sign',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

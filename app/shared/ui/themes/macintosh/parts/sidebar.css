@@ -25,7 +25,7 @@
 /* The menu bar: 19 and a line, across the window; an open menu's word is turned over. */
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--blk); background: var(--wht); color: var(--blk); }
 .macintosh .strip-menu { flex: none; height: 19px; padding: 0 8px 1px 7px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); white-space: nowrap; }
-.macintosh .strip-menu:active, .macintosh .strip[data-menu="add"] > .of-add, .macintosh .strip[data-menu="space"] > .of-space, .macintosh .strip:is([data-menu="tab"], [data-menu="pin"], [data-menu="favorite"]) > .of-tab { background: var(--blk); color: var(--wht); }
+.macintosh .strip-menu:active, .macintosh .strip[data-menu="add"] > .of-add, .macintosh .strip[data-menu="space"] > .of-space, .macintosh .strip:is([data-menu="tab"], [data-menu="pin"], [data-menu="favorite"]) > .of-tab { background: var(--accent); color: var(--on-accent); }
 .macintosh .strip:not([data-menu]) > .strip-menu:hover:not(:active) { background: var(--dotted); }
 .macintosh .strip-menu:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 

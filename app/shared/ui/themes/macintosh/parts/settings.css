@@ -7,7 +7,7 @@
 .macintosh .category-icon { display: block; width: 32px; height: 32px; }
 .macintosh .category-icon svg { display: block; }
 .macintosh .category-label { max-width: 108px; padding: 0 3px; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.macintosh .settings-category.selected :is(.category-icon, .category-label) { background: var(--blk); color: var(--wht); }
+.macintosh .settings-category.selected :is(.category-icon, .category-label) { background: var(--accent); color: var(--on-accent); }
 .macintosh .settings-category:hover:not(.selected) { background: var(--dotted); }
 .macintosh .settings-category:active :is(.category-icon, .category-label) { background: var(--blk); color: var(--wht); }
 .macintosh .settings-category:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }

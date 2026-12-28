@@ -43,19 +43,24 @@
   /* A scroll bar's hollow arrows, a point a step. */
   --up: linear-gradient(var(--wht) 0 0) 8px 4px / 1px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 5px / 3px 1px no-repeat, linear-gradient(var(--wht) 0 0) 6px 6px / 5px 1px no-repeat, linear-gradient(var(--wht) 0 0) 5px 7px / 7px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 8px / 3px 4px no-repeat, linear-gradient(var(--blk) 0 0) 8px 3px / 1px 1px no-repeat, linear-gradient(var(--blk) 0 0) 7px 4px / 3px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 5px / 5px 1px no-repeat, linear-gradient(var(--blk) 0 0) 5px 6px / 7px 1px no-repeat, linear-gradient(var(--blk) 0 0) 4px 7px / 9px 1px no-repeat, linear-gradient(var(--blk) 0 0) 3px 8px / 11px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 9px / 5px 4px no-repeat;
   --down: linear-gradient(var(--wht) 0 0) 8px 11px / 1px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 10px / 3px 1px no-repeat, linear-gradient(var(--wht) 0 0) 6px 9px / 5px 1px no-repeat, linear-gradient(var(--wht) 0 0) 5px 8px / 7px 1px no-repeat, linear-gradient(var(--wht) 0 0) 7px 4px / 3px 4px no-repeat, linear-gradient(var(--blk) 0 0) 8px 12px / 1px 1px no-repeat, linear-gradient(var(--blk) 0 0) 7px 11px / 3px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 10px / 5px 1px no-repeat, linear-gradient(var(--blk) 0 0) 5px 9px / 7px 1px no-repeat, linear-gradient(var(--blk) 0 0) 4px 8px / 9px 1px no-repeat, linear-gradient(var(--blk) 0 0) 3px 7px / 11px 1px no-repeat, linear-gradient(var(--blk) 0 0) 6px 3px / 5px 4px no-repeat;
-  --cross: linear-gradient(var(--blk) 0 0) 0px 0px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 0px 9px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 1px 1px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 1px 8px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 2px 2px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 2px 7px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 3px 3px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 3px 6px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 4px 4px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 4px 5px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 5px 4px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 5px 5px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 6px 3px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 6px 6px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 7px 2px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 7px 7px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 8px 1px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 8px 8px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 9px 0px / 1px 1px no-repeat,linear-gradient(var(--blk) 0 0) 9px 9px / 1px 1px no-repeat;
+  --cross: linear-gradient(var(--accent) 0 0) 0px 0px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 0px 9px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 1px 1px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 1px 8px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 2px 2px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 2px 7px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 3px 3px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 3px 6px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 4px 4px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 4px 5px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 5px 4px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 5px 5px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 6px 3px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 6px 6px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 7px 2px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 7px 7px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 8px 1px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 8px 8px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 9px 0px / 1px 1px no-repeat,linear-gradient(var(--accent) 0 0) 9px 9px / 1px 1px no-repeat;
   --tri: conic-gradient(from -45deg at 50% 100%, var(--blk) 90deg, transparent 0);
   --face: linear-gradient(var(--wht) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat, linear-gradient(var(--wht) 0 0) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat, linear-gradient(var(--wht) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
   --face-on: linear-gradient(var(--blk) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat, linear-gradient(var(--blk) 0 0) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat, linear-gradient(var(--blk) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
   --win: 0 0 0 1px var(--blk), 1px 1px 0 1px var(--blk);
-  --rh: round(var(--k-row), 2px);
+  --rh: max(round(var(--k-row), 2px), calc(var(--k-size) * 1.16));
   /* What the looks' shared rules read (looks/base.css). */
   --k-font: Carouge, Geneva, system-ui, sans-serif;
   --k-tint: 0%;
+  --k-tint-dark: 0%;
+  /* The space's color over the desktop: none, till someone asks for it. */
+  --wash: linear-gradient(light-dark(color-mix(in srgb, var(--space-color) var(--k-tint), transparent), color-mix(in srgb, var(--space-color) var(--k-tint-dark), transparent)) 0 0);
   --k-base-light: #ffffff;
   --k-base-dark: #000000;
   --k-own: 0%;
   --k-accent: var(--blk);
+  /* (What's said on it: the paper, or what reads on a color someone picked.) */
+  --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0);
   --k-fg: var(--blk);
   --k-muted: var(--blk);
   --k-hover: transparent;
@@ -102,8 +107,8 @@
   --k-inset: 8px;
   --k-lid: 44px;
   /* What Margin draws itself. */
-  --own-paper: var(--wht); --own-ink: var(--blk); --own-line: var(--blk); --own-surface: var(--wht); --own-key: var(--blk); --own-on-key: var(--wht); --own-lift: 1px 1px 0 var(--blk); --own-r: 0px; --own-edge: 1px solid var(--blk); --own-font: Carouge, Geneva, system-ui, sans-serif;
-  --own-button: var(--wht); --own-on-button: var(--blk); --own-button-r: 0px; --own-button-edge: 1px solid var(--blk); --own-main: var(--blk); --own-on-main: var(--wht); --own-bar: var(--wht); --own-on-bar: var(--blk);
+  --own-paper: var(--wht); --own-ink: var(--blk); --own-line: var(--blk); --own-surface: var(--wht); --own-key: var(--accent); --own-on-key: var(--on-accent); --own-lift: 1px 1px 0 var(--blk); --own-r: 0px; --own-edge: 1px solid var(--blk); --own-font: var(--k-font);
+  --own-button: var(--wht); --own-on-button: var(--blk); --own-button-r: 0px; --own-button-edge: 1px solid var(--blk); --own-main: var(--accent); --own-on-main: var(--on-accent); --own-bar: var(--wht); --own-on-bar: var(--blk);
   font: 400 16px/16px var(--k-font);
   font-synthesis: none;
   font-kerning: none;
@@ -120,7 +125,7 @@
    everywhere. A space's own background takes its place. */
 .macintosh .mac-desk {
   --l: var(--card-left); --r: calc(100% - var(--card-far) + var(--k-slid, 0px)); --t: calc(var(--card-top) + var(--k-lid)); --b: calc(100% - var(--card-inset));
-  position: absolute; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--desk, var(--p-desk));
+  position: absolute; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--wash), var(--desk, var(--p-desk));
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--t), var(--r) var(--t), var(--r) var(--b), var(--l) var(--b), var(--l) var(--t));
 }
 .macintosh[data-side="right"] .mac-desk { --l: calc(var(--card-far) - var(--k-slid, 0px)); --r: calc(100% - var(--card-left)); }
@@ -149,7 +154,7 @@
 /* A push button: 20 high, 59 wide at least; turned over while it's pressed. `.mb-go`: what the Return key does. */
 .macintosh .mb { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 59px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
 .macintosh .mb::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
-.macintosh .mb-go::after { content: ""; position: absolute; inset: -4px; background: var(--blk); clip-path: var(--ring); pointer-events: none; }
+.macintosh .mb-go::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
 .macintosh .mb:enabled:active { background: var(--face-on); color: var(--wht); }
 .macintosh .mb:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
 .macintosh .mb:is(:disabled, [aria-disabled="true"]) { color: transparent; background: var(--dim-word) text, var(--face); }
@@ -220,7 +225,7 @@
   .ui-window { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
   .ui-button { position: relative; isolation: isolate; box-sizing: border-box; min-height: 20px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); text-align: center; white-space: nowrap; }
   .ui-button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
-  .ui-main::after { content: ""; position: absolute; inset: -4px; background: var(--blk); clip-path: var(--ring); pointer-events: none; }
+  .ui-main::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
   .ui-button:hover { background: var(--face); }
   .ui-button:enabled:active { transform: none; background: var(--face-on); color: var(--wht); }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
