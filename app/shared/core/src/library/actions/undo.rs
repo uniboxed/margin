@@ -85,7 +85,7 @@ pub struct Undo {
 impl Undo {
     /// An action (its name, its payload) just done, before it's stored: kept when the person asked for it and it can be
     /// undone. `before`: a record as it's stored now.
-    pub fn note(
+    pub fn keep(
         &mut self,
         s: &LibState,
         (action, payload): (&str, &Value),
