@@ -48,7 +48,7 @@ black at the top and left, white at the bottom and right.
 | Space editor, a site's panel, colours | the Inspector and the Colors panel |
 | A question | the attention panel: an empty black bar, a picture, an etched line, words centred ([Log Out](https://guidebookgallery.org/pics/gui/startupshutdown/logout/openstep42.png)) |
 | A folder's card | the next column of the [browser](https://guidebookgallery.org/pics/gui/interface/dialogs/openfile/openstep42.png) |
-| Loading | the spinning disc |
+| Loading | the spinning disc on the workspace; an app that's opening: its Dock tile white, its picture faint |
 
 Rules from [OpenStep User Interface Guidelines, 1996](https://www.gnustep.org/resources/documentation/OpenStepUserInterfaceGuidelines.pdf); sizes checked against
 [GNUstep's drawing code](https://raw.githubusercontent.com/gnustep/libs-gui/master/Source/GSThemeDrawing.m).

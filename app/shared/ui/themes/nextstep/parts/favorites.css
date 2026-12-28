@@ -8,8 +8,8 @@
 .nextstep .favorite-tile:is(.open, .active) .nx-dots { display: none; }
 .nextstep .favorite-tile:is(.active, .m-pressed, :active) { background: #ffffff; }
 .nextstep .favorite-tile.muted .avatar { opacity: 0.6; }
-.nextstep .nx-cap { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 13px; padding: 0 3px; overflow: hidden; border: 1px solid #000000; background: #000000; box-shadow: inset 1px 1px 0 #aaaaaa; color: #ffffff; font-size: 11px; line-height: 12px; text-align: center; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; }
-.nextstep .favorite-tile:is(:hover, :focus-visible) .nx-cap, .nextstep .nx-cap.m-renaming { visibility: visible; }
+.nextstep .nx-cap { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 13px; padding: 0 3px; overflow: hidden; border: 1px solid #000000; background: #000000; box-shadow: inset 1px 1px 0 #aaaaaa; color: #ffffff; font-size: 11px; line-height: 12px; text-align: center; white-space: nowrap; text-overflow: ellipsis; opacity: 0; }
+.nextstep .favorite-tile:is(:hover, :focus-visible) .nx-cap, .nextstep .nx-cap.m-renaming { opacity: 1; }
 .nextstep .nx-cap.m-renaming { background: #ffffff; color: #000000; --mark: #aaaaaa; }
 .nextstep .favorite-tile:focus-visible::after { content: ""; position: absolute; inset: 2px; box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3px #000000; }
 .nextstep .favorite-tile > .fav-sound { all: unset; position: absolute; z-index: 1; right: 3px; bottom: 3px; display: grid; place-items: center; width: 18px; height: 18px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }

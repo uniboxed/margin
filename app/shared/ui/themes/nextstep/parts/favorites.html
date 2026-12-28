@@ -9,7 +9,7 @@
           <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
         </m-if>
         <span class="nx-dots" aria-hidden="true"></span>
-        <span class="nx-cap" aria-hidden="true" m-rename="favorite">{{fav.title}}</span>
+        <span class="nx-cap" m-rename="favorite">{{fav.title}}</span>
         <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon"></svg></button></m-if>
         <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
       </a>
