@@ -14,7 +14,11 @@
 .gray .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--words); caret-color: var(--words); font: 13px/16px var(--k-font); }
 .gray .palette .query::placeholder { color: var(--grayed); }
 .gray .palette .site-pill { flex: none; padding: 1px 6px 2px; background: var(--site); color: var(--site-ink, #ffffff); font-weight: 700; white-space: nowrap; }
-.gray .palette .site-hint { flex: none; padding: 0; border-radius: 0; background: none; font: inherit; color: var(--quiet); white-space: nowrap; }
+/* (White on the site's color, a middling one a little darker under it, or black on a light one.) */
+@supports (color: oklch(from red l c h)) {
+  .gray .palette .site-pill { background: oklch(from var(--site) calc(l - max(0, min(l - 0.55, (0.76 - l) * 1000))) c h); color: oklch(from var(--site) calc((0.76 - l) * 1000) 0 0); }
+}
+.gray .palette .site-hint { flex: none; padding: 2px 0; border-radius: 0; background: none; font: inherit; color: var(--quiet); white-space: nowrap; }
 .gray .palette .site-hint:hover { color: var(--words); }
 .gray .palette .site-hint:active kbd { box-shadow: var(--thin-down); }
 .gray .palette .site-hint kbd { margin-left: 4px; padding: 0 5px 1px; background: var(--face); box-shadow: var(--thin-up); color: var(--words); font: inherit; }

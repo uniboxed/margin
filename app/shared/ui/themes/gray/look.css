@@ -245,6 +245,11 @@
   .k-green { fill: light-dark(#7ed08a, #3c8a4a); }
 }
 
+/* A site with no picture: its letter white on the site's color, black on one too light for it. */
+@supports (color: oklch(from red l c h)) {
+  .arcadia.gray :is(.avatar, .mini-art).letter { color: oklch(from var(--letter, #636e72) calc((0.58 - l) * 1000) 0 0); }
+  .arcadia.gray .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { color: transparent; }
+}
 /* Its icons' insides, in the sixteen colours of the day. */
 /* (--paper: none in a row that's chosen, where the outline is white and a white inside would hide it.) */
 .arcadia.gray .k-2 { fill: var(--paper, light-dark(#fff, #5d5d62)); }

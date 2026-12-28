@@ -10,10 +10,12 @@
   .item i { width: 24px; height: 24px; background: none; }
   .item:is(:hover, :focus-visible) { background: var(--navy); outline: 1px dotted var(--dots); outline-offset: -1px; &, small { color: var(--navy-words); } }
   section + section { border-top: 1px dotted var(--k-line); }
-  .ui-switch { width: 13px; height: 13px; margin: 0 6px; padding: 0; border-radius: 0; background: var(--list); box-shadow: var(--down); }
+  /* (A check box of 13, pressed a little around it too.) */
+  .ui-switch { position: relative; width: 21px; height: 21px; margin: 0 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-switch::before { content: ""; position: absolute; left: 4px; top: 4px; width: 13px; height: 13px; background: var(--list); box-shadow: var(--down); }
   .ui-switch::after { content: none; }
-  .ui-switch.ui-on { background: var(--tick), var(--list); }
-  .ui-switch:focus-visible { outline: 1px dotted var(--words); outline-offset: 2px; }
+  .ui-switch.ui-on::before { background: var(--tick), var(--list); }
+  .ui-switch:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
   .ui-tool { min-width: 22px; height: 22px; padding: 0 5px; line-height: 20px; }
   .ui-foot { gap: 6px; padding-top: 8px; }
 }
