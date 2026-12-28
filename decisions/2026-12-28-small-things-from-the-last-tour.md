@@ -7,6 +7,12 @@ Seen while going through the app on the real screen.
 - **The command bar half behind a preview card** in Ubuntu, KDE Plasma, Macintosh and Carbon, whose bars reach over its header or edge: its layer (`.palette-layer`, 5) lay under the card's (50) in every theme. It's 55 now, under a toast's 60.
 - **No icon for Phone, Notes, Books or Margin's own Settings in Macintosh:** its one-bit pictures were cut at half brightness, where a white sign on a yellow or a green tile is all white. They're cut at 0.82 now (`--bit-pic`), tried on 27 apps' icons: of some with a gray sign on black (Warp, Calculator) only the tile is left.
 - **Material: the mark of a space without an icon** had its pill's own green while the space was in front. It's in the pill's ink then.
+- **A small window dragged a second time** jumped back to where it had first come up, and went on from there: the bar kept the place it was
+  laid out at and took each drag's start from it. It keeps where its window is now, so its menu opened after a drag, and its Desktop
+  shown again, have it in the right place at once too. Without the calls that place it (public functions only) it's laid out again as the window moves;
+  it stayed behind before.
+- **A press on a small window's bar with another app's window over it** brought up the bar alone, its page still behind. The whole window comes in
+  front with the keys now, as from any title bar; not for its own three buttons, nor with ⌘ held.
 
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 

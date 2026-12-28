@@ -50,6 +50,12 @@ func quickBarTests() {
     if case .hide = step(false, nil, strip) {} else { check("quick bar: without the calls, a box not its size hides it (a spring can't be followed)", false, "\(step(false, nil, strip))") }
     check("quick bar: without the calls, a new size that holds: laid out again (a resize over)", step(false, nil, wider, stable: true) == .rebase(wider))
     check("quick bar: without the calls, at rest: placed", step(false, nil, base) == .transform(rest, springing: false))
+    check("quick bar: without the calls, its window moved: laid out there", step(false, nil, moved) == .rebase(moved))
+    // (A second drag started from where the window was first, and the window jumped there: the real Mac, 2026-12-28.)
+    check("quick bar: its window moved: the next drag, and the bar laid out again, start from there", M.placed(base, step(true, M.placement(moved.origin), moved), drawn: moved) == moved)
+    check("quick bar: in the strip, mid-spring, hidden or resized: its place as it was",
+          M.placed(base, step(true, spring, strip), drawn: strip) == base && M.placed(base, step(true, rest, moved, onScreen: false), drawn: moved) == base
+          && M.placed(base, step(true, rest, nil), drawn: nil) == base && M.placed(base, step(true, M.placement(wider.origin), wider), drawn: wider) == base)
 
     // ---- how often it looks ----
     var pace = QuickBarPace()

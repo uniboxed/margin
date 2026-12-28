@@ -88,10 +88,21 @@ nonisolated enum QuickBarMath {
             guard let t = transform(drawn: drawn, real: base.size) else { return .keep }
             return .transform(t, springing: true)
         }
-        if same(drawn.size, base.size) { return .transform(placement(drawn.origin), springing: false) }
+        if same(drawn.size, base.size) {
+            // (Moved, and no call to place the bar there by: laid out there.)
+            if !canFollow, abs(drawn.minX - base.minX) >= 0.5 || abs(drawn.minY - base.minY) >= 0.5 { return .rebase(drawn) }
+            return .transform(placement(drawn.origin), springing: false)
+        }
         // (Another size: a resize, or, without the composed transform to tell, maybe a spring.)
         if canFollow || stable { return .rebase(drawn) }
         return .hide("its window's box isn't its size (a spring, without the calls to follow it)")
+    }
+
+    // The window's frame once that look is done: where it was moved to. A drag starts from there, and the bar is laid out
+    // there again (its menu opened, its Desktop shown again).
+    static func placed(_ base: CGRect, _ step: Step, drawn: CGRect?) -> CGRect {
+        guard case .transform(_, springing: false) = step, let drawn else { return base }
+        return CGRect(origin: drawn.origin, size: base.size)
     }
 }
 
@@ -163,6 +174,13 @@ nonisolated enum QuickBarAX {
         var at = p
         guard let v = AXValueCreate(.cgPoint, &at) else { return false }
         return AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) == .success
+    }
+
+    static func raise(_ w: AXUIElement) -> Bool {
+        AXUIElementSetMessagingTimeout(w, pressWithin)
+        defer { AXUIElementSetMessagingTimeout(w, moveWithin) }
+        let main = AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue) == .success
+        return AXUIElementPerformAction(w, kAXRaiseAction as CFString) == .success || main
     }
 
     // Its window's moves give up soon, the next one is on its way; one of its buttons is waited for.
@@ -237,7 +255,7 @@ final class QuickBarPanel: NSPanel {
 // The follower's state, shared between its queue and the main thread.
 private final class QuickBarFollow: @unchecked Sendable {
     let lock = NSLock()
-    var base = CGRect.zero // the window's frame the bar is laid out at (top left)
+    var base = CGRect.zero // the window's frame: its size the one the bar is laid out at, its place the last one seen at rest or moved (top left)
     var visible = false
     var rebasing = false // the main thread laying it out again: the follower holds off
     var springing = false
@@ -301,7 +319,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private let hand = QuickBarHand()
     private var chrome = QuickBarMath.defaultChrome
     private var room: CGFloat?
-    private var buttons: [(rect: CGRect, drags: Bool)] = [] // (`drags`: its field, which most of the bar is)
+    private var buttons: [(rect: CGRect, kind: ButtonKind)] = []
+    private enum ButtonKind: Int { case button, field, own } // (`field`: most of the bar, it drags the window too; `own`: its window's three)
     private var drag: (start: CGPoint, origin: CGPoint, moving: Bool)?
     private let follow = QuickBarFollow()
     private var timer: QuickBarTimer?
@@ -396,8 +415,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             keys(body["on"] as? Bool == true)
         case "buttons":
             buttons = (body["rects"] as? [[Any]] ?? []).compactMap { r in
-                guard r.count == 5, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]), let drags = num(r[4]) else { return nil }
-                return (CGRect(x: x, y: y, width: w, height: h), drags != 0)
+                guard r.count == 5, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]), let kind = num(r[4]) else { return nil }
+                return (CGRect(x: x, y: y, width: w, height: h), ButtonKind(rawValue: Int(kind)) ?? .button)
             }
         case "log":
             if let text = body["text"] as? String { Diagnostics.note("quick bar's page: \(text.prefix(300))") }
@@ -441,8 +460,20 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         }
     }
 
+    // Its window in front with the keys, if it isn't: its app first, else it's raised only as far as under the window of the
+    // app that was in front.
+    private func comesFront() {
+        guard let ax, let owner, !owner.isFront(self) else { return }
+        let (pid, window) = (pid, window), alone = owner.becomesFront(pid, window)
+        hand.press { [weak owner] in
+            let raised = QuickBarAX.raise(ax)
+            DispatchQueue.main.async { MainActor.assumeIsolated { if alone || raised { owner?.takesKeys(pid, window, alone) } } }
+        }
+    }
+
     // A press on the bar: one of its buttons is the page's; anywhere else it drags the window (Accessibility), the
     // follower bringing the bar along. On its field, most of the bar, it does once it has moved: no press then.
+    // And as on any window's title bar it brings the window in front, but for its own three buttons, or with ⌘ held.
     nonisolated static let slop: CGFloat = 4
     private func pressed(_ phase: String, at: CGPoint, local: CGPoint) {
         stir()
@@ -450,7 +481,10 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         case "began":
             let on = buttons.first { $0.rect.insetBy(dx: -2, dy: -2).contains(local) }
             if on == nil { tell(#"{"type":"pressOutside"}"#) }
-            drag = on == nil || on?.drags == true ? (at, follow.with { $0.base.origin }, on == nil) : nil
+            // (Else the bar alone comes up over the app in front, its page still behind that: 2026-12-28.)
+            NSApp.preventWindowOrdering()
+            if on?.kind != .own, !NSEvent.modifierFlags.contains(.command) { comesFront() }
+            drag = on == nil || on?.kind == .field ? (at, follow.with { $0.base.origin }, on == nil) : nil
         case "moved":
             if let d = drag, !d.moving {
                 guard hypot(at.x - d.start.x, at.y - d.start.y) > Self.slop else { return }
@@ -616,6 +650,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 if !stable || onScreen != f.lastOn { f.pace.stir(at: now) }
                 (f.lastDrawn, f.lastOn) = (drawn, onScreen)
                 let step = QuickBarMath.step(canFollow: canFollow, composed: composed, drawn: drawn, onScreen: onScreen, base: f.base, displays: displays, stable: stable)
+                f.base = QuickBarMath.placed(f.base, step, drawn: drawn)
                 var changed: Bool?
                 if case .transform(_, let springing) = step, springing != f.springing { f.springing = springing; changed = springing }
                 return (step, f.visible, changed)
@@ -874,10 +909,12 @@ final class QuickBars {
         return bars.values.first { $0.window == number }?.quickId
     }
 
-    func refresh(_ bar: QuickBarController) {
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        bar.focus(self.front(appPid: front) == bar.quickId)
-    }
+    func refresh(_ bar: QuickBarController) { bar.focus(isFront(bar)) }
+    func isFront(_ bar: QuickBarController) -> Bool { front(appPid: NSWorkspace.shared.frontmostApplication?.processIdentifier) == bar.quickId }
+    // An app the front one for a window of its, none moved (false: there's no call for it); that window its key one, `alone`, or
+    // the app the front one with all it has.
+    var becomesFront: (pid_t, Int) -> Bool = { _, _ in false }
+    var takesKeys: (_ pid: pid_t, _ window: Int, _ alone: Bool) -> Void = { _, _, _ in }
 
     // ---- its app and the Spaces: each bar ordered and told its focus again ----
 

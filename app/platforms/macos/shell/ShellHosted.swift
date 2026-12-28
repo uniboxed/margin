@@ -341,6 +341,10 @@ extension Shell {
         bars.cleanTheme = { [weak self] package in self?.builtinThemes.clean(package) }
         bars.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         bars.perform = { [weak self] id, name, arg in self?.quickBarPressed(id, name, arg) }
+        bars.becomesFront = { [weak self] pid, window in self?.host?.sys.becomesFront(pid: pid, window: window) == true }
+        bars.takesKeys = { [weak self] pid, window, alone in
+            if alone { self?.host?.sys.takesKeys(pid: pid, window: window) } else { self?.host?.givesFront(to: pid) }
+        }
         bars.onWindows = { [weak self] numbers in
             self?.host?.quickWindows = numbers
             self?.updateHostedKeys()

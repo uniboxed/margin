@@ -4,7 +4,8 @@
 // - asked of the app (webkit.messageHandlers.margin, a promise of the reply): `hello` (the theme's package, its
 //   settings, Margin's profiles' names), and said: `ready`, `perform` (the bar's buttons, `quickBar.*`), `size` (the
 //   room it needs: its menu open), `keys` (its menu's field wants them, or lets go), `buttons` (where its buttons are,
-//   and whether one is its field: a press anywhere else drags the window, one on the field once it moves), `log`;
+//   and whether one is its field, 1, or one of its window's own, 2: a press anywhere else drags the window, one on the
+//   field once it moves; the window's own act without it coming in front), `log`;
 // - told by the app (`marginQuickBar.receive(json)`): `quickBar` (the core's bar; null: gone), `quickBarRoom` (the
 //   toolbar's height it covers and the window's corner radius), `quickBarFocus` (its window has the keys or not),
 //   `quickBarHover` (the pointer's place on it; none: it left), `quickBarDragged` (the press on it is a drag of the window),
@@ -42,9 +43,10 @@ let lastButtons = '';
 // Where its buttons are, said when it changes (the app drags the window from anywhere else on the bar).
 function sayButtons() {
   const field = bar?.view.actionElements('quickBar.copy') ?? [];
+  const own = ['close', 'minimize', 'zoom'].flatMap((name) => bar?.view.actionElements(`quickBar.${name}`) ?? []);
   const rects = [...document.querySelectorAll('m-quick-bar :is(button, [role="menu"])')].map((b) => {
     const r = b.getBoundingClientRect();
-    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), field.includes(b) ? 1 : 0];
+    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), field.includes(b) ? 1 : own.includes(b) ? 2 : 0];
   }).filter((r) => r[2] > 0 && r[3] > 0);
   const text = JSON.stringify(rects);
   if (text === lastButtons) return;

@@ -169,7 +169,8 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   (`SLSGetCatenatedWindowTransform`, row 46 of PRIVATE-APIS.md) is the cheap gate; only while it changes is the
   window's drawn box read (the window list) and the bar's own transform set to lie over its top at its scale
   (`SLSSetWindowTransform` on Margin's panel, row 47). Moved by a drag of the bar (Accessibility moves the window: 1.6 ms
-  a step on Safari 27.2, the bar following it), resized by Safari's own edges (the bar laid out again), sprung into
+  a step on Safari 27.2, the bar following it; the next drag starts from there), brought in front by a press on the bar (its
+  app, then its window raised; not by its own three buttons, nor with ⌘ held), resized by Safari's own edges (the bar laid out again), sprung into
   Stage Manager's strip and out (the bar on its thumbnail, taking no press there), covered by other apps (an ordinary
   window, ordered just above Safari's, and again for about a second after a press or another app in front: Safari raises
   its window a moment later), hidden with it (minimized, its app hidden, another Space, full screen, closed) and back
