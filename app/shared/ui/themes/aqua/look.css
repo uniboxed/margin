@@ -141,11 +141,12 @@
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { visibility: hidden; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { content: ""; visibility: visible; position: absolute; inset: calc(6px - var(--k-strip)) 0 0; border-radius: 8px 8px 0 0; outline: inherit; box-shadow: inherit; }
 .arcadia.aqua .card-edge > * { visibility: visible; }
-/* (Beside the Library it goes with its page.) */
-.arcadia.aqua:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { transform: translateX(var(--card-shift)); translate: var(--m-library-offset, none); }
-.arcadia.aqua[data-side="right"]:is(.library-open, [m-library-swipe])[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { transform: translateX(calc(-1 * var(--card-shift))); }
-.arcadia.aqua:is(.library-open, [m-library-swipe]):not([m-page-slides], [m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { margin-left: var(--card-shift); width: calc(100vw - 100% - 8px - var(--card-shift)); }
-.arcadia.aqua[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-page-slides], [m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { margin: 0 var(--card-shift) 0 0; }
+/* (The Library's drawer comes out from under the toolbar, which stays where it is: only the page goes with the drawer's
+   edge, and each then has an edge of its own. With Spaces, as wide as the room, the toolbar goes with its page too.) */
+.arcadia.aqua:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { top: 0; border-radius: 0; }
+.arcadia.aqua:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .strip-box { outline: 1px solid light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); clip-path: inset(-1px -1px 0); }
+.arcadia.aqua:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { transform: translateX(calc(var(--card-shift) * var(--lib-wide, 0))); }
+.arcadia.aqua[data-side="right"]:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { transform: translateX(calc(-1 * var(--card-shift) * var(--lib-wide, 0))); }
 
 /* The desktop over the drawer moves the window. */
 .aqua .corner { display: none; }

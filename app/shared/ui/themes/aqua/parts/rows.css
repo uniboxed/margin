@@ -135,3 +135,4 @@
 .aqua.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; padding-left: 23px; color: var(--k-muted); line-height: calc(var(--k-row) - 3px); }
 .arcadia.aqua[m-starting] .tabs::after { content: ""; flex: none; height: 9px; margin: 9px 60px 0 24px; background: var(--k-press); }
 .arcadia.aqua.creating .margin-sidebar .space-pane { display: none; }
+@media (prefers-contrast: more) { .aqua .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
