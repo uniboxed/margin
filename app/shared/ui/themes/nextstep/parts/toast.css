@@ -1,0 +1,13 @@
+/* A toast: there at once, gone at once. */
+.nextstep .toast-slot { position: fixed; top: calc(var(--card-top) + var(--k-lid) + 12px); right: calc(var(--card-far) + 12px); z-index: 60; pointer-events: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--card-top) + 12px); }
+.nextstep .toast-pill { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 16px; min-width: 190px; max-width: min(420px, 100vw - 32px); min-height: 54px; padding: 21px 10px 5px 12px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); color: var(--n-fg); font: 13px/18px var(--n-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.nextstep .nx-tbar { position: absolute; left: 0; right: 0; top: 0; height: 14px; border-bottom: 1px solid #000000; background: var(--n-bar2); box-shadow: var(--n-bar-gray); }
+.nextstep .toast-text { flex: 1; min-width: 0; }
+.nextstep .toast-pill .toast-action { all: unset; box-sizing: border-box; flex: none; min-width: 70px; height: 24px; padding: 0 12px 1px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/22px var(--n-font); text-align: center; white-space: nowrap; cursor: default; pointer-events: auto; }
+.nextstep .toast-pill .toast-action:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; }
+.nextstep .toast-pill .toast-action:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+.nextstep .toast-pill .toast-action:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.arcadia.nextstep m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 364px); }
+.arcadia.nextstep[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 12px); }
+.arcadia.nextstep[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 364px); }

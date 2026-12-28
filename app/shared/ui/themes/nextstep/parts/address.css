@@ -17,9 +17,14 @@
 .nextstep .nx-site .knob { fill: var(--n-face); }
 .nextstep .address-tool:is(:hover, :focus-visible, :active) .nx-site .knob { fill: #ffffff; }
 /* Margin's own site keys in the same place (its extensions' too), as small keys. */
-.nextstep m-site-tools { height: 18px; }
-.nextstep m-site-tools button { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
-.nextstep m-site-tools button:is(:hover, :focus-visible, [aria-expanded="true"], [aria-busy="true"]) { background: var(--n-grain-hover); color: #000000; }
+.arcadia.nextstep .address-bar m-site-tools { top: 3px; right: 3px; height: 18px; transform: none; }
+.arcadia.nextstep .address-bar m-site-tools button { width: 20px; height: 18px; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+.arcadia.nextstep .address-bar m-site-tools button:is(:hover, :focus-visible, [aria-expanded="true"], [aria-busy="true"]) { background: var(--n-grain-hover); color: #000000; outline: none; }
+.arcadia.nextstep .address-bar m-site-tools button:active { background: var(--n-sel); box-shadow: var(--n-down); transform: none; }
+.arcadia.nextstep .address-bar m-site-tools :is(svg, m-ext-icon) { width: 14px; height: 14px; opacity: 1; }
+.arcadia.nextstep[m-site-tools] .address-bar { --tools-width: 20px; }
+.arcadia.nextstep[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 40px; }
+.arcadia.nextstep[m-site-tools] .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 60px; }
 .arcadia.nextstep[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 6px); }
 .arcadia.nextstep[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 26px); }
 .arcadia.nextstep[m-site-tools] .margin-sidebar .address-tools { right: calc(var(--tools-width) + 3px); }

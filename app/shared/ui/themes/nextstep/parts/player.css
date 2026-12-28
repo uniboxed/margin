@@ -21,21 +21,25 @@
 /* What's paused: the light goes out of its words. */
 .nextstep .mini-card.paused .mini-info { color: #a4a4bc; }
 .nextstep .mini-card.paused .mini-sub { color: #a4a4bc; }
-/* Several at once: a row each, the quiet ones gray. */
-.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-card { position: relative; flex-direction: row; align-items: center; height: 39px; padding: 6px 4px 0 6px; }
-.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-info { flex: 1; min-width: 0; width: auto; height: 30px; padding: 0 5px; }
-.nextstep .mini-deck:has(.mini-card + .mini-card) :is(.mini-sub, .mini-btn:not(.nx-work, .mini-volume), .mini-dismiss) { display: none; }
-.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-controls { grid-auto-columns: 26px; margin: 0 0 0 3px; }
+/* Several at once: each its well and its keys, the paused ones gray; the third looks out from below. */
+.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-card { position: relative; height: 54px; padding: 5px 7px 0; }
+.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-info { height: 22px; padding: 0 5px; }
+.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-sub { display: none; }
+.nextstep .mini-deck:has(.mini-card + .mini-card) .mini-controls { margin-top: 2px; }
+.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-btn { height: 22px; }
+.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-dismiss { top: 9px; right: 10px; opacity: 0; }
+.nextstep .margin-sidebar .mini-card:is(:hover, :focus-within) .mini-dismiss { opacity: 1; }
 /* A slim sidebar: a 44 px strip under the menu; a low window: a 23 px bar beside its title. */
 @container nx-head (max-width: 229px) {
   .nextstep .nx-menu { width: 100%; border-right-width: 0; }
   .nextstep .mini-player { flex: 1 0 100%; height: 44px; border-top-width: 1px; }
   .nextstep .nx-pbar { display: none; }
   .nextstep .mini-deck { inset: 0; }
-  .nextstep .mini-card { flex-direction: row; align-items: center; height: 42px; padding: 0 5px; }
-  .nextstep .mini-info { flex: 1; width: auto; min-width: 0; height: 32px; padding: 0 5px; }
+  .nextstep .mini-card, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-card { flex-direction: row; align-items: center; height: 42px; padding: 0 5px; }
+  .nextstep .mini-info, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-info { flex: 1; width: auto; min-width: 0; height: 32px; padding: 0 5px; }
   .nextstep .margin-sidebar .mini-player :is(.mini-sub, .mini-btn:not(.nx-work, .mini-volume), .mini-dismiss) { display: none; }
-  .nextstep .mini-controls { grid-auto-columns: 26px; margin: 0 0 0 3px; }
+  .nextstep .mini-controls, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-controls { grid-auto-columns: 26px; margin: 0 0 0 3px; }
+  .nextstep .margin-sidebar .mini-player .mini-btn { height: 28px; }
 }
 @media (max-height: 640px) {
   .nextstep .mini-player { height: 23px; border-top-width: 1px; }
@@ -45,6 +49,6 @@
   .nextstep .mini-info, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-info { flex: 1; width: auto; min-width: 0; height: 19px; padding: 0 5px; line-height: 17px; }
   .nextstep .margin-sidebar .mini-player :is(.mini-sub, .mini-btn:not(.nx-work, .mini-volume), .mini-dismiss) { display: none; }
   .nextstep .mini-controls, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-controls { grid-auto-columns: 25px; margin: 0; }
-  .nextstep .margin-sidebar .mini-btn { height: 21px; }
+  .nextstep .margin-sidebar .mini-player .mini-btn { height: 21px; }
 }
 .arcadia.nextstep.creating .margin-sidebar .mini-player { display: none; }

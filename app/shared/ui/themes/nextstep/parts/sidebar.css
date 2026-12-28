@@ -24,14 +24,15 @@
 .nextstep .downloads-slot:empty { display: none; }
 
 /* A title bar's keys: 15 px raised squares, the grain under the pointer, white and sunken while held. */
-.nextstep .margin-sidebar :is(.nx-wb, .window-button) {
+.nextstep .margin-sidebar .window-button {
   position: relative; flex: none; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; color: #000000; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; outline: none;
 }
-.nextstep .margin-sidebar :is(.nx-wb, .window-button)::before { content: ""; position: absolute; inset: -5px; }
-.nextstep .margin-sidebar :is(.nx-wb, .window-button) svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; pointer-events: none; }
-.nextstep .margin-sidebar :is(.nx-wb, .window-button):is(:hover, :focus-visible) { background: var(--n-grain-hover); }
-.nextstep .margin-sidebar :is(.nx-wb, .window-button):active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
-.nextstep .margin-sidebar :is(.nx-wb, .window-button):disabled { color: #555555; }
+.nextstep .margin-sidebar .window-button::before { content: ""; position: absolute; inset: -5px; }
+.nextstep .margin-sidebar .window-button svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 0; background: none; outline: none; pointer-events: none; }
+.arcadia.nextstep .margin-sidebar .window-button path { opacity: 1; transition: none; }
+.nextstep .margin-sidebar .window-button:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
+.nextstep .margin-sidebar .window-button:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
+.nextstep .margin-sidebar .window-button:disabled { color: #555555; }
 .nextstep .margin-sidebar .w { fill: none; stroke: currentColor; stroke-width: 2; }
 .nextstep .margin-sidebar .f { fill: currentColor; fill-rule: evenodd; }
 

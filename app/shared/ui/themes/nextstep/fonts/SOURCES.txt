@@ -6,7 +6,9 @@ aileron-straight-regular-latin.woff2, aileron-straight-regular-latin-ext.woff2, 
            needs letter-spacing); cut to Latin and Latin-ext, without hints or ligatures
   used in: every word
 aileron-keys.woff2
-  the same font unchanged, cut to ASCII: the single letters of a menu's keys, where a straight l would read as a line
+  the same font's own letters, cut to ASCII, for a menu's keys, where a straight l would read as a line. Changed: a key's
+  capital draws as its small letter, and as the capital after Shift; Command draws nothing (it's the rule); Option, Shift
+  and Control have signs drawn for Margin. The words themselves stay as they are (for VoiceOver).
 
 workspace-sans-regular.woff2, workspace-sans-bold.woff2
   from:    Liberation Sans 2.1.5, https://github.com/liberationfonts/liberation-fonts/releases, 2026-12-28
