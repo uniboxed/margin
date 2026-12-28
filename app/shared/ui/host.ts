@@ -67,6 +67,7 @@ export function pageTranslation(a: Geometry, b: Geometry): number | null {
  * - `windowId`, `tabId`: the browser window the UI is drawn for, and the tab
  *   it's drawn in (in pages; null in the app);
  * - `mode`: 'fullscreen' | 'windowed' | 'inpage';
+ * - `focused`: the window is the one in front (left out: it is);
  * - `inNewTab`: drawn in Margin's new-tab page (the palette navigates it);
  * - `launcher`: drawn in Margin's new-tab page or its start page
  *   (#launcher): the launcher shows;
@@ -86,6 +87,7 @@ export type Host = {
   readonly windowId: number | null,
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',
+  readonly focused?: boolean,
   readonly inNewTab?: boolean,
   readonly briefAsked?: boolean,
   readonly settingsAsked?: boolean,

@@ -85,7 +85,7 @@ extension Shell {
         windows.windowKeepsSize = { [weak engine] n in engine?.keepsSize(n) == true }
         engine.letsThrough = { [weak windows] rects in for c in windows?.controllers ?? [] { c.letThrough(rects) } }
         desktop?.changed = { [weak self, weak windows] in
-            for c in windows?.controllers ?? [] { c.settle() }
+            for c in windows?.controllers ?? [] { c.settle(); c.sayFront() }
             self?.updateHostedKeys()
         }
         engine.stays = { [weak engine, weak desktop, weak windows] in

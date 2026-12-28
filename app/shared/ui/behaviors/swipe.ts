@@ -277,7 +277,7 @@ export function installSwipe(rt: Rt) {
       const b = s.bases[i];
       // (Its whole box the part's, `b` its border box: a part sized by its content box, padded, drawn as wide.)
       Object.assign(copy.style, { position: 'absolute', top: `${b.top}px`, left: `${b.left + Number(dir) * s.width}px`, width: `${b.width}px`, height: `${b.height}px`, boxSizing: 'border-box', margin: '0', pointerEvents: 'none', visibility: '' });
-      s.el.append(copy);
+      s.slot.box.append(copy);
       copies.push(copy);
     });
     s.ghosts[dir] = copies;

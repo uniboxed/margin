@@ -56,7 +56,8 @@ const THEMES = 3;
 // What the still drawing may ask of the app: where a space's list was scrolled to.
 const READS = new Set(['sidebarScroll']);
 // A press on a drawing (the page's own is under it, laid out another way): these go to the page as from it; no other does.
-const PRESSES = new Set(['space.switch', 'tab.activate', 'tab.close', 'tab.new', 'pin.open', 'favorite.open', 'split.focus', 'folder.toggle']);
+const PRESSES = new Set(['space.switch', 'tab.activate', 'tab.close', 'tab.new', 'pin.open', 'favorite.open', 'split.focus', 'folder.toggle',
+  'window.close', 'window.minimize', 'window.fullscreen']);
 const TAG = 'margin-next-space';
 // (Two names for the same: one under way begins afresh only under another.)
 const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: var(--m-next-from); } to { opacity: var(--m-next-to); } }
@@ -121,7 +122,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** A press on the drawing, for the page to do. */
   press(name: string, arg: unknown): void,
   /** One begins to come in over the page, or turns back (null): what's above the window follows. */
-  cameIn?(runtime: Runtime | null, ms: number): void,
+  cameIn?(runtime: Runtime | null): void,
   /** The drawings asked for again (`early`), after a while with nobody there. */
   ahead(): void,
   log?(text: string): void,
@@ -217,7 +218,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   function uiFor(layer: { space: string }): Partial<UiState> & Record<string, any> {
     const { ui } = live(), row = spaceFrontRow(host.getState(), layer.space, host.windowId);
     return {
-      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, palette: ui.palette, notice: ui.notice,
+      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage, palette: ui.palette, notice: ui.notice,
       switchingTo: typeof row === 'string' ? row : null,
     };
   }
@@ -570,7 +571,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     for (const l of layers) hide(l);
     stack = [];
     stands = null;
-    if (over) cameIn?.(null, 0);
+    if (over) cameIn?.(null);
     const wasHeld = held;
     unhold();
     if (wasHeld) remeasure(); // (its last layout before the follow is over)
@@ -644,7 +645,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       move(to, less() ? 0 : BLEND_MS);
       bring(layer, 1, comes);
       if (!comes) conceal(true);
-      cameIn?.(layer.runtime, comes);
+      cameIn?.(layer.runtime);
       go(ms);
     };
     // (A split's windows first: SPLIT_MAX_MS.)
@@ -664,7 +665,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     move(to, ms, pictured ? Infinity : undefined);
     bring(layer, 1, pictured ? 0 : ms);
     if (pictured) conceal(true);
-    cameIn?.(layer.runtime, ms);
+    cameIn?.(layer.runtime);
     go(pictured ? WHOLE_MAX_MS : ms);
     if (!pictured) return;
     const circle = from && to ? revealCircle(cardBox(from), cardBox(to), to.container) : { x: 0, y: 0, r0: 0, r1: 0 };
@@ -691,7 +692,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const ms = less() ? LESS_MS : Math.round(60 + BACK_MS * most * 0.7);
     if (held) move(measure(null), ms);
     for (const l of stack) bring(l, 0, ms);
-    cameIn?.(null, ms);
+    cameIn?.(null);
     go(ms);
   }
 

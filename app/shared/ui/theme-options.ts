@@ -211,7 +211,7 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
   if (c.gap !== undefined) {
     const px = `${c.gap}px`, more = Math.max(0, c.gap - Math.max(8, GAPS[id]));
     on(['--frame-inset'], (v) => (/^\s*\d+px\s*$/.test(v) && v.trim() !== '0px' ? px : v));
-    // (Crowd's and Metro's have none of their own.)
+    // (Transit's and Metro's have none of their own.)
     if (GAPS[id] === 0) on(['--frame-inset'], () => px);
     // Beside the sidebar, whose own edge is as far in already.
     on(['--card-left'], (v) => v.replace('calc(var(--width) + ', `calc(${more}px + var(--width) + `));
