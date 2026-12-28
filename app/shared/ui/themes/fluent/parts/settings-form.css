@@ -38,6 +38,7 @@
 /* The switch: a ring and a gray knob off, the accent and a white one on; the knob a little larger under the pointer. */
 .fluent .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; width: 40px; height: 20px; padding: 0; border: 1px solid var(--w-strong); border-radius: 10px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); box-shadow: none; cursor: default; transition: background-color 83ms linear; }
 .fluent .settings-form input.toggle::before { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border: 0; border-radius: 50%; background: light-dark(#5d5d5d, #cecece); box-shadow: none; transform: none; opacity: 1; transition: transform var(--w-fast) var(--w-in); }
+.fluent .settings-form input.toggle::after { content: none !important; }
 .fluent .settings-form input.toggle:hover::before { transform: scale(1.17); }
 .fluent .settings-form input.toggle:checked { border-color: var(--accent); background: var(--accent); }
 .fluent .settings-form input.toggle:checked:hover { background: color-mix(in srgb, var(--accent) 90%, var(--w-card)); }

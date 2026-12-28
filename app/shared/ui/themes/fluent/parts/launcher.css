@@ -35,4 +35,8 @@
 .fluent .launcher .settings-summary button:hover { background: var(--w-control-hover); }
 .fluent .launcher .settings.open .settings-summary { margin-bottom: 16px; }
 .fluent .brief-page { background: var(--k-page); color: var(--w-ink); font-family: var(--k-font); }
+.arcadia.fluent .brief-page > * { max-width: 860px; }
+.arcadia.fluent .brief-page header span { font: 400 14px/20px var(--k-font); letter-spacing: 0; text-transform: none; color: var(--w-dim); opacity: 1; }
+.arcadia.fluent .brief-page h1 { margin: 2px 0 8px; font: 600 28px/36px var(--k-font); letter-spacing: 0; }
+.arcadia.fluent .brief-page .settings-form .setting-group { margin: 0; padding-top: 24px; border-top: 0; font: 400 14px/20px var(--k-font); }
 @media (prefers-reduced-motion: no-preference) { .fluent .w-menu { animation: fluent-in 83ms linear; } }

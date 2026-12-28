@@ -58,3 +58,17 @@
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 2 / 4 / 3 / -1; min-width: 0; margin-left: 4px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { grid-area: 3 / 1 / 4 / 5; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { grid-area: 3 / 5; width: 32px; height: 32px; }
+/* A window as narrow as the pane (a tile beside another app's): two rows, the spaces between the pane's button and the window's
+   cells, the address under them. */
+@media (max-width: 620px) {
+  .arcadia.fluent { --k-strip: 84px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { display: grid; grid-template: 40px 40px / repeat(3, 34px) minmax(0, 1fr) auto auto; gap: 0; align-items: center; padding: 0 0 4px 5px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip :is(.w-drag, .spacer) { grid-area: 1 / 2 / 2 / 5; min-width: 0; width: 100%; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { grid-area: 1 / 1; width: 34px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { z-index: 1; grid-area: 1 / 2 / 2 / 5; justify-self: start; max-width: 100%; margin: 0; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { grid-area: 1 / 5; width: 32px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { grid-area: 1 / 6; margin: 0; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-button { width: 34px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { grid-row: 2; width: 34px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 2 / 4 / 3 / 7; min-width: 0; margin: 0 6px 0 4px; }
+}

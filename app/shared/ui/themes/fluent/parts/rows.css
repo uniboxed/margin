@@ -101,10 +101,10 @@
 .arcadia.fluent.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) { background: none; }
 .arcadia.fluent.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon, .arcadia.fluent .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
 .arcadia.fluent.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
-.fluent .margin-sidebar :is(.m-drop-before::before, .m-drop-after::after, .pins.m-drop-end::after) { content: ""; position: absolute; z-index: 1; inset: auto 0; left: 4px; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
-.fluent .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1.5px); }
-.fluent .margin-sidebar :is(.m-drop-after::after, .pins.m-drop-end::after) { bottom: calc(var(--k-gap) / -2 - 1.5px); }
-.fluent .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
+.arcadia.fluent.look .margin-sidebar .m-drop-before::before, .arcadia.fluent.look .margin-sidebar .m-drop-after::after, .arcadia.fluent.look .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; inset: auto 2px; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.arcadia.fluent.look .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1.5px); }
+.arcadia.fluent.look .margin-sidebar .m-drop-after::after, .arcadia.fluent.look .margin-sidebar .pins.m-drop-end::after { bottom: calc(var(--k-gap) / -2 - 1.5px); }
+.arcadia.fluent.look .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }
 .fluent .margin-sidebar .folder.m-drop-into { background: var(--k-field-hover); box-shadow: inset 0 0 0 2px var(--accent); }
 .fluent .margin-sidebar .tabs.m-drop-into { border-radius: 4px; box-shadow: 0 0 0 2px var(--accent); }
 .fluent .margin-sidebar .drop-hint { display: none; }
