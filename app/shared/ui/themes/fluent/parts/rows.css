@@ -64,7 +64,7 @@
 .fluent .margin-sidebar .today-split .rule { position: absolute; left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); top: 5px; height: 1px; background: var(--k-line); }
 .fluent .margin-sidebar .pins-section:not(.pinned) ~ .today-split .rule { display: none; }
 .fluent .today-word { flex: 1; min-width: 0; font: 600 14px/20px var(--k-font); }
-.fluent .margin-sidebar .clear { flex: none; display: block; height: 28px; margin: 0; padding: 0 10px 1px; border-radius: 4px; background: none; color: var(--accent); font: 400 14px/20px var(--k-font); opacity: 0; }
+.fluent .margin-sidebar .clear { flex: none; display: block; height: 28px; margin: 0; padding: 0 10px 1px; border-radius: 4px; background: none; color: light-dark(oklch(from var(--w-own) min(l, .44) c h), var(--accent)); font: 400 14px/20px var(--k-font); opacity: 0; }
 .arcadia.fluent[m-background] .margin-sidebar .clear { color: var(--fg); }
 .fluent .margin-sidebar:hover .clear, .fluent.m-dragging .margin-sidebar .clear, .fluent .margin-sidebar .clear:focus-visible { opacity: 1; }
 .fluent.m-dragging .margin-sidebar .clear { pointer-events: none; }

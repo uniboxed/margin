@@ -148,6 +148,9 @@
 .arcadia.fluent[data-side="right"] .resizer::after { right: auto; left: 4px; }
 .arcadia.fluent .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
 
+/* A letter for a page with no icon: white, or black on a light color. */
+.arcadia.fluent .avatar.letter:not(.busy > *) { color: oklch(from var(--letter, var(--accent)) calc((.62 - l) * 1000) 0 0); }
+
 /* The button, wherever a dialog, a card or a page has one: white, its lower line a little stronger; the main one in the accent. */
 .arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;

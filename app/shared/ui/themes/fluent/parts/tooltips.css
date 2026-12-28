@@ -1,5 +1,5 @@
 /* A tooltip: a small plate, 4 pt round, its keys after the words. */
 .arcadia.fluent m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 30px; padding: 5px 9px 7px; border-radius: 4px; background: var(--w-flyout); box-shadow: 0 0 0 1px var(--w-stroke-flyout), 0 4px 8px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 26%)); color: var(--w-ink); font: 400 12px/16px var(--k-font); overflow-wrap: anywhere; }
-.arcadia.fluent m-tool-hint kbd { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--w-dim); font: inherit; white-space: nowrap; }
+.arcadia.fluent m-tool-hint kbd { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--w-dim); font: inherit; white-space: nowrap; opacity: 1; }
 .arcadia.fluent m-tool-hint[m-kind="row"] { font: 400 12px/16px var(--k-font); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.fluent m-tool-hint { animation: fluent-in 83ms linear; } }

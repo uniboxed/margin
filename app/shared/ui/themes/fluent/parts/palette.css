@@ -14,7 +14,7 @@
 .fluent .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--w-ink); caret-color: var(--w-ink); font: 400 14px/20px var(--k-font); }
 .fluent .palette .query::placeholder { color: var(--w-dim); }
 .fluent .palette .query::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--w-ink); }
-.fluent .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 26px; margin-left: -4px; padding: 0 10px 1px; border-radius: 4px; background: var(--site); color: var(--site-ink, #fff); font: 600 13px/18px var(--k-font); white-space: nowrap; }
+.fluent .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 26px; margin-left: -4px; padding: 0 10px 1px; border-radius: 4px; background: var(--site); color: oklch(from var(--site) calc((.56 - l) * 1000) 0 0); font: 600 13px/18px var(--k-font); white-space: nowrap; }
 .fluent .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 1px 10px; border-radius: 4px; background: none; color: var(--w-dim); font: 400 13px/18px var(--k-font); white-space: nowrap; }
 .fluent .palette .site-hint:hover { background: var(--k-select); color: var(--w-ink); }
 .fluent .palette :is(.site-hint kbd, .cap, .w-more kbd) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px 1px; border: 1px solid var(--w-stroke-flyout); border-radius: 4px; background: var(--w-control); color: var(--w-dim); font: 400 12px/16px var(--k-font); }
