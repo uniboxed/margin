@@ -34,7 +34,6 @@
   "[m-space-blend-background]": "the desktop's pattern stands still while the windows slide, so there is no ground to blend"
  },
  "player": {
-  "shows {{media.paused}}": "its cards say it, each for itself",
   "shows {{mediaDeck[].icon}}": "the display has the level instead of a picture",
   "m-icon=\"{{mediaDeck[].icon}}\"": "the display has the level instead of a picture",
   "shows {{mediaDeck[].color}}": "one bit: it is drawn in ink and paper, not in a color",
