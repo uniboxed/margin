@@ -58,9 +58,11 @@ for (const [name, engine] of ENGINES) {
             assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
             // One with no icon yet: Arc's placeholder, a still square in the space's colour, no letter.
             assert.ok((await ev(() => T.rtCount('.busy .avatar.letter'))) > 0, 'a loading row with no icon in the fixture');
-            // (A look's icons can be bigger than Arcadia's 16 px: the square a pixel in from an icon's edge.)
-            const square = `${(parseFloat(String(await ev(() => T.rtVars(['--k-icon'])?.['--k-icon'] ?? ''))) || 16) - 2}px`;
-            assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'width')), await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], [square, 'rgba(0, 0, 0, 0)', 'none']);
+            // (A look's icons can be bigger than Arcadia's 16 px, and its square as big as they are: Arcadia's is a pixel in from an icon's edge.)
+            const icon = parseFloat(String(await ev(() => T.rtVars(['--k-icon'])?.['--k-icon'] ?? ''))) || 16;
+            const wide = parseFloat((await ev(() => T.rtComputed('.busy .avatar.letter', 'width')))!);
+            assert.ok(wide === icon - 2 || id !== 'arcadia' && wide === icon, `the square: ${wide} of ${icon}`);
+            assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], ['rgba(0, 0, 0, 0)', 'none']);
             assert.notEqual(await ev(() => T.rtComputed('.busy .avatar.letter', 'background-color')), 'rgba(0, 0, 0, 0)', 'tinted');
           }
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');
@@ -93,6 +95,15 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtSetUi({ gesture: { kind: 'swipe', state: 'pulling', progress: 0.6, direction: 1 } }));
           const forward = (await ev(() => T.rtRect('.gesture.swipe.forward')))!;
           assert.ok(forward.right <= 1280 - slot.right + 1 && forward.right > 1280 - slot.right - 80, `forward: at the page's right (${forward.right})`);
+          // A page under its toolbar, or a split's pane: the badge over that one (host/overlay.ts says how far in it lies).
+          const inset = (px: Record<string, number>) => ev((px) => { for (const [side, n] of Object.entries(px)) document.documentElement.style.setProperty(`--gesture-${side}`, `${n}px`); }, px);
+          await inset({ left: 0, top: 60, right: 300, bottom: 200 });
+          const beside = (await ev(() => T.rtRect('.gesture.swipe.forward')))!;
+          assert.ok(Math.abs(beside.right - forward.right + 300) < 1.5 && Math.abs(beside.y - forward.y + 70) < 1.5, `forward, in a pane: at its right, half way down it ${JSON.stringify([forward, beside])}`);
+          await ev(() => T.rtSetUi({ gesture: { kind: 'pull', state: 'armed', progress: 1 } }));
+          const lower = (await ev(() => T.rtRect('.gesture.pull')))!;
+          assert.ok(Math.abs(lower.x - pull.x + 150) < 1.5 && Math.abs(lower.top - pull.top - 60) < 1.5, `a pull, in a pane: at its top's middle ${JSON.stringify([pull, lower])}`);
+          await inset({ left: 0, top: 0, right: 0, bottom: 0 });
           assert.equal(await ev(() => T.rtCount('.gesture svg')), 1, 'an icon, no words');
           assert.equal((await ev(() => T.rtText('.gesture'))).join(''), '');
           await ev(() => T.rtSetUi({ gesture: null }));
