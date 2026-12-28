@@ -30,10 +30,7 @@
 .plasma .settings-form :is(input.number, input.shortcut, textarea):focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
 .plasma .settings-form :is(select, .setting-button, input.color, input.toggle):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .plasma .settings-form ::placeholder { color: var(--k-muted); }
-.plasma .settings-form select {
-  -webkit-appearance: none; appearance: none; min-width: 130px; max-width: 100%; padding-right: 30px; text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%), linear-gradient(135deg, transparent 43%, currentColor 43% 57%, transparent 57%); background-position: right 14px center, right 9px center; background-size: 5.500px 5.500px; background-repeat: no-repeat;
-}
+.arcadia.plasma .settings-form select { -webkit-appearance: none; appearance: none; min-width: 130px; max-width: 100%; padding-right: 30px; background: var(--chev), var(--btn); text-overflow: ellipsis; }
 .plasma .settings-form input.number { width: 84px; padding-right: 6px; }
 .plasma .settings-form input.shortcut { width: 170px; text-align: center; cursor: default; }
 .plasma .settings-form input.shortcut.recording { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent); }

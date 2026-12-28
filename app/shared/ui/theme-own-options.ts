@@ -6,7 +6,7 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -101,6 +101,13 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  plasma: [
+    // (Breeze Twilight: the panel and what opens from it dark in light mode too. Breeze Classic: a dark title bar alone.)
+    { id: 'palette', name: 'Color scheme', help: 'In dark mode all three are Breeze Dark.', choices: [own(null, 'Breeze'),
+      own('twilight', 'Twilight', (css) => `${css}.arcadia.plasma :is(.panel,.palette,.library,.release-pop,.margin-sidebar .editor,.chip-tip,m-tool-hint,.toast-pill,.notice){color-scheme:dark;color:var(--k-fg)}.arcadia.plasma .palette .cmd-icon img{filter:invert(1)}`),
+      own('classic', 'Classic', (css) => decl(decl(decl(css, ['--head'], (v) => v.replace('#dee0e2', '#eff0f1')), ['--cap'], (v) => (v === 'var(--head)' ? 'light-dark(#475057,#292c30)' : v)), ['--cap-fg'], () => '#fcfcfc'))] },
+    { id: 'panel', name: 'Panel', choices: [own(null, 'Floating'), own('edge', 'On the window’s edge', (css) => `${decl(css, ['--gap'], () => '0px')}.arcadia.plasma .panel,.arcadia.plasma .margin-sidebar::before,.arcadia.plasma :is(.page,.card-edge,.launcher-slot,.page-loader){border-radius:0!important}`)] },
+  ],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
