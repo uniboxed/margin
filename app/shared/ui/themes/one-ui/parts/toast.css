@@ -1,1 +1,14 @@
-
+/* A toast: a small dark pill low down, over the taskbar. */
+.one-ui .toast-slot { position: fixed; z-index: 60; left: calc((100vw + var(--side-l) - var(--side-r)) / 2); bottom: calc(var(--k-foot) + 18px); display: flex; justify-content: center; width: max-content; max-width: calc(100vw - var(--width) - 24px); pointer-events: none; transform: translateX(-50%); }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { left: 50%; bottom: 24px; max-width: calc(100vw - 24px); }
+.arcadia.one-ui[m-sidebar-fixed] .toast-slot { left: 50%; max-width: calc(100vw - 16px); }
+.one-ui[data-side="right"] .toast-slot { bottom: calc(var(--k-foot) + 18px); }
+.one-ui .toast-pill { display: flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; min-height: 40px; padding: 5px 5px 5px 20px; border-radius: 20px; background: var(--now); box-shadow: 0 4px 18px rgb(10 12 24 / 24%); color: var(--now-fg); font-family: var(--k-font); font-size: 14px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.one-ui .toast-pill:not(:has(.toast-action)) { padding-right: 20px; }
+.one-ui .toast-text { min-width: 0; }
+.one-ui .toast-action { flex: none; box-sizing: border-box; min-height: 30px; margin-left: 8px; padding: 0 15px; border-radius: 15px; background: #ffffff; color: #0a0a0c; font-size: 13.5px; font-weight: 700; line-height: 20px; white-space: nowrap; pointer-events: auto; }
+.one-ui .toast-action:hover { background: #e4e5eb; }
+.one-ui .toast-action:active { background: #cbccd4; }
+.one-ui .toast-action:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .one-ui .toast-pill { animation: one-ui-rise-s 260ms var(--spring); } }
+@keyframes one-ui-rise-s { from { opacity: 0; transform: translateY(16px) scale(.92); } }

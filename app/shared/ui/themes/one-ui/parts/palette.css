@@ -1,1 +1,74 @@
-
+/* The command bar: the Finder. A sheet from the bottom edge: the field a pill at its foot, under the thumb, what's found in a white
+   card over it. The field stays where it is while the card grows. */
+.one-ui .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
+.one-ui[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.one-ui .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(24 27 40 / 30%), rgb(0 0 0 / 56%)); }
+.one-ui .palette { --rows: 7; --on-site: var(--site-ink, #ffffff); position: absolute; bottom: max(14px, min(9%, 72px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column-reverse; box-sizing: border-box; width: min(620px, calc(100% + var(--layer-left) - 28px)); max-height: min(476px, calc(100% - 28px)); padding: 12px; overflow: hidden; direction: ltr; border-radius: 34px; background: light-dark(#f1f2f6, #1b1c20); color: var(--k-surface-fg); box-shadow: 0 14px 50px rgb(10 12 24 / 30%); font: 500 14.5px/20px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased; }
+.one-ui[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+.one-ui .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 10px 0 18px; border-radius: 26px; background: light-dark(#ffffff, #303138); box-shadow: 0 1px 5px light-dark(rgb(18 21 34 / 8%), transparent); }
+.arcadia.one-ui .palette .search-icon.k-i { flex: none; width: 22px; height: 22px; color: var(--key); }
+.one-ui .palette .field-icon { flex: none; width: 22px; height: 22px; border-radius: 7px; corner-shape: squircle; }
+.one-ui .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: var(--key); font: inherit; font-size: 17px; }
+.one-ui .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.one-ui .palette .query::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.one-ui .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 30px; margin-left: -4px; padding: 0 13px; border-radius: 15px; background: var(--site); color: var(--on-site); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.one-ui .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 14px; border-radius: 17px; background: var(--k-field); color: var(--k-surface-fg); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.one-ui .palette .site-hint:hover { background: var(--k-field-hover); }
+.one-ui .palette .site-hint:active { background: var(--k-press); }
+.one-ui .palette .site-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .palette .site-hint kbd, .one-ui .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 9px; background: var(--k-surface); color: var(--k-surface-fg); font: 600 12px/1 var(--k-font); }
+.one-ui .palette .cap { background: var(--k-field); }
+.one-ui .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(100vh - 160px), calc(min(var(--rows), var(--m-results-floor, 0)) * 52px)); margin-bottom: 10px; padding: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 24px; background: light-dark(#ffffff, #26272c); }
+.one-ui .palette:not(:has(.result)) .results { display: none; }
+.one-ui .palette .result-section { padding: 14px 20px 4px; overflow: hidden; color: var(--k-surface-muted); font-size: 12.5px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .palette .result { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 52px; padding: 0 14px 0 16px; }
+.one-ui .palette .result + .result::before { content: ""; position: absolute; top: 0; left: 58px; right: 18px; height: 1px; background: var(--k-surface-line); }
+.one-ui .palette .result[aria-selected="true"] { background: var(--k-select); font-weight: 700; }
+.one-ui .palette .result[aria-selected="true"]::before, .one-ui .palette .result[aria-selected="true"] + .result::before { opacity: 0; }
+.one-ui .palette .result:active { background: light-dark(#e2e3ea, #43444c); }
+.one-ui .palette .result:is(.disabled, [aria-disabled="true"]) > * { opacity: .5; }
+.one-ui .palette .result.empty { justify-content: center; height: 132px; color: var(--k-surface-muted); font-size: 17px; font-weight: 600; }
+.one-ui .palette .result.empty:active { background: none; }
+.one-ui .palette .result svg { pointer-events: none; }
+.one-ui .palette .avatar { flex: none; box-sizing: border-box; width: 30px; height: 30px; border-radius: 11px; }
+.one-ui .palette img.avatar:not(.app) { padding: 5px; background: light-dark(#f1f2f6, #393a42); }
+.one-ui .palette img.avatar.app { width: 36px; height: 36px; margin: -3px; border-radius: 0; }
+.one-ui .palette .avatar.letter { display: grid; place-items: center; font-size: 14px; }
+.one-ui .palette .avatar.emoji { display: inline-grid; place-items: center; background: light-dark(#f1f2f6, #393a42); font-size: 16px; line-height: 1; }
+.one-ui .palette .avatar.search-glyph { display: inline-grid; place-items: center; background: light-dark(#e6e8ef, #3f4049); color: var(--k-surface-fg); }
+.arcadia.one-ui .palette .avatar.search-glyph svg.k-i { width: 18px; height: 18px; }
+.one-ui .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-surface-muted); font-size: 13px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .palette .spacer { flex: 1 0 0; }
+.one-ui .palette .badge { flex: none; max-width: 45%; overflow: hidden; color: var(--k-surface-muted); font-size: 12.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .palette .go-button { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; }
+.arcadia.one-ui .palette .arrow-icon.k-i { width: 18px; height: 18px; opacity: .6; }
+.one-ui .palette [aria-selected="true"] .go-button:not(.row-x) { background: var(--site, var(--fill)); color: var(--site-ink, #ffffff); }
+.one-ui .palette.dark-ink [aria-selected="true"] .go-button:not(.row-x) { color: var(--site-ink, #0a0a0c); }
+.arcadia.one-ui .palette [aria-selected="true"] .arrow-icon.k-i { opacity: 1; }
+.one-ui .palette .row-x { margin: 0; padding: 0; visibility: hidden; }
+.arcadia.one-ui .palette .row-x svg.k-i { width: 15px; height: 15px; }
+.one-ui .palette .result:hover .row-x, .one-ui .palette [aria-selected=true] .row-x { visibility: visible; }
+.one-ui .palette .row-x:hover { background: var(--k-press); }
+/* A command: its sign on a soft rounded square, its words, a space's or a folder's name in them as a tag, its keys. */
+.one-ui .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 11px; corner-shape: squircle; background: light-dark(#e6e8ef, #3f4049); }
+.one-ui .palette .cmd-icon img { width: 18px; height: 18px; }
+@media (prefers-color-scheme: dark) { .one-ui:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.one-ui[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+.one-ui .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.one-ui .palette .cmd-words { flex: none; }
+.one-ui .palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--k-field); font-size: 13px; font-weight: 700; }
+.one-ui .palette [aria-selected="true"] :is(.cmd-chip, .cap) { background: var(--k-surface); }
+.one-ui .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.one-ui .palette .cmd-chip-icon { flex: none; font-weight: 400; }
+.one-ui .palette .cmd-chip-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--capsule, currentColor); }
+.arcadia.one-ui .palette .cmd-chip.folder .cmd-chip-folder.k-i { flex: none; width: 16px; height: 16px; }
+.one-ui .palette .keys { flex: none; display: inline-flex; gap: 4px; }
+@media (max-height: 420px) { .one-ui .palette { bottom: 10px; padding: 8px; border-radius: 30px; } .one-ui .palette .results { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .palette-layer .backdrop { animation: one-ui-fade 180ms linear; }
+  .one-ui .palette { animation: one-ui-sheet 260ms var(--out); }
+}
+@media (prefers-contrast: more) { .one-ui .palette { outline: 1.5px solid currentColor; } .one-ui .palette .result[aria-selected="true"] { outline: 2px solid currentColor; outline-offset: -3px; border-radius: 22px; } }
+@keyframes one-ui-fade { from { opacity: 0; } }
+@keyframes one-ui-sheet { from { opacity: 0; transform: translate(-50%, 34px); } }

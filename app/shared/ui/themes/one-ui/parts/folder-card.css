@@ -1,1 +1,23 @@
-
+/* A shut folder's tabs: the launcher's folder opened: a large round pane, its apps in a grid with their names, the search under. */
+.one-ui .folder-card { display: flex; flex-direction: column-reverse; box-sizing: border-box; width: 304px; max-height: min(420px, 100vh - 16px); padding: 12px; overflow: hidden; border-radius: 34px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 500 14px/20px var(--k-font); transform-origin: 0 50%; animation: one-ui-pop 220ms var(--out); }
+.one-ui m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+.one-ui m-folder-card[m-closing] { --m-exit: 1; }
+.one-ui m-folder-card[m-closing] .folder-card { animation: one-ui-gone 110ms linear both; }
+.one-ui .folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 42px; margin-top: 8px; padding: 0 16px 0 14px; border-radius: 21px; background: var(--k-field); }
+.one-ui .folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.arcadia.one-ui .folder-find svg.k-i { flex: none; width: 19px; height: 19px; color: var(--k-surface-muted); }
+.one-ui .folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--key); font: inherit; }
+.one-ui .folder-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.one-ui .folder-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; min-height: 0; padding-top: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.one-ui .folder-tab { display: flex; flex-direction: column; align-items: center; gap: 7px; box-sizing: border-box; min-width: 0; height: 98px; padding: 11px 5px 0; border-radius: 22px; color: inherit; text-align: center; }
+.one-ui .folder-tab[m-chosen] { background: var(--k-select); }
+.one-ui .folder-tab .avatar { flex: none; box-sizing: border-box; width: 42px; height: 42px; border-radius: 15px; }
+.one-ui .folder-tab img.avatar:not(.app) { padding: 9px; background: light-dark(#f1f2f6, #393a42); }
+.one-ui .folder-tab .avatar.letter { display: grid; place-items: center; font-size: 18px; }
+.one-ui .folder-tab .avatar.app { width: 50px; height: 50px; margin: -4px; border-radius: 0; }
+.one-ui .folder-words { width: 100%; min-width: 0; }
+.one-ui .folder-words > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; font-weight: 600; line-height: 15px; overflow-wrap: anywhere; }
+.one-ui .folder-words > small { display: block; overflow: hidden; color: var(--k-surface-muted); font-size: 11px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .folder-words:has(small) > span { -webkit-line-clamp: 1; }
+.one-ui .folder-none { margin: 0; padding: 30px 12px; color: var(--k-surface-muted); font-weight: 600; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .one-ui .folder-card { animation: none !important; } }

@@ -1,1 +1,56 @@
-
+/* Create a Space: as the phone's own first pages: a large name in the middle, small screens in the new color, the form a card,
+   Create a wide pill low down. */
+.one-ui .margin-sidebar .new-space { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 18px 0 16px; overflow-y: auto; scrollbar-width: none; color: var(--fg); }
+.one-ui .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.one-ui .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.one-ui .margin-sidebar .ns-title { flex: none; margin: 0; font-size: 28px; font-weight: 600; line-height: 34px; text-align: center; text-wrap: balance; }
+.one-ui .margin-sidebar .ns-text { flex: none; margin: 8px 14px 0; font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
+/* Three small screens in a fan, the one in front in the color chosen. */
+.one-ui .margin-sidebar .ns-art { flex: none; display: flex; align-items: center; justify-content: center; margin: 22px 0 24px; }
+.one-ui .ns-art .u-screen { display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); gap: 5px; box-sizing: border-box; width: 62px; height: 84px; margin: 0 -7px; padding: 12px 9px 8px; border-radius: 16px; background: var(--card); box-shadow: 0 3px 12px light-dark(rgb(18 21 34 / 12%), rgb(0 0 0 / 50%)); }
+.one-ui .ns-art .u-screen i { align-self: start; height: 11px; border-radius: 4px; background: var(--wash); }
+.one-ui .ns-art .u-screen b { grid-column: 1 / -1; align-self: end; height: 9px; border-radius: 5px; background: var(--k-field); }
+.one-ui .ns-art .u-front { z-index: 1; width: 74px; height: 100px; padding: 15px 11px 10px; border-radius: 19px; background: var(--fill); }
+.one-ui .ns-art .u-front :is(i, b) { background: rgb(255 255 255 / 78%); }
+.one-ui .ns-art .u-front i { height: 13px; border-radius: 5px; }
+.one-ui .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--k-line); background: var(--card); color: var(--k-fg); text-align: left; }
+.one-ui .margin-sidebar .ns-name { padding-left: 10px; border-radius: 24px 24px 0 0; }
+.one-ui .margin-sidebar .ns-field.ns-colors { flex-wrap: wrap; justify-content: center; gap: 12px; padding: 17px 12px; border-bottom: 0; border-radius: 0 0 24px 24px; }
+.one-ui .margin-sidebar .ns-name:has(.ns-input:focus) { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 14px; corner-shape: squircle; background: var(--k-field); }
+.one-ui .margin-sidebar .ns-icon-box:hover { background: var(--k-field-hover); }
+.arcadia.one-ui .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 18px; height: 18px; pointer-events: none; }
+.one-ui .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: transparent; font-size: 17px; text-align: center; }
+.one-ui .margin-sidebar .ns-icon-box:has(.ns-emoji:focus) { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.one-ui .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; caret-color: var(--key); font: inherit; font-size: 15.5px; font-weight: 600; }
+.one-ui .margin-sidebar .ns-input::placeholder { color: var(--k-muted); font-weight: 500; opacity: 1; }
+.arcadia.one-ui .margin-sidebar .ns-field > .ns-row-icon.k-i { flex: none; width: 22px; height: 22px; margin: 0 -2px 0 1px; }
+.one-ui .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14.5px; font-weight: 600; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 34px; margin-right: -10px; padding: 0 10px; border-radius: 17px; color: var(--key); font-size: 14px; font-weight: 600; }
+.one-ui .margin-sidebar .ns-chip:hover { background: var(--k-hover); }
+.one-ui .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.one-ui .margin-sidebar .ns-chip .ns-chevron.k-i { flex: none; width: 16px; height: 16px; }
+.one-ui .margin-sidebar .ns-info { display: none; }
+.one-ui .margin-sidebar .ns-actions { flex: none; display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding: 24px 10px 0; }
+.one-ui .margin-sidebar :is(.ns-create, .ns-cancel) { box-sizing: border-box; width: 100%; height: 46px; border-radius: 23px; font-size: 15.5px; font-weight: 700; }
+.one-ui .margin-sidebar .ns-create { background: var(--k-active); color: var(--muted); }
+.one-ui .margin-sidebar .ns-create.ready { background: var(--fill); color: #ffffff; }
+.one-ui .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
+.one-ui .margin-sidebar .ns-cancel { height: 38px; color: var(--fg); }
+.one-ui .margin-sidebar .ns-cancel:hover { background: var(--hover); }
+.one-ui .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .margin-sidebar .ns-create.ready:focus-visible { outline-offset: 2px; }
+/* The pull past the last space. */
+.one-ui .margin-sidebar .pull-new { position: absolute; z-index: 2; inset: 0; display: none; overflow: hidden; pointer-events: none; }
+.one-ui .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.one-ui .pull-button { position: absolute; top: calc(50% - 23px); right: -50px; width: 46px; height: 46px; border-radius: 23px; background: light-dark(#ffffff, #303138); box-shadow: 0 4px 16px rgb(10 12 24 / 24%); color: light-dark(#0a0a0c, #fafafc); transform: translateX(calc(-1 * min(62px, var(--m-pull, 0px) * 2))); }
+.one-ui .pull-button svg { display: block; width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.one-ui .pull-ring { stroke: var(--key); stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 15px 15px; }
+.one-ui .margin-sidebar[m-pull-armed] .pull-button { background: var(--fill); color: #ffffff; }
+.one-ui .margin-sidebar[m-pull-armed] .pull-ring { stroke: #ffffff; }
+.one-ui .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 150ms ease-in; }
+.one-ui[data-side="right"] .pull-button { right: auto; left: -50px; transform: translateX(min(62px, var(--m-pull, 0px) * 2)); }
+.one-ui[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (max-height: 640px) { .one-ui .margin-sidebar .ns-art { display: none; } .one-ui .margin-sidebar .ns-text { margin-bottom: 18px; } .one-ui .margin-sidebar .ns-title { font-size: 24px; line-height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .one-ui .pull-button { transition: none !important; } }
