@@ -5,9 +5,9 @@
 .dots .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; padding: 5px; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .pins:is(:not(.expanded), :not(.has)) { display: none; }
 .dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); background: var(--row, none); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; font-variant-ligatures: no-common-ligatures; outline: none; }
-.dots .margin-sidebar :is(.pin, .folder) { --in: min(var(--depth, 0) * 28px, 40%); }
-.dots .margin-sidebar :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + var(--in)); }
-.dots .margin-sidebar :is(.pin.nested, .folder:not([style*="depth: 0"], [style*="depth:0"])) { background: radial-gradient(circle, var(--k-muted) 1px, transparent 1.4px) calc(var(--k-row-pad) + 7px + var(--in) - 28px) 0 / 4px calc(var(--k-row) / 8) repeat-y, var(--row, none); }
+.dots .margin-sidebar :is(.pin, .folder) { --deep: min(var(--depth, 0) * 28px, 40%); }
+.dots .margin-sidebar :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + var(--deep)); }
+.dots .margin-sidebar :is(.pin.nested, .folder:not([style*="depth: 0"], [style*="depth:0"])) { background: radial-gradient(circle, var(--k-muted) 1px, transparent 1.4px) calc(var(--k-row-pad) + 7px + var(--deep) - 28px) 0 / 4px calc(var(--k-row) / 8) repeat-y, var(--row, none); }
 .dots .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 18px, 40%)); }
 .dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--k-hover); }
 .dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--k-press); }
@@ -55,10 +55,10 @@
 .dots .margin-sidebar :is(.tab, .pin) > .title.m-renaming { margin-right: -20px; }
 .dots .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
 /* Away from its address: two dots after its icon, and the icon is the way back, the row saying where it goes. */
-.dots .margin-sidebar .pin-home { position: absolute; z-index: 1; left: calc(var(--k-row-pad) + var(--in) - 3px); width: 24px; height: 24px; }
+.dots .margin-sidebar .pin-home { position: absolute; z-index: 1; left: calc(var(--k-row-pad) + var(--deep) - 3px); width: 24px; height: 24px; }
 .dots .margin-sidebar .pin-home:hover { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
 .dots .margin-sidebar .pin-slash { flex: none; width: 3px; height: 12px; margin: 0 -4px 0 -5px; background: radial-gradient(circle, var(--k-muted) 1.2px, transparent 1.6px) 0 0 / 3px 4px; }
-.dots .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + var(--in) + 28px); right: 34px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); visibility: hidden; pointer-events: none; }
+.dots .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + var(--deep) + 28px); right: 34px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); visibility: hidden; pointer-events: none; }
 .dots .margin-sidebar .pin-hint .apart, .dots[m-command] .margin-sidebar .pin-hint .back { display: none; }
 .dots[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
 .dots .margin-sidebar .pin.drifted:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
