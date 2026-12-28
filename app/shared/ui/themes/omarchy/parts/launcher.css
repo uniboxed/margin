@@ -25,5 +25,12 @@
 .launcher-more { height: 30px; margin: 4px 0 0 0; padding: 0 14px; color: var(--o-muted); font-size: 13px; }
 .launcher-more:hover { background: var(--o-hover); color: var(--o-fg); }
 .launcher-more:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
-/* The Brief is a page: a tile with the page's border. */
-.arcadia.omarchy .brief-page { background: var(--o-bg); box-shadow: 0 0 0 2px var(--o-accent); }
+/* The Brief: a file in the same editor as Settings, without the list of files. */
+.arcadia.omarchy .brief-page { display: grid; grid-template: 32px minmax(0, 1fr) 26px / minmax(0, 1fr); padding: 0; overflow: hidden; background: var(--o-bg); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+.arcadia.omarchy .brief-page > * { max-width: none; margin: 0; }
+.arcadia.omarchy .brief-page .settings-title { margin: 0; font: 700 13px/20px var(--k-font); letter-spacing: 0; }
+.arcadia.omarchy .brief-page svg.k-i { flex: none; width: 16px; height: 16px; }
+.arcadia.omarchy .brief-page .settings-slot { overflow-y: auto; overscroll-behavior: none; padding: 4px 0 40px; }
+.arcadia.omarchy .brief-page .settings-form { max-width: 760px; }
+.arcadia.omarchy .brief-page .settings-form .setting-group { margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 400; }
+.arcadia.omarchy .brief-page .settings-form .setting-group + .setting-group { margin-top: 30px; }

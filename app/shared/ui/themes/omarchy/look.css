@@ -38,6 +38,7 @@
   --o-idle: #595959aa;              /* a tile's border while it isn't in front */
   --o-edge: 0 0 2px #1a1a1a80;
   /* A list to choose from: its chevron, two strokes as the icons'. */
+  --o-tick: polygon(10% 53%, 24% 39%, 42% 57%, 76% 20%, 90% 34%, 42% 84%);
   --o-pick: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 14px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 9px) 52% / 6px 6px no-repeat;
   /* A terminal's spinner: two by four dots (a dot of the ground goes round over them: @keyframes omarchy-spin). */
   --o-dot: linear-gradient(var(--o-ink) 0 0);
@@ -189,7 +190,7 @@
   input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; width: 14px; height: 14px; margin: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); }
   input[type="checkbox"]:hover { background: var(--o-hover); }
   input[type="checkbox"]:checked { border-color: var(--o-accent); background: var(--o-accent); }
-  input[type="checkbox"]:checked::before { content: ""; width: 3px; height: 7px; margin-top: -2px; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(42deg); }
+  input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--o-bg); clip-path: var(--o-tick); }
   input[type="checkbox"]::after { content: none; }
   input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--o-line) 0 0) 0 50% / 100% 2px no-repeat; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--o-accent); }

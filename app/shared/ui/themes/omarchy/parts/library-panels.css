@@ -24,10 +24,9 @@
   section label:focus-within { outline: 1px solid var(--o-fg); }
   section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; font-size: 14px; }
   .ui-switch { width: 14px; height: 14px; margin: 0 6px; padding: 0; border: 1px solid var(--o-line); background: var(--o-fill); }
-  .ui-switch::after { width: 3px; height: 7px; margin: 1px auto 0; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(42deg); }
+  .ui-switch::after { width: 12px; height: 12px; margin: 0; border: 0; border-radius: 0; background: var(--o-bg); box-shadow: none; clip-path: var(--o-tick); transform: none; }
   .ui-switch:not(.ui-on)::after { content: none; }
   .ui-switch.ui-on { border-color: var(--o-accent); background: var(--o-accent); }
-  .ui-switch.ui-on::after { margin-left: 4px; }
   .ui-switch:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
   output { padding: 0 14px; }
   .ui-foot { gap: 6px; padding: 6px; border-top: 1px solid var(--o-hair); }

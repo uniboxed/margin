@@ -3,8 +3,9 @@
   <template m-part="launcher">
     <m-if test="launcher.brief">
       <main class="brief-page">
-        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <div class="settings-head"><h1 class="settings-title"><!-- icon: note --><svg viewBox="0 0 16 16"></svg>{{launcher.brief.title}}</h1><span class="settings-key">{{launcher.brief.space}}</span></div>
         <m-settings class="settings-slot"></m-settings>
+        <div class="settings-status" aria-hidden="true"><span class="mode">NORMAL</span><span class="mode-end"></span><span class="status-page">{{launcher.brief.title}}</span></div>
       </main>
     <m-else>
     <m-if test="settingsTab">

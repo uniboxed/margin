@@ -57,7 +57,7 @@ m-settings { container-type: inline-size; }
 /* true or false: a check box, and the word. */
 .settings-form .toggle { position: relative; flex: none; width: 12px; height: 12px; margin: 0 -21px 0 9px; border-color: var(--o-line); background: none; z-index: 1; pointer-events: none; }
 .settings-form .toggle:checked { border-color: var(--o-accent); background: var(--o-accent); }
-.settings-form .toggle:checked::before { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(42deg); }
+.settings-form .toggle:checked::before { content: ""; position: absolute; inset: 0; background: var(--o-bg); clip-path: var(--o-tick); }
 .toggle-word { display: flex; align-items: center; height: 24px; padding: 0 9px 0 29px; border: 1px solid var(--o-line); background: var(--o-fill); color: var(--o-magenta); }
 .setting:hover .toggle-word { background: var(--o-hover); }
 .toggle:active + .toggle-word { background: var(--o-press); }
