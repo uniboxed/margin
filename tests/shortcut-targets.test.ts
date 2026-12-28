@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plainState, type PlainTab } from './ui/plain-state.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { numberedAction, numberedRows, pinToggle, togglePin } from '../app/shared/ui/shortcut-targets.ts';
+import { frontRow, numberedAction, numberedRows, pinToggle, togglePin } from '../app/shared/ui/shortcut-targets.ts';
 import type { State } from '../types/margin';
 
 // A tab of Personal in window 1 at `index` (its id), titled its address.
@@ -108,4 +108,14 @@ test('⌘1–9: favorites, then the pins as the sidebar shows them (folders incl
   const closed = shut(s, 'f');
   const vmClosed = buildViewModel({ state: closed, ui: { windowId: 1, tabId: 2 } });
   assert.deepEqual(numberedRows(vmClosed).map((r) => `${r.kind}:${r.id}`), ['favorite:fav', 'pin:p-loose', 'pin:p-in', 'tab:3']);
+});
+
+test('the row in front, whose menu a theme\'s own button opens: the tab, its pin (in a closed folder too), a favorite', () => {
+  const s = state(), vm = (st: State, tabId: number) => buildViewModel({ state: st, ui: { windowId: 1, tabId } });
+  assert.deepEqual(frontRow(vm(s, 2)), { kind: 'pin', id: 'p-in' });
+  assert.deepEqual(frontRow(vm(shut(s, 'f'), 2)), { kind: 'pin', id: 'p-in' });
+  assert.deepEqual(frontRow(vm(s, 3)), { kind: 'tab', id: 3 });
+  assert.equal(frontRow(null), null);
+  const model = vm(s, 3), favorites = { ...model.favorites, items: model.favorites.items.map((f) => ({ ...f, active: true })) };
+  assert.deepEqual(frontRow({ ...model, favorites }), { kind: 'favorite', id: 'fav' });
 });

@@ -75,6 +75,16 @@ export function numberedRows(vm: Vm): NumberedRow[] {
   ];
 }
 
+/** The row in front as the sidebar draws it, whose menu a theme's own button can open: a favorite, a pin or a tab. */
+export function frontRow(vm: Vm): NumberedRow | null {
+  if (!vm) return null;
+  const id = frontRowId(vm);
+  const favorite = vm.favorites?.items.find((f) => f.active);
+  if (favorite) return { kind: 'favorite', id: favorite.id };
+  const pin = allPins(vm).find((p) => (id != null && p.tabId === id) || (p.active && !p.away));
+  return pin ? { kind: 'pin', id: pin.id } : id != null ? { kind: 'tab', id } : null;
+}
+
 /** The action for ⌘`n` (1–9), or null: nothing there. */
 export function numberedAction(vm: Vm, n: number): { name: 'favorite.open' | 'pin.open' | 'tab.activate', arg: string | number } | null {
   if (!Number.isInteger(n) || n < 1) return null;

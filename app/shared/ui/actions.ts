@@ -236,9 +236,10 @@ export const BEHAVIOR_ONLY = Object.freeze(new Set([
 ]));
 
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
-// menu (the one its name's right-click opens: Arc's `•••` beside the space's name).
+// menu (the one its name's right-click opens: Arc's `•••` beside the space's name); "tab" is that of the
+// tab, pin or favorite in front.
 // "profile": Create a Space's profiles (Margin.app's, for the browser the new space opens in).
-export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
+export const MENUS = Object.freeze(['add', 'space', 'tab', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
@@ -463,8 +464,8 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   |                               | a command): as with no modifier         |
 // | palette.forget     | row id            | local: the host forgets it    | a history row's page (its ✕, ⇧⌫); any   |
 // |                    |                   |                               | other row: none                         |
-// | menu.open          | 'add', 'space',   | local: that menu, at the button (the space's: the one in front; |        |
-// |                    | 'profile'         | the profile: Create a Space's profiles)                         |        |
+// | menu.open          | 'add', 'space',   | local: that menu, at the button (the space's and the tab's: the |        |
+// |                    | 'tab', 'profile'  | one in front; the profile: Create a Space's profiles)           |        |
 // | menu.run           | item id           | the item's own action         | (ui/behaviors/menu-items.ts)            |
 // | menu.close         | none              | local                         |                                         |
 // | picker.run         | picker item id    | local: Edit Theme Color's     | (ui/picker/view.ts runItem)             |
