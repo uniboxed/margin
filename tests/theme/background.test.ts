@@ -136,7 +136,12 @@ for (const [engineName, engine] of ENGINES) {
                   const part = to.slice(0, 3).map((c, j) => (now[j] - was[j]) / (c - was[j]));
                   return part.length === 3 && Math.min(...part) > 0.2 && Math.max(...part) - Math.min(...part) < 0.05;
                 }).length / out.length;
-                const seen = Math.max(await shows(out), tinted);
+                // (Or in a soft shadow, as round KDE Plasma's panel: darker by the same part in every channel.)
+                const shaded = out.filter(([x, y], i) => {
+                  const now = px(x, y), part = (grounds[i]?.match(/\d+/g) ?? []).map(Number).slice(0, 3).map((c, j) => now[j] / c);
+                  return part.length === 3 && Math.min(...part) > 0.7 && Math.max(...part) <= 1.01 && Math.max(...part) - Math.min(...part) < 0.015;
+                }).length / out.length;
+                const seen = Math.max(await shows(out), tinted, shaded);
                 assert.ok(seen > 0.02, `the background seen round its windows: ${seen} of what isn't the page`);
                 return;
               }

@@ -4,6 +4,8 @@
 .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(0 0 0 / 20%), transparent 7px), var(--wall); opacity: var(--k-ground); }
 .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -2; left: 0; right: 0; bottom: var(--k-foot); height: 5px; background: var(--w1); opacity: var(--k-ground); }
 .plasma .panel { position: relative; color: var(--k-fg); display: flex; align-items: center; height: var(--k-tile); padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--win) 86%, transparent); box-shadow: 0 0 0 1px var(--ring), 0 3px 10px rgb(0 0 0 / 28%), var(--shine); }
+/* (Over a space's background it's clearer, that picture being the wallpaper; its quieter words as dark as the rest, to be read on any.) */
+.arcadia.plasma[m-background]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panel { background: color-mix(in srgb, var(--win) 74%, transparent); --k-muted: var(--k-fg); --muted: var(--k-fg); }
 
 /* The launcher: only a line on top while what it opens is there. */
 .arcadia.plasma .margin-sidebar .bar .archive { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: var(--k-tile); padding: 0; border-radius: 0; color: var(--k-fg); outline: none; }
