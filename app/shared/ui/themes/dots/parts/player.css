@@ -12,7 +12,7 @@
 .dots .mini-info { position: absolute; left: 0; right: 0; top: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left; color: inherit; border-radius: 18px; }
 .dots .mini-art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; object-fit: cover; }
 .dots .mini-art.small { padding: 3px; border-radius: 0; object-fit: contain; }
-.dots .mini-art.letter { font-size: 13px; }
+.dots .mini-art.letter { width: 20px; height: 20px; margin: 0 2px; border-radius: 50%; background: var(--letter, var(--k-active)); color: #fff; font: 600 12px/20px var(--k-font); text-align: center; }
 .dots .mini-text { flex: 1; min-width: 0; display: grid; }
 .dots .mini-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 16px; }
 .dots .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); font-size: 12px; line-height: 15px; }
