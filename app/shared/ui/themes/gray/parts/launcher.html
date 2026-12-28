@@ -1,0 +1,78 @@
+  <!-- The page area with nothing in it: the desktop. A new tab in a browser has the space's pins on it as icons, and two
+       windows: Run, and what was archived last. Settings is a sheet on it, the Brief a window. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="settings-page">
+        <div class="sheet g-win brief-sheet">
+          <div class="g-cap brief-page"><!-- icon: note --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><h1 class="g-name">{{launcher.brief.title}} – {{launcher.brief.space}}</h1><button class="g-x" aria-label="Close" m-action="tab.close" m-arg="{{tab.id}}"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button></div>
+          <div class="sheet-scroll g-scroll"><m-settings class="settings-slot"></m-settings></div>
+          <div class="g-foot"><button class="g-btn g-default" m-action="tab.close" m-arg="{{tab.id}}">Close</button></div>
+        </div>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher g-scroll">
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles" aria-label="Pinned">
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <m-if test="p.icon">
+                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <div class="desk-windows">
+      <m-if test="launcher.canSearch"><div class="search-field g-win">
+        <div class="g-cap"><span class="g-name">Run</span></div>
+        <label class="desk-run"><span><u>O</u>pen:</span><input class="launcher-query g-field" type="text" m-input="launcher" placeholder="Search or enter address" aria-label="Search or enter address" spellcheck="false" autocomplete="off"></label>
+      </div></m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section g-win">
+          <div class="g-cap"><!-- icon: archive --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><h2 class="g-name">Recently archived</h2></div>
+          <div class="desk-list g-well">
+            <div class="run-heads" aria-hidden="true"><span class="run-head">Name</span><span class="run-head">Archived</span></div>
+            <ul class="archive-list">
+              <m-for each="launcher.archive" as="a">
+                <li class="archive-item">
+                  <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                    <m-if test="a.icon">
+                      <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                      <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                    </m-if>
+                    <span class="title">{{a.title}}</span>
+                    <span class="when">{{a.ago}}</span>
+                  </a>
+                </li>
+              </m-for>
+            </ul>
+          </div>
+          <m-if test="launcher.more">
+            <div class="g-foot"><button class="archive-more g-btn" m-action="launcher.more">{{launcher.moreLabel}}</button></div>
+          </m-if>
+        </section>
+      </m-if>
+      <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings g-win" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1 class="g-cap">Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><div class="settings-summary"><button class="g-btn" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open">Settings</button></div></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+      </div>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

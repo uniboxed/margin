@@ -1,0 +1,34 @@
+/* A program starting, in the middle of the page's window: its picture, the words, the pole. */
+.platinum .opening { width: min(330px, 100% - 32px); }
+.platinum .opening > .pt-body { display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 15px 16px; }
+.platinum .opening-mark { grid-row: 1 / 3; align-self: start; width: 32px; height: 32px; }
+.platinum .opening-icon { display: block; width: 32px; height: 32px; object-fit: contain; }
+.platinum .opening-label { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; font: 12px/16px var(--o-bold); }
+.platinum .opening-pole { position: relative; height: 12px; box-sizing: border-box; overflow: hidden; border: 1px solid #000000; background: var(--o-trk); box-shadow: var(--o-sunk); }
+.platinum .opening-pole > i { position: absolute; inset: 0 0 0 -20px; background: linear-gradient(rgb(0 0 0 / 30%) 1px, rgb(255 255 255 / 35%) 1px 3px, transparent 3px 8px, rgb(0 0 0 / 24%) 8px), var(--o-pole); }
+.platinum .opening-mark:not(.with-icon) { opacity: .9; }
+.arcadia.platinum:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-pole { display: none; }
+.arcadia.platinum:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { grid-row: 1; }
+.arcadia.platinum .page-loader { --load-bg: var(--o-pane); }
+/* Margin starting: the same window over the whole desktop, with no words yet. */
+.arcadia.platinum > m-startup { background: var(--o-weave), var(--frame); color: #ffffff; font: 12px/16px var(--k-font); }
+.arcadia.platinum > m-startup > [m-startup-spin] { display: none; }
+.arcadia.platinum > m-startup::before, .arcadia.platinum[m-starting][m-page-state="empty"] .page-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 240px; height: 52px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-face); box-shadow: var(--o-up2), var(--o-drop); }
+.arcadia.platinum > m-startup::after, .arcadia.platinum[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 200px; height: 12px; border: 1px solid #000000; border-radius: 0; background: var(--o-pole) 0 0 / 220px 100%; box-shadow: var(--o-sunk); -webkit-mask: none; mask: none; animation: none; }
+.arcadia.platinum > m-startup [m-startup-action] { min-width: 58px; height: 20px; padding: 0 10px; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
+.arcadia.platinum > m-startup [m-startup-action]:hover { background: var(--o-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .platinum .opening-pole > i { animation: platinum-pole 600ms steps(10) infinite; }
+  .arcadia.platinum > m-startup::after { animation: platinum-start 600ms steps(10) infinite; }
+}
+@keyframes platinum-start { to { background-position: 19.8px 0; } }
+/* A page's picture while its window is away. */
+.arcadia.platinum > m-page-picture { background: var(--o-pane); }
+.arcadia.platinum > m-page-picture > [m-picture-label] { border: 1px solid #000000; border-radius: 0; background: var(--o-note); color: var(--o-note-ink); font: 12px/16px var(--o-bold); }
+/* A split's pane on its way. */
+.arcadia.platinum m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 32px "label" auto "bar" 12px / minmax(0, 200px); place-content: center; justify-items: center; align-items: center; row-gap: 10px; background: var(--o-pane); color: var(--o-ink); }
+.arcadia.platinum m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 32px; height: 32px; }
+.arcadia.platinum m-pane-loader > m-pane-spinner { grid-area: bar; box-sizing: border-box; width: 100%; height: 12px; border: 1px solid #000000; border-radius: 0; background: var(--o-pole) 0 0 / 220px 100%; box-shadow: var(--o-sunk); -webkit-mask: none; mask: none; animation: platinum-start 600ms steps(10) infinite; }
+.arcadia.platinum m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 32px); opacity: 1; font: 12px/16px var(--o-bold); }
+.arcadia.platinum m-pane-loader:not([m-with-icon]) { grid-template-rows: 0 auto 12px; }
+@media (prefers-reduced-motion: reduce) { .arcadia.platinum m-pane-loader > m-pane-spinner { animation: none; } }

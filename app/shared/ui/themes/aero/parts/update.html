@@ -1,0 +1,13 @@
+    <!-- A new version, as the action center says it: a green arrow, a line, two buttons. They stay disabled until the app can
+         say what it does with updates and restart by itself. -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title"><!-- icon: downloads --><svg viewBox="0 0 24 24"></svg><span>New Margin Version Available</span></div>
+          <div class="release-controls">
+            <button class="w-button" disabled aria-description="Unavailable">Automatic Updates</button>
+            <button class="w-button restart" disabled aria-description="Unavailable">Restart and Update</button>
+          </div>
+        </div>
+      </div>
+    </m-if>

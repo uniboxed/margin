@@ -1,0 +1,32 @@
+/* System Settings' page of its own: titles in the header, the groups as tabs under it, each theme a picture with a blue frame. */
+@layer margin-theme-store {
+  :host { border-radius: 0; background: var(--k-page); box-shadow: none; font: 13px/18px var(--k-font); }
+  .ui-bar { min-height: 46px; padding: 6px 14px; border-bottom: 1px solid var(--head-line); background: var(--head); }
+  .ui-title { font: 400 17px/24px var(--k-font); }
+  .crumb { min-height: 32px; padding: 0 10px 0 6px; background: none; box-shadow: none; }
+  .crumb:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pick { height: 32px; border-radius: 5px; background: none; box-shadow: none; }
+  .pick:hover { background: none; }
+  .pick > svg { display: none; }
+  .pick i { margin-right: 6px; padding: 0; color: var(--k-muted); }
+  .find > svg { left: 8px; z-index: 1; width: 18px; height: 18px; opacity: 1; color: var(--k-fg); }
+  .find input { height: 32px; padding-left: 32px; }
+  .seg { padding: 0; }
+  .groups { gap: 2px; }
+  .groups button { position: relative; height: 34px; padding: 0 12px; border-radius: 0; background: none; box-shadow: none; color: var(--k-fg); font-size: 13px; font-weight: 400; }
+  .groups button:hover { background: var(--hov); box-shadow: none; }
+  .groups button[aria-pressed="true"] { background: none; box-shadow: inset 0 -3px var(--accent); color: var(--k-fg); }
+  .pic, .face { border-radius: 5px; }
+  .face { background: var(--btn); box-shadow: 0 0 0 1px var(--edge), 0 2px 4px rgb(0 0 0 / 20%); }
+  .face:hover { box-shadow: 0 0 0 4px var(--accent); }
+  .big { border-radius: 5px; box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgb(0 0 0 / 22%); }
+  .th span { border-radius: 5px; box-shadow: 0 0 0 1px var(--edge); }
+  .cap b { font-size: 13px; font-weight: 700; }
+  .cap .line { color: var(--k-muted); }
+  .head h1 { font: 400 24px/32px var(--k-font); }
+  .one h2, .foot h2 { color: var(--k-fg); font-size: 15px; font-weight: 400; }
+  .opts { padding: 2px 12px; border-radius: 5px; background: var(--view); box-shadow: inset 0 0 0 1px var(--edge); }
+  .opt { border-color: var(--k-line); }
+  .opt:first-child { border-top: 0; }
+  .ui-foot { border-top: 1px solid var(--k-line); }
+}

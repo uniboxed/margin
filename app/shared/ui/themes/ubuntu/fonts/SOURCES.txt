@@ -1,0 +1,12 @@
+Bundled fonts: Ubuntu Sans, variable (weight 100 to 800, width 75 to 100),
+fetched once on 2026-12-28. Margin never fetches them at run time: the runtime
+makes FontFace objects from these bytes.
+
+ubuntu-sans-latin.woff2      fonts/webfont-subsets/UbuntuSans[wdth,wght]-latin.woff2
+ubuntu-sans-latin-ext.woff2  fonts/webfont-subsets/UbuntuSans[wdth,wght]-latin-extended.woff2
+(from https://github.com/canonical/Ubuntu-Sans-fonts, unmodified but for the
+files' names.)
+
+Copyright Canonical Ltd. Licence (Ubuntu Font Licence 1.0): LICENSE-UbuntuSans.txt
+A changed copy, say a smaller subset of our own, would have to keep the name
+with "derivative" and a word of ours after it (the licence's condition 2).

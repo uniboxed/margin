@@ -1,0 +1,143 @@
+.aqua .list-box { position: relative; flex: 1; min-height: 60px; display: flex; flex-direction: column; background: var(--list); box-shadow: var(--well), 0 1px var(--rim); padding: 1px; }
+.aqua .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; background: var(--list); }
+.aqua .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.aqua .margin-sidebar .tabs-section { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: auto; }
+/* The scroll bar: a tube of blue gel in a hollow track, both arrows together at its foot. */
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar { display: block; width: 15px; }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-track { background: linear-gradient(90deg, light-dark(#c4c5ca, #121315), light-dark(#eeeff1, #232428) 40%, light-dark(#fdfdfd, #2b2c30)); box-shadow: inset 1px 0 var(--edge); }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-thumb { min-height: 34px; border-radius: 8px; background: linear-gradient(90deg, rgb(255 255 255 / 70%) 1px, rgb(255 255 255 / 10%) 6px, transparent 7px, transparent 10px, rgb(255 255 255 / 45%)), repeating-linear-gradient(rgb(255 255 255 / 18%) 0 3px, transparent 6px 9px, rgb(255 255 255 / 18%) 12px), var(--tube); box-shadow: inset 0 0 0 1px var(--blue-edge); }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button { display: none; }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:end { display: block; height: 15px; box-shadow: inset 0 0 0 1px var(--edge); }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:end:decrement { background: conic-gradient(from 135deg at 50% 0, light-dark(#3a3c42, #e4e5ea) 90deg, transparent 0) 50% 5px / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#ffffff, #75777e), light-dark(#dfe0e4, #505258)); }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, light-dark(#3a3c42, #e4e5ea) 90deg, transparent 0) 50% 6px / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#ffffff, #75777e), light-dark(#dfe0e4, #505258)); }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:start { display: none; }
+.aqua .margin-sidebar .tab-scroller { display: none; position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 5px; pointer-events: none; }
+/* (In the narrowest drawer its room is the names': a thin tube while it scrolls.) */
+@container (max-width: 170px) {
+  .aqua .margin-sidebar .tabs-section::-webkit-scrollbar { width: 0; }
+  .aqua .margin-sidebar .tab-scroller { display: block; }
+  .aqua .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 3px; background: var(--tube); opacity: 0; }
+  .aqua .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
+  .aqua .margin-sidebar .scroll-jump { right: 5px; }
+}
+/* The list, every second row in pale blue, painted once behind them all. */
+.aqua .margin-sidebar .pins-section { flex: none; }
+.aqua .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: 0; padding: 0; color: var(--k-fg); background: repeating-linear-gradient(transparent 0 var(--k-row), var(--band) var(--k-row) calc(var(--k-row) * 2)); }
+.aqua .margin-sidebar .tabs { flex: 1 0 auto; padding-bottom: 14px; }
+.aqua .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: var(--k-row); padding: 0 6px 0 24px; border-radius: 0; background: none; outline: 0; box-shadow: none; color: inherit; font: 400 var(--k-size)/18px var(--k-font); }
+.aqua .margin-sidebar .pins :is(.pin.nested, .folder) { padding-left: calc(24px + min(var(--depth, 0) * 18px, 40%)); }
+.aqua .margin-sidebar .tab.child-tab { width: auto; margin: 0; padding-left: calc(24px + min(var(--tab-depth, 1) * 18px, 40%)); }
+.aqua .margin-sidebar .folder-toggle { flex: 1; position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; }
+.aqua .margin-sidebar .fold-tri { position: absolute; left: -17px; color: light-dark(#6d6f76, #a9abb3); }
+.aqua .margin-sidebar .folder.open .fold-tri { transform: rotate(90deg); }
+.aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; border-radius: 2px; }
+.aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 26%), transparent 46%), var(--letter-ground); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: #ffffff; font-size: 10px; font-weight: 700; line-height: 1; }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) .title { flex: 1 1 auto; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, [m-selected]) { background: var(--k-hover); }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active:not(.active, [m-selected]) { background: var(--k-press); }
+.aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--k-behind); }
+/* Shown: the blue of a list that has the keys, white on it. */
+.aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .aqua .margin-sidebar :is(.tab, .pin)[m-selected], .aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active:hover { background: var(--selected); box-shadow: inset 0 1px var(--sel-line), inset 0 -1px var(--sel-line); color: #ffffff; }
+.aqua .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 1px solid var(--sel-line); outline-offset: -1px; }
+.aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible { box-shadow: inset 0 0 0 2px light-dark(#6b9ee6, #7fb0f2); }
+.aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active:focus-visible { box-shadow: inset 0 0 0 2px #cfe2fb; }
+.aqua .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .45; }
+.aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .6; }
+.aqua .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%) light-dark(#c3c8d3, #747986); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .aqua .margin-sidebar .fold-tri { transition: transform 140ms ease-out; }
+}
+/* New Tab: a green drop with a plus in it. */
+.aqua .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(70% 40% at 50% 20%, rgb(255 255 255 / 85%), transparent), linear-gradient(#5aa63e, #58b53c 55%, #b8ec92); box-shadow: inset 0 0 0 1px #2a6b1f; color: #0f2b09; }
+.arcadia.aqua .margin-sidebar .new-tab-row .plus svg.k-i { width: 10px; height: 10px; opacity: 1; }
+/* Close, on the row under the pointer: a gray drop, red once the pointer is on it. */
+.aqua .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; color: rgb(0 0 0 / 68%); opacity: 1; visibility: hidden; --gem: #b9babf; --gem-top: #e9e9ec; --gem-foot: #f4f4f6; --gem-edge: #6f7178; }
+.aqua .margin-sidebar .icon::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: radial-gradient(70% 38% at 50% 22%, rgb(255 255 255 / 92%), rgb(255 255 255 / 12%) 90%, transparent), radial-gradient(75% 55% at 50% 100%, var(--gem-foot), transparent), linear-gradient(var(--gem-top), var(--gem) 55%); box-shadow: inset 0 0 0 1px var(--gem-edge); }
+.aqua .margin-sidebar .icon.close:hover { --gem: #e2443b; --gem-top: #b3271f; --gem-foot: #ffa79a; --gem-edge: #7f1a15; }
+.aqua .margin-sidebar .pin > .icon.close:hover { --gem: #f0ad2b; --gem-top: #c47d10; --gem-foot: #ffe99a; --gem-edge: #8f5b0b; }
+.aqua .margin-sidebar .icon:active::before { filter: brightness(.74); }
+.aqua .margin-sidebar .icon:focus-visible { outline: 0; }
+.aqua .margin-sidebar .icon:focus-visible::before { box-shadow: var(--glow); }
+.arcadia.aqua .margin-sidebar .icon svg.k-i { position: relative; width: 9px; height: 9px; pointer-events: none; }
+.aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
+.aqua .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 auto; padding: 0; border-radius: 0; background: none; color: inherit; }
+.aqua .margin-sidebar .row-sound:not(.muted) .k-off, .aqua .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+.aqua .margin-sidebar .row-sound.muted { opacity: .72; }
+.aqua .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 0; border-radius: 4px; background: rgb(127 127 127 / 28%); }
+.arcadia.aqua .margin-sidebar .row-sound svg.k-i { width: 15px; height: 15px; pointer-events: none; }
+/* A name typed where it stands: as it was, only its letters marked; nothing round it, nothing moved. */
+.aqua .margin-sidebar .m-renaming { --mark: light-dark(#b5d5ff, #3f638b); }
+.aqua .margin-sidebar :is(.active, [m-selected]) > .m-renaming { --mark: #ffffff; --mark-fg: #0b2a5c; }
+.aqua .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
+/* Today: the list's second header, clear. */
+.aqua .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 3px 0 24px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); color: var(--k-fg); font: 400 11.5px/16px var(--k-font); }
+.aqua .margin-sidebar .today-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .margin-sidebar .clear { flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 6px; border-radius: 0; background: none; color: light-dark(var(--k-muted), #d6d7dd); font: 400 11.5px/16px var(--k-font); opacity: 1; }
+.aqua .margin-sidebar .clear:hover { color: var(--k-fg); text-decoration: underline; }
+.aqua .margin-sidebar .clear:active { background: rgb(0 0 0 / 14%); }
+.aqua .margin-sidebar .clear:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px light-dark(#6b9ee6, #7fb0f2); }
+.aqua.m-dragging .margin-sidebar .clear { pointer-events: none; }
+/* A split: its panes as one button in segments, the one in front pressed blue. */
+.aqua .margin-sidebar .split-row { gap: 0; padding: 3px 5px 3px 22px; }
+.aqua .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 4px; min-width: 0; height: 22px; margin-left: -1px; padding: 0 5px 0 7px; border-radius: 0; outline: 0; background: var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge); color: var(--gel-words); font-size: 11.5px; container-type: inline-size; }
+.aqua .margin-sidebar .split-pane-btn:first-child { border-radius: 11px 0 0 11px; margin-left: 0; }
+.aqua .margin-sidebar .split-pane-btn:last-child { border-radius: 0 11px 11px 0; }
+.aqua .margin-sidebar .split-pane-btn:active { background: var(--gel-down); }
+.aqua .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge); color: var(--blue-words); }
+.aqua .margin-sidebar .split-pane-btn:focus-visible { z-index: 1; box-shadow: inset 0 0 0 1px var(--gel-edge), var(--glow); }
+.aqua .margin-sidebar .split-pane-btn > .avatar { width: 14px; height: 14px; }
+.aqua .margin-sidebar .split-pane-btn > .avatar.app { width: 16px; height: 16px; margin: -1px; }
+.aqua .margin-sidebar .split-pane-btn > .row-sound { width: 20px; height: 22px; margin-right: -2px; }
+.aqua .margin-sidebar .split-pane-btn > .icon { top: -1px; right: 0; }
+.aqua .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.aqua .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 19px; }
+.aqua .margin-sidebar .split-pane-btn > .apart, .arcadia.aqua[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.aqua[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+@container (max-width: 56px) {
+  .aqua .margin-sidebar .split-pane-btn > .title { display: none; }
+  .aqua .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .aqua .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .aqua .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+/* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
+.aqua .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.aqua .margin-sidebar .pin-home { position: absolute; left: calc(20px + min(var(--depth, 0) * 18px, 40%)); top: 2px; bottom: 2px; width: 24px; padding: 0; border-radius: 4px; background: none; }
+.aqua .margin-sidebar .pin:not(.nested) .pin-home { left: 20px; }
+.aqua .margin-sidebar .pin-home:is(:hover, :focus-visible) { outline: 0; background: var(--gel); box-shadow: var(--gel-shade); }
+.aqua .margin-sidebar .pin-slash { flex: none; width: 1.5px; height: 13px; margin: 0 1px; background: currentColor; opacity: .45; transform: rotate(16deg); }
+.aqua .margin-sidebar .pin-hint { position: absolute; left: calc(48px + min(var(--depth, 0) * 18px, 40%)); right: 6px; top: calc(50% - 9px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; opacity: 1; }
+.aqua .margin-sidebar .pin-hint .apart, .arcadia.aqua[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia.aqua[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.aqua .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.aqua .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon) { visibility: hidden; }
+/* To the tab in front, when the list has left it. */
+.aqua .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: 20px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--blue-gel); box-shadow: var(--blue-shade), 0 2px 5px rgb(0 0 0 / 30%); color: var(--blue-words); }
+.aqua .margin-sidebar .scroll-jump.up { top: 5px; }
+.aqua .margin-sidebar .scroll-jump.down { bottom: 5px; }
+.aqua .margin-sidebar .scroll-jump:active { filter: brightness(.78); }
+.aqua .margin-sidebar .scroll-jump:focus-visible { outline: 0; box-shadow: var(--glow); }
+.arcadia.aqua .margin-sidebar .scroll-jump svg.k-i { width: 13px; height: 13px; }
+.aqua .margin-sidebar .scroll-jump[hidden], .aqua.m-dragging .scroll-jump, .aqua .m-swipe-ghost .scroll-jump { display: none; }
+/* Dragged: the row itself under the pointer, see-through; where it would go, the drop line with its ring. */
+.aqua .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: none; box-shadow: none; opacity: .62; will-change: transform; }
+.aqua .m-drag-ghost.active:is(.tab, .pin) { background: var(--selected); }
+.aqua .m-drag-ghost .icon, .aqua.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.aqua.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) { background: none; }
+.arcadia.aqua .margin-sidebar .m-drop-before::before, .arcadia.aqua .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 18px; right: 0; width: auto; height: 8px; border-radius: 0; background: radial-gradient(circle at 4px 4px, transparent 1.6px, var(--sel) 2px 3.7px, transparent 4px) 0 0 / 8px 8px no-repeat, linear-gradient(var(--sel), var(--sel)) 8px 3px / 100% 2px no-repeat; pointer-events: none; }
+.arcadia.aqua .margin-sidebar .m-drop-before::before { top: -4px; }
+.arcadia.aqua .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -4px; }
+/* (Between two pictures side by side the line stands.) */
+.arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-after::after { inset: 0 auto 4px -4px; margin: 0; width: 8px; height: auto; border-radius: 0; background: radial-gradient(circle at 4px 4px, transparent 1.6px, var(--sel) 2px, var(--sel) 3.6px, transparent 4px) no-repeat 0 0 / 8px 8px, linear-gradient(var(--sel), var(--sel)) no-repeat 3px 7.5px / 2px 100%; box-shadow: none; }
+.arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
+.aqua .margin-sidebar .folder.m-drop-into { background: var(--selected); color: #ffffff; }
+.aqua .margin-sidebar .tabs.m-drop-into { box-shadow: inset 0 0 0 2px var(--sel); }
+.aqua .margin-sidebar .drop-hint { display: none; }
+.aqua.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); border: 1px dashed var(--edge); background: var(--list); }
+.aqua.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; padding-left: 23px; color: var(--k-muted); line-height: calc(var(--k-row) - 3px); }
+.arcadia.aqua[m-starting] .tabs::after { content: ""; flex: none; height: 9px; margin: 9px 60px 0 24px; background: var(--k-press); }
+.arcadia.aqua.creating .margin-sidebar .space-pane { display: none; }
+@media (prefers-contrast: more) { .aqua .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid var(--k-fg); outline-offset: -2px; } }

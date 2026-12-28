@@ -1,0 +1,6 @@
+/* A name for what's pointed at: small words on the page's opposite; a row's whole title on the accent. */
+.metro m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; justify-content: center; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 28px; padding: 4px 10px 5px; border-radius: 0; background: light-dark(#000, #fff); color: light-dark(#fff, #000); font: 400 14px/1.286 var(--k-font); text-align: center; text-transform: lowercase; overflow-wrap: anywhere; }
+.metro m-tool-hint kbd { margin-left: 8px; opacity: 1; color: light-dark(#b4b4b4, #5b5b5b); font: inherit; text-transform: none; white-space: nowrap; }
+.metro m-tool-hint[m-kind="row"] { min-height: 32px; padding: 5px 12px 6px; background: var(--fill); color: #fff; font-size: 16px; line-height: 1.25; }
+.metro m-tool-hint[m-kind="row"] kbd { color: inherit; }
+@media (prefers-reduced-motion: no-preference) { .metro m-tool-hint { animation: metro-shown 90ms linear; } }

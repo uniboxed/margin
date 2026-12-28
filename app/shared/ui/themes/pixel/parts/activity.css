@@ -1,0 +1,34 @@
+/* Media, Downloads and the pages visited: items in a list, their pictures in slots. */
+@layer margin-activity {
+  :host { font: 400 15px/20px var(--k-font); }
+  strong, h3 { font-weight: 400; }
+  .ui-bar { gap: 8px; }
+  .ui-heading { margin: 14px 8px 6px; }
+  .ui-row { position: relative; min-height: 46px; padding: 4px 8px 4px 24px; gap: 10px; }
+  .ui-row::before { content: ""; position: absolute; left: 8px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
+  .ui-row:is(:hover, :focus-visible) { background: var(--k-hover); }
+  .ui-row:is(:hover, :focus-visible)::before { visibility: visible; }
+  .row, .row > button, .visit > button { border-radius: 0; }
+  b { width: 30px; height: 30px; border-radius: 0; background: var(--slot); box-shadow: inset 0 0 0 2px var(--k-line), inset 0 5px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); font: 400 15px/20px var(--k-font); }
+  small, .ui-note { margin-top: 0; font: 400 15px/18px var(--k-font); opacity: 1; }
+  .ui-tool { min-width: 28px; min-height: 28px; }
+  .ui-tab:not(.ui-on) { background: var(--key); box-shadow: var(--key-lip); }
+  .ui-card { background: var(--slot); box-shadow: 0 -2px 0 var(--edge-ink), 0 2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink); }
+  .grid { gap: 10px; padding: 2px 4px 10px; }
+  .grid > button > i { right: 0; bottom: 0; border-radius: 0; font: 400 15px/18px var(--k-font); }
+  .note { border-radius: 0; background: var(--k-select); font: 400 15px/20px var(--k-font); }
+  .bar { height: 8px; border: 2px solid var(--edge-ink); border-radius: 0; background: var(--slot); }
+  .bar i { border-radius: 0; background: var(--tip); }
+  .docked { color: var(--k-fg); }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-bar { padding: 10px 8px 8px; gap: 8px 6px; }
+  .docked .ui-title { padding-left: 4px; color: var(--k-fg); }
+  .docked .ui-field { padding: 0 10px; }
+  .docked .ui-list { padding: 0 6px 8px; }
+  .docked .ui-button { min-height: 28px; padding: 0 8px 3px; font: 400 15px/20px var(--k-font); }
+  .docked .ui-row { padding: 4px 8px 4px 24px; font: 400 15px/20px var(--k-font); }
+  .docked b { width: 30px; height: 30px; border-radius: 0; background: var(--slot); }
+  .docked .ui-heading { margin: 14px 8px 6px; color: var(--k-muted); }
+  .docked .ui-foot { gap: 6px; padding: 10px 8px; }
+  .docked :is(small, .ui-note) { color: var(--k-muted); }
+}

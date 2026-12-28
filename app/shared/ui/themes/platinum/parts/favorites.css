@@ -1,0 +1,30 @@
+/* The favorites, Finder's view "as Buttons". */
+.platinum .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: 3px 0; max-height: 46%; padding: 9px 8px; overflow: hidden auto; scrollbar-width: none; border-bottom: 1px solid var(--o-line); background: var(--o-well); color: var(--o-ink); }
+.platinum .favorite-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; height: var(--k-tile); border-radius: 0; outline: 0; }
+.platinum .fav-face { flex: none; display: grid; place-items: center; width: calc(var(--k-tile) - 14px); height: calc(var(--k-tile) - 18px); max-width: 100%; border: 1px solid; border-color: var(--o-shade) var(--o-edge) var(--o-edge) var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up2); }
+.platinum .favorite-tile .avatar { width: calc(var(--k-tile) - 28px); height: calc(var(--k-tile) - 28px); border-radius: 0; font: 24px/1 var(--o-bold); }
+.platinum .fav-name { max-width: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/14px var(--k-font); }
+.platinum .favorite-tile:hover .fav-face { background: var(--o-hover); }
+.platinum .favorite-tile:is(.active, :active) .fav-face { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); }
+.platinum .favorite-tile.active .fav-name { background: var(--o-chip); color: var(--o-chip-ink); }
+.platinum .favorite-tile:focus-visible .fav-face { outline: 2px solid var(--o-ring); }
+/* (Open but not in front: a black point beside its name, as a running program had in the Mac's own menu.) */
+.platinum .favorite-tile.open:not(.active) .fav-face::after { content: ""; position: absolute; left: 50%; top: calc(100% - 20px); width: 8px; height: 2px; margin-left: -4px; background: var(--o-a3); }
+.platinum .favorite-tile .drift-dot { position: absolute; top: 4px; right: calc(50% - var(--k-tile) / 2 + 10px); width: 5px; height: 5px; background: var(--o-a3); outline: 1px solid var(--o-line); }
+.platinum .favorite-tile > .fav-sound { position: absolute; top: 2px; left: calc(50% - var(--k-tile) / 2 + 9px); display: grid; place-items: center; width: 18px; height: 16px; padding: 0; border: 1px solid var(--o-line); background: var(--o-face); }
+.platinum .favorite-tile > .fav-sound:hover { background: var(--o-hover); }
+.platinum .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--o-ring); }
+.platinum .fav-sound svg { width: 16px; height: 16px; }
+.platinum .fav-sound:not(.muted) .k-off, .platinum .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.platinum .favorite-tile.muted .avatar { opacity: .65; }
+.platinum .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--o-ring); }
+.platinum .fav-name.m-renaming { outline: 1px solid var(--o-line); background: var(--o-well); color: var(--o-ink); text-overflow: clip; }
+/* Too narrow for names under them: the buttons alone. */
+@container (max-width: 214px) { .platinum .favorites { padding: 7px 4px; } .platinum .favorite-tile { height: calc(var(--k-tile) - 18px); } .platinum .fav-name { display: none; } .platinum .favorite-tile.open:not(.active) .fav-face::after { top: calc(100% - 6px); } }
+@container (max-width: 158px) { .platinum .favorites { grid-template-columns: repeat(var(--fav-few, 3), minmax(0, 1fr)); } }
+/* None yet: a place for the first while a tab or a pin is dragged, over what follows. */
+.platinum .favorites-drop { display: none; }
+.arcadia.platinum:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.platinum .favorites-drop-zone { position: absolute; left: 6px; right: 6px; top: 4px; height: var(--k-tile); box-sizing: border-box; border: 2px dotted var(--o-ink); background: var(--o-well); }
+.platinum .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--o-hl); }
+.arcadia.platinum.creating .favorites { display: none; }

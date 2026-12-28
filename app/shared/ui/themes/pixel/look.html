@@ -1,6 +1,9 @@
-<!-- part: ground -->
-<div class="look-ground" aria-hidden="true"></div>
-<!-- part: address -->
-<span class="look-mark" aria-hidden="true"></span>
-<!-- part: space -->
-<span class="look-count" aria-hidden="true"><svg class="look-coin" viewBox="0 0 10 12" aria-hidden="true"><path fill="#ffa300" d="M3 0h4v1h-4zM2 1h6v1h-6zM1 2h8v8h-8zM2 10h6v1h-6zM3 11h4v1h-4z"></path><path fill="#ffec27" d="M3 1h3v1h-3zM2 2h2v8h-2zM5 4h2v4h-2z"></path><path fill="#ab5236" d="M8 3h1v6h-1zM6 10h2v1h-2zM4 4h1v4h-1z"></path></svg>×{{space.tabCount}}</span>
+<!-- part: controls -->
+<!-- The window's own buttons: three sprites, as over a quick window (parts/quick-bar.html). They rise as keys while the
+     pointer or the keys are on any of them; pale while another window is in front (data-front); the third goes both ways
+     (data-full). -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button px-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 7 7" aria-hidden="true"><path d="M1 1h1v1h1v1h1V2h1V1h1v1H5v1H4v1h1v1h1v1H5V5H4V4H3v1H2v1H1V5h1V4h1V3H2V2H1z"></path></svg></button>
+  <button class="window-button px-minimize" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 7 7" aria-hidden="true"><path d="M1 3h5v1H1z"></path></svg></button>
+  <button class="window-button px-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 7 7" aria-hidden="true"><path class="px-grow" fill-rule="evenodd" d="M1 1h5v5H1zM2 2v3h3V2z"></path><path class="px-shrink" fill-rule="evenodd" d="M3 1h3v3H5V2H3zM1 3h3v3H1zM2 4v1h1V4z"></path></svg></button>
+</m-window-controls>

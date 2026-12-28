@@ -1,0 +1,50 @@
+.arcadia.gray .page-loader { background: var(--desk); }
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.gray .opening { display: flex; flex-direction: column; width: min(340px, 100% - 32px); }
+.gray .opening-show { position: relative; height: 56px; margin: 10px 12px 0; }
+.gray .copying { position: absolute; inset: 0; }
+.gray .copy-art { position: absolute; left: 12px; top: 8px; width: 176px; height: 44px; overflow: visible; }
+.gray .opening-mark { position: absolute; right: 24px; top: 14px; width: 32px; height: 32px; }
+.gray .opening-icon, .arcadia.gray .opening-mark svg.k-i { display: block; width: 32px; height: 32px; object-fit: contain; }
+.gray .opening-label { min-height: 16px; margin: 8px 12px 0; overflow-wrap: anywhere; }
+/* The bar's blocks, 8 points and 2 between: three of them run along it. */
+.gray .opening-bar { position: relative; height: 20px; margin: 10px 12px 14px; overflow: hidden; box-shadow: var(--thin-down); clip-path: inset(0); }
+.gray .opening-bar::before { content: ""; position: absolute; left: 3px; top: 3px; bottom: 3px; width: 38px; background: repeating-linear-gradient(90deg, var(--mark-navy) 0 8px, transparent 8px 10px); }
+.gray .copy-art .fly { transform: translateX(44px); }
+@media (prefers-reduced-motion: no-preference) {
+  .gray .copy-art .fly { animation: gray-fly 1.2s steps(12) infinite; }
+  .gray .opening-bar::before { animation: gray-blocks 1.6s steps(32) infinite; }
+}
+@keyframes gray-fly { from { transform: translate(-22px, 4px); } 50% { transform: translate(44px, -7px); } to { transform: translate(110px, 4px); } }
+@keyframes gray-blocks { from { transform: translateX(-40px); } to { transform: translateX(320px); } }
+/* Its window is elsewhere, minimized or outside: nothing moves, and Margin's button has its place in the box. */
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { height: 200px; translate: 0 26px; }
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) :is(.opening-bar, .copying) { display: none; }
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { right: auto; left: calc(50% - 16px); top: 26px; }
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { margin-top: 24px; text-align: center; }
+.arcadia.gray[m-page-state="elsewhere"] .opening { height: 164px; translate: none; }
+.arcadia.gray m-page-restore > [m-restore-action], .arcadia.gray > m-startup [m-startup-action] { min-width: 75px; height: 25px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up-default); color: var(--words); font: 400 12px/16px var(--k-font); }
+.arcadia.gray m-page-restore > [m-restore-action]:active, .arcadia.gray > m-startup [m-startup-action]:active { padding: 2px 11px 0 13px; box-shadow: var(--pressed); }
+.arcadia.gray m-page-restore > [m-restore-action]:focus-visible, .arcadia.gray > m-startup [m-startup-action]:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; box-shadow: var(--up-default); }
+.arcadia.gray m-page-slow > [m-slow-label] { padding: 4px 9px 5px; border: 1px solid var(--dk); border-radius: 0; background: var(--tip); box-shadow: none; color: var(--tip-words); font: 12px/16px var(--k-font); }
+/* Margin's start: the desktop with an hourglass (a square of two triangles, its sand falling as it's turned over). */
+.arcadia.gray > m-startup { background: var(--desk); color: #ffffff; font: 12px/16px var(--k-font); }
+.arcadia.gray > m-startup > [m-startup-spin] { display: none; }
+.arcadia.gray > m-startup::before, .arcadia.gray[m-starting][m-page-state="empty"] .page-loader::before { content: ""; grid-area: 1 / 1; width: 32px; height: 34px; margin: 0; border-radius: 0; box-shadow: none; background: var(--glass); }
+/* (Under it the taskbar, nothing on it yet.) */
+.arcadia.gray > m-startup::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: 36px; margin: 0; border-radius: 0; background: var(--face); box-shadow: inset 0 1px 0 var(--lo), inset 0 2px 0 var(--hi); animation: none; }
+.arcadia.gray[m-starting][m-page-state="empty"] .page-loader::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia.gray > m-startup::before, .arcadia.gray[m-starting][m-page-state="empty"] .page-loader::before { animation: gray-turn 2s steps(1) infinite; }
+}
+@keyframes gray-turn { 0%, 70% { transform: none; } 78% { transform: rotate(45deg); } 86% { transform: rotate(90deg); } 94% { transform: rotate(135deg); } 100% { transform: rotate(180deg); } }
+.arcadia.gray > m-startup [m-startup-text] { padding: 0 6px 2px; }
+.arcadia.gray > m-page-picture { background: var(--desk); }
+.arcadia.gray > m-page-picture > [m-picture-label] { border: 1px solid var(--dk); border-radius: 0; background: var(--tip); color: var(--tip-words); }
+/* One pane's own: the hourglass over the app's icon and the words, on the desktop. */
+.arcadia.gray m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 56px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 8px; background: var(--desk); color: #ffffff; font: 12px/16px var(--k-font); }
+.arcadia.gray m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 32px; height: 32px; }
+.arcadia.gray m-pane-loader > m-pane-spinner { grid-area: mark; width: 32px; height: 34px; border: 0; border-radius: 0; background: var(--glass); animation: none; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.gray m-pane-loader > m-pane-spinner { animation: gray-turn 2s steps(1) infinite; } }
+.arcadia.gray m-pane-loader[m-with-icon] > m-pane-spinner { margin: 34px 0 0 52px; scale: .6; }
+.arcadia.gray m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 32px); opacity: 1; }

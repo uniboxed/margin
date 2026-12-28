@@ -1,0 +1,4 @@
+<!-- A short message: a notification of one bold line, the time it has left running out along its top. -->
+<template m-part="toast">
+  <div class="toast-pill" role="status" aria-live="polite"><span class="toast-time" aria-hidden="true"></span><!-- icon: check --><svg class="line-icon"></svg><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+</template>

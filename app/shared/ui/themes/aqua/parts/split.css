@@ -1,0 +1,13 @@
+/* A split window's bar: striped, with the dimple to take it by; the pane that has the keys glows. */
+.arcadia.aqua { --pane-shadow: 0 0 0 1px var(--edge); }
+.arcadia.aqua m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--body); --folder-tint: var(--space-shown); }
+.arcadia.aqua m-divider { background: linear-gradient(90deg, var(--rim), transparent 3px, transparent calc(100% - 3px), var(--groove)), var(--body); }
+.arcadia.aqua m-divider[m-axis="column"] { background: linear-gradient(var(--rim), transparent 3px, transparent calc(100% - 3px), var(--groove)), var(--body); }
+.arcadia.aqua m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: linear-gradient(light-dark(#8b8d94, #0b0c0e), light-dark(#f4f4f6, #6c6e75)); box-shadow: 0 0 0 .5px light-dark(#6d6f76, #000000); }
+.arcadia.aqua m-divider:is(:hover, :focus-visible, [m-dragging])::after { background: var(--blue-gel); box-shadow: 0 0 0 1px var(--blue-edge); }
+.arcadia.aqua m-divider:focus-visible { outline: 0; }
+.arcadia.aqua m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px light-dark(oklch(from var(--accent) .46 calc(c * .85) h), oklch(from var(--accent) .64 calc(c * .85) h)), inset 0 0 0 2px light-dark(oklch(from var(--accent) .57 calc(c * .85) h), oklch(from var(--accent) .74 calc(c * .85) h)); pointer-events: none; }
+/* One window under another: its bar is a title bar, its name in the middle. */
+.arcadia.aqua m-divider[m-band] { background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); }
+.arcadia.aqua m-divider[m-band]::after { content: none; }
+.arcadia.aqua m-divider > m-band-title { left: 14px; right: 14px; color: var(--k-fg); font: 400 13px/18px var(--k-font); text-align: center; opacity: 1; }

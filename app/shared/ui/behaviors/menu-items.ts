@@ -12,7 +12,7 @@ import { commandKeys } from '../command-view.ts';
 import { MAX_FOLDER_DEPTH, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { favoriteRefusal, pinRefusal } from '../room.ts';
 import { layoutOf, panesLie, paneToward, treeOf } from '../../../../extension/shared/split-tree.ts';
-import { themeChoices, spaceThemesOn } from '../space-theme.ts';
+import { spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';

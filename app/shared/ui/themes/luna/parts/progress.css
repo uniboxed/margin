@@ -1,0 +1,28 @@
+/* A page loading: green blocks filling a small trough on the toolbar's lower edge, again and again. */
+.luna .loader { position: absolute; top: 6px; left: 50%; box-sizing: border-box; width: 122px; height: 10px; transform: translateX(-50%); overflow: hidden; border: 1px solid light-dark(#8e8d84, #7f90c4); border-radius: 3px; background: light-dark(#fff, #10162a); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -11px; }
+.luna.arcadia.loading .loader { opacity: 1; visibility: visible; }
+.luna .loader::before, .luna .loader::after { content: none; }
+.luna .loader-bar { position: absolute; inset: 1px; background: repeating-linear-gradient(90deg, transparent 0 8px, light-dark(#fff, #10162a) 8px 10px), linear-gradient(#b9f0ab, #3fc02c 45%, #35ab24 60%, #8fe07f); }
+.luna:not(.loading) .loader-bar { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .luna .loader { transition: opacity 160ms linear, visibility 0s linear 160ms; }
+  .luna.arcadia.loading .loader { transition: opacity 160ms linear 300ms; }
+  .luna.arcadia.loading .loader-bar { animation: luna-fill 2.4s steps(12, end) infinite; }
+}
+@keyframes luna-fill { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+/* The trackpad's swipes back and forward, and a pull to load again: Back's round green button, growing in from the edge. */
+.luna .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 34% 22%, #f1f1ee, #b9bbb2 40%, #8b8d82); box-shadow: 0 0 0 1px #fff, 0 0 0 2px rgb(0 0 0 / 35%), 1px 3px 8px rgb(0 0 0 / 40%); color: #fff; pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.luna .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 22%, #d9f5cc, #6cc45a 34%, #2f9a26 70%, #1f7a19); opacity: calc(var(--g) * .75); }
+.luna .gesture.armed::before { opacity: 1; }
+.luna .gesture .line-icon { position: relative; width: 24px; height: 24px; }
+.luna .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
+.luna .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.luna .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.done { opacity: 0; transition: opacity 200ms linear 160ms, translate 300ms ease-out; }
+.luna .gesture.swipe.back.done { translate: 28px 0; }
+.luna .gesture.swipe.forward.done { translate: -28px 0; }
+.luna .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .luna .gesture, .luna .gesture .line-icon { transition: none; translate: none; } }
