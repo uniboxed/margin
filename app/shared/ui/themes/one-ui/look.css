@@ -60,6 +60,7 @@
   --buttons-top: 12px;
   --frame-inset: 12px;
   --frame-radius: 26px;
+  --k-corners: var(--card-radius);
   --float-inset: 8px;
   /* What floats lower than a card: the pills of the taskbar, the address, a sheet's edge. */
   --pill-bg: light-dark(rgb(255 255 255 / 86%), rgb(42 43 49 / 88%));
@@ -93,6 +94,8 @@
   --own-bar: light-dark(#ffffff, #25262b);
   --own-on-bar: light-dark(#0a0a0c, #fafafc);
 }
+/* (Under its bar the page’s upper corners are square.) */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --k-corners: 0 0 var(--card-radius) var(--card-radius); }
 .arcadia.one-ui[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
 /* The accent's uses, each strong enough for what's read on it or in it, whatever the space's color: a fill under white
    words (`--fill`), words and signs of its own (`--key`), a pale wash with words on it (`--wash`). Said wherever the accent is. */

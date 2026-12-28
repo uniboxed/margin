@@ -9,7 +9,7 @@
   .ui-row:active { background: var(--k-press); }
   b { border-radius: 13px; }
   .ui-foot { gap: 6px; border: 0; }
-  .ui-tab { min-height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--k-field); box-shadow: none; font-weight: 600; }
+  .ui-tab { min-height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--card); box-shadow: none; font-weight: 600; }
   .ui-tab:hover { background: var(--k-field-hover); }
   .ui-tab.ui-on { background: var(--fill); color: #ffffff; }
   .grid { gap: 8px; padding: 4px 8px 10px; }
