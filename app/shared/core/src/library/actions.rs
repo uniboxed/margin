@@ -1516,6 +1516,11 @@ fn add_air_traffic_rule(s: &LibState, cx: &mut Cx) -> Done {
     if next.same(s) {
         return refuse("bad pattern");
     }
+    // (A rule taken back in Settings: at the place it had.)
+    let next = match cx.get("at").and_then(Value::as_u64) {
+        Some(at) => links::put_air_traffic_rule(&next, &id, at as usize),
+        None => next,
+    };
     Ok((next, json!(id)))
 }
 

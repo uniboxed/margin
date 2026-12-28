@@ -564,6 +564,21 @@ fn a_browser_tried_and_left_brings_a_spaces_profile_back() {
     assert_eq!(space(&to(&two, json!({ "spaceId": "a", "profile": null }))).profile, None);
 }
 
+#[test]
+fn a_link_rule_taken_back_goes_where_it_was() {
+    let rule = |p: &str, order: i32| json!({ "pattern": p, "spaceId": "a", "order": order });
+    let s = lib(json!({ "spaces": { "a": { "order": 0 } },
+        "airTraffic": { "atc-1": rule("a.test/work", 0), "atc-2": rule("a.test", 1), "atc-3": rule("b.test", 2) } }));
+    let gone = run(&s, "removeAirTrafficRule", json!({ "ruleId": "atc-1" }), &[]).state;
+    let undo = json!({ "pattern": "a.test/work", "spaceId": "a", "enabled": false, "at": 0 });
+    let back = run(&gone, "addAirTrafficRule", undo, &["back"]).state;
+    let list: Vec<_> = back.air_traffic.iter().map(|r| (&*r.pattern, r.enabled, r.order)).collect();
+    assert_eq!(list, [("a.test/work", false, Some(0.0)), ("a.test", true, Some(1.0)), ("b.test", true, Some(2.0))]);
+    // Past the end, or none said: the last.
+    let last = run(&gone, "addAirTrafficRule", json!({ "pattern": "c.test", "spaceId": "a", "at": 40 }), &["c"]).state;
+    assert_eq!(&*last.air_traffic[2].pattern, "c.test");
+}
+
 fn selection_library() -> LibState {
     lib(json!({
         "windows": { "1": { "spaceId": "a" }, "2": { "spaceId": "b" } },

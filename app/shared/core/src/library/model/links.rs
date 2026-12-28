@@ -193,7 +193,8 @@ fn renumber<'a>(rules: impl Iterator<Item = &'a Rc<Rule>>) -> Vec<Rc<Rule>> {
 
 /// M:1596 `addAirTrafficRule(state, { id, pattern, spaceId, enabled })`: a rule for the pattern (normalised) into the
 /// space, last; a rule of the same pattern goes first (Always Open in This Space again updates it, at the cap too). The
-/// state itself for a pattern that isn't one, no such space, or 100 rules already.
+/// state itself for a pattern that isn't one, no such space, or 100 rules already. The first that matches wins, so one
+/// taken back (Undo) goes where it was: `put_air_traffic_rule`.
 pub fn add_air_traffic_rule(s: &LibState, id: &str, pattern: &str, space_id: &str, enabled: bool) -> LibState {
     let Some(norm) = normalize_pattern(pattern) else { return s.clone() };
     if !has_space(s, space_id) {
@@ -215,6 +216,17 @@ pub fn add_air_traffic_rule(s: &LibState, id: &str, pattern: &str, space_id: &st
     list.push(rule);
     let mut next = s.clone();
     next.air_traffic = Rc::new(list);
+    next
+}
+
+/// The rule of the id to its place in the list, the others after it (past the end: last).
+pub fn put_air_traffic_rule(s: &LibState, id: &str, at: usize) -> LibState {
+    let mut list: Vec<&Rc<Rule>> = s.air_traffic.iter().collect();
+    let Some(from) = list.iter().position(|r| *r.id == *id) else { return s.clone() };
+    let rule = list.remove(from);
+    list.insert(at.min(list.len()), rule);
+    let mut next = s.clone();
+    next.air_traffic = Rc::new(renumber(list.into_iter()));
     next
 }
 
