@@ -1,0 +1,57 @@
+/* The three drops of gel, 14 points each: light from above, the colour gathered at the foot; a sign on each while the
+   pointer is near; clear while another window is in front. */
+.arcadia.aqua .window-controls { position: absolute; z-index: 2; left: 5px; top: 1px; display: flex; gap: 0; width: auto; min-width: 0; height: 22px; margin: 0; padding: 0; color: rgb(0 0 0 / 72%); }
+.aqua .gem { position: relative; flex: none; display: grid; place-items: center; width: 21px; height: 22px; padding: 0; border-radius: 50%; --gem: #b9babf; --gem-top: #eeeef0; --gem-foot: #f4f4f6; --gem-edge: #7c7e84; }
+.aqua .gem::before { content: ""; position: absolute; left: 3.5px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(70% 38% at 50% 22%, rgb(255 255 255 / 92%), rgb(255 255 255 / 12%) 90%, transparent), radial-gradient(75% 55% at 50% 100%, var(--gem-foot), transparent), linear-gradient(var(--gem-top), var(--gem) 55%, var(--gem)); box-shadow: inset 0 0 0 1px var(--gem-edge), inset 0 -1px 2px rgb(0 0 0 / 14%), 0 1px 0 light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 14%)); }
+.aqua .window-controls[data-front] .gem-red { --gem: #e2443b; --gem-top: #b3271f; --gem-foot: #ffa79a; --gem-edge: #7f1a15; }
+.aqua .window-controls[data-front] .gem-yellow { --gem: #f0ad2b; --gem-top: #c47d10; --gem-foot: #ffe99a; --gem-edge: #8f5b0b; }
+.aqua .window-controls[data-front] .gem-green { --gem: #56b93b; --gem-top: #2f8a1f; --gem-foot: #c4f29a; --gem-edge: #23661a; }
+.aqua .gem svg { position: relative; width: 14px; height: 14px; margin-top: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 0; }
+.aqua .window-controls:is(:hover, :has(:focus-visible)) .gem svg { opacity: 1; }
+.aqua .gem:active::before { filter: brightness(.72); }
+.aqua .gem:focus-visible { outline: 0; }
+.aqua .gem:focus-visible::before { box-shadow: var(--glow); }
+.aqua .window-controls[data-full] .grow, .aqua .window-controls:not([data-full]) .shrink { display: none; }
+
+/* The sidebar's own window: its title bar, the list's name in it, the toolbar under it. */
+.aqua .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; gap: 5px; height: 58px; margin: 0 -10px 6px; padding: 23px 10px 0; overflow: visible; }
+.aqua .margin-sidebar .top::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 8px 8px 0 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat; box-shadow: inset 0 1px var(--rim); }
+.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { height: 24px; }
+.aqua .margin-sidebar .top > .spacer { position: absolute; inset: 0 0 auto; height: var(--title); }
+.aqua .caption { position: absolute; left: 72px; right: 72px; top: 1px; height: 21px; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; color: var(--k-fg); font: 400 13px/16px var(--k-font); text-shadow: 0 1px light-dark(rgb(255 255 255 / 70%), rgb(0 0 0 / 45%)); pointer-events: none; }
+.aqua .caption-page { min-width: 0; display: flex; align-items: center; gap: 5px; }
+.aqua .caption-words { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .caption-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.aqua .margin-sidebar .top:not([data-front]) .caption { opacity: .5; }
+/* A tool: a drop of gel with its word under it; in the narrow window only the drop. */
+.aqua .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; justify-items: center; align-content: start; width: 28px; min-width: 0; height: 28px; margin: 0; padding: 2px 0 0; border-radius: 0; background: none; color: var(--k-fg); }
+.arcadia.aqua .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
+.aqua .tool-face { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blue-gel); box-shadow: var(--blue-shade); color: #ffffff; }
+.aqua .tool-face::before { content: ""; position: absolute; inset: 1px 4px 55%; border-radius: 50%; background: linear-gradient(rgb(255 255 255 / 88%), rgb(255 255 255 / 12%)); pointer-events: none; }
+.arcadia.aqua .margin-sidebar .tool-face svg.k-i { position: relative; width: 14px; height: 14px; opacity: 1; filter: none; transform: none; color: var(--blue-words); }
+.aqua .tool-word { display: none; }
+.aqua .margin-sidebar .top :is(.keep-open, .nav):active { transform: none; }
+.aqua .margin-sidebar .top :is(.keep-open, .nav):active .tool-face { filter: brightness(.74); }
+.aqua .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 0; }
+.aqua .margin-sidebar .top :is(.keep-open, .nav):focus-visible .tool-face { box-shadow: var(--glow); }
+.aqua .margin-sidebar .top .keep-open { margin-right: auto; }
+.arcadia.aqua[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1) !important; }
+.arcadia.aqua .margin-sidebar .top .nav:not(.loading) .nav-stop, .arcadia.aqua .margin-sidebar .top .nav.loading .nav-reload { display: none; }
+.aqua .margin-sidebar .top .nav.loading .tool-face { --accent: #d23b32; }
+.arcadia.aqua.creating .margin-sidebar .top .nav { display: none; }
+
+/* The page's window: the title bar's row, then the toolbar with a word under each tool. */
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .caption { left: 80px; right: 80px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .caption-space, .arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .caption .docked-only { display: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top > .spacer { order: 0; height: var(--title); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { width: 50px; height: 41px; margin: 0; padding-top: 2px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: block; margin-top: 1px; font: 400 10.5px/13px var(--k-font); white-space: nowrap; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav:not(.loading) .tool-word.nav-stop, .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav.loading .tool-word.nav-reload { display: none; }
+/* (With Margin's toolbar over the page the title bar keeps the one tool: a white lozenge at its end.) */
+.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { position: absolute; left: auto; right: 8px; top: 1px; width: 28px; height: 20px; padding: 4px 0 0; }
+.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-face { width: 20px; height: 11px; border-radius: 6px; background: var(--gel); box-shadow: var(--gel-shade); }
+.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.tool-word, .tool-face svg.k-i, .tool-face::before) { display: none; }
+@container (max-width: 520px) {
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { width: 32px; }
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: none; }
+}

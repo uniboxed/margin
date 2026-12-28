@@ -1,0 +1,10 @@
+      <!-- The list's header, blue as the column it's sorted by: the space's name, a triangle that folds its pins away, and
+           the space's menu at its end. -->
+      <div class="space-title" m-class:iconless="{{space.iconless}}">
+        <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.6 1 8.2 5 2.6 9Z"></path></svg></button>
+        <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
+        <span class="title" m-rename="space">{{space.name}}</span>
+        <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space">
+          <!-- icon: more --><svg class="title-more-icon"></svg>
+        </button>
+      </div>

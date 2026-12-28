@@ -1,0 +1,21 @@
+/* The space's own panel, under its header: fields sunk in the stripes, the colours as drops of gel. */
+.aqua .margin-sidebar .editor { flex: none; display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 10px; border-radius: 0; background: var(--stripes), var(--body); box-shadow: inset 0 -1px var(--edge); color: var(--k-fg); font: 400 12px/16px var(--k-font); }
+.aqua .margin-sidebar .editor .row { display: flex; align-items: center; gap: 8px; }
+.aqua .margin-sidebar .editor input { min-width: 0; height: 24px; padding: 0 7px; border: 0; border-radius: 0; outline: none; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
+.aqua .margin-sidebar .editor input:focus { box-shadow: var(--well), var(--glow); }
+.aqua .margin-sidebar .editor .emoji { flex: none; width: 30px; padding: 0; text-align: center; font-size: 14px; }
+.aqua .margin-sidebar .editor .name { flex: 1; }
+.aqua .margin-sidebar .swatches { display: flex; flex-wrap: wrap; gap: 2px; }
+.aqua .margin-sidebar .swatch { position: relative; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: none; }
+.aqua .margin-sidebar .swatch::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 60%), transparent), var(--chip-color); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%); }
+.aqua .margin-sidebar .swatch[aria-checked="true"]::before { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 0 0 2px var(--body), 0 0 0 4px var(--sel); }
+.aqua .margin-sidebar .swatch:focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua .margin-sidebar :is(.theme-choice, .editor .actions button) { min-width: 0; height: 24px; padding: 0 12px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); white-space: nowrap; }
+.aqua .margin-sidebar .theme-choice { align-self: stretch; }
+.aqua .margin-sidebar .editor .actions { flex-wrap: wrap; gap: 6px; }
+.aqua .margin-sidebar .editor .actions .primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua .margin-sidebar .editor .actions .delete { color: light-dark(#a51d17, #ffb1aa); }
+.aqua .margin-sidebar .editor .delete.confirming { font-weight: 700; }
+.aqua .margin-sidebar .editor .delete:disabled { color: var(--gel-words); opacity: .45; }
+.aqua .margin-sidebar :is(.theme-choice, .editor .actions button):active { filter: brightness(.82); }
+.aqua .margin-sidebar :is(.theme-choice, .editor .actions button):focus-visible { outline: 0; box-shadow: var(--glow); }

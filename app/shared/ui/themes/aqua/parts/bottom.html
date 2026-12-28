@@ -1,0 +1,21 @@
+    <!-- The Dock: the Library, the spaces, each a drop of gel in its color, and + past the line. The space in front has the
+         black triangle under it. (Out over the page it is the sidebar window's own row.) -->
+    <footer class="bar">
+      <div class="dock">
+        <button class="bar-button archive dock-item" data-help="Library" aria-label="Library" m-action="library.open">
+          <svg class="dock-art archive-icon" viewBox="0 0 32 32" aria-hidden="true"><path class="a-shade" d="M3 27.5h26v1.6H3z"></path><path fill="#3f82d8" d="M4 5.5h7v22H4z"></path><path fill="#8fc0f5" d="M5 5.5h2v22H5z"></path><path fill="#e8efe9" d="M4 9h7v1.6H4zM4 23h7v1.6H4z"></path><path fill="#55a53d" d="M11.8 8.5h6v19h-6z"></path><path fill="#aede8c" d="M12.7 8.5h1.7v19h-1.7z"></path><path fill="#e8efe9" d="M11.8 13h6v4h-6z"></path><path fill="#dd6a2c" d="m18.3 7.6 5.8-1.6 5.7 20.4-5.8 1.6z"></path><path fill="#ffc18b" d="m19.2 7.3 1.7-.4 5.7 20.4-1.7.5z"></path><path fill="#fff1df" d="m19.3 11.2 5.8-1.6.5 1.6-5.9 1.6zM23.2 25l5.8-1.6.4 1.5-5.8 1.6z"></path></svg>
+        </button>
+        <span class="dock-line" aria-hidden="true"></span>
+        <nav class="spaces" aria-label="Spaces" m-fit="items">
+          <m-for each="spaces" as="s">
+            <button class="chip dock-item" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+          </m-for>
+          <!-- (Create a Space: the space being made, in front.) -->
+          <m-if test="newSpace"><span class="chip dock-item active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
+        </nav>
+        <span class="dock-line" aria-hidden="true"></span>
+        <button class="bar-button add dock-item" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+          <span class="add-face"><!-- icon: plus --><svg class="plus-icon"></svg></span>
+        </button>
+      </div>
+    </footer>

@@ -1,0 +1,9 @@
+  <!-- A notice near the left edge (e.g. "Margin works in full screen"), with its buttons. -->
+  <template m-part="notice">
+    <div class="notice" role="status">
+      <span class="text">{{notice.text}}</span>
+      <m-for each="notice.actions" as="a">
+        <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+      </m-for>
+    </div>
+  </template>

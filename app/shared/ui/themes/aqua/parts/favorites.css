@@ -1,0 +1,28 @@
+.aqua .favorites { position: relative; flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(48px, 23%), 1fr)); gap: 0; max-height: 156px; margin: 0 -4px; padding: 0 0 8px; overflow: hidden auto; scrollbar-width: none; container-type: inline-size; }
+.aqua .favorite-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; height: 46px; padding: 4px 2px 0; border-radius: 0; background: none; box-shadow: none; color: var(--k-fg); font: 400 10.5px/13px var(--k-font); }
+.aqua .favorite-tile > .avatar, .aqua .favorite-tile > .avatar.app { width: 24px; height: 24px; border-radius: 3px; object-fit: contain; }
+.aqua .favorite-tile > .avatar.letter { display: grid; place-items: center; width: 22px; height: 22px; margin: 1px; border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 28%); color: #ffffff; font-size: 13px; font-weight: 700; }
+.aqua .fav-name { max-width: 100%; padding: 0 4px; overflow: hidden; border-radius: 7px; white-space: nowrap; text-overflow: ellipsis; }
+.aqua .favorite-tile:hover { background: none; }
+.aqua .favorite-tile:hover > .avatar { filter: brightness(1.06); }
+.aqua .favorite-tile:active > .avatar { filter: brightness(.66); }
+/* The one shown: a dark well behind its picture, its name on the blue. */
+.aqua .favorite-tile.active::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 1px; width: 34px; height: 30px; margin-left: -17px; border-radius: 4px; background: light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 38%)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%); }
+.aqua .favorite-tile.active > .fav-name { background: var(--selected); color: #ffffff; }
+/* Open without being shown: the Dock's black triangle, small, beside the name. */
+.aqua .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: calc(50% - 21px); top: 12px; border: solid transparent; border-width: 3.5px 0 3.5px 5px; border-left-color: light-dark(#26272b, #d9dae0); }
+.aqua .favorite-tile > .drift-dot { position: absolute; left: calc(50% + 8px); top: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge); }
+.aqua .favorite-tile.muted > .avatar { opacity: .55; }
+.aqua .favorite-tile:focus-visible { outline: 0; }
+.aqua .favorite-tile:focus-visible > .fav-name { box-shadow: var(--glow); }
+.aqua .favorites.m-drop-into { outline: 2px solid var(--sel); outline-offset: -2px; border-radius: 4px; }
+.aqua .favorites-drop { display: none; }
+.aqua:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.aqua .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 2px; height: 44px; border: 1px dashed var(--edge); border-radius: 4px; background: var(--body); }
+.aqua .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--sel); background: var(--k-hover); }
+@container (max-width: 190px) {
+  .aqua .favorite-tile { height: 32px; padding-top: 3px; }
+  .aqua .fav-name { display: none; }
+  .aqua .favorite-tile:focus-visible > .avatar { box-shadow: var(--glow); }
+}
+.arcadia.aqua.creating .margin-sidebar .favorites { display: none; }
