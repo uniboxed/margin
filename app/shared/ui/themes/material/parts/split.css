@@ -1,7 +1,7 @@
 /* Pages side by side, after Android's split screen: rounded cards, a short handle between them that grows as it's held, and the
    one in front ringed in the accent. */
 .arcadia.material { --pane-shadow: none; }
-.arcadia.material m-pane { --m-pane-ground: var(--frame); border-radius: var(--card-radius); box-shadow: none; }
+.arcadia.material m-pane { --m-pane-ground: var(--frame); border-radius: var(--card-radius); box-shadow: var(--pane-shadow); }
 .arcadia.material m-divider { background: var(--frame); }
 .arcadia.material m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 24px); width: 4px; height: 48px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 55%, transparent); transform: none; }
 .arcadia.material m-divider[m-axis="column"]::after { left: calc(50% - 24px); top: calc(50% - 2px); width: 48px; height: 4px; }
