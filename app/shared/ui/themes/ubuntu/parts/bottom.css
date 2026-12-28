@@ -3,6 +3,7 @@
 .ubuntu .chip { position: relative; flex: none; box-sizing: border-box; width: calc(var(--u-dock-in, var(--u-dock)) - 8px); height: var(--k-tile); padding: 0; display: grid; place-items: center; border-radius: 12px; outline: none; }
 .ubuntu .chip:hover { background: rgb(242 242 242 / 10%); }
 .ubuntu .chip.active { background: rgb(238 238 238 / 20%); }
+.ubuntu .chip:active { background: rgb(238 238 238 / 26%); }
 .ubuntu .chip:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 .ubuntu .chip-face {
   box-sizing: border-box; width: calc(var(--u-app) - 6px); height: calc(var(--u-app) - 6px); margin-bottom: 1px; display: grid; place-items: center; border-radius: 24px;

@@ -23,3 +23,9 @@
   .site-host { height: 34px; padding: 0 12px; border-radius: 6px; background: var(--k-hover); color: var(--k-fg); }
   hr { margin: 8px 4px; background: var(--u-rule); }
 }
+/* Its arrow, on the button it opened from. */
+.arcadia.ubuntu m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.ubuntu m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(14px, var(--tip) - 8px, 100% - 30px); top: -7px; width: 16px; height: 8px; background: var(--k-surface); clip-path: polygon(0 100%, 50% 0, 100% 100%); pointer-events: none; }
+.arcadia.ubuntu m-site-panel button[aria-expanded=true] { background: var(--k-press); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.ubuntu m-site-panel { transform-origin: var(--tip) 0; animation: ubuntu-site-in 150ms cubic-bezier(.33, 1, .68, 1); } }
+@keyframes ubuntu-site-in { from { opacity: 0; transform: translateY(6px); } }
