@@ -1,5 +1,7 @@
 /* A page loading: a stretch of the text's color runs along the top border of its tile. */
 .arcadia.omarchy .loader { position: absolute; top: -2px; left: 0; right: 0; width: auto; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; }
+/* (Every look with a bar across the top has it in the gap over the page, 5 up.) */
+.arcadia.look.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -2px; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
 .arcadia.omarchy.loading .loader { opacity: 1; visibility: visible; }
 .loader-bar { position: absolute; inset: 0 auto 0 0; width: 25%; background: var(--o-fg); transform: translateX(-100%); }

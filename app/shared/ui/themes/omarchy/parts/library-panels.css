@@ -12,12 +12,13 @@
   form .ui-button { flex: 0 0 auto; height: 28px; }
   .ui-list { margin-top: 2px; padding: 0 6px 8px; }
   .ui-row { gap: 8px; min-height: 28px; padding: 0 8px; border: 0; font-weight: 400; }
-  .item { height: 28px; }
+  /* (Two lines, as a rule has: a title and the date it was changed don't fit beside each other.) */
+  .item { align-items: flex-start; height: 46px; padding: 4px 8px; }
   .item:hover { color: var(--o-ink); }
-  .item i { width: 16px; height: 16px; background: none; }
+  .item i { flex: none; width: 16px; height: 20px; background: none; }
   .item svg { width: 16px; height: 16px; }
-  .item span { display: flex; align-items: center; gap: 12px; }
-  .item small { flex: none; max-width: 58%; margin: 0 0 0 auto; }
+  .item span { display: block; flex: 1; min-width: 0; overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+  .item small { display: block; margin: 0; line-height: 18px; }
   section span { padding: 4px 0; }
   section label { margin: 0; color: var(--o-muted); opacity: 1; font-size: 12px; }
   section label:hover { color: var(--o-fg); }

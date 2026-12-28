@@ -1,7 +1,7 @@
 /* An editor's status line, 26 high, flush with the tile. */
 .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
 .arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--o-hair); }
-.arcadia.omarchy .margin-sidebar .bar .archive { position: relative; flex: 0 1 auto; display: flex; align-items: center; gap: 8px; width: auto; padding: 0 8px 0 12px; background: var(--o-press); font-weight: 500; }
+.arcadia.omarchy .margin-sidebar .bar .archive { position: relative; flex: none; display: flex; align-items: center; gap: 8px; width: auto; padding: 0 8px 0 12px; background: var(--o-press); font-weight: 500; }
 .margin-sidebar .bar .archive .receiving { left: 12px; right: 8px; bottom: 2px; }
 .arcadia:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive .receiving { display: none; }
 .bar-word { overflow: hidden; white-space: nowrap; }

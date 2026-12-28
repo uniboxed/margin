@@ -33,9 +33,9 @@
   .ui-card i { right: 0; bottom: 0; border-radius: 0; background: var(--o-bg); color: var(--o-fg); }
   nav { padding: 6px; }
   .ui-foot { padding: 6px; border-top: 1px solid var(--o-hair); }
-  .empty { margin: 25% 20px 0; }
+  .empty { margin: 25% 6px 0; }
   .empty strong { margin-bottom: 8px; font-size: 13px; font-weight: 400; }
-  .empty small { font-size: 13px; text-wrap: balance; }
+  .empty small { max-width: 230px; margin-inline: auto; font-size: 13px; text-wrap: balance; }
   .note { border-radius: 0; border: 1px solid var(--o-line); background: none; }
 
   /* In the Library: only its pane; its name is the tile's head's, and Refresh stands at that head's end, as a sign. */

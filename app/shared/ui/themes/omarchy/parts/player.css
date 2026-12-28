@@ -4,7 +4,7 @@
 .mini-deck:has(> .mini-card:nth-child(2)) { counter-reset: track sources 2; }
 .mini-deck:has(> .mini-card:nth-child(3)) { counter-reset: track sources 3; }
 .mini-deck:has(> .mini-card:nth-child(4)) { counter-reset: track sources 4; }
-.mini-card { position: relative; flex: none; height: 88px; padding: 21px 9px 0; counter-increment: track; }
+.mini-card { position: relative; container: player / inline-size; flex: none; height: 88px; padding: 21px 9px 0; counter-increment: track; }
 .mini-card::before { content: ""; position: absolute; inset: 12px 8px 10px; border: 1px solid var(--o-line); pointer-events: none; }
 .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
 .mini-card ~ .mini-card { height: 78px; }
@@ -42,6 +42,8 @@
 .dots .d2 { stroke: var(--o-blue); }
 .dots .d3 { stroke: var(--o-magenta); }
 .mini-card.paused .dots { display: none; }
+/* (No room for more than a dot or two.) */
+@container player (max-width: 190px) { .mini-dots { visibility: hidden; } }
 .mini-card.paused .mini-dots { background: repeating-linear-gradient(90deg, var(--o-line) 0 2px, transparent 2px 4px) 0 100% / 100% 2px no-repeat; }
 @keyframes omarchy-dots { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .dots { animation: none; } }
