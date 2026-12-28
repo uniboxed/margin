@@ -8,7 +8,8 @@
   .ui-list { font: 600 14px/20px var(--k-font); }
   .ui-tabs { gap: 2px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); }
   .ui-tab, .ui-tab i { border-radius: 0; }
-  .ui-tab { box-shadow: none; }
+  .ui-tab { min-width: 0; padding: 0; box-shadow: none; }
+  .ui-select { width: 100%; opacity: 1; }
   .ui-note { font: 500 13px/18px var(--k-font); }
   .ui-card { border: 2px solid var(--line); border-radius: 0; box-shadow: none; }
   .ui-check { border-radius: 0; }

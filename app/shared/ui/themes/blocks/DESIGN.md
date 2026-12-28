@@ -35,13 +35,13 @@ fields next to each other are the same size, and the line of the page's strip ne
 | Lines | 2 between rows, 4 between groups and round a panel, 6 between the window's fields |
 | Grid | rows 36; the icon's cell 36 wide; the page's strip 52; favorites 44 high |
 | Corners | 0, everywhere |
-| Shadow | none: a panel stands off the page by its 4 px line |
+| Shadow | none: a panel stands off the page by its 4 px line, and in the dark by a thin light one round that (`--rim`) |
 | Paper | `#ffffff` / `#26272c`; lines `#0c0c0e` / `#000000` |
 | Gray | `#e4e7ec` / `#383a42` |
 | Red `#e0201b` | what's in front, chosen, on; and what can't be undone |
 | Blue `#1746a8` | what opens or does something: the main button, a folder, a command |
 | Yellow `#ffd20a` | what sounds, waits, asks or is pressed; searches |
-| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits |
+| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits. What stands on it is black, or white on a deep one |
 
 White is read on red and blue, black on yellow (4.5 : 1 or more). Red and blue as *words* are darker on white (`#b3120e`,
 `#1746a8`) and lighter on the dark paper (`#ff8f88`, `#8fb0ff`).
@@ -53,6 +53,10 @@ a 3 px blue frame, inside the cell. Off: half as strong.
 **Motion.** A plane drops 14 px into its field or grows along one side, `cubic-bezier(.2,.8,.2,1)`, 90 to 240 ms,
 `transform` and `opacity` alone, never a turn and never a scale both ways. What's under the pointer changes at once. With
 Reduce Motion nothing moves.
+
+**The newest tabs.** Five tiles in six columns: 4 × 4, two of 2 × 2 beside it, then 2 and 4. With fewer, or up to a split's
+row, the last takes what's left, and after a split the composition begins anew: no field is ever left open. A tile's size
+goes by its place in the list, never by which tab is in front, so nothing moves when another comes forward.
 
 ## What each part is modelled on
 
@@ -81,4 +85,4 @@ Reduce Motion nothing moves.
 | Split | panes parted by an 8 px line, a red bar on the one in front |
 | Link's preview, Quick Tab | a page on the page, its buttons a column of planes |
 | Media, Downloads, Easels, Boosts, Link Routing, theme store | the Library's table, with the same capitals and square fields |
-| Icons | built of upright and level bars and filled planes on a 24 grid; an arrow is a stair, never a slope |
+| Icons | built of upright and level bars and filled planes on a 16 grid; an arrow is a stair, never a slope |
