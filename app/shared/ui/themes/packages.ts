@@ -4,10 +4,10 @@
 // UI code. Arcadia (the default) first.
 //
 // The looks: themes drawn on Arcadia's own window, not packages of their own. Such a theme's folder holds a style sheet
-// (look.css) laid over Arcadia's, with its theme.json and fonts; its package is put together as it's built
-// (scripts/build.ts: Arcadia's template, Arcadia's rules, then looks/base.css, looks/bar.css for the ones that keep a bar
-// across the window, and the look's own). So each has all of Arcadia: the Library, Create a Space, its motion, every
-// setting and every later fix. What a look can have, each a class on its window (looks/base.css, looks/bar.css):
+// (look.css) laid over Arcadia's and the parts of the window it draws its own way (parts/: scripts/look-parts.ts), with its
+// theme.json and fonts; its package is put together as it's built (scripts/build.ts: Arcadia's template and rules, then
+// looks/base.css, looks/bar.css for the ones that keep a bar across the window, and the look's own; its parts in place of
+// Arcadia's). So each has all of Arcadia: the Library, Create a Space, its motion, every setting and every later fix. What a look can have, each a class on its window (looks/base.css, looks/bar.css):
 // `bar`: a bar across the window; `title`: the space's name over the favorites; `rows`: favorites as rows with their
 // names, up to six; `names`: spaces' names at the bottom; `cards`: rows on cards of the look's own colour, whatever the
 // space's background; `sites`: its tabs marked by their sites.
