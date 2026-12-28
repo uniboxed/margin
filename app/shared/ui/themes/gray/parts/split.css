@@ -1,6 +1,7 @@
 /* Split View: child windows. Each pane sunk into the face as the page is, the one with the keys in a navy frame; a divider is
    the face between them, with a grip raised from it. */
-.gray m-pane { --m-pane-ground: var(--frame); box-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
+.arcadia.look-bar.gray { --pane-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
+.gray m-pane { --m-pane-ground: var(--frame); box-shadow: var(--pane-shadow); }
 /* (Outside it, over the face: never over the window's own pixels.) */
 .gray m-pane[m-focused] { box-shadow: 0 0 0 2px var(--mark-navy); }
 .gray m-page[m-split] ~ .card-edge { box-shadow: none; }
