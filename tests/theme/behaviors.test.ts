@@ -368,7 +368,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space…')))!;
         await page.mouse.click(del.x, del.y);
         assert.equal((await sent()).length, count, 'nothing yet');
-        await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Space' }).click();
+        assert.deepEqual(await ev(() => T.rtText('.prompt-title')), ['Delete Work?']);
+        const yes = (await ev(() => T.rtBoxText('.prompt button', 'Delete Space')))!;
+        await page.mouse.click(yes.x, yes.y);
         assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');

@@ -211,6 +211,27 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         assert.deepEqual((await sent('createSpace')).map(([, p]) => [p.name, p.emoji, p.color]), [['Trips', null, SPACE_COLORS[4]]]);
       });
 
+      await t.test('from the narrowest sidebar to the widest: nothing of the editor or Create a Space runs over its edge, the colours in one row', async () => {
+        for (const width of [160, 190, 260, 500]) {
+          await ev((w) => { const { mock, host } = __rt as any; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { arcadia: { sidebarWidth: w } } } }; host.setState(mock.state); return T.rtFrames(2); }, width);
+          for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {
+            await run(open, open === 'space.edit' ? 'personal' : undefined);
+            const { sidebar, over, rows } = await ev((within) => {
+              const edge = document.querySelector(within)!.getBoundingClientRect();
+              const all = [...document.querySelectorAll<HTMLElement>(`${within} :is(button, input, svg)`)].map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width);
+              return {
+                sidebar: Math.round(document.querySelector('.margin-sidebar')!.getBoundingClientRect().width),
+                over: all.filter(({ r }) => r.left < edge.left - 0.5 || r.right > edge.right + 0.5).map(({ e, r }) => `${e.className} ${r.left}-${r.right} of ${edge.left}-${edge.right}`),
+                rows: new Set(all.filter(({ e }) => e.matches('.swatch')).map(({ r }) => Math.round(r.top + r.height / 2))).size,
+              };
+            }, box);
+            assert.deepEqual([sidebar, over, rows], [width, [], 1], `${box} at ${width}`);
+            if (box === '.new-space') assert.ok(await page.locator('.ns-chip-name').evaluate((e) => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth), `the profile's name read at ${width}`);
+            await run(close);
+          }
+        }
+      });
+
       await t.test('a theme with no Create a Space: the space made at once, gone again on Cancel, the one before shown; kept once saved', async () => {
         await mounted(page, EXAMPLE, 'my-theme', { createSpace: { spaceId: 'made' } });
         const there = () => ev(() => { const { mock, host } = __rt as any; mock.state = { ...mock.state, spaces: [...mock.state.spaces.filter((s: any) => s.id !== 'made'), { id: 'made', name: 'New space', emoji: '✨', color: '#00b894' }] }; host.setState(mock.state); });

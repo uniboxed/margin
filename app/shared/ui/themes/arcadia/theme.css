@@ -1055,12 +1055,17 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .editor .emoji::placeholder { color: var(--muted); }
 .margin-sidebar :is(.editor .emoji, .ns-emoji)::selection { background: transparent; }
 .margin-sidebar .editor .name { flex: 1; }
-.margin-sidebar .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
-.margin-sidebar .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--chip-color); }
+.margin-sidebar .swatches { display: flex; align-items: center; gap: 6px; }
+.margin-sidebar .swatch { flex: 0 1 20px; min-width: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--chip-color); }
 .margin-sidebar .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
-.margin-sidebar .theme-choice { align-self: flex-start; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
+.margin-sidebar .theme-choice { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
 .margin-sidebar .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
-.margin-sidebar .editor .actions button { height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+/* (Delete at the left, under the swatches' edge; in a sidebar too narrow for all three, on a line of its own under them.) */
+.margin-sidebar .editor .actions { flex-flow: row-reverse wrap; gap: 4px 2px; margin-left: -10px; }
+.margin-sidebar .editor .actions .spacer { display: none; }
+.margin-sidebar .editor .actions .delete { order: 2; margin-right: auto; }
+.margin-sidebar .editor .actions .primary { order: 0; }
+.margin-sidebar .editor .actions button { order: 1; height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
 .margin-sidebar .editor .actions button:hover { background: var(--hover); color: var(--fg); }
 .margin-sidebar .editor .actions .primary, .margin-sidebar .editor .actions .primary:hover { background: var(--space-color); color: #fff; }
 .margin-sidebar .editor .actions .primary:hover { filter: brightness(1.06); }
@@ -2591,9 +2596,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .ns-text { margin: 11px 0 0; max-width: 180px; font-size: 13px; line-height: 17px; text-align: center; }
 .margin-sidebar .ns-field { width: 100%; height: 36px; display: flex; align-items: center; border-radius: 8px; background: var(--field); color: var(--fg); text-align: left; }
 .margin-sidebar .ns-name { margin-top: 32px; padding: 0 8px; gap: 8px; }
-.margin-sidebar .ns-profile { margin-top: 6px; padding: 0 10px; gap: 8px; }
+.margin-sidebar .ns-profile { container-type: inline-size; margin-top: 6px; padding: 0 10px; gap: 8px; }
 .margin-sidebar .ns-colors { margin-top: 8px; padding: 0 10px; gap: 6px; justify-content: space-between; }
-.margin-sidebar .ns-colors .swatch { flex: 0 1 17px; width: auto; height: auto; aspect-ratio: 1; }
+.margin-sidebar .ns-colors .swatch { flex-basis: 17px; }
 .margin-sidebar .ns-icon-box { position: relative; flex: none; width: 18px; height: 18px; border: 1px dashed var(--muted); border-radius: 4px; display: grid; place-items: center; color: var(--muted); }
 .margin-sidebar .ns-icon-box:hover { background: var(--hover); }
 .margin-sidebar .ns-icon-box:focus-within { border-style: solid; border-color: var(--fg); }
@@ -2605,11 +2610,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; }
 .margin-sidebar .ns-input::placeholder { color: var(--muted); }
 .margin-sidebar .ns-row-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.margin-sidebar .ns-label { font-size: 13px; font-weight: 600; }
-.margin-sidebar .ns-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 2px; padding: 0 7px 0 8px; border-radius: 11px; background: var(--field-hover); font-size: 12px; font-weight: 600; }
-.margin-sidebar .ns-chip .ns-chevron { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.margin-sidebar .ns-info { margin-left: auto; display: grid; place-items: center; color: var(--muted); }
+.margin-sidebar .ns-label { flex: none; font-size: 13px; font-weight: 600; }
+.margin-sidebar .ns-chip { min-width: 0; display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 2px; padding: 0 7px 0 8px; border-radius: 11px; background: var(--field-hover); font-size: 12px; font-weight: 600; }
+.margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.margin-sidebar .ns-chip .ns-chevron { flex: none; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.margin-sidebar .ns-info { flex: none; margin-left: auto; display: grid; place-items: center; color: var(--muted); }
 .margin-sidebar .ns-info .line-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+/* (A narrow sidebar: the profile's name before the word for it.) */
+@container (max-width: 170px) { .margin-sidebar .ns-profile :is(.ns-label, .ns-info) { display: none; } }
 .margin-sidebar .ns-actions { margin-top: auto; width: 100%; padding-bottom: 17px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .margin-sidebar .ns-create { width: 100%; height: 36px; border-radius: 8px; background: #2b35f3; color: #fff; font-size: 13px; font-weight: 600; opacity: 0.45; }
 .margin-sidebar .ns-create.ready { opacity: 1; }

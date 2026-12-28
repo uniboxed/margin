@@ -2936,7 +2936,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal(await ev(() => document.querySelector('.ns-chip')?.textContent?.trim()), 'Personal', 'its profile: the space\'s (the browser\'s default)');
         // The profile from its menu.
         await page.locator('.ns-chip').first().click();
-        assert.deepEqual((await ev(() => T.rtVmFull())).menu, ['Personal', 'Work']);
+        assert.deepEqual((await ev(() => T.rtVmFull())).menu, ['Personal  ✓', 'Work'], 'the one it has marked');
         await page.locator('m-menu').getByText('Work', { exact: true }).click();
         assert.equal(await ev(() => document.querySelector('.ns-chip')?.textContent?.trim()), 'Work', 'Work chosen');
         await page.fill('.ns-emoji', '🚀');
