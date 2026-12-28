@@ -51,6 +51,18 @@ func quickBarTests() {
     check("quick bar: without the calls, a new size that holds: laid out again (a resize over)", step(false, nil, wider, stable: true) == .rebase(wider))
     check("quick bar: without the calls, at rest: placed", step(false, nil, base) == .transform(rest, springing: false))
 
+    // ---- how often it looks ----
+    var pace = QuickBarPace()
+    check("quick bar: still and seen, looked at 30 times a second; hidden, 4", pace.speed(at: 10, visible: true) == .still && pace.speed(at: 10, visible: false) == .hidden)
+    pace.stir(at: 10)
+    check("quick bar: as its window moves or may be about to, every millisecond, and for half a second after, hidden or not",
+          pace.speed(at: 10, visible: false) == .fast && pace.speed(at: 10.49, visible: true) == .fast && pace.speed(at: 10.5, visible: true) == .still && pace.speed(at: 10.5, visible: false) == .hidden)
+    pace.stir(at: 10.4)
+    check("quick bar: …moved again meanwhile: half a second from then", pace.speed(at: 10.8, visible: true) == .fast && pace.speed(at: 10.95, visible: true) == .still)
+    func wakes(_ s: QuickBarPace.Speed, _ follows: Bool) -> DispatchTimeInterval { s.every(canFollow: follows).interval }
+    check("quick bar: without the calls to follow it, only its box to read: never faster than that",
+          wakes(.fast, true) == .milliseconds(1) && wakes(.fast, false) == .milliseconds(33) && wakes(.still, true) == .milliseconds(33) && wakes(.hidden, true) == .milliseconds(250))
+
     // ---- the bars ----
     let bars = QuickBars(pages: OverlayPages(root: OverlayPages.appRoot, sharesProcess: false), harness: true)
     var windows: [Set<Int>] = []
