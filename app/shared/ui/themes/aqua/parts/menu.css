@@ -1,10 +1,10 @@
 /* A menu: white with the finest stripes, let down square from its place, round at its foot; what's chosen is blue. */
 .aqua .tab-menu { min-width: min(196px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 5px 0; border-radius: 0 0 6px 6px; background: var(--stripes), light-dark(#fbfbfc, #36373c); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 85%)), 0 8px 20px rgb(0 0 0 / 36%); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
 .aqua .tab-menu.child { position: absolute; width: max-content; }
-m-menu:not([m-stacked]) .child .menu-item[data-icon=return], m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
-m-menu[m-stacked] { visibility: hidden; }
-m-menu[m-stacked] .tab-menu.child { visibility: visible; }
-.menu-slot:focus { outline: none; }
+.aqua m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .aqua m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.aqua m-menu[m-stacked] { visibility: hidden; }
+.aqua m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.aqua .menu-slot:focus { outline: none; }
 .aqua .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 13px 1px 21px; border-radius: 0; outline: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; }
 .aqua .tab-menu .menu-item > * { pointer-events: none; }
 .aqua .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

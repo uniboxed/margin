@@ -33,7 +33,7 @@
 .aqua .quick-find input:focus { box-shadow: inset 0 0 0 1px var(--edge), var(--glow); }
 .aqua .quick-find input::placeholder { color: var(--k-muted); }
 .aqua .quick-shut { position: absolute; right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--k-muted); }
-.arcadia.aqua .quick-shut svg.k-i { width: 11px; height: 11px; }
+.aqua .quick-shut svg { width: 11px; height: 11px; }
 .aqua .quick-list { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
 .aqua .quick-list .quick-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 12px; border-radius: 0; background: none; color: inherit; }
 .aqua .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: repeating-linear-gradient(rgb(255 255 255 / 9%) 0 1px, transparent 1px 2px), var(--sel); color: #ffffff; }

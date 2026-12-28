@@ -102,5 +102,4 @@
 <g id="draw"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M1.9 11.5C4 5 7.3 3 7.8 4.8S4.5 12.3 6.5 12.3 9.5 7.3 11 7.8 10 12.2 14.1 10.7"/></g>
 <g id="undo"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5.5 5.5H10A4 4 0 0 1 10 13.5H6"/><path fill="currentColor" stroke="none" d="M6.5 1.3V9.7L1.3 5.5Z"/></g>
 <g id="redo"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10.5 5.5H6A4 4 0 0 0 6 13.5H10"/><path fill="currentColor" stroke="none" d="M9.5 1.3V9.7L14.7 5.5Z"/></g>
-<g id="chevron-up"><path fill="currentColor" stroke="none" d="M3 11H13L8 4.5Z"/></g>
 </svg>

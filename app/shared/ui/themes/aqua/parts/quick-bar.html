@@ -20,7 +20,7 @@
       </div>
       <m-if test="quickBar.menuOpen">
         <div class="quick-bar-menu" role="menu">
-          <div class="quick-find"><!-- icon: search --><svg></svg><input type="text" m-input="quick-space" m-attr:placeholder="{{quickBar.labels.search}}" m-attr:aria-label="{{quickBar.labels.search}}" spellcheck="false" autocomplete="off"><button class="quick-shut" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-up --><svg></svg></button></div>
+          <div class="quick-find"><!-- icon: search --><svg></svg><input type="text" m-input="quick-space" m-attr:placeholder="{{quickBar.labels.search}}" m-attr:aria-label="{{quickBar.labels.search}}" spellcheck="false" autocomplete="off"><button class="quick-shut" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><svg class="quick-up" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 11H13L8 4.5Z"></path></svg></button></div>
           <m-if test="quickBar.hasChoices">
             <div class="quick-list">
               <m-for each="quickBar.choices" as="sp">
