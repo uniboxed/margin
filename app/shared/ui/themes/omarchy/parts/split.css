@@ -2,25 +2,25 @@
    keys. The whole gap moves them: a 2 pt line in it under the pointer. (No picture can lie under the pages: the gap has the
    evening sky, and the ridges as bands at their height in the window.) */
 .arcadia.omarchy { --m-split-gap: calc(var(--frame-inset) + 4px); --pane-shadow: 0 0 0 2px var(--o-idle), var(--o-edge); }
-.arcadia m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
-.arcadia m-pane[m-focused] { box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
+.arcadia:where(.omarchy) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
+.arcadia:where(.omarchy) m-pane[m-focused] { box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
 .arcadia.omarchy:has(> .page[m-split]) .card-edge { box-shadow: none; }
 /* (The wallpaper leaves the panes' outer borders clear too; the gap goes on between them there.) */
-.arcadia:has(> .page[m-split]) .wall { --o-clear: 2px; }
-.arcadia:not([m-background]) m-divider[m-axis="row"] { box-shadow: 0 -2px var(--o-w1), 0 2px var(--o-r4); }
+.arcadia:where(.omarchy):has(> .page[m-split]) .wall { --o-clear: 2px; }
+.arcadia:where(.omarchy):not([m-background]) m-divider[m-axis="row"] { box-shadow: 0 -2px var(--o-w1), 0 2px var(--o-r4); }
 /* (With the page's bar the gap goes on up beside it, shared code: its upper end is there.) */
-.arcadia:not([m-background])[m-page-toolbar] m-divider[m-axis="row"] { box-shadow: 0 2px var(--o-r4); }
-.arcadia:not([m-background])[m-page-toolbar] m-divider[m-axis="row"]::before { box-shadow: 0 -2px var(--o-w1); }
-.arcadia:not([m-background]) m-divider[m-axis="column"] { box-shadow: -2px 0 var(--o-w3), 2px 0 var(--o-w3); }
-.arcadia m-divider { background: var(--frame); }
-.arcadia:not([m-background]) m-divider { background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-r1) 0 73%, var(--o-r2) 0 82%, var(--o-r3) 0 93%, var(--o-r4) 0) fixed var(--frame); }
-.arcadia m-divider::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: transparent; }
-.arcadia m-divider[m-axis="column"]::after { inset: calc(50% - 1px) 0; }
-.arcadia m-divider:is(:hover, [m-dragging])::after { background: var(--o-accent); }
-.arcadia m-divider:focus-visible::after { background: var(--o-fg); }
-.arcadia m-divider > m-band-title { right: auto; max-width: calc(50% - 46px); box-sizing: border-box; padding: 2px 8px; background: var(--o-bg); color: var(--o-fg); font: 400 12px/16px var(--k-font); opacity: 1; }
-.arcadia m-pane > m-pane-open { border-radius: 0; background: var(--o-bg); box-shadow: inset 0 0 0 1px var(--o-line); color: var(--o-fg); opacity: 1; }
-.arcadia m-pane > m-pane-open:is(:hover, [m-hover]) { background: var(--o-hover); transform: none; }
-.arcadia m-pane > m-pane-open:active { background: var(--o-press); }
-.arcadia > m-drop-zone { border-radius: 0; background: color-mix(in srgb, var(--o-accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--o-accent); }
-@media (prefers-reduced-motion: reduce) { .arcadia m-pane > m-pane-open { transition: none; } }
+.arcadia:where(.omarchy):not([m-background])[m-page-toolbar] m-divider[m-axis="row"] { box-shadow: 0 2px var(--o-r4); }
+.arcadia:where(.omarchy):not([m-background])[m-page-toolbar] m-divider[m-axis="row"]::before { box-shadow: 0 -2px var(--o-w1); }
+.arcadia:where(.omarchy):not([m-background]) m-divider[m-axis="column"] { box-shadow: -2px 0 var(--o-w3), 2px 0 var(--o-w3); }
+.arcadia:where(.omarchy) m-divider { background: var(--frame); }
+.arcadia:where(.omarchy):not([m-background]) m-divider { background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-r1) 0 73%, var(--o-r2) 0 82%, var(--o-r3) 0 93%, var(--o-r4) 0) fixed var(--frame); }
+.arcadia:where(.omarchy) m-divider::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: transparent; }
+.arcadia:where(.omarchy) m-divider[m-axis="column"]::after { inset: calc(50% - 1px) 0; }
+.arcadia:where(.omarchy) m-divider:is(:hover, [m-dragging])::after { background: var(--o-accent); }
+.arcadia:where(.omarchy) m-divider:focus-visible::after { background: var(--o-fg); }
+.arcadia:where(.omarchy) m-divider > m-band-title { right: auto; max-width: calc(50% - 46px); box-sizing: border-box; padding: 2px 8px; background: var(--o-bg); color: var(--o-fg); font: 400 12px/16px var(--k-font); opacity: 1; }
+.arcadia:where(.omarchy) m-pane > m-pane-open { border-radius: 0; background: var(--o-bg); box-shadow: inset 0 0 0 1px var(--o-line); color: var(--o-fg); opacity: 1; }
+.arcadia:where(.omarchy) m-pane > m-pane-open:is(:hover, [m-hover]) { background: var(--o-hover); transform: none; }
+.arcadia:where(.omarchy) m-pane > m-pane-open:active { background: var(--o-press); }
+.arcadia:where(.omarchy) > m-drop-zone { border-radius: 0; background: color-mix(in srgb, var(--o-accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--o-accent); }
+@media (prefers-reduced-motion: reduce) { .arcadia:where(.omarchy) m-pane > m-pane-open { transition: none; } }

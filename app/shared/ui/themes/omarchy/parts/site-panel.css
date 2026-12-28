@@ -55,4 +55,4 @@
   :host .site-origin { padding: 6px 0; overflow-wrap: anywhere; white-space: normal; }
   :host .site-origin[hidden] { display: none; }
 }
-@media (prefers-reduced-motion: no-preference) { .arcadia m-site-panel { animation: arcadia-pop-show 60ms linear; } }
+@media (prefers-reduced-motion: no-preference) { .arcadia:where(.omarchy) m-site-panel { animation: arcadia-pop-show 60ms linear; } }

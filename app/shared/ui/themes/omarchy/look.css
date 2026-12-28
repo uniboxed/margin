@@ -142,27 +142,27 @@
 
 /* The wallpaper: our own evening sky over four ridges, in the palette's colors, a little of the space's in it. It's as large
    as the window and lies still; its box is the page's, which it leaves clear, so it's seen between the tiles. */
-.wall { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); pointer-events: none; opacity: var(--k-ground); clip-path: polygon(evenodd, -100vw -100vh, 200vw -100vh, 200vw 200vh, -100vw 200vh, -100vw -100vh, calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px))); }
-.arcadia[data-side="right"] .wall { left: var(--card-far); right: var(--card-left); }
-.wall-in { position: absolute; top: calc(-1 * var(--card-top)); right: calc(-1 * var(--card-far)); width: 100vw; height: 100vh; background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-w5) 81%); }
-.arcadia[data-side="right"] .wall-in { right: auto; left: calc(-1 * var(--card-far)); }
-.wall, .arcadia m-divider { --o-r1: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l1)); --o-r2: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l2)); --o-r3: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l3)); --o-r4: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l4)); --o-sky: min(60%, calc(var(--k-tint) * 1.75)); --o-w1: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s1)); --o-w2: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s2)); --o-w3: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s3)); --o-w4: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s4)); --o-w5: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s5)); }
-.wall svg { display: block; width: 100%; height: 100%; }
-.wall-sun { fill: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-sun)); }
-.wall-1 { fill: var(--o-r1); }
-.wall-2 { fill: var(--o-r2); }
-.wall-3 { fill: var(--o-r3); }
-.wall-4 { fill: var(--o-r4); }
+:where(.omarchy) .wall { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); pointer-events: none; opacity: var(--k-ground); clip-path: polygon(evenodd, -100vw -100vh, 200vw -100vh, 200vw 200vh, -100vw 200vh, -100vw -100vh, calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px))); }
+.arcadia:where(.omarchy)[data-side="right"] .wall { left: var(--card-far); right: var(--card-left); }
+:where(.omarchy) .wall-in { position: absolute; top: calc(-1 * var(--card-top)); right: calc(-1 * var(--card-far)); width: 100vw; height: 100vh; background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-w5) 81%); }
+.arcadia:where(.omarchy)[data-side="right"] .wall-in { right: auto; left: calc(-1 * var(--card-far)); }
+:where(.omarchy) :is(.wall, m-divider) { --o-r1: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l1)); --o-r2: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l2)); --o-r3: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l3)); --o-r4: color-mix(in srgb, var(--space-color) var(--k-tint), var(--o-l4)); --o-sky: min(60%, calc(var(--k-tint) * 1.75)); --o-w1: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s1)); --o-w2: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s2)); --o-w3: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s3)); --o-w4: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s4)); --o-w5: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-s5)); }
+:where(.omarchy) .wall svg { display: block; width: 100%; height: 100%; }
+:where(.omarchy) .wall-sun { fill: color-mix(in srgb, var(--space-color) var(--o-sky), var(--o-sun)); }
+:where(.omarchy) .wall-1 { fill: var(--o-r1); }
+:where(.omarchy) .wall-2 { fill: var(--o-r2); }
+:where(.omarchy) .wall-3 { fill: var(--o-r3); }
+:where(.omarchy) .wall-4 { fill: var(--o-r4); }
 /* (The page past the window's edge while the Library is open, and on its way: the picture stays where it was.) */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]) .wall { right: calc(var(--card-far) - var(--card-shift)); }
-.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: calc(var(--card-shift) - var(--card-far)); }
-.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: auto; left: calc(var(--card-shift) - var(--card-far)); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall { translate: var(--m-library-offset, none); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { translate: calc(-1 * var(--m-library-offset, 0px)); }
-.arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: calc(-1 * var(--card-far)); transform: translateX(calc(-1 * var(--card-shift))); }
-.arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: auto; left: calc(-1 * var(--card-far)); transform: translateX(var(--card-shift)); }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed]) .wall { right: calc(var(--card-far) - var(--card-shift)); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: calc(var(--card-shift) - var(--card-far)); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: auto; left: calc(var(--card-shift) - var(--card-far)); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall { translate: var(--m-library-offset, none); }
+.arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { translate: calc(-1 * var(--m-library-offset, 0px)); }
+.arcadia:where(.omarchy)[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: calc(-1 * var(--card-far)); transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: auto; left: calc(-1 * var(--card-far)); transform: translateX(var(--card-shift)); }
+.arcadia:where(.omarchy):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
 /* An empty space is an empty workspace: the bare wallpaper, no page's tile (launcher.css); Settings has its own tile on it. */
 .arcadia.omarchy { isolation: isolate; }
 .arcadia.omarchy.newtab .wall { display: block; z-index: -1; clip-path: none; }
@@ -180,7 +180,7 @@
 .arcadia.omarchy .o-b:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
 .arcadia.omarchy .o-b:disabled { opacity: 0.42; }
 /* "…" after a menu's name: drawn, so it's nobody's word. */
-.arcadia .o-more { flex: none; width: 8px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.arcadia:where(.omarchy) .o-more { flex: none; width: 8px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
 
 /* ---- what Margin draws itself (themes README): square tiles, the same buttons, fields and rows ---------------------------- */
 
