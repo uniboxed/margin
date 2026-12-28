@@ -99,7 +99,7 @@
 .lib-card.active .lc-open { background: var(--o-block); color: var(--o-bg); }
 .lc-open:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .lc-open:focus-visible { box-shadow: inset 0 0 0 1px var(--o-bg), inset 0 0 0 2px currentColor; }
-.lc-emoji { flex: none; width: 16px; font-size: 15px; text-align: center; }
+.lc-emoji { flex: none; width: 16px; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; }
 .lib-card.iconless .lc-emoji { visibility: hidden; position: relative; }
 .lib-card.iconless .lc-emoji::after { content: ""; visibility: visible; position: absolute; left: 4px; top: 8px; width: 9px; height: 9px; background: currentColor; transform: rotate(45deg); }
 .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

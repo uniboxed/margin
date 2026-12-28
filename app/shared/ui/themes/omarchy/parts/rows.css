@@ -33,7 +33,7 @@
 .margin-sidebar .folder .title { flex: 1; font-weight: 500; }
 .folder-icon { position: relative; flex: none; width: 16px; height: 16px; }
 .folder:not(.open) .folder-icon .k-off, .folder.open .folder-icon .k-i:not(.k-off) { display: none; }
-.folder-emoji { flex: none; width: 16px; font-size: 13px; text-align: center; }
+.folder-emoji { flex: none; width: 16px; font-family: system-ui, sans-serif; font-size: 13px; text-align: center; }
 .folder-count { visibility: hidden; color: var(--o-muted); font-size: 12px; }
 .folder:is(:hover, :focus-visible) .folder-count { visibility: visible; }
 

@@ -36,7 +36,7 @@
 .palette .avatar { flex: none; width: 20px; height: 20px; }
 .palette .avatar.app { width: 24px; height: 24px; margin: -2px; }
 .palette .avatar.letter { font-size: 12px; }
-.palette .avatar.emoji { display: grid; place-items: center; font-size: 16px; }
+.palette .avatar.emoji { display: grid; place-items: center; font-family: system-ui, sans-serif; font-size: 16px; }
 .palette .avatar.search-glyph { display: grid; place-items: center; }
 .arcadia.omarchy .palette .search-glyph svg.k-i { width: 20px; height: 20px; stroke-width: 0; }
 .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -57,7 +57,7 @@
 .palette .cmd-words { flex: none; }
 .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--o-line); font-size: 13px; }
 .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.palette .cmd-chip-icon { font-family: system-ui, sans-serif; flex: none; font-size: 12px; }
 .palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; background: var(--capsule, var(--o-muted)); }
 .arcadia.omarchy .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; color: var(--o-blue); }
 .palette .keys { flex: none; display: flex; }

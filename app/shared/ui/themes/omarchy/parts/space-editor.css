@@ -10,7 +10,7 @@
 .editor input::placeholder { color: var(--o-muted); opacity: 1; }
 .editor input:hover { background: var(--o-hover); }
 .editor input:focus { border-color: var(--o-fg); }
-.editor .emoji { flex: none; width: 30px; padding: 0; font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
+.editor .emoji { flex: none; width: 30px; padding: 0; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
 .editor .emoji::selection { background: transparent; }
 .editor .name { flex: 1; }
 /* The colors: a row of blocks, each in a thin line, the one it has in the accent's. (The same in Create a Space.) */

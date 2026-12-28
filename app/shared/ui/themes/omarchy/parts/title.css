@@ -1,6 +1,6 @@
 /* tmux's session: a block of the accent, flush with the tile's corner; the type on it is the ground's color. */
 .margin-sidebar .space-title { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; }
-.margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 26px; font-size: 15px; line-height: 26px; }
+.margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: center; width: 16px; height: 26px; font-family: system-ui, sans-serif; font-size: 15px; line-height: 26px; }
 .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* (No icon of its own: a square on its corner.) */
 .head { container: head / inline-size; }

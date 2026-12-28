@@ -9,7 +9,7 @@
 .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 26px; border: 1px dashed var(--o-line); color: var(--o-muted); }
 .ns-icon-box:hover { background: var(--o-hover); }
 .ns-icon-box:focus-within { border-style: solid; border-color: var(--o-fg); }
-.ns-emoji { position: absolute; inset: -4px; width: auto; padding: 0; border: 0; outline: none; background: none; color: var(--o-fg); caret-color: transparent; font-size: 15px; text-align: center; cursor: default; }
+.ns-emoji { position: absolute; inset: -4px; width: auto; padding: 0; border: 0; outline: none; background: none; color: var(--o-fg); caret-color: transparent; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; cursor: default; }
 .ns-emoji::selection { background: transparent; }
 .ns-plus { pointer-events: none; }
 .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-style: solid; }
