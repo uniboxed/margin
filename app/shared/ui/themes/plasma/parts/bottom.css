@@ -77,3 +77,4 @@
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .archive { order: 4; width: 40px; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .spaces { order: 5; flex: 1 1 0; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > :is(.tray, .release-slot) { order: 6; }
+@media (prefers-reduced-transparency: reduce) { .plasma .panel { background: var(--win); } }

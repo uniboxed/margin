@@ -1,0 +1,35 @@
+/* The desktop: the space's wallpaper, and on it the field, the pins and the archive, each a popup of its own. */
+.arcadia.plasma .launcher-slot { --bg: var(--k-page); --fg: var(--k-fg); --muted: var(--k-muted); --card: var(--btn); --border: var(--edge); background: var(--k-page); }
+.plasma .launcher { display: flex; flex-direction: column; align-items: center; gap: 22px; height: 100%; box-sizing: border-box; padding: clamp(18px, 7vh, 72px) 24px 40px; overflow-y: auto; overscroll-behavior: none; background: var(--wall); color: var(--k-fg); font: 13px/18px var(--k-font); }
+.plasma .launcher > * { flex: none; width: min(640px, 100%); box-sizing: border-box; }
+.plasma .launcher .search-field { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-radius: 5px; background: var(--view); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); }
+.plasma .launcher .search-field:focus-within { box-shadow: 0 0 0 1px var(--accent), 0 0 0 2px var(--accent), 0 6px 18px rgb(0 0 0 / 28%); }
+.arcadia.plasma .launcher .search-field svg.k-i { flex: none; width: 22px; height: 22px; }
+.plasma .launcher .launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--k-fg); font: 15px/20px var(--k-font); }
+.plasma .launcher .launcher-query::placeholder { color: var(--k-muted); }
+.plasma .launcher :is(.pins-tiles, .archive-section, .settings) { padding: 10px; border-radius: 5px; background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 4px 14px rgb(0 0 0 / 22%); }
+.plasma .launcher h2 { display: flex; align-items: center; gap: 7px; margin: 0 4px 6px; color: var(--k-muted); font-size: 13px; font-weight: 700; line-height: 20px; }
+.plasma .launcher h2::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
+.plasma .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.plasma .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; height: 88px; padding: 12px 6px 8px; border-radius: 5px; outline: none; }
+.plasma .launcher :is(.tile, .archive-row):hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .launcher :is(.tile, .archive-row):active { background: var(--prs); }
+.plasma .launcher :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { border-radius: 5px; box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
+.arcadia.plasma .launcher .tile .avatar { width: 36px; height: 36px; border-radius: 7px; }
+.arcadia.plasma .launcher .tile .avatar.app { width: 42px; height: 42px; margin: -3px; border-radius: 0; }
+.arcadia.plasma .launcher .tile .avatar.letter { font-size: 17px; }
+.plasma .launcher .tile .title { width: 100%; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .launcher .archive-row { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 5px; }
+.plasma .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .launcher .archive-row .when { flex: none; color: var(--k-muted); font-size: 11px; }
+.plasma .launcher .archive-more { height: 28px; margin-top: 4px; padding: 0 8px; border-radius: 5px; color: var(--k-muted); }
+.plasma .launcher .archive-more:hover { background: var(--hov); color: var(--k-fg); }
+.plasma .launcher .settings-summary button { height: 28px; padding: 0 8px; border-radius: 5px; color: var(--k-fg); }
+.plasma .launcher .settings-summary button:hover { background: var(--hov); }
+.plasma .launcher .settings h1 { margin: 4px 8px 12px; font-size: 17px; font-weight: 400; }
+.plasma .launcher .settings .settings-slot { container-type: inline-size; display: block; }
+.plasma .launcher .settings:not(:has(.settings-summary)) { padding: 14px; }
+/* The Brief: a page of paper on the window's gray. */
+.plasma .brief-page { background: var(--k-page); }
+.arcadia.plasma .brief-page header h1 { font-size: 24px; font-weight: 400; letter-spacing: 0; line-height: 32px; }
+.arcadia.plasma .brief-page header span { color: var(--k-muted); letter-spacing: 0; text-transform: none; opacity: 1; }

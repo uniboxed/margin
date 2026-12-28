@@ -74,6 +74,8 @@
   --k-page-card: var(--btn);
   --drop: var(--accent);
   --k-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%);
+  /* A combo box's sign. */
+  --chev: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%) no-repeat right 14px center / 5.5px 5.5px, linear-gradient(135deg, transparent 43%, currentColor 43% 57%, transparent 57%) no-repeat right 9px center / 5.5px 5.5px;
   /* The wallpaper: five colors worked out from the space's. */
   --w1: light-dark(oklch(from var(--space-shown) .72 min(c, .13) calc(h - 25)), oklch(from var(--space-shown) .43 min(c, .12) calc(h - 14)));
   --w2: light-dark(oklch(from var(--space-shown) .76 min(c, .11) calc(h + 12)), oklch(from var(--space-shown) .45 min(c, .13) calc(h + 12)));
@@ -118,3 +120,51 @@
 .arcadia.plasma .card-edge { box-shadow: none; }
 .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 5px; }
 .arcadia.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 0 5px; }
+
+/* ---- What Margin draws itself (README): the same buttons, fields and marks as the window's ---- */
+@layer margin-controls {
+  ::selection { background: var(--accent); color: var(--on-blue); }
+  select { appearance: none; min-height: 32px; padding: 0 30px 0 10px; border: 0; border-radius: 5px; background: var(--chev), var(--btn); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); color: var(--k-fg); font: 13px/18px var(--k-font); }
+  select:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+  select:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 4px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); }
+  input[type="checkbox"]:checked { background: color-mix(in srgb, var(--accent) 30%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent); }
+  input[type="checkbox"]::after { content: ""; position: absolute; left: 6px; top: 3px; width: 5px; height: 9px; border: solid var(--k-fg); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; transform: rotate(42deg); opacity: 0; }
+  input[type="checkbox"]:checked::after { opacity: 1; }
+  input[type="range"] { appearance: none; height: 24px; border-radius: 0; background: linear-gradient(var(--groove), var(--groove)) no-repeat 50% / 100% 6px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: light-dark(#fcfcfc, #31363b); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px rgb(0 0 0 / 30%); }
+  input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 2px rgb(0 0 0 / 30%); }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { min-height: 36px; border: 3px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--k-fg) 38%, transparent) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 5px; background: var(--k-page); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 10px 30px rgb(0 0 0 / 40%); }
+  .ui-title { font-size: 15px; font-weight: 400; line-height: 20px; letter-spacing: 0; }
+  .ui-heading { color: var(--k-muted); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  .ui-button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 5px; background: var(--btn); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); font-size: 13px; font-weight: 400; }
+  .ui-button:hover { background: var(--btn); box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+  .ui-button:active, .ui-button.ui-on { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-main { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); color: var(--k-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)), 0 1px 1px rgb(0 0 0 / 12%); }
+  .ui-main:hover { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); }
+  .ui-danger { color: var(--red); }
+  :is(.ui-button, .ui-tab, .ui-row, .ui-tool, .ui-card):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .ui-tool, .ui-close { border: 0; border-radius: 5px; background: none; color: var(--k-fg); box-shadow: none; }
+  .ui-tool:hover, .ui-close:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-tool:active { background: var(--prs); }
+  .ui-tool.ui-on { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-field { height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: var(--view); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13px; }
+  .ui-field:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
+  .ui-field::placeholder { color: var(--k-muted); }
+  .ui-tabs { gap: 2px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-tab { min-height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: none; color: var(--k-fg); box-shadow: none; font-weight: 400; }
+  .ui-tab:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+  .ui-tab.ui-on { background: var(--wash); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-row { border-radius: 5px; }
+  .ui-row:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+  .ui-card { border: 0; border-radius: 5px; }
+  .ui-switch { border-radius: 99px; }
+  .ui-link { color: light-dark(#2471a3, #69bdf0); }
+  .ui-note { color: var(--k-muted); }
+}

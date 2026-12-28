@@ -1,0 +1,28 @@
+/* The page's own toolbar: Dolphin's, a row of 40 px in the header's gray; in a split the pane without the keys is muted. */
+.arcadia.plasma m-page-toolbar { --m-toolbar-background: var(--head); --m-toolbar-color: var(--k-fg); --m-toolbar-radius: 5px; border-bottom-color: var(--head-line); font: 13px/18px var(--k-font); }
+.arcadia.plasma m-page-toolbar button { width: 32px; height: 30px; border-radius: 5px; }
+.arcadia.plasma[m-page-toolbar="compact"] m-page-toolbar button { height: 26px; }
+.arcadia.plasma :is(m-page-toolbar, m-site-tools) button:enabled:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma :is(m-page-toolbar, m-site-tools) button:enabled:is(:active, [aria-expanded="true"], [aria-busy="true"]) { background: var(--prs); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma :is(m-page-toolbar, m-site-tools) button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.plasma m-page-toolbar button svg, .arcadia.plasma m-page-toolbar button svg.k-i { width: 20px; height: 20px; opacity: 1; }
+.arcadia.plasma m-page-toolbar .m-tool-url { justify-content: flex-start; width: auto; background: none; font: 700 13px/18px var(--k-font); }
+.arcadia.plasma m-page-toolbar[m-pane-id]:not([m-focused]) { color: var(--k-muted); --m-toolbar-color: var(--k-muted); }
+.arcadia.plasma m-page-toolbar[m-pane-id]:not([m-focused]) .m-tool-url { font-weight: 400; }
+.arcadia.plasma m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.plasma m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.plasma m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.plasma m-page-toolbar button[data-tool="reload"] { position: relative; }
+.plasma m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.plasma m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+/* Developer Mode: the address in the code's letters, blue under it. */
+.arcadia.plasma m-page-toolbar[m-developer] .m-tool-url { font: 400 12px/18px ui-monospace, monospace; box-shadow: inset 0 -2px var(--accent); border-radius: 0; }
+.arcadia.plasma m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 30px; }
+.arcadia.plasma m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 17px; }
+.plasma m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -9px; top: 4px; bottom: 4px; width: 1px; background: var(--head-line); }
+/* Over a hosted browser's own band (Windows). */
+.arcadia.plasma m-chrome { font: 13px/18px var(--k-font); }
+.arcadia.plasma m-chrome-bar { gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--head-line); background: var(--head); color: var(--k-fg); }
+.arcadia.plasma m-chrome-title { font-weight: 700; }
+.arcadia.plasma m-chrome-host { padding: 0 8px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); color: var(--k-fg); opacity: 1; line-height: 24px; }
+.arcadia.plasma[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+@media (prefers-reduced-motion: no-preference) { .plasma m-page-toolbar button { transition: none; } }

@@ -1,0 +1,62 @@
+.plasma .preview-slot { position: fixed; z-index: 50; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); overflow: hidden; pointer-events: none; --preview-dim: rgb(0 0 0 / 38%); --beside: 60px; }
+.plasma .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.plasma .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; background: transparent; outline: none; pointer-events: none; }
+.plasma .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .plasma .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.plasma .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.plasma :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 5px; }
+.plasma .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { left: max(0px, calc(50% - 320px)); right: max(0px, calc(50% - 320px)); bottom: auto; height: 46px; }
+.plasma .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.plasma .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.plasma .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: plasma-fade 150ms ease-out both; }
+.plasma .preview-backdrop.closing .preview-dim { animation: plasma-out 150ms ease-in both; }
+.plasma .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; box-shadow: 0 0 0 1px var(--ring), 0 10px 30px rgb(0 0 0 / 40%); font: 13px/18px var(--k-font); pointer-events: none; transform-origin: 50% 40%; animation: plasma-pop 150ms cubic-bezier(0, 0, .2, 1) both; }
+.plasma .preview-backdrop.closing .preview-card { animation: plasma-unpop 150ms cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes plasma-unpop { to { opacity: 0; transform: scale(.96); } }
+.plasma .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--head-line); background: var(--head); color: var(--k-fg); pointer-events: auto; }
+.plasma .preview-host { flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: 34px; margin: 0 4px; padding: 0 8px 0 6px; overflow: hidden; border-radius: 5px; background: light-dark(var(--btn), var(--view)); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .preview-host b { min-width: 0; overflow: hidden; padding: 0 4px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.plasma .preview-host svg.k-i { flex: none; width: 16px; height: 16px; }
+.arcadia.plasma .preview-find.k-i { flex: none; width: 18px; height: 18px; margin: 0 -30px 0 6px; z-index: 1; }
+.plasma .preview-field { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 32px; padding: 0 10px 0 34px; border: 0; border-radius: 5px; outline: none; background: var(--view); box-shadow: inset 0 0 0 1px var(--accent); color: var(--k-fg); font: inherit; }
+.plasma .preview-field::placeholder { color: var(--k-muted); }
+.plasma .preview-btn { flex: none; display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 5px; border-radius: 5px; color: var(--k-fg); font: 13px/18px var(--k-font); white-space: nowrap; outline: none; }
+.arcadia.plasma .preview-btn svg.k-i { width: 22px; height: 22px; }
+.arcadia.plasma .preview-more svg.k-i { width: 16px; height: 16px; }
+.plasma .preview-btn:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .preview-btn:active { background: var(--prs); }
+.plasma .preview-btn.primary { padding: 0 12px; background: color-mix(in srgb, var(--accent) 20%, var(--btn)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)), 0 1px 1px rgb(0 0 0 / 12%); }
+.plasma .preview-btn.primary:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+.plasma .preview-btn.primary:active { background: var(--prs); }
+.plasma :is(.preview-btn, .preview-round, .quick-option):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
+/* Beside a card with no bar: its three buttons, on ground of their own. */
+.plasma .preview-tools { position: absolute; left: calc(100% - var(--beside) + 12px); top: calc(16px - var(--m-bar-height, 0px)); display: grid; gap: 6px; animation: plasma-fade 150ms ease-out both; }
+.plasma .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.plasma .preview-round { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 5px; background: var(--btn); color: var(--k-fg); box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgb(0 0 0 / 24%); pointer-events: auto; }
+.plasma .preview-round:hover { box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgb(0 0 0 / 24%); }
+.plasma .preview-round:active { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); }
+.arcadia.plasma .preview-round svg.k-i { width: 22px; height: 22px; }
+.plasma .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.plasma .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.plasma .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.plasma .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
+.plasma .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.plasma .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.plasma .preview-backdrop.quick-tab .preview-page { display: none; }
+.plasma .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 17px); top: calc(50% - 17px); box-sizing: border-box; width: 34px; height: 34px; border: 3px solid var(--groove); border-top-color: var(--accent); border-radius: 50%; animation: plasma-turn 900ms linear infinite; }
+/* Quick Tab's list, as the command bar's. */
+.plasma .quick-options { padding: 4px; overflow-y: auto; background: var(--pop); color: var(--k-fg); pointer-events: auto; scrollbar-width: none; }
+.plasma .quick-option { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 8px; border-radius: 5px; text-align: left; outline: none; }
+.plasma .quick-option:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+.plasma .quick-option.chosen { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .quick-option > :is(img, .quick-letter) { flex: none; width: 18px; height: 18px; border-radius: 3px; line-height: 18px; text-align: center; }
+.plasma .quick-option .quick-letter { background: var(--task); }
+.plasma :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plasma :is(.quick-site, .quick-source) { color: var(--k-muted); }
+.plasma .quick-option.chosen :is(.quick-site, .quick-source) { color: inherit; }
+.plasma .quick-source { flex: none; margin-left: auto; }
+@media (max-width: 620px) { .plasma .preview-bar { gap: 2px; padding: 0 4px; } .plasma .preview-copy { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .plasma .preview-card { animation-name: plasma-fade; }
+  .plasma .preview-backdrop.closing .preview-card { animation-name: plasma-out; }
+  .plasma .preview-backdrop.loading .preview-page::after { animation: none; }
+}

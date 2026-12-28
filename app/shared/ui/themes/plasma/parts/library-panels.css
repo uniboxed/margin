@@ -1,0 +1,9 @@
+@layer margin-library-panels {
+  :host { font: 13px/18px var(--k-font); }
+  /* (Its name is in the popup's header already.) */
+  .ui-title { display: none; }
+  .ui-bar:not(:has(button)) { display: none; }
+  .ui-list { background: none; }
+  .ui-row { border: 0; }
+  .ui-foot { border-top: 1px solid var(--k-line); }
+}
