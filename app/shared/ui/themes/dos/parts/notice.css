@@ -1,0 +1,7 @@
+/* A notice: 46 columns at the page's top corner away from the panel, clear of the page's toolbar. */
+.dos .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 20px); right: calc(var(--card-far) + 27px); display: block; width: min(414px, round(down, 100vw - 45px, 9px)); padding: 20px 36px 40px 27px; pointer-events: auto; overflow-wrap: anywhere; }
+.notice > .text { display: block; }
+.notice > .notice-close { position: absolute; top: 0; right: 18px; }
+.notice > .notice-actions { display: flex; flex-wrap: wrap; gap: 20px 18px; margin-top: 20px; }
+.arcadia[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 9px); }
+.arcadia[m-sidebar-fixed] .notice { top: 60px; right: 27px; }

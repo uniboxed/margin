@@ -4,7 +4,7 @@
   <m-for each="spaces" as="s">
     <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-style:--i="{{s.index}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face" aria-hidden="true"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ</i></i><span class="colon">:</span><span class="chip-name">{{s.name}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
   </m-for>
-  <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face">?:</span></span></m-if>
+  <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ</i></i><span class="colon">:</span></span></span></m-if>
 </nav>
 <div class="line line-bottom">
   <button class="bar-button archive sg" data-help="Library" aria-label="Library" m-action="library.open">

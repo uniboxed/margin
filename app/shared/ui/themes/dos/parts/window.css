@@ -35,17 +35,9 @@
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::after { content: none; }
 
 /* The page's box while a page opens: its own, opaque. */
-.arcadia .page-loader { display: grid; place-items: center; overflow: hidden; background: var(--load-bg); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia .page-loader { display: grid; place-items: center; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
 .arcadia:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; }
-/* Starting, before there's a word to show: the loader's box, its block running. */
-.arcadia[m-starting][m-page-state="empty"] .page-loader::before {
-  content: ""; width: 126px; height: 16px;
-  background: linear-gradient(90deg, #00aa00 54px, transparent 0) 0 0 / 54px 16px no-repeat, var(--d-shade-run, #0000aa);
-  animation: dos-run 1.2s steps(8) infinite;
-}
-@keyframes dos-run { from { background-position: 0 0, 0 0; } to { background-position: 72px 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .arcadia[m-starting][m-page-state="empty"] .page-loader::before { animation: none; } }
 
 .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }
 .arcadia[data-sidebar="hidden"] .peek-zone { display: block; }

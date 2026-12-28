@@ -1,19 +1,27 @@
-/* The spaces are drives: C:Home D:Studio. Too many for the row: the one in front keeps its name, the others their letter. */
+/* The spaces are drives: C:Home D:Studio. Too many for the row: the one in front keeps its name, the others their letter and
+   colon, then the letter alone. */
 .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: hidden; }
 .chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
-.chip-face { display: flex; height: 20px; padding: 0 9px; }
+.chip-face { display: flex; height: 20px; }
+.chip-face::before { content: ""; flex: 0 1 9px; }
+.chip-face::after { content: ""; flex: none; width: 9px; }
 .chip-face > .drive { flex: none; }
-.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip-face > .colon { flex: 0 1 9px; min-width: 0; overflow: hidden; }
+.chip-name { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 .chip:active { background: var(--d-press); color: var(--d-press-ink); }
 .chip.active { background: var(--d-cur); color: var(--d-cur-ink); }
 .chip.m-drop-into { background: var(--d-many); color: #000000; }
-.spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; overflow: hidden; }
-.spaces[m-crowded] .chip:not(.active) .chip-face { padding: 0; }
+.spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; min-width: 18px; overflow: hidden; }
 .spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
-.spaces[m-crowded] .chip.active { flex: 0 1 auto; min-width: 54px; }
+.spaces[m-crowded] .chip:not(.active) > .chip-face::before { content: none; }
+.spaces[m-crowded] .chip.active { flex: 0 1 auto; min-width: 18px; }
 .spaces[m-crowded] .chip:first-child:not(.active) { margin-left: 9px; }
-.spaces[m-crowded] .chip.active + .chip { margin-left: 9px; }
+/* (The one being made: the next letter.) */
+.making:nth-child(2) { --i: 1; } .making:nth-child(3) { --i: 2; } .making:nth-child(4) { --i: 3; } .making:nth-child(5) { --i: 4; } .making:nth-child(6) { --i: 5; }
+.making:nth-child(7) { --i: 6; } .making:nth-child(8) { --i: 7; } .making:nth-child(9) { --i: 8; } .making:nth-child(10) { --i: 9; } .making:nth-child(11) { --i: 10; } .making:nth-child(12) { --i: 11; }
+.making:nth-child(13) { --i: 12; } .making:nth-child(14) { --i: 13; } .making:nth-child(15) { --i: 14; } .making:nth-child(16) { --i: 15; } .making:nth-child(17) { --i: 16; } .making:nth-child(18) { --i: 17; }
+
 .arcadia[m-starting] .spaces { visibility: hidden; }
 
 /* A drive's whole name, over it, after a moment: one yellow row. */

@@ -1,0 +1,101 @@
+<!-- The Library: two panels, as a file manager's: its sections at the left, what's in the one shown at the right. Spaces
+     stand side by side, each on its own paper. -->
+<m-if test="library.shown">
+  <aside class="library" aria-label="Library" m-swipe="spaces">
+    <div class="lib-side panel">
+      <div class="line line-top">
+        <!-- look: controls -->
+        <!-- /look: controls -->
+        <i class="ln dash"></i><span class="lib-name" aria-hidden="true">Library</span><m-drag-region class="ln"></m-drag-region>
+      </div>
+      <button class="lib-row lib-back" data-help="Back" aria-label="Back" m-action="library.close"><span class="lib-label">..</span><span class="updir" aria-hidden="true">►UP--DIR◄</span></button>
+      <nav class="lib-rail" aria-label="Library sections">
+        <m-for each="library.sections" as="sec">
+          <button class="lib-row lib-section" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}"><span class="lib-label">{{sec.label}}</span></button>
+        </m-for>
+      </nav>
+      <div class="line line-bottom"><i class="ln"></i></div>
+    </div>
+    <section class="lib-main panel" tabindex="-1" m-attr:aria-label="{{library.label}}">
+      <div class="line line-top">
+        <m-drag-region class="ln"></m-drag-region><span class="lib-on" aria-hidden="true">{{library.label}}</span>
+        <span class="lib-far"><m-drag-region class="ln"></m-drag-region><m-if test="library.filter"><button class="lib-filter word" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" aria-label="Filter" m-action="library.filter" m-arg="toggle"><i>[</i>Filter<i>]</i></button></m-if></span>
+      </div>
+      <m-if test="library.hasGroups">
+        <div class="lib-heads" aria-hidden="true"><span>Name</span><span>Address</span></div>
+        <div class="lib-table">
+          <i class="lib-col" aria-hidden="true"></i>
+          <div class="lib-list" role="list">
+            <!-- One windowed list (themes README "Long lists"): each day's heading, then its rows; only those near the view drawn. -->
+            <m-for each="library.items" as="r" window>
+              <m-if test="r.day">
+                <h3 class="lib-day">{{r.label}}</h3>
+                <m-else>
+                  <div class="lib-row" role="listitem">
+                    <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
+                      <m-if test="r.icon"><img class="fav avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                      <span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span>
+                    </a>
+                    <span class="lib-tools"><button class="lib-tool word" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><i>[</i>Restore<i>]</i></button></span>
+                  </div>
+                </m-else>
+              </m-if>
+            </m-for>
+            <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
+          </div>
+        </div>
+        <m-else>
+          <m-if test="library.empty">
+            <div class="lib-empty" m-attr:data-icon="{{library.section}}">
+              <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><span class="lib-x">[x]</span></m-if>{{library.empty.after}}</p>
+              <m-if test="library.empty.search"><button class="lib-further btn" m-action="library.searchHistory">Search History</button></m-if></div>
+          </m-if>
+        </m-else>
+      </m-if>
+      <m-if test="library.wide">
+        <div class="lib-spaces" role="list" aria-label="Spaces">
+          <m-for each="library.spaces" as="sp">
+            <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:data-paper="{{sp.color}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}">
+              <header class="lc-head" m-drag="space">
+                <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span><span class="lc-none" aria-hidden="true">♦</span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
+                <i class="ln"></i>
+                <m-if test="sp.hasProfile"><span class="lc-profile">[{{sp.profile}}]</span></m-if>
+              </header>
+              <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
+              <div class="lc-list">
+                <m-for each="sp.pinned" as="r">
+                  <m-if test="r.isFolder">
+                    <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-class:nested="{{r.nested}}" m-style:--depth="{{r.depth}}"><span class="lc-sign" aria-hidden="true"><i class="is-shut">►</i><i class="is-open">▼</i></span><m-if test="r.emoji"><span class="lc-mark" m-attr:data-mark="{{r.emoji}}" aria-hidden="true">{{r.emoji}}</span></m-if><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
+                    <m-else>
+                      <a class="lc-row" m-class:nested="{{r.nested}}" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav avatar" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
+                    </m-else>
+                  </m-if>
+                </m-for>
+                <m-if test="sp.hasToday">
+                  <div class="sect lc-split"><span class="sect-name">Today</span><i class="ln1"></i><button class="lc-clear word" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}"><i>[</i>Clear<i>]</i></button></div>
+                  <m-for each="sp.today" as="t">
+                    <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
+                  </m-for>
+                </m-if>
+              </div>
+              <footer class="lc-foot"><span class="lc-move sg" m-drag="space" data-help="Drag to move" aria-hidden="true"><i>[</i><b>↕</b><i>]</i></span><i class="ln"></i><button class="lc-edit sg" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><i>[</i><b>…</b><i>]</i></button></footer>
+            </section>
+          </m-for>
+        </div>
+      </m-if>
+      <m-if test="library.search">
+        <div class="lib-foot">
+          <m-if test="library.filtering">
+            <div class="lib-ranges">
+              <m-for each="library.ranges" as="range">
+                <button class="lib-range" m-class:active="{{range.active}}" m-attr:aria-pressed="{{range.active}}" m-action="library.filter" m-arg="{{range.id}}">{{range.label}}</button>
+              </m-for>
+            </div>
+          </m-if>
+          <label class="lib-search"><span class="typed"><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"><i class="cursor" aria-hidden="true"></i></span></label>
+        </div>
+      </m-if>
+      <div class="line line-bottom"><i class="ln"></i></div>
+    </section>
+  </aside>
+</m-if>

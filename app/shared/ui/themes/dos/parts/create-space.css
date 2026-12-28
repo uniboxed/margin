@@ -38,11 +38,6 @@
 .ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; }
 .ns-actions { flex: none; display: flex; flex-wrap: wrap; gap: 20px 18px; margin: 40px 0; }
 
-/* A button: a white block a row high, its shadow half a row down and a cell over; pressed it moves onto its shadow. */
-.btn { flex: none; height: 20px; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: inherit; white-space: nowrap; }
-.btn:hover { background: #55ffff; }
-.btn:focus-visible { outline: 0; background: #ffff55; }
-.btn:active { translate: 9px 10px; box-shadow: none; }
 .ns-create:not(.ready) { background: #aaaaaa; color: #555555; box-shadow: none; }
 
 /* Pulled past the last space: a + out of the frame's side. */

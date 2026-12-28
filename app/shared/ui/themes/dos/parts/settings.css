@@ -1,0 +1,26 @@
+/* Settings: gray in light and in dark. Its categories a cyan list with a green bar; the chosen one's box is one black line, its
+   name in it, and what's in it goes by under that line. */
+.settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(162px, round(down, 28%, 9px), 216px) minmax(0, 1fr); gap: 18px; padding: 20px 18px; background: var(--g-paper); color: #000000; font: 400 16px/20px var(--k-font); }
+.settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.settings-nav { min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--g-box); }
+.settings-search { display: block; padding: 20px 9px 0; }
+.settings-search > .field { width: 100%; }
+.settings-search > .field::placeholder { color: #aaaaaa; opacity: 1; }
+.settings-categories { margin: 0; padding: 20px 0; list-style: none; }
+.arcadia .settings-category { display: flex; width: 100%; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: #000000; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+.settings-category > .at { flex: none; width: 18px; visibility: hidden; }
+.settings-category > .at:last-child { width: 9px; }
+.category-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.arcadia .settings-category:hover { background: #55ffff; }
+.arcadia .settings-category.selected { background: var(--g-cur); }
+.settings-category.selected > .at { visibility: visible; }
+.arcadia .settings-category:focus-visible { background: #ffff55; }
+.arcadia .settings-category:active { background: #000000; color: #ffffff; }
+
+.settings-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 0 27px; background: linear-gradient(#000000, #000000) 3px 9px / 2px calc(100% - 19px) no-repeat, linear-gradient(#000000, #000000) right 3px top 9px / 2px calc(100% - 19px) no-repeat; }
+.pane-title { position: sticky; z-index: 1; top: 0; height: 20px; margin: 0 -22px; font: inherit; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
+.pane-title > span { margin-left: 13px; padding: 0 9px; background: var(--g-paper); }
+.pane-end { position: sticky; z-index: 1; bottom: 0; display: block; height: 20px; margin: 20px -22px 0; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
+.settings-pane > :is(.pane-head, .settings-slot) { display: block; max-width: 630px; }
+.pane-help { margin: 20px 0; }
+.pane-help:empty { display: none; }

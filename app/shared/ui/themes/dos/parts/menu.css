@@ -1,0 +1,40 @@
+/* Menus: gray in light and in dark, one black line a column in, a green bar on the chosen row, lines joined to the frame.
+   (The first letters stay black: red ones would promise that typing one goes there.) */
+.tab-menu {
+  position: relative; box-sizing: border-box; width: max-content; min-width: min(198px, 100vw - 8px); max-width: min(414px, 100vw - 8px); max-height: calc(100vh - 28px); padding: 20px 18px;
+  overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 0; color: var(--g-ink); font: 400 16px/20px var(--k-font); box-shadow: var(--drop-shadow);
+  background:
+    linear-gradient(#000000, #000000) 12px 9px / 2px calc(100% - 19px), linear-gradient(#000000, #000000) right 12px top 9px / 2px calc(100% - 19px),
+    linear-gradient(#000000, #000000) 50% 9px / calc(100% - 24px) 1px, linear-gradient(#000000, #000000) 50% calc(100% - 10px) / calc(100% - 24px) 1px, var(--g-paper);
+  background-repeat: no-repeat;
+}
+.tab-menu.child { position: absolute; }
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return],
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+m-menu[m-stacked] { visibility: hidden; }
+m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.menu-slot:focus { outline: none; }
+.arcadia .menu-item { position: relative; display: flex; width: 100%; height: 20px; margin: 0; padding: 0 9px; gap: 18px; border: 0; border-radius: 0; outline: 0; background: none; color: #000000; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+/* (One menu item owns the pointer across its whole row.) */
+.menu-item > * { pointer-events: none; }
+.menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu-keys { flex: none; }
+.menu-icon { display: none; }
+.child .menu-item:is([data-icon$=".moveToSpace"], [data-icon$=".openIn"]) > .menu-icon { display: block; flex: none; width: 18px; margin-right: -9px; }
+.menu-icon svg { width: 16px; height: 16px; margin: 2px 0 0 -4px; fill: currentColor; stroke: none; }
+/* (Its first row on its parent's own line.) */
+.tab-menu.child { translate: 0 -14px; }
+/* A menu in the menu: an arrow at its row's end. */
+.menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 7px; height: 12px; margin: 4px 1px 0 0; background: currentColor; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 5px, 7px 5px, 7px 7px, 6px 7px, 6px 8px, 4px 8px, 4px 10px, 2px 10px, 2px 12px, 0 12px); }
+.menu-separator { height: 20px; margin: 0 -4px; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat; }
+.arcadia m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+.arcadia m-menu:not([m-keyboard]) .menu-item:hover:not(.inert),
+.arcadia m-menu[m-keyboard] .menu-item:focus { background: var(--g-cur); }
+.arcadia m-menu .menu-item:enabled:active:not(.inert) { background: #000000; color: #ffffff; }
+.arcadia .menu-item.inert { color: var(--g-off); }
+/* What can't be taken back says so once it's asked. */
+.arcadia m-menu .menu-item.confirming { background: #aa0000; color: #ffffff; }
+m-menu[m-closing] .tab-menu { visibility: hidden; }
+/* +'s own hangs from its word in the row of menus, or stands on the panel's last line. */
+m-menu[m-creation] { translate: 0 8px; }
+m-menu[m-creation][m-below] { translate: 0 -16px; }
