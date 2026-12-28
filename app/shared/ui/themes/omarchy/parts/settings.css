@@ -9,7 +9,7 @@
 .settings-search { display: flex; align-items: center; gap: 8px; height: 28px; margin-bottom: 6px; padding: 0 8px 0 12px; border: 1px solid var(--o-line); background: var(--o-fill); }
 .settings-search .o-slash { flex: none; fill: var(--o-cyan); }
 .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: inherit; }
-.settings-search input::placeholder { color: var(--o-muted); opacity: 1; }
+.settings-search input::placeholder { color: var(--o-muted); opacity: 1; text-overflow: ellipsis; }
 .settings-search:hover { background: var(--o-hover); }
 .settings-search:focus-within { border-color: var(--o-fg); }
 .settings-categories { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
@@ -33,5 +33,13 @@
 .mode-end { width: 9px; height: 26px; background: var(--o-block); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .status-page { padding-left: 10px; text-transform: lowercase; }
 .settings-page:not(:has(input:not(.toggle):focus, textarea:focus)) .mode-insert, .settings-page:has(input:not(.toggle):focus, textarea:focus) .mode-normal { display: none; }
-@media (max-width: 720px) { .settings-page { grid-template-columns: 150px minmax(0, 1fr); } }
-@media (max-width: 560px) { .settings-page { grid-template-columns: 44px minmax(0, 1fr); } .settings-search, .category-label { display: none; } }
+/* (A narrow tile: the files as signs alone; the search is its / until it's typed in, then over the file.) */
+.launcher-slot:has(> .settings-page) { container: settings / inline-size; }
+@container settings (max-width: 620px) { .settings-page { grid-template-columns: 162px minmax(0, 1fr); } }
+@container settings (max-width: 460px) {
+  .settings-page { grid-template-columns: 44px minmax(0, 1fr); }
+  .settings-nav { position: relative; z-index: 1; overflow: visible; }
+  .category-label { display: none; }
+  .settings-search { box-sizing: border-box; width: 36px; }
+  .settings-search:focus-within { width: 220px; background: var(--o-bg); }
+}
