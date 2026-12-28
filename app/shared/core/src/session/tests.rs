@@ -227,8 +227,8 @@ struct World {
     no_idle_place: RefCell<Vec<i64>>,
     out_of_sight: Cell<bool>,
     inactive: Cell<bool>,
-    // (The running Safari: restart.rs's question.)
-    safari_run: Cell<Option<restart::SafariRun>>,
+    // (The running Safari: outside.rs.)
+    safari_run: Cell<Option<outside::SafariRun>>,
     // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
     holds_screen: Cell<bool>,
     /// Margin's windows draw no box for a pane that didn't open (Windows).
@@ -394,9 +394,13 @@ impl Ports for Reentrant {
         self.reenter("frontWindow");
         self.0.act(json!(["frontWindow", window]));
     }
-    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         self.reenter("setOutside");
-        self.0.act(json!(["setOutside", window, label, app]));
+        self.0.act(json!(["setOutside", window, label, app, why]));
+    }
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
+        self.reenter("setFailed");
+        self.0.act(json!(["setFailed", window, label, app, why]));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.reenter("setStartupStuck");
@@ -434,7 +438,7 @@ impl Ports for Reentrant {
         self.reenter("unopenable");
         self.0.unopenable.borrow().iter().any(|w| w == p)
     }
-    fn safari_run(&self) -> Option<restart::SafariRun> {
+    fn safari_run(&self) -> Option<outside::SafariRun> {
         self.reenter("safariRun");
         self.0.safari_run.get()
     }
@@ -546,9 +550,11 @@ impl Ports for Reentrant {
         let f: Vec<Value> = f.iter().map(|(i, s)| json!([i, s.width, s.height])).collect();
         self.0.act(json!(["setPaneFloors", window, f]));
     }
-    fn set_panes_unopened(&self, window: i64, items: &[String]) {
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]) {
         self.reenter("setPanesUnopened");
-        self.0.act(json!(["setPanesUnopened", window, items]));
+        let ids: Vec<&String> = items.iter().map(|(i, _)| i).collect();
+        self.0.act(json!(["setPanesUnopened", window, ids]));
+        self.0.act(json!(["paneWhys", window, items.iter().map(|(_, y)| *y).collect::<Vec<_>>()]));
     }
     fn draws_unopened(&self) -> bool {
         !self.0.no_boxes.get()
@@ -1007,6 +1013,8 @@ mod routing_tests;
 
 #[path = "events_tests.rs"]
 mod events_tests;
+#[path = "failed_tests.rs"]
+mod failed_tests;
 #[path = "keys_tests.rs"]
 mod keys_tests;
 #[path = "layouts_tests.rs"]
@@ -1017,8 +1025,6 @@ mod links_tests;
 mod quiet_loader_tests;
 #[path = "relearn_tests.rs"]
 mod relearn_tests;
-#[path = "restart_tests.rs"]
-mod restart_tests;
 #[path = "screen_tests.rs"]
 mod screen_tests;
 #[path = "start_tests.rs"]

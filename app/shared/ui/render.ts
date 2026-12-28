@@ -201,6 +201,8 @@ m-pane-loader>img[m-pane-icon]:not([src]){display:none}
 @media (prefers-reduced-motion:reduce){m-pane-loader>m-pane-spinner{animation-duration:2.4s}}
 m-pane>m-pane-unopened{position:absolute;inset:0;z-index:1;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;pointer-events:auto!important;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 m-pane-unopened>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
+m-pane-unopened>m-pane-detail{display:block;max-width:min(300px,90%);margin-top:-6px;font-weight:400;text-align:center;text-wrap:balance;opacity:.72}
+m-pane-unopened>:empty{display:none}
 m-pane-unopened>m-pane-retry{display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
 m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
 m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
@@ -311,8 +313,12 @@ m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
 [m-page-state="minimized"]>m-page-loader[m-default],[m-page-state="outside"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin],[m-page-state="outside"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
-m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:200px;pointer-events:none;background:none}
-m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-top:200px;pointer-events:none;background:none}
+m-page-restore>[m-restore-detail]{flex:none;box-sizing:border-box;max-width:min(380px,100% - 48px);margin:0;color:CanvasText;color-scheme:light dark;opacity:.7;font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:center;text-wrap:balance}
+m-page-restore[m-with-detail]{padding-top:0;justify-content:flex-start}
+m-page-restore[m-with-detail]::before{content:"";flex:0 0 calc(50% + 52px)}
+m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 1px 6px color-mix(in srgb,CanvasText 14%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore>:empty,m-page-restore>[m-restore-action]:empty{display:none}
 m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}
 m-page-restore>[m-restore-action]:active{background:color-mix(in srgb,CanvasText 14%,Canvas)}
 m-page-restore>[m-restore-action]:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,CanvasText 45%,transparent)}
@@ -329,6 +335,9 @@ m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
 [m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
 @media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
 [m-page-under] m-page-loader{background:var(--m-page-under)!important}
+/* An app opening in the system's own light or dark, not the space's: its loader is as the app will be (runtime.ts, split.ts). */
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="dark"]{color-scheme:dark!important}
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="light"]{color-scheme:light!important}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}

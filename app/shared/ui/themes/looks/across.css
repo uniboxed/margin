@@ -89,7 +89,7 @@
 /* What lies at the window's top or runs its height, between them too. */
 .arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { top: var(--k-top); height: calc(100% - var(--k-top) - var(--k-foot)); }
 .arcadia:is(.look-strip, .look-lid):not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -5px; }
-.arcadia.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + 8px); }
+.arcadia.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + 12px); }
 
 /* Spaces sliding: Margin clips what slides to the sidebar's box; here the bars too, across the window. (With a column or a
    lid the list has a box of its own, data-swipe-box, which clips it: nothing here to.) */

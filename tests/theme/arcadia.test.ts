@@ -391,7 +391,15 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => T.rtCount('.editor')), 0);
 
         await page.evaluate(() => T.rtSetUi({ notice: { id: 'fs', text: 'Margin works in full screen.', actions: [{ id: 'go', label: 'Full screen', primary: true }, { id: 'no', label: 'Not now' }] } }));
-        assert.deepEqual(await page.evaluate(() => T.rtText('.notice .text, .notice button')), ['Margin works in full screen.', 'Full screen', 'Not now']);
+        assert.deepEqual(await page.evaluate(() => T.rtText('.notice .text, .notice button:not(.notice-close)')), ['Margin works in full screen.', 'Full screen', 'Not now']);
+        // Over the page, clear of the sidebar and the window's buttons; its words not squeezed beside its buttons; a close.
+        const placed = await page.evaluate(() => {
+          const at = (s: string) => { const r = T.rtRect(s)!; return [r.left, r.top, r.right, r.bottom]; };
+          return { notice: at('.notice'), page: at('m-page'), text: at('.notice .text'), actions: at('.notice-actions'), close: at('.notice-close') };
+        });
+        assert.ok(placed.notice[0] > placed.page[0] && placed.notice[1] >= placed.page[1] + 8 && placed.notice[2] <= placed.page[2] - 8, `over the page: ${JSON.stringify(placed)}`);
+        assert.ok(placed.text[3] <= placed.actions[1] && placed.close[3] <= placed.actions[1], `its buttons in a row of their own: ${JSON.stringify(placed)}`);
+        assert.equal(await page.evaluate(() => T.rtAttr('.notice-close', 'aria-label')), 'Close');
         const go = await page.evaluate(() => T.rtBox('.notice button.primary'));
         await page.mouse.click(go!.x, go!.y);
         assert.equal(await page.evaluate(() => T.rtCount('.notice')), 0, 'a button closes it');

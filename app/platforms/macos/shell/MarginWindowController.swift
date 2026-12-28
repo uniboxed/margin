@@ -218,7 +218,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `elsewhere`: not hosting, its item in another Margin window or parked (one window hosts at a time): its card, faded
     // ("… is in another window. Click to show it here."); focused, the item comes back here (HostedSession `focused`).
     enum PageState: String {
-        case empty, loading, shown, elsewhere, minimized, outside
+        case empty, loading, shown, elsewhere, minimized, outside, failed
         init(code: UInt8) {
             switch code {
             case 1: self = .loading
@@ -226,6 +226,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             case 3: self = .elsewhere
             case 4: self = .minimized
             case 5: self = .outside
+            case 6: self = .failed
             default: self = .empty
             }
         }
@@ -256,8 +257,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard core.setMinimized(label, app: app, restorable: restorable) else { return }
         settlePage()
     }
-    func setOutside(_ label: String?, app: String?) {
-        guard core.setOutside(label, app: app) else { return }
+    func setOutside(_ label: String?, app: String?, why: String?) {
+        guard core.setOutside(label, app: app, why: why) else { return }
+        settlePage()
+    }
+    func setFailed(_ label: String?, app: String?, why: String?) {
+        guard core.setFailed(label, app: app, why: why) else { return }
         settlePage()
     }
     // Its item in another Margin window now (margin-core session/elsewhere.rs `arrived`): its card. Whole under that one on
@@ -1059,15 +1064,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return #"{"item":"# + item + #","label":"# + label + #","bundleId":"# + (p.app.flatMap { jsonString($0) } ?? "null") + "}"
     }
     private(set) var paneMinimumsJSON = "{}"
-    // A split's panes kept in it whose window didn't open (their items): its page draws that in their boxes, with a
-    // way to try again (behaviors/split.ts). Said when it changes, and in each hello.
+    // A split's panes kept in it whose window didn't open (their items), and why (margin-core session/failed.rs, by item):
+    // its page draws that in their boxes, with what helps (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var panesUnopened: [String] = []
-    func setPanesUnopened(_ items: [String]) {
-        guard items != panesUnopened else { return }
-        panesUnopened = items
+    private var paneWhys: [String: String] = [:]
+    func setPanesUnopened(_ items: [String], whys: [String: String]) {
+        guard items != panesUnopened || whys != paneWhys else { return }
+        (panesUnopened, paneWhys) = (items, whys)
         pushLayout(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
     }
-    var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
+    // (An item alone, or `[item, why]`.)
+    var panesUnopenedJSON: String {
+        "[" + panesUnopened.compactMap { item in
+            guard let id = jsonString(item) else { return nil }
+            return paneWhys[item].flatMap { jsonString($0) }.map { "[\(id),\($0)]" } ?? id
+        }.joined(separator: ",") + "]"
+    }
     // A pane whose page's window has its browser's toolbar in it, and the least that window takes then (HostEngine `widens`; none:
     // no more): it opens to fit by itself meanwhile (behaviors/split.ts). A moment's: in no hello.
     func setPaneOpens(_ needs: [String: CGSize]) {

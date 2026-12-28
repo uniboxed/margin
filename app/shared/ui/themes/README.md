@@ -637,6 +637,7 @@ your root element, `m-page-state`:
 | `empty` | nothing to show | your launcher, as before. |
 | `elsewhere` | its item is shown in another Margin window | your card, still (no loader running), with Margin's words ("Notes is in another window. Click to show it here."); the pointer goes through to the window. |
 | `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can't be shown here."); Margin draws its own **Show it here** over it when the window can be brought back (below). |
+| `outside` | its item can't be shown as it is: its app or browser is open outside Margin, or it couldn't be opened | your card, still, with Margin's words ("Chrome is open outside Margin.", "Couldn’t open “Notes”"); Margin draws what to do about it and one button over it (below). |
 | `outside` | its item's app is open outside Margin, in a window of the person's own | your card, still, with Margin's words ("TextEdit is open outside Margin."); Margin draws its own **Open in Margin** over it (below). |
 
 ```css
@@ -680,16 +681,19 @@ the card, its icon is always there and sharp, and a site's icon is often a
 
 While the state is `minimized` and the app's window can be brought back,
 Margin lays its own `<m-page-restore>` over the page's place (as it does
-`<m-page-slow>`, "Safari is slow…"), holding one button, `[m-restore-action]`
+`<m-page-slow>`, "Safari is taking a while…"), holding one button, `[m-restore-action]`
 ("Show it here"), its middle 100 px below the page's centre: under your
 card's words when they sit within about 60 px under the centre, as every
 built-in theme's do. Its click asks Margin.app to bring the window back and
 show it. Restyle it with a rule on `m-page-restore > [m-restore-action]` if you
 want, or move it with `m-page-restore`'s `padding-top` (twice the offset)
 if your words sit lower; the theme tests check it's at least 8 px under them.
-While the state is `outside`, the same `<m-page-restore>` holds **Open in
-Margin** instead, where Show it here would be; its click asks Margin.app to
-take the app's window in. Show your card in these states as you do for
+While the state is `outside`, the same `<m-page-restore>` holds what to do
+about it, `[m-restore-detail]` (a line or three, 13 px, from about 66 px under
+the page's centre), and its one button under that: **Open in Margin**, **Quit
+Chrome**, **Try Again**, **Open System Settings**… (`ui/page-card.ts` has them
+all). The words are drawn in `CanvasText`; give them your card's colour with a
+rule on `m-page-restore > [m-restore-detail]`. Show your card in these states as you do for
 `elsewhere` (`:is([m-page-state="elsewhere"], [m-page-state="minimized"],
 [m-page-state="outside"])`), so the words above the button are seen; the
 launcher is never drawn in any of them.
@@ -706,6 +710,13 @@ A switch between two items that are already open never passes through
 `loading` (it only comes if the item isn't in place within about 120 ms).
 Outside Margin.app (the Windows shell, a page's own Margin) the root has no
 `m-page-state`: the browser's page is always there.
+
+An app opens in the system's light or dark, which can differ from its space's.
+Margin marks what opens it then (`m-page-loader[m-loader-scheme="dark"]`, or
+`"light"`; a pane's `m-pane-loader` too) and sets its `color-scheme`, so a
+loader drawn with `light-dark()` or the system's colours follows by itself; one
+with colours in `@media (prefers-color-scheme: dark)` needs a rule for the
+attribute.
 
 `m-starting` is on your root from its first frame until the frame after
 the state's data was first drawn: draw a skeleton there if you like
@@ -807,7 +818,7 @@ style them.
 | `m-divider` | the gap's colour (paint it as your frame around the page card: the ground Margin draws under the gap is that), a grip (`::after`), its hover, `:focus-visible` and drag (`[m-dragging]`; the root has `m-split-resizing` meanwhile); `[m-axis="row\|column"]` says which way its node runs (a column's divider is a horizontal bar: use `m-divider[m-axis="column"]`, not `m-page[m-split="column"] > m-divider`, which misses a nested node's) | the gap's size: `--m-split-gap` (8 px if you set none: set it on your root), the cursor, the pointer, the drag |
 | `m-divider[m-band]` | stacked, above a pane hosted in a Safari window (on Windows a Chrome or Edge window): the band its full-screen toolbar window (its own top band) rests in (Arc's pane header); style it as the gap, and its `<m-band-title>` (the pane's name and host, Margin's text: colour, font, opacity) | its height (52 pt at least, your gap if that's more; on Windows the Chrome or Edge window's own top band instead of 52), its title's text and place |
 | `m-pane[m-loading]` | that pane's loader while its window opens, as your page card's loader (its `<m-pane-loader>`: the app's icon `<img m-pane-icon>` when it's known (the loader has `[m-with-icon]` then), Margin's spinner `<m-pane-spinner>` and "Opening …" in `<m-pane-label>`; its ground (opaque: nothing behind it may show through), colours, font, the spinner's look, the places of the three and its `::before`/`::after` for a tile, a capsule or a bar; a split picked whose windows aren't open yet has every pane still opening loading at once, the split drawn) | when it's shown and when it goes (each pane once its window is in), its words, the icon's image, its box (the pane's, its corners); the other panes stay shown and usable |
-| `m-pane[m-unopened]` | that pane's word when it's kept in the split but its window didn't open (its `<m-pane-unopened>`: Margin's "Couldn’t open …" in `<m-pane-label>` and its Try Again, `<m-pane-retry>`; background, colour, font, the button's look) | when it's shown, its words, what Try Again does (shows the split again, its window asked again), that it takes the pointer; the other panes stay shown and usable |
+| `m-pane[m-unopened]` | that pane's word when it's kept in the split but its window didn't open (its `<m-pane-unopened>`: Margin's "Couldn’t open …" in `<m-pane-label>`, what to do in `<m-pane-detail>` and its one button, `<m-pane-retry>`; background, colour, font, the button's look) | when it's shown, its words, what its button does (Try Again shows the split again, its window asked again), that it takes the pointer; the other panes stay shown and usable |
 | `m-chrome` | Margin's bar over the top band of a hosted Chrome or Edge window on Windows (behaviors/chrome.ts), in its item's box (the page area's, or its split pane's): `<m-chrome-bar>` with `<m-chrome-title>` and `<m-chrome-host>`; its height `--m-chrome-bar`: background, colours, fonts, radii | when it's shown, its size and place, its words, that it takes the pointer |
 
 The divider is dragged by Margin (the two panes beside it follow the pointer,
@@ -1057,7 +1068,7 @@ host. Immutable: rows that didn't change are the same objects.
   `cannotCreate`.
 - `notice`: Margin's notices come from Margin's code only, never a theme or
   a message's words: a switch that didn't happen ("That tab is no longer
-  open."), a page Margin isn't responding on (Reload, Not now), Margin
+  open."), a page Margin isn't responding on (Reload, Not Now), Margin
   updated while Safari was open (OK), Safari's "New tabs open with" setting
   (OK, Don't show again). Draw `notice.text` and its `actions` in the
   `notice` part; one is up at a time, and goes by itself.
@@ -1150,8 +1161,9 @@ else is ignored and logged.
   menu and the command bar open the store too, so a theme without the button
   still lets a space have its own.)
 - Notices and prompts: `notice.run`, `prompt.run` (one of their buttons),
-  `notice.close`, `prompt.close` (a notice that asks something, such as Margin's
-  Restart Safari, closed this way is answered "Not now").
+  `notice.close`, `prompt.close` (a notice that asks something once, closed this
+  way, is answered "Not Now"). Draw a close on a notice, named
+  `{{notice.closeLabel}}`: Escape closes it too.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
   then closes the Library); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.

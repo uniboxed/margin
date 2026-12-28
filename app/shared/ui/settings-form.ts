@@ -270,14 +270,13 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   // Margin.app's window (core/session/suggest.rs): the engine searches use, as macOS keeps Safari's unless one is named
   // here (`searchWith`), whatever browser the space opens in; and its suggestions as the command bar is typed in.
   else {
-    const engine = S.SEARCH_WITH.find((e) => e.id === s.searchWith)?.id ?? 'safari';
-    const windows = ui.os === 'win';
+    const engine = S.SEARCH_WITH.find((e) => e.id === s.searchWith)?.id ?? DEFAULT_BROWSER;
     list.push(field({
       id: 'searchWith', kind: 'choice', label: 'Search with',
-      help: windows ? 'Used in every space, whatever browser it opens in.'
+      help: !mac ? 'Used in every space, whatever browser it opens in.'
         : 'Used in every space, whatever browser it opens in. Same as Safari: the one chosen in Safari › Settings › Search.',
       value: engine,
-      options: [{ id: 'safari', name: windows ? 'Automatic' : 'Same as Safari' }, ...S.SEARCH_WITH].map((e) => ({ id: e.id, label: e.name, selected: e.id === engine })),
+      options: [{ id: DEFAULT_BROWSER, name: mac ? 'Same as Safari' : 'Automatic' }, ...S.SEARCH_WITH].map((e) => ({ id: e.id, label: e.name, selected: e.id === engine })),
     }));
     list.push(field({
       id: 'searchSuggestions', kind: 'toggle', label: 'Show search suggestions in the command bar',
@@ -611,7 +610,7 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
       } else out.push(field({ id: `${BROWSER_NEED}${chosen.id}:${n.id}`, kind: 'info', label: `${title}. ${how}` }));
     }
   }
-  // (Safari needs nothing more than being there: no line. One not installed: the choice above says so.)
+  // (One not installed: the choice above says so.)
   const others = browsers.filter((b) => b.id !== chosen.id && b.installed && BROWSER_NEEDS.some((n) => n.id !== 'installed' && n.applies(b)));
   if (others.length) {
     out.push(field({ id: `${BROWSER_GROUP}others`, kind: 'group', label: 'Other browsers' }));

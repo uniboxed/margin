@@ -37,6 +37,7 @@ pub mod elsewhere;
 pub mod engine_op;
 pub mod events;
 mod exec;
+mod failed;
 pub mod first_run;
 pub mod host_id;
 mod hosting;
@@ -47,7 +48,7 @@ pub mod links;
 mod loading;
 mod minimized;
 mod navigate;
-mod outside;
+pub mod outside;
 mod page_area;
 mod page_closed;
 mod page_settings;
@@ -59,7 +60,6 @@ pub mod quiet_loader;
 pub mod quit;
 mod relearn;
 mod requests;
-pub mod restart;
 pub mod restored;
 pub mod route;
 pub mod screen;
@@ -180,8 +180,12 @@ pub trait Ports {
     /// card), and whether its window can be brought back (its click shown).
     fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool);
     /// A Margin window's card for its item whose app is open outside Margin (`HostedWindow.setOutside`; None: no card),
-    /// with Open in Margin. (An OS whose engine never asks first draws none.)
-    fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>) {}
+    /// with what opens it here; `why`: what its quit, asked of it, is waiting for. (An OS whose engine never asks first
+    /// draws none.)
+    fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>, _why: Option<&str>) {}
+    /// A Margin window's card for its item that couldn't be shown (`HostedWindow.setFailed`; None: no card), and why
+    /// (failed.rs `why`; None: no reason to tell).
+    fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>);
     /// A Margin window left for another one, that one's item in its place by now (elsewhere.rs `arrived`): it hosts
     /// nothing and has its card (None: its launcher). (The Mac's, whole under the other one, doesn't tell its page: none
     /// of it is seen, and in use again it's there as it was.)
@@ -213,8 +217,8 @@ pub trait Ports {
     fn woken_by_menu(&self, profile: &str) -> bool;
     fn unopenable(&self, profile: &str) -> bool;
     /// The running Safari Margin hosts (HostEngine `safariRun`: its process, whether it has Margin's hosting arguments,
-    /// whether Margin hosts any window of it now); None: none runs. Read once a Safari show (restart.rs).
-    fn safari_run(&self) -> Option<restart::SafariRun>;
+    /// whether Margin hosts any window of it now); None: none runs. Read once a Safari show (outside.rs).
+    fn safari_run(&self) -> Option<outside::SafariRun>;
     /// A line for the app's log (Diagnostics), said at once.
     fn log(&self, warn: bool, text: &str);
     /// The profile's settings as Margin's windows draw them (`DataSetWindowSource.drawnSettings`: each theme's own under
@@ -280,9 +284,9 @@ pub trait Ports {
     /// A split's panes' floors (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is never laid
     /// out below), by item, told with the minimums; none: `[]`. None on a platform whose splits don't host window mode.
     fn set_pane_floors(&self, _window: i64, _floors: &[(String, Size)]) {}
-    /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
-    /// way to try again; none: `[]`.
-    fn set_panes_unopened(&self, window: i64, items: &[String]);
+    /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`), each with why (failed.rs
+    /// `why`): their boxes say so, with what helps; none: `[]`.
+    fn set_panes_unopened(&self, window: i64, items: &[(String, &str)]);
     /// Whether they do say so here (Windows' don't yet): a split with such panes counts as laid out then (screen.rs
     /// `same_panes`), else it's laid out again as it's picked, each of its panes under its loader.
     fn draws_unopened(&self) -> bool {
@@ -1057,6 +1061,12 @@ pub(crate) struct Core {
     /// By Margin window: its card's item whose app is open outside Margin (outside.rs); and the opens its Open in
     /// Margin asked for (Margin window, item), each used up by that open.
     outside: RefCell<std::collections::BTreeMap<i64, String>>,
+    /// The browsers open outside Margin asked to quit, and what that waits for (outside.rs `outside_stage`).
+    outside_whys: RefCell<std::collections::BTreeMap<String, &'static str>>,
+    /// By Margin window: its card's item that couldn't be shown, and why; and what each show under way ended with, by its
+    /// window and item (failed.rs).
+    failed: RefCell<std::collections::BTreeMap<i64, (String, &'static str)>>,
+    failing: RefCell<std::collections::BTreeMap<(i64, String), Option<&'static str>>>,
     outside_taken: RefCell<std::collections::BTreeSet<(i64, String)>>,
     /// The row closed while an app was opening, and the windows that need its successor.
     closing_apps: RefCell<std::collections::BTreeMap<String, Vec<i64>>>,
@@ -1064,8 +1074,6 @@ pub(crate) struct Core {
     quit_at: Cell<Option<f64>>,
     /// The profiles whose copy was found stalled at this quit (`ask_held`): nothing more asked of them.
     quit_stalled: RefCell<std::collections::BTreeSet<String>>,
-    /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
-    restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
     suggest: RefCell<suggest::Suggest>,
     /// Margin's page-feature settings as the linked copies were last told them (page_settings.rs).
@@ -1163,11 +1171,13 @@ impl Session {
             hosts_asked: Cell::new(0),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
             outside: RefCell::new(std::collections::BTreeMap::new()),
+            outside_whys: RefCell::default(),
+            failed: RefCell::default(),
+            failing: RefCell::default(),
             outside_taken: RefCell::new(std::collections::BTreeSet::new()),
             closing_apps: RefCell::default(),
             quit_at: Cell::new(None),
             quit_stalled: RefCell::new(std::collections::BTreeSet::new()),
-            restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
             page_settings: RefCell::new(None),
             link_routed: RefCell::new(None),

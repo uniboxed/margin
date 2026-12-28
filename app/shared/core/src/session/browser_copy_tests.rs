@@ -75,12 +75,6 @@ fn kept(s: &Session, world: &World) {
     assert_eq!((s.core().elsewhere_in(1), s.core().card_item(1)), (None, None));
 }
 
-fn said(world: &World, kind: &str) -> Vec<Value> {
-    let notes = named(&acts(world), "push");
-    let read = |p: &Value| p[2].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok());
-    notes.iter().filter_map(read).filter(|n| n["type"] == json!("hostNote") && n["kind"] == json!(kind)).collect()
-}
-
 #[test]
 fn the_page_shown_last_comes_back_whatever_its_browser() {
     for (browser, _, bundle) in ALL {
@@ -128,15 +122,16 @@ fn a_page_that_names_no_profile_opens_in_the_one_the_platform_kept() {
 }
 
 #[test]
-fn its_browser_not_started_the_empty_page_and_the_person_told_why() {
+fn its_browser_not_started_its_card_says_why() {
     let (s, world, _) = world("brave");
     let (seen, _) = starts(&s, &world, &mut |c| match c {
         Command::Waker { op, .. } if op == "ensureLinked" => Some(json!({ "linked": false, "why": "start" })),
         c => Some(opens(&s, c)),
     });
     assert_eq!(kinds(&seen), ["waker ensureLinked"]);
-    let its = json!({ "type": "hostNote", "kind": "browser-start", "browser": "Brave", "space": "Home" });
-    assert_eq!(said(&world, "browser-start"), [its]);
+    let a = acts(&world);
+    assert_eq!(named(&a, "setFailed"), [json!(["setFailed", 1, "Last page", "com.brave.Browser", "start"])]);
+    assert!(named(&a, "push").is_empty(), "no notice beside it: {a:?}");
     assert_eq!((s.core().shown_in(1), s.core().hosting(), s.core().resuming()), (None, None, None));
 }
 
@@ -166,7 +161,7 @@ fn another_item_picked_while_its_browser_starts_is_shown_at_once() {
     // (Its copy links after all, or never: nothing more of that page, nothing said.)
     let out = s.answer(waits[0].0, json!({ "linked": false, "why": "start" }));
     let (seen, _) = pump_holding(&s, &world, out, 10, &mut held);
-    assert!(seen.is_empty() && said(&world, "browser-start").is_empty(), "{seen:?}");
+    assert!(seen.is_empty() && named(&acts(&world), "setFailed").is_empty(), "{seen:?}");
     assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
 }
 
@@ -238,7 +233,8 @@ fn the_newer_picks_loader_is_left_when_the_page_shown_last_is_given_up() {
         (1, 1),
         "each asks for its copy; the browser is started once by the platform"
     );
-    assert!(named(&acts(&world), "setShowing").is_empty(), "never a frame without the loader");
+    let shows: Vec<Value> = named(&acts(&world), "setShowing").into_iter().map(|s| s[2].clone()).collect();
+    assert_eq!(shows, [json!("Other")], "its own, never a frame without one");
     assert_eq!((s.core().requested_in(1).as_deref(), s.core().hosting()), (Some("d"), Some(1)));
     let out = s.answer(more[0].0, json!({ "linked": true, "profile": "p-1" }));
     pump_holding(&s, &world, out, 10, &mut held);
@@ -327,12 +323,10 @@ fn its_browser_open_outside_margin_gets_its_card_and_the_page_comes_once_it_quit
         // (By the browser's name, never the page's: "Last page is open outside Margin".)
         assert_eq!(
             named(&a, "setOutside"),
-            [json!(["setOutside", 1, "Chrome", "com.google.Chrome"])],
+            [json!(["setOutside", 1, "Chrome", "com.google.Chrome", null])],
             "linked {linked}"
         );
-        let note =
-            json!({ "type": "hostNote", "kind": "browser-outside", "browser": "Chrome", "id": "chrome" }).to_string();
-        assert_eq!(named(&a, "push").iter().filter(|p| p[2] == json!(note)).count(), 1, "asked once: {a:?}");
+        assert!(named(&a, "push").is_empty(), "the card alone, no notice beside it: {a:?}");
         assert_eq!(s.core().card_item(1).as_deref(), Some("c"), "its row the one in front");
         assert_eq!((s.core().resuming(), s.core().hosting()), (None, None));
         // Another browser gone: nothing. That one: the page, its card gone.
@@ -349,7 +343,7 @@ fn its_browser_open_outside_margin_gets_its_card_and_the_page_comes_once_it_quit
         let gone = s.input(&json!({ "type": "ui", "kind": "outside.gone", "payload": { "browser": "chrome" } }));
         pump_holding(&s, &world, gone, 10, &mut answer);
         assert_eq!(s.core().shown_in(1).as_deref(), Some("c"), "linked {linked}: {:?}", s.done());
-        assert_eq!(named(&acts(&world), "setOutside").last(), Some(&json!(["setOutside", 1, null, null])));
+        assert_eq!(named(&acts(&world), "setOutside").last(), Some(&json!(["setOutside", 1, null, null, null])));
     }
 }
 
@@ -391,8 +385,7 @@ fn a_split_with_a_page_of_another_browser_shown_last_waits_for_it_and_comes_with
         });
         let main = laid.borrow().first().cloned();
         let kind = main.as_ref().and_then(|m| m["kind"].as_str()).map(str::to_string);
-        let noted = said(&world, if why == "outside" { "browser-outside" } else { "browser-start" }).len();
-        assert_eq!(noted, usize::from(!why.is_empty()), "{why}: {:?}", s.done());
+        assert_eq!(s.core().why_of_pane("c"), why, "for its box: {:?}", s.done());
         assert_eq!(kind.as_deref(), Some(if why.is_empty() { "chrome" } else { "app" }), "{why}: {:?}", s.done());
         assert_eq!(s.core().card_item(1), None, "{why}: no card over the panes that are there");
     }
@@ -413,7 +406,7 @@ fn a_split_of_pages_whose_browser_is_open_outside_margin_gets_one_card() {
     });
     assert_eq!(kinds(&seen), ["waker ensureLinked"], "asked once for both");
     assert_eq!(s.core().card_item(1).as_deref(), Some("c"));
-    assert_eq!(said(&world, "browser-outside").len(), 1);
+    assert_eq!(named(&acts(&world), "setOutside").len(), 1);
     assert_eq!((s.core().shown_in(1), s.core().hosting(), s.core().resuming()), (None, None, None));
 }
 

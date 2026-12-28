@@ -136,6 +136,7 @@ fn at_most_twenty_links_are_kept_with_no_margin_window_more_refused_and_said() {
 fn margin_asks_once_to_be_the_default_browser_while_it_isnt() {
     let (s, world, lib) = session();
     space(&lib, "home", 1);
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "t".into()));
     let ask = || {
         let out = s.input(&json!({ "type": "call", "flow": "askDefaultBrowser", "args": { "window": null } }));
         pump(&s, &world, out, &mut usual);
@@ -152,12 +153,21 @@ fn margin_asks_once_to_be_the_default_browser_while_it_isnt() {
 }
 
 #[test]
-fn the_question_comes_once_the_start_is_over() {
+fn the_question_comes_once_the_start_is_over_and_something_of_the_persons_is_shown() {
     let (s, world, lib) = session();
     space(&lib, "home", 1);
     *world.settings.borrow_mut() = json!({ "defaultBrowser": false });
     acts(&world);
+    // (A first start: the space being named, nothing shown yet. Asked over that until 2026-12-28.)
     s.core().preparation_over();
+    assert!(notes(&acts(&world)).is_empty(), "nothing shown yet");
+    lib.put(
+        "tabs",
+        "n",
+        json!({ "spaceId": "home", "target": { "kind": "app", "bundleId": "com.apple.Notes", "name": "Notes" } }),
+    );
+    let pick = json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } });
+    pump(&s, &world, s.input(&pick), &mut usual);
     assert_eq!(notes(&acts(&world)), [json!({ "type": "hostNote", "kind": "default-browser" })]);
     s.core().preparation_over();
     assert!(notes(&acts(&world)).is_empty(), "the start over once");

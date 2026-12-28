@@ -37,9 +37,6 @@ Things to revisit. Remove an item once it's done.
   hosted leaves the app running (`hosted/engine.rs` `EngineOp::Close` finds no window and answers at once; the Mac quits
   the app), and a split's pane whose app quit isn't drawn as such (`hosted/ports.rs`; its hello always says none). The
   two fixed there, Close Window and a theme's full-screen button, want a try on the Windows laptop.
-- **A Chrome or Edge the person opened** (decisions/2026-12-18-mac-chromium-hosting.md): its show fails "already open
-  outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
-  could cover them too: Restart Chrome, Margin starting it again with no window of its own.
 - **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
   Chrome item opens in the profile first used (decisions/2026-12-28-one-browser-profile-from-then-on.md). Windows learns each
   copy's folder (host/browser_start.rs); the Mac could too, and the space editor could offer the browser's profiles.

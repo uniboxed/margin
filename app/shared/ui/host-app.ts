@@ -58,7 +58,7 @@
 //   and `pageOpening`, and `{ type: 'pageState', state, label, bundleId }` (`pageState`: `shown`, the hosted window is
 //   in place and the page's place draws nothing; `loading`, an item is being opened or placed again, `label` its name:
 //   the card opaque with the loader, `bundleId` (the hello's `pageOpeningBundleId`) the app whose icon it shows, looked
-//   up in `apps`; `empty`, nothing to show). The runtime puts it on the theme's root
+//   up in `apps`; `outside` and `failed`, its card, with `why` (page-card.ts); `empty`, nothing to show). The runtime puts it on the theme's root
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
@@ -483,7 +483,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -565,13 +565,19 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let keysHeld = keysHeldOf(hello?.keysHeld);
   // A split's panes kept in it whose window didn't open (their items, Margin.app's `paneUnopened`): their boxes say so,
   // with a way to try again (behaviors/split.ts). Margin's own window only; at most a split's panes.
-  const panesUnopenedOf = (v: any): string[] => {
-    if (!appWindow || !Array.isArray(v)) return [];
-    const out: string[] = [];
-    for (const x of v) if (typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,256}$/.test(x) && !out.includes(x) && out.length < 8) out.push(x);
+  // Each with why, when there's one to tell (`[item, why]`: `paneWhys`).
+  const panesUnopenedOf = (v: any): { ids: string[], whys: Record<string, string> } => {
+    const out: { ids: string[], whys: Record<string, string> } = { ids: [], whys: {} };
+    if (!appWindow || !Array.isArray(v)) return out;
+    for (const x of v) {
+      const [id, why] = Array.isArray(x) ? x : [x, null];
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_.:-]{1,256}$/.test(id) || out.ids.includes(id) || out.ids.length >= 8) continue;
+      out.ids.push(id);
+      if (typeof why === 'string' && /^[a-z]{1,20}$/.test(why)) out.whys[id] = why;
+    }
     return out;
   };
-  let panesUnopened = panesUnopenedOf(hello?.paneUnopened);
+  let unopened = panesUnopenedOf(hello?.paneUnopened);
   let paneOpens: { item: string, need: [number, number] } | null = null;
   // The covered route's strip (Windows' Chrome and Edge: margin-core host/layout.rs `covered_strip`): the browser's top band
   // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
@@ -599,14 +605,17 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
   let hostedFrames: HostedWindowFrame[] | undefined;
   // The page card's state (Margin's own window only), and the name of what's opening while it's `loading`.
-  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' || v === 'outside' ? v : 'empty');
+  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' || v === 'outside' || v === 'failed' ? v : 'empty');
   // (Its item's name and app said while it opens, while it's in another Margin window, while its app has only
-  // minimized windows, and while its app is open outside Margin: their cards.)
-  const named = (s: string) => s === 'loading' || s === 'elsewhere' || s === 'minimized' || s === 'outside';
+  // minimized windows, while its app is open outside Margin, and when it couldn't be shown: their cards.)
+  const named = (s: string) => s !== 'empty' && s !== 'shown';
   const nameOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 120) : null);
-  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' = pageStateOf(hello?.pageState);
+  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed' = pageStateOf(hello?.pageState);
   // ...the minimized card's window can be brought back (its Show it here: margin-core page `minimized_restorable`).
   let pageRestorable = pageState === 'minimized' && hello?.pageRestorable === true;
+  // ...and on the outside and the failed card, why (margin-core session/failed.rs's codes, page-card.ts's words).
+  const whyOf = (s: string, v: unknown) => ((s === 'outside' || s === 'failed') && typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : null);
+  let pageWhy = whyOf(pageState, hello?.pageWhy);
   let pageOpening: string | null = named(pageState) ? nameOf(hello?.pageOpening) : null;
   let pageOpeningBundleId: string | null = named(pageState) && isBundleId(hello?.pageOpeningBundleId) ? hello.pageOpeningBundleId : null;
   // Margin's start (its default browser starting first): the loader's own words, "Getting you started…".
@@ -616,7 +625,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const stuckOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 300) : null);
   let pageStuck: string | null = pageStarting ? stuckOf(hello?.pageStuck) : null;
   // The browser's copy asked to show the item is slow (Margin.app's, docs/LINK-RESILIENCE.md §1 rule 8): only while
-  // it's `loading` and not Margin's start; "Safari is slow…" under the loader (ui/runtime.ts followSlow).
+  // it's `loading` and not Margin's start; "Safari is taking a while…" under the loader (ui/runtime.ts followSlow).
   let pageSlow = pageState === 'loading' && !pageStarting && hello?.pageSlow === true;
   // Its item's page as Safari last showed it (a web item in another Margin window): only a picture's data URL, kept
   // while the card shows (the app sends null as it goes), never stored.
@@ -948,7 +957,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get paneLoading() { return paneLoading; },
     get panesCover() { return panesCover; },
     get keysHeld() { return keysHeld; },
-    get panesUnopened() { return panesUnopened; },
+    get panesUnopened() { return unopened.ids; },
+    get paneWhys() { return unopened.whys; },
     get paneOpens() { return paneOpens; },
     get hostChrome() { return withStrip(); },
     get hostedFrames() { return hostedFrames; },
@@ -966,6 +976,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageStuck() { return pageStarting ? pageStuck : null; },
     get pageSlow() { return pageSlow; },
     get pageRestorable() { return pageRestorable; },
+    get pageWhy() { return pageWhy; },
     outsideActivates: appWindow && hello?.outsideActivates === true,
     // (A split's panes are tiles in Margin's Space: a cut one's rest across past its pane's end, `behaviors/split.ts` `edgeOf`.)
     paneTiles: appWindow && hello?.paneTiles === true,
@@ -993,7 +1004,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole). Not
     // while it draws a card for an item (`minimized`, `elsewhere`, `outside`), which comes with nothing hosted: the
     // launcher drew over that card in every theme (found on the PC, 2026-12-03).
-    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' : !!frontPage(); },
+    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' && pageState !== 'failed' : !!frontPage(); },
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
     get briefAsked() { return marginPage === 'brief' && !pageOutside && !pageHosted; },
@@ -1210,10 +1221,20 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || pageState !== 'outside') return false;
           void post('perform', { name }).catch(() => {});
           return true;
-        // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift):
-        // a browser's host file written again, its Extensions page opened, or it quit (one open outside Margin).
+        // The card of an item that couldn't be shown (margin-core session/failed.rs): asked for again; or what macOS has in
+        // the way, opened (CardFixes.swift), also from a pane's box.
+        case 'failed.retry':
+          if (!appWindow || pageState !== 'failed') return false;
+          void post('perform', { name }).catch(() => {});
+          return true;
+        case 'failed.fix':
+          if (!appWindow || !['accessibility', 'protection', 'off'].includes(arg?.why)) return false;
+          void post('perform', { name, arg: { why: arg.why } }).catch(() => {});
+          return true;
+        // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
+        // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.
         case 'browser.fix':
-          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'access', 'desktop'].includes(arg?.action)) return false;
+          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop'].includes(arg?.action)) return false;
           void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});
           return true;
                 // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
@@ -1407,8 +1428,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         }
         case 'paneUnopened': {
           const next = panesUnopenedOf(msg.items);
-          if (next.join('\n') === panesUnopened.join('\n')) return;
-          panesUnopened = next;
+          if (JSON.stringify(next) === JSON.stringify(unopened)) return;
+          unopened = next;
           return emit();
         }
         case 'paneOpens': {
@@ -1428,7 +1449,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const stuck = starting ? stuckOf(msg.stuck) : null;
           const slow = next === 'loading' && !starting && msg.slow === true;
           const restorable = next === 'minimized' && msg.restorable === true;
-          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow && restorable === pageRestorable) return;
+          const why = whyOf(next, msg.why);
+          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow && restorable === pageRestorable && why === pageWhy) return;
+          pageWhy = why;
           pageRestorable = restorable;
           pageStuck = stuck;
           pageSlow = slow;

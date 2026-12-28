@@ -88,20 +88,17 @@ import { afterClearRow, spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
+import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
 /** `run`: what its button does. */
 export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
-const TOAST_MS = 1800;
-// What the page card says while the browser's copy asked to show its item is slow (followSlow).
-const SLOW_WORDS = 'Safari is slow\u2026';
+// How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
+const toastMs = (text: string) => (text.length <= 24 ? 1800 : Math.min(6000, 2600 + text.length * 35));
 // How long the quiet loader's fill takes to fade out over the page shown (BASE_CSS's .12 s and a little): gone by then
 // even with no frame to end its fade.
 const QUIET_LEAVE_MS = 300;
-// The minimized card's Show it here, and the outside card's Open in Margin (followRestore).
-const RESTORE_WORDS = 'Show it here';
-const OUTSIDE_WORDS = 'Open in Margin';
 // What's shown ahead of the state lasts this long at most (sidebar.js SHOWN_SPACE_MS).
 const PENDING_MS = 3000;
 // The page was shown this recently: its own tab's space until the state
@@ -167,11 +164,16 @@ export type Rt = {
   resizePage(on: boolean): void,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
-  /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms`; `action`: its one button, gone
-   *  with it once pressed. Its id. */
+  /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
+   *  `action`: its one button, gone with it once pressed. Its id. */
   showToast(text: string, options?: number | ToastOptions): string | null,
   /** That toast gone, if it's still the one shown. */
   hideToast(id: string | null): void,
+  /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
+  runCard(card: PageCard, again: () => void): void,
+  /** The light or dark an app's loader is drawn in where the space's differs, by its bundle id; and that put on a loader. */
+  loaderScheme(bundleId: string | null | undefined): 'dark' | 'light' | null,
+  followScheme(el: Element | null | undefined, scheme: 'dark' | 'light' | null): void,
   /** The palette as the host's palette key opens it (`paletteKeyOptions`), unless it's open: true, opened. `by`: what
    *  opened it, for the host's log (behaviors/empty.ts: a double-click on the sidebar). */
   openPaletteAsKey(by: string): boolean,
@@ -403,9 +405,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
-    pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere' || host.pageState === 'minimized' || host.pageState === 'outside'
+    pageOpening: host.pageState && host.pageState !== 'empty' && host.pageState !== 'shown'
       ? { name: host.pageOpening ?? '', bundleId: host.pageOpeningBundleId ?? null, starting: host.pageStarting === true, elsewhere: host.pageState === 'elsewhere',
-          minimized: host.pageState === 'minimized', restorable: host.pageState === 'minimized' && host.pageRestorable === true, outside: host.pageState === 'outside' } : null,
+          minimized: host.pageState === 'minimized', restorable: host.pageState === 'minimized' && host.pageRestorable === true, outside: host.pageState === 'outside',
+          failed: host.pageState === 'failed', browser: pageBrowser(), why: host.pageWhy ?? null, activates: host.outsideActivates === true } : null,
     // ...the keys an app reads as it starts held meanwhile: the loader says to let go of them.
     keysHeld: (host as { keysHeld?: { keys: string[], app: string | null } | null }).keysHeld ?? null,
     // Margin.app's own window hosting another app's window beside it: no page area here (ui/host-app.ts).
@@ -1228,20 +1231,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let toastSeq = 0;
   let toastAction: (() => void) | null = null;
   function showToast(text: string, options: number | ToastOptions = {}): string | null {
-    const { ms = TOAST_MS, action = null } = typeof options === 'number' ? { ms: options } : options;
+    const { ms = null, action = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return null;
     clearTimeout(toastTimer);
     const id = `toast-${++toastSeq}`;
     toastAction = action?.run ?? null;
     setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
-    const leave = () => {
+    const over = () => {
       toastTimer = null;
-      // (Its button under the pointer or focused: it waits.)
-      if (action && ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(leave, 600);
+      // (Under the pointer, where a theme's takes it, or its button focused: being read.)
+      if (ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(over, 600);
       else hideToast(id);
     };
-    toastTimer = setTimeout(leave, Math.max(300, ms));
+    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
     return id;
   }
   function hideToast(id: string | null) {
@@ -1322,7 +1325,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (picture.parentNode !== root) root.appendChild(picture);
   }
   // The browser's copy asked to show the item is slow (host.pageSlow: Margin.app's, docs/LINK-RESILIENCE.md §1 rule
-  // 8): `<m-page-slow>`, Margin's own, over the page's place, says "Safari is slow…" under whatever loader the theme
+  // 8): `<m-page-slow>`, Margin's own, over the page's place, says "Safari is taking a while…" under whatever loader the theme
   // draws, the same in every theme (BASE_CSS; a theme may restyle it); `m-page-slow` on the root meanwhile. Gone with
   // the slowness or the loading.
   let slowNote: HTMLElement | null = null;
@@ -1339,40 +1342,67 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       slowNote.setAttribute('aria-live', 'polite');
       const label = doc.createElement('span');
       label.setAttribute('m-slow-label', '');
-      label.textContent = SLOW_WORDS;
       slowNote.append(label);
     }
+    const words = slowWords(pageBrowser());
+    if (slowNote.firstChild!.textContent !== words) slowNote.firstChild!.textContent = words;
     if (!root.hasAttribute('m-page-slow')) root.setAttribute('m-page-slow', '');
     if (slowNote.parentNode !== root) root.appendChild(slowNote);
   }
-  // Its item's app has only minimized windows and its window can be brought back (host.pageRestorable: margin-core
-  // session/minimized.rs; Tirth, 2026-12-03): `<m-page-restore>`, Margin's own, over the page's place, holds Show it here
-  // under whatever card the theme draws (its words say it's minimized), the same in every theme (BASE_CSS; a theme may
-  // restyle it); `m-page-restore` on the root meanwhile. Its click asks the app to bring the window back. Its app open
-  // outside Margin (host.pageState `outside`: margin-core session/outside.rs; Tirth, 2026-12-07): the same button,
-  // Open in Margin, whose click asks the app to take that window in.
+  // An app follows the system's light or dark, never its space's: what opens it is drawn so where the two differ
+  // (`m-loader-scheme`, BASE_CSS): a white card came before a dark app, 2026-12-27. Null: as the theme has it.
+  function loaderScheme(bundleId: string | null | undefined): 'dark' | 'light' | null {
+    if (!bundleId || browserOfBundle(host.platform.browsers, bundleId) || typeof host.systemDark !== 'boolean') return null;
+    return host.systemDark === media('(prefers-color-scheme: dark)') ? null : host.systemDark ? 'dark' : 'light';
+  }
+  function followScheme(el: Element | null | undefined, scheme: 'dark' | 'light' | null) {
+    if (!el || el.getAttribute('m-loader-scheme') === scheme) return;
+    if (scheme) el.setAttribute('m-loader-scheme', scheme); else el.removeAttribute('m-loader-scheme');
+  }
+  // The browser of what the loader or the card is for (its icon's app); null: an app.
+  function pageBrowser() { return browserOfBundle(host.platform.browsers, host.pageOpeningBundleId); }
+  // A card's button (page-card.ts), the page's or a split's pane's: `again` asks for its item again.
+  function runCard(card: PageCard, again: () => void) {
+    if (card.action === 'retry') return again();
+    if (card.action === 'restore') return void host.perform?.('minimized.restore');
+    if (card.action === 'take') return void host.perform?.('outside.take');
+    if (card.action === 'quit' || card.action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action: card.action });
+    if (card.action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
+    if (card.action === 'setup') {
+      setUi({ settingsCategory: 'browser', recording: null });
+      void host.send('openLauncher', { settings: true });
+    }
+  }
+  // Its item can't be shown as it is (host.pageState `minimized`, `outside`, `failed`: page-card.ts): `<m-page-restore>`,
+  // Margin's own, over the page's place, holds what to do about it and the one button that does, under whatever card the
+  // theme draws (whose words say what happened), the same in every theme (BASE_CSS; a theme may restyle it);
+  // `m-page-restore` on the root meanwhile. (Tirth, 2026-12-03 and 2026-12-07: the minimized and the outside card.)
   let restoreNote: HTMLElement | null = null;
+  let restoreCard: PageCard | null = null;
   function followRestore(root: HTMLElement, state: string) {
-    const outside = state === 'outside';
-    const on = outside || (state === 'minimized' && host.pageRestorable === true);
-    if (!on) {
+    restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
+      ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
+    if (!restoreCard?.button && !restoreCard?.detail) {
       if (restoreNote) { restoreNote.remove(); restoreNote = null; }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
       return;
     }
     if (!restoreNote) {
       restoreNote = doc.createElement('m-page-restore');
+      const detail = doc.createElement('p');
+      detail.setAttribute('m-restore-detail', '');
+      detail.setAttribute('role', 'status');
       const button = doc.createElement('button');
       button.setAttribute('type', 'button');
       button.setAttribute('m-restore-action', '');
-      // (What it asks: the state's as it is at the click, the button kept from one card to the other.)
-      button.addEventListener('click', () => { host.perform?.(host.pageState === 'outside' ? 'outside.take' : 'minimized.restore'); });
-      restoreNote.append(button);
+      // (What it asks: the card's as it is at the click, the button kept from one card to the other.)
+      button.addEventListener('click', () => { if (restoreCard) runCard(restoreCard, () => { host.perform?.('failed.retry'); }); });
+      restoreNote.append(detail, button);
     }
-    const button = restoreNote.firstChild as HTMLElement;
-    const desktop = host.outsideActivates || (host.platform.os === 'mac' && host.mode === 'windowed');
-    const words = outside ? (desktop ? 'Show on Desktop' : OUTSIDE_WORDS) : RESTORE_WORDS;
-    if (button.textContent !== words) button.textContent = words;
+    const [detail, button] = restoreNote.children as unknown as HTMLElement[];
+    if (detail.textContent !== restoreCard.detail) detail.textContent = restoreCard.detail;
+    if (button.textContent !== restoreCard.button) button.textContent = restoreCard.button;
+    restoreNote.toggleAttribute('m-with-detail', !!restoreCard.detail);
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);
   }
@@ -1565,16 +1595,19 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const state = host.pageState;
     if ((resize || panePaint) && state !== 'shown') releaseResize();
     if (!state) return;
-    if (root.getAttribute('m-page-state') !== state) root.setAttribute('m-page-state', state);
+    // (Drawn as `outside`, by every theme there is: a card with its words, and Margin's button under them.)
+    const drawn = state === 'failed' ? 'outside' : state;
+    if (root.getAttribute('m-page-state') !== drawn) root.setAttribute('m-page-state', drawn);
     followPicture(root, state);
     followQuiet(root, state);
     followSlow(root, state);
     followRestore(root, state);
     followStartup(root);
     const own = view.parts.has('page-loader') && !!root.querySelector('m-page-loader:not([m-default])');
-    if (own) { defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
+    const scheme = state === 'loading' ? loaderScheme(host.pageOpeningBundleId) : null;
+    if (own) { followScheme(root.querySelector('m-page-loader:not([m-default])'), scheme); defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
     if (!defaultLoader) {
-      if (state !== 'loading' && state !== 'elsewhere' && state !== 'minimized' && state !== 'outside') return; // (made the first time it's needed)
+      if (state === 'empty' || state === 'shown') return; // (made the first time it's needed)
       defaultLoader = doc.createElement('m-page-loader');
       defaultLoader.setAttribute('m-default', '');
       defaultLoader.setAttribute('role', 'status');
@@ -1591,7 +1624,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       defaultLoader.append(icon, spin, label);
     }
     if (defaultLoader.parentNode !== root) root.appendChild(defaultLoader);
-    if (state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside') {
+    followScheme(defaultLoader, scheme);
+    if (state !== 'empty' && state !== 'shown') {
       const label = (defaultLoader.lastChild as HTMLElement);
       const text = vm?.pageLoader?.label ?? '';
       if (label.textContent !== text) label.textContent = text;
@@ -2345,7 +2379,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get ui() { return ui; },
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
-    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress,
+    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {

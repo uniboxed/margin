@@ -8,8 +8,8 @@ export const FEATURES = ['briefAi', 'pageToolbar', 'haptics', 'spaceTransitions'
   'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const;
 export type Feature = typeof FEATURES[number];
 
-/** A browser a page can be of (app/engines/browsers). `tabbed`: a space's pages are tabs of one window of it (Safari). */
-export type PageBrowser = { id: string, name: string, engine: string, tabbed: boolean };
+/** A browser a page can be of (app/engines/browsers). `tabbed`: a space's pages are tabs of one window of it (Safari). `bundle`: the app whose icon a page of its has while it opens. */
+export type PageBrowser = { id: string, name: string, engine: string, tabbed: boolean, bundle?: string };
 
 /** The browser of a space or page that says none (app/engines/browsers `DEFAULT`). */
 export const DEFAULT_BROWSER = 'safari';
@@ -21,5 +21,5 @@ export const osName = (v: unknown) => (v === 'windows' ? 'win' : typeof v === 's
 export function browsersOf(v: unknown): PageBrowser[] {
   if (!Array.isArray(v)) return [];
   return v.filter((b) => b && [b.id, b.name, b.engine].every((s) => typeof s === 'string' && s.length > 0 && s.length <= 40))
-    .slice(0, 20).map((b) => ({ id: b.id, name: b.name, engine: b.engine, tabbed: b.tabbed === true }));
+    .slice(0, 20).map((b) => ({ id: b.id, name: b.name, engine: b.engine, tabbed: b.tabbed === true, ...(typeof b.bundle === 'string' && b.bundle.length <= 255 ? { bundle: b.bundle } : {}) }));
 }

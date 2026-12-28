@@ -401,8 +401,7 @@ impl Core {
                 windows.sort_unstable();
                 if next.is_none() {
                     for &w in &carded {
-                        self.clear_outside(w);
-                        self.clear_minimized(w);
+                        self.clear_cards(w);
                     }
                 }
                 // (A split's pane not focused: the window showing the split shows it again without it, its focus kept;
@@ -556,6 +555,10 @@ impl Core {
             }
             return;
         };
+        // (Asked for, as an item there already is by its request: else its show had no card if nothing came of it.)
+        if let Some(w) = self.ports.window(r.window()).filter(|w| self.requested_in(*w).is_none()) {
+            self.set_requested(w, Some(&item));
+        }
         self.show(&item, url, r.target(), r.window()).await;
     }
 
@@ -569,10 +572,13 @@ impl Core {
         };
         // (The preview card there hides with its opener: this show lays the item out alone.)
         self.card_leaving(w, Some(item));
-        // (Shown or not, it's no longer one asked for: a failure draws the item shown before in front again.)
+        // (Shown or not, it's no longer one asked for: a failure has its card, failed.rs.)
         let drawn = Cell::new(false);
+        let its = (w, item.to_string());
+        self.failing.borrow_mut().remove(&its);
         self.show_in(w, item, url, target, &drawn).await;
         self.arrived(w, item).await;
+        let failing = self.failing.borrow_mut().remove(&its);
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);
             // (Not shown: the window settled now it's no longer asked for (`settle_hosting` waits while an item asked
@@ -580,6 +586,9 @@ impl Core {
             // minimized windows: minimized.rs) takes it off hosting, its page drawing the card. The Windows session,
             // 2026-12-03: picked from the palette, it kept hosting and the card was never drawn.)
             if self.shown_in(w).as_deref() != Some(item) {
+                if !self.left_since(w) {
+                    self.show_ended(w, item, failing).await;
+                }
                 self.settle_hosting();
                 // (Given up for the window in use now: asked for again once this one is in front.)
                 if self.left_since(w) && self.card_item(w).is_none() && self.ports.window(Some(w)).is_some() {
@@ -654,17 +663,25 @@ impl Core {
                     } else if !self.options.borrow().any_browser_profile {
                         return self.note(format!("{item}: no {browser} profile"));
                     }
-                    let space = self.space_of_item(item);
                     let hosts = self.hosts_asked.get();
                     let ended = || self.wait_ended(w, hosts, self.show_gone(w, item).is_some());
-                    match self.browser_copy(&browser, &named, space.as_deref(), &ended).await {
+                    let linked = self.ports.profiles(&browser);
+                    if linked.is_empty() || !(named.is_empty() || linked.contains(&named)) {
+                        self.starts_for(w, item, &browser);
+                    }
+                    let copy = self.browser_copy(&browser, &named, &ended).await;
+                    if !matches!(copy, BrowserCopy::Linked(_)) && !self.superseded(w, item) {
+                        self.showing(w, None, None, Pace::Usual); // (its start's loader)
+                    }
+                    match copy {
                         BrowserCopy::Linked(p) => {
                             its(&p);
                             p
                         }
                         BrowserCopy::Outside => return self.browser_outside(w, item).await,
                         BrowserCopy::Ended(Ended::Elsewhere) => return self.waits_for_front(w, item),
-                        BrowserCopy::Unlinked | BrowserCopy::Ended(Ended::Overtaken) => return,
+                        BrowserCopy::Unlinked(why) => return self.failing(w, item, Some(why)),
+                        BrowserCopy::Ended(Ended::Overtaken) => return self.failing(w, item, None),
                     }
                 };
                 // (A browser whose items each have a window of their own: this item's.)
@@ -735,14 +752,16 @@ impl Core {
             }
         }
         // (Shown: a card the window drew goes (an app's show took it off as it began, `host`; Margin's own page's here).)
-        self.clear_outside(w);
-        self.clear_minimized(w);
+        self.clear_cards(w);
         // (Another item shown: Margin's own page this window showed goes. Only now: a show that failed leaves it.)
         if !margin && self.margin_page(w).is_some() {
             self.set_margin_page_of(w, None);
             self.ports.set_margin_page(w, None);
         }
         self.set_shown(w, Some(item));
+        if !margin && self.start(|s| s.startup == super::start::Startup::Done) {
+            self.ask_default_browser(Some(w));
+        }
         self.set_layout_of(w, None); // (one item shown: the engine laid it out alone)
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);

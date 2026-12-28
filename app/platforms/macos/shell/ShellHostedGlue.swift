@@ -178,7 +178,7 @@ final class LateHostEngine: HostedEngine {
     // `liveFollowers` one window for a divider's drag of two.)
     func showsAlone(_ id: HostID) -> Bool { resolve()?.showsAlone(id) ?? true }
     func safariRun() -> HostSafariRun? { resolve()?.safariRun() }
-    func restartSafari(pid: pid_t) async -> HostSafariRestart { await resolve()?.restartSafari(pid: pid) ?? .notRestarted("the host engine is off") }
+    var lacksAccess: HostStep? { resolve()?.lacksAccess }
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { await resolve()?.startBehind(bundleId: bundleId) ?? (nil, "the host engine is off") }
     func liveFollowers() -> (follow: Int, visible: Int) { resolve()?.liveFollowers() ?? (0, 0) }
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
@@ -210,6 +210,7 @@ extension Shell {
         host.safariCopyWindows = { profile in links.copyWindows(of: profile) }
         host.safariCopyLink = { profile in links.linkEpoch(of: profile) }
         host.safariLinked = { [weak session] profile, wanted in await session?.safariLinked(profile, wakeIf: wanted) ?? false }
+        host.safariExtensionOff = { [weak session] in session?.waker.extensionOff == true }
         host.pagesAhead = { [weak session] in await session?.pagesAhead() }
         host.loading = { [weak session] id in session?.loading(id) }
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
@@ -314,6 +315,12 @@ extension Shell {
             if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
+        session.readSafariExtension = { CardFixes.safariExtension($0) }
+        if !options.harness { session.browserFiles = { [connector = Connector.url] browser in await Task.detached(priority: .userInitiated) { PageBrowsers.files(browser, connector: connector) }.value } }
+        let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
+        session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
+        cardFixes = fixes
+        watchBrowsersQuit()
         session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
@@ -332,6 +339,7 @@ extension Shell {
             windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
         }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
+        source.onCardFix = { [weak self] why in self?.cardFixes?.fix(why) }
         return source
     }
 

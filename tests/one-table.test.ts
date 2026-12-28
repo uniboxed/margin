@@ -55,6 +55,7 @@ test('shared code names no browser: it asks the table what a browser does', () =
     'app/shared/host/overlay.ts', // (the same)
     'app/shared/core/src/session/hosting.rs', // a hosted window's saved kind
     'app/shared/core/src/session/mod.rs', // SAFARI_BUNDLE, the Safari its own flows start
+    'app/shared/core/src/session/suggest.rs', // a search engine by the name of a browser
     'app/shared/ui/platform.ts', // DEFAULT_BROWSER
     'app/shared/ui/sanitize.ts', // names a theme's script may not use
   ];
@@ -80,7 +81,7 @@ test('an OS\'s own app names only the browser it drives itself: Safari, on the M
 test('the page asks what the app can do, not which OS it is, but for keys and words', () => {
   // How many lines may ask: a click with Ctrl (the Mac's right click) or ⌘, and what a system calls its own things.
   const allowed: Record<string, number> = {
-    'app/shared/ui/behaviors/press.ts': 1, 'app/shared/ui/behaviors/settings.ts': 1, 'app/shared/ui/behaviors/tab-selection.ts': 1, 'app/shared/ui/runtime.ts': 2, 'app/shared/ui/settings-form.ts': 1,
+    'app/shared/ui/behaviors/press.ts': 1, 'app/shared/ui/behaviors/settings.ts': 1, 'app/shared/ui/behaviors/tab-selection.ts': 1, 'app/shared/ui/behaviors/undo.ts': 1, 'app/shared/ui/runtime.ts': 2, 'app/shared/ui/settings-form.ts': 1,
     'extension/shared/notices.ts': 1, 'extension/shared/palette-ways.ts': 1,
   };
   const found = find(ROOT, ['app/shared/ui', 'app/shared/host', 'extension'].flatMap((d) => sources(ROOT, d)), /\bos\b\s*[!=]==?\s*['"]/);
@@ -99,7 +100,7 @@ test('the copies of the lists agree', () => {
   assert.deepEqual([...FEATURES].sort(), Object.values(names).sort(), 'app/shared/ui/platform.ts FEATURES');
   assert.deepEqual([...MAC_FEATURES].sort(), list('app/platforms/macos/ffi/src/features.rs').map((f) => names[f]).sort(), 'the Mac\'s, in the tests');
   assert.deepEqual([...WINDOWS_FEATURES].sort(), list('app/platforms/windows/src/features.rs').map((f) => names[f]).sort(), 'Windows\', in the tests');
-  assert.deepEqual(PAGE_BROWSERS, rows.map(({ id, name, engine, tabbed }) => ({ id, name, engine, tabbed })), 'the browsers, in the tests');
+  assert.deepEqual(PAGE_BROWSERS, rows.map(({ id, name, engine, tabbed, bundles }) => ({ id, name, engine, tabbed, bundle: bundles[0] })), 'the browsers, in the tests');
   assert.match(table, /pub const DEFAULT: &str = ALL\[0\]\.id;/);
   assert.equal(DEFAULT_BROWSER, ids[0]);
   // The helper that opens Margin when a browser opens has no core of its own.

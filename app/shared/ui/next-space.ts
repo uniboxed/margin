@@ -208,7 +208,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     now('pageHosted', () => !empty());
     now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty' })[pageOf(layer.space)]);
     for (const k of ['pageStarting', 'pageSlow', 'pageRestorable']) now(k, () => false);
-    for (const k of ['pageOpening', 'pageOpeningBundleId', 'pagePicture', 'pageQuiet']) now(k, () => null);
+    for (const k of ['pageOpening', 'pageOpeningBundleId', 'pagePicture', 'pageQuiet', 'pageWhy']) now(k, () => null);
     return out;
   }
 

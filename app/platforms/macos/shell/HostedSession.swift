@@ -144,26 +144,21 @@ protocol HostedEngine: AnyObject {
     // A Safari window found again by its place (margin-core session/relearn.rs, HostEngine `copyWindowByPlace`): the
     // one window a profile's copy lists where the host's window is; nil: none, or not that sure.
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int?
-    // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
-    // started again with Margin's hosting arguments.
+    // The Safari running (nil: none): whether it's the person's own (margin-core session/outside.rs, HostEngine).
     func safariRun() -> HostSafariRun?
-    func restartSafari(pid: pid_t) async -> HostSafariRestart
+    // Margin without the permission it places windows with (HostEngine); nil: it has it.
+    var lacksAccess: HostStep? { get }
     // The browser started hidden with no Dock icon behind Margin's window (margin-core session/start.rs
     // `start_browser_behind`): nil, not started (why said).
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String)
 }
 
 // The Safari running as the engine reads it: its process, whether it has Margin's hosting arguments, whether Margin
-// hosts any window of it (margin-core session/restart.rs `SafariRun`).
+// hosts any window of it (margin-core session/outside.rs `SafariRun`).
 struct HostSafariRun: Equatable {
     var pid: pid_t
     var hosting: Bool
     var hosted: Bool
-}
-// A restart's end: the new Safari's process, or why it didn't happen.
-enum HostSafariRestart: Equatable {
-    case restarted(pid_t)
-    case notRestarted(String)
 }
 
 // One of a profile's hosted Safari windows: its profile and its role (docs/PEEK-SPLIT.md §1).
@@ -285,9 +280,9 @@ extension HostedEngine {
     func releasePick(_ token: Int) async {}
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { nil }
     func start(bundleId: String) async -> HostApp? { nil }
-    // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
+    // (A stand-in hosts no Safari, and places what it has.)
     func safariRun() -> HostSafariRun? { nil }
-    func restartSafari(pid: pid_t) async -> HostSafariRestart { .notRestarted("no engine to restart it") }
+    var lacksAccess: HostStep? { nil }
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { (nil, "no engine to start it") }
 }
 
@@ -349,8 +344,11 @@ protocol HostedWindow: AnyObject {
     // back when `restorable`; nil: no card.
     func setMinimized(_ label: String?, app: String?, restorable: Bool)
     // Its item's app is open outside Margin, a window of the person's own that its open would have taken (Tirth,
-    // 2026-12-07): the page card says so, with Open in Margin; nil: no card.
-    func setOutside(_ label: String?, app: String?)
+    // 2026-12-07): the page card says so, with Open in Margin; nil: no card. `why`: a browser asked to quit for it, and what
+    // that waits for (margin-core session/outside.rs `outside_stage`).
+    func setOutside(_ label: String?, app: String?, why: String?)
+    // Its item couldn't be shown: the page card says so, and why (margin-core session/failed.rs); nil: no card.
+    func setFailed(_ label: String?, app: String?, why: String?)
     // Left for another Margin window, that one's item in its place by now: nothing hosted here, its card (nil: its launcher).
     func leave(_ label: String?, app: String?)
     // Brought in front, Margin the front app (the person's own open of an app it hosts: margin-core session/outside.rs
@@ -386,7 +384,7 @@ protocol HostedWindow: AnyObject {
     func setPaneLoading(_ item: String?, label: String?, app: String?)
     // A split's panes kept in it whose window didn't open (their items; []: none): their boxes say so on its page, with a
     // way to try again (the core's, session/layouts.rs).
-    func setPanesUnopened(_ items: [String])
+    func setPanesUnopened(_ items: [String], whys: [String: String])
     // A split's panes covered by their own loaders while its windows come (margin-core session/screen.rs
     // `PickHold::Panes`): the session's list as JSON (`[{ item, label, app, hold }]`; `[]`: over). Its page core draws
     // the split shown with no hole but each pane's window said since, and its page each pane's loader until then.
@@ -424,7 +422,8 @@ extension HostedWindow {
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
     func setMinimized(_ label: String?, app: String?, restorable: Bool) {}
-    func setOutside(_ label: String?, app: String?) {}
+    func setOutside(_ label: String?, app: String?, why: String?) {}
+    func setFailed(_ label: String?, app: String?, why: String?) {}
     func leave(_ label: String?, app: String?) { setElsewhere(label, app: app); setHosted(nil); setShowing(nil); setHosting(false) }
     func bringToFront() {}
     func setStartupStuck(_ why: String?) {}
@@ -436,7 +435,7 @@ extension HostedWindow {
     func setPaneFloors(_ floors: [String: CGSize]) {}
     func setAppMinimums(_ minimums: [String: CGSize]) {}
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
-    func setPanesUnopened(_ items: [String]) {}
+    func setPanesUnopened(_ items: [String], whys: [String: String]) {}
     func setPanesCover(_ json: String) {}
     func setKeysHeld(_ keys: [String]?, app: String?) {}
 }
@@ -592,6 +591,13 @@ final class HostedSession {
     var marginActive: () -> Bool = { false }
     var activateMargin: () -> Void = {}
     var inviteSafari: () -> Void = {}
+    // Whether Margin's extension is on in Safari, as macOS says it (nil: not known, a test's), told when it has.
+    var readSafariExtension: (@escaping (Bool?) -> Void) -> Void = { $0(nil) }
+    // What a browser's own files say of Margin in it (ChromiumSetup, GeckoSetup; nil: not read, a test's), read off the main thread.
+    var browserFiles: (String) async -> ChromiumSetup.Files? = { _ in nil }
+    // A Margin window's card for an item that couldn't be shown (nil why: gone, or none to tell), and its app: what in macOS is
+    // in the way is watched while it's up (CardFixes.swift).
+    var onFailedCard: ((Int, String?, String?) -> Void)?
     // Whether Safari is the active app (one of its windows shown, the keys in it).
     var safariActive: () -> Bool = { false }
 
@@ -841,12 +847,6 @@ final class HostedSession {
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
-                    if case .failed(let step, let message) = result,
-                       step == .safariQuestion,
-                       let window = self.window(wid), window.number == number, self.core.openWanted(window: wid, item: item),
-                       let json = jsonString(["type": "toast", "text": message]) {
-                        window.push(json)
-                    }
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
             // (The keyboard to the shown app, and a visible host focused: asked by the core's presses.rs.)
@@ -922,18 +922,6 @@ final class HostedSession {
                 startNow {
                     let placed = if let rects { await self.engine.pageRectChanged(placement, rects: rects) } else { await self.engine.pageRectChanged(placement) }
                     self.drive(self.core.answer(id, ["placed": placed]))
-                }
-            case .restartSafari:
-                // (The person chose Restart Safari: margin-core session/restart.rs.)
-                guard let pid = int(args["pid"]) else {
-                    drive(core.answer(id, ["restarted": false, "why": "the core's restart wasn't one"]))
-                    return
-                }
-                startNow {
-                    switch await self.engine.restartSafari(pid: pid_t(pid)) {
-                    case .restarted(let now): self.drive(self.core.answer(id, ["restarted": true, "pid": Int(now)]))
-                    case .notRestarted(let why): self.drive(self.core.answer(id, ["restarted": false, "why": why]))
-                    }
                 }
             case .start:
                 // (The browser started behind Margin's window at its start: margin-core session/start.rs.)
@@ -1031,7 +1019,7 @@ final class HostedSession {
         case "setHosted": held(int(ask["window"]))?.setHosted(int(ask["number"])); return [:]
         case "setPaneMinimums": held(int(ask["window"]))?.setPaneMinimums(Self.sizes(ask["minimums"])); return [:]
         case "setPaneFloors": held(int(ask["window"]))?.setPaneFloors(Self.sizes(ask["minimums"])); return [:]
-        case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }); return [:]
+        case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }, whys: ask["whys"] as? [String: String] ?? [:]); return [:]
         case "setPanesCover": held(int(ask["window"]))?.setPanesCover(Self.paneWindows(ask["panes"] as? String ?? "[]", engine)); return [:]
         case "followsPage": held(int(ask["window"]))?.followsPage(ask["on"] as? Bool == true); return [:]
         case "hostedMoved": held(int(ask["window"]))?.hostedMoved(); return [:]
@@ -1051,7 +1039,7 @@ final class HostedSession {
         case "holdScreen": return engine.holdPick().map { ["token": $0] } ?? [:]
         // (A Safari window found again by its place, margin-core session/relearn.rs.)
         case "safariWindowAt": return engine.copyWindowByPlace(HostID(raw: ask["host"] as? String ?? ""), profile: ask["profile"] as? String ?? "").map { ["id": $0] } ?? [:]
-        // (A Safari show's question, margin-core session/restart.rs: the Safari running, as the engine reads it.)
+        // (Whether the Safari running is the person's own, margin-core session/outside.rs: as the engine reads it.)
         case "safariRun": return engine.safariRun().map { ["pid": Int($0.pid), "hosting": $0.hosting, "hosted": $0.hosted] } ?? [:]
         default: return [:]
         }
@@ -1119,7 +1107,11 @@ final class HostedSession {
         case .setLoadingTabs?: held(w)?.setLoadingTabs((text() ?? "").split(separator: ",").compactMap { Int($0) })
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
         case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
-        case .setOutside?: held(w)?.setOutside(text(), app: SessionCore.text(a.b))
+        case .setOutside?: held(w)?.setOutside(text(), app: SessionCore.text(a.b), why: SessionCore.text(a.c))
+        case .setFailed?:
+            let label = text(), app = SessionCore.text(a.b), why = SessionCore.text(a.c)
+            held(w)?.setFailed(label, app: app, why: why)
+            if let w { onFailedCard?(w, label == nil ? nil : why, app) }
         case .leaveWindow?: held(w)?.leave(text(), app: SessionCore.text(a.b))
         case .frontWindow?: held(w)?.bringToFront()
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
@@ -1663,6 +1655,8 @@ final class HostedSession {
     func safariLinked(_ profile: String?, wakeIf wanted: (() -> Bool)? = nil) async -> Bool {
         await waker.linked(profile, wakeIf: wanted)
     }
+    // Safari's copy isn't there yet after a while: the hosting window's loader says so, or no longer (the waker's).
+    func sayLinkSlow(_ on: Bool) { if let w = hostingWindow { held(w)?.setCopySlow(on) } }
     // Whether a show waiting on profile `p`'s link is still wanted: no other item asked for in a Margin window since
     // (the core's, typed: the waker's look).
     func linkWanted(_ p: String) -> Bool { core.linkWanted(p) }
@@ -1740,9 +1734,9 @@ final class HostedSession {
     // browser }` (margin-core session/hosting.rs `browser_copy`). Linked already: at once. Not running: started by the
     // engine as a first open starts an app (no window of its own, no Dock icon; quit with Margin), its copy waited for
     // (`browserLinkWait`). One a Margin that ended left, or that's quitting, is waited out and started again
-    // (HostBrowser.swift `startBrowser`). The person's own, open outside Margin: left alone, `why: "outside"` (its card and
-    // notice). Not started, or not linked (Margin's copy not in it, turned off, or its host file missing: Settings ›
-    // Browser says which): `why: "start"` (the person told so).
+    // (HostBrowser.swift `startBrowser`). The person's own, open outside Margin: left alone, `why: "outside"` (its card).
+    // Not started: `why: "start"`; Margin not added to it or turned off, as its files say: `missing`, `off`; started, and its
+    // copy didn't link: `silent` (margin-core session/failed.rs: the page's card says each).
     func browserLinked(_ browser: String, profile: String) async -> JSONObject {
         func linkedNow() -> String? {
             profile.isEmpty ? firstProfile(browser) : links.browserProfiles(browser).contains(profile) ? profile : nil
@@ -1750,6 +1744,15 @@ final class HostedSession {
         if let p = linkedNow() { return ["linked": true, "profile": p] }
         let name = HostEngine.browserName(browser)
         guard let bundle = HostTarget.itemBrowser(browser)?.bundle else { return ["linked": false, "why": "start"] }
+        if let step = engine.lacksAccess { return ["linked": false, "why": step.rawValue] }
+        // (Its files say Margin isn't in it, or is turned off: said at once, the browser not started for it. Anything else they say
+        // is no evidence: a profile kept elsewhere, files not read.)
+        func without() async -> JSONObject? {
+            guard let said = await browserFiles(browser)?.extensionState, said == "missing" || said == "off" else { return nil }
+            note("\(name): Margin is \(said == "off" ? "turned off in it" : "not added to it"), as its files say")
+            return ["linked": false, "why": said]
+        }
+        if engine.launchedPid(bundleId: bundle) == nil, let why = await without() { return why }
         guard await engine.start(bundleId: bundle) != nil else {
             // (Looked at only now: whether it's the person's isn't known before the engine has dealt with what the last
             // Margin left.)
@@ -1769,7 +1772,8 @@ final class HostedSession {
             await sleep(options.every * 4)
         }
         note("\(name)'s copy not linked within \(Int(options.browserLinkWait)) s (Margin not in it, turned off, or its host file missing: Settings › Browser)")
-        return ["linked": false, "why": "start"]
+        if let why = await without() { return why } // (its files can lag behind it)
+        return ["linked": false, "why": "silent"]
     }
 
     // Where the front window's space would open its next page: its Safari profile (core/session/hosting.rs `profileAhead`),
@@ -1991,8 +1995,11 @@ final class LibraryWindowSource: MarginWindowSource {
     // The command bar's New Window (the core's `newWindow` route): a Margin window of its own, as ⌘N makes it
     // (ShellHostedGlue.swift: MarginWindows.openNew), from the window it was asked in (its id; nil: not said).
     var onNewWindow: ((Int?) -> Void)?
-    // A Settings › Browser button (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift `browserFix`).
+    // A Settings › Browser button, or a page card's (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift
+    // `browserFix`).
     var onBrowserFix: ((String, String) -> Void)?
+    // A page card's button for what's in macOS (`failed.fix`: the card's why): the shell's (CardFixes.swift).
+    var onCardFix: ((String) -> Void)?
 
     init(library: Library, session: HostedSession, profileSource: DataSetWindowSource) {
         self.library = library
@@ -2017,6 +2024,11 @@ final class LibraryWindowSource: MarginWindowSource {
         if type == "browser.fix" {
             guard let browser = payload["browser"] as? String, let action = payload["action"] as? String, let onBrowserFix else { return ["ok": false, "error": "not a browser fix"] }
             onBrowserFix(browser, action)
+            return ["ok": true, "result": NSNull()]
+        }
+        if type == "failed.fix" {
+            guard let why = payload["why"] as? String, let onCardFix else { return ["ok": false, "error": "not a card's fix"] }
+            onCardFix(why)
             return ["ok": true, "result": NSNull()]
         }
         let reply = session.uiRequest(type, payload)

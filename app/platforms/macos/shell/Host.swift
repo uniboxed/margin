@@ -149,6 +149,11 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
 nonisolated enum HostStep: String, Sendable, Codable {
     case margin = "Margin's Space" // Margin's window isn't in a full-screen Space of its own
     case launch, window
+    case ended // it quit while it was starting
+    case link // its browser runs, and Margin's copy in it didn't answer
+    case extensionOff // Margin's extension is turned off in Safari
+    // Margin may not place other apps' windows; `protection`: where macOS keeps that permission from 27.3 on.
+    case accessibility, protection
     case safariQuestion // a modal request still needs the person's answer in Safari
     case place
     case quit
