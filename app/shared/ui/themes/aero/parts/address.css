@@ -15,7 +15,7 @@
 .aero .address-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; opacity: 0; background: linear-gradient(90deg, light-dark(rgb(150 224 140 / 40%), rgb(50 150 60 / 34%)), light-dark(rgb(92 200 92 / 62%), rgb(66 190 80 / 52%)) 88%, light-dark(rgb(220 255 214 / 90%), rgb(160 255 170 / 75%))); }
 .arcadia.aero.loading .address-fill { opacity: 1; transform: scaleX(0.9); }
 /* Its tools. */
-.aero .margin-sidebar .address-tools { position: absolute; top: 1px; right: 1px; bottom: 1px; display: flex; opacity: 0; visibility: hidden; background: light-dark(#ffffff, #0a121b); box-shadow: -10px 0 8px light-dark(#ffffff, #0a121b); }
+.aero .margin-sidebar .address-tools { position: absolute; top: 1px; right: 1px; bottom: 1px; display: flex; opacity: 0; visibility: hidden; background: light-dark(#ffffff, #0a121b); box-shadow: -10px 0 8px light-dark(#ffffff, #0a121b); clip-path: inset(0 0 0 -20px); }
 .aero .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; }
 .aero .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border-radius: 2px; color: light-dark(#2a5487, #a9d1f7); }
 .aero .margin-sidebar .address-tool svg { width: 15px; height: 15px; pointer-events: none; }
