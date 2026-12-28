@@ -249,7 +249,9 @@
 .dos .drive > i { display: block; width: max-content; transform: translateX(calc(var(--i, 0) * -9px)); }
 
 /* Site pictures at 16 pt, unsmoothed; with none, a block of the site's color and its letter. */
-.dos .avatar, .dos img.avatar.app { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 0; object-fit: contain; image-rendering: pixelated; }
+.dos .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 0; object-fit: contain; image-rendering: pixelated; }
+/* (An app's icon has room inside its picture: 2 px past the cell on every side, so it's as big as a site's, its columns as they were.) */
+.dos img.avatar.app { --over: 2px; flex: none; width: 20px; height: 20px; margin: -2px; padding: 0; border-radius: 0; object-fit: contain; image-rendering: auto; }
 .dos .avatar.letter { display: block; background: var(--letter, #555555); color: #ffffff; font: inherit; font-size: 16px; line-height: 16px; text-align: center; text-transform: uppercase; overflow: hidden; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .dos .avatar.letter { color: oklch(from var(--letter, #555555) calc((0.67 - l) * 1000) 0 0); } }
 

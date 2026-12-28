@@ -132,7 +132,6 @@
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
   },
   "split": {
-    "[m-axis]": "The whole gap is what you pull, whichever way it runs",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"
   },
   "tooltips": {

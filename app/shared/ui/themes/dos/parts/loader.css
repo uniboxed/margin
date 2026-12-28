@@ -1,4 +1,5 @@
-.arcadia:where(.dos) .page-loader, .arcadia:where(.dos) > m-startup, .arcadia:where(.dos) m-pane > m-pane-loader { background: conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; color: #000000; font: 400 16px/20px var(--k-font); }
+/* The screen behind what's opening: gray with blue dots, and the other way round where it's dark (a dark app comes in there: no light in between). */
+.arcadia:where(.dos) .page-loader, .arcadia:where(.dos) > m-startup, .arcadia:where(.dos) m-pane > m-pane-loader { background: conic-gradient(from 270deg at 1px 1px, light-dark(#0000aa, #aaaaaa) 90deg, transparent 0) 1px 0 / 4px 4px, conic-gradient(from 270deg at 1px 1px, light-dark(#0000aa, #aaaaaa) 90deg, transparent 0) 3px 2px / 4px 4px, light-dark(#aaaaaa, #0000aa); color: #000000; font: 400 16px/20px var(--k-font); }
 .dos .opening { --track: 252px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; width: min(342px, 100% - 36px); min-height: 140px; padding: 40px 45px; overflow: hidden; }
 :where(.dos) .opening-mark { width: 26px; height: 20px; }
 :where(.dos) .opening-mark:not(.with-icon) { display: none; }
@@ -24,6 +25,8 @@
 .arcadia:where(.dos) > m-startup > [m-startup-stuck] { box-sizing: border-box; top: 50%; gap: 20px; padding: 40px 36px 50px; background: var(--gray-box); box-shadow: var(--drop-shadow); transform: translate(-50%, -50%); }
 .arcadia:where(.dos) > m-startup > [m-startup-stuck] [m-startup-actions] { gap: 20px 18px; }
 .arcadia:where(.dos) > m-startup > [m-startup-keys] { top: calc(50% + 48px); width: max-content; max-width: calc(100% - 36px); padding: 0 9px; background: #aaaaaa; }
+/* (With both to say, the keys are at the foot, clear of the dialog.) */
+.arcadia:where(.dos) > m-startup:has(> [m-startup-stuck]) > [m-startup-keys] { top: auto; bottom: 40px; }
 .arcadia:where(.dos) > m-startup:has(> [m-startup-keys], > [m-startup-stuck]) > [m-startup-stuck] { top: 50%; }
 .arcadia:where(.dos) > m-startup [m-startup-action] { height: 20px; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: inherit; }
 .arcadia:where(.dos) > m-startup [m-startup-action]:is(:hover, :focus-visible) { outline: 0; background: #ffff55; }

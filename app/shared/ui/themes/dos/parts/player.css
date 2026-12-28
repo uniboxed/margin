@@ -1,8 +1,10 @@
 /* What's playing in another tab: its section over the panel's foot. */
 :where(.dos) .mini-player { flex: none; container-type: inline-size; }
 :where(.dos) .mini-player > .sect { margin: 0; }
-:where(.dos) .mini-dismiss { display: none; flex: none; width: 27px; height: 20px; margin: 0 11px 0 0; padding: 0; border: 0; background: none; color: var(--d-line); font: inherit; text-align: left; }
-:where(.dos) .mini-player:hover .mini-dismiss, :where(.dos) .mini-dismiss:focus-visible { display: block; }
+/* (Each one's own key to hide it, at the end of its name's row, with the pointer on it or the keys.) */
+:where(.dos) .mini-card { position: relative; }
+:where(.dos) .mini-dismiss { position: absolute; top: 0; right: 11px; width: 27px; height: 20px; margin: 0; padding: 0; border: 0; opacity: 0; background: var(--d-ground); color: var(--d-line); font: inherit; text-align: left; }
+:where(.dos) .mini-card:hover .mini-dismiss, :where(.dos) .mini-dismiss:focus-visible { opacity: 1; }
 :where(.dos) .mini-dismiss:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 :where(.dos) .mini-info { display: flex; align-items: center; box-sizing: border-box; width: calc(100% - 4px); height: 20px; margin: 0 2px; padding: 0 9px 0 10px; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
 :where(.dos) .mini-info:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }

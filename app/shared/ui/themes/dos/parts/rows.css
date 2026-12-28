@@ -25,8 +25,8 @@
 :where(.dos) button.sect-name:active { background: var(--d-press); color: var(--d-press-ink); }
 :where(.dos) .sect-name[aria-expanded="true"] > .shut { display: none; }
 :where(.dos) .clear { flex: none; display: none; height: 20px; margin: 0 11px 0 0; padding: 0; border: 0; background: none; color: var(--d-line); font: inherit; white-space: nowrap; }
-:where(.dos) .margin-sidebar:hover .clear, :where(.dos) .m-dragging .clear, :where(.dos) .clear:focus-visible { display: block; }
-:where(.dos) .m-dragging .clear { pointer-events: none; }
+:where(.dos) .margin-sidebar:hover .clear, :where(.dos).m-dragging .clear, :where(.dos) .clear:focus-visible { display: block; }
+:where(.dos).m-dragging .clear { pointer-events: none; }
 :where(.dos) .clear:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 :where(.dos) .clear:active { background: var(--d-press); color: var(--d-press-ink); }
 
@@ -39,7 +39,7 @@
   color: var(--d-ink); text-decoration: none; white-space: nowrap; cursor: default; outline: 0;
 }
 :where(.dos) .margin-sidebar .title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-:where(.dos) :is(.tab, .pin, .split-pane-btn) > .avatar.avatar.avatar { margin-right: 10px; }
+:where(.dos) :is(.tab, .pin, .split-pane-btn) > .avatar.avatar.avatar { margin-right: calc(10px - var(--over, 0px)); }
 :where(.dos) :is(.tab, .pin):is(.asleep, .away) { color: var(--d-dim); }
 :where(.dos) :is(.tab, .pin, .new-tab-row).behind { color: var(--d-strong); }
 :where(.dos) :is(.tab, .pin)[m-selected] { color: var(--d-many); }
@@ -101,7 +101,7 @@
 :where(.dos) .folder.m-drag-ghost::after, :where(.dos) .m-drag-ghost:is(.pin.nested, .child-tab)::after { content: none; }
 
 /* A pin away from its address: a slash after its picture, and the picture is the way back. */
-:where(.dos) .pin.drifted > .avatar.avatar.avatar { position: relative; z-index: 1; margin-right: 1px; pointer-events: none; }
+:where(.dos) .pin.drifted > .avatar.avatar.avatar { position: relative; z-index: 1; margin-right: calc(1px - var(--over, 0px)); pointer-events: none; }
 :where(.dos) .pin > .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 36px; margin: 0; padding: 0; border: 0; background: none; }
 :where(.dos) .pin > .pin-home:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); }
 :where(.dos) .pin-slash { flex: none; width: 9px; color: var(--sig); }
