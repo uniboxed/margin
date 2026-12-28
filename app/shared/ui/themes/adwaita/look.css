@@ -5,7 +5,7 @@
 .arcadia.adwaita {
   --space-default: #3584e4;
   --k-font: Inter, "Adwaita Sans", Cantarell, system-ui, sans-serif;
-  --k-tint: 3%;
+  --k-tint: 1.5%;
   --k-base-light: #ebebed;
   --k-base-dark: #2e2e32;
   --k-fg: light-dark(rgb(0 0 6 / 82%), #ffffff);
@@ -111,12 +111,6 @@
 .adwaita .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
 .arcadia.adwaita .page-loader, .arcadia.adwaita > m-startup, .arcadia.adwaita m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: transparent; --load-edge: 0 0 0 0 transparent; --load-ring: var(--k-surface-fg); --load-fg: var(--k-surface-fg); }
 
-/* A round button that's flat until it's pointed at: libadwaita's circular flat one, wherever one's wanted. */
-.adwaita .adw-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; color: inherit; }
-.adwaita .adw-round:hover { background: var(--k-hover); }
-.adwaita .adw-round:active { background: var(--k-press); }
-.adwaita .adw-round:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-
 @keyframes adwaita-in { from { opacity: 0; transform: scale(.94); } }
 @keyframes adwaita-out { to { opacity: 0; } }
 @keyframes adwaita-up { from { opacity: 0; transform: translateY(16px); } }
@@ -189,4 +183,13 @@
 }
 @layer margin-boosts {
   .ui-bar { background: var(--header); }
+}
+@layer margin-downloads {
+  .ui-card { border-radius: 12px; background: light-dark(#ffffff, #3d3d42); color: var(--k-surface-fg); }
+  .ui-title { font-size: 13px; font-weight: 700; }
+  .ui-tool { border-radius: 50%; }
+}
+@layer margin-icon-picker {
+  .ui-tabs { gap: 0; border-radius: 0 0 15px 15px; background: var(--k-hover); }
+  .ui-tab.ui-on { background: var(--toggle); }
 }

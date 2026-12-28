@@ -41,9 +41,9 @@
 }
 /* The page's own header bar: white, a line under it. Behind another window it takes the page's grey, as every one does. */
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
-  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--side-l); right: var(--side-r); background: var(--header); box-shadow: inset 0 -1px var(--shade), inset 1px 0 var(--k-line); pointer-events: none;
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--side-l); right: var(--side-r); background: var(--header); box-shadow: inset 0 -1px var(--shade), -1px 0 var(--k-line); pointer-events: none;
 }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { box-shadow: inset 0 -1px var(--shade), inset -1px 0 var(--k-line); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { box-shadow: inset 0 -1px var(--shade), 1px 0 var(--k-line); }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top:not([data-front])::after { background: var(--k-page); }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { grid-column: 2; margin: 0; width: 34px; }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { width: 34px; }
