@@ -44,15 +44,15 @@ for (const [name, engine] of ENGINES) {
       const read = () => page.evaluate(async () => {
         await T.rtFrames(2);
         const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
-        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
+        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!; // (Macintosh has two: the page is a window by itself, with a title bar)
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
+        const pressed = [...new Set([...side.querySelectorAll('.top button, .nav'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b);
+        const three = [...side.querySelectorAll('.nav')].map(box).filter((b) => b);
         return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
@@ -79,7 +79,9 @@ for (const [name, engine] of ENGINES) {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
         }, side);
-        assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
+        // (Macintosh: where a window's zoom box was, at the right end of the page's own title bar on either side.)
+        if (id === 'macintosh') assert.ok(now.toggle!.left > now.page.right - 40 && now.toggle!.right <= now.page.right && now.toggle!.bottom <= now.page.top + 1 && now.toggle!.top < 48, `${at}: the sidebar's button at the end of the page's title ${JSON.stringify([now.toggle, now.page])}`);
+        else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
       }

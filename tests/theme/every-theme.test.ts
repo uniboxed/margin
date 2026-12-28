@@ -82,8 +82,8 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const folders = await items();
             assert.ok(!folders.some((i) => i.words.includes('📁') || i.emoji === '📁'));
             const plain = named(folders, 'Trip');
-            // (Windows Phone's menus are words alone, but for lists of what has an icon of its own.)
-            const asked = id === 'metro' ? plain : named(folders, 'Pin to Folder');
+            // (Windows Phone's and Macintosh's menus are words alone, but for lists of what has an icon of its own.)
+            const asked = ['metro', 'macintosh'].includes(id) ? plain : named(folders, 'Pin to Folder');
             assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === asked.shape, 'the theme\'s own folder');
             assert.equal(named(folders, 'Dinner').emoji, '🍲', 'the icon it was given');
             await surface('menu-tab-spaces').draw(stage);
