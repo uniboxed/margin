@@ -12,17 +12,16 @@
 .beos .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; caret-color: currentColor; font: 400 15px/20px var(--k-font); outline: none; }
 .beos .palette .query::placeholder { color: var(--b-doc-dim); opacity: 1; }
 .beos .palette .query::selection { background: var(--b-list); color: var(--b-doc-ink); }
-.beos .palette .site-pill { flex: none; height: 20px; margin-left: -3px; padding: 0 8px; background: var(--site); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--site-ink, #fff); font: 700 12px/20px var(--k-font); white-space: nowrap; }
+.beos .palette .site-pill { flex: none; height: 20px; margin-left: -3px; padding: 0 8px; background: color-mix(in srgb, var(--site) 90%, #000); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--site-ink, #fff); font: 700 12px/20px var(--k-font); white-space: nowrap; }
 .beos .palette .site-hint { flex: none; height: 24px; margin-right: -4px; padding: 0 2px 0 6px; border-radius: 0; background: none; color: var(--b-doc-dim); font: 400 12px/24px var(--k-font); white-space: nowrap; }
 .beos .palette .site-hint:hover { color: var(--b-doc-ink); }
 .beos .palette .site-hint kbd { display: inline-block; height: 18px; margin-left: 5px; padding: 0 6px; background: var(--b-face); box-shadow: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-shine), inset -2px -2px 0 var(--b-l1); color: var(--b-ink); font: 400 11px/18px var(--k-font); }
 .beos .palette .b-open { flex: none; margin: 0 5px; }
 /* The list: as tall as eight rows whatever is in it, so nothing moves while somebody types. */
-.beos .b-table { display: flex; flex-direction: column; min-height: 0; background: var(--b-doc); box-shadow: 0 0 0 1px var(--b-l3); counter-reset: b-n; }
+.beos .b-table { display: flex; flex-direction: column; min-height: 0; background: var(--b-doc); box-shadow: 0 0 0 1px var(--b-l3); }
 .beos .palette .b-table { margin: 9px 1px 0; }
 .beos .palette .results { flex: 0 1 auto; height: 192px; min-height: 48px; scroll-padding: 0; }
 .beos .palette .result { position: relative; display: flex; align-items: center; gap: 7px; height: 24px; padding: 0 0 0 9px; border-radius: 0; color: inherit; font-size: 12px; white-space: nowrap; }
-.beos .palette .result[role="option"] { counter-increment: b-n; }
 .beos .palette .result.empty { color: var(--b-doc-dim); }
 .beos .palette .result-section { height: 22px; padding: 0 10px; background: var(--b-head); box-shadow: inset 0 1px 0 var(--b-shine), inset 0 -1px 0 var(--b-l2); color: var(--b-ink); font: 700 12px/21px var(--k-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .beos .palette .result > * { pointer-events: none; }
@@ -54,7 +53,5 @@
 .beos .palette .result.disabled > * { opacity: .5; }
 @media (prefers-color-scheme: dark) { .arcadia.beos:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
 .arcadia.beos[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
-.beos .b-num::before { content: counter(b-n); }
-.beos .b-table:not(:has([role="option"] ~ [role="option"])):has([role="option"]) .b-many { display: none; }
-@media (max-width: 560px) { .beos .palette :is(.b-open, .b-big, .b-tell) { display: none; } }
+@media (max-width: 560px) { .beos .palette :is(.b-open, .b-big, .b-foot) { display: none; } }
 @media (max-height: 430px) { .beos .palette { top: 8px; max-height: calc(100% - 16px); } }

@@ -1,6 +1,11 @@
 /* The theme store: a folder window. Its strips are gray, the groups Be's row of tabs, the themes pictures on white. */
 @layer margin-theme-store {
   :host { background: var(--b-panel); color: var(--b-doc-ink); font: 13px/18px var(--k-font); }
+  /* (It's the page's own window's: no second tab, no second frame.) */
+  .ui-window { padding: 0; background: var(--b-panel); }
+  .ui-window::before { content: none; }
+  .ui-bar { position: static; min-height: 0; padding: 0; }
+  .ui-title { position: static; max-width: none; height: auto; padding: 0; overflow: visible; background: none; box-shadow: none; color: inherit; white-space: normal; }
   .pick, .seg, .seg button, .face, .big, .th span, .back, .b, .sw, .ink, .any { border-radius: 0; }
   .b-line { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 36px; padding: 5px 12px; color: var(--b-ink); }
   .b-line:not(:has(h1, h2, button, select, input)), .b-kinds:empty { display: none; }

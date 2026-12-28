@@ -5,9 +5,10 @@
 @media (prefers-reduced-motion: no-preference) { .arcadia.beos.loading .loader-bar { animation: beos-pole 900ms linear infinite; } }
 .beos .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .arcadia.beos .gesture svg.k-i { width: 24px; height: 24px; }
-.beos .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
-.beos .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 52px), -50%); }
-.beos .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 52px), -50%); }
+.beos .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.beos .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.beos .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 34px), -50%); }
+.beos .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 34px), -50%); }
 .beos .gesture.swipe.forward svg { scale: -1 1; }
 .beos .gesture.armed { background: var(--b-tab); }
 .beos .gesture.done { opacity: 0; transition: opacity 90ms linear 160ms; }

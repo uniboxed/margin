@@ -1,4 +1,4 @@
-.beos .launcher { display: flex; flex-direction: column; height: 100%; background: var(--b-doc); color: var(--b-doc-ink); counter-reset: b-n; }
+.beos .launcher { display: flex; flex-direction: column; height: 100%; background: var(--b-doc); color: var(--b-doc-ink); }
 .beos .launcher .b-strip { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 1px 9px; background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); color: var(--b-ink); }
 .arcadia.beos .launcher .b-strip svg { flex: none; width: 20px; height: 20px; }
 .beos .launcher .launcher-query { flex: 1; min-width: 0; height: 24px; }
@@ -6,7 +6,6 @@
 .beos .launcher .b-inside { flex: 1; min-height: 0; }
 .beos .b-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .beos .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 12px 10px; margin: 0; padding: 14px 14px 12px; list-style: none; }
-.beos .launcher :is(.tile-item, .archive-item) { counter-increment: b-n; }
 .beos .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 0; border: 0; border-radius: 0; background: none; color: inherit; font: 12px/15px var(--k-font); outline: none; }
 .beos .launcher .tile .avatar { width: 32px; height: 32px; border-radius: 4px; }
 .beos .launcher .tile .avatar.app { border-radius: 0; }
@@ -27,5 +26,9 @@
 .beos .launcher .archive-more { margin: 8px 9px; }
 .beos .launcher .settings { padding: 12px 9px; }
 .beos .launcher .settings h1 { margin: 0 0 10px; font: 700 13px/18px var(--k-font); }
-.beos .brief-page { background: var(--b-panel); }
-.beos .launcher:has(:is(.tile-item, .archive-item)):not(:has(.tile-item ~ .tile-item, .archive-item ~ .archive-item)):not(:has(.tile-item):has(.archive-item)) .b-many { display: none; }
+/* The Brief: a sheet of Settings' groups on the panel's gray. */
+.beos .brief-page { padding: 14px 18px 26px; background: var(--b-panel); color: var(--b-ink); font: 12px/16px var(--k-font); }
+.arcadia.beos .brief-page header span { color: var(--b-dim); font: 400 12px/16px var(--k-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.beos .brief-page h1 { margin: 0 0 4px; font: 700 18px/24px var(--k-font); letter-spacing: 0; }
+.arcadia.beos .brief-page .settings-form .setting-group { margin: 21px 0 0; padding: 0; border: 0; font: 400 12px/16px var(--k-font); }
+.arcadia.beos .brief-page .settings-form > .help { margin: 8px 0; font-size: 12px; line-height: 16px; }

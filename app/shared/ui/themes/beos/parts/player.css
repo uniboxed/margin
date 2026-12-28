@@ -62,7 +62,7 @@
   .beos .mini-controls { flex: 1; }
   .beos .mini-btn { flex: 1 1 24px; width: auto; }
   .beos .mini-info { width: 28px; padding: 0 6px; }
-  .beos .mini-info::after { content: none; }
+  .beos .mini-deck .mini-info::after, .beos .mini-deck:has(> .mini-card + .mini-card) .mini-info::after { content: none; }
 }
 .arcadia.beos.creating .margin-sidebar .mini-player { display: none; }
 .arcadia.beos[m-starting] .margin-sidebar .mini-player { display: none; }

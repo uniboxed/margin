@@ -39,7 +39,8 @@
 .beos .margin-sidebar .chip.making { pointer-events: none; }
 /* Names under them. */
 .beos .bar .look-name { position: absolute; display: block; left: 50%; top: calc(100% + 5px); max-width: 46px; padding: 0 3px; overflow: hidden; transform: translateX(-50%); white-space: nowrap; text-overflow: ellipsis; color: #fff; }
-.beos .chip.active .look-name { background: var(--b-name); color: var(--b-name-ink); }
+.arcadia.beos[m-background] .bar .look-name { background: #000000a6; }
+.beos .bar .chip.active .look-name, .arcadia.beos[m-background] .bar .chip.active .look-name { background: var(--b-name); color: var(--b-name-ink); }
 .beos .bar.many .look-name, .beos .bar:has(> [m-crowded]) > :is(.spaces, .add) .look-name { display: none; }
 .beos .bar:has(> [m-crowded]) { padding-bottom: 13px; }
 .beos .margin-sidebar .bar:has(> [m-crowded]) > .archive { width: 24px; height: 24px; margin-left: 3px; }
@@ -56,7 +57,7 @@
 .beos .margin-sidebar .bar > .archive::before { content: none; }
 .arcadia.beos .margin-sidebar .bar .archive-icon.k-i { width: 32px; height: 32px; margin-top: -2px; opacity: 1; transform: none; transition: none; }
 .beos .margin-sidebar .bar > .archive:hover .look-name { background: #ffffff33; }
-.beos .margin-sidebar .bar > .archive:active .look-name { background: var(--b-name); color: var(--b-name-ink); }
+.beos .margin-sidebar .bar > .archive:active .look-name, .arcadia.beos[m-background] .margin-sidebar .bar > .archive:active .look-name { background: var(--b-name); color: var(--b-name-ink); }
 .arcadia.beos .margin-sidebar .bar > .archive:active .archive-icon.k-i { transform: none; filter: brightness(.7); }
 /* What a desktop is, over the board: its whole name, its profile, its keys. */
 .beos .chip-tip { position: absolute; z-index: 6; left: 7px; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100% - 14px); height: auto; padding: 3px 7px; border-radius: 0; background: var(--b-tip); box-shadow: inset 0 0 0 1px var(--b-l4); color: var(--b-tip-ink); font: 400 12px/15px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }

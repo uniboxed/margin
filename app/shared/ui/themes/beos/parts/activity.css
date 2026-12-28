@@ -1,5 +1,7 @@
 /* Media, Downloads and the pages visited: a window whose list is Tracker's; in the Library, its pane. */
 @layer margin-activity {
+  :host { background: none; }
+  .ui-window { position: relative; }
   .ui-list { margin: 0 9px; padding: 0; background: var(--b-doc); box-shadow: 0 0 0 1px var(--b-l3); color: var(--b-doc-ink); }
   .ui-row { border-radius: 0; }
   .ui-row > button:first-child { min-height: 38px; padding: 3px 9px; }
