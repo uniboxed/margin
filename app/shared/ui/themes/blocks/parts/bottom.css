@@ -40,5 +40,5 @@
 .blocks .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .blocks .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; background: var(--gray); font-size: 12px; line-height: 16px; }
 /* (Without a box until it's out: the row would be measured as too full.) */
-.blocks .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; visibility: inherit; animation: blocks-in 1ms linear 470ms backwards; }
+.blocks .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; visibility: inherit; animation: blocks-shown 1ms linear 470ms backwards; }
 .blocks[m-list-more] .margin-sidebar .bar { box-shadow: none; }

@@ -18,6 +18,7 @@ import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
+import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -650,6 +651,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // step styled every row anew and painted the whole window (20 ms with 200 tabs). Null: the theme mixes them, as any can: in a look, one with
   // a background to one without (its stripes come and go with it), lights in the space's color, a split (its gaps are the
   // theme's), the sidebar out over the page.
+  const sameColor = (a: string, b: string) => { const x = hexToRgb(a), y = hexToRgb(b); return !!x && !!y && Math.max(Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b)) <= 4 / 255; };
   type DrawnGrounds = { from: string | null, to: ThemeGround | null, turns: boolean };
   // What of the theme is drawn in the ground's own color, however it's mixed (Arcadia's dots of the window's buttons): told how far it has come.
   let followers: HTMLElement[] = [];
@@ -663,6 +665,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const chosen = chosenOf(host.getState()?.settings, themeInfo.id);
     const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearance, chosen);
     const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
+    // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
+    if (own && from && !sameColor(from, own.color)) return null;
     if ((!fromOne && !from) || (own && its?.faded && its.under !== own.under)) return null;
     return { from, to: its, turns: as !== will || fromOne || toOne };
   }

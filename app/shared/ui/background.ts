@@ -814,7 +814,7 @@ export function createBackground({ doc, container, onChange, panes }: {
         return {
           entering: set.classList.contains('entering'), sliding: !!preview && [...preview.sets.values()].includes(set as HTMLElement), setOpacity: (set as HTMLElement).style.opacity,
           willChange: (set as HTMLElement).style.willChange,
-          underlay: underlay.style.background, picture: pic.style.background, wash: wash.style.opacity,
+          underlay: underlay.style.background || underlay.style.backgroundColor, picture: pic.style.background, wash: wash.style.opacity,
           colors: colors.style.background, opacity: colors.style.opacity,
           texture: texture.style.background, textureOpacity: texture.style.opacity,
         };
