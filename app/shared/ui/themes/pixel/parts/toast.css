@@ -1,0 +1,12 @@
+/* Something got: a banner with a star, down from the top of the page. */
+.pixel .toast-slot { position: fixed; top: calc(var(--card-top) + 14px); left: calc(var(--card-left) + 16px); right: calc(var(--card-inset) + 16px); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.pixel[data-side="right"] .toast-slot { left: calc(var(--card-inset) + 16px); right: calc(var(--card-left) + 16px); }
+.pixel .toast-pill { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 40px; max-width: min(460px, 100%); padding: 9px 18px 9px 14px; background: var(--k-surface); box-shadow: var(--box), var(--lift); color: var(--k-surface-fg); font: 15px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.pixel .px-got { flex: none; width: 24px; height: 22px; shape-rendering: crispEdges; }
+.pixel .px-got .px-ink { fill: light-dark(#2b2340, #0b0a1e); }
+.pixel .px-lit { fill: #ffec27; }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .toast-pill { transform-origin: 50% 0; animation: pixel-open 100ms steps(4); }
+  .pixel .px-got { animation: pixel-got 480ms steps(1) 120ms; }
+}
+@keyframes pixel-got { 0% { transform: translateY(-4px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(-4px); } 75% { transform: translateY(0); } }

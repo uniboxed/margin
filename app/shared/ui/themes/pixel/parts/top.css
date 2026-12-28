@@ -1,0 +1,25 @@
+/* The head-up line: the window's buttons, the sidebar's, then Back, Forward and Reload by the page. Small keys: a face under
+   the pointer, down one dot when pressed. */
+.pixel .margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 28px; margin: 10px -4px 8px 0; overflow: hidden; }
+.pixel .window-controls { display: none; }
+.pixel[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 4px 0 2px; }
+.pixel .margin-sidebar .top .spacer { align-self: stretch; height: 28px; }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button) { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; background: none; color: var(--fg); }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button)::before { content: none; }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button):is(:hover, :focus-visible) { background: var(--hover); }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button):active { background: var(--press); }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button) > svg.k-i { opacity: .82; }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button):is(:hover, :active) > svg.k-i { opacity: 1; }
+.pixel .margin-sidebar .top .bar-button:active > .nav-back { transform: translateX(-2px); }
+.pixel .margin-sidebar .top .bar-button:active > .nav-forward { transform: translateX(2px); }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button:active:not(.nav)) > svg.k-i { transform: none; }
+.pixel .margin-sidebar .top .bar-button:active > .nav-reload { transform: rotate(90deg); }
+.pixel .margin-sidebar .nav-stop { position: absolute; inset: 0; margin: auto; }
+.pixel .margin-sidebar .top .bar-button:not(.loading) > .nav-stop, .pixel .margin-sidebar .top .bar-button.loading > .nav-reload { opacity: 0; }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.pixel.creating .margin-sidebar .top .nav { display: none; }
+/* By the page on the left: the sidebar's button stays at the window's edge. */
+.pixel[data-side="right"] .toggle-icon { scale: -1 1; }
+.pixel[data-side="right"] .margin-sidebar .top { position: relative; margin: 10px 0 8px -4px; padding-right: 30px; }
+.pixel[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.pixel[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0; }

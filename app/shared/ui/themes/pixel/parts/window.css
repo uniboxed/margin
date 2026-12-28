@@ -1,0 +1,54 @@
+/* The window: the page a screen in a stepped frame of ink, with a dithered shade down its right and bottom. */
+.pixel :is(.page, .card-edge, .launcher-slot, .page-loader) { position: absolute; top: var(--card-top); right: var(--card-inset); bottom: var(--card-inset); left: var(--card-left); border-radius: var(--card-radius); }
+.pixel .page { box-shadow: 0 0 0 100vmax var(--ground); }
+/* (The strip the window hasn't caught up with yet is ground and edge too.) */
+.pixel .page[m-resize-clipped]::before { content: ""; position: absolute; inset: var(--m-resize-inset); border-radius: inherit; box-shadow: inherit; pointer-events: none; }
+.pixel .page[m-resize-clipped]::after { content: ""; position: absolute; inset: var(--m-resize-inset); box-shadow: var(--edge); pointer-events: none; }
+.pixel .card-edge { pointer-events: none; color: light-dark(rgb(43 35 64 / 52%), rgb(6 5 20 / 78%)); box-shadow: var(--edge); }
+.pixel .card-edge::after {
+  content: ""; position: absolute; inset: 6px -6px -6px 6px; background: var(--dither); opacity: var(--card-edge-a, 1);
+  clip-path: polygon(calc(100% - 4px) 0, 100% 0, 100% 100%, 0 100%, 0 calc(100% - 4px), calc(100% - 4px) calc(100% - 4px));
+}
+.pixel:has(> .page[m-split]) .card-edge { box-shadow: none; }
+.pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge), .pixel .page[m-resize-clipped] ~ .card-edge { box-shadow: none; }
+.pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::after, .pixel .page[m-resize-clipped] ~ .card-edge::after { display: none; }
+@media print { .pixel :is(.page, .card-edge) { box-shadow: none !important; } .pixel .card-edge::after { display: none; } }
+
+.pixel .look-ground {
+  position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); overflow: hidden; opacity: var(--k-ground); pointer-events: none;
+  background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px;
+}
+.pixel[data-side="right"] .look-ground { left: auto; right: 0; }
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-ground { display: none; }
+.pixel .px-hills { position: absolute; left: 0; bottom: 0; width: 512px; height: 88px; shape-rendering: crispEdges; }
+.pixel .px-far { fill: color-mix(in srgb, var(--space-shown) 16%, var(--frame)); }
+.pixel .px-near { fill: color-mix(in srgb, var(--space-shown) 30%, var(--frame)); }
+
+.pixel .page-loader { display: grid; place-items: center; overflow: hidden; background: var(--load-bg); opacity: 0; visibility: hidden; pointer-events: none; }
+.pixel:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
+.pixel:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .page-loader { transition: opacity 120ms steps(3), visibility 0s linear 120ms; }
+  .pixel:is([m-page-state="loading"], [m-starting][m-page-state="empty"], [m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { transition: none; }
+}
+/* Starting, before there's a word: a meter with a block running through it. */
+.pixel[m-starting][m-page-state="empty"] .page-loader::before { content: ""; grid-area: 1 / 1; width: 56px; height: 12px; box-shadow: var(--edge), inset 0 3px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); background: var(--slot); }
+.pixel[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; width: 8px; height: 8px; margin-left: -44px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .pixel[m-starting][m-page-state="empty"] .page-loader::after { animation: pixel-meter 800ms steps(5, jump-none) infinite; } }
+@keyframes pixel-meter { to { transform: translateX(44px); } }
+
+.pixel .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }
+.pixel[data-sidebar="hidden"] .peek-zone { display: block; }
+.pixel[data-side="right"] .peek-zone { left: auto; right: 0; }
+.pixel .launcher-slot { overflow: hidden; background: var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+
+/* The Library beside it: Margin slides or narrows the page's whole stack. */
+.pixel[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
+.pixel[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-inset) - var(--card-shift)); }
+.pixel[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
+.pixel[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.pixel[m-library-clipped] :is(.page, .card-edge)::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 calc(100% - var(--card-radius))); }
+.pixel[m-library-clipped][data-side="right"] :is(.page, .card-edge)::before { clip-path: inset(0 calc(100% - var(--card-radius)) 0 -100vw); }
+.pixel[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--width); right: var(--card-inset); transform: translateX(var(--card-shift)); }
+.pixel[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--width); transform: translateX(calc(-1 * var(--card-shift))); }
+.pixel[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { opacity: calc(1 - var(--lib-p)); }

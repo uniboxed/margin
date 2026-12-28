@@ -1,0 +1,40 @@
+/* The options: a word, a line of dots, what it's set to. A switch is [ON] and [OFF]; what's to press is a key. */
+.pixel .settings-form { color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .settings-form label.setting { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.pixel .settings-form label.setting > .label { flex: 0 1 auto; padding: 4px 0; }
+.pixel .settings-form label.setting:not(.stacked)::after { content: ""; order: 1; flex: 1 1 12px; min-width: 12px; height: 2px; background: repeating-linear-gradient(90deg, var(--border) 0 2px, transparent 2px 6px); }
+.pixel .settings-form label.setting > :not(.label) { order: 2; flex: none; }
+.pixel .settings-form label.setting.stacked { flex-direction: column; align-items: stretch; gap: 6px; padding: 4px 0 10px; }
+.pixel .settings-form label.setting.disabled { opacity: .55; }
+.pixel .settings-form :is(select, input:not(.toggle, .color), textarea) { box-sizing: border-box; height: 30px; padding: 0 10px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); color: var(--fg); caret-color: var(--accent); font: inherit; outline: none; }
+.pixel .settings-form label.setting :is(select, input, textarea):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel .settings-form label.setting select { -webkit-appearance: none; appearance: none; max-width: 62%; padding: 0 30px 3px 10px; overflow: hidden; text-overflow: ellipsis; cursor: default;
+  background: linear-gradient(var(--fg), var(--fg)) calc(100% - 10px) 10px / 10px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 12px) 12px / 6px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 14px) 14px / 2px 2px no-repeat, var(--key);
+  box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 -5px 0 light-dark(rgb(43 35 64 / 14%), rgb(0 0 0 / 30%)); }
+.pixel .settings-form input.number { width: 84px; }
+.pixel .settings-form textarea { height: auto; min-height: 76px; padding: 10px 10px 8px; resize: vertical; }
+.pixel .settings-form :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.pixel .settings-form input.color { box-sizing: border-box; width: 48px; height: 28px; padding: 4px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink); cursor: default; }
+.pixel .settings-form input.shortcut { width: 136px; text-align: center; cursor: default; }
+.pixel .settings-form input.shortcut.recording { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
+/* [ON] and [OFF]. */
+.pixel .px-switch { position: relative; display: block; width: 64px; height: 22px; }
+.pixel .settings-form input.toggle { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 64px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 0; background: linear-gradient(90deg, var(--slot) 50%, light-dark(#655d7b, #5a549a) 50%); box-shadow: var(--edge); cursor: default; }
+.pixel .settings-form input.toggle:checked { background: linear-gradient(90deg, var(--plate) 50%, var(--slot) 50%); }
+.pixel .settings-form input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; box-shadow: var(--edge); }
+.pixel .px-switch svg { position: absolute; inset: 0; width: 64px; height: 22px; shape-rendering: crispEdges; pointer-events: none; }
+.pixel .px-on { fill: var(--muted); }
+.pixel .px-off { fill: #fff; }
+.pixel .px-switch :checked + svg .px-on { fill: #fff; }
+.pixel .px-switch :checked + svg .px-off { fill: var(--muted); }
+.pixel .settings-form .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 6px 0; }
+.pixel .settings-form .actions button { flex: none; min-height: 32px; padding: 2px 12px 5px; border: 0; border-radius: 0; background: var(--key); box-shadow: var(--edge), var(--key-lip); margin: 2px; color: var(--fg); font: inherit; white-space: nowrap; }
+.pixel .settings-form .actions button:hover { background: color-mix(in srgb, var(--key) 90%, var(--fg)); }
+.pixel .settings-form .actions button:active { padding: 5px 12px 2px; box-shadow: var(--edge); }
+.pixel .settings-form .actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.pixel .settings-form .help { margin: 0 0 8px; color: var(--muted); }
+.pixel .settings-form .actions .help { flex: 1 1 180px; margin: 0; padding: 8px 0 4px; }
+.pixel .settings-form .help.error { color: light-dark(#b0133a, #ff8fa8); }
+.pixel .settings-form .setting-group { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 0 8px; color: var(--muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; }
+.pixel .settings-form .setting-group:first-child { margin-top: 0; }
+.pixel .settings-form .setting-group::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--border) 0 4px, transparent 4px 8px); }

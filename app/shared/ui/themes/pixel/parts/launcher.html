@@ -1,0 +1,77 @@
+  <!-- The new-tab page: a line to type in, the space's pins in item slots, a log of recently archived tabs, and Settings;
+       with none of them (Margin.app's window), a quiet scene in the space's color. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): a game's
+         Options, its categories in one window and the one chosen beside it. Every word is Margin's. -->
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher">
+      <m-if test="!launcher.canSearch"><div class="px-scene" aria-hidden="true">
+        <svg class="px-cloud-a" viewBox="0 0 18 5"><path class="px-cloud" d="M1 4h16v1h-16zM2 3h14v1h-14zM3 2h11v1h-11zM5 1h6v1h-6z"></path><path class="px-cloud" d="M0 4h1v1h-1zM1 3h1v1h-1zM2 2h1v1h-1zM3 1h2v1h-2zM5 0h6v1h-6zM11 1h3v1h-3zM14 2h2v1h-2zM16 3h1v1h-1zM17 4h1v1h-1z"></path></svg><svg class="px-cloud-b" viewBox="0 0 18 5"><path class="px-cloud" d="M1 4h16v1h-16zM2 3h14v1h-14zM3 2h11v1h-11zM5 1h6v1h-6z"></path><path class="px-cloud" d="M0 4h1v1h-1zM1 3h1v1h-1zM2 2h1v1h-1zM3 1h2v1h-2zM5 0h6v1h-6zM11 1h3v1h-3zM14 2h2v1h-2zM16 3h1v1h-1zM17 4h1v1h-1z"></path></svg>
+        <svg class="px-land" width="100%" height="88"><defs><pattern id="px-hills" width="512" height="88" patternUnits="userSpaceOnUse"><g transform="scale(2)"><path class="px-far" d="M0 44V12H8V13H12V14H17V15H32V14H38V13H44V14H48V15H51V16H53V17H55V18H56V19H58V20H59V21H60V22H62V23H63V24H65V25H67V26H68V27H71V28H76V29H77V28H83V27H85V26H88V25H90V24H92V23H94V22H97V21H102V20H114V21H118V20H124V19H127V18H129V17H131V16H133V15H135V14H137V13H139V12H140V11H143V10H145V9H155V10H157V11H159V12H161V13H163V14H164V15H166V16H168V17H169V18H171V19H173V20H175V21H179V22H195V21H198V22H205V23H208V24H211V25H213V26H216V27H220V28H227V27H230V26H232V25H234V24H236V23H237V22H239V21H240V20H241V19H243V18H244V17H246V16H247V15H249V14H251V13H254V12H256V44z"></path><path class="px-near" d="M0 44V26H11V27H15V28H18V29H21V30H24V31H27V32H30V33H34V34H40V35H47V34H56V33H76V34H81V35H85V36H89V37H93V38H110V37H114V36H117V35H121V34H124V33H128V32H134V31H145V32H155V33H166V32H172V31H175V30H179V29H182V28H185V27H188V26H192V25H198V24H204V25H211V26H216V27H221V28H242V27H248V26H256V44z"></path></g></pattern></defs><rect width="100%" height="88" fill="url(#px-hills)"></rect></svg>
+        <svg class="px-sprite" viewBox="0 0 16 20"><path class="px-paper" d="M2 11h1v1h-1zM2 13h1v2h-1zM2 6h2v2h-2zM2 9h4v1h-4zM2 1h8v4h-8zM2 5h11v1h-11zM2 10h11v1h-11zM2 12h11v1h-11zM3 8h8v1h-8zM5 6h4v2h-4zM8 9h6v1h-6zM10 6h3v2h-3zM10 13h3v1h-3zM12 8h1v1h-1zM13 11h1v1h-1z"></path><path class="px-shade" d="M3 14h11v1h-11zM11 2h1v1h-1zM11 3h2v1h-2zM13 5h1v4h-1zM13 10h1v1h-1zM13 12h1v2h-1z"></path><path class="px-lines" d="M3 13h7v1h-7zM3 11h10v1h-10z"></path><path class="k-pink" d="M2 8h1v1h-1zM11 8h1v1h-1z"></path><path class="px-ink" d="M1 1h1v14h-1zM1 0h10v1h-10zM1 15h14v1h-14zM4 6h1v2h-1zM6 9h2v1h-2zM9 6h1v2h-1zM10 2h1v2h-1zM10 1h2v1h-2zM10 4h5v1h-5zM12 2h1v1h-1zM13 3h1v1h-1zM14 5h1v10h-1z"></path><path class="px-ink" d="M4 16h2v3h-2zM4 19h3v1h-3zM10 16h2v3h-2zM10 19h3v1h-3z"></path></svg>
+      </div></m-if>
+      <m-if test="launcher.canSearch"><div class="search-field">
+        <span class="px-prompt" aria-hidden="true"></span>
+        <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or enter address" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+      </div></m-if>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2>Pinned</h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <m-if test="p.icon">
+                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{p.title}}</span>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section">
+          <h2>Recently archived</h2>
+          <ul class="archive-list">
+            <m-for each="launcher.archive" as="a">
+              <li class="archive-item">
+                <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                  <m-if test="a.icon">
+                    <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{a.title}}</span>
+                  <span class="when">{{a.ago}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+          <m-if test="launcher.more">
+            <button class="archive-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+          </m-if>
+        </section>
+      </m-if>
+      <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><div class="settings-summary"><button m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open">Settings</button></div></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

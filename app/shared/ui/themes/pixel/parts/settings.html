@@ -1,0 +1,30 @@
+      <main class="settings-page">
+        <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <ul class="settings-categories">
+            <m-for each="settingsTab.categories" as="c">
+              <li>
+                <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+                  <span class="category-icon" aria-hidden="true">
+                    <m-if test="c.isAppearance"><!-- icon: appearance --><svg></svg></m-if>
+                    <m-if test="c.isTabs"><!-- icon: tabs --><svg></svg></m-if>
+                    <m-if test="c.isBrowsing"><!-- icon: globe --><svg></svg></m-if>
+                    <m-if test="c.isApps"><!-- icon: apps --><svg></svg></m-if>
+                    <m-if test="c.isBrowser"><!-- icon: window --><svg></svg></m-if>
+                    <m-if test="c.isBrief"><!-- icon: note --><svg></svg></m-if>
+                    <m-if test="c.isKeyboard"><!-- icon: keyboard --><svg></svg></m-if>
+                  </span>
+                  <span class="category-label">{{c.label}}</span>
+                </button>
+              </li>
+            </m-for>
+          </ul>
+        </nav>
+        <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+          <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+          <div class="px-window">
+            <p class="pane-help">{{settingsTab.current.help}}</p>
+            <m-settings class="settings-slot"></m-settings>
+          </div>
+        </section>
+      </main>

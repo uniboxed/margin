@@ -1,0 +1,54 @@
+/* Create a Space: the menu window with a plate, a flag on a hill, a name to enter. */
+.pixel .margin-sidebar .new-space { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 2px 10px; padding: 0 12px 14px; color: var(--k-fg); overflow: hidden auto; scrollbar-width: none; overflow-clip-margin: 4px; }
+.pixel .margin-sidebar .new-space::before { content: ""; position: absolute; z-index: -1; inset: 16px 2px 2px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); }
+.pixel .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.pixel .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: pixel-settle var(--m-swipe-settle, 0s) forwards; }
+.pixel .margin-sidebar .ns-title { flex: none; align-self: flex-start; max-width: 100%; box-sizing: border-box; height: 28px; margin: 2px 0 0 -2px; padding: 0 8px; overflow: hidden; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; font: 400 20px/28px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.pixel .margin-sidebar .ns-art { flex: none; align-self: center; width: 64px; height: 40px; margin: 22px 0 0; shape-rendering: crispEdges; }
+.pixel .px-ink { fill: var(--k-fg); }
+.pixel .px-flag { fill: var(--space-color); }
+.pixel .px-shade { fill: rgb(0 0 0 / 22%); }
+.pixel .px-hill { fill: color-mix(in srgb, var(--space-color) 34%, var(--win)); }
+.pixel .margin-sidebar .ns-text { flex: none; margin: 14px 0 18px; font-size: 15px; line-height: 20px; text-align: center; color: var(--k-muted); }
+.pixel .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; height: 32px; border-radius: 0; color: var(--k-fg); font-size: 15px; line-height: 20px; text-align: left; }
+.pixel .margin-sidebar .ns-name { height: 34px; margin-bottom: 10px; padding: 0 8px 0 4px; background: var(--k-field); box-shadow: inset 0 0 0 2px var(--edge-ink), inset 0 5px 0 light-dark(rgb(43 35 64 / 8%), rgb(0 0 0 / 34%)); }
+.pixel .margin-sidebar .ns-name:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.pixel .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; background: var(--slot); color: var(--k-muted); }
+.pixel .margin-sidebar .ns-icon-box:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pixel .margin-sidebar .ns-icon-box svg.k-i { width: 12px; height: 12px; pointer-events: none; }
+.pixel .margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); caret-color: transparent; font-size: 14px; text-align: center; }
+.pixel .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) svg { display: none; }
+.pixel .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); caret-color: var(--accent); font: inherit; }
+.pixel .margin-sidebar .ns-input::placeholder { color: var(--k-muted); opacity: 1; }
+.pixel .margin-sidebar .ns-row { padding: 0 4px; }
+.pixel .margin-sidebar .ns-field svg.k-i { flex: none; width: 18px; height: 18px; }
+.pixel .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .margin-sidebar .ns-chip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 60%; height: 28px; padding: 0 6px; border-radius: 0; color: inherit; font-size: 15px; }
+.pixel .margin-sidebar .ns-chip > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .margin-sidebar .ns-field :is(.ns-go, .ns-chip svg.k-i) { width: 12px; height: 12px; }
+.pixel .margin-sidebar :is(.ns-chip, .ns-theme):hover { background: var(--k-hover); }
+.pixel .margin-sidebar .ns-actions { flex: none; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 16px 2px 2px; }
+.pixel .margin-sidebar :is(.ns-create, .ns-cancel) { height: 32px; padding: 0 8px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); font-size: 15px; line-height: 20px; }
+.pixel .margin-sidebar .ns-create { background: var(--slot); box-shadow: none; padding-bottom: 0; color: var(--k-muted); }
+.pixel .margin-sidebar .ns-create.ready { padding-bottom: 3px; background: var(--plate); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 26%); color: #fff; }
+.pixel .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel .margin-sidebar .ns-cancel:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel .margin-sidebar :is(.ns-create.ready, .ns-cancel):active { padding: 3px 8px 0; box-shadow: none; }
+.pixel .margin-sidebar .new-space button:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
+
+/* The pull past the last space: a dithered light along the edge, and a key with a + that comes out of it. */
+.pixel .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.pixel .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.pixel .pull-glow { position: absolute; top: 0; bottom: 0; right: 0; width: 24px; color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--dither); transform: translateX(calc(24px - min(24px, var(--m-pull, 0px) * 1.4))); }
+.pixel .pull-button { position: absolute; top: 50%; right: -36px; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; background: var(--k-surface); box-shadow: var(--edge); color: var(--k-surface-fg); transform: translateX(calc(-1 * min(48px, var(--m-pull, 0px) * 2.4))); }
+.pixel .margin-sidebar .pull-button svg.k-i { position: relative; width: 18px; height: 18px; }
+.pixel .pull-button::before { content: ""; position: absolute; inset: 0; background: var(--k-select); transform: scaleY(var(--m-pull-progress, 0)); transform-origin: 50% 100%; }
+.pixel .margin-sidebar[m-pull-armed] .pull-button { color: #fff; }
+.pixel .margin-sidebar[m-pull-armed] .pull-button::before { background: var(--plate); }
+.pixel .margin-sidebar[m-pull-leaving] .pull-glow { transform: translateX(24px); transition: transform 140ms steps(4); }
+.pixel .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms steps(4); }
+.pixel[data-side="right"] .pull-glow { right: auto; left: 0; transform: translateX(calc(-24px + min(24px, var(--m-pull, 0px) * 1.4))); }
+.pixel[data-side="right"] .pull-button { right: auto; left: -36px; transform: translateX(min(48px, var(--m-pull, 0px) * 2.4)); }
+.pixel[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-glow { transform: translateX(-24px); }
+.pixel[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .pixel .pull-new * { transition: none !important; } }

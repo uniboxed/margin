@@ -1,0 +1,38 @@
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out). -->
+  <template m-part="settings">
+    <div class="settings-form">
+      <m-for each="settingsForm.fields" as="f">
+        <m-if test="f.isGroup">
+          <div class="setting-group" role="heading" aria-level="3">{{f.label}}</div>
+        </m-if>
+        <m-if test="f.isInfo">
+          <p class="help">{{f.label}}</p>
+        </m-if>
+        <m-if test="f.isNumber">
+          <label class="setting"><span class="label">{{f.label}}</span><input class="number" m-input="setting-number"></label>
+        </m-if>
+        <m-if test="f.isToggle">
+          <label class="setting" m-class:disabled="{{f.disabled}}"><span class="label">{{f.label}}</span><span class="px-switch"><input class="toggle" m-input="setting-toggle"><svg viewBox="0 0 32 11" aria-hidden="true"><path class="px-on" d="M4 4h1v3h-1zM4 3h3v1h-3zM4 7h3v1h-3zM6 4h1v3h-1zM8 3h1v1h-1zM8 5h1v3h-1zM8 4h2v1h-2zM10 5h2v1h-2zM11 3h1v2h-1zM11 6h1v2h-1z"></path><path class="px-off" d="M18 4h1v3h-1zM18 3h3v1h-3zM18 7h3v1h-3zM20 4h1v3h-1zM22 4h1v1h-1zM22 6h1v2h-1zM22 5h2v1h-2zM22 3h3v1h-3zM26 4h1v1h-1zM26 6h1v2h-1zM26 5h2v1h-2zM26 3h3v1h-3z"></path></svg></span></label>
+        </m-if>
+        <m-if test="f.isChoice">
+          <label class="setting"><span class="label">{{f.label}}</span><select class="choice" m-input="setting-choice"></select></label>
+          <m-if test="f.hasStatus"><p class="help" role="status" m-class:error="{{f.error}}">{{f.status}}</p></m-if>
+        </m-if>
+        <m-if test="f.isList">
+          <label class="setting stacked"><span class="label">{{f.label}}</span><textarea class="list" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+        </m-if>
+        <m-if test="f.isColor">
+          <label class="setting" m-class:theme-own="{{f.fromTheme}}"><span class="label">{{f.label}}</span><input class="color" m-input="setting-color"></label>
+        </m-if>
+        <m-if test="f.isShortcut">
+          <label class="setting"><span class="label">{{f.label}}</span><input class="shortcut" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></label>
+        </m-if>
+        <m-if test="f.isButton">
+          <div class="actions">
+            <button m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+            <m-if test="f.hasStatus"><span class="help" role="status" m-class:error="{{f.error}}">{{f.status}}</span></m-if>
+          </div>
+        </m-if>
+      </m-for>
+    </div>
+  </template>

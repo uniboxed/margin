@@ -1,0 +1,21 @@
+/* The space's name: a name plate as a dialogue box has, half over the window's frame. */
+.pixel .margin-sidebar .space-title { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px 0 8px; font-size: 20px; line-height: 24px; }
+.pixel .px-plate { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin: 0 auto 4px 0; padding: 0 8px; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; }
+.pixel .margin-sidebar .space-title .emoji { flex: none; font-size: 14px; line-height: 20px; text-shadow: 0 0 1px #000, 0 0 1px #000; }
+.pixel .margin-sidebar .space-title.iconless .emoji { display: none; }
+.pixel .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .px-plate .m-renaming { text-overflow: clip !important; }
+/* The coins stand on the frame's line, on the window's paper. */
+.pixel .px-coins { flex: none; display: flex; align-items: center; gap: 5px; height: 12px; margin-top: 22px; padding: 0 2px 0 4px; color: var(--k-fg); font: 400 8px/1 var(--tiny); }
+.pixel .px-coins svg { width: 9px; height: 12px; shape-rendering: crispEdges; }
+.pixel .margin-sidebar .space-title > :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 24px; margin-top: 14px; padding: 0; border-radius: 0; color: var(--k-fg); }
+.pixel .margin-sidebar .space-title:is(:hover, :focus-within) > :is(.title-chevron, .title-more), .pixel .margin-sidebar .space-title > .title-chevron[aria-expanded="false"] { display: grid; }
+.pixel .margin-sidebar .space-title:is(:hover, :focus-within) > .px-coins { display: none; }
+.pixel .margin-sidebar .space-title > :is(.title-chevron, .title-more):is(:hover, :focus-visible) { background: var(--k-hover); }
+.pixel .margin-sidebar .space-title > :is(.title-chevron, .title-more):active { background: var(--k-press); }
+.pixel .margin-sidebar .space-title > :focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.pixel .margin-sidebar .title-chevron svg.k-i { width: 15px; height: 15px; }
+.pixel .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pixel .margin-sidebar .space-title:has(.m-renaming) > :is(.title-chevron, .title-more) { display: none; }
+.pixel[m-starting] .space-title .title { width: 76px; height: 12px; background: rgb(255 255 255 / 30%); }
+.pixel[m-starting] .px-coins { visibility: hidden; }
