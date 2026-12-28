@@ -3,7 +3,7 @@
 Everyday Firefox keeps only add-ons Mozilla has signed. Tirth: "ok, then we can do this". It's signed **unlisted**: Mozilla checks the file and gives it back, and it isn't in their store.
 
 - `scripts/sign-firefox.sh` does it, with Mozilla's own `web-ext`. It builds from a commit, never from what's lying about, and sends the add-on and the sources it's built from: Mozilla asks for those with bundled code.
-  The two keys are read from files as it runs and are never shown.
+  The two keys are read as it runs, from the Mac's Keychain (since 2026-12-28; from files before) or from files, and are never shown. Mozilla shows the secret only as it's made.
 - Mozilla signs a version once. So each has the commit's count as a fourth number: `0.1.1.2883` was the first, from `faf9ceb8`, signed about five minutes after it was sent.
 - The signed file comes to `dist/signed/`, which isn't committed.
 

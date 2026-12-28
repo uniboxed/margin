@@ -76,8 +76,8 @@ Things to revisit. Remove an item once it's done.
   (`last_item` in app/shared/core/src/session/start.rs: Safari's only, for now; seen 2026-12-28).
 - **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
-- **Firefox's add-on is to be signed again** (`scripts/sign-firefox.sh`): `extension/` changed on 2026-12-27, a page's new tabs among it. Until then Firefox runs
-  the one signed before.
+- **The Swift unit runs leave empty settings files** in `~/Library/Preferences` (`margin-private-calls-tests-*`, `margin-safari-bare-tests-*`, `margin-tests-*`;
+  2,865 on 2026-12-28): each test's own suite should be taken away with its file at its end.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
   gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md
   and decisions/2026-12-24-last-small-things.md.

@@ -2,9 +2,10 @@
 # Mozilla's signature on Margin's add-on for Firefox, which everyday Firefox asks for. Unlisted: Mozilla checks and signs the
 # file and gives it back, and it isn't in their store. (docs/DEVELOPMENT.md "Firefox (macOS)")
 #
-#   AMO_ISSUER_FILE=<file> AMO_SECRET_FILE=<file> scripts/sign-firefox.sh [<commit>]     (--dry: all but the sending)
+#   scripts/sign-firefox.sh [<commit>]     (--dry: all but the sending)
 #
-# The two files hold the keys of https://addons.mozilla.org/developers/addon/api/key/, one each. They're read here only, and
+# The keys of https://addons.mozilla.org/developers/addon/api/key/ come from the Mac's Keychain (service `margin-mozilla-addon`,
+# accounts `issuer` and `secret`), or from two files, one each: AMO_ISSUER_FILE and AMO_SECRET_FILE. They're read here only, and
 # never shown, nor on a command line. What's sent: the add-on as built from <commit> (HEAD), and the sources it's built from,
 # which Mozilla asks for with bundled code. Nothing that isn't committed. The signed file comes to dist/signed/.
 # Mozilla signs a version once, so each has the commit's count as a fourth number (0.1.1.1234).
@@ -14,8 +15,9 @@ WEB_EXT=web-ext@10.10.0
 SOURCES="extension app/shared/core/websites/NOTICE.txt app/shared/host app/shared/ui scripts types package.json package-lock.json tsconfig.json LICENSE"
 dry=; [ "${1:-}" != --dry ] || { dry=1; shift; }
 commit=$(git rev-parse --verify "${1:-HEAD}^{commit}")
+key() { if [ -n "$2" ]; then cat "$2"; else security find-generic-password -s margin-mozilla-addon -a "$1" -w 2>/dev/null; fi; }
 if [ -z "$dry" ]; then
-  [ -s "${AMO_ISSUER_FILE:?the file with the JWT issuer}" ] && [ -s "${AMO_SECRET_FILE:?the file with the JWT secret}" ] || { echo "A key file is empty or not there." >&2; exit 1; }
+  [ -n "$(key issuer "${AMO_ISSUER_FILE:-}")" ] && [ -n "$(key secret "${AMO_SECRET_FILE:-}")" ] || { echo "No keys: neither in the Keychain nor in the files named." >&2; exit 1; }
 fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/margin-firefox.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -39,7 +41,7 @@ node -e 'const f = require("node:fs"), [p, v] = process.argv.slice(1), m = JSON.
 npx --yes "$WEB_EXT" lint --source-dir="$work/src/dist/gecko" --self-hosted --no-config-discovery
 echo "Margin for Firefox $version, $(du -h "$work/source.zip" | cut -f1 | tr -d ' ') of sources with it"
 [ -z "$dry" ] || exit 0
-WEB_EXT_API_KEY=$(cat "$AMO_ISSUER_FILE") WEB_EXT_API_SECRET=$(cat "$AMO_SECRET_FILE") npx --yes "$WEB_EXT" sign --channel=unlisted --no-input --no-config-discovery \
+WEB_EXT_API_KEY=$(key issuer "${AMO_ISSUER_FILE:-}") WEB_EXT_API_SECRET=$(key secret "${AMO_SECRET_FILE:-}") npx --yes "$WEB_EXT" sign --channel=unlisted --no-input --no-config-discovery \
   --source-dir="$work/src/dist/gecko" --artifacts-dir="$work/out" --upload-source-code="$work/source.zip" --approval-timeout="${AMO_WAIT_MS:-900000}"
 mkdir -p dist/signed
 for xpi in "$work"/out/*.xpi; do
