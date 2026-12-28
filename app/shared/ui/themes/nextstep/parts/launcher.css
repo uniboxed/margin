@@ -6,6 +6,8 @@
 .nextstep .launcher .launcher-query { flex: 1; height: 32px; padding: 0 9px 1px; font-size: 18px; }
 .nextstep .launcher .nx-ask { flex: 1; min-width: 0; height: 32px; padding: 0 9px 1px; border: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-hint); font: 18px/28px var(--n-font); text-align: left; outline: none; }
 .nextstep .launcher .nx-ask:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+/* (Find or Open itself, open: this one isn't left behind it.) */
+.nextstep .launcher .nx-behind:has(> .nx-ways) { visibility: hidden; }
 .nextstep .launcher .nx-doors { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .nextstep .launcher h2 { display: flex; align-items: center; gap: 9px; margin: 10px 0 6px; color: var(--n-second); font: 12px/18px var(--n-font); }
 .nextstep .launcher h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0); }
