@@ -2067,6 +2067,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .preview-backdrop:not(.ready) .preview-page { background: var(--panel); pointer-events: auto; }
+/* (Closing over its page: that page's own colour.) */
+.preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--panel)); }
 .preview-backdrop.quick-tab .preview-page { display: none; }
 .preview-backdrop.loading .preview-page::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--panel-fg) 18%, transparent); border-top-color: color-mix(in srgb, var(--panel-fg) 70%, transparent); animation: arcadia-spin 0.9s linear infinite; }
 @keyframes arcadia-preview-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }

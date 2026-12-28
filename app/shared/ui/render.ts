@@ -256,6 +256,7 @@ m-preview[m-default][m-quick-tab] :is([m-preview-host],[m-preview-button="previe
 m-preview[m-default][m-quick-tab] m-preview-page{display:none}
 m-preview[m-default] m-preview-page{flex:1 1 auto;min-height:0;background:transparent;transition:background-color .1s ease-out}
 m-preview[m-default]:is([m-loading],[m-closing]) m-preview-page{background:Canvas;transition:none}
+m-preview[m-default][m-closing]:not([m-loading]) m-preview-page{background:var(--m-peek-color,Canvas)}
 m-preview[m-default][m-morphing]::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.32);animation:m-preview-fade-in .15s ease-out both}
 m-preview[m-default][m-morphing][m-closing]::before{animation:m-preview-fade-out .15s ease-in both}
 m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,0,0,.3)}

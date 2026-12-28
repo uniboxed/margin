@@ -2464,6 +2464,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     },
     card: {
       show: (peek: unknown, opts?: { into?: boolean, gone?: boolean }) => behaviors.card.show(peek, opts),
+      color: (url: unknown, color: unknown) => behaviors.card.color(url, color),
       openLittleArc: () => behaviors.card.openLittleArc(),
       get open() { return !!ui.peek && !ui.peek.closing; },
     },

@@ -291,7 +291,8 @@ it in mind:
 - **The page.** `<m-preview-page>` is measured as laid out (offsets, not the box as drawn: a scale on the card never moves
   the window). While `preview.loading` (its window isn't in place yet) paint it opaque (your panel's colour, a spinner):
   the window is under it. Once `preview.ready`, it must be clear and take no pointer (`pointer-events: none`): the card's
-  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again.
+  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again, in its page's own colour when
+  that's known: `background: var(--m-peek-color, <your ground>)`, or a dark page turns light for that moment.
 - **The dim.** Dim the page area around the card only, never over `<m-preview-page>`: Margin's window is above the hosted
   windows, so a dim drawn over the card's page darkens it. The built-ins use an element at the card's place with
   `box-shadow: 0 0 0 100vmax <dim>` (`<m-preview>`'s `overflow: hidden` keeps it in the page area); light and dark each

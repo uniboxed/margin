@@ -1803,6 +1803,9 @@ function onMessage(msg: any) {
       runtime?.card.show(msg.peek ?? null, { into: msg.into === true, gone: msg.gone === true });
       queueMicrotask(reportPeekPage);
       return;
+    case 'peekColor':
+      runtime?.card.color(msg.url, msg.color);
+      return;
     case 'link':
       // (Margin's own window has no copy's link to lose.)
       if (host?.appWindow) return;
