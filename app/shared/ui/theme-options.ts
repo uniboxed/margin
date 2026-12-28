@@ -61,17 +61,20 @@ const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
 const MOST_GAP = 28;
 /** Square all through (their corners are drawn so, a stepped one in Pixel's), so nothing to make rounder or squarer. */
-const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua']);
+const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
+  'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
 const LINED = new Set(['pixel', 'blocks', 'gray']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero']);
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero',
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray']);
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
-const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray']);
+const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
@@ -178,26 +181,37 @@ const under = (hex: string, most: number) => { const [l, c, h] = oklchOf(hexToRg
 /** Black or white, whichever is read on it. */
 const onto = (hex: string) => (oklchOf(hexToRgb(hex)!)[0] > 0.67 ? '#000' : '#fff');
 
+/** The names of what the shared options change: a theme's variables, and the properties whose px they change. What a look
+ *  draws itself keeps to them, or the option does nothing there (scripts/look-parts.ts `optionsLostBy`). */
+export const OPTION_NAMES = {
+  text: ['font-size', '--k-size'],
+  rows: ['--row-h', '--k-row'],
+  tiles: ['--tile-h', '--k-tile'],
+  corners: ['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+    '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'],
+  font: ['--k-font', '--font'],
+  gap: ['--frame-inset'],
+} as const;
+
 type Change = (value: string) => string;
 /** What each declaration becomes, by its name. */
 function changes(id: string, c: Chosen): Map<string, Change[]> {
   const out = new Map<string, Change[]>();
-  const on = (names: string[], f: Change) => { for (const n of names) out.set(n, [...(out.get(n) ?? []), f]); };
+  const on = (names: readonly string[], f: Change) => { for (const n of names) out.set(n, [...(out.get(n) ?? []), f]); };
   const look = id !== 'arcadia';
   if (c.text) {
     const k = TEXT[c.text];
     const size = (n: number) => (n > 0 && n < TITLE ? n * k : n);
-    on(['font-size', '--k-size'], (v) => eachPx(v, size));
+    on(OPTION_NAMES.text, (v) => eachPx(v, size));
     // (`font`: its size only, never the line's height after the /, which is often a row's.)
     on(['font'], (v) => v.replace(/(^|\s)(\d*\.?\d+)px/, (_, a, n) => `${a}${round(size(Number(n)))}px`));
   }
-  if (c.rows) on(['--row-h', '--k-row'], (v) => eachPx(v, (n) => n * ROWS[c.rows!]));
-  if (c.tiles) on(['--tile-h', '--k-tile'], (v) => eachPx(v, (n) => n * TILES[c.tiles!]));
+  if (c.rows) on(OPTION_NAMES.rows, (v) => eachPx(v, (n) => n * ROWS[c.rows!]));
+  if (c.tiles) on(OPTION_NAMES.tiles, (v) => eachPx(v, (n) => n * TILES[c.tiles!]));
   if (c.corners) {
     const k = CORNERS[c.corners];
     const corner = (n: number) => (k <= 1 || n > 99 ? n * k : Math.min(Math.max(MOST_CORNER, n), n * k));
-    on(['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-      '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'], (v) => eachPx(v, corner));
+    on(OPTION_NAMES.corners, (v) => eachPx(v, corner));
     on(['clip-path'], (v) => v.replace(/round ([^)]*)/g, (_, r) => `round ${eachPx(r, corner)}`));
   }
   if (c.font) {
@@ -206,13 +220,13 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     const text = /^\s*(-apple-system|system-ui)/;
     on(['font-family'], (v) => (text.test(v) ? font : v));
     on(['font'], (v) => v.replace(/^(.*?\d(?:px|em)(?:\/[\w.%]+)?\s+)(.+)$/, (all, head, face) => (text.test(face) ? head + font : all)));
-    on(['--k-font', '--font'], () => font);
+    on(OPTION_NAMES.font, () => font);
   }
   if (c.gap !== undefined) {
     const px = `${c.gap}px`, more = Math.max(0, c.gap - Math.max(8, GAPS[id]));
-    on(['--frame-inset'], (v) => (/^\s*\d+px\s*$/.test(v) && v.trim() !== '0px' ? px : v));
+    on(OPTION_NAMES.gap, (v) => (/^\s*\d+px\s*$/.test(v) && v.trim() !== '0px' ? px : v));
     // (Transit's and Metro's have none of their own.)
-    if (GAPS[id] === 0) on(['--frame-inset'], () => px);
+    if (GAPS[id] === 0) on(OPTION_NAMES.gap, () => px);
     // Beside the sidebar, whose own edge is as far in already.
     on(['--card-left'], (v) => v.replace('calc(var(--width) + ', `calc(${more}px + var(--width) + `));
   }

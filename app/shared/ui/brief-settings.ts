@@ -59,9 +59,13 @@ const model = (v: unknown) => (typeof v === 'string' && MODEL.test(v) ? v : '');
 
 export type BriefBackend = { id: string, label: string, key: boolean, needsModel: boolean, small: string, large: string };
 export type BriefChoice = { backend: string, model: string, port: number | null };
-export type BriefState = { loaded: boolean, backends: BriefBackend[], settings: Record<BriefTier, BriefChoice | null>, keys: Record<string, boolean>, onDevice: boolean };
+export type BriefState = { loaded: boolean, backends: BriefBackend[], settings: Record<BriefTier, BriefChoice | null>, keys: Record<string, boolean>, onDevice: boolean, providers: boolean };
 
-/** What the app said (`briefAi`), checked: unknown backends and choices of them left out. */
+/**
+ * What the app said (`briefAi`), checked: unknown backends and choices of them left out. `providers`: something uses the
+ * AI chosen for each task. Nothing does yet (the Brief and Ask use Apple's model alone), so the app says no and
+ * Settings draws no choice, no test and no key (decisions/2026-12-28-settings.md); the rows wait here for the one that will.
+ */
 export function briefState(said: unknown): BriefState {
   const s = said && typeof said === 'object' ? said as Record<string, any> : {};
   const backends: BriefBackend[] = (Array.isArray(s.backends) ? s.backends : []).slice(0, 20)
@@ -73,7 +77,7 @@ export function briefState(said: unknown): BriefState {
   const settings = s.settings && typeof s.settings === 'object' ? s.settings : {};
   const keys: Record<string, boolean> = {};
   for (const b of backends) if (b.key) keys[b.id] = s.keys?.[b.id] === true;
-  return { loaded: Array.isArray(s.backends), backends, settings: { small: choice(settings.small), large: choice(settings.large) }, keys, onDevice: s.onDevice === true };
+  return { loaded: Array.isArray(s.backends), backends, settings: { small: choice(settings.small), large: choice(settings.large) }, keys, onDevice: s.onDevice === true, providers: s.providers === true };
 }
 
 /** What the model line says for a tier's choice. */
@@ -190,7 +194,7 @@ export function previewReply(current: BriefPreview | null | undefined, msg: any)
 }
 
 type Status = Record<string, { text: string, error?: boolean } | undefined>;
-type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group' | 'toggle', label: string, help?: string, value?: string, checked?: boolean, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
+type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group' | 'toggle', label: string, title?: string, help?: string, value?: string, checked?: boolean, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
 
 /**
  * Settings › Smart Intelligence's fields (`features.briefAi`: what the app said; `smart`: the on/off switches as the
@@ -204,7 +208,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
   const head: any[] = [];
   if (!page) {
     head.push(make({ id: SMART_ON, kind: 'toggle', label: 'Smart Intelligence', checked: smart.on,
-      help: 'Ask about a tab or app, review your Brief, and choose and test AI providers. Your pages, text and events stay on this Mac. Turn this off to switch all of it off.' }));
+      help: 'Ask, your Brief and Calendar. Your pages, text and events stay on this Mac.' }));
     if (!smart.on) return [...head, make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on to use Ask, your Brief, morning updates and Calendar.' })];
     head.push(
       make({ id: 'smartFeaturesGroup', kind: 'group', label: 'Features' }),
@@ -217,7 +221,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
   } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on in Settings › Smart Intelligence to use your Brief.' })];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
-  const out = [
+  const out = !st.providers ? [] : [
     make({ id: 'briefAiGroup', kind: 'group', label: 'AI' }),
     make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Local Briefs always use this Mac, regardless of these choices.' }),
   ];
@@ -232,14 +236,14 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
     // The Brief page opens from here; its own features (morning, calendar, app activity) have their switches above, so
     // Open Brief stays even with Local Brief off. On the page, the local-Brief rows appear only with it on.
     ...(page && !smart.local ? [] : [make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' })]),
-    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See saved summaries, include app activity and set up morning updates.' })]),
-    ...(smart.local ? [make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
+    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', title: 'Your Brief', label: 'Open Brief', status: 'See saved summaries, include app activity and set up morning updates.' })]),
+    ...(smart.local ? [make({ id: 'briefDigest', kind: 'button', title: 'This space’s Brief', label: page && preview ? 'Refresh Brief' : 'Create a Brief',
       status: preview?.digest ? DIGEST_LINES[preview.mode]
         : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
           + (st.onDevice ? 'Only titles go to Apple’s model on this Mac.' : 'Shows activity on this Mac without AI grouping.'),
       error: preview?.digest && preview.mode === 'error' })] : []),
   ];
-  if (!page && smart.local && st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
+  if (!page && smart.local && st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', title: 'Tabs by topic', label: 'Group Recent Tabs',
     status: preview && !preview.digest ? PREVIEW_LINES[preview.mode] : 'Apple’s on-device model uses only the titles of up to 10 web tabs used in this space in the last 72 hours.',
     error: !preview?.digest && (preview?.mode === 'error' || preview?.mode === 'failed') }));
   if (smart.local && preview?.digest && preview.groups.length) local.push(make({ id: 'briefSummary', kind: 'info', label: recap(preview) }));
@@ -252,7 +256,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
   }
   if (page) return [...local, ...pageControls(page, smart, make, preview)];
   out.unshift(...local);
-  for (const tier of BRIEF_TIERS) {
+  for (const tier of st.providers ? BRIEF_TIERS : []) {
     const c = st.settings[tier];
     const b = c ? st.backends.find((x) => x.id === c.backend)! : null;
     const offered = st.backends.filter((x) => x.id !== 'on-device' || st.onDevice || c?.backend === 'on-device');
@@ -271,17 +275,25 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
     const keyless = b.key && !st.keys[b.id];
     out.push(make({ id: `${BRIEF_TEST}${tier}`, kind: 'button', label: 'Test', ...line(`${BRIEF_TEST}${tier}`, keyless ? `Add your ${b.label} key below first.` : 'Checks that the answer is correct and in the format the Brief needs.') }));
   }
-  // Keys: the providers chosen, and any whose key is kept.
-  const keyed = st.backends.filter((b) => b.key && (st.keys[b.id] || BRIEF_TIERS.some((t) => st.settings[t]?.backend === b.id)));
+  // Keys: the providers chosen, and any whose key is kept (with none to choose, only a kept one, to remove).
+  const keyed = st.backends.filter((b) => b.key && (st.keys[b.id] || (st.providers && BRIEF_TIERS.some((t) => st.settings[t]?.backend === b.id))));
   if (keyed.length) {
     out.push(make({ id: 'briefAiKeys', kind: 'group', label: 'Keys' }));
     for (const b of keyed) {
       const kept = st.keys[b.id];
-      out.push(make({ id: `${BRIEF_KEY}${b.id}`, kind: 'button', label: kept ? `Replace your ${b.label} key…` : `Add your ${b.label} key…`, ...line(`${BRIEF_KEY}${b.id}`, kept ? 'Kept in your Keychain, on this Mac only.' : '') }));
+      if (st.providers) out.push(make({ id: `${BRIEF_KEY}${b.id}`, kind: 'button', label: kept ? `Replace your ${b.label} key…` : `Add your ${b.label} key…`, ...line(`${BRIEF_KEY}${b.id}`, kept ? 'Kept in your Keychain, on this Mac only.' : '') }));
       if (kept) out.push(make({ id: `${BRIEF_FORGET}${b.id}`, kind: 'button', label: `Remove your ${b.label} key` }));
     }
   }
   return [...head, ...out];
+}
+
+/** Remove your … key asks first: a key can't be put back, only added again. */
+export function forgetKeyPrompt(backend: string, label: string) {
+  return {
+    id: `forget-key:${backend}`, title: 'Remove key', text: `${label}? To use it again, you’d add it again.`,
+    actions: [{ id: 'remove', label: 'Remove', danger: true }, { id: 'cancel', label: 'Cancel' }],
+  };
 }
 
 /** A Settings line an answer of the app's may go to. */

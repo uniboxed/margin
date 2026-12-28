@@ -125,7 +125,7 @@ test('feature names: what Settings, a tab\'s menu and the preview card show, dra
   words.push(...Object.values(APP_SHORTCUT_FIELDS), ...Object.values(SHORTCUT_FIELDS), SHORTCUT_HELP);
   assert.deepEqual(words.filter(found), []);
   assert.ok(words.includes('Link Rules'), 'the rules\' group');
-  assert.ok(words.includes('Open external links from Pinned tabs and Favorites in a preview'));
+  assert.ok(words.includes('Preview links from pinned tabs and favorites'));
   assert.ok(words.includes('Open a Quick Tab'));
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 9 } });
   const menu = menuItems({ kind: 'tab', id: 9 }, { state: s, space: vm.space }).map((i) => i.label).filter(Boolean) as string[];

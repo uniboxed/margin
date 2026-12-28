@@ -191,6 +191,7 @@ final class HostEngine {
     var leaving: [Leaving] = []
     var woken: Woken?
     var ahead: Task<Void, Never>?, aheadAfter = -10.0 // (one that failed: not again before then)
+    var back: [HostMarker.Page] = [], cameBack: (([HostMarker.Page]) -> Void)? // the last Margin's pages taken back (`takesBack`)
     // Chrome, Edge and Firefox (HostBrowser.swift): a start under way, and one new window of each at a time.
     var browserStarts: [String: Task<BrowserStart, Never>] = [:]
     var browserAsks: [pid_t: Turns] = [:]
@@ -257,6 +258,7 @@ final class HostEngine {
     var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
     var safariCopyLink: ((String) -> String?)? // which run of the copy's that list is from
     var safariLinked: ((String?, @escaping () -> Bool) async -> Bool)? // (false from the second: given up)
+    var safariExtensionOff: (() -> Bool)? // why it wasn't: Margin's extension is turned off there
     var pagesAhead: (() async -> (profile: String, window: Int, placement: HostPlacement?)?)? // where the space's next page would open
     var layoutDrawn: (() -> (mark: Int, drawn: () -> Bool)?)?
     var onBare: ((Bool) -> Void)?
@@ -284,6 +286,13 @@ final class HostEngine {
     // ---- opening an app: shared by every pick of it, never given up half way ----
 
     enum Outcome { case ready(Host), failed(HostStep, String) }
+    // Margin without the permission it places windows with, which nothing can be opened without; nil: it has it. (From 27.3
+    // it's turned on in another place: decisions/2026-12-17-accessibility-prompt-27-3.md.)
+    var lacksAccess: HostStep? {
+        guard !sys.trusted else { return nil }
+        if #available(macOS 27.3, *) { return .protection }
+        return .accessibility
+    }
     // `wanted`: the newest pick's that waits for it; none waits (`picks`): it finishes by itself, out of sight.
     // `ahead`: nobody's pick, made before one.
     // `closes`: its row was closed meanwhile.
@@ -302,11 +311,15 @@ final class HostEngine {
         opening[id] = o
         o.ahead = ahead
         Task {
-            if let h = hosts[id] { drop(h); letGo(h) } // (its window or its app gone unheard)
-            let outcome: Outcome = switch target {
-            case .safariWindow(let profile, let role): await openSafari(id, profile, role, rect: rect, for: o)
-            case .browserWindow: await openBrowser(target, rect: rect, for: o)
-            case .app: await start(target, rect: rect, takeOutside: takeOutside)
+            let outcome: Outcome
+            if recovery != nil { await recovered() } // (it may be there still, from a Margin that ended)
+            if let h = live(id) { outcome = .ready(h) } else {
+                if let h = hosts[id] { drop(h); letGo(h) } // (its window or its app gone unheard)
+                outcome = switch target {
+                case .safariWindow(let profile, let role): await openSafari(id, profile, role, rect: rect, for: o)
+                case .browserWindow: await openBrowser(target, rect: rect, for: o)
+                case .app: await start(target, rect: rect, takeOutside: takeOutside)
+                }
             }
             opening[id] = nil
             o.outcome = outcome
@@ -413,7 +426,7 @@ final class HostEngine {
     private func start(_ target: HostTarget, rect: CGRect?, takeOutside: Bool, again: Bool = true) async -> Outcome {
         let id = target.id, t0 = sys.now(), was = inFront
         guard case .app(let bundle) = target else { return .failed(.window, "not an app") }
-        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         late[bundle]?.closes = false
         await closing[bundle]?.value
         while !sys.running(bundleId: bundle).isEmpty, sys.running(bundleId: bundle).allSatisfy({ !sys.processRuns(pid: $0.pid) }), sys.now() - t0 < 3 { await sys.sleep(options.every) }
@@ -475,7 +488,7 @@ final class HostEngine {
             if !byMargin { if marked { goesHome(app, from) } } else if sys.processRuns(pid: pid), opening[id]?.closes != true { awaitsLate(id, bundle) }
             if isFront(pid), !quitting { await afterLoss() } // (in front with nothing to show: the keys back)
             if byMargin, !sys.processRuns(pid: pid) { launched[pid] = nil; saveMarker(); endedByItself(id, bundle) }
-            return sys.processRuns(pid: pid) ? .failed(.window, "showed no window") : .failed(.launch, "quit while it was starting")
+            return sys.processRuns(pid: pid) ? .failed(.window, "showed no window") : .failed(.ended, "quit while it was starting")
         }
         let h = Host(id: id, target: target, app: app, byMargin: byMargin, ax: ax, window: found, at: sys.now())
         h.bundle = { [sys] in sys.bundleURL(pid: pid) }
@@ -496,7 +509,7 @@ final class HostEngine {
         let placed = await place(h)
         await readButtons(h)
         await offStages(pid)
-        guard hosts[id] === h else { return .failed(.launch, "quit while it was starting") }
+        guard hosts[id] === h else { return .failed(.ended, "quit while it was starting") }
         if !ran { leavesFull(h, within: 2) }
         count("opened")
         emit(.opened(id, ms: ms(t0)))
@@ -3543,9 +3556,9 @@ final class HostEngine {
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }
         missing(seen.filter { h in !h.isPage && !list.contains { $0.number == h.window } })
-        let tops = left == now ? [] : overTop(list, seen).filter { w in !past.contains { $0.number == w.number } }
+        let tops = left == now ? [] : overTop(list, seen)
         for w in tops where (popovers[w.number] ?? nil) == nil { popovers[w.number] = NSEdgeInsets() } // (all of its window: nothing's asked of its browser)
-        letThrough(left == now ? [] : past + tops)
+        letThrough(left == now ? [] : past + tops.filter { w in !past.contains { $0.number == w.number } })
         letInFront(left == now ? nil : extra)
         if loose { restack?() }
         if let stray { strayed(stray) }
@@ -3644,6 +3657,7 @@ final class HostEngine {
             }
         }
         pollSafari()
+        keepsRecord()
         if !leaving.isEmpty { closeLeaving() }
         if !asleep.isEmpty { Task { await wake() } }
         look()
@@ -3725,22 +3739,40 @@ final class HostEngine {
         for pid in keeping { launched[pid] = nil }
         saveMarker(quitAsked: true)
     }
-    // (`quitAsked`: at the quit, the person's own given back by then.)
-    func saveMarker(quitAsked: Bool = false) {
+    // (`quitAsked`: at the quit, the person's own given back by then. `cutShort`: not all of them, the quit given up waiting for:
+    // what's left was asked all the same, so the next start opens no window for it, as it does after an end without a quit.)
+    func saveMarker(quitAsked: Bool = false, cutShort: Bool = false) {
         guard let marker else { return }
         let apps = launched.values.sorted { $0.pid < $1.pid }.map { HostMarker.App(pid: $0.pid, bundleId: $0.bundleId, launchedAt: $0.launchedAt, quitAsked: quitAsked ? true : nil) }
-        let theirs = quitAsked ? [] : hosts.values.filter { !$0.byMargin && !$0.isPage }.sorted { $0.pid < $1.pid }.map { h in
+        let theirs = quitAsked && !cutShort ? [] : hosts.values.filter { !$0.byMargin && !$0.isPage }.sorted { $0.pid < $1.pid }.map { h in
             HostMarker.Window(number: h.window, pid: h.pid, appLaunchedAt: h.app.launchedAt, bundleId: h.app.bundleId, personApp: true, frame: h.original, originalSpace: h.cameFrom, resizable: h.resizable)
         }
-        guard !apps.isEmpty || !theirs.isEmpty else { try? FileManager.default.removeItem(at: marker); return }
-        _ = HostMarker(pid: own, apps: apps, windows: theirs).write(marker)
+        guard !apps.isEmpty || !theirs.isEmpty else { recorded = []; try? FileManager.default.removeItem(at: marker); return }
+        recorded = quitAsked ? [] : pagesNow
+        _ = HostMarker(pid: own, apps: apps, windows: theirs, pages: recorded.isEmpty ? nil : recorded, backAt: tookBackAt).write(marker)
     }
-    // A Margin that ended without its quit left its apps with no Dock icon: they quit. The person's own that it had taken in
-    // get back what they had.
+    // Its pages' windows, for the next Margin should this one end without its quit. (Not one with its browser's toolbar in for a
+    // moment: its next pick makes a window round its page anew.)
+    private var recorded: [HostMarker.Page] = []
+    private var tookBackAt: Double?
+    var openItems: ((HostID) -> [String])? // the items open in a page's window
+    private var pagesNow: [HostMarker.Page] {
+        hosts.values.filter { $0.isPage && lent?.id != $0.id }.sorted { $0.window < $1.window }.compactMap { h in
+            guard let copy = h.copy, let at = h.target.copyWindow else { return nil }
+            return HostMarker.Page(number: h.window, pid: h.pid, browser: h.target.itemPage?.browser, profile: at.profile, item: h.target.itemPage?.item, role: at.role.description, copy: copy, top: h.popupTop ?? h.top, items: (openItems?(h.id) ?? back.first { $0.number == h.window }?.items ?? []).sorted())
+        }
+    }
+    func keepsRecord() { if marker != nil, !quitting, closing.isEmpty, recorded != pagesNow { saveMarker() } }
+
+    // What a Margin that ended without its quit left is taken back, nothing of it lost: the apps it had started are Margin's still,
+    // out of sight until they're picked, and its pages stay in the windows they're in (`takesBack`). Asked to quit, as they were
+    // before 2026-12-28, they took a half-written form or a running command with them. The person's own that it had taken in get
+    // back what they had.
     func recover() async {
         guard let marker, let left = HostMarker.read(marker) else { return }
         guard left.pid == own || !sys.processRuns(pid: left.pid) else { return }
         leftOver = left.pids
+        let back = left.isTakenBack()
         for w in left.windows where w.personApp == true {
             guard let bundle = w.bundleId, closing[bundle] == nil, case let app = HostApp(pid: w.pid, bundleId: bundle, launchedAt: w.appLaunchedAt), app.identifies(sys.app(pid: w.pid)) else { continue }
             note("\(bundle): the person's, taken in by a Margin that ended: as it was")
@@ -3757,7 +3789,14 @@ final class HostEngine {
             // (Asked as that Margin quit, and still here: it lives on in the menu bar, or waits for an answer. It's still one
             // Margin started, to be shown again: else its row said it's open outside Margin, for good.)
             if a.quitAsked == true { note("\(a.bundleId): ran on after the last Margin's quit: Margin's still"); launched[a.pid] = app; continue }
-            note("\(a.bundleId): left by a Margin that ended: quit")
+            if back {
+                note("\(a.bundleId): left by a Margin that ended: taken back")
+                (launched[a.pid], tookBackAt) = (app, Date().timeIntervalSince1970)
+                // (Its window would lie over Margin's. A browser's are known, and stay under it.)
+                if a.bundleId != options.safariBundle, !HostTarget.isItemBrowser(bundle: a.bundleId) { goesUnder(app) }
+                continue
+            }
+            note("\(a.bundleId): left by a Margin that ended soon after it took it back: quit")
             // (Picked meanwhile, it's waited for and started again.)
             closing[a.bundleId] = Task {
                 if await !quits(a.pid, within: options.quitWait), app.identifies(sys.app(pid: a.pid)) { launched[a.pid] = app }
@@ -3765,10 +3804,18 @@ final class HostEngine {
                 if closing.isEmpty { saveMarker() }
             }
         }
+        if back { takesBack((left.pages ?? []).filter { launched[$0.pid] != nil }) }
         // (Its Safari is waited for, and the record stays so long: what looks at Safari as Margin starts took it for the person's,
         // and a message to one that's going has macOS start another, `SafariDispatch`.)
         await closing[options.safariBundle]?.value
         if closing.isEmpty { saveMarker() }
+    }
+    private func goesUnder(_ app: HostApp) {
+        closing[app.bundleId] = Task {
+            _ = await sys.accessibility().setHidden(true, for: app)
+            closing[app.bundleId] = nil
+            if closing.isEmpty { saveMarker() }
+        }
     }
     // What the last Margin left, by its record: not the person's on Margin's Desktop (OwnDesktop `held`).
     private(set) var leftOver: Set<pid_t> = []

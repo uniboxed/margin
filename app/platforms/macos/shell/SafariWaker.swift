@@ -100,8 +100,7 @@ final class SafariWaker {
             wokenLinkedAt[p] = nil
             Task { [weak self] in await self?.closeWoken(p, why: " (left open: closed later)") }
         }
-        guard options.closesRestoredSafariWindows else { return }
-        guard let pid = startedRun() else { return }
+        guard let pid = startedRun(), closesRestored(pid) else { return }
         // (Each profile's first link of the run noted at the first look that finds it, a window asked of it or not.)
         for p in links.safariProfiles() { _ = firstLink(p) }
         for p in links.safariProfiles() where !session.requesting.contains(p) {
@@ -131,6 +130,8 @@ final class SafariWaker {
 
     // The Safari Margin started (no Dock icon): its bundle, nil if none runs.
     private func startedSafari() -> String? { options.safariBundles.sorted().first { engine.launchedPid(bundleId: $0) != nil } }
+    // (Never in one that ran on from the last Margin: its windows are the pages it had open.)
+    private func closesRestored(_ pid: pid_t) -> Bool { options.closesRestoredSafariWindows && !engine.ranOn(pid) }
     // ...its pid, the run the sweep's notes are of (a new run: forgotten).
     private func startedRun() -> pid_t? {
         let pid = startedSafari().flatMap { engine.launchedPid(bundleId: $0) }
@@ -147,7 +148,7 @@ final class SafariWaker {
     // Margin's own and the ones opened to wake it: the ones Safari restored from its last session, to close (once per run;
     // nil: none). The rule is margin-core's (session/restored.rs).
     private func restoredToClose(_ p: String) -> [Int]? {
-        guard options.closesRestoredSafariWindows, startedRun() != nil, let epoch = links.linkEpoch(of: p) else { return nil }
+        guard let pid = startedRun(), closesRestored(pid), let epoch = links.linkEpoch(of: p) else { return nil }
         let first = firstLink(p)
         let ours = Set(session.safariWindows.values).union(session.made_).union(wokenByMenu[p] ?? []) // (every role's window: main's, a card's, a pane's)
         let answer = SessionRules.call(["rule": "restoredSweep", "epoch": epoch, "first": first ?? NSNull(), "swept": swept.contains(p),
@@ -165,7 +166,7 @@ final class SafariWaker {
     // screen, closed by the sweep just after the ask, was taken for Margin's (2026-12-05 17:17:49: "its window 149429
     // not listed by the window server (gone?)" at its place, the open failed, Safari quit). Each wait ends on its evidence.
     private func closeRestored(_ p: String) async {
-        guard options.closesRestoredSafariWindows, startedSafari() != nil, let pid = startedRun() else { return }
+        guard let pid = startedRun(), closesRestored(pid) else { return }
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
         _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
@@ -185,6 +186,11 @@ final class SafariWaker {
              + "in \(secs(since: started)) s, before Margin's own window is asked")
     }
 
+    // Margin's extension is turned off in Safari, as last read while a copy was waited for: read first after this long, and
+    // again as often. And how long that wait lasts before its loader says so.
+    private(set) var extensionOff = false
+    private static let extensionLook = 5.0, slowAfter = 10.0
+
     // A profile's copy linked, waking it through Safari's menu if it has no window. Evidence decides, time only paces
     // (Tirth, 2026-11-17: "time only paces retries and drives feedback"): its link taken the moment it comes (never a
     // fixed wait first); Safari's menu pressed once Safari's own copies have had their turn (a copy of a window it
@@ -196,6 +202,9 @@ final class SafariWaker {
     // `wakeIf`: asked right before each press and at each look; false: not woken, or no longer waited for.
     func linked(_ profile: String?, wakeIf wanted: (() -> Bool)? = nil) async -> Bool {
         let p = session.resolve(profile)
+        extensionOff = false
+        var readAt = now() + Self.extensionLook, slow = false
+        defer { if slow { session.sayLinkSlow(false) } }
         if menuRun != nil { refreshMenuRun() }
         if links.safariProfiles().contains(p) {
             linkedProfile(p)
@@ -260,6 +269,17 @@ final class SafariWaker {
                 note("Safari quit while its profile's copy was waited for (\(secs(since: started)) s)")
                 return false
             }
+            // (Margin's extension turned off in Safari: no copy of it will ever link. Read once its link is late, as macOS says it
+            // for Safari as a whole, not for one profile; on, or not known: waited for on.)
+            if extensionOff {
+                note("a Safari profile not linked: Margin's extension is turned off in Safari: not waited for (\(secs(since: started)) s)")
+                return false
+            }
+            if now() >= readAt {
+                readAt = now() + Self.extensionLook
+                session.readSafariExtension { [weak self] on in if on == false { self?.extensionOff = true } }
+            }
+            if !slow, now() - started >= Self.slowAfter { slow = true; session.sayLinkSlow(true) }
             let t = now()
             let opened = engine.wokenWindows(bundleId: safariIdentifier, profile: p) - seenBefore // (also parks them out of sight now)
             // (A copy that linked before and lost its link, a window Margin made of its profile still hosted: it links again
@@ -329,7 +349,7 @@ final class SafariWaker {
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
             // (Which of its windows is the press's, for the sweep to leave alone: a restored one can be listed first.)
-            if options.closesRestoredSafariWindows {
+            if let pid = startedRun(), closesRestored(pid) {
                 _ = await session.wait(1.5) { !self.engine.wokenCopies(profile: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
             }
             await closeRestored(p)

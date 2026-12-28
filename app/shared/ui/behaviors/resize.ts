@@ -118,7 +118,7 @@ export function installResize(rt: Rt) {
   // The host told a change of the width began, or is over: over only after the page's place at the last width was
   // measured and reported (now, not at the next frame), so what the host does then is done once, for that place.
   const tell = (on: boolean) => {
-    if (!on) view.flushLayout?.();
+    if (on) rt.next?.still(); else view.flushLayout?.();
     rt.resizePage(on);
     rt.host.perform?.('sidebar.resizing', { on });
   };

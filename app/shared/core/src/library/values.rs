@@ -12,6 +12,7 @@
 //! [`diff_values`] is `diff` over values as JSON, for the import (LT:934: the values read from the store against the
 //! values the rules give back), where one side wasn't written by the rows.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -137,7 +138,7 @@ fn opt(o: &mut Map<String, Value>, key: &str, v: Option<&str>) {
     }
 }
 
-/// LT:141: `{ name, emoji, color, order: i, browser, profile, theme?, background? }`.
+/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background? }`.
 #[derive(PartialEq)]
 struct SpaceRow<'a> {
     name: &'a str,
@@ -146,6 +147,7 @@ struct SpaceRow<'a> {
     order: Num,
     browser: &'a str,
     profile: Option<&'a str>,
+    profiles: &'a BTreeMap<Str, Str>,
     theme: Option<&'a str>,
     background: Option<&'a Background>,
 }
@@ -159,6 +161,10 @@ impl Row for SpaceRow<'_> {
         o.insert("order".into(), self.order.value());
         o.insert("browser".into(), self.browser.into());
         o.insert("profile".into(), self.profile.map_or(Value::Null, Value::from));
+        if !self.profiles.is_empty() {
+            let kept = self.profiles.iter().map(|(b, p)| (b.to_string(), Value::from(&**p)));
+            o.insert("profiles".into(), Value::Object(kept.collect()));
+        }
         opt(&mut o, "theme", self.theme);
         if let Some(b) = self.background {
             o.insert("background".into(), b.value());
@@ -410,6 +416,7 @@ fn space_rows(s: &LibState) -> Rows<'_, SpaceRow<'_>> {
                     order: Num(i as f64),
                     browser: &sp.browser,
                     profile: sp.profile.as_deref(),
+                    profiles: &sp.profiles,
                     theme: sp.theme.as_deref().filter(|t| theme_id_ok(t)),
                     background: sp.background.as_deref(),
                 },

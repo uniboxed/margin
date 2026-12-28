@@ -249,8 +249,68 @@ for (const [engineName, engine] of ENGINES) {
         const s = (await saves()).slice(n);
         assert.deepEqual(s.map((p) => p.spaceId).sort(), ['personal', 'studio', 'work'].sort());
         assert.ok(s.every((p) => JSON.stringify(p.background) === JSON.stringify(mine)));
-        assert.equal((await parts())!.all.text, 'Used for all spaces');
+        assert.equal((await parts())!.all.text, 'Undo for All Spaces');
         await apply();
+      });
+
+      await t.test('Use for All Spaces taken back: by its own button, by ⌘Z, by Escape; no colour picked: the space\'s own colour', async () => {
+        const looks = () => ev(() => Object.fromEntries((__rt.mock.state.spaces as { id: string, color: string, background?: unknown }[]).map((sp) => [sp.id, [sp.background ?? null, sp.color]])));
+        // (The state having the colours too, as Margin.app's has.)
+        const have = async () => {
+          for (const p of await saves()) await ev((x) => { const sp = (__rt.mock.state.spaces as any[]).find((one) => one.id === x.spaceId); sp.background = x.background; if (x.color) sp.color = x.color; }, p);
+          await ev(() => T.rtSentClear());
+        };
+        await page.keyboard.press('Escape');
+        await have();
+        await ev(() => { for (const [i, sp] of (__rt.mock.state.spaces as any[]).entries()) { sp.color = ['#111111', '#222222', '#333333'][i]; sp.background = i ? { colors: [sp.color], wheel: 'analogous', intensity: 0.5, texture: 'dots', amount: 0.5, appearance: 'auto' } : null; } T.rtChange('setBackground', 'personal', null); });
+        const before = await looks();
+        await openFromMenu();
+        await click((await parts())!.all);
+        await have();
+        assert.deepEqual(Object.values(await looks()), [[null, '#111111'], [null, '#111111'], [null, '#111111']], 'as this space looks: its own colour, no background');
+        await click((await parts())!.all);
+        await have();
+        assert.deepEqual(await looks(), before, 'its button takes it back');
+        assert.equal((await parts())!.all.text, 'Use for All Spaces');
+        await click((await parts())!.swatches[2]);
+        await click((await parts())!.all);
+        await page.keyboard.press('ControlOrMeta+z');
+        await have();
+        const own = (await looks()) as Record<string, unknown[]>;
+        assert.deepEqual([own.work, own.studio], [before.work, before.studio], '⌘Z: the others as they were');
+        await click((await parts())!.all);
+        await click((await parts())!.swatches[3]);
+        await click((await parts())!.all);
+        await page.keyboard.press('Escape');
+        await have();
+        assert.deepEqual(await looks(), before, 'Escape: every space as it was before the panel');
+      });
+
+      await t.test('the slider and the dial with no colour picked: they start from the space\'s own colour', async () => {
+        await openFromMenu();
+        assert.equal((await parts())!.empty, true);
+        const slider = (await parts())!.slider;
+        await page.mouse.click(slider.x + slider.width * 0.9, slider.y + slider.height / 2);
+        const [first] = await saves();
+        assert.deepEqual([first.background.colors, first.color], [['#111111'], '#111111'], 'drawn in the colour the space has');
+        assert.ok(first.background.intensity > 0.85);
+        await page.keyboard.press('ControlOrMeta+z');
+        await click((await parts())!.dial);
+        assert.deepEqual([(await saves()).at(-1).background.colors, (await saves()).at(-1).background.amount], [['#111111'], 0.25]);
+        await page.keyboard.press('ControlOrMeta+z');
+        await click((await parts())!.plus);
+        assert.deepEqual((await saves()).at(-1).background.colors, ['#111111'], '+ too');
+        await page.keyboard.press('ControlOrMeta+z');
+        await click((await parts())!.appearance[2]);
+        assert.deepEqual((await saves()).at(-1).background.colors, [], 'light or dark alone picks none');
+      });
+
+      await t.test('every part of the panel is inside it', async () => {
+        const p = (await parts())!;
+        const { x, y, width, height } = p.panel;
+        for (const b of [p.field, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
+          assert.ok(b.x >= x + 8 && b.x + b.width <= x + width - 8 && b.y >= y + 8 && b.y + b.height <= y + height, JSON.stringify([b, p.panel]));
+        }
       });
 
       await t.test('Escape: what the space had when it opened (none), and closed', async () => {

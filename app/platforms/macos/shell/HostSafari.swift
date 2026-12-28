@@ -51,14 +51,14 @@ extension HostEngine {
 
     private func startSafari(for id: HostID?) async -> SafariStart {
         let bundle = options.safariBundle, t0 = sys.now()
-        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         await recovered()
         await closing[bundle]?.value
         // (One that ended is still listed for a moment.)
         while !sys.running(bundleId: bundle).isEmpty, runningSafari == nil, sys.now() - t0 < 3 { await sys.sleep(options.every) }
         if let app = runningSafari {
             guard launched[app.pid]?.identifies(app) == true else { return .failed(.outside, "\(bundle) is already open outside Margin. Its windows were left in place.") }
-            return .on(take(app, pinned: SafariBare.pinnedIdentifiers(arguments: sys.processArguments(pid: app.pid) ?? []).isEmpty == false))
+            return .on(take(app, pinned: isPinned(app)))
         }
         await letsGo(id, bundle)
         guard !quitting else { return .failed(given.step, given.why) }
@@ -97,6 +97,35 @@ extension HostEngine {
         onBare?(pinned)
         return run
     }
+    // The windows a Margin that ended without its quit had its pages in, its browsers running on: Margin's as they were, each
+    // shown again at its item's next pick, its page as it was left. The session is told which is whose (`cameBack`). A
+    // preview's, whose card is gone, closes.
+    func takesBack(_ pages: [HostMarker.Page]) {
+        guard sys.trusted else { return }
+        for p in pages {
+            guard let app = launched[p.pid], let target = p.target, let at = target.copyWindow, hosts[target.id] == nil,
+                  sys.serverWindows(pid: p.pid)?.contains(where: { $0.number == p.number }) == true else { continue }
+            if at.role == .card { leaving.append(Leaving(profile: at.profile, copy: p.copy, pid: p.pid, window: p.number)); continue }
+            let first = !hosts.values.contains { $0.pid == p.pid }, ax: HostAX
+            if case .safariWindow = target {
+                guard app.bundleId == options.safariBundle else { continue }
+                ax = (safari ?? take(app, pinned: isPinned(app))).ax
+            } else { ax = hosts.values.first { $0.pid == p.pid }?.ax ?? sys.accessibility() }
+            let h = Host(id: target.id, target: target, app: app, byMargin: true, ax: ax, window: HostWindow(number: p.number, fullScreen: false), at: sys.now())
+            (h.copy, h.top, h.bare) = (p.copy, p.top, target.itemPage != nil || safari?.pinned != true)
+            hosts[h.id] = h
+            back.append(p)
+            if first, !h.isSafari { hasWindow?(p.pid); watch(p.pid) }
+            note("\(h.id): its window \(p.number) taken back")
+        }
+        guard !back.isEmpty else { return }
+        stays?()
+        restack?()
+        cameBack?(back)
+    }
+    // Whether it's a browser that ran on from the last Margin: what's open in it wasn't opened again by itself.
+    func ranOn(_ pid: pid_t) -> Bool { leftOver.contains(pid) }
+    private func isPinned(_ app: HostApp) -> Bool { !SafariBare.pinnedIdentifiers(arguments: sys.processArguments(pid: app.pid) ?? []).isEmpty }
     // It quit by itself.
     func safariQuit() {
         guard let run = safari else { return }
@@ -130,7 +159,7 @@ extension HostEngine {
         var gave = false
         let linked = await safariLinked?(profile) { if givenUp() { gave = true }; return !gave } == true
         guard !gave, !givenUp() else { return .failed(given.step, given.why) }
-        guard linked else { return .failed(.window, "Safari's extension didn't link") }
+        guard linked else { return safariExtensionOff?() == true ? .failed(.extensionOff, "Margin's extension is off in Safari") : .failed(.link, "Safari's extension didn't link") }
         let linkedIn = ms(t0)
         return await run.asks.take {
             guard !givenUp() else { return .failed(given.step, given.why) }
@@ -189,7 +218,7 @@ extension HostEngine {
         let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
         let t1 = sys.now()
         guard let made = role == .main ? await requestSafariWindow?(profile) : await requestRoleWindow?(profile, role) else {
-            return givenUp() ? .failed(given.step, given.why) : .failed(.window, "Safari's extension wasn't asked for a window (no link)")
+            return givenUp() ? .failed(given.step, given.why) : .failed(.link, "Safari's extension wasn't asked for a window (no link)")
         }
         var number: Int?
         let t2 = sys.now() // (the ask can wait for a link that went down)
@@ -656,20 +685,17 @@ extension HostEngine {
         guard closing[options.safariBundle] == nil, let app = runningSafari else { return nil }
         return HostSafariRun(pid: app.pid, hosting: launched[app.pid]?.identifies(app) == true, hosted: hosts.values.contains { $0.pid == app.pid })
     }
-    // The person's own Safari quit, as they answered, and started again as Margin's.
-    func restartSafari(pid: pid_t) async -> HostSafariRestart {
-        guard !quitting else { return .notRestarted("Margin quits") }
-        guard let app = runningSafari, app.pid == pid else { return .notRestarted("that Safari isn't running any more") }
-        guard launched[pid] == nil else { return .notRestarted("Margin hosts it already") }
-        let t0 = sys.now()
-        guard sys.terminate(pid: pid) else { return .notRestarted("it didn't take the quit ask") }
-        while sys.processRuns(pid: pid), sys.now() - t0 < options.quitWait { await sys.sleep(options.lookEvery) }
-        guard !sys.processRuns(pid: pid) else { return .notRestarted("it didn't quit within \(Int(options.quitWait)) s") }
-        switch await safariOn() {
-        case .on(let run): note("Safari restarted as Margin's in \(ms(t0)) ms"); return .restarted(run.app.pid)
-        case .failed(.outside, _): return .notRestarted("Safari was opened independently during the restart")
-        case .failed(_, let why): return .notRestarted("it quit, and " + why)
-        }
+    // Margin's own Safari in front for the person, a window of its own to do something in (its Extensions settings), until
+    // they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts.
+    func safariForPerson() async {
+        guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow else { return }
+        let pid = run.app.pid, t0 = sys.now()
+        note("Safari in front for the person")
+        run.asksNow = true
+        defer { run.asksNow = false }
+        _ = sys.unhide(pid: pid)
+        _ = await run.ax.frontmost(pid: pid) { true }
+        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) { await sys.sleep(0.5) }
     }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool {
         guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle, app.identifies(sys.app(pid: pid)),

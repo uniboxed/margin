@@ -164,7 +164,7 @@ extension Shell {
         let summary = quitSummary()
         let rows = quitRows()
         // (No app hosted: the counts' note alone, as before. Apps hosted: the tabs' note and the list.)
-        let prompt = QuitPrompt(note: rows.isEmpty ? summary.note : QuitAppRow.words(tabs: summary.tabs, rows: rows).note, tabs: summary.tabs, apps: rows, harness: options.harness)
+        let prompt = QuitPrompt(note: rows.isEmpty ? summary.note : QuitAppRow.words(tabs: summary.tabs, rows: rows).note, tabs: summary.tabs, apps: rows, look: over.look, harness: options.harness)
         quitPrompt = prompt
         // (The window of Margin's that had the keys, if Margin is the active app: it has them again after a Cancel.)
         let hadKeys = options.harness ? nil : NSApp.keyWindow

@@ -534,6 +534,7 @@ pub fn mac_written(command: AppCommand) -> &'static [&'static str] {
 /// app/shared/ui/settings-form.ts draws it): `defaults`, each command the OS has by its name, and its default;
 /// `readAsDefault`, by command, the combinations a copy may have saved that the keys read as that default there
 /// ([`bindings_from`]: on Windows, the Mac-written ones), so Settings shows the key that's held, not the text saved.
+/// `reserved`: the menu's own combinations ([`reserved`]), which no field takes.
 /// The one copy of the defaults the page gets: it has none of its own (tests/fixtures/shortcut-defaults.json ties
 /// the extension's own copy, used while Margin.app isn't linked, to these).
 pub fn settings_defaults(os: Os) -> serde_json::Value {
@@ -549,7 +550,48 @@ pub fn settings_defaults(os: Os) -> serde_json::Value {
             read.insert(command.name().into(), written.into());
         }
     }
-    serde_json::json!({ "defaults": out, "readAsDefault": read })
+    let kept: Vec<_> =
+        reserved(os).iter().map(|(combo, name)| serde_json::json!({ "combo": combo, "name": name })).collect();
+    serde_json::json!({ "defaults": out, "readAsDefault": read, "reserved": kept })
+}
+
+/// The combinations of the menu's own commands on an OS (the Mac's: MarginWindow.swift `MarginMenu`, a quick window's
+/// ⌘O), each with its name as the menu says it: a shortcut recorded in Settings can't be one of them. A hot key of
+/// Margin's comes before every app's menu, so Copy or Quit taken for one would be gone in all of them.
+pub fn reserved(os: Os) -> &'static [(&'static str, &'static str)] {
+    match os {
+        Os::MacOs => &[
+            ("Meta+KeyN", "New Window"),
+            ("Meta+KeyW", "Close Tab"),
+            ("Shift+Meta+KeyW", "Close Window"),
+            ("Meta+KeyQ", "Quit"),
+            ("Alt+Meta+KeyQ", "Quit"),
+            ("Meta+KeyH", "Hide"),
+            ("Alt+Meta+KeyH", "Hide Others"),
+            ("Meta+KeyM", "Minimize"),
+            ("Meta+Comma", "Settings"),
+            ("Ctrl+Meta+KeyF", "Enter Full Screen"),
+            ("Ctrl+Meta+KeyS", "Toggle Sidebar"),
+            ("Meta+KeyO", "Open in Space"),
+            ("Meta+KeyC", "Copy"),
+            ("Meta+KeyV", "Paste"),
+            ("Meta+KeyX", "Cut"),
+            ("Meta+KeyA", "Select All"),
+            ("Meta+KeyZ", "Undo"),
+            ("Shift+Meta+KeyZ", "Redo"),
+            ("Meta+Backquote", "the next window"),
+        ],
+        Os::Windows => &[
+            ("Ctrl+KeyN", "New Window"),
+            ("Alt+F4", "Close Window"),
+            ("Ctrl+KeyC", "Copy"),
+            ("Ctrl+KeyV", "Paste"),
+            ("Ctrl+KeyX", "Cut"),
+            ("Ctrl+KeyA", "Select All"),
+            ("Ctrl+KeyZ", "Undo"),
+            ("Ctrl+KeyY", "Redo"),
+        ],
+    }
 }
 
 /// Safari's own sidebar key, Margin's sidebar key too there (ShellSafariSidebar.swift: Safari's sidebar kept closed
@@ -647,11 +689,13 @@ fn with_code(combo: Combo, code: &str) -> Option<Combo> {
 /// Margin's own settings as the `keys` shape ([`bindings_from`]'s `{ command: [combination] }`): the ones its
 /// Settings page shows and edits (app/shared/ui/settings-form.ts), read as it reads them. A field with a combination
 /// saved names its command(s) with it; `appKeys`' `''` names them with none (turned off); anything else (none saved,
-/// not a combination, a numbered key's without a digit, an arrow one's without an arrow, another shape) names nothing,
-/// so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
+/// not a combination, one with no ⌘, ⌥ or ⌃ (⇧ and a letter is typing), a numbered key's without a digit, an arrow one's
+/// without an arrow, another shape) names nothing, so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
 pub fn settings_keys(settings: &serde_json::Map<String, serde_json::Value>) -> HashMap<String, Vec<String>> {
     use serde_json::Value;
-    let combo = |v: Option<&Value>| v.and_then(Value::as_str).and_then(Combo::parse);
+    let combo = |v: Option<&Value>| {
+        v.and_then(Value::as_str).and_then(Combo::parse).filter(|c| c.modifiers() != Modifiers::SHIFT)
+    };
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     let navigation = settings.get("shortcuts").and_then(Value::as_object);
     for (field, command) in NAVIGATION_FIELDS {
@@ -1565,6 +1609,14 @@ mod tests {
                 assert_eq!(said["defaults"][command.name()], combo.text(), "{}", command.name());
             }
         }
+        // The menu's own combinations: each one a combination, and none a field's default (Settings refuses them).
+        for os in [Os::MacOs, Os::Windows] {
+            for (text, name) in reserved(os) {
+                assert_eq!(Combo::parse(text).map(|c| c.text()).as_deref(), Some(*text), "{name}");
+                let held = default_bindings(os).get(&c(text)).copied();
+                assert!(held.is_none_or(|c| c == AppCommand::NewWindow), "{name}: {held:?}");
+            }
+        }
         // A Mac-written combination saved: Windows binds its command's default for it, and Settings reads it so.
         for (name, texts) in win["readAsDefault"].as_object().into_iter().flatten() {
             let command = AppCommand::parse(name).unwrap_or(AppCommand::NewWindow);
@@ -1593,6 +1645,17 @@ mod tests {
             let other = settings(serde_json::json!({ "theme": "pixel", "sidebarPinnedOpen": true, "themes": {} }));
             assert_eq!(settings_bindings(&other, os), default_bindings(os), "{os:?}");
         }
+    }
+
+    #[test]
+    fn a_shortcut_that_is_only_typing_is_never_held() {
+        let s =
+            settings(serde_json::json!({ "sidebarShortcut": "Shift+KeyA", "shortcuts": { "nextTab": "Shift+KeyB" },
+            "appKeys": { "togglePin": "Shift+KeyD", "copyUrl": "Shift+Alt+KeyC" } }));
+        let b = settings_bindings(&s, Os::MacOs);
+        assert!(["Shift+KeyA", "Shift+KeyB", "Shift+KeyD"].iter().all(|t| command_of(&b, t).is_none()));
+        assert_eq!(command_of(&b, "Meta+KeyD"), Some(AppCommand::TogglePin), "its default holds, as Settings shows");
+        assert_eq!(command_of(&b, "Alt+Shift+KeyC"), Some(AppCommand::CopyUrl), "with ⌥ too it's a shortcut");
     }
 
     #[test]

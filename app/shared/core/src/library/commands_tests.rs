@@ -104,6 +104,10 @@ fn nothing_in_front() {
         "rename-tab",
         "duplicate-tab",
         "copy-url",
+        "reload",
+        "go-back",
+        "go-forward",
+        "reset-tab",
         "close-tab",
         "add-split",
         "flip-split",
@@ -204,7 +208,16 @@ fn a_plain_item_in_front() {
     assert_eq!(find(&list, "rename-tab").run, [("tab.rename", json!(7))]);
     assert_eq!(find(&list, "duplicate-tab").run, [("tab.duplicate", json!(7))]);
     assert_eq!(find(&list, "copy-url").run, [("tab.copyUrl", json!(7))]);
+    assert_eq!(find(&list, "reload").run, [("nav.reload", Value::Null)]);
+    assert_eq!(find(&list, "go-back").run, [("nav.back", Value::Null)]);
+    assert_eq!(find(&list, "go-forward").run, [("nav.forward", Value::Null)]);
+    assert!(!on(&list, "reset-tab"), "not a pin's");
     assert_eq!(find(&list, "close-tab").run, [("tab.close", json!(7))]);
+    // The ones that close something say so (ranking.rs: never first for a few letters).
+    let closing: Vec<&str> = list.iter().filter(|c| c.closes).map(|c| c.id.as_str()).collect();
+    assert_eq!(closing, ["close-tab", "clear-today", "close-pane", "close-window"]);
+    assert_eq!(command_json(find(&list, "close-tab"))["closes"], json!(true));
+    assert_eq!(command_json(find(&list, "pin")).get("closes"), None);
     assert_eq!(find(&list, "add-split").run, [("split.new", Value::Null)]);
     assert!(!on(&list, "flip-split") && !on(&list, "close-pane"), "not in a split");
     assert_eq!(find(&list, "reopen-closed").run, [("archive.restoreLast", Value::Null)]);
@@ -243,8 +256,23 @@ fn a_pinned_item_a_favorite_and_margins_own_page() {
     assert!(!ids(&list).iter().any(|id| id.starts_with("pin-to-folder") || id.starts_with("move-to-space")));
     assert_eq!(find(&list, "rename-tab").run, [("favorite.rename", json!("fav-mail"))]);
 
+    // Their own page shown: nothing to reset; gone elsewhere: back to it.
+    for (front, url, title, run) in [
+        ("t-news", "https://news.example/story", "Reset Pinned Tab", ("pin.reset", json!("p-news"))),
+        ("t-mail", "https://mail.example/inbox", "Reset Favorite", ("favorite.reset", json!("fav-mail"))),
+    ] {
+        assert!(!on(&seen(&s, Some(front)), "reset-tab"), "{front}: at its own page");
+        let mut gone = s.clone();
+        let k = gone.kept.get(front).unwrap().clone();
+        Rc::make_mut(&mut gone.kept).insert(front.into(), Rc::new(Item { url: url.into(), ..(*k).clone() }));
+        let list = seen(&gone, Some(front));
+        let reset = find(&list, "reset-tab");
+        assert_eq!((reset.title.clone(), reset.run.clone()), (vec![Part::Text(title.into())], vec![run]));
+        assert!(reset.words.contains(&"reset tab".to_owned()), "{:?}", reset.words);
+    }
+
     let list = seen(&s, Some("t-set"));
-    for id in ["pin", "favorite", "duplicate-tab", "copy-url", "add-split"] {
+    for id in ["pin", "favorite", "duplicate-tab", "copy-url", "add-split", "reload", "go-back", "go-forward"] {
         assert!(!on(&list, id), "{id}: not for Margin's Settings");
     }
     assert!(on(&list, "close-tab") && on(&list, "rename-tab"));
@@ -389,6 +417,10 @@ fn the_window_shown_and_its_text() {
     );
     let rules = c["list"].as_array().unwrap().iter().find(|x| x["id"] == "link-rules").unwrap();
     assert_eq!(rules["category"], json!("browsing"));
+    for (id, category) in [("settings-browser", "browser"), ("settings-brief", "brief")] {
+        let found = c["list"].as_array().unwrap().iter().find(|x| x["id"] == id).unwrap();
+        assert_eq!(found["category"], json!(category), "{id}");
+    }
     // Nothing in front: none named.
     let v: Value = serde_json::from_str(&format!("{{{}}}", super::text(&s, Some(1), &[]))).unwrap();
     assert_eq!((v["commands"]["item"].clone(), v["commands"]["row"].clone()), (Value::Null, Value::Null));

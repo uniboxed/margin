@@ -2,14 +2,16 @@
 // PipPanel.swift). The picture in picture itself is app/shared/ui/pip.ts; this is its line to the app:
 // - asked of the app (webkit.messageHandlers.margin, a promise of the reply): `appearance` (the system's materials on,
 //   before its style sheet is made: its glass), `hello` (each display's visible frame, and the place the last one rested
-//   at: `place`), and said: `frame` (the panel put at a box, every frame it moves), `shown` (the panel ordered in or
-//   out), `place` (where it rests now, kept by the app for the next one), `perform` (the person's buttons, `pip.*`, for
-//   the core), `log`;
+//   at: `place`; the theme's `look`, ui/own-tokens.ts), `themePackage` (that theme's, for its type), and said: `frame` (the
+//   panel put at a box, every frame it moves), `shown` (the panel ordered in or out), `place` (where it rests now, kept by
+//   the app for the next one), `perform` (the person's buttons, `pip.*`, for the core), `log`;
 // - told by the app (`marginPip.receive(json)`): `pip` (what it is; null: gone), `pipFrame` (a frame), `pipScreens` (the
 //   displays changed), `pipPinch` (the trackpad's magnify on it, as a scale since it began, `phase`, the fingers' place
 //   on screen), `pipDrag` (a press on it, its moves and its release: the pointer on screen and on the panel),
-//   `wheelPhase` (the trackpad's phases on it), `pipHover` (the pointer's place on it; none: it left).
+//   `wheelPhase` (the trackpad's phases on it), `pipHover` (the pointer's place on it; none: it left), `pipLook` (the
+//   theme's look, changed).
 import { createPip, type PipFrame, type PipView } from '../ui/pip.ts';
+import { lookFrom, type OwnLook } from '../ui/own-tokens.ts';
 import { type Box, type Place, placeFrom, screensFrom } from '../ui/pip-motion.ts';
 
 const bridge = (globalThis as any).webkit?.messageHandlers?.margin;
@@ -31,6 +33,23 @@ const pip = createPip({
   keep: (p) => { place = p; void post('place', { place: p }); },
 });
 
+// The theme's look, and its own type (its package's file of it: asked of the app once a theme).
+const typed = new Set<string>();
+function dress(look: OwnLook | null) {
+  pip.look(look);
+  const family = look?.font[0];
+  if (!look || !family || typed.has(look.theme)) return;
+  typed.add(look.theme);
+  void post('themePackage', { id: look.theme }).then((text) => {
+    const pkg = typeof text === 'string' ? JSON.parse(text) : null;
+    for (const f of pkg?.manifest?.fonts ?? []) {
+      if (f.family !== family || !pkg.files?.[f.file]) continue;
+      const bytes = Uint8Array.from(atob(pkg.files[f.file]), (c) => c.charCodeAt(0));
+      document.fonts.add(new FontFace(family, bytes, { weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}) }));
+    }
+  }).catch(() => {});
+}
+
 (globalThis as any).marginPip = {
   receive(json: string) {
     let msg: any;
@@ -38,6 +57,7 @@ const pip = createPip({
     switch (msg?.type) {
       case 'pipFrame': return pip.frame(msg as PipFrame);
       case 'pip': return pip.show(msg.pip && typeof msg.pip === 'object' ? msg.pip as PipView : null);
+      case 'pipLook': return dress(lookFrom(msg.look));
       case 'pipScreens': screens = screensFrom(msg.screens); return pip.screensChanged();
       case 'pipPinch': {
         const phase = msg.phase === 'began' || msg.phase === 'changed' || msg.phase === 'ended' ? msg.phase : null;
@@ -67,5 +87,6 @@ void (async () => {
   try { said = typeof hello === 'string' ? JSON.parse(hello) : hello; } catch {}
   screens = screensFrom(said?.screens);
   place = placeFrom(said?.place);
+  dress(lookFrom(said?.look));
   void post('ready');
 })();

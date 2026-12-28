@@ -32,22 +32,23 @@ export const graceOver = (s: Pick<MediaSource, 'playing' | 'pausedAt'>, now: num
 
 /**
  * The one background source the mini player shows, or null: nothing playing in the background, nor paused within
- * its grace. `activeTabId` (`activeBundleId` for a hosted app): what's in front, never shown.
+ * its grace. `activeTabId` (`activeBundleId` for a hosted app): what's in front, never shown; `activeTabIds`: all that's
+ * in sight (a split's panes).
  */
 export function selectBackgroundMedia(
   sources: readonly (MediaSource | null | undefined)[],
-  options: { activeTabId?: number | string | null, activeBundleId?: string | null, now?: number } = {},
+  options: { activeTabId?: number | string | null, activeTabIds?: readonly (number | string)[], activeBundleId?: string | null, now?: number } = {},
 ): MediaSource | null {
   return backgroundMedia(sources, options)[0] ?? null;
 }
 
 export function backgroundMedia(
   sources: readonly (MediaSource | null | undefined)[],
-  { activeTabId = null, activeBundleId = null, now = Date.now() }: { activeTabId?: number | string | null, activeBundleId?: string | null, now?: number } = {},
+  { activeTabId = null, activeTabIds = [], activeBundleId = null, now = Date.now() }: { activeTabId?: number | string | null, activeTabIds?: readonly (number | string)[], activeBundleId?: string | null, now?: number } = {},
 ): MediaSource[] {
   const eligible = sources.filter((s): s is MediaSource => {
     if (!s) return false;
-    if (s.source === 'tab' && activeTabId != null && s.tabId === activeTabId) return false;
+    if (s.source === 'tab' && s.tabId != null && (s.tabId === activeTabId || activeTabIds.includes(s.tabId))) return false;
     if (s.source === 'app' && activeBundleId && s.bundleId && s.bundleId === activeBundleId) return false;
     return !graceOver(s, now);
   });

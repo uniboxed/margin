@@ -2,7 +2,8 @@
 // Chromium, headless: in the top layer, in a closed shadow root, and a
 // hostile theme's stylesheet (adopted by the document, as in Margin.app's
 // overlay) can't hide, restyle or cover it: it stays on top and takes the
-// press. Escape cancels, and with no answer it cancels by itself.
+// press. Escape cancels, but what's open over the page first; it cancels by itself
+// a while after the last click or key, counting down.
 // Part of npm run test:theme.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,13 +15,13 @@ import type { createPreviewBar } from '../../app/shared/ui/theme-preview.ts';
 import { scaled } from '../support/wait.ts';
 
 // What the page below puts on its window: the preview bar it made, and what its buttons said.
-declare const P: { log: string[], make(ms: number): void, bar: ReturnType<typeof createPreviewBar> };
+declare const P: { log: string[], make(ms: number): void, busy: boolean, bar: ReturnType<typeof createPreviewBar> };
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
   stdin: {
     contents: `import { createPreviewBar } from './theme-preview.js';
-      window.P = { log: [], make(ms) { window.P.bar = createPreviewBar({ ms, onUse: () => P.log.push('use'), onCancel: (why) => P.log.push('cancel:' + why) }); } };`,
+      window.P = { log: [], busy: false, make(ms) { window.P.bar = createPreviewBar({ ms, busy: () => P.busy, onUse: () => P.log.push('use'), onCancel: (why) => P.log.push('cancel:' + why) }); } };`,
     resolveDir: fileURLToPath(new URL('../../app/shared/ui/', import.meta.url)),
   },
   bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'silent',
@@ -58,7 +59,7 @@ for (const [name, engine] of ENGINES) {
 
       await t.test('shown with Margin\'s words, the theme\'s name and author as text, cleaned', async () => {
         await page.evaluate(() => { P.make(60000); P.bar.show({ name: 'Evil‮txt.exe', version: '1.0.0', author: '<b>Me</b>', replaces: '0.9.0' }); });
-        assert.equal(await page.evaluate(() => P.bar.text()), 'Previewing “Eviltxt.exe” 1.0.0 by <b>Me</b>. Use this theme?Replaces version 0.9.0.');
+        assert.equal(await page.evaluate(() => P.bar.text()), 'Previewing “Eviltxt.exe” 1.0.0 by <b>Me</b>. Use this theme?Replaces version 0.9.0.It goes back by itself after 60 seconds without a click or a key.');
         assert.equal(await page.evaluate(() => document.querySelector('margin-preview-bar')?.matches(':popover-open')), true, 'in the top layer');
         assert.equal(await page.evaluate(() => document.querySelector('margin-preview-bar')?.shadowRoot), null, 'its shadow root is closed');
       });
@@ -82,9 +83,26 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => !!document.querySelector('margin-preview-bar')), false, 'and it\'s gone');
       });
 
-      await t.test('with no answer it cancels by itself', async () => {
-        await page.evaluate(() => { P.log.length = 0; P.make(300); P.bar.show({ name: 'A', version: '1.0.0' }); });
-        await page.waitForFunction(() => P.log.length > 0, null, { timeout: scaled(3000) });
+      await t.test('Escape with the command bar open: the command bar\'s, the preview stays; with the keys on the bar: the bar\'s', async () => {
+        await page.evaluate(() => { P.log.length = 0; P.busy = true; P.bar.show({ name: 'A', version: '1.0.0' }); (document.activeElement as HTMLElement).blur(); (window as any).heard = 0; document.addEventListener('keydown', () => { (window as any).heard++; }); });
+        await page.keyboard.press('Escape');
+        assert.deepEqual(await page.evaluate(() => [P.log, P.bar.shown, (window as any).heard]), [[], true, 1], 'the key goes on to what\'s open');
+        await page.evaluate(() => { P.bar.show({ name: 'A', version: '1.0.0' }); });
+        await page.keyboard.press('Escape');
+        assert.deepEqual(await page.evaluate(() => P.log), ['cancel:escape']);
+        await page.evaluate(() => { P.busy = false; });
+      });
+
+      await t.test('with no answer it cancels by itself, the end counted down; a click or a key starts the time again', async () => {
+        await page.evaluate(() => { P.log.length = 0; P.make(1200); P.bar.show({ name: 'A', version: '1.0.0' }); });
+        await page.waitForFunction(() => P.bar.text()?.includes('It goes back in 1 second.'), null, { timeout: scaled(3000) });
+        await page.keyboard.press('a');
+        assert.match((await page.evaluate(() => P.bar.text()))!, /It goes back (by itself after 1 seconds|in 2 seconds)/, 'a key: from the start again');
+        await page.waitForFunction(() => P.bar.text()?.includes('It goes back in 1 second.'), null, { timeout: scaled(3000) });
+        await page.mouse.click(5, 700);
+        assert.match((await page.evaluate(() => P.bar.text()))!, /It goes back (by itself after 1 seconds|in 2 seconds)/, 'a click too');
+        assert.deepEqual(await page.evaluate(() => P.log), []);
+        await page.waitForFunction(() => P.log.length > 0, null, { timeout: scaled(4000) });
         assert.deepEqual(await page.evaluate(() => P.log), ['cancel:timeout']);
       });
       await context.close();

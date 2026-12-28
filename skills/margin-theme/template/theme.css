@@ -320,6 +320,7 @@ m-page-toolbar, m-site-panel {
   --m-toolbar-background: var(--paper); --m-toolbar-color: var(--ink); --m-toolbar-radius: 0;
   font-family: ui-monospace, monospace;
 }
+m-site-panel { --accent: var(--accent-ink); } /* (its pressed rows are words in the accent) */
 m-page-toolbar { border-bottom: 2px solid var(--line); }
 m-page-toolbar .m-tool-url {
   background: var(--panel); color: var(--panel-ink); border: 2px solid var(--line);
@@ -432,13 +433,18 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
   transition: opacity var(--step), visibility 0s linear .12s;
 }
 .my-theme:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; transition: none; }
+/* An app opens in the system's own light or dark, which its space's can differ from (m-loader-scheme, set only then). */
+.my-theme :is(m-page-loader, m-pane-loader)[m-loader-scheme="light"] { --paper: #f3eee2; --dots: rgba(43, 35, 64, .11); --well: #ece5d6; --ink: #2b2340; --line: #2b2340; --green: #008751; }
+.my-theme :is(m-page-loader, m-pane-loader)[m-loader-scheme="dark"] { --paper: #1d1b36; --dots: rgba(255, 255, 255, .06); --well: #23204a; --ink: #eceaf7; --line: #35315e; --green: #00e436; }
 /* Margin's start (m-startup: Margin.app's own window while its default browser gets ready): the loader's dotted ground
    over the whole window, the meter alone (no app's icon, no words); held up, what's wrong under it. */
 .my-theme > m-startup { background: linear-gradient(var(--well), var(--well)) center / 246px 28px no-repeat, radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); color: var(--ink); font-size: 14px; }
 .my-theme > m-startup > [m-startup-spin] { display: none; }
 .my-theme > m-startup [m-startup-action] { border: 0; border-radius: 0; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); }
-/* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still. */
-.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .6; visibility: visible; pointer-events: none; transition: none; }
+/* Its item in another Margin window (m-page-state="elsewhere"), or not to be shown as it is: the card, still, its shapes
+   faded and its words to be read. */
+.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; transition: none; }
+.my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.opening-glass, .opening-icon, .opening-frame, .opening-caret) { opacity: .45; }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-fill { animation: none; transform: scaleX(0); }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening .opening-glass { animation: none; }
 .my-theme:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-head { white-space: normal; } /* (its words whole: wrapped above the bar) */
@@ -508,9 +514,10 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: 3px; background: var(--panel); color: var(--panel-ink); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge), 4px 2px 0 var(--shadow), 4px 6px 0 var(--shadow), 2px 4px 0 var(--shadow), 6px 4px 0 var(--shadow); opacity: round(down, min(1, calc(var(--g) * 3)), 0.34); will-change: transform, opacity; }
 .gesture::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 3px; background: currentColor; transform-origin: left center; transform: scaleX(round(down, var(--g), 0.25)); }
 .gesture .pix { width: 24px; height: 24px; margin-bottom: 3px; }
-.gesture.pull { top: 14px; left: 50%; margin-left: -22px; transform: translateY(round(down, calc((var(--g) - 1) * 42px), 3px)); }
-.gesture.swipe.back { left: 14px; top: 50%; margin-top: -22px; transform: translateX(round(down, calc((var(--g) - 1) * 45px), 3px)); }
-.gesture.swipe.forward { right: 14px; top: 50%; margin-top: -22px; transform: translateX(round(up, calc((1 - var(--g)) * 45px), 3px)); }
+.gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); margin-left: -22px; transform: translateY(round(down, calc((var(--g) - 1) * 42px), 3px)); }
+.gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); margin-top: -22px; transform: translateX(round(down, calc((var(--g) - 1) * 45px), 3px)); }
+.gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); margin-top: -22px; transform: translateX(round(up, calc((1 - var(--g)) * 45px), 3px)); }
 .gesture.swipe.forward .pix { transform: scaleX(-1); }
 .gesture.armed { background: var(--go); color: var(--on-go); animation: my-theme-gesture-blink .24s steps(2) 1; }
 .gesture.done { animation: none; opacity: 0; transition: opacity .3s steps(3) .2s, translate .3s steps(4); }
@@ -595,7 +602,9 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .editor-emoji, .editor-name { height: 32px; box-sizing: border-box; border: 0; padding: 0 10px; font: inherit; font-size: 14px; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); outline: none; border-radius: 0; }
 .editor-emoji:focus, .editor-name:focus { box-shadow: inset 0 0 0 2px var(--focus); }
 .editor-name::placeholder { color: var(--panel-muted); }
-.editor-emoji { width: 48px; text-align: center; }
+.editor-emoji { width: 48px; text-align: center; cursor: default; caret-color: transparent; }
+.editor-emoji::placeholder { color: var(--panel-muted); }
+.editor-emoji::selection { background: transparent; }
 .editor-name { flex: 1; min-width: 0; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; padding: 3px 0; }
 .swatch { --swatch: var(--ink); width: 22px; height: 22px; background: var(--swatch); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .2); clip-path: var(--notch); transition: transform var(--step); }
@@ -728,11 +737,14 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 /* A toggle: a notched box, a filled square inside when on. */
 .settings-form input.toggle { -webkit-appearance: none; appearance: none; flex-shrink: 0; width: 20px; height: 20px; padding: 0; margin: 0; cursor: pointer; transition: background-color var(--step); }
 .settings-form input.toggle:checked { background: var(--go); box-shadow: inset 0 0 0 2px var(--line), inset 0 0 0 4px var(--panel); }
-.setting-group { margin-top: 12px; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1.6; color: var(--panel-muted); text-transform: uppercase; }
-.setting-group:first-child { margin-top: 0; }
+.setting-group { display: flex; flex-direction: column; gap: 10px; }
+.setting-group + .setting-group { margin-top: 12px; }
+.group-label { margin: 0; font-family: 'Press Start 2P', monospace; font-size: 7px; font-weight: 400; line-height: 1.6; color: var(--panel-muted); text-transform: uppercase; }
+.setting .words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setting > :not(.words) { flex-shrink: 0; }
+.setting select { max-width: 50%; }
 .settings-form .help { margin: 0; font-size: 13px; line-height: 1.35; color: var(--panel-muted); }
 .settings-form .help.error { color: var(--red); }
-.settings-form .actions { display: flex; align-items: center; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   .tab.busy .fav, .eq i, .load-bar.on, .reload.loading .pix, .address .caret, .launcher-field .caret { animation: none !important; }
@@ -756,6 +768,8 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .settings-page { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: clamp(180px, 32%, 250px) minmax(0, 1fr); background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; color: var(--ink); }
 .settings-nav { overflow-y: auto; padding: 24px 12px; background: var(--paper); box-shadow: inset -2px 0 0 var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .settings-title { margin: 0 0 18px 8px; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--head); }
+.settings-search { width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 5px 9px; border: 0; border-radius: 0; outline: none; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); }
+.settings-search:focus { box-shadow: inset 0 0 0 2px var(--focus); }
 .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-category { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 18px; border: 0; border-radius: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; transition: transform var(--step); }
 /* The cursor: a stepped ▶ before the chosen one. */

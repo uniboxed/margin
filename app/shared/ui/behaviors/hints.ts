@@ -4,13 +4,14 @@ import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
-// One owner for both the label over a space and the floating control hint.
+// One owner for both the label over a space and the floating control hint. (Which spaces show theirs is the theme's:
+// Arcadia, as Arc, only its dots.)
 // Crossing an icon or keycap inside that control keeps the original dwell.
 export function installHints(rt: Rt) {
   const { view, doc } = rt;
   const compact = arcadiaBuilt(rt.themeInfo.id);
   if (!compact && !view.options.controlHints) return {};
-  const selector = compact ? '[data-help], .spaces[m-crowded] button.chip' : '[data-help]';
+  const selector = compact ? '[data-help], .spaces button.chip' : '[data-help]';
   const hover = hoverSelector(rt.host.windowHover);
   let hint: HTMLElement | null = null;
   let owner: HTMLElement | null = null;

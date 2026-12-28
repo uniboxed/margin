@@ -16,7 +16,7 @@ import type { TickKind } from './words.ts';
 export type FeedbackSetting = 'auto' | 'haptics' | 'sound' | 'off';
 export const FEEDBACK_SETTINGS: readonly FeedbackSetting[] = Object.freeze(['auto', 'haptics', 'sound', 'off']);
 export const FEEDBACK_NAMES: Readonly<Record<FeedbackSetting, string>> = Object.freeze({
-  auto: 'Automatic: haptics on a trackpad, a click with a mouse', haptics: 'Haptics only', sound: 'A click', off: 'Off',
+  auto: 'Automatic', haptics: 'Haptics only', sound: 'A click', off: 'Off',
 });
 /** The setting as stored, read (anything else: auto). */
 export const feedbackSetting = (v: unknown): FeedbackSetting => (FEEDBACK_SETTINGS.includes(v as FeedbackSetting) ? v as FeedbackSetting : 'auto');

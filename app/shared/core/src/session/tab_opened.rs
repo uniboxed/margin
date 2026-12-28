@@ -11,12 +11,16 @@
 //! first is the page's own, never an item: its opener's own window, kept above Margin's window while that item is shown
 //! and hidden with it (`own_window`, feat/item-own-popups); only the second is a new item. And only a tab an item open in Margin
 //! opened (its opener of this profile, open now): anything else is the person's.
+//!
+//! A page the site made itself (`blob:`, a PDF or a print view), or one still blank after a second, comes as a window of its
+//! own too (background/hosted.ts), but in Safari, where it's a tab beside its opener: a row until it's closed.
 
 use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::hosting::HostTarget;
 use super::{Core, OpenItem, host_id, object, swift_int};
+use crate::browsers;
 use crate::json::{self, Object};
 
 impl Core {
@@ -44,9 +48,14 @@ impl Core {
         let Some(open) = open else {
             return self.note("a new tab from a page that isn't an item open in Margin: left as the browser's".into());
         };
-        if !self.web_address(&url) {
+        // (A PDF, an image or a page the site made itself, in Safari, whose pages are tabs of one window: left, it lay under
+        // its opener's row and address, and closing that row closed the opener. Its address opens nowhere else, so its row
+        // has none and goes with it. Elsewhere such a page is a window of its own, kept with its opener: `own_window`.)
+        let made_here = browsers::tabbed(browser) && url.starts_with("blob:");
+        if !made_here && !self.web_address(&url) {
             return self.note("a new tab not at a web address: left as the browser's".into());
         }
+        let url = if made_here { "about:blank".to_string() } else { url };
         let (Some(space), Some(target)) =
             (self.space_of_item(&opener), self.item_value(&opener).and_then(|v| v.get("target").cloned()))
         else {
@@ -57,6 +66,10 @@ impl Core {
             .read(|s| s.shown.iter().find(|(_, i)| **i == opener).map(|(w, _)| *w).or(s.hosting_window))
             .or_else(|| self.ports.window(None));
         let mut payload = object(json!({ "spaceId": space, "target": target, "url": url }));
+        if made_here {
+            let title = json::string(msg.get("title")).filter(|t| !t.is_empty()).unwrap_or("Document");
+            payload.insert("title".into(), json!(title));
+        }
         if let Some(w) = w {
             payload.insert("windowId".into(), json!(w));
         }
@@ -69,6 +82,9 @@ impl Core {
             return self.note(format!("a new tab: no item made ({})", out.error.as_deref().unwrap_or("?")));
         };
 
+        if made_here {
+            self.made_pages.borrow_mut().insert(item.clone());
+        }
         let how = if active { "shown" } else { "opened in the background" };
         self.note(format!("{}: a new tab of its page made item {item}, {how}", host_id::logged(&open.host)));
         let Some(c) = self.rc() else { return };
@@ -115,6 +131,15 @@ impl Core {
         });
     }
 
+    /// The items of pages a site made itself whose tab is gone (`gone`): out of the library, nothing kept of them.
+    pub(crate) fn made_pages_gone(&self, gone: impl Fn(&str) -> bool) {
+        let items: Vec<String> = self.made_pages.borrow().iter().filter(|i| gone(i)).cloned().collect();
+        for item in items {
+            self.made_pages.borrow_mut().remove(&item);
+            self.perform("itemClosed", object(json!({ "tabId": item })));
+        }
+    }
+
     /// A page's own sized window (a sign-in window: `window.open` with features, feat/item-own-popups): never an item;
     /// opened by an item open in Margin, its own window, as a dialog its window owns: the engine keeps it above Margin's
     /// window while that item is shown, hides it and brings it back with the item, never closes or moves it
@@ -159,6 +184,7 @@ impl Core {
         };
         self.note(format!("{}: opened parked", host_id::logged(id)));
         self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
+        self.refresh_loading(); // (loading since before it was open here)
         self.keep_item_windows(p).await;
     }
 }

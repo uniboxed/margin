@@ -89,6 +89,9 @@ final class Shell: ExtensionLinkDelegate {
     var paneActivator: PaneActivator? // the window server's records (HostSystem's), for the press tap
     var marginWindows: MarginWindows? // made the first time one is opened
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
+    var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
+    var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
+    var browserQuits: NSObjectProtocol? // (ShellBrowsers.swift `watchBrowsersQuit`)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)
     lazy var builtinThemes = BuiltinThemes(root: options.harness ? options.root : OverlayPages.appRoot)
 
@@ -233,6 +236,7 @@ final class Shell: ExtensionLinkDelegate {
         if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
         link.start()
         if !options.harness {
+            hearsSafariSetup()
             briefSettings.readCalendar = { await BriefCalendar.upcoming() }
             briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
                                          spaces: Set(library.spaces().map(\.id)))

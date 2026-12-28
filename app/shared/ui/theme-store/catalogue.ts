@@ -18,18 +18,29 @@ import aqua from '../themes/aqua/theme.json' with { type: 'json' };
 import aero from '../themes/aero/theme.json' with { type: 'json' };
 import luna from '../themes/luna/theme.json' with { type: 'json' };
 import gray from '../themes/gray/theme.json' with { type: 'json' };
+import omarchy from '../themes/omarchy/theme.json' with { type: 'json' };
+import ubuntu from '../themes/ubuntu/theme.json' with { type: 'json' };
+import plasma from '../themes/plasma/theme.json' with { type: 'json' };
+import platinum from '../themes/platinum/theme.json' with { type: 'json' };
+import macintosh from '../themes/macintosh/theme.json' with { type: 'json' };
+import nextstep from '../themes/nextstep/theme.json' with { type: 'json' };
+import beos from '../themes/beos/theme.json' with { type: 'json' };
+import dos from '../themes/dos/theme.json' with { type: 'json' };
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../themes/packages.ts';
 import { themeSides, type Side } from '../sidebar-side.ts';
 
 const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number, sidebarDefault: number }, settings: Record<string, unknown> }> = {
   arcadia, 'liquid-glass': liquidGlass, material, pixel, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
+  omarchy, ubuntu, plasma, platinum, macintosh, nextstep, beos, dos,
 };
 
 /** The store's groups, in its order. Margin's own table: a theme.json can't put its theme in one. */
 export const THEME_GROUPS = Object.freeze([
-  { id: 'design', name: 'Design systems', themes: ['liquid-glass', 'material', 'fluent', 'adwaita', 'carbon', 'shadcn', 'one-ui', 'dots'] },
-  { id: 'retro', name: 'Retro', themes: ['aqua', 'aero', 'luna', 'gray', 'metro', 'pixel'] },
-  { id: 'job', name: 'Made for a job', themes: ['blocks', 'crowd'] },
+  { id: 'windows', name: 'Windows and DOS', themes: ['fluent', 'aero', 'luna', 'gray', 'metro', 'dos'] },
+  { id: 'mac', name: 'Mac', themes: ['liquid-glass', 'aqua', 'platinum', 'macintosh', 'nextstep'] },
+  { id: 'linux', name: 'Linux and others', themes: ['omarchy', 'ubuntu', 'adwaita', 'plasma', 'beos'] },
+  { id: 'design', name: 'Phones and design systems', themes: ['material', 'one-ui', 'shadcn', 'carbon'] },
+  { id: 'art', name: 'Games and art', themes: ['pixel', 'dots', 'blocks', 'crowd'] },
   { id: 'margin', name: 'Margin’s own', themes: ['arcadia'] },
 ] as const);
 export type ThemeGroup = typeof THEME_GROUPS[number]['id'];

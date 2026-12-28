@@ -82,7 +82,9 @@ struct SafariDispatch: ExtensionDispatch {
     // its window a group member whose return was refused, so its app wasn't asked), and this launch's recovery quits it
     // (HostEngine `recover`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
     // the Safari exited 0.4 s later, and the message started a new one: the person's to Margin, never quit with it.
-    // So a Safari of a gone Margin's marker counts as quitting, asked or not; this Margin's own marker only once asked.
+    // So a Safari of a gone Margin's marker counted as quitting, asked or not; this Margin's own marker only once asked.
+    // (Since 2026-12-28 the recovery takes it back, and asks it to quit only when that Margin ended soon after doing so
+    // itself: `HostMarker.isTakenBack`.)
     // (Its launch read as `launchDate` reads it: the dockless Safari Margin starts had none from LaunchServices, so the
     // first fix never matched it, the real Mac 2026-12-18 23:50:11.)
     static func quittingSafari() -> NSRunningApplication? {
@@ -95,10 +97,10 @@ struct SafariDispatch: ExtensionDispatch {
         return running.first { $0.processIdentifier == pid }
     }
     // Which running Safari (its pid, its launch) the marker's Margin is quitting or the recovery will quit; nil: none.
-    static func quitting(_ marker: HostMarker, ownPid: pid_t, writerRuns: Bool, running: [(pid: pid_t, launchedAt: Double?)]) -> pid_t? {
+    static func quitting(_ marker: HostMarker, ownPid: pid_t, writerRuns: Bool, now: Date = Date(), running: [(pid: pid_t, launchedAt: Double?)]) -> pid_t? {
         let own = marker.pid == ownPid
         if !own, writerRuns { return nil } // another Margin's, running: its apps are its own
-        let records = marker.apps.filter { $0.bundleId == safariIdentifier && $0.launchedAt != nil && (!own || $0.quitAsked == true) }
+        let records = marker.apps.filter { $0.bundleId == safariIdentifier && $0.launchedAt != nil && ($0.quitAsked == true || !own && !marker.isTakenBack(now: now)) }
         return running.first { app in
             guard let started = app.launchedAt else { return false }
             return records.contains { $0.pid == app.pid && HostExits.sameLaunch($0.launchedAt, started) }

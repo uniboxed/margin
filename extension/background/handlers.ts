@@ -12,7 +12,7 @@ import { importSetFrom } from '../shared/data-set.ts';
 import { MOUSE_WHEEL } from '../shared/stored.ts';
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
-const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
+const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts', 'newTabHint'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openedByMargin } from './tabs.ts';
 import { mayLose } from './sleep.ts';
 import { closesWindow, setWindowState, windowCall } from './handoff.ts';

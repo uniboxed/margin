@@ -391,7 +391,15 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => T.rtCount('.editor')), 0);
 
         await page.evaluate(() => T.rtSetUi({ notice: { id: 'fs', text: 'Margin works in full screen.', actions: [{ id: 'go', label: 'Full screen', primary: true }, { id: 'no', label: 'Not now' }] } }));
-        assert.deepEqual(await page.evaluate(() => T.rtText('.notice .text, .notice button')), ['Margin works in full screen.', 'Full screen', 'Not now']);
+        assert.deepEqual(await page.evaluate(() => T.rtText('.notice .text, .notice button:not(.notice-close)')), ['Margin works in full screen.', 'Full screen', 'Not now']);
+        // Over the page, clear of the sidebar and the window's buttons; its words not squeezed beside its buttons; a close.
+        const placed = await page.evaluate(() => {
+          const at = (s: string) => { const r = T.rtRect(s)!; return [r.left, r.top, r.right, r.bottom]; };
+          return { notice: at('.notice'), page: at('m-page'), text: at('.notice .text'), actions: at('.notice-actions'), close: at('.notice-close') };
+        });
+        assert.ok(placed.notice[0] > placed.page[0] && placed.notice[1] >= placed.page[1] + 8 && placed.notice[2] <= placed.page[2] - 8, `over the page: ${JSON.stringify(placed)}`);
+        assert.ok(placed.text[3] <= placed.actions[1] && placed.close[3] <= placed.actions[1], `its buttons in a row of their own: ${JSON.stringify(placed)}`);
+        assert.equal(await page.evaluate(() => T.rtAttr('.notice-close', 'aria-label')), 'Close');
         const go = await page.evaluate(() => T.rtBox('.notice button.primary'));
         await page.mouse.click(go!.x, go!.y);
         assert.equal(await page.evaluate(() => T.rtCount('.notice')), 0, 'a button closes it');
@@ -841,13 +849,14 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(f.select, [
           ['arcadia', PACKAGE_THEMES.map((id) => PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES])],
           ['left', ['Left', 'Right']],
-          // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
-          ['auto', ['Automatic: a click', 'A click', 'Off']],
-          ['global', ['Global across Spaces', 'Per browser profile']],
-          // (Its own settings, after Margin's: its own Sidebar position, over every theme's.)
+          // (Edit Theme Color's ticks: a browser's page plays no haptics, so a click or nothing.)
+          ['auto', ['A click', 'Off']],
+          // (Its own settings: its own Sidebar position, over every theme's.)
           ['all', ['Same as every theme (Left)', 'Left', 'Right']],
+          ['12', ['After 12 hours', 'After 24 hours', 'After 7 days', 'After 30 days', 'Never']],
+          ['global', ['All spaces', 'Spaces with the same browser profile']],
         ]);
-        assert.equal(f.numbers.length, 2, 'Margin\'s two (no sidebar width: its edge sets it)');
+        assert.equal(f.numbers.length, 0, 'no sidebar width: its edge sets it');
         assert.equal(f.toggles.length, 7);
         assert.equal(await page.getByLabel('Instant highlights').isChecked(), false);
         assert.equal(f.lists, 1);
@@ -856,7 +865,7 @@ for (const [name, engine] of ENGINES) {
         const lastSent = (type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).at(-1) ?? null, type);
         await page.getByLabel('Instant highlights').check();
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { instantHighlights: true } }]);
-        await page.click('label:has-text("keep the frame") input');
+        await page.click('label:has-text("Keep the frame") input');
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { frameWhenHidden: false } }]);
         // Theme: the profile's here. (In Margin.app's window each space has its own, chosen in the theme store:
         // space-themes.test.ts, theme-store.test.ts.)
@@ -879,7 +888,7 @@ for (const [name, engine] of ENGINES) {
         assert.match(await page.evaluate(() => document.querySelector('.settings-form .help.error')?.textContent ?? ''), /takes a digit/);
         await page.keyboard.press('Alt+Control+Digit4');
         assert.equal((await lastSent('updateSettings'))![1].patch.appKeys.spaceDigits, 'Ctrl+Alt+Digit1');
-        await page.click('button:has-text("Wake all sleeping tabs")');
+        await page.click('button:has-text("Wake All Tabs")');
         await page.waitForFunction(() => /No tabs are asleep/.test(document.querySelector('.settings-form')?.textContent ?? ''));
         assert.deepEqual(await lastSent('wakeSleeping'), ['wakeSleeping', {}]);
         assert.deepEqual(await page.evaluate(() => T.rtRefused()), []);
@@ -1599,23 +1608,26 @@ for (const [engineName, engine] of ENGINES) {
         await at(260);
       });
 
-      await t.test('a space with its icon removed: a dot in the switcher even when the icons fit; "Remove Icon" in its menu', async () => {
+      await t.test('a space with its icon removed: a dot in the switcher even when the icons fit; No Icon behind "Change Icon…" in its menu', async () => {
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, spaces: rt.mock.state.spaces.map((sp: any, i: number) => (i === 1 ? { ...sp, emoji: '' } : sp)), settings: { ...rt.mock.state.settings, themes: { arcadia: { sidebarWidth: 500 } } } }; rt.host.setState(rt.mock.state); });
         await page.waitForTimeout(80);
         await away();
         const chip = await ev(() => { const c = document.querySelectorAll('.spaces .chip')[1]; return { iconless: c.classList.contains('iconless'), dot: getComputedStyle(c.querySelector('.chip-face')!, '::after').opacity, icon: getComputedStyle(c.querySelector('.chip-icon')!).display, crowded: c.parentElement!.hasAttribute('m-crowded') }; });
         assert.deepEqual(chip, { iconless: true, dot: '1', icon: 'none', crowded: false }, 'a dot, the others\' icons');
-        // Its menu's "Remove Icon": the space's emoji sent as null (the model stores none).
+        // No Icon: the space's emoji sent as null (the model stores none). The panel is Margin's own, closed to the page: its
+        // button is reached with the keys (tests/theme/space-editor.test.ts).
         const front = (await ev(() => T.rtVmFull())).space;
         const title = (await rect('.space-title'))!;
         await page.mouse.move(title.x, title.y);
         const more = (await rect('.title-more'))!;
         await page.mouse.click(more.x, more.y);
         await page.waitForTimeout(40);
-        const item = await ev(() => T.rtBoxText('.menu-item', 'Remove Icon'));
-        assert.ok(item, 'offered while it has one');
+        const item = await ev(() => T.rtBoxText('.menu-item', 'Change Icon…'));
         await page.mouse.click(item!.x, item!.y);
-        await page.waitForTimeout(40);
+        await page.locator('margin-icon-picker').waitFor();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await page.locator('margin-icon-picker').waitFor({ state: 'detached' });
         const sent = (await ev(() => T.rtSent())).filter(([k]) => k === 'renameSpace').at(-1);
         assert.deepEqual([sent?.[1].spaceId, sent?.[1].emoji], [front, null]);
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, themes: { arcadia: { sidebarWidth: 260 } } } }; rt.host.setState(rt.mock.state); });
@@ -2036,8 +2048,8 @@ for (const [engineName, engine] of ENGINES) {
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
         assert.equal(await page.locator('.bar .add').getAttribute('aria-expanded'), 'true');
-        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab'], 'Arc\'s items, in its order');
-        assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T']);
+        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab', 'Settings…'], 'Arc\'s items, in its order, and Margin\'s Settings');
+        assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T', '']);
         assert.deepEqual([menu.width, menu.right], [210, Math.round(add.right)], 'its right edge on the button\'s');
         assert.ok(menu.bottom <= add.top - 10, `over the button, its arrow between (${menu.bottom}, ${add.top})`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.bar .add .plus-icon')!).rotate), '45deg', '"+" as ×');
@@ -2878,8 +2890,10 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(cards.every((c) => c.width === 240 && c.rows > 0), `240 pt cards with their rows (${JSON.stringify(cards)})`);
         assert.equal((await rect('.library'))!.width, 1280 - 56, 'across the window but its last 56 pt');
         assert.equal(Math.round((await rect('.card-edge'))!.left), 417, 'the page where it was, under it');
+        // (Its own controls: tests/theme/library-spaces.test.ts.)
         await page.locator('.lib-card').nth(1).locator('.lc-edit').click();
         assert.equal((await ev(() => T.rtVmFull())).editor?.name, names[1], 'its pencil edits that space');
+        assert.ok(await page.locator('.lib-card').nth(1).locator('.editor').isVisible(), 'on its card, where it can be seen');
         await page.keyboard.press('Escape');
         await ev(() => T.rtDispatch('library.close'));
       });
@@ -2922,7 +2936,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ends()).pull, false, 'the "+" gone');
       });
 
-      await t.test('Create a Space, as Arc\'s: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; Choose a Theme makes it and opens Edit Theme Color', async () => {
+      await t.test('Create a Space, as Arc\'s: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; `newSpace.theme` (a theme\'s own button) makes it and opens Edit Theme Color', async () => {
         await fresh({ platform: { browser: 'safari', os: 'mac', app: true, features: { profileNames: { names: { safari: { 's-default': 'Personal', 's-work': 'Work' } }, fallback: { safari: 's-default' } } } } });
         await ev(() => T.rtSentClear());
         await ev(() => T.rtDispatch('newSpace.open'));
@@ -2934,10 +2948,11 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal(await ev(() => document.querySelector('.ns-chip')?.textContent?.trim()), 'Personal', 'its profile: the space\'s (the browser\'s default)');
         // The profile from its menu.
         await page.locator('.ns-chip').first().click();
-        assert.deepEqual((await ev(() => T.rtVmFull())).menu, ['Personal', 'Work']);
+        assert.deepEqual((await ev(() => T.rtVmFull())).menu, ['Personal  ✓', 'Work'], 'the one it has marked');
         await page.locator('m-menu').getByText('Work', { exact: true }).click();
         assert.equal(await ev(() => document.querySelector('.ns-chip')?.textContent?.trim()), 'Work', 'Work chosen');
         await page.fill('.ns-emoji', '🚀');
+        assert.equal(await ev(() => (window as any).__rt.runtime.vm.newSpace.emoji), '🚀');
         await page.fill('.ns-input', 'Trips');
         assert.equal(await ev(() => document.querySelector('.ns-create')!.classList.contains('ready')), true);
         await page.locator('.ns-create').first().click();
@@ -2965,10 +2980,11 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtWheelPhase('ended'));
         await page.waitForFunction(() => !(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(2000) });
         assert.ok(!(await ev(() => T.rtSent())).some(([k]) => k === 'createSpace' || k === 'setSpace'), 'cancelled: nothing made, no switch');
-        // Choose a Theme: made, then Edit Theme Color for it once it's there.
+        // Made by a theme's button for it, then Edit Theme Color for it once it's there; no name, nothing.
         await ev(() => T.rtDispatch('newSpace.open'));
+        assert.equal(await ev(() => T.rtDispatch('newSpace.theme')), false);
         await page.fill('.ns-input', 'Themed');
-        await page.locator('.ns-theme').first().click();
+        await ev(() => T.rtDispatch('newSpace.theme'));
         assert.equal((await ev(() => T.rtSent())).filter(([k]) => k === 'createSpace').at(-1)?.[1].name, 'Themed');
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, spaces: [...rt.mock.state.spaces, { id: 'sp-made', name: 'Themed', emoji: '✨', color: '#00b894' }] }; rt.host.setState(rt.mock.state); });
         await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});

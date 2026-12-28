@@ -1003,11 +1003,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 return answer;
             }
             // (The keyboard: Windows gives it with the window itself. Safari, and a pick's screen kept: the Mac's alone.)
-            EngineOp::Focus
-            | EngineOp::FocusPages
-            | EngineOp::ActivateShown
-            | EngineOp::ReleaseScreen
-            | EngineOp::RestartSafari => json!({}),
+            EngineOp::Focus | EngineOp::FocusPages | EngineOp::ActivateShown | EngineOp::ReleaseScreen => json!({}),
         })
     }
 

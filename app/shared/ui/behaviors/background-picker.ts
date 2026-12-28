@@ -7,7 +7,9 @@
 //   (its key colour as the space's colour with it), drawn ahead until the state has it;
 // - ⌘Z goes back a saved step (each saved again); Escape puts back what the space had when the panel opened and
 //   closes; Done, a press outside it, another space shown or the space gone close it, what's saved kept;
-// - Use for All Spaces saves it to every space (one request each);
+// - Use for All Spaces saves it to every space (one request each; with no colour picked, the space's own colour, so the
+//   others look as this one does): one step for ⌘Z, and its button takes it back while nothing else changed; Escape puts
+//   back what every space had;
 // - a picture (M2.9 step 7, where the host serves them: Margin.app): its file picker asked for (`backgroundChoose`), or
 //   a file dropped on the picker sent (`backgroundAdd`, its bytes), and the id that comes back saved as any edit is
 //   (⌘Z takes it back); a refusal's words shown in the picker. One at a time; one that comes after the picker closed
@@ -45,6 +47,10 @@ type Picker = {
 };
 
 const same = (a: SpaceBackground | null, b: SpaceBackground | null) => JSON.stringify(a) === JSON.stringify(b);
+/** What a space had: its background and its own colour. */
+type Had = { background: SpaceBackground | null, color: string | null };
+/** One step back: what the panel's space had saved, and what the others had (Use for All Spaces). */
+type Step = { saved: SpaceBackground | null, others?: Map<string, Had> };
 
 export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   /** Its ticks: a haptic or a click at each detent (ui/picker/feedback.ts). */
@@ -53,7 +59,7 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   materials?: (on: boolean) => Promise<unknown>,
 } = {}) {
   // (`color`: the space's own colour as it opened, put back with the background it had: Escape, ⌘Z to the start.)
-  let open: { spaceId: string, panel: Picker, origin: SpaceBackground | null, color: string | null, saved: SpaceBackground | null, undo: (SpaceBackground | null)[] } | null = null;
+  let open: { spaceId: string, panel: Picker, origin: SpaceBackground | null, color: string | null, saved: SpaceBackground | null, undo: Step[] } | null = null;
   // Asked for a space not shown: switched to first, opened once it's shown (3 s at most).
   let wanted: { spaceId: string, info: { point?: { x: number, y: number }, element?: Element } | null, until: number } | null = null;
   // Each open and close is a turn: an open waiting for the materials makes its panel only if it's still the last turn.
@@ -83,6 +89,11 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   }
 
   const stored = (spaceId: string): SpaceBackground | null => backgroundOf((rt.state?.spaces?.find((s) => s.id === spaceId) as { background?: unknown } | undefined)?.background) ?? null;
+  /** A space's own colour (only one the action takes, `#rgb` or `#rrggbb`: another would have every save refused). */
+  const ownColor = (spaceId: string): string | null => {
+    const color = (rt.state?.spaces?.find((s) => s.id === spaceId) as { color?: unknown } | undefined)?.color;
+    return typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null;
+  };
 
   /** Saved, with the space's colour (`color`: its key colour, or what the space had); the panel's own space drawn ahead
    *  until the state has it (one is: the others aren't shown here). */
@@ -92,6 +103,11 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
   }
   /** The space's colour with a background: what it had as the panel opened, with that background back; else the key colour. */
   const colorWith = (bg: SpaceBackground | null) => (open && same(bg, open.origin) ? open.color : bg?.colors[0] ?? open?.color ?? null);
+
+  /** The other spaces as they were (those still there). */
+  function putBack(others: Map<string, Had>) {
+    for (const [id, had] of others) if (hasSpace(id)) save(id, had.background, had.color, { ahead: false });
+  }
 
   /** The panel (or an open still waiting) ended; the materials given back unless another open follows (`keep`). What
    *  it drew and hadn't saved yet (a burst at rest's wait, a drag cut off) is saved first, however it closes (Escape
@@ -191,45 +207,54 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
 
   function makePanel(spaceId: string, point: { x: number, y: number }, themed: boolean) {
     const origin = stored(spaceId);
-    const color = (rt.state?.spaces?.find((s) => s.id === spaceId) as { color?: unknown } | undefined)?.color;
+    const color = ownColor(spaceId);
     const events: PanelEvents = {
       preview: (s) => rt.previewBackground(spaceId, backgroundFrom(s), { held: true }),
       commit: (s) => {
         if (!open) return;
         const bg = backgroundFrom(s);
         if (same(bg, open.saved)) { rt.previewBackground(spaceId, bg, { held: false }); return; }
-        open.undo.push(open.saved);
+        open.undo.push({ saved: open.saved });
         open.saved = bg;
         save(spaceId, bg, colorWith(bg));
       },
       undo: () => {
-        if (!open || !open.undo.length) return;
-        const bg = open.undo.pop()!;
-        open.saved = bg;
-        open.panel.set(stateOf(bg));
-        save(spaceId, bg, colorWith(bg));
+        const step = open?.undo.pop();
+        if (!open || !step) return;
+        open.panel.set(stateOf(step.saved, open.color));
+        if (step.others) putBack(step.others);
+        open.saved = step.saved;
+        save(spaceId, step.saved, colorWith(step.saved));
       },
       escape: () => {
         if (!open) return;
+        // (What the others had before the first Use for All Spaces still to be taken back.)
+        const others = open.undo.find((step) => step.others)?.others;
+        if (others) putBack(others);
         if (!same(open.saved, open.origin)) save(spaceId, open.origin, open.color);
         open.saved = open.origin;
         close();
       },
       done: () => { close(); },
       all: (s) => {
-        if (!open) return;
-        const bg = backgroundFrom(s);
-        if (!same(bg, open.saved)) { open.undo.push(open.saved); open.saved = bg; }
-        for (const sp of rt.state?.spaces ?? []) save(sp.id, bg, sp.id === spaceId ? colorWith(bg) : bg?.colors[0] ?? null, { ahead: sp.id === spaceId });
+        if (!open) return false;
+        const bg = backgroundFrom(s), mine = colorWith(bg);
+        const others = new Map<string, Had>((rt.state?.spaces ?? []).filter((sp) => sp.id !== spaceId).map((sp) => [sp.id, { background: stored(sp.id), color: ownColor(sp.id) }]));
+        const changes = !same(bg, open.saved) || [...others.values()].some((had) => !same(had.background, bg) || had.color !== mine);
+        if (!changes) return false;
+        open.undo.push({ saved: open.saved, others });
+        open.saved = bg;
+        save(spaceId, bg, mine);
+        for (const id of others.keys()) save(id, bg, mine, { ahead: false });
+        return true;
       },
       tick: (kind) => { feedback?.tick(kind); },
     };
     const pictures = picturesFor(spaceId);
     const panel: Picker = themed
-      ? createPickerPart({ rt, spaceId, state: stateOf(origin), point, events, pictures })
-      : createPickerPanel({ rt, state: stateOf(origin), point, events, scale: () => rt.scale?.() || 1, pictures });
-    // (Only a colour the action takes, `#rgb` or `#rrggbb`: another would have every save refused.)
-    open = { spaceId, panel, origin, color: typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null, saved: origin, undo: [] };
+      ? createPickerPart({ rt, spaceId, state: stateOf(origin, color), point, events, pictures })
+      : createPickerPanel({ rt, state: stateOf(origin, color), point, events, scale: () => rt.scale?.() || 1, pictures });
+    open = { spaceId, panel, origin, color, saved: origin, undo: [] };
     rt.panelChanged();
   }
 
@@ -256,7 +281,7 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
     /** Its parts, for the tests. */
     parts: () => open?.panel.parts() ?? null,
     /** A theme's button in its own picker (`picker.run`, the item checked first): what that item does. Only a button in
-     *  the picker (a theme's button elsewhere can't, say, Use for All Spaces, which no undo takes back). */
+     *  the picker (a theme's button elsewhere can't, say, Use for All Spaces). */
     run(id: string, info?: { element?: Element } | null) {
       if (!open || (info?.element && !open.panel.owns(info.element))) return false;
       return open.panel.run?.(id) ?? false;

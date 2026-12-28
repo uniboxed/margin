@@ -24,6 +24,9 @@ final class BriefSettings {
     // The Keychain (the tests give a stand-in).
     var keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Bool)
     var onDevice: () -> Bool
+    // Something uses the AI chosen for each task, so Settings offers the choice, its test and its keys. Nothing yet: the
+    // Brief and Ask use the Mac's own model (decisions/2026-12-28-settings.md).
+    var offersProviders = false
 
     init(ai: BriefAI = BriefAI(), prompt: ((_ title: String, _ text: String, _ initial: String, _ placeholder: String, _ secure: Bool, _ then: @escaping (String?) -> Void) -> Void)? = nil,
          keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Bool)? = nil, onDevice: (() -> Bool)? = nil) {
@@ -47,7 +50,7 @@ final class BriefSettings {
     func state() -> JSONObject {
         var kept: JSONObject = [:]
         for b in backends { if let account = b["key"] as? String { kept[account] = keys.has(account) } }
-        return ["type": "briefAi", "backends": backends, "settings": ai.call(["type": "settings"]), "keys": kept, "onDevice": onDevice()]
+        return ["type": "briefAi", "backends": backends, "settings": ai.call(["type": "settings"]), "keys": kept, "onDevice": onDevice(), "providers": offersProviders]
     }
 
     private func result(_ key: String, _ ok: Bool, _ message: String) -> JSONObject {

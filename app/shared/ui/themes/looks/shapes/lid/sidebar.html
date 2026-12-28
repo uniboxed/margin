@@ -1,0 +1,23 @@
+<!-- A strip on the page's own box: the sidebar's button, Back, Forward, Reload, the page's title, the address, the window's
+     buttons at its far end. The sidebar beside it is only the space's. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="lid" m-resize-box="inset">
+    <!-- part: top -->
+    <span class="lid-title docked-only" aria-hidden="true">{{tab.title}}</span>
+    <!-- part: address -->
+  </div>
+  <!-- part: favorites -->
+  <div class="list" data-swipe-box>
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <!-- part: title -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <div class="downloads-slot"></div>
+  <!-- part: bottom -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>
