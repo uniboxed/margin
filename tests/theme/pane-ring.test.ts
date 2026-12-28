@@ -21,6 +21,10 @@ declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
+// Drawn in their system's own highlight, whatever the space's color: Mac OS X's blue, Mac OS 9's lavender, Ubuntu's orange.
+const OWN_HIGHLIGHT = new Set(['aqua', 'platinum', 'ubuntu']);
+// The windows of these all have one frame: the tab over the pane is what tells (its color is another than the other's).
+const BY_TAB: Record<string, string> = { beos: '.b-pane-top .b-tab' };
 const script = harnessScript();
 
 // WCAG's relative luminance and contrast ratio, of sRGB 0-255.
@@ -52,6 +56,12 @@ for (const [name, engine] of ENGINES) {
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
           await frames(page);
+          if (BY_TAB[id]) {
+            const tabs = await ev((s) => [0, 1].map((i) => T.rtComputedNth(s, i, 'background-color')), BY_TAB[id]);
+            const focused = (await ev(() => T.rtPanes())).panes.findIndex((p) => p.focused);
+            assert.ok(focused >= 0 && tabs[0] && tabs[1] && tabs[0] !== tabs[1], `${scheme}: the focused pane's tab: ${tabs}`);
+            continue;
+          }
           // The ring's first shadow's colour and width, the gap's colour (the divider's), each made sRGB by a canvas.
           const look = await ev(() => {
             const rgba = (c: string) => {
@@ -104,7 +114,7 @@ for (const [name, engine] of ENGINES) {
             assert.ok(look.rings.every((r) => r.color![3] === 255 && ratio(r.color!, on) >= 3), `${scheme}: seen on a page: ${JSON.stringify(look.rings)}`);
             // (Or no hue at all: a theme in grays alone.)
             const plain = ([r, g, b]: number[]) => Math.max(r, g, b) - Math.min(r, g, b) <= 3;
-            assert.ok(!!look.space && look.rings.every((r) => plain(r.color!) || nearHue(r.color!, look.space!)), `${scheme}: the space's hue ${look.space}: ${JSON.stringify(look.rings)}`);
+            if (!OWN_HIGHLIGHT.has(id)) assert.ok(!!look.space && look.rings.every((r) => plain(r.color!) || nearHue(r.color!, look.space!)), `${scheme}: the space's hue ${look.space}: ${JSON.stringify(look.rings)}`);
             continue;
           }
           const gap = look.gap!;
