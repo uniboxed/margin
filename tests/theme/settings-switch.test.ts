@@ -65,7 +65,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.notEqual(website.face, settings.face);
       assert.equal(settings.corner, '0px');
       assert.equal(settings.height, 32);
-      assert.match(await form.textContent() ?? '', /This space uses Pixel\./);
+      assert.match(await form.textContent() ?? '', /This space uses 8-Bit\./);
       assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeAfterSwipe), work.id);
       // A real edit during the slide belongs to the target, even if its
       // theme and website are superseded before the sidebar lands.
