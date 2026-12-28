@@ -119,8 +119,10 @@ for (const [name, engine] of ENGINES) {
         const topOf = async (tab: number) => (await ev(() => T.rtTodayTops())).find(([i]) => i === tab)![1]!;
         await t.test('dragged by a part, the row goes after a tab as one; a tab dropped above it goes above it', async () => {
           await start();
+          // (The tab's own height: a theme's newest tabs may be taller than its rows. Read first, reading it scrolls.)
+          const { height } = (await ev((i) => T.rtRowBox(i), below))!;
           const r = await row();
-          await drag(r.parts[1], { x: r.x, y: await topOf(below) + r.height * 0.8 });
+          await drag(r.parts[1], { x: r.x, y: await topOf(below) + height * 0.8 });
           assert.ok((await row()).classes.includes('m-dragging'), 'the row marked as the one dragged');
           await page.mouse.up();
           await moved([[one, below, 'after']]);
