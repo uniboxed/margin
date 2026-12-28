@@ -1,91 +1,153 @@
-/* Dot Matrix: black and white with one red dot, on Arcadia's window (looks/base.css): names in a dot matrix (Doto), round
-   favorites, cards of tabs. The dot is the look's own; the space's colour is in what floats. */
+/* Dot Matrix (DESIGN.md): an instrument's face, black or white. Names, numbers and signs are made of round dots on a field of
+   unlit ones; rows and longer words are in a plain grotesque. One red, for what's on. Round and pill-shaped widgets with a
+   hairline round them, the ground between. Every part is its own (parts/); here are the values they share. */
 .arcadia.dots {
   --space-default: #d71921;
-  --k-font: Geist, Inter, system-ui, sans-serif;
-  --matrix: Doto, Geist, ui-monospace, monospace;
+  --k-font: "Hanken Grotesk", system-ui, sans-serif;
+  --matrix: "Margin Dots", "Hanken Grotesk", system-ui, sans-serif;
   --k-tint: 2%;
-  --k-base-light: #e9e9eb;
+  --k-base-light: #e3e3e5;
   --k-base-dark: #000000;
-  --k-fg: light-dark(#0b0b0c, #ededee);
-  --k-muted: light-dark(#5d5d62, #a9a9ae);
-  --k-hover: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 8%));
-  --k-active: light-dark(rgb(0 0 0 / 0%), rgb(255 255 255 / 0%));
-  --k-line: light-dark(#d3d3d7, #2c2c2f);
-  --card: light-dark(#fbfbfc, #1b1b1d);
-  --k-field: light-dark(#fbfbfc, #1b1b1d);
-  --k-field-hover: light-dark(#fff, #262629);
-  --k-surface: light-dark(#fff, #1b1b1d);
-  --k-page: light-dark(#f6f6f7, #0c0c0d);
+  --k-fg: light-dark(#0b0b0c, #f2f2f3);
+  --k-muted: light-dark(#5b5b60, #a3a3a9);
+  --dim: light-dark(#404045, #bdbdc3);
+  --k-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 8%));
+  --k-press: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 16%));
+  --k-active: light-dark(#e6e6e9, #2f2f33);
+  --k-active-weight: 600;
+  --k-behind: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 5%));
+  --k-line: light-dark(#cfcfd4, #2f2f33);
+  --k-field: light-dark(#ffffff, #141416);
+  --k-field-hover: light-dark(#f6f6f7, #1f1f22);
+  --k-surface: light-dark(#ffffff, #141416);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: var(--k-muted);
+  --k-surface-line: light-dark(#cfcfd4, #38383d);
+  --k-shadow: 0 18px 50px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 70%));
+  --k-select: light-dark(#e6e6e9, #2f2f33);
+  --k-page: light-dark(#f4f4f5, #0a0a0b);
   --k-row: 34px;
   --k-gap: 0px;
-  --k-r: 16px;
+  --k-r: 17px;
+  --k-r-field: 18px;
+  --k-r-card: 22px;
   --k-mark: 18px;
-  --k-mark-s: 14px;
+  --k-mark-s: 18px;
   --k-mark-menu: 18px;
-  --k-r-field: 17px;
-  --k-switch: 42px;
-  --k-switch-h: 22px;
-  --k-off-edge: inset 0 0 0 1px var(--k-line);
-  --k-off: transparent;
-  --k-on: var(--fg);
-  --k-knob: 14px;
-  --k-knob-h: 14px;
-  --k-knob-in: 4px;
-  --k-knob-off: var(--k-muted);
-  --k-knob-lit: #d71921;
-  --k-knob-shadow: none;
-  --k-r-card: 20px;
   --k-size: 14px;
-  --k-weight: 400;
-  --k-active-weight: 600;
-  --k-icon-gap: 12px;
-  --k-row-pad: 12px;
-  --k-sound: 1;
-  --pad: 10px; --buttons-top: 10px;
-  --frame-inset: 10px;
-  --frame-radius: 20px;
-  --float-radius: 20px;
-  --k-tile: 54px;
+  --k-weight: 450;
+  --k-icon-gap: 10px;
+  --k-row-pad: 9px;
+  --k-tile: 52px;
+  --k-tile-gap: 8px;
   --k-fav-end: 0px;
-  --k-fav-gap: 6px;
-  --k-title-room: 58px;
+  --k-title-room: 66px;
+  --pad: 10px;
+  --buttons-top: 8px;
+  --frame-inset: 10px;
+  --frame-radius: 22px;
+  --float-inset: 6px;
+  --float-radius: 28px;
+  /* A widget's face and its line; a field of dots unlit on it, one every --p; the one red, and as ink. */
+  --card: light-dark(#ffffff, #141416);
+  --line: inset 0 0 0 1px var(--k-line);
+  --unlit: light-dark(#ececef, #26262a);
+  --red: #d71921;
+  --red-ink: light-dark(#c2131b, #ff6066);
+  --field-of-dots: radial-gradient(circle, var(--unlit) 38%, transparent 46%);
+  /* Turned round: what's chosen, and the main button. */
+  --turned: light-dark(#0b0b0c, #f2f2f3);
+  --on-turned: light-dark(#ffffff, #0b0b0c);
+  /* A hairline made of dots. */
+  --dotted: radial-gradient(circle, light-dark(#a9a9af, #5a5a61) .8px, transparent 1.2px) 0 50% / 5px 3px repeat-x;
+  --focus: 2px solid var(--k-fg);
+  --d-out: cubic-bezier(.2, .8, .2, 1);
 }
-.dots .margin-sidebar .top { margin-top: 10px; }
-.dots .margin-sidebar .address { padding-left: 15px; }
-.dots .margin-sidebar .address-tool { border-radius: 14px; }
-.dots .margin-sidebar .space-title { align-items: flex-end; gap: 6px; padding: 0 8px 10px; border-radius: 0; color: var(--k-title-fg, var(--fg)); font: 900 36px/1.1 var(--matrix); letter-spacing: -0.02em; -webkit-text-stroke: 0.7px; }
-.dots .margin-sidebar .space-title:hover { background: none; }
-.dots .margin-sidebar .space-title .emoji { display: none; }
-.dots .margin-sidebar .space-title > .look-count { display: block; color: inherit; font: 900 24px/1.2 var(--matrix); opacity: 0.72; }
-.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .look-count { display: none; }
-.dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { flex: none; order: 2; width: 24px; height: 30px; margin: 0 -2px; border-radius: 12px; }
-.dots .margin-sidebar .favorite-tile { border-radius: 27px; background: var(--card); }
-.dots .margin-sidebar .favorite-tile:hover { background: var(--k-field-hover); }
-.dots .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: none; }
-.dots .margin-sidebar .favorite-tile.active { background: var(--k-fg); }
-.dots .margin-sidebar .tabs-section { padding-top: 0; }
-.dots .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 6px 4px; border-radius: 20px; background: var(--card); }
-.dots .margin-sidebar .today-split { height: 24px; padding: 0 12px; }
-.dots .margin-sidebar .today-split .rule { visibility: hidden; }
-.dots .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--k-fg)); font: 900 16px/1 var(--matrix); -webkit-text-stroke: 0.4px; }
-/* The tab in front: the red dot. */
-.arcadia.look.dots:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not(.m-drag-ghost, :hover, :focus-visible)::after { inset: calc(50% - 4.5px) 13px auto auto; width: 9px; height: 9px; border-radius: 50%; background: #d71921; }
-.dots .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible) { padding-right: 28px; }
-.dots .margin-sidebar .icon { right: 6px; border-radius: 12px; }
-.dots .margin-sidebar .mini-player { margin: 8px 0 6px; }
-/* The foot: a pill, and New… round beside it. */
-.dots .margin-sidebar .bar { grid-template-columns: 44px minmax(0, 1fr) 54px; height: 54px; margin: 0 0 10px; padding: 0 0 0 5px; box-shadow: none; --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); color: var(--k-fg); }
-.dots .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0 60px 0 0; border-radius: 27px; background: var(--card); }
-.dots .margin-sidebar .bar .bar-button { width: 44px; height: 44px; border-radius: 22px; }
-.dots .margin-sidebar .bar .add { width: 54px; height: 54px; border-radius: 27px; background: light-dark(#0b0b0c, #f2f2f2); color: light-dark(#fff, #000); }
-.dots .margin-sidebar .bar .add .plus-icon { opacity: 1; }
-.dots .margin-sidebar .spaces { height: 44px; padding-right: 12px; }
-.dots .margin-sidebar .spaces .chip { height: 44px; margin: 0; }
-.dots .margin-sidebar .spaces .chip.active .chip-face::before { background: none; }
-.dots .margin-sidebar .spaces .chip .chip-face::before { border-radius: 22px; }
-.dots .palette .query { font-weight: 500; }
 .dots .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+/* Three dots that light one after another: what's under way. */
+@keyframes dots-light { 0%, 60%, 100% { opacity: .22; } 25% { opacity: 1; } }
+@keyframes dots-blink { 50% { opacity: .15; } }
+@keyframes dots-rise { from { transform: translateY(8px); opacity: 0; } }
+@keyframes dots-shown { from { opacity: 0; } }
+@keyframes dots-pop { from { transform: scale(.94); opacity: 0; } }
+@keyframes dots-gone { to { opacity: 0; } }
 
-/* Its icons are dots, a third as much ink as a line: shown nearly whole where a line's would be faded. */
-.arcadia.dots .margin-sidebar :is(.keep-open, .bar-button:not(.loading)) > svg.k-i:not(.nav-stop), .arcadia.dots .margin-sidebar .address-tool .addr-link { opacity: 0.88; }
+/* What Margin draws itself (themes/README.md): widgets on the same ground, round and hairlined, titles in dots, the main
+   button turned black. What only one of them has is in parts/, in a file by its name. */
+.arcadia.dots {
+  --own-paper: var(--card);
+  --own-ink: var(--k-fg);
+  --own-line: var(--k-line);
+  --own-surface: var(--k-page);
+  --own-key: var(--k-fg);
+  --own-on-key: var(--on-turned);
+  --own-lift: var(--k-shadow);
+  --own-r: 26px;
+  --own-edge: 1px solid var(--k-line);
+  --own-font: var(--k-font);
+  --own-button: var(--k-page);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--turned);
+  --own-on-main: var(--on-turned);
+  --own-button-r: 18px;
+  --own-button-edge: 1px solid var(--k-line);
+  --own-bar: var(--card);
+  --own-on-bar: var(--k-fg);
+  --own-hi: var(--k-line);
+  --own-lo: var(--k-line);
+  /* An arrow down, of five dots. */
+  --arrow: radial-gradient(circle, currentColor 1px, transparent 1.4px) right 26px top calc(50% - 3px) / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 23px top 50% / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 20px top calc(50% + 3px) / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 17px top 50% / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 14px top calc(50% - 3px) / 3px 3px no-repeat;
+}
+@layer margin-controls {
+  ::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
+  input, textarea { caret-color: var(--red); }
+  select { appearance: none; min-height: 36px; padding: 0 36px 0 14px; border: 0; border-radius: 18px; background: var(--arrow), var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: 500 14px/20px var(--k-font); }
+  select:hover { background: var(--arrow), var(--k-active); }
+  select:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--k-fg); }
+  /* A switch: its dot goes red and to the end. */
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; box-sizing: border-box; width: 46px; height: 26px; margin: 0; padding: 0; border: 1.5px solid var(--k-muted); border-radius: 13px; background: none; }
+  input[type="checkbox"]:hover { background: var(--k-hover); }
+  input[type="checkbox"]:checked { border-color: var(--turned); background: var(--turned); }
+  input[type="checkbox"]::after { content: ""; position: absolute; top: 4.5px; left: 5px; box-sizing: border-box; width: 14px; height: 14px; margin: 0; border: 0; border-radius: 50%; background: var(--k-muted); box-shadow: none; transform: none; }
+  input[type="checkbox"]:checked::after { background: light-dark(#ff3b43, #d71921); transform: translateX(19px); }
+  input[type="checkbox"]:focus-visible { outline: var(--focus); outline-offset: 2px; }
+  input[type="range"] { appearance: none; height: 28px; background: radial-gradient(circle, light-dark(#a9a9af, #5a5a61) 2px, transparent 2.5px) 0 50% / 8px 6px repeat-x; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--turned); box-shadow: 0 0 0 3px var(--card); }
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 6px; background: light-dark(#a9a9af, #5a5a61) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 28px; background: var(--card); color: var(--k-fg); box-shadow: var(--line), var(--k-shadow); }
+  .ui-bar { min-height: 52px; padding: 8px 16px; border: 0; background: none; color: inherit; }
+  .ui-title { font: 20px/24px var(--matrix); letter-spacing: 0; }
+  .ui-heading { color: var(--k-fg); font: 15px/20px var(--matrix); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); box-shadow: var(--line); }
+  .ui-button:enabled:hover { background: var(--k-active); }
+  .ui-button.ui-on, .ui-main { background: var(--turned); color: var(--on-turned); box-shadow: none; }
+  .ui-main:enabled:hover, .ui-button.ui-on:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); color: var(--on-turned); }
+  .ui-danger { color: var(--red-ink); }
+  .ui-button:enabled:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); transform: none; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: .45; }
+  .ui-tool, .ui-close { border-radius: 16px; color: inherit; }
+  .ui-tool:enabled:hover, .ui-close:hover { background: var(--k-active); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--turned); color: var(--on-turned); transform: none; }
+  .ui-link { color: var(--k-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+  .ui-link:hover { text-decoration-style: solid; }
+  /* A few to choose one of: pills in a pill, the chosen one black. */
+  .ui-tabs { gap: 0; padding: 3px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
+  .ui-tab { padding: 0 13px; border-radius: 16px; background: none; color: var(--k-fg); box-shadow: none; font: 500 14px/20px var(--k-font); }
+  .ui-tab:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-tab.ui-on { background: var(--turned); color: var(--on-turned); box-shadow: none; font-weight: 600; }
+  .ui-field { min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--k-page); color: var(--k-fg); font: 500 14px/20px var(--k-font); box-shadow: var(--line); }
+  .ui-field:hover { background: var(--k-field-hover); }
+  .ui-field:is(:focus, :focus-visible) { outline: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
+  .ui-row { border-radius: 22px; }
+  .ui-row:active { background: var(--k-active); color: var(--k-fg); }
+  .ui-card { border: 0; border-radius: 22px; background: var(--k-page); box-shadow: var(--line); }
+  .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible { outline: var(--focus); outline-offset: 2px; }
+  .ui-row:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline-offset: -2px; }
+}

@@ -165,10 +165,11 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
           if (o.id === 'thinner') await many(true);
           if (o.id === 'gap') ok(Math.abs(own.page.right - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
-          // (A palette for the dark, Omarchy's, is seen in the dark.)
+          // (A palette for the dark, Omarchy's, is seen in the dark; Mac OS 9's highlight, the color of what's chosen in a list, in the command bar's.)
           const night = /when it’s dark$/.test(o.name);
           if (night) await page.emulateMedia({ colorScheme: 'dark' });
-          const before = o.id === 'thinner' || night ? (await give(page, id, {}), await still(page)) : own;
+          if (o.id === 'highlight') await showing(page, 'palette');
+          const before = night ? (await give(page, id, {}), await still(page)) : ['thinner', 'highlight'].includes(o.id) ? (await give(page, id, {}), await drawn(page)) : own;
           for (const value of values) {
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
@@ -196,6 +197,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           }
           if (o.id === 'thinner') await many(false);
           if (night) await page.emulateMedia({ colorScheme: 'light' });
+          if (o.id === 'highlight') await showing(page, null);
         }
         // The accent: seen in the command bar or on a main button, if not on the window itself.
         const seen: Record<string, string[]> = {};

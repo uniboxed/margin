@@ -153,7 +153,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     scheme('secondary', 'Secondary', swap({ '#e0201b': '#b9480c', '#1746a8': '#6b2c83', '#ffd20a': '#a9dc5a', '#f2b9b6': '#f3cdb4', '#1f53c0': '#7d3a97', '#8fb0ff': '#e0a8f0' })),
     scheme('faded', 'Faded', swap({ '#e0201b': '#ad4a40', '#1746a8': '#3d5277', '#ffd20a': '#e8cf86', '#f2b9b6': '#e4c4bf', '#1f53c0': '#4a618a', '#8fb0ff': '#a9bcdc', '#e4e7ec': '#e6e3dc' }))] }],
   crowd: [
-    { id: 'sites', name: 'Each site’s color', help: 'On its tabs’ lines and the selected tab.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css.replaceAll(/var\(--site,\s*var\(--k-line\)\)/g, 'var(--k-line)').replaceAll(/var\(--site,\s*var\(--accent\)\)/g, 'var(--accent)')}.crowd .margin-sidebar .tab.active,.crowd .margin-sidebar .tab.active :is(.icon,.row-sound){color:var(--on-accent)}`)] },
+    { id: 'sites', name: 'Each site’s color', help: 'On its tabs’ part of the line.', choices: [own(null, 'On'), own('off', 'Off', (css) => css.replaceAll(/var\(--site,\s*var\(--(?:k-line|accent)\)\)/g, 'var(--accent)'))] },
     { id: 'thinner', name: 'Thinner rows as tabs add up', choices: [own(null, 'On'), own('off', 'Off', (css) => css.replace(/(\.crowd \.space-pane\[data-crowd="?[123]"?\]\{)[^}]*/g, '$1'))] },
   ],
   fluent: [front('Gray'), { id: 'lights', name: 'Color wash', choices: [own('off', 'Off', wash(0)), own(null, 'Normal'), own('strong', 'Strong', wash(2))] }],
@@ -164,11 +164,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   carbon: [{ id: 'palette', name: 'Shade', sample: ['#ffffff', '#161616'], choices: [scheme(null, 'White and black'), scheme('soft', 'Two grays', swap({ '#ffffff': '#f4f4f4', '#f4f4f4': '#ffffff', '#161616': '#262626', '#262626': '#393939', '#333333': '#474747', '#393939': '#525252' }))] }, front('Gray')],
   shadcn: [{ id: 'palette', name: 'Base color', sample: ['#ececec', '#a3a3a3', '#27272a'], choices: [scheme(null, 'Neutral'), scheme('stone', 'Stone', greys(0.018, 65)), scheme('slate', 'Slate', greys(0.042, 257)), scheme('moss', 'Moss', greys(0.022, 145))] }, front('Gray')],
-  'one-ui': [{ id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.one-ui', 58, 20)] }, front('Gray')],
+  'one-ui': [{ id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.one-ui', 64, 20, '--u-small:.9')] }, front('Gray')],
   dots: [
     { id: 'dot', name: 'The dot', kind: 'accent', help: 'Beside the selected tab.', choices: [own(null, 'Red'), own('space', 'The space’s color')] },
-    { id: 'letters', name: 'Names in', choices: [own(null, 'Dots'), own('plain', 'Plain letters', (css) => `${decl(css, ['--matrix'], () => 'var(--k-font)')}.dots .margin-sidebar :is(.space-title,.space-title > .look-count,.today-split .look-head){font-weight:600;-webkit-text-stroke:0}`)] },
-    { id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.dots', 40, 22, '', '.dots .margin-sidebar .space-title > .look-count{font-size:17px}')] },
+    { id: 'letters', name: 'Names in', choices: [own(null, 'Dots'), own('plain', 'Plain letters', (css) => `${decl(css, ['--matrix'], () => 'var(--k-font)')}.dots .margin-sidebar :is(.space-title,.dots-word){font-weight:600}.dots .dots-status{font-size:12px}`)] },
+    { id: 'name', name: 'Space’s name', choices: [own(null, 'Large'), smaller('.dots', 51, 20, 'line-height:22px;padding-top:24px')] },
   ],
   metro: [
     { id: 'tilecolor', name: 'Tiles', choices: [own(null, 'In many colors'), own('accent', 'In the accent color', (css) => decl(css, ['--tile'], () => 'oklch(from var(--accent) min(l,.52) c h)'))] },

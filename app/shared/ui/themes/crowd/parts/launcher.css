@@ -1,0 +1,60 @@
+/* A new tab: the wall in the station: the network's map, printed on its paper, and a sign on it. */
+.launcher { position: relative; display: flex; height: 100%; padding: 0 16px; box-sizing: border-box; overflow: hidden; background: var(--k-page); }
+.network { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linejoin: round; }
+.network .water { stroke: var(--t-river); stroke-width: 58; }
+.network .lines { stroke-width: 11; }
+.network .own { stroke: var(--accent); stroke-width: 15; }
+.network .n1 { stroke: light-dark(#d6262b, #e0474b); }
+.network .n2 { stroke: light-dark(#00843d, #1d9d57); }
+.network .n3 { stroke: light-dark(#f2a900, #e8ab1c); }
+.network .n4 { stroke: light-dark(#7b3f98, #9a62b6); }
+.network .n5 { stroke: light-dark(#5a6472, #8a94a2); }
+.network :is(.stops, .changes) { stroke-linecap: round; }
+.network .stops { stroke: #ffffff; stroke-width: 6; }
+.network .changes { stroke: #ffffff; stroke-width: 15; filter: none; }
+.launcher.typing .launcher-sign { visibility: hidden; }
+.launcher-sign { color-scheme: dark; position: relative; flex: none; box-sizing: border-box; width: min(600px, 100%); max-height: calc(100% - 32px); margin: auto; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; padding: 18px 16px 14px; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 6px no-repeat, var(--t-sign); box-shadow: 0 0 0 5px var(--k-page), var(--k-shadow); color: #ffffff; font: 500 15px/20px var(--k-font); }
+.launcher-sign:not(:has(> *)) { display: none; }
+.launcher .search-field { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 14px; border-radius: var(--k-r-field); background: var(--t-sign-2); }
+.launcher .trip-mark { flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 3.5px solid #ffffff; border-radius: 50%; background: var(--accent); }
+.launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 21px/28px var(--k-font); outline: none; }
+.launcher-query::placeholder { color: #b4bac3; opacity: 1; }
+.launcher-query::selection { background: #ffffff; color: #14171b; }
+.launcher .search-field:focus-within { box-shadow: 0 0 0 2px #ffffff; }
+.launcher :is(h1, h2) { margin: 0; padding: 16px 2px 6px; color: #ffffff; font: 600 17px/24px var(--k-font); }
+.launcher-sign > :first-child:not(.search-field) h2 { padding-top: 0; }
+.launcher ul { margin: 0; padding: 0; list-style: none; }
+/* The pins: stations, their names under them. */
+.pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 4px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 4px 7px; border-radius: var(--k-r-field); color: #ffffff; outline: none; }
+.tile:hover { background: var(--t-sign-2); }
+.tile:active { background: #3b424b; }
+.tile:focus-visible, .launcher-row:focus-visible { box-shadow: inset 0 0 0 2px var(--t-out); }
+.tile-stop { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 42px; border: 5px solid var(--accent); border-radius: 50%; background: #ffffff; }
+.tile .avatar { width: 20px; height: 20px; }
+.tile .avatar.app { width: 26px; height: 26px; }
+.tile .title { max-width: 100%; overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+/* The departures. */
+.archive-list { border-top: 2px solid #ffffff; }
+.launcher-row { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 38px; padding: 0 8px; border: 0; background: none; box-shadow: inset 0 -1px #2f353d; color: #ffffff; font: 600 15px/20px var(--k-font); text-align: left; outline: none; }
+.launcher-row:hover { background: var(--t-sign-2); }
+.launcher-row:active { background: #3b424b; }
+.launcher-row .avatar { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: #ffffff; }
+.launcher-row .avatar.app { padding: 1px; }
+.launcher .avatar.letter { display: grid; place-items: center; padding: 0; border-radius: 50%; background: var(--letter, var(--accent)); color: #ffffff; font: 700 13px/1 var(--k-font); }
+.launcher-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.launcher-row .when { flex: none; color: #ffc94a; font-weight: 500; font-variant-numeric: tabular-nums; }
+.arcadia.crowd .launcher-row svg.k-i { flex: none; width: 18px; height: 18px; }
+.arcadia.crowd .launcher-row svg.turn { width: 14px; height: 14px; }
+.launcher .settings { margin-top: 10px; }
+.launcher .settings.open .turn { transform: rotate(90deg); }
+.launcher .settings-summary { box-shadow: none; border-radius: var(--k-r-field); }
+.launcher-more { height: 30px; margin: 8px 0 0; padding: 0 12px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 14px/20px var(--k-font); }
+.launcher-more:hover { background: #3b424b; }
+.launcher-more:active { background: #4b535e; }
+.launcher-more:focus-visible { outline: 2px solid var(--t-out); outline-offset: 2px; }
+/* The Brief: a notice as Settings', without the directory. */
+.arcadia.crowd .brief-page { box-sizing: border-box; height: 100%; max-width: none; margin: 0; padding: 30px 34px 40px; overflow-y: auto; overscroll-behavior: none; background: var(--k-page); color: var(--k-fg); font: 500 15px/21px var(--k-font); }
+.arcadia.crowd .brief-page > * { max-width: 760px; margin-left: 0; margin-right: 0; }
+@media (max-width: 560px) { .arcadia.crowd .brief-page { padding: 20px 16px 32px; } }
+@media (prefers-contrast: more) { .launcher-query::placeholder { color: #ffffff; } }

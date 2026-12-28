@@ -6,7 +6,6 @@
 .platinum .space-title .title-more::after { content: ""; position: absolute; inset: -3px -3px -3px -5px; }
 .platinum .space-title .title-more:is(:hover, :active) .pt-space > svg { filter: brightness(.62); }
 .platinum .space-title .title-more:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
-.platinum .space-title .title.m-renaming { outline: 1px solid var(--o-line); outline-offset: 1px; background: var(--o-well); color: var(--o-ink); text-overflow: clip; }
 .platinum .m-renaming::selection { background: var(--o-hl); color: var(--o-hl-ink); }
 .platinum .m-renaming ~ .title-more { visibility: hidden; }
 .arcadia[m-starting] .platinum .space-title .emoji, .arcadia.platinum[m-starting] .space-title { visibility: hidden; }

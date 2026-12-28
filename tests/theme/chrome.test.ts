@@ -337,7 +337,8 @@ for (const [name, engine] of ENGINES) {
         const left = await toggle.boundingBox();
         // (Ubuntu's window stands 10 px under its panel, this button in the header over its page. With the toolbar on that
         // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
-        const ubuntu = String(id) === 'ubuntu', gap = ubuntu ? 10 : 0;
+        // (Omarchy's page is a tile: its border of 2 px over it, and 10 px round that where there's no strip.)
+        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? 10 : tiled ? 2 : 0;
         const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
         // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
         assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
@@ -587,7 +588,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : gap || 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

@@ -37,6 +37,10 @@
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .nav { order: 1; }
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { order: 3; flex: 1 1 92px; min-width: 24px; }
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
+/* (Each cell brings the line round it, none is painted under them: the empty field is open to a space's own colors or picture,
+   a second plane of them that a long list never covers.) */
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid :is(.keep-open, .nav, .bk-page, .address-bar, .spacer, .window-controls) { box-shadow: 0 0 0 var(--l1) var(--line); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { background: color-mix(in srgb, var(--gray) calc(var(--k-ground, 1) * 100%), transparent); }
 .arcadia.blocks[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
 /* (Little room over the page: whole cells or none. Reload goes first, then the way forward, then the way back; the address stays.) */
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { container-type: inline-size; }

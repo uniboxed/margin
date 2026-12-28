@@ -1,7 +1,7 @@
 /* The bottom edge, across the window: the strip of modules at the left, the spaces' tabs beside it. */
-.platinum .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: flex-end; gap: 14px; height: 26px; margin: 0 calc(-1 * var(--frame-inset)) calc(-1 * var(--frame-inset)); padding: 0; }
+.platinum .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: flex-end; gap: 14px; height: 26px; margin: 0 calc(-1 * var(--o-gap)) calc(-1 * var(--o-gap)); padding: 0; }
 .arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { margin: 0; }
-.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: calc(var(--width) - 1px); right: 0; bottom: 0; height: calc(var(--k-foot) + var(--frame-inset)); }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: calc(var(--width) - 1px); right: 0; bottom: 0; height: calc(var(--k-foot) + var(--o-gap)); }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: 0; right: calc(var(--width) - 1px); }
 .platinum .cs { flex: none; display: flex; align-items: stretch; height: 24px; }
 .platinum .cs > * { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; margin-left: -1px; padding: 0; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up); }

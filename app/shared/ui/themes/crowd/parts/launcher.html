@@ -1,0 +1,81 @@
+<!-- launcher: a new tab: the network's map on the wall, a city of nowhere, the space's own line through its middle, and on it a sign: where
+     to, the pins as stations, what was put away last as departures. Settings and the Brief are pages of their own. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header class="pane-head"><h1 class="pane-title">{{launcher.brief.title}}</h1><p class="pane-help">{{launcher.brief.space}}</p></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher" m-class:typing="{{palette.open}}">
+      <svg class="network" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path class="water" d="M-60 690H190L330 550V430L470 290H1010L1260 40"/>
+        <g class="lines">
+          <path class="n1" d="M130-20V170L280 320V520L410 650V830"/><path class="n2" d="M-20 90H330L450 210H820L960 350V830"/><path class="n3" d="M-20 400H170L250 480H600L760 640H1220"/><path class="n4" d="M610-20V90L520 180V560L640 680V830"/><path class="n5" d="M1080-20V260L950 390H700L560 530H480L330 740H-20"/>
+          <path class="own" d="M-20 250H360L500 390H870L1000 520H1220"/>
+        </g>
+        <g class="stops"><path d="M40 90h.1M250 90h.1M130 40h.1M400 160h.1M660 210h.1M820 210h.1M960 440h.1M960 740h.1M60 400h.1M840 640h.1M1100 640h.1M610 40h.1M520 250h.1M640 760h.1M1080 60h.1M1080 180h.1M740 390h.1M410 720h.1M200 740h.1M60 740h.1M280 420h.1M60 250h.1M290 250h.1M620 390h.1M1090 520h.1M1000 520h.1"/></g>
+        <g class="changes"><path d="M210 90V90.1M130 170V170.1M210 250V250.1M600 210V210.1M520 390V390.1M960 390V390.1M280 480V480.1M520 480V530M370 690V690.1M960 480V520M640 680V680.1M860 390V390.1M960 640V640.1"/></g>
+      </svg>
+      <div class="launcher-sign">
+      <m-if test="launcher.canSearch"><div class="search-field"><span class="trip-mark" aria-hidden="true"></span>
+        <input class="launcher-query" type="text" m-input="launcher" placeholder="Where to?" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+      </div></m-if>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2>Pinned</h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <span class="tile-stop"><m-if test="p.icon">
+                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                  </m-if></span>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section">
+          <h2>Recently archived</h2>
+          <ul class="archive-list">
+            <m-for each="launcher.archive" as="a">
+              <li class="archive-item">
+                <a class="launcher-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                  <m-if test="a.icon">
+                    <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{a.title}}</span>
+                  <span class="when">{{a.ago}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+          <m-if test="launcher.more">
+            <button class="launcher-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+          </m-if>
+        </section>
+      </m-if>
+      <!-- (Settings here only in the browser; in Margin's own window it's its own tab.) -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><button class="launcher-row settings-summary" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open"><!-- icon: settings --><svg viewBox="0 0 16 16"></svg><span class="title">Settings</span><!-- icon: chevron-right --><svg class="turn" viewBox="0 0 16 16"></svg></button></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+      </div>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

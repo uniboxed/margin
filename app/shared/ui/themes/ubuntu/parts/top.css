@@ -20,6 +20,8 @@
 /* Rows over the list: out over the page, in a window as narrow as the sidebar. */
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top { box-sizing: border-box; height: 46px; padding: 0 9px 0 6px; grid-area: 1 / 2; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .top { grid-area: 1 / 1; }
+/* (The narrowest: these give a little, so Close is whole.) */
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top :is(.nav, .keep-open) { flex: 0 1 34px; min-width: 28px; }
 
 /* The window's buttons: rounds of 24 px, 30 apart, their thin signs always there. */
 .arcadia.ubuntu .margin-sidebar .window-controls { flex: none; display: flex; align-items: center; gap: 0; }

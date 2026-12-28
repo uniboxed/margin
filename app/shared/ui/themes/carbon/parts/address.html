@@ -1,0 +1,17 @@
+<!-- address: the header's search: the site of the tab in front, one layer up from the header, as high as it. A press opens the
+     command bar. Copy URL and Site Boosts at its end under the pointer; the site's own controls (Margin's) stay. -->
+    <div class="address-bar" m-class:typing="{{palette.open}}">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <!-- icon: search --><svg class="line-icon addr-search" viewBox="0 0 16 16"></svg>
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="host hint">Search or enter an address</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 16 16"></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 16 16"></svg></button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="line-icon addr-boost" viewBox="0 0 16 16"></svg></button>
+        </span>
+      </m-if>
+    </div>

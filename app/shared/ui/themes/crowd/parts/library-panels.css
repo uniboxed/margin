@@ -1,0 +1,36 @@
+/* Easels, Link Routing and Boosts on the departures board: its head says which it is; a white disc, a name and a line to each. */
+@layer margin-library-panels {
+  :host { gap: 8px; padding: 10px 12px 0; color: #ffffff; font: 500 14px/20px var(--k-font); overflow: hidden; }
+  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .ui-field { flex: none; }
+  form { gap: 8px; }
+  form .ui-field { flex: 1 1 100%; }
+  form .ui-select { appearance: none; flex: 1 1 100px; width: auto; padding-right: 26px; background: linear-gradient(45deg, transparent 50%, #ffffff 0) calc(100% - 15px) 13px / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, #ffffff 0) calc(100% - 10px) 13px / 5px 5px no-repeat, #2a2f36; }
+  form .ui-select:hover { background-color: #3b424b; }
+  form .ui-button { flex: 0 0 auto; height: 32px; }
+  .ui-list { padding: 0 0 8px; }
+  .ui-row { gap: 12px; border: 0; box-shadow: inset 0 -1px #2f353d; font-weight: 600; }
+  .item { height: 50px; padding: 0 10px 0 8px; font-size: 15px; }
+  .item i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #ffffff; color: #14171b; }
+  .item svg { width: 16px; height: 16px; stroke-width: 2; }
+  .item small { margin: 0; font-weight: 500; }
+  section { min-height: 50px; padding: 0 2px 0 8px; font-size: 15px; }
+  section span { padding: 5px 0; }
+  section label { margin: 0; color: #d3d7dc; opacity: 1; font: 500 13px/18px var(--k-font); }
+  section label:hover { color: #ffffff; }
+  section label:focus-within { outline: 2px solid var(--t-out); }
+  section .ui-tool { min-width: 28px; height: 28px; padding: 0 6px; font-size: 16px; }
+  /* (A stop at one end of its track or the other, as in Settings.) */
+  .ui-switch { box-sizing: border-box; width: 40px; height: 22px; padding: 0; border: 2px solid #b4bac3; border-radius: 11px; background: none; }
+  .ui-switch::after { width: 10px; height: 10px; margin: 0 0 0 4px; background: #b4bac3; box-shadow: none; }
+  .ui-switch:hover { border-color: #ffffff; background: #2a2f36; }
+  .ui-switch.ui-on, .ui-switch.ui-on:hover { border-color: #ffffff; background: #ffffff; }
+  .ui-switch.ui-on::after { width: 12px; height: 12px; margin: 0 3px 0 auto; background: #14171b; }
+  .ui-switch:focus-visible { outline: 2px solid var(--t-out); outline-offset: 2px; }
+  .ui-foot { gap: 8px; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid #3a4049; }
+  .ui-foot .ui-button { flex: 0 1 auto; }
+  .empty { gap: 6px; }
+  .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin-bottom: 8px; padding: 9px; border-radius: 4px; background: #ffffff; color: #14171b; stroke-width: 2; opacity: 1; }
+  .empty strong { font: 600 22px/28px var(--k-font); letter-spacing: 0; }
+  .empty small { max-width: 320px; color: #d3d7dc; font-size: 15px; line-height: 22px; }
+}

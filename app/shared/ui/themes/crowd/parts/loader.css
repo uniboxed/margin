@@ -1,0 +1,34 @@
+/* Which train comes: a display in the middle of the page: the app's badge, the words, and its line under them, a train on it. */
+.opening { color-scheme: dark; position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; max-width: calc(100% - 32px); min-width: min(300px, 100% - 32px); padding: 16px 22px 34px 18px; border-radius: var(--k-r-card); background: var(--t-sign); color: #ffffff; font: 600 18px/24px var(--k-font); overflow: hidden; }
+.opening-mark { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 4px solid var(--accent); border-radius: 50%; background: #ffffff; }
+.opening-mark.with-icon { border-width: 0; }
+.opening-icon { width: 26px; height: 26px; object-fit: contain; }
+.opening-label { min-width: 0; max-width: 460px; overflow-wrap: anywhere; }
+.opening-line { position: absolute; left: 0; right: 0; bottom: 9px; height: 10px; background: linear-gradient(var(--accent), var(--accent)) 0 50% / 100% 6px no-repeat; overflow: hidden; }
+.opening-line::before { content: ""; position: absolute; inset: 0 24px; background: radial-gradient(circle at 5px 5px, #ffffff 3px, #14171b 3.5px 5px, transparent 5.4px) 0 0 / calc((100% - 10px) / 4) 10px; }
+.opening-line > i { position: absolute; top: 0; left: 0; width: 100%; height: 10px; animation: crowd-pass 1.7s cubic-bezier(.45, .1, .55, .9) infinite; }
+.opening-line > i::before { content: ""; position: absolute; left: -64px; top: 0; width: 60px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #ffffff 0 18px, #14171b 18px 21px, #ffffff 21px 39px, #14171b 39px 42px, #ffffff 42px); box-shadow: 0 0 0 2px #14171b; }
+@keyframes crowd-pass { to { transform: translateX(calc(100% + 68px)); } }
+/* Not here (minimized, in another window, outside): no train on the line. */
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-line > i { display: none; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 0.5; }
+/* Margin's own start: a stop that blinks. */
+.arcadia > m-startup { background: var(--load-bg); color: var(--k-fg); font: 600 16px/22px var(--k-font); }
+.arcadia > m-startup > [m-startup-spin] { display: none; }
+.arcadia > m-startup::before, .arcadia m-pane > m-pane-loader::before { content: ""; box-sizing: border-box; width: 30px; height: 30px; border: 6px solid light-dark(#14171b, #ffffff); border-radius: 50%; background: radial-gradient(circle, var(--accent) 5px, #ffffff 5.6px); animation: crowd-blink 1.1s ease-in-out infinite; }
+.arcadia > m-startup::before { grid-area: 1 / 1; }
+.arcadia > m-startup [m-startup-action] { min-height: 32px; padding: 0 14px; border: 0; border-radius: var(--k-r-field); background: #14171b; box-shadow: 0 0 0 1px light-dark(#14171b, #565e69); color: #ffffff; font: 600 14px/20px var(--k-font); }
+.arcadia > m-startup [m-startup-action]:hover { background: #2f353d; }
+.arcadia > m-startup [m-startup-action]:active { background: #4b535e; }
+.arcadia > m-startup [m-startup-action]:focus-visible { outline: 2px solid var(--t-focus); outline-offset: 2px; }
+/* A web item's picture over its window (Margin's): faded into the map's paper, the words on a small sign. */
+.arcadia > m-page-picture { background: var(--frame); }
+.arcadia > m-page-picture > [m-picture-label] { border-radius: var(--k-r-field); background: #14171b; color: #ffffff; font: 600 14px/20px var(--k-font); }
+/* A pane of a split that opens. */
+.arcadia m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "spin label" 30px / 30px minmax(0, auto); place-content: center; align-items: center; column-gap: 12px; background: var(--load-bg); color: var(--k-fg); }
+.arcadia m-pane > m-pane-loader::before { grid-area: spin; }
+.arcadia m-pane > m-pane-loader[m-with-icon]::before { border-width: 3px; background: #ffffff; animation: none; }
+.arcadia m-pane-loader > m-pane-spinner { display: none; }
+.arcadia m-pane-loader > img[m-pane-icon] { grid-area: spin; justify-self: center; width: 18px; height: 18px; animation: crowd-blink 1.1s ease-in-out infinite; }
+.arcadia m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 90px); overflow: hidden; opacity: 1; font: 600 15px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .opening-line > i { left: 45%; animation: none; } .arcadia > m-startup::before, .arcadia m-pane > m-pane-loader::before, .arcadia m-pane-loader > img[m-pane-icon] { animation: none; } }
