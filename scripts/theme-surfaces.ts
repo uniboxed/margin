@@ -519,9 +519,9 @@ on('split', 'split-row', 'A split in the sidebar, under the pointer', { library:
 
 // ---- a space's colour ----
 
-const picker = async (s: Stage) => { await s.menu('space.switch', 'home'); await s.click('menu.run', await itemOf(s, 'Edit Theme Color')); await s.page.waitForFunction(() => T.rtPanel().open || [document, ...(window as any).__roots].some((r: ParentNode) => r.querySelector('m-picker > *'))); };
-on('color', 'color-picker', 'The space’s colour chosen', { library: full, answers: { setSpace: true } }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
-on('color', 'color-picker-chosen', 'With colours chosen', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } }, answers: { setSpace: true } }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
+const picker = async (s: Stage) => { await s.menu('space.switch', 'home'); await s.click('menu.run', await itemOf(s, 'Edit Theme Color')); await s.page.waitForFunction(() => T.rtPanel().open); };
+on('color', 'color-picker', 'The space’s colour chosen', { library: full }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
+on('color', 'color-picker-chosen', 'With colours chosen', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
 on('color', 'color-window', 'A space with its own colours', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, 'window');
 
 // ---- Margin's own pages ----
