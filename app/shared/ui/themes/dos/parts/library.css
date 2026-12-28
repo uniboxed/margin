@@ -14,6 +14,8 @@
 .lib-main { flex: 1 1 0; min-width: 0; outline: 0; }
 .arcadia[m-sidebar-fixed] .library { flex-direction: column; }
 .arcadia[m-sidebar-fixed] .lib-side { flex: 0 0 auto; }
+/* (A panel of Margin's lies over the box and holds nothing open: the frame's last line goes to the foot by itself.) */
+.lib-main > .line-bottom { margin-top: auto; }
 .line > .dash { flex: 0 0 9px; }
 .lib-name { flex: none; padding: 0 9px; }
 .lib-on { flex: 0 1 auto; min-width: 0; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -37,7 +39,7 @@
 /* Archived Tabs: the Full view, Name and Address with a line between, the days yellow words in a line across. */
 .lib-main { --col: 57%; }
 .lib-heads { flex: none; display: flex; height: 20px; margin: 0 2px; color: var(--d-head); }
-.lib-heads > span { box-sizing: border-box; width: var(--col); padding-left: 36px; white-space: nowrap; }
+.lib-heads > span { flex: none; box-sizing: border-box; width: var(--col); padding-left: 36px; white-space: nowrap; }
 .lib-heads > span + span { padding-left: 12px; }
 .lib-table { position: relative; flex: 1; min-height: 0; margin-top: -20px; padding-top: 20px; }
 .lib-heads { position: relative; z-index: 1; }

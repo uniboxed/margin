@@ -23,8 +23,8 @@ with the keys), **the dark one is the pointer**. Nothing else in a panel has a b
 ## Colors
 
 The sixteen of the CGA: `#000000 #0000AA #00AA00 #00AAAA #AA0000 #AA00AA #AA5500 #AAAAAA #555555 #5555FF #55FF55 #55FFFF #FF5555
-#FF55FF #FFFF55 #FFFFFF`. Two beside them, both only darker for the reader's sake: `#840000` (red letters on gray) and `#008200`
-(green signs on white).
+#FF55FF #FFFF55 #FFFFFF`. Three beside them, each only darker for the reader's sake: `#840000` (red letters on gray), `#008200` (green
+signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
 
 | What | Dark | Light |
 |---|---|---|
@@ -53,7 +53,7 @@ The sixteen of the CGA: `#000000 #0000AA #00AA00 #00AAAA #AA0000 #AA00AA #AA5500
 | Pressed | white on black |
 | Page in front | the bright bar |
 | Reached by keys | the pointer's bar with `►` `◄` at its ends |
-| Several chosen | yellow letters |
+| Several chosen | yellow letters (dark blue on green, cyan and gray paper, red in light) |
 | Asleep | gray name, every other dot of its picture gone |
 | Playing, muted | `♫`, a speaker with a cross |
 | Loading | `│ / ─ \` in turn |

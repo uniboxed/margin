@@ -17,18 +17,17 @@
   /* (An action has only its picture there: its name is said in its place.) */
   .site-actions > button::after, .site-tiles .site-pin::after, .site-tiles > button::after { content: attr(aria-label); }
   .site-tiles > button > span { display: none; }
-  .site-tiles > button::before { content: "+"; width: 27px; }
+  .site-tiles > button::before { content: ""; flex: none; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-plus); }
   .site-tiles .site-pin { order: 1; flex: 1; justify-content: flex-start; min-width: 0; height: 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; }
   .site-pin m-ext-icon { width: 16px; height: 16px; margin: 2px 11px 0 0; }
   button[data-tool=pin] { position: static; flex: none; display: block; width: 45px; height: 20px; padding: 0 9px; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; text-align: left; }
   button[data-tool=pin] svg { display: none; }
-  button[data-tool=pin]::before { content: "[ ]"; }
-  button[data-tool=pin][aria-pressed=true]::before { content: "[X]"; }
+  button[data-tool=pin]::before { content: ""; display: block; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-off); }
+  button[data-tool=pin][aria-pressed=true]::before { clip-path: var(--s-on); }
   .ui-row > span { flex: 1; display: flex; min-width: 0; }
   .site-setting small { flex: none; margin-left: auto; padding: 0; color: #000000; font: inherit; opacity: 1; }
-  .ui-row[aria-pressed=true]:not(.site-setting)::after { content: "√"; margin: 0; }
   .ui-row[aria-pressed=true]::after { content: none; }
-  :host > .ui-row[aria-pressed=true]:not(.site-setting)::after { content: "√"; margin-left: auto; }
+  :host > .ui-row[aria-pressed=true]:not(.site-setting)::after { content: ""; flex: none; width: 9px; height: 20px; margin-left: auto; background: currentColor; clip-path: var(--s-tick); }
   :host > div > div { display: flex; height: 20px; background: var(--g-box); }
   :host > div > div > button:first-child { flex: 1; width: auto; background: none; }
   :host > div > div > button[data-tool=pin] { order: -1; }

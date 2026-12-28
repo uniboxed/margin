@@ -150,7 +150,7 @@ button.sect-name:active { background: var(--d-press); color: var(--d-press-ink);
 .arcadia.dos .margin-sidebar .m-drop-after::after, .arcadia.dos .margin-sidebar .pins.m-drop-end::after { bottom: -5px; }
 .arcadia.dos .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.dos .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -6px; right: auto; width: 2px; height: auto; clip-path: none; }
 .arcadia.dos .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -6px; }
-.arcadia.dos .margin-sidebar .folder.m-drop-into { --sig: currentColor; background: var(--d-many); color: #000000; box-shadow: none; }
+.arcadia.dos .margin-sidebar .folder.m-drop-into { --sig: currentColor; background: var(--d-many); color: var(--d-many-ink); box-shadow: none; }
 .arcadia.dos .margin-sidebar .tabs.m-drop-into { border-radius: 0; box-shadow: 0 0 0 2px var(--d-many); }
 .drop-hint { display: none; }
 .arcadia.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: 20px; background: var(--d-hov); color: var(--d-hov-ink); }

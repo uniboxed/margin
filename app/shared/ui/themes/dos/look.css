@@ -52,6 +52,15 @@
   --shade: rgb(0 0 0 / 76%);
   --drop-shadow: 18px 20px 0 var(--shade);
 
+  /* Signs as shapes, for what a stylesheet may not write: a box to tick, a word's brackets, a check mark. */
+  --s-off: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px);
+  --s-on: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px, 9px 4px, 11px 4px, 11px 6px, 9px 6px, 9px 4px, 2px 4px, 9px 12px, 11px 12px, 11px 14px, 9px 14px, 9px 12px, 2px 4px, 14px 4px, 16px 4px, 16px 6px, 14px 6px, 14px 4px, 2px 4px, 14px 12px, 16px 12px, 16px 14px, 14px 14px, 14px 12px, 2px 4px, 10px 6px, 12px 6px, 12px 7px, 10px 7px, 10px 6px, 2px 4px, 10px 11px, 12px 11px, 12px 12px, 10px 12px, 10px 11px, 2px 4px, 13px 6px, 15px 6px, 15px 7px, 13px 7px, 13px 6px, 2px 4px, 13px 11px, 15px 11px, 15px 12px, 13px 12px, 13px 11px, 2px 4px, 10px 7px, 15px 7px, 15px 8px, 10px 8px, 10px 7px, 2px 4px, 10px 10px, 15px 10px, 15px 11px, 10px 11px, 10px 10px, 2px 4px, 11px 8px, 14px 8px, 14px 10px, 11px 10px, 11px 8px, 2px 4px, 20px 4px, 24px 4px, 24px 5px, 20px 5px, 20px 4px, 2px 4px, 20px 13px, 24px 13px, 24px 14px, 20px 14px, 20px 13px, 2px 4px, 22px 5px, 24px 5px, 24px 13px, 22px 13px, 22px 5px, 2px 4px);
+  --s-open: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 2px 5px, 4px 5px, 4px 13px, 2px 13px, 2px 5px, 2px 4px);
+  --s-shut: polygon(evenodd, 2px 4px, 6px 4px, 6px 5px, 2px 5px, 2px 4px, 2px 13px, 6px 13px, 6px 14px, 2px 14px, 2px 13px, 2px 4px, 4px 5px, 6px 5px, 6px 13px, 4px 13px, 4px 5px, 2px 4px);
+  --s-tick: polygon(evenodd, 4px 3px, 8px 3px, 8px 4px, 4px 4px, 4px 3px, 4px 4px, 6px 4px, 6px 12px, 4px 12px, 4px 4px, 4px 3px, 0 9px, 3px 9px, 3px 10px, 0 10px, 0 9px, 4px 3px, 1px 10px, 3px 10px, 3px 12px, 1px 12px, 1px 10px, 4px 3px, 2px 12px, 6px 12px, 6px 13px, 2px 13px, 2px 12px, 4px 3px, 3px 13px, 6px 13px, 6px 14px, 3px 14px, 3px 13px, 4px 3px);
+  --s-plus: polygon(evenodd, 3px 7px, 5px 7px, 5px 9px, 3px 9px, 3px 7px, 3px 10px, 5px 10px, 5px 12px, 3px 12px, 3px 10px, 3px 7px, 1px 9px, 7px 9px, 7px 10px, 1px 10px, 1px 9px, 3px 7px);
+  --s-word: linear-gradient(currentColor, currentColor) 2px 4px / 2px 10px no-repeat, linear-gradient(currentColor, currentColor) 2px 4px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) 2px 13px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 4px / 2px 10px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 4px / 4px 1px no-repeat, linear-gradient(currentColor, currentColor) right 3px top 13px / 4px 1px no-repeat;
+
   /* The two pop-ups' frames as one value each, for what Margin draws itself in roots of its own. */
   --gray-box: linear-gradient(#000000, #000000) 11px 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#000000, #000000) 14px 9px / 2px calc(100% - 21px) no-repeat, linear-gradient(#000000, #000000) right 11px top 7px / 2px calc(100% - 17px) no-repeat, linear-gradient(#000000, #000000) right 14px top 9px / 2px calc(100% - 21px) no-repeat,
     linear-gradient(#000000, #000000) 50% 7px / calc(100% - 22px) 1px no-repeat, linear-gradient(#000000, #000000) 50% 9px / calc(100% - 28px) 1px no-repeat, linear-gradient(#000000, #000000) 50% calc(100% - 10px) / calc(100% - 22px) 1px no-repeat, linear-gradient(#000000, #000000) 50% calc(100% - 12px) / calc(100% - 28px) 1px no-repeat,
@@ -143,6 +152,7 @@
   --d-press: #000000;
   --d-press-ink: #ffffff;
   --d-many: light-dark(#aa0000, #ffff55);
+  --d-many-ink: light-dark(#ffffff, #000000);
 }
 /* Light letters on a strong paper: red, magenta, brown. */
 .dos:is([data-paper="#d63031"], [data-paper="#e84393"], [data-paper="#e17055"]), .dos :is([data-paper="#d63031"], [data-paper="#e84393"], [data-paper="#e17055"]) {
@@ -180,7 +190,8 @@
   --d-cur: light-dark(#00aa00, #000000);
   --d-cur-ink: light-dark(#000000, #ffffff);
   --d-hov: light-dark(#55ffff, #ffffff);
-  --d-many: light-dark(#aa0000, #ffffff);
+  --d-many: light-dark(#aa0000, #000084);
+  --d-many-ink: #ffffff;
   --d-press: light-dark(#000000, #55ffff);
   --d-press-ink: light-dark(#ffffff, #000000);
 }
@@ -206,6 +217,7 @@
   --d-press: var(--m-fg);
   --d-press-ink: var(--m-bg);
   --d-many: var(--m-fg);
+  --d-many-ink: var(--m-bg);
 }
 
 /* ---- Lines ----------------------------------------------------------------------------------------------------------- */
@@ -331,8 +343,8 @@
   select:focus-visible { outline: 0; color: #ffff55; }
   option { background: #0000aa; color: #ffffff; }
   input[type="checkbox"] { -webkit-appearance: none; appearance: none; flex: none; width: 27px; height: 20px; margin: 0; border: 0; background: none; color: inherit; font: 400 16px/20px var(--k-font); }
-  input[type="checkbox"]::before { content: "[ ]"; }
-  input[type="checkbox"]:checked::before { content: "[X]"; }
+  input[type="checkbox"]::before { content: ""; display: block; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-off); }
+  input[type="checkbox"]:checked::before { clip-path: var(--s-on); }
   input[type="checkbox"]::after { content: none; }
   input[type="checkbox"]:focus-visible { outline: 0; background: #ffff55; color: #000000; }
   input[type="range"] { -webkit-appearance: none; appearance: none; height: 20px; border: 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 8px / 100% 1px no-repeat, linear-gradient(var(--p-line), var(--p-line)) 0 10px / 100% 1px no-repeat; }
@@ -380,9 +392,9 @@
   .ui-card { border: 0; background: var(--g-box); box-shadow: none; color: #000000; font: 400 16px/20px var(--k-font); }
   .ui-foot { border: 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; box-shadow: none; }
   .ui-switch { width: 27px; height: 20px; padding: 0; background: none; color: inherit; font: 400 16px/20px var(--k-font); }
-  .ui-switch::after { content: "[ ]"; display: block; width: 27px; height: 20px; margin: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-switch::after { content: ""; display: block; width: 27px; height: 20px; margin: 0; border-radius: 0; background: currentColor; box-shadow: none; clip-path: var(--s-off); }
   .ui-switch.ui-on { background: none; }
-  .ui-switch.ui-on::after { content: "[X]"; margin: 0; }
+  .ui-switch.ui-on::after { margin: 0; clip-path: var(--s-on); }
   .ui-switch:focus-visible { outline: 0; background: #ffff55; color: #000000; }
 }
 /* Edit Theme Color: a dialog of 38 columns; the field of colors dotted, a handle's block for each thing that slides. */
@@ -439,34 +451,38 @@
   .groups { padding: 10px 0; background: none; }
   .groups button { width: 27px; height: 20px; padding: 0; color: #000000; }
 }
-/* In the Library: on its paper, as the list beside its line. */
+/* In the Library: on its paper, in its frame: the list as a Full view's, a name and what's told of it beside it, the line
+   to search in at the foot. */
 @layer margin-library-panels {
-  :host { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); gap: 0; padding: 20px 11px 0; color: var(--d-ink); font: 400 16px/20px var(--k-font); scrollbar-width: none; }
+  :host { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); gap: 0; padding: 20px 11px; color: var(--d-ink); font: 400 16px/20px var(--k-font); scrollbar-width: none; }
   .ui-bar { display: none; }
-  form { flex: none; gap: 10px 9px; padding-bottom: 30px; background: linear-gradient(var(--d-line), var(--d-line)) 0 calc(100% - 11px) / 100% 1px no-repeat; }
-  .ui-field { background: var(--d-dos); color: var(--d-dos-ink); }
+  form { flex: none; gap: 0 9px; margin: 0 -2px; padding: 0 2px 20px; background: linear-gradient(var(--d-line), var(--d-line)) 0 calc(100% - 10px) / 100% 1px no-repeat; }
+  .ui-field { flex: none; order: 2; width: 100%; background: var(--d-dos); color: var(--d-dos-ink); text-overflow: ellipsis; }
   .ui-field:focus-visible, .ui-field:focus { box-shadow: inset 0 -2px var(--d-line); }
   .ui-field::placeholder { color: var(--d-dos-dim); }
-  form .ui-field { flex: 1 1 180px; width: auto; }
-  form select { flex: 0 1 198px; height: 20px; border-radius: 0; background: var(--pick), var(--d-dos); color: var(--d-dos-ink); font: inherit; }
-  form .ui-button { flex: none; }
-  .ui-list { scrollbar-width: none; }
+  form .ui-field { order: 0; flex: 1 1 162px; width: auto; }
+  form select { flex: 0 1 153px; height: 20px; border-radius: 0; background: var(--pick), var(--d-dos); color: var(--d-dos-ink); font: inherit; }
+  form .ui-button { flex: none; margin: 0; padding: 0 9px; background: var(--s-word); box-shadow: none; color: var(--d-sign); }
+  form .ui-button:enabled:hover { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
+  form .ui-button:enabled:focus-visible { background: var(--s-word), #ffff55; color: #000000; }
+  form .ui-button:enabled:active { translate: none; background: var(--s-word), var(--d-press); color: var(--d-press-ink); }
+  .ui-list { margin: 0 -2px; scrollbar-width: none; }
   .ui-row { gap: 9px; min-height: 20px; padding: 0 9px; }
   section { border: 0; }
-  section label { flex: none; font: inherit; opacity: 1; }
-  .item { height: auto; padding: 0 9px; gap: 9px; align-items: flex-start; }
-  .item i { width: 18px; height: 20px; border-radius: 0; background: none; }
+  .item { height: 20px; padding: 0 9px; gap: 9px; }
+  .item i { width: 18px; height: 20px; border-radius: 0; background: none; color: var(--d-head); }
   .item svg { width: 16px; height: 16px; }
-  .item > span, section > span { font: inherit; }
+  .item:hover i { color: inherit; }
+  .item > span, section > span { position: relative; height: 20px; padding-right: 45%; font: inherit; }
+  .item small, section small, section label { position: absolute; left: 57%; top: 0; max-width: 43%; margin: 0; font: inherit; opacity: 1; }
   strong { font-weight: 400; }
-  .item small, section small { margin: 0; }
   .ui-tool { min-width: 18px; height: 20px; padding: 0 5px; }
-  .ui-foot { gap: 10px 9px; padding: 20px 0 0; }
+  .ui-foot { order: 1; gap: 10px 9px; margin: 0 -2px; padding: 20px 2px 0; }
   .ui-foot .ui-button { flex: none; }
   .empty { gap: 20px; }
   .empty svg { display: none; }
   .empty strong { color: var(--d-strong); font: inherit; letter-spacing: 0; }
-  .empty small { font: inherit; }
+  .empty small { font: inherit; opacity: 1; }
 }
 /* Media, Downloads and the pages visited: in the Library on its paper, by themselves a gray dialog. */
 @layer margin-activity {
@@ -476,33 +492,54 @@
   .ui-list { padding: 0 9px; background: none; scrollbar-width: none; }
   .ui-heading { display: flex; gap: 9px; height: 20px; margin: 0; white-space: nowrap; }
   .ui-heading::after { content: ""; flex: 1; height: 20px; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
+  /* A file in three columns: its kind's sign, its name, its size and time. */
   .ui-row { gap: 9px; min-height: 20px; height: auto; padding: 0 9px; }
-  .ui-row strong { font-weight: 400; }
+  .ui-row > span { display: flex; flex-wrap: wrap; }
+  .ui-row strong { flex: 0 0 57%; box-sizing: border-box; padding-right: 9px; font-weight: 400; }
+  .ui-row small { flex: 0 0 43%; margin: 0; }
+  .ui-row .bar { flex: 0 0 57%; }
   .row:is(:hover, :focus-within) > .ui-row { background: var(--p-hov); color: var(--p-hov-ink); }
-  .row:is(:hover, :focus-within) .ui-note { color: inherit; }
+  .row:is(:hover, :focus-within) :is(.ui-note, b) { color: inherit; }
   .row > button + button { right: 0; min-height: 20px; height: 20px; padding: 0 9px; }
   .bar { height: 2px; border-radius: 0; background: var(--p-line); }
   .bar i { border-radius: 0; background: var(--d-sign); }
-  b { width: 18px; height: 20px; border-radius: 0; background: none; color: inherit; font: inherit; }
+  b { width: 18px; height: 20px; border-radius: 0; background: none; color: var(--p-head); font: inherit; }
+  .grid { gap: 10px 9px; padding: 0 9px 20px; }
+  .grid > button { border-radius: 0; }
+  .grid > button:is(:hover, :focus-visible) { outline: 2px solid var(--p-hov); outline-offset: 0; }
+  .grid > button > i { right: 0; bottom: 0; min-width: 27px; height: 20px; border-radius: 0; background: #000000; color: #55ff55; font: 400 16px/20px var(--k-font); }
   .ui-foot { padding: 20px 9px 0; gap: 9px; }
   .ui-foot .ui-button { margin: 0; box-shadow: none; background: none; color: var(--p-ink); padding: 0 9px; }
   .ui-foot .ui-button:enabled:is(:hover, :focus-visible) { background: var(--p-hov); color: var(--p-hov-ink); }
   .ui-foot .ui-button.ui-on, .ui-foot .ui-tab.ui-on { background: var(--p-cur); color: var(--p-cur-ink); }
-  nav { gap: 9px; padding: 10px 9px; border: 0; }
+  nav { gap: 9px; padding: 0 9px; border: 0; }
+  .empty { margin: 100px 18px 0; }
+  .empty strong { margin: 0 0 20px; color: var(--d-strong); font: inherit; }
+  .empty small { margin: 0 0 20px; font: inherit; }
+  .empty .ui-button { margin: 0 auto 20px; opacity: 1; font: 400 16px/20px var(--k-font); }
+  .note { gap: 9px; margin: 0; padding: 0 9px 20px; border-radius: 0; background: none; font: inherit; }
   .docked { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); color: var(--d-ink); }
-  .docked .ui-window { padding: 0; background: none; box-shadow: none; color: var(--d-ink); }
-  .docked .ui-bar { padding: 20px 11px 10px; }
+  .docked .ui-window { box-sizing: border-box; padding: 20px 9px; background: none; box-shadow: none; color: var(--d-ink); }
+  /* (Its bar is no box here: Refresh stands in the frame's own line, the line to search in is the last one.) */
+  .docked .ui-bar { display: contents; }
   .docked .ui-bar .ui-title { display: none; }
-  .docked .ui-field { order: 9; flex: 1 0 100%; background: var(--d-dos); color: var(--d-dos-ink); font: 400 16px/20px var(--k-font); padding: 0 9px; }
+  .docked .ui-field { order: 3; flex: none; width: auto; margin: 0 2px; padding: 0 9px; background: var(--d-dos); color: var(--d-dos-ink); font: 400 16px/20px var(--k-font); }
+  .docked .ui-field:focus { box-shadow: inset 0 -2px var(--d-line); }
   .docked .ui-field::placeholder { color: var(--d-dos-dim); }
-  .docked .ui-list { padding: 0 2px; }
-  .docked .ui-heading { margin: 0; }
+  .docked :is(header, nav, .note) .ui-button { flex: none; min-height: 20px; margin: 0; padding: 0 9px; background: var(--s-word), var(--d-ground); box-shadow: none; color: var(--d-ink); font: 400 16px/20px var(--k-font); }
+  .docked :is(header, nav, .note) .ui-button:enabled:is(:hover, :focus-visible) { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
+  .docked :is(header, nav, .note) .ui-button:enabled:active { translate: none; background: var(--s-word), var(--d-press); color: var(--d-press-ink); }
+  .docked header .ui-button { position: absolute; z-index: 1; top: 0; right: 18px; }
+  .docked .ui-list { padding: 0; }
+  .docked .ui-heading { margin: 0 -2px; }
+  .docked .ui-heading::before { content: ""; flex: 0 0 11px; height: 20px; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
   .docked .row > button:first-child { gap: 9px; padding: 0 9px; font: 400 16px/20px var(--k-font); }
-  .docked .ui-note { margin: 0; }
+  .docked .ui-note { margin: 0; font: 400 16px/20px var(--k-font); }
   .docked b { width: 18px; height: 20px; border-radius: 0; background: none; font-weight: 400; }
-  .docked .ui-foot { padding: 20px 11px 0; }
-  .docked .ui-foot output { flex-basis: 100%; padding: 0; }
-  .docked :is(header, nav, footer) button { min-height: 20px; font: 400 16px/20px var(--k-font); }
+  .docked .ui-foot { order: 1; margin: 0 -2px; padding: 20px 4px 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
+  .docked .ui-foot output { flex-basis: 100%; padding: 0 9px; }
+  .docked .ui-foot button { min-height: 20px; font: 400 16px/20px var(--k-font); }
+  .docked nav { order: 2; padding: 0 2px 0 11px; }
 }
 /* The files coming in, over the drives: a name, what's come and its bar. */
 @layer margin-downloads {

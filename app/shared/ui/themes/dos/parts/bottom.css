@@ -11,7 +11,7 @@
 .chip:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 .chip:active { background: var(--d-press); color: var(--d-press-ink); }
 .chip.active { background: var(--d-cur); color: var(--d-cur-ink); }
-.chip.m-drop-into { background: var(--d-many); color: #000000; }
+.chip.m-drop-into { background: var(--d-many); color: var(--d-many-ink); }
 .spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; min-width: 18px; overflow: hidden; }
 .spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
 .spaces[m-crowded] .chip:not(.active) > .chip-face::before { content: none; }
