@@ -1,5 +1,5 @@
 /* A space's color: the phone's page of accents, on the application bar's color. */
-.metro .pick { box-sizing: border-box; width: min(292px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 10px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--chrome); color: var(--chrome-ink); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
+.metro .pick { box-sizing: border-box; width: min(292px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 10px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--chrome); box-shadow: var(--float-edge); color: var(--chrome-ink); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
 .metro .pick-title { margin: 0 0 10px; font-size: 28px; font-weight: 300; line-height: 1.357; text-transform: lowercase; }
 .metro .pick-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .metro .pick button { border-radius: 0; color: inherit; }
