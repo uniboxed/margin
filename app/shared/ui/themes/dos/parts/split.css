@@ -1,10 +1,10 @@
 /* A split: each pane in its own frame, the one with the keys a double line and a bright title, the others a single line and
    a plain one. The gap is the two frames side by side: 9 pt each, and one over the other a title's row and the last
    line's 15. (The frame is the pane's ::after, so it goes with it while the divider is pulled.) */
-.arcadia.dos { --m-split-gap: 18px; }
+.arcadia.dos { --m-split-gap: 18px; --pane-shadow: none; }
 .arcadia.dos :is(.page[m-split="column"], m-split-group[m-split="column"]) { --m-split-gap: 35px; }
 .arcadia.dos m-split-group[m-split="row"] { --m-split-gap: 18px; }
-.arcadia:where(.dos) m-pane { --m-pane-ground: var(--d-ground); border-radius: 0; box-shadow: none; }
+.arcadia:where(.dos) m-pane { --m-pane-ground: var(--d-ground); border-radius: 0; box-shadow: var(--pane-shadow); }
 .arcadia:where(.dos) m-pane::after {
   content: ""; position: absolute; inset: -20px -9px -15px; pointer-events: none; background-repeat: no-repeat;
   background-image: linear-gradient(var(--d-line), var(--d-line)), linear-gradient(var(--d-line), var(--d-line)), linear-gradient(var(--d-line), var(--d-line)), linear-gradient(var(--d-line), var(--d-line));

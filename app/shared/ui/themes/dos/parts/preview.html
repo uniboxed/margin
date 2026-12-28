@@ -16,7 +16,7 @@
             <button class="preview-btn sh sh-on" m-attr:aria-label="{{preview.labels.forward}}" m-attr:data-help="{{preview.labels.forward}}" m-class:can="{{preview.canGoForward}}" m-action="preview.forward"></button>
             <i class="ln"></i><span class="preview-host">{{preview.host}}</span><i class="ln"></i>
             <span class="pv-do">
-              <button class="preview-btn br preview-copy" m-action="preview.copyUrl">{{preview.labels.copyUrl}}</button>
+              <button class="preview-btn br preview-copy" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl">{{preview.labels.copyUrl}}</button>
               <button class="preview-btn br primary" m-action="preview.expand">{{preview.labels.expand}}</button>
               <button class="preview-btn sh sh-split" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"></button>
               <button class="preview-btn sh sh-down preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"></button>

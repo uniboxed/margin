@@ -16,6 +16,8 @@
 .arcadia.dos m-page-toolbar button[m-nowhere] { opacity: 1; color: var(--d-off); }
 /* The address: white on black, as the command line. */
 .arcadia.dos m-page-toolbar .m-tool-url, .arcadia.dos [m-page-toolbar=compact] m-page-toolbar .m-tool-url { width: auto; height: 20px; padding: 0 9px; background: var(--d-dos); box-shadow: none; color: var(--d-dos-ink); font: inherit; }
+/* (The address in the middle by itself: the link sign, as wide as this, hangs out at its left.) */
+.arcadia.dos[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -34px; }
 /* Copied: a check in the link's place. */
 .arcadia.dos m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .arcadia.dos m-page-toolbar button[data-tool="copy"]:not([m-copied]) svg.k-i > g:nth-child(2), .arcadia.dos m-page-toolbar button[data-tool="copy"][m-copied] svg.k-i > g:nth-child(1) { opacity: 0; }

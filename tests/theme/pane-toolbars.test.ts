@@ -201,7 +201,8 @@ for (const [name, engine] of ENGINES) {
         const lowerBare = s.panes.reduce((a, b) => (b.top > a.top ? b : a));
         assert.ok(near(bareBand.height, topBar.height) && near(bareBand.bottom, lowerBare.top), `the lower pane's bar as tall as the top one's, down to its pane: ${JSON.stringify({ topBar, bareBand, lowerBare })}`);
         const over = s.bands[0].height - bareBand.height;
-        assert.ok(over > 0.5 && over <= 24, `the band the bar's and a gap, not Safari's toolbar's: ${JSON.stringify({ band: s.bands[0], bareBand })}`);
+        // (MS-DOS's gap is one frame's last line and the next one's first, with its name in it: 15 and 20.)
+        assert.ok(over > 0.5 && over <= (String(id) === 'dos' ? 35 : 24), `the band the bar's and a gap, not Safari's toolbar's: ${JSON.stringify({ band: s.bands[0], bareBand })}`);
         assert.ok(s.bands[0].under, 'the band under the bar');
         await checkCards('stacked, bare');
 
