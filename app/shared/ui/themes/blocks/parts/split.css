@@ -9,7 +9,8 @@
 .blocks m-divider:is(:hover, :focus-visible, [m-dragging])::after { left: 0; top: calc(50% - 30px); width: 100%; height: 60px; background: var(--red); }
 .blocks m-divider[m-axis="column"]:is(:hover, :focus-visible, [m-dragging])::after { left: calc(50% - 30px); top: 0; width: 60px; height: 100%; }
 .blocks m-divider[m-dragging]::after { background: var(--yellow); }
-.blocks m-divider[m-band] { background: var(--paper); color: var(--k-fg); }
+.blocks m-divider[m-band] { background: var(--paper); color: var(--k-fg); box-shadow: inset 0 var(--l2) 0 var(--line), inset 0 calc(-1 * var(--l2)) 0 var(--line); }
+.blocks m-divider[m-band]:not(:hover, :focus-visible, [m-dragging])::after { background: var(--k-fg); }
 .blocks m-divider > m-band-title { font: 600 14px/20px var(--k-font); }
 .blocks m-pane > m-pane-open { border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); }
 .blocks m-drop-zone { box-sizing: border-box; border: var(--l3) solid var(--line); border-radius: 0; background: color-mix(in srgb, var(--red) 58%, transparent); }

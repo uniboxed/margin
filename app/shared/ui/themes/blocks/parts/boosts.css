@@ -2,17 +2,25 @@
 @layer margin-boosts {
   :host { font: 600 14px/20px var(--k-font); }
   .ui-bar { border-bottom: 4px solid var(--line); background: var(--yellow); color: #0c0c0e; }
-  .ui-bar .ui-title, .ui-bar button { color: inherit; }
-  .ui-bar .ui-title { font: 400 18px/22px var(--display); }
+  .ui-bar .ui-title, .ui-close, .ui-tool { color: inherit; }
+  .ui-bar .ui-title { font: 400 14px/18px var(--display); }
   .ui-list { font: 600 14px/20px var(--k-font); }
   .ui-tabs { gap: 2px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); }
+  .ui-window nav { background: none; box-shadow: none; }
   .ui-tab, .ui-tab i { border-radius: 0; }
-  .ui-tab { box-shadow: none; }
+  .ui-tab { min-width: 0; padding: 0; box-shadow: none; }
+  .ui-select { width: 100%; opacity: 1; }
   .ui-note { font: 500 13px/18px var(--k-font); }
   .ui-card { border: 2px solid var(--line); border-radius: 0; box-shadow: none; }
   .ui-check { border-radius: 0; }
   .ui-field + button { min-height: 34px; padding: 0 12px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); font: 700 13px/18px var(--k-font); }
   .ui-field + button:hover { background: var(--k-hover); }
+  /* (The field two colors are pulled over: lines, and square planes for what is pulled.) */
+  article.ui-card { padding: 0; background: linear-gradient(var(--line), var(--line)) 30% 0 / 2px 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 76% / 100% 2px no-repeat, var(--gray); }
+  .ui-card i, .ui-card i::after { border-color: var(--line); border-radius: 0; box-shadow: none; }
+  .tools { display: grid; gap: 8px; }
+  .tools .ui-button { font-size: 13px; }
   .ui-foot { gap: 8px; padding: 12px; border-top: 2px solid var(--line); }
   .ui-close svg { border-radius: 0; padding: 0; background: none; }
+  .ui-close path { stroke: none; }
 }

@@ -1,0 +1,38 @@
+/* The address: a wide capsule of its own, the site's name in it, its tools at the end. */
+.liquid-glass .margin-sidebar .address-bar { position: relative; flex: none; height: 36px; margin: 0 0 8px; }
+.liquid-glass .margin-sidebar .address { display: flex; align-items: center; gap: 7px; width: 100%; height: 36px; padding: 0 14px 0 13px; border-radius: 18px; outline: 0; background: var(--glass); box-shadow: var(--glass-edge); color: var(--k-fg); font: 500 13px/18px var(--k-font); text-align: left; }
+.liquid-glass .margin-sidebar .address:has(+ .address-tools) { padding-right: 38px; }
+.liquid-glass .address .host { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .address .hint { color: var(--k-muted); font-weight: 400; }
+.liquid-glass .look-mark { flex: none; display: grid; color: var(--k-muted); }
+.arcadia.liquid-glass .margin-sidebar .look-mark svg.k-i { width: 14px; height: 14px; }
+.liquid-glass .address:not(:has(.host:not(.hint))) .look-mark { display: none; }
+.liquid-glass .margin-sidebar .address:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--glass); }
+.liquid-glass .margin-sidebar .address:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .margin-sidebar .address-tools { position: absolute; top: 4px; right: 4px; display: flex; }
+.liquid-glass .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: none; color: var(--k-muted); outline: 0; }
+.liquid-glass .margin-sidebar .address-tool:is(:hover, [aria-expanded="true"]) { background: var(--k-hover); color: var(--k-fg); }
+.liquid-glass .margin-sidebar .address-tool:active { background: var(--k-press); }
+.liquid-glass .margin-sidebar .address-tool:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .margin-sidebar .address-tool[aria-busy="true"] { opacity: .5; }
+.arcadia.liquid-glass .margin-sidebar .address-tool svg.k-i { width: 16px; height: 16px; }
+/* (Copy URL with the pointer or the keys there; Boosts always.) */
+.liquid-glass .margin-sidebar .address-tool:not(.site) { opacity: 0; pointer-events: none; }
+.liquid-glass .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address-tool:not(.site), .liquid-glass .margin-sidebar .address-tool[m-copied]:not(.site) { opacity: 1; pointer-events: auto; }
+.liquid-glass .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address:has(+ .address-tools) { padding-right: 66px; }
+/* (Margin's own buttons for the site at the end instead of Boosts.) */
+.arcadia.liquid-glass[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 12px); }
+.arcadia.liquid-glass[m-site-tools] .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address { padding-right: calc(var(--tools-width) + 40px); }
+.arcadia.liquid-glass[m-site-tools] .margin-sidebar .address-bar .address-tools { right: calc(var(--tools-width) + 4px); }
+.arcadia.liquid-glass[m-site-tools] .margin-sidebar .address-bar .address-tool.site { display: none; }
+.liquid-glass .margin-sidebar .address-bar > m-site-tools { right: 4px; }
+.arcadia.liquid-glass .margin-sidebar m-site-tools button { width: 28px; height: 28px; border-radius: 14px; color: var(--k-muted); }
+.arcadia.liquid-glass .margin-sidebar m-site-tools button:is(:hover, [aria-expanded=true]) { background: var(--k-hover); color: var(--k-fg); }
+.arcadia.liquid-glass .margin-sidebar m-site-tools button:is(:active, [aria-busy=true]) { background: var(--k-press); }
+.arcadia.liquid-glass.creating .margin-sidebar .address-bar, .arcadia.liquid-glass[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
+.arcadia.liquid-glass[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .margin-sidebar .address-tool { transition: background-color 140ms ease-out, opacity 120ms ease-out; }
+  .liquid-glass .margin-sidebar .address-tool svg { transition: transform 300ms var(--spring); }
+  .liquid-glass .margin-sidebar .address-tool:active svg { transform: scale(.88); }
+}

@@ -8,12 +8,18 @@
 .material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 16px; color: inherit; opacity: 1; visibility: visible; }
 .material .margin-sidebar .space-title > .title-chevron { width: 26px; height: 26px; border-radius: 13px; }
 .material .margin-sidebar .space-title > .title-more { margin-left: auto; }
-.material .margin-sidebar .space-title svg.k-i { width: 20px; height: 20px; pointer-events: none; }
+.arcadia.material .margin-sidebar .space-title :is(.title-more, .title-chevron) svg.k-i { width: 20px; height: 20px; pointer-events: none; }
 .material .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .material .margin-sidebar .space-title > button:hover { background: var(--state); }
 .material .margin-sidebar .space-title > button:active { border-radius: 9px; background: var(--state-press); }
 .material .margin-sidebar .space-title > button:focus-visible { outline: 3px solid var(--ring); outline-offset: -2px; }
 .material .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.title-more, .title-chevron) { visibility: hidden; }
+/* (In a narrow list the name has the icon's room: the icon is in the rail.) */
+.material .margin-sidebar .space-title { container-type: inline-size; }
+@container (max-width: 190px) {
+  .material .margin-sidebar .space-title .emoji { display: none; }
+  .material .margin-sidebar .space-title > .title { font-size: 20px; }
+}
 .arcadia.material[m-starting] .space-title .title { width: 96px; height: 18px; border-radius: 9px; background: var(--state-press); }
 .arcadia.material[m-starting] .space-title > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,0 +1,30 @@
+/* Settings, as macOS 26's: its categories on a floating pane of their own, each a coloured rounded square, and the one
+   chosen beside it, a large title over grouped cards. */
+.liquid-glass .settings-page { height: 100%; display: grid; grid-template-columns: clamp(204px, 30%, 244px) minmax(0, 1fr); background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .settings-nav { min-height: 0; margin: 8px 0 8px 8px; padding: 16px 10px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 20px; background: radial-gradient(120% 40% at 0 0, color-mix(in srgb, var(--space-color) 12%, transparent), transparent), var(--k-page-card); box-shadow: var(--rim), 0 0 0 .5px var(--k-surface-line), 0 4px 16px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 30%)); }
+.liquid-glass .settings-title { margin: 0 8px 12px; font: 700 20px/26px var(--k-font); letter-spacing: -.35px; }
+.liquid-glass .settings-search { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 12px; padding: 0 12px 0 11px; border-radius: 16px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); color: var(--k-surface-muted); }
+.arcadia.liquid-glass .settings-search svg.k-i { flex: none; width: 15px; height: 15px; }
+.liquid-glass .settings-search input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); font: inherit; }
+.liquid-glass .settings-search input::placeholder { color: var(--k-surface-muted); }
+.liquid-glass .settings-search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.liquid-glass .settings-categories { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.liquid-glass .settings-category { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 9px; border: 0; border-radius: 11px; background: none; color: inherit; font: 500 13px/18px var(--k-font); text-align: left; cursor: default; }
+.liquid-glass .settings-category:hover { background: var(--k-select); }
+.liquid-glass .settings-category:active { background: var(--k-press); }
+.liquid-glass .settings-category.selected { background: var(--blue); color: #ffffff; }
+.liquid-glass .settings-category:focus-visible { outline: 0; box-shadow: var(--focus); }
+.liquid-glass .category-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(rgb(255 255 255 / 26%), transparent), var(--cat, #75757c); box-shadow: inset 0 .5px 0 rgb(255 255 255 / 40%), 0 0 0 .5px rgb(0 0 0 / 10%); color: #ffffff; }
+.arcadia.liquid-glass .category-icon svg.k-i { width: 16px; height: 16px; }
+.liquid-glass .settings-category[data-category="appearance"] { --cat: #6a5be0; }
+.liquid-glass .settings-category[data-category="tabs"] { --cat: #1573e6; }
+.liquid-glass .settings-category[data-category="browsing"] { --cat: #148fa8; }
+.liquid-glass .settings-category[data-category="browser"] { --cat: #238c4b; }
+.liquid-glass .settings-category[data-category="apps"] { --cat: #d06a07; }
+.liquid-glass .settings-category[data-category="brief"] { --cat: #c23b8d; }
+.liquid-glass .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .settings-pane { min-height: 0; padding: 26px clamp(18px, 6%, 40px) 48px; overflow: hidden auto; overscroll-behavior: none; }
+.liquid-glass .settings-pane > * { max-width: 640px; margin-inline: auto; }
+.liquid-glass .pane-title { margin: 0; padding: 0 6px; font: 700 26px/32px var(--k-font); letter-spacing: -.5px; }
+.liquid-glass .pane-help { margin: 4px 0 20px; padding: 0 6px; color: var(--k-surface-muted); text-wrap: pretty; }
+@media (max-width: 560px) { .liquid-glass .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .liquid-glass .settings-nav { padding: 12px 8px; } .liquid-glass :is(.settings-title, .settings-search, .category-label) { display: none; } .liquid-glass .settings-category { justify-content: center; padding: 0; } .liquid-glass .settings-pane { padding-inline: 14px; } }

@@ -1,6 +1,6 @@
 /* Peek and the quick tab: a page in a card over the page, after Chrome's own preview tab: a top bar with round buttons, the
    site between them, one filled button that opens it whole. The card rises, Material's way of opening over what's there. */
-.material .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--k-corners); pointer-events: none; --preview-dim: light-dark(rgb(0 0 0 / 38%), rgb(0 0 0 / 60%)); --beside: 64px; }
+.material .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius); pointer-events: none; --preview-dim: light-dark(rgb(0 0 0 / 38%), rgb(0 0 0 / 60%)); --beside: 64px; }
 .material .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 14px/20px var(--k-font); pointer-events: none; }
 .material .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
 .material .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .material .preview-backdrop > .preview-scrim.over { pointer-events: auto; }

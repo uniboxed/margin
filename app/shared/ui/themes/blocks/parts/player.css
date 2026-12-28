@@ -5,7 +5,9 @@
 .blocks .mini-card { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 92px; padding: 48px 0 0; border: solid var(--line); border-width: var(--l2) 0 0; border-radius: 0; background: linear-gradient(var(--line), var(--line)) 0 46px / 100% var(--l1) no-repeat, var(--song, var(--yellow)); color: #0c0c0e; }
 .blocks .mini-player svg { pointer-events: none; }
 .blocks .mini-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; height: auto; padding: 0; border-radius: 0; color: inherit; font-size: 14px; font-weight: 700; line-height: 18px; text-align: left; }
-.blocks .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: solid var(--line); border-width: 0 var(--l1) 0 0; border-radius: 0; background: #ffffff; object-fit: cover; }
+.blocks .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: solid var(--line); border-width: 0 var(--l1) 0 0; border-radius: 0; background: var(--paper); object-fit: cover; }
+/* (No cover: the site's own icon, in the middle of its cell.) */
+.blocks .mini-art.bk-sitting { padding: 8px 7px; object-fit: contain; }
 .blocks .mini-art.letter { background: var(--letter, var(--blue)); color: #ffffff; font-size: 15px; line-height: 40px; }
 .blocks .bk-song { flex: 1; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .blocks .mini-text { position: absolute; left: 12px; right: 44px; top: 5px; height: 36px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
@@ -19,6 +21,8 @@
 .blocks .mini-dismiss { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 46px; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: none; color: inherit; }
 .blocks .mini-dismiss svg.k-i { width: 12px; height: 12px; }
 .blocks .mini-card button:enabled:is(:hover, :focus-visible) { background: #ffffff; }
+.blocks .mini-card .mini-info:enabled:is(:hover, :focus-visible) { background: none; }
+.blocks .mini-info:hover .mini-title { text-decoration: underline 2px; text-underline-offset: 2px; }
 .blocks .mini-card button:enabled:active { background: #0c0c0e; color: var(--yellow); }
 .blocks .mini-card button:focus-visible { outline: 3px solid #1746a8; outline-offset: -3px; }
 .blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 44px) 0 0); overflow: clip; }

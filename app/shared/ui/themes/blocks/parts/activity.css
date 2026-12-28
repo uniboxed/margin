@@ -2,6 +2,13 @@
 @layer margin-activity {
   :host { font: 600 14px/20px var(--k-font); }
   .ui-bar { gap: 8px; }
+  .ui-tab { box-shadow: none; }
+  /* (Nothing yet: a yellow plane with one black block, and the words set large under it.) */
+  .empty { margin: 0; padding: 0 18px 18px; text-align: left; }
+  .empty::before { content: ""; display: block; height: 96px; margin: 0 -18px 20px; border-bottom: 6px solid var(--line); background: linear-gradient(var(--line), var(--line)) 64px 0 / 6px 100% no-repeat, linear-gradient(var(--red), var(--red)) 0 100% / 64px 38px no-repeat, linear-gradient(var(--line), var(--line)) 0 52px / 64px 6px no-repeat, var(--yellow); }
+  .empty strong { margin-bottom: 0; font: 400 22px/24px var(--display); letter-spacing: 0; }
+  .empty small { max-width: 300px; margin: 8px 0 16px; font: 500 14px/20px var(--k-font); }
+  .empty button { margin: 0 0 8px; }
   .ui-heading { margin: 0; padding: 20px 14px 8px; border-bottom: 2px solid var(--line); font: 400 14px/18px var(--display); }
   .ui-row { min-height: 54px; margin: 0; padding: 0 10px 0 0; gap: 14px; border-bottom: 2px solid var(--line); border-radius: 0; }
   .ui-row:hover { background: var(--k-hover); color: var(--k-fg); }

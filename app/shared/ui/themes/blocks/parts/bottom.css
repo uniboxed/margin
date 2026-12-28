@@ -14,14 +14,15 @@
 @media (prefers-reduced-motion: reduce) { .blocks .receiving.unsure::before { animation: none; } }
 
 .blocks .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: var(--l1); height: auto; background: var(--line); }
-.blocks .margin-sidebar .chip { position: relative; flex: 1 1 0; display: grid; min-width: 26px; max-width: none; height: auto; margin: 0; padding: 0; border-radius: 0; font-size: 14px; line-height: 1; --on-chip: #ffffff; }
-@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .chip { --on-chip: oklch(from var(--chip-color, var(--space-color)) calc((0.67 - l) * 1000) 0 0); } }
-.blocks .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; display: grid; place-items: center; padding: 0 0 6px; background: linear-gradient(var(--chip-color, var(--space-color)), var(--chip-color, var(--space-color))) 0 100% / 100% 6px no-repeat, var(--paper); color: var(--k-fg); }
+.blocks .margin-sidebar .chip { position: relative; flex: 1 1 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 26px; max-width: none; height: auto; margin: 0; padding: 0; border-radius: 0; font-size: 14px; line-height: 1; --on-chip: #ffffff; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .chip { --on-chip: oklch(from var(--chip-color, var(--space-color)) calc((0.565 - l) * 1000) 0 0); } }
+.blocks .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; min-width: 0; overflow: hidden; display: grid; place-items: center; padding: 0 0 6px; background: linear-gradient(var(--chip-color, var(--space-color)), var(--chip-color, var(--space-color))) 0 100% / 100% 6px no-repeat, var(--paper); color: var(--k-fg); }
 .blocks .margin-sidebar .chip-face::before, .blocks .margin-sidebar .chip-face::after { content: none; }
 .blocks .margin-sidebar .chip-icon { position: relative; display: block; }
 .blocks .margin-sidebar .chip:not(.active):hover .chip-face { background-color: var(--k-press); }
 .blocks .margin-sidebar .chip.active { flex-grow: 2; }
 .blocks .margin-sidebar .chip.active .chip-face { padding: 0; background: var(--chip-color, var(--space-color)); color: var(--on-chip); }
+.blocks[m-background] .margin-sidebar .chip.active .chip-face { background: var(--m-bg); color: var(--m-fg); }
 .blocks .margin-sidebar .chip.iconless .chip-icon { width: 8px; height: 8px; overflow: hidden; background: currentColor; text-indent: 99px; }
 .blocks .margin-sidebar .chip.m-drop-into { outline: 4px solid var(--yellow); outline-offset: -4px; }
 .blocks .margin-sidebar .spaces .chip.making { pointer-events: none; }
@@ -32,11 +33,12 @@
 .blocks[m-starting] .spaces::before { content: ""; flex: 1; background: var(--gray); }
 
 /* A space's name over the row. */
-.blocks .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(var(--width) - 12px); height: 32px; padding: 0 10px; border: var(--l1) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.blocks .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 4px); display: none; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(var(--width) - 12px); height: 32px; padding: 0 10px; border: var(--l1) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
 .blocks .margin-sidebar .chip:nth-last-of-type(-n+4):not(:nth-of-type(-n+2)) .chip-tip { left: auto; right: 0; }
 .blocks .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .blocks .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; }
 .blocks .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .blocks .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; background: var(--gray); font-size: 12px; line-height: 16px; }
-.blocks .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: inherit; transition: visibility 0s linear 470ms; }
+/* (Without a box until it's out: the row would be measured as too full.) */
+.blocks .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; visibility: inherit; animation: blocks-in 1ms linear 470ms backwards; }
 .blocks[m-list-more] .margin-sidebar .bar { box-shadow: none; }

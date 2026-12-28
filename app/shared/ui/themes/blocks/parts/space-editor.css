@@ -9,7 +9,7 @@
 .blocks :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--k-press); }
 .blocks :is(.margin-sidebar, .lib-card) .editor .emoji::selection { background: transparent; }
 .blocks :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
-.blocks :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--l1) 0; overflow: hidden; }
+.blocks :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--l1); overflow: hidden; background: var(--line); }
 .blocks :is(.margin-sidebar, .lib-card) .theme-choice { box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; overflow: hidden; border-radius: 0; background: var(--paper); color: var(--k-fg); font: inherit; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
 .blocks :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--k-hover); }
 .blocks :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: var(--l1); border-top-width: var(--l2); background: var(--line); }

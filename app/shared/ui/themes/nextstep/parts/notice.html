@@ -1,0 +1,11 @@
+<!-- A notice: a small panel at the page's top corner. Its bar is light gray, because it never takes the keys. -->
+<template m-part="notice">
+  <div class="notice" role="status">
+    <span class="nx-nbar" aria-hidden="true"></span>
+    <span class="text">{{notice.text}}</span>
+    <button class="notice-close" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
+    <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">
+      <button m-class:nx-ret="{{a.primary}}" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+    </m-for></div></m-if>
+  </div>
+</template>

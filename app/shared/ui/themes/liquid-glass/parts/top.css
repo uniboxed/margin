@@ -1,0 +1,36 @@
+/* The top: the window's lights, the toggle round, then Back, Forward and Reload on one capsule, exactly as wide as they
+   are. In a narrow sidebar the lights give up the room beside them first (66 to 58), then the toggle (to 26), then these three. */
+.liquid-glass .margin-sidebar .top { position: relative; isolation: isolate; flex: none; display: flex; align-items: center; height: 32px; margin: 17px 0 9px; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { margin-top: 10px; }
+.arcadia.liquid-glass .margin-sidebar .top .window-controls { margin-right: 1px; }
+.liquid-glass .margin-sidebar .top .spacer { flex: 1; min-width: 0; align-self: stretch; }
+.liquid-glass .look-group { position: absolute; z-index: -1; top: 0; right: 0; width: min(93px, 100% - 85px); height: 32px; border-radius: 16px; background: var(--glass); box-shadow: var(--glass-edge); }
+.liquid-glass[data-side="right"] .look-group { right: auto; left: clamp(59px, 100% - 119px, 67px); }
+.liquid-glass .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; height: 32px; padding: 0; border-radius: 16px; background: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .margin-sidebar .top .keep-open { width: clamp(26px, 100% - 160px, 32px); }
+.liquid-glass .margin-sidebar .top .nav { width: min(31px, (100% - 85px) / 3); }
+.liquid-glass .margin-sidebar .top :is(.keep-open, .nav)::before { content: ""; position: absolute; z-index: -1; inset: 3px 1.500px; border-radius: 13px; background: none; }
+.liquid-glass .margin-sidebar .top :is(.keep-open, .nav):hover::before { background: var(--k-hover); }
+.liquid-glass .margin-sidebar .top :is(.keep-open, .nav):active::before { background: var(--k-press); }
+.liquid-glass .margin-sidebar .top :is(.keep-open, .nav):focus-visible::before { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass .margin-sidebar .top svg.k-i { width: 17px; height: 17px; opacity: .78; }
+.arcadia.liquid-glass .margin-sidebar .top .keep-open svg.k-i { width: 18px; height: 18px; }
+.arcadia.liquid-glass .margin-sidebar .top :is(.keep-open, .nav):hover svg.k-i { opacity: 1; }
+.arcadia.liquid-glass .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
+.arcadia.liquid-glass .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.liquid-glass .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0; scale: .6; }
+.arcadia.liquid-glass[data-side="right"] .toggle-icon { scale: -1 1; }
+.liquid-glass[data-side="right"] .margin-sidebar .top { padding-right: clamp(26px, 100% - 160px, 34px); }
+.liquid-glass[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.liquid-glass[data-side="right"] .margin-sidebar .top .keep-open { position: absolute; right: 0; top: 0; }
+.liquid-glass[data-side="right"] .margin-sidebar .top .nav { width: min(31px, (100% - 59px) / 3); }
+/* Nothing on the capsule: a new space being made, or the page's own toolbar holding the three. */
+.arcadia.liquid-glass:is(.creating, [m-page-toolbar]) .look-group, .arcadia.liquid-glass.creating .margin-sidebar .top .nav { display: none; }
+/* (The Library has the lights in the very same place, over these.) */
+.arcadia.liquid-glass:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .margin-sidebar .top :is(.keep-open, .nav)::before { transition: background-color 140ms ease-out; }
+  .liquid-glass .margin-sidebar .top svg { transition: transform 320ms var(--spring), opacity 100ms ease-out, scale 100ms ease-out; }
+  .liquid-glass .margin-sidebar .top .nav:active .nav-back { transform: translateX(-3px); }
+  .liquid-glass .margin-sidebar .top .nav:active .nav-forward { transform: translateX(3px); }
+  .liquid-glass .margin-sidebar .top .nav:active .nav-reload { transform: rotate(90deg); }
+}

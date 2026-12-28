@@ -13,9 +13,16 @@
 .arcadia.beos[data-side="right"] .b-lib-stub { left: auto; right: calc(var(--width) - var(--b-side) - 70px); }
 .beos .b-lib-top { position: absolute; z-index: 1; left: var(--lib-gap); right: var(--lib-end); top: 7px; display: flex; height: 25px; }
 .arcadia.beos.has-buttons .b-lib-top { left: 78px; }
-.arcadia.beos.has-buttons[data-side="right"] .b-lib-top { left: var(--lib-end); }
+.arcadia.beos[data-side="right"] .b-lib-top { left: var(--lib-end); right: var(--lib-gap); }
+/* (On the right the window's buttons stay where the Deskbar's were, over the middle: what moves the window ends before them
+   and goes on after them.) */
+.arcadia.beos.has-buttons[data-side="right"] .b-lib-top { left: var(--lib-end); right: calc(var(--width) - var(--b-side)); }
+.arcadia.beos.has-buttons[data-side="right"] .b-lib-top .b-past { display: block; position: absolute; left: calc(100% + 71px); top: 0; width: calc(var(--width) - var(--b-side) - 71px - var(--lib-gap)); }
+.arcadia.beos.has-buttons[m-sidebar-fixed][data-side="right"] .b-lib-top { left: calc(var(--b-side) + 78px); right: 0; }
+.arcadia.beos.has-buttons[m-sidebar-fixed][data-side="right"] .b-lib-top .b-past { display: none; }
 .beos .b-lib-top .b-tab { position: relative; flex: none; }
 .beos .b-lib-top .b-desk { flex: 1; height: 32px; margin-top: -7px; }
+.beos .b-lib-top .b-past { display: none; }
 .beos .b-lib { position: absolute; left: var(--lib-gap); right: var(--lib-end); top: 30px; bottom: 7px; display: flex; flex-direction: column; }
 .arcadia.beos[data-side="right"] .b-lib { left: var(--lib-end); right: var(--lib-gap); }
 
