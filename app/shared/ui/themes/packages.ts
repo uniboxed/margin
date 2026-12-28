@@ -20,7 +20,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
   material: { cards: true },
   pixel: { cards: true },
-  blocks: { bar: true, cards: true },
+  blocks: { lid: true, cards: true },
   crowd: { sites: true },
   fluent: { bar: true, rows: true },
   adwaita: { bar: true, title: true, rows: true, names: true },
