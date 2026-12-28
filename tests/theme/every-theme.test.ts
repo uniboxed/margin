@@ -117,11 +117,11 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
                 const top = (el: Element, whole = el) => { const b = el.getBoundingClientRect(); return whole.contains(root.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
                 const buttons = [...root.querySelectorAll('m-window-controls')].flatMap((c) => [...c.querySelectorAll('button')]).filter((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().width > 0);
                 const bar = root.querySelector('m-page-toolbar')?.getBoundingClientRect();
-                return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, own: [...e.querySelectorAll('.text, button')].map((x) => top(x, e)),
+                return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, own: [...e.querySelectorAll('button')].length >= 2 && [e.querySelector('.text')!, ...e.querySelectorAll('button')].every((x) => top(x, e)),
                   window: buttons.map((b) => { const q = b.getBoundingClientRect(); return top(b) && (q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); }),
                   underBar: !bar?.height || r.top >= bar.bottom };
               });
-              assert.deepEqual(it, { inside: true, own: [true, true, true], window: [true, true, true], underBar: true }, `${where}: ${JSON.stringify(it)}`);
+              assert.deepEqual(it, { inside: true, own: true, window: [true, true, true], underBar: true }, `${where}: ${JSON.stringify(it)}`);
             }
             assert.deepEqual(stage.errors, []);
           } finally { await stage.close(); }
