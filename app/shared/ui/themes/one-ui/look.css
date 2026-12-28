@@ -110,6 +110,8 @@
   }
 }
 .arcadia.one-ui { --on-accent: #ffffff; }
+/* (The list put away: the page has nearly all of the window.) */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame-inset: 8px; --frame-radius: 22px; }
 /* Over a picture or a color of the space's, its name and the clock are Margin's words for it. */
 @media (prefers-reduced-transparency: reduce) { .arcadia.one-ui { --pill-bg: light-dark(#ffffff, #2a2b31); } }
 @media (prefers-contrast: more) {
