@@ -8,12 +8,12 @@
 /* (On whole pixels, as its window is.) */
 .aero :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); border-radius: 7px; }
 .aero .preview-dim { pointer-events: none; box-shadow: 0 0 0 100vmax var(--preview-dim); animation: aero-show 150ms ease-out both; }
-.aero .preview-card { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border: solid color-mix(in srgb, var(--frame) 82%, light-dark(#ffffff, #5a7690)); border-width: 0 6px 6px; box-shadow: 0 0 0 1px var(--w-rim), 0 14px 44px rgb(0 0 0 / 46%); background: none; color: var(--k-fg); font: 13px/1.3 var(--k-font); pointer-events: none; transform-origin: 50% 40%; animation: aero-card 170ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.aero .preview-card { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border: solid color-mix(in srgb, var(--frame) 82%, light-dark(#ffffff, #5a7690)); border-width: 0 6px 6px; box-shadow: 0 0 0 1px var(--w-rim), 0 14px 44px rgb(0 0 0 / 46%); background: none; color: var(--k-fg); font: 13px/1.3 var(--k-font); pointer-events: none; transform-origin: 50% 40%; animation: aero-preview-in 170ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .aero .closing .preview-dim { animation: aero-hide 150ms ease-in both; }
-.aero .closing .preview-card { animation: aero-card-away 150ms cubic-bezier(0.4, 0, 1, 1) both; }
-@keyframes aero-card { from { opacity: 0; transform: scale(0.96); } }
+.aero .closing .preview-card { animation: aero-preview-out 150ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes aero-preview-in { from { opacity: 0; transform: scale(0.96); } }
 @keyframes aero-preview-fade-in { from { opacity: 0; } }
-@keyframes aero-card-away { to { opacity: 0; transform: scale(0.96); } }
+@keyframes aero-preview-out { to { opacity: 0; transform: scale(0.96); } }
 /* The glass: the orbs, the address, "open it" and the red ✕. (52 high: the browser's own toolbar is under it.) */
 .aero .preview-bar { flex: none; position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 52px; margin: 0 -6px; padding: 5px 60px 0 7px; pointer-events: auto; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 1px 0 var(--w-shine); color: var(--w-glass-ink); }
 .aero .preview-bar .orbs .nav { display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 1px solid light-dark(#1f4371, #050b13); border-radius: 50%; background: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%); color: #ffffff; }
@@ -47,7 +47,10 @@
 .aero .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 /* With no bar: from the page's top to its foot, three square buttons beside it. */
 .aero .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
-.aero .preview-backdrop.bare .preview-card { border-width: 6px; }
+/* (All of the card is its page: the glass is drawn round it.) */
+.aero .preview-backdrop.bare > :is(.preview-dim, .preview-card) { border-radius: 3px; }
+.aero .preview-backdrop.bare .preview-card { border-width: 0; box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 6px color-mix(in srgb, var(--frame) 82%, light-dark(#ffffff, #5a7690)), 0 0 0 7px var(--w-rim), 0 14px 44px rgb(0 0 0 / 46%); }
+.aero .preview-backdrop.bare .preview-page { box-shadow: none; }
 .aero .preview-backdrop.bare.morphing > .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; }
 .aero .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(12px - var(--m-bar-height, 0px)); display: grid; gap: 9px; transition: opacity 150ms; animation: aero-show 150ms ease-out both; }
 .aero .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
