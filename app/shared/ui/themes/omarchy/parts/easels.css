@@ -1,0 +1,35 @@
+/* An Easel is a tile over the window: dots 24 apart, notes as small windows, its tools a status line along the foot. */
+@layer margin-easels {
+  dialog { padding: 24px; background: light-dark(#fffcf0a6, #1a1b26a6); }
+  .ui-bar { flex-wrap: nowrap; padding: 4px; border-bottom: 1px solid var(--o-hair); background: none; font-size: 13px; }
+  .ui-bar > svg { width: 16px; height: 16px; margin: 0 4px 0 6px; color: var(--o-ink); }
+  .ui-bar .ui-field { font-size: 13px; font-weight: 700; letter-spacing: 0; }
+  .ui-bar .ui-button { min-height: 28px; padding: 0 9px; }
+  .ui-select { padding: 0 6px; }
+  .more summary { width: 28px; height: 28px; border-radius: 0; }
+  .more > div { border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); }
+  section { background-image: radial-gradient(var(--o-hair) 1px, transparent 1.25px); }
+  figure { border-radius: 0; box-shadow: 0 0 0 1px var(--o-line); }
+  article { padding: 0; border: 1px solid var(--o-line); border-radius: 0; box-shadow: none; }
+  article .row { height: 26px; padding: 0 2px 0 8px; background: light-dark(#00000014, #0000001f); font-size: 12px; }
+  article textarea { font-size: 13px; padding: 8px; }
+  article.link { border-top: 1px solid var(--o-line); background: var(--o-bg); color: var(--o-fg); }
+  article.link .row { background: var(--o-block); color: var(--o-bg); }
+  article.link > button { margin: 0 8px 8px; border: 1px solid var(--o-line); background: var(--o-fill); font-weight: 400; }
+  .ink > button { border-radius: 0; background: var(--o-bg); box-shadow: 0 0 0 1px var(--o-line); }
+  .empty { color: var(--o-muted); font-size: 13px; }
+  .empty svg { width: 20px; height: 20px; opacity: 1; color: var(--o-fg); }
+  .empty strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  footer { bottom: 0; }
+  .ui-foot { width: 100%; max-width: 100%; padding: 4px 6px; gap: 4px; border: 0; border-top: 1px solid var(--o-hair); background: var(--o-fill); box-shadow: none; }
+  .ui-tool { min-height: 26px; padding: 0 8px; border: 1px solid transparent; }
+  .ui-tool.ui-on { border-color: var(--o-fg); background: var(--o-hover); color: var(--o-ink); }
+  .ui-tool svg { width: 16px; height: 16px; }
+  .swatch { width: 18px; height: 18px; min-height: 18px; margin: 4px; border: 0; border-radius: 0; }
+  .swatch[aria-pressed="true"] { outline: 2px solid var(--o-fg); outline-offset: 1px; }
+  .grid { gap: 14px; padding: 14px; }
+  .grid .ui-card { min-height: 120px; padding: 12px; border: 1px solid var(--o-line); background: var(--o-bg); box-shadow: none; font-weight: 400; }
+  .grid .ui-card:hover { border-color: var(--o-accent); background: var(--o-hover); }
+  .grid svg { width: 20px; height: 20px; color: var(--o-ink); }
+  .grid strong { font-size: 13px; font-weight: 700; }
+}

@@ -176,3 +176,45 @@
 .arcadia.omarchy .o-b:disabled { opacity: 0.42; }
 /* "…" after a menu's name: drawn, so it's nobody's word. */
 .arcadia .o-more { flex: none; width: 8px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+
+/* ---- what Margin draws itself (themes README): square tiles, the same buttons, fields and rows ---------------------------- */
+
+@layer margin-controls {
+  ::selection { background: var(--o-press); }
+  input, textarea { caret-color: var(--o-accent); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; width: 14px; height: 14px; margin: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); }
+  input[type="checkbox"]:hover { background: var(--o-hover); }
+  input[type="checkbox"]:checked { border-color: var(--o-accent); background: var(--o-accent); }
+  input[type="checkbox"]:checked::before { content: ""; width: 3px; height: 7px; margin-top: -2px; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(42deg); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--o-line) 0 0) 0 50% / 100% 2px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--o-accent); }
+}
+@layer margin-panels {
+  .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-tabs, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card, .ui-switch { border-radius: 0; }
+  .ui-window { border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
+  .ui-bar { gap: 4px; min-height: 34px; padding: 4px; border: 0; background: none; font-size: 13px; letter-spacing: 0; }
+  .ui-title { font-size: 13px; font-weight: 700; letter-spacing: 0; }
+  .ui-heading { color: var(--o-muted); font-size: 12px; font-weight: 400; opacity: 1; }
+  .ui-button { min-height: 26px; padding: 0 10px; border: 1px solid var(--o-line); background: var(--o-fill); box-shadow: none; color: var(--o-fg); font-size: 13px; font-weight: 400; transform: none; }
+  .ui-button:hover { background: var(--o-hover); }
+  .ui-button:active { background: var(--o-press); transform: none; }
+  .ui-main { border-color: transparent; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
+  .ui-main:hover { background: var(--o-block); box-shadow: inset 0 0 0 1px var(--o-bg); }
+  .ui-main:active { background: var(--o-block); box-shadow: inset 0 0 0 2px var(--o-bg); }
+  .ui-danger { color: var(--o-red); }
+  .ui-tool:hover, .ui-close:hover { background: var(--o-hover); }
+  .ui-tool:active, .ui-close:active { background: var(--o-press); transform: none; }
+  .ui-link { color: var(--o-ink); }
+  .ui-tab.ui-on { background: var(--o-hover); box-shadow: none; color: var(--o-ink); font-weight: 500; }
+  .ui-field, .ui-select { height: 28px; min-height: 0; padding: 0 9px; border: 1px solid var(--o-line); background: var(--o-fill); box-shadow: none; color: var(--o-fg); font-size: 13px; font-weight: 400; }
+  .ui-field:hover, .ui-select:hover { background: var(--o-hover); }
+  .ui-field::placeholder { color: var(--o-muted); opacity: 1; }
+  .ui-field:focus-visible { outline: 0; border-color: var(--o-fg); }
+  .ui-row:hover { background: var(--o-hover); }
+  .ui-row:active { background: var(--o-press); }
+  .ui-note { color: var(--o-muted); font-size: 12px; opacity: 1; }
+  .ui-foot { border-color: var(--o-hair); background: none; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-select:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }
+}

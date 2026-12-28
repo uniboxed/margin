@@ -1,0 +1,43 @@
+/* A site's look changed: a tile, its head as the sidebar's, boxes and square buttons. */
+@layer margin-boosts {
+  dialog { background: light-dark(#fffcf0a6, #1a1b26a6); }
+  .editor { background: none; padding: 10px; }
+  .editor .ui-window { width: min(216px, 100%); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); }
+  .editor .ui-bar { height: 34px; padding: 0 2px 6px 0; border: 0; background: var(--o-bg); align-items: center; }
+  .ui-bar { font-size: 13px; letter-spacing: 0; }
+  .editor .ui-bar .browse { flex: 0 1 auto; justify-content: flex-start; width: auto; height: 28px; min-height: 28px; margin-right: auto; padding: 0 8px 0 12px; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
+  .editor .ui-bar button { width: 28px; height: 28px; color: var(--o-fg); }
+  .editor .ui-bar .browse:hover { box-shadow: inset 0 0 0 1px var(--o-bg); background: var(--o-block); }
+  .browse svg { opacity: 1; }
+  .editor .ui-bar .dismiss svg { padding: 0; border-radius: 0; background: none; width: 14px; height: 14px; }
+  .editor .ui-bar .dismiss path { stroke: currentColor; stroke-width: 2; }
+  .editor section { gap: 8px; padding: 4px 8px 10px; font-size: 13px; }
+  .editor article { border: 1px solid var(--o-line); border-radius: 0; background: radial-gradient(var(--o-line) 1px, transparent 1.25px) 4px 4px / 20px 20px, var(--o-bg); box-shadow: none; }
+  .editor article i { width: 34px; height: 34px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-yellow); box-shadow: none; }
+  .editor article i::after { top: 34px; right: 22px; width: 18px; height: 18px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-magenta); box-shadow: none; }
+  .editor .samples { padding: 4px; border: 1px solid var(--o-line); background: none; box-shadow: none; }
+  .editor .samples button { min-height: 28px; border-radius: 0; color: var(--o-fg); }
+  .editor .samples button:hover { background: var(--o-hover); }
+  .editor .samples .ui-tab.ui-on { background: var(--o-hover); box-shadow: inset 0 0 0 1px var(--o-fg); color: var(--o-ink); }
+  .editor .tones { padding: 0; border: 0; }
+  .editor .tones i { border-radius: 0; }
+  .editor .tray { gap: 6px; }
+  .editor .well { height: 30px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); font-size: 13px; font-weight: 400; }
+  .editor .well:hover { background: var(--o-hover); }
+  .editor .well.on { background: var(--o-hover); border-color: var(--o-accent); color: var(--o-ink); }
+  .editor .well svg { width: 16px; height: 16px; }
+  .editor .tools { gap: 4px; }
+  .editor .tools button { flex: 1; min-height: 26px; font-size: 12px; }
+  .editor input[type="checkbox"] { width: 14px; height: 14px; padding: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); }
+  .editor input[type="checkbox"]:checked { border-color: var(--o-accent); background: var(--o-accent); }
+  .editor input[type="checkbox"]::after { content: none; }
+  .editor .ui-foot { padding: 8px; border-top: 1px solid var(--o-hair); background: var(--o-bg); gap: 6px; }
+  .editor .ui-foot button { min-height: 28px; font-size: 13px; }
+  .editor small { font-size: 12px; line-height: 17px; }
+  article { border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); box-shadow: none; }
+  article i { border-radius: 0; background: linear-gradient(90deg, var(--o-yellow) 50%, var(--o-magenta) 0); }
+  .gallery .ui-card { gap: 2px; padding: 8px; border: 1px solid var(--o-line); background: var(--o-bg); box-shadow: none; }
+  .gallery .ui-card:hover { outline: 2px solid var(--o-accent); outline-offset: -1px; background: var(--o-hover); }
+  .gallery strong { border-radius: 0; background: linear-gradient(90deg, var(--o-yellow) 34%, var(--o-magenta) 0 67%, var(--o-cyan) 0); color: var(--o-bg); font-size: 18px; }
+  .gallery b { font-weight: 500; }
+}

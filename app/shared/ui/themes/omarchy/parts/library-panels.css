@@ -1,0 +1,39 @@
+/* Easels, Link Routing and Boosts, in the Library's tile: a listing, "/" before what's searched, a line of buttons under it. */
+@layer margin-library-panels {
+  :host { gap: 4px; padding: 4px 0 0; font: 400 13px/20px var(--k-font); overflow: hidden; }
+  /* (The tile's head says it.) */
+  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .ui-field { flex: none; width: auto; height: 30px; margin: 0 6px; }
+  .ui-field[type="search"] { padding-left: 27px; background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
+  form { gap: 6px; padding: 0 6px; }
+  form .ui-field { flex: 1 1 100%; margin: 0; }
+  form .ui-select { flex: 1 1 90px; width: auto; height: 28px; }
+  form .ui-button { flex: 0 0 auto; height: 28px; }
+  .ui-list { margin-top: 2px; padding: 0 6px 8px; }
+  .ui-row { gap: 8px; min-height: 28px; padding: 0 8px; border: 0; font-weight: 400; }
+  .item { height: 28px; }
+  .item:hover { color: var(--o-ink); }
+  .item i { width: 16px; height: 16px; background: none; }
+  .item svg { width: 16px; height: 16px; }
+  .item span { display: flex; align-items: center; gap: 12px; }
+  .item small { flex: none; max-width: 58%; margin: 0 0 0 auto; }
+  section span { padding: 4px 0; }
+  section label { margin: 0; color: var(--o-muted); opacity: 1; font-size: 12px; }
+  section label:hover { color: var(--o-fg); }
+  section label:focus-within { outline: 1px solid var(--o-fg); }
+  section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; }
+  .ui-switch { width: 14px; height: 14px; margin: 0 6px; padding: 0; border: 1px solid var(--o-line); background: var(--o-fill); }
+  .ui-switch::after { width: 3px; height: 7px; margin: 1px auto 0; border: solid var(--o-bg); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(42deg); }
+  .ui-switch:not(.ui-on)::after { content: none; }
+  .ui-switch.ui-on { border-color: var(--o-accent); background: var(--o-accent); }
+  .ui-switch.ui-on::after { margin-left: 4px; }
+  .ui-switch:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
+  output { padding: 0 14px; }
+  .ui-foot { gap: 6px; padding: 6px; border-top: 1px solid var(--o-hair); }
+  .ui-foot .ui-button { height: 26px; }
+  .ui-foot small { padding: 2px 8px; }
+  .empty { gap: 4px; }
+  .empty svg { width: 20px; height: 20px; margin-bottom: 4px; opacity: 1; }
+  .empty strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .empty small { font-size: 13px; }
+}
