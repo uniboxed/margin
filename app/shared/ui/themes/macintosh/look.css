@@ -3,7 +3,7 @@
    the two values, the eight patterns, stepped corners, a push button, a window, a scroll bar. */
 
 .arcadia.macintosh {
-  --m-own-top: 1;
+  --m-own-top: 1; --m-own-top-hidden: 1;
   --space-default: #000000;
   /* Ink and paper; at night they change places. */
   --blk: light-dark(#000000, #ffffff);
@@ -38,6 +38,8 @@
   --dim-word: repeating-conic-gradient(var(--blk) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
   /* A site's picture in one bit: gray, then black or white, then over the paper so that it turns with it. */
   --bit: grayscale(1) contrast(100) invert(1);
+  /* A site's or an app's: cut at a lighter gray, where a white sign still stands out of a yellow or a green tile. */
+  --bit-pic: grayscale(1) brightness(.61) contrast(100) invert(1);
   --dither: conic-gradient(rgba(0, 0, 0, .2) 25%, rgba(255, 255, 255, .2) 0 50%, rgba(0, 0, 0, .43) 0 75%, rgba(255, 255, 255, .43) 0) 0 0 / 2px 2px;
   /* (Turned over: a hair of see-through, or a selection is blended to gray.) */
   --mark-on: color-mix(in srgb, var(--blk) 99.4%, transparent);
@@ -192,7 +194,7 @@
 .macintosh .mac-x { left: 0; }
 
 /* A site's picture: framed, a corner point off, in one bit; it turns over with what it's on. A letter in its place is ink. */
-.macintosh .avatar { box-sizing: border-box; padding: 0; border: 1px solid #000; border-radius: 0; background: #fff; object-fit: contain; clip-path: var(--s-1); filter: var(--bit); mix-blend-mode: difference; }
+.macintosh .avatar { box-sizing: border-box; padding: 0; border: 1px solid #000; border-radius: 0; background: #fff; object-fit: contain; clip-path: var(--s-1); filter: var(--bit-pic); mix-blend-mode: difference; }
 .macintosh .avatar.app { padding: 0; border: 0; }
 .macintosh .avatar.letter { display: grid; place-items: center; padding: 0; border-color: currentColor; background: none; color: inherit; font: 700 16px/14px var(--k-font); filter: none; mix-blend-mode: normal; }
 

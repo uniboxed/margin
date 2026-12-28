@@ -41,7 +41,7 @@ Carouge, drawn for this theme, three faces on a grid of points, so 1 point is 1 
 Later than 1984, and here because Margin needs them: the zoom box (1986), pop-ups and submenus (1987), the column of sections in Settings, tooltips.
 
 ## Icons
-Own ones on grids of 16 and 32, lines of 1 px. A site's picture is grayed, made black or white and laid over the paper by difference (`--bit`), so it turns over with its row and at night. A space's or a folder's sign in color (`.mac-sign`) gets a pattern of four steps first, so its grays stay.
+Own ones on grids of 16 and 32, lines of 1 px. A site's picture is grayed, made black or white and laid over the paper by difference (`--bit-pic`, cut at a light gray, so that a yellow or green tile keeps its white sign), so it turns over with its row and at night. A space's or a folder's sign in color (`.mac-sign`) gets a pattern of four steps first, so its grays stay.
 
 ## Motion
 In steps, never a fade: a menu's line blinks once and the menu is gone, the sidebar comes out in nine steps, a new thing's outline runs, the watch's hand goes round in quarters. Spaces slide by whole points while the desktop stands. With Reduce Motion nothing moves; the watch and the tracks stand still, filled.

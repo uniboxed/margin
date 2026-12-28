@@ -3,6 +3,7 @@
    its parts (parts/) share: the colors, a window and its bar, a button, a field, a list, a scroll bar. Every edge is one
    point and hard: a black line, white from the upper left, dark at the lower right. Nothing is eased, nothing is blurred. */
 .arcadia.platinum {
+  --m-own-top-hidden: 1;
   --space-default: #6666cc;
   /* The faces and their edges. Dark is a scheme of its own: Mac OS 9 had none. */
   --o-face: light-dark(#dddddd, #424247);

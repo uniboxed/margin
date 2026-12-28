@@ -3,6 +3,7 @@
    and the pieces every part is made of: the frame's five lines, the tab, its boxes, the button, the field, the group. */
 .arcadia.beos {
   --m-own-top: 1;
+  --m-own-top-hidden: 1;
   --space-default: #4d85c0;
   --k-font: Nacelle, Helvetica, Arial, sans-serif;
   /* The desktop: the space's color, as deep as white names can be read on. (`--k-tint`: a stronger one, as deep.) */

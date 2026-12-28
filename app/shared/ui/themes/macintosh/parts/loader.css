@@ -14,7 +14,7 @@
 .macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { background: var(--dotted-i); }
 .macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark.with-icon > .mac-time { display: none; }
 .macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .mac-time > * { animation: none; }
-.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { display: block; width: 32px; height: 32px; object-fit: contain; filter: var(--bit); mix-blend-mode: difference; }
+.macintosh:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { display: block; width: 32px; height: 32px; object-fit: contain; filter: var(--bit-pic); mix-blend-mode: difference; }
 .arcadia:where(.macintosh) > m-page-picture { background: var(--p-desk); }
 .arcadia:where(.macintosh) > m-page-picture > [m-picture-label] { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); }
 /* Margin's start, and a pane of a split: Margin's own boxes, with a track instead of the watch: a black piece steps along it. */
@@ -28,7 +28,7 @@
 .arcadia.macintosh > m-startup [m-startup-action]:active { background: var(--face-on); color: var(--wht); }
 .arcadia.macintosh m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "icon" auto "mark" 14px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; }
 .arcadia.macintosh m-pane > m-pane-loader::before { grid-area: mark; }
-.arcadia.macintosh m-pane-loader > img[m-pane-icon] { grid-area: icon; filter: var(--bit); mix-blend-mode: difference; }
+.arcadia.macintosh m-pane-loader > img[m-pane-icon] { grid-area: icon; filter: var(--bit-pic); mix-blend-mode: difference; }
 .arcadia.macintosh m-pane-loader > m-pane-spinner { grid-area: mark; width: 26px; height: 12px; margin-right: 104px; border: 0; border-radius: 0; background: var(--blk); animation: mac-track 1s steps(4) infinite; }
 .arcadia.macintosh m-pane-loader[m-with-icon] > m-pane-spinner { width: 26px; height: 12px; }
 .arcadia.macintosh m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font: 400 16px/20px var(--k-font); }

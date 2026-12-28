@@ -132,18 +132,23 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             });
             assert.ok(brief.ground && brief.contrast >= 4.5, `the Brief's title on its page: ${JSON.stringify(brief)}`);
 
-            // ---- the ground Margin.app paints over the window's first points: what the theme draws there, or nothing (its `--m-own-top`) ----
-            await surface('window').draw(stage);
-            await stage.still();
-            const ground = await page.evaluate(() => (window as any).__rt.runtime.topGround(34, 8, null)) as { cols: number, rows: number, colors: number[], below: number };
-            if (ground.below > 0) {
-              const { width } = page.viewportSize()!;
-              const strip = decodePng(await page.screenshot({ clip: { x: 0, y: 3, width, height: 1 } })), dots = await page.evaluate(() => devicePixelRatio);
-              const off = Array.from({ length: ground.cols }, (_, i) => {
-                const want = ground.colors.slice(3 * ((ground.rows - 1) * ground.cols + i)), got = strip(Math.floor((i + 0.5) * width * dots / ground.cols), 0);
-                return Math.max(...[0, 1, 2].map((c) => Math.abs(want[c] - got[c])));
-              });
-              assert.ok(Math.max(...off) <= 16, `the ground over the window's first ${ground.below} points isn't what's drawn there: ${off}`);
+            // ---- the ground Margin.app paints over the window's first points: what the theme draws there, or nothing (its
+            // `--m-own-top`, `--m-own-top-hidden`). It ends short of a page card's own line, and past the fourth row it's faded. ----
+            for (const at of ['window', 'window-hidden']) {
+              await surface(at).draw(stage);
+              await stage.still();
+              const ground = await page.evaluate(() => (window as any).__rt.runtime.topGround(34, 8, null)) as { cols: number, rows: number, colors: number[], below: number };
+              const { width } = page.viewportSize()!, dots = await page.evaluate(() => devicePixelRatio);
+              for (let y = 0; y < Math.min(ground.below, 5); y++) {
+                const strip = decodePng(await page.screenshot({ clip: { x: 0, y, width, height: 1 } }));
+                const off = Array.from({ length: ground.cols }, (_, i) => {
+                  const want = ground.colors.slice(3 * ((ground.rows - 1) * ground.cols + i));
+                  const from = Math.ceil(i * width * dots / ground.cols), to = Math.floor((i + 1) * width * dots / ground.cols), sum = [0, 0, 0];
+                  for (let x = from; x < to; x++) { const got = strip(x, 0); for (const c of [0, 1, 2]) sum[c] += got[c]; }
+                  return Math.max(...[0, 1, 2].map((c) => Math.round(Math.abs(want[c] - sum[c] / (to - from)))));
+                });
+                assert.ok(Math.max(...off) <= 16, `${at}: the ground over the window's first ${ground.below} points isn't what's drawn in row ${y}: ${off}`);
+              }
             }
 
             // ---- a tab brought in front by a key, far down the list and up again: scrolled clear of what lies over the list ----

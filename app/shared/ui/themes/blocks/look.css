@@ -3,7 +3,7 @@
    blue what opens, yellow what sounds or waits. No round corner, no slope, no shadow. Every part but the page's own card is
    its own (parts/); here are the values they share. */
 .arcadia.blocks {
-  --m-own-top: 1;
+  --m-own-top: 1; --m-own-top-hidden: 1;
   --space-default: #1746a8;
   --k-font: "Familjen Grotesk", system-ui, sans-serif;
   --display: "Margin Planes", "Familjen Grotesk", system-ui, sans-serif;

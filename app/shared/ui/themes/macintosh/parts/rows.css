@@ -131,7 +131,7 @@
 
 /* Dragged: only the dotted outlines of its picture and its name go along; a line of two shows the place. */
 .macintosh .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: none; box-shadow: none; opacity: 1; will-change: transform; }
-.macintosh .m-drag-ghost .avatar:not(.letter) { mix-blend-mode: normal; filter: grayscale(1) contrast(100); }
+.macintosh .m-drag-ghost .avatar:not(.letter) { mix-blend-mode: normal; filter: grayscale(1) brightness(.61) contrast(100); }
 .macintosh .m-drag-ghost :is(.icon, .row-sound, .pin-slash) { visibility: hidden; }
 .macintosh .m-drag-ghost .title { flex: 0 1 auto; padding: 1px 4px; background: var(--dotted-i), var(--wht); color: var(--blk); }
 .macintosh.m-dragging .margin-sidebar :is(.tab, .pin, .folder):hover:not(.active, [m-selected], .m-drag-ghost) { background: var(--wht); }

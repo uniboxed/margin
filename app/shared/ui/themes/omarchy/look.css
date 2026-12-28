@@ -6,7 +6,7 @@
    worked out from sixteen by one rule: fill 4 %, hover 8 %, the row in front under the pointer 12 %, hairline 18 %, pressed
    22 % of the text over the ground; a control's line at least 3 : 1; words at least 4.5 : 1 on a row under the pointer. */
 .arcadia.omarchy {
-  --m-own-top: 1;
+  --m-own-top: 1; --m-own-top-hidden: 1;
   --o-bg: light-dark(#fffcf0, #1a1b26);
   --o-fg: light-dark(#100f0f, #a9b1d6);
   --o-muted: light-dark(#64625e, #8c93b3);

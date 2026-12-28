@@ -1282,7 +1282,8 @@ Classes and variables Margin sets for you to style:
   glides in, so keep the row and its pointer events enabled);
 - `m-resizing` (the handle, and the root);
 - `--m-own-top: 1` (yours to set, on your root): something of your own runs along the window's top while the sidebar is there, a
-  title bar or a panel say. Margin.app, whose window starts under the display's camera, then paints none of your ground over its first points;
+  title bar or a panel say. Margin.app, whose window starts under the display's camera, then paints none of your ground over its first points.
+  `--m-own-top-hidden: 1` says the same of the window with the sidebar hidden (the page's title in its frame, say);
 - `m-list-more` (the root: tab rows go on under the bottom bar. Arcadia draws the bar's edge then, as Arc);
 - `m-crowded` (an `m-fit` bar while its items don't fit at their roomy size);
 - `m-row-ghost` (with `--m-rows-feel: arc`: a closed row's copy fading where it was, inert, none of its ids; a

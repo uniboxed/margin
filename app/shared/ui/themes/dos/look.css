@@ -2,6 +2,7 @@
    of letters. Everything starts and ends on a cell. (The facts and the measures: DESIGN.md.) */
 .arcadia.dos {
   --m-own-top: 1;
+  --m-own-top-hidden: 1;
   --space-default: #0000aa;
   --k-font: "Text Mode", ui-monospace, Menlo, monospace;
 
