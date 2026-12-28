@@ -86,6 +86,22 @@ extension Tests {
     _ = spin(until: { false }, for: 0.4)
     check("downloads: one that isn't Margin's isn't told", told.isEmpty, "\(told)")
     aside.stop()
+    // Its folder renamed while one comes, another made in its place: that one gone, and the new folder watched.
+    told = []
+    downloads.inFront = { true }
+    _ = ask([:])
+    let moved = root.deletingLastPathComponent().appendingPathComponent(root.lastPathComponent + "-moved")
+    defer { try? fm.removeItem(at: moved) }
+    _ = spin(until: { false }, for: 0.2) // (its first look: what's there already isn't one)
+    fm.createFile(atPath: root.appendingPathComponent("Late.zip.crdownload").path, contents: Data(count: 10))
+    check("downloads: one coming before its folder is renamed", spin(until: { told.contains("running Late.zip") }), "\(told)")
+    try? fm.moveItem(at: root, to: moved)
+    check("downloads: a renamed folder's coming one is over", spin(until: { told.last == "gone Late.zip" }), "\(told)")
+    try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+    _ = ask([:])
+    _ = spin(until: { false }, for: 0.2)
+    fm.createFile(atPath: root.appendingPathComponent("Fresh.zip.crdownload").path, contents: Data(count: 10))
+    check("downloads: the folder made again is watched", spin(until: { told.contains("running Fresh.zip") }), "\(told)")
     try? fm.removeItem(at: root)
     check("downloads: a folder that went is said", ask([:])["error"] as? String == "missing")
     check("downloads: Stop Showing", ask(["forget": true])["allowed"] as? Bool == false && defaults.string(forKey: Downloads.folderKey) == nil)

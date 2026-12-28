@@ -31,8 +31,10 @@
 
 ## Dropping pins and favorites
 
-- **Nothing dropped in the list is lost.** A pin or favorite that isn't open, dropped on the tabs, is a tab that isn't open, with
+- **Nothing dropped in the list is lost, one row or several.** A pin or favorite that isn't open, dropped on the tabs, is a tab that isn't open, with
   its name. Unpin and Remove from Favorites in their menus still take it away, with Undo.
+- **Such a drop undone after its tab was opened** keeps the tab, as the pin's or favorite's open page: taken away, its page
+  would be on screen with no row.
 - **A favorite dropped on the pins** is a pin there. **A pin or folder dropped on a space's icon**, or "Move to …" in its menu,
   goes to the end of that space's pins with its open pages. A page pinned there already stays out: a pin isn't moved and
   says why, a folder leaves that one behind.

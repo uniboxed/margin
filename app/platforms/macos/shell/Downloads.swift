@@ -118,15 +118,27 @@ final class Downloads {
     init(options: Options = Options()) {
         self.options = options
         if let path = options.defaults.string(forKey: Self.folderKey), !path.isEmpty { folder = URL(fileURLWithPath: path, isDirectory: true) }
+        // (A folder on a disk plugged in again.)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.start() }
+        }
     }
 
     /// Watches the folder shown, if the person has said yes to one (at start, and as they do).
     func start() {
-        guard let folder, watch == nil else { return }
+        guard let folder else { return }
+        if let watch {
+            guard !Self.same(Int32(watch.handle), folder) else { return }
+            stop() // (another folder has its place)
+        }
         let fd = open(folder.path, O_EVTONLY)
         guard fd >= 0 else { return } // (gone, or macOS refused it: the Library says so when it's asked)
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .delete, .rename], queue: .main)
-        source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.look() } }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .delete, .rename, .revoke], queue: .main)
+        source.setEventHandler { [weak self, weak source] in MainActor.assumeIsolated {
+            guard let self, let source, source === self.watch else { return }
+            // (The folder itself gone from there, its disk maybe: what's in its place now, or nothing until it's back.)
+            if source.data.isDisjoint(with: [.delete, .rename, .revoke]) { self.look() } else { self.stop(); self.start() }
+        } }
         source.setCancelHandler { close(fd) }
         watch = source
         source.resume()
@@ -138,6 +150,11 @@ final class Downloads {
         }
         look()
     }
+    /// Whether what's watched is still the folder at that place.
+    private static func same(_ fd: Int32, _ folder: URL) -> Bool {
+        var watched = stat(), there = stat()
+        return fstat(fd, &watched) == 0 && stat(folder.path, &there) == 0 && watched.st_dev == there.st_dev && watched.st_ino == there.st_ino
+    }
 
     func stop() {
         watch?.cancel()
@@ -145,6 +162,7 @@ final class Downloads {
         if let subscription { Progress.removeSubscriber(subscription) }
         subscription = nil
         coming = []
+        again = false
         timer?.invalidate()
         timer = nil
         for item in seen.running where !quiet.contains(item.id) { say(item, "gone") }
@@ -181,7 +199,8 @@ final class Downloads {
             let now = await Task.detached(priority: .utility) { Self.list(folder, known: known) }.value
             looking = false
             guard folder == self.folder, watch != nil else { return }
-            if let now { took(now, in: folder) }
+            guard let now else { return stop() } // (not to be read now: watched again as the Library asks)
+            took(now, in: folder)
             if again { again = false; look() }
         }
     }

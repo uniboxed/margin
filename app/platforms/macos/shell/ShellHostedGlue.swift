@@ -382,6 +382,7 @@ extension Shell {
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
             if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
+            self?.cardFixes?.card(id, nil, nil) // (its card went with it)
             session?.windowClosed(id, quitting: quitting)
         }
         session.onCallOver = { [weak windows] in windows?.sendStates() }

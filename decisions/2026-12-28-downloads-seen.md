@@ -26,6 +26,8 @@ link again. The Library's Downloads also forgot its folder at every start and in
   in the theme's `.downloads-slot`: a theme never gets a file's name, as before.
 - **A press opens the file, ⌘ shows it in the Finder**, as in Media; "Show in Finder" is a button too.
 - **The Library's Downloads lists files**; the pages a download was asked from are behind "Pages You Downloaded From".
+- **The folder renamed, deleted or on a disk that's gone:** what was coming into it goes from the sidebar, and what's in its
+  place, or the disk once it's back, is watched again.
 - **A folder macOS doesn't let Margin read is said** (Media too), with the way to System Settings. It used to look empty.
 
 ## Tests
