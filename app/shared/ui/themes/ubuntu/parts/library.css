@@ -108,7 +108,8 @@
 .ubuntu .library :is(button, a):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 
 /* A narrow window: the grid one icon wide, a row's address under its title. */
-@media (max-width: 1099px) { .arcadia.ubuntu { --u-grid: 104px; } }
+/* (On the right the window's buttons are beside Back.) */
+@media (max-width: 1099px) { .arcadia.ubuntu { --u-grid: 104px; } .arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) { --u-grid: 142px; } }
 @media (max-width: 1099px) {
   .ubuntu .lib-name, .ubuntu .lib-path > i, .ubuntu .lib-root { display: none; }
   .ubuntu .lib-rail { grid-template-columns: 1fr; grid-auto-rows: minmax(74px, 88px); padding: 4px 6px 8px; }
