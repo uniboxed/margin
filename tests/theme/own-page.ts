@@ -153,7 +153,9 @@ export const readOwn = (view: OwnView, box: Awaited<ReturnType<typeof openOwn>>)
   into(el);
   if (el.shadowRoot) into(el.shadowRoot);
   const all = <E extends Element>(what: string) => roots.flatMap((root) => [...root.querySelectorAll<E>(what)]);
-  const controls = all<HTMLElement>('button,input,select,textarea,[role=slider],[tabindex="0"]').filter(shown).map((e) => `${e.getAttribute('role') === 'slider' ? 'slider' : e.localName} ${words(e).slice(0, 40)}`);
+  // (What's said of it beside its name, in brackets, as Margin's own panel writes it.)
+  const named = (e: Element) => { const more = e.getAttribute('aria-description'); return words(e) + (more ? ` (${more})` : ''); };
+  const controls = all<HTMLElement>('button,input,select,textarea,[role=slider],[tabindex="0"]').filter(shown).map((e) => `${e.getAttribute('role') === 'slider' ? 'slider' : e.localName} ${named(e).slice(0, 40)}`);
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const over = (list: string[]) => { paint.clearRect(0, 0, 1, 1); for (const c of list) { paint.fillStyle = c; paint.fillRect(0, 0, 1, 1); } return [...paint.getImageData(0, 0, 1, 1).data]; };
   const up = (e: Element): Element | null => e.parentElement ?? (e.getRootNode() as ShadowRoot).host ?? null;
