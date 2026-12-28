@@ -1,0 +1,36 @@
+/* A cell of the header: 48 square, its sign 16, a layer lighter under the pointer, a layer more when pressed. */
+.margin-sidebar .top { display: contents; }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) { position: relative; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 48px; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 1; transition: background-color 110ms var(--c-std); }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button)::before { content: none; }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) svg.k-i { grid-area: 1 / 1; width: 20px; height: 20px; opacity: 1; transform: none; transition: none; }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button):hover { background: #333333; }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button):is(:active, [aria-expanded="true"]) { background: #525252; }
+.arcadia.carbon .margin-sidebar .strip .keep-open { order: 1; border-right: 1px solid var(--c-rule); }
+.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia.carbon .margin-sidebar .strip .nav { order: 3; }
+.arcadia.carbon .margin-sidebar .strip .nav:not(.loading) > .nav-stop, .arcadia.carbon .margin-sidebar .strip .nav.loading > .nav-reload { opacity: 0; scale: none; }
+.arcadia.carbon .margin-sidebar .strip .spacer.spacer { order: 5; flex: 1 1 64px; align-self: stretch; height: auto; }
+.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 8; border-right: 0; border-left: 1px solid var(--c-rule); }
+
+/* The window's buttons. */
+.arcadia.carbon .margin-sidebar .window-controls { position: static; order: 9; flex: none; display: flex; width: 144px; min-width: 0; height: auto; margin: 0; padding: 0; visibility: visible; }
+.arcadia.carbon .margin-sidebar .window-controls:empty { display: none; }
+.arcadia.carbon .window-button { flex: 1; display: grid; place-items: center; box-sizing: border-box; width: auto; min-width: 0; height: auto; padding: 0; border-left: 1px solid var(--c-rule); border-radius: 0; background: none; color: #f4f4f4; transition: background-color 110ms var(--c-std); }
+.arcadia.carbon .window-button svg { width: 16px; height: 16px; border-radius: 0; background: none; outline: none; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: square; stroke-linejoin: miter; }
+.arcadia.carbon .window-button path { opacity: 1; transition: none; }
+.arcadia.carbon .window-controls:not([data-front]):not(:hover) .window-button { color: #a8a8a8; }
+.arcadia.carbon .window-controls:not([data-front]) .window-button svg { background: none; }
+.arcadia.carbon .window-button:hover { background: #333333; }
+.arcadia.carbon .window-button:active { background: #525252; }
+.arcadia.carbon .window-button.shut:hover { background: var(--c-red); color: #ffffff; }
+.arcadia.carbon .window-button.shut:active { background: var(--c-redp); }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button, .window-button, .address, .address-tool, .title-more):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+
+/* Out over the page: seven cells of one width, 40 high. */
+.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip > .top > :is(.keep-open, .nav) { flex: 1 1 0; width: auto; height: 40px; order: 1; border: 0; }
+.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { flex: 3 1 0; width: auto; height: 40px; order: 2; }
+.arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .window-button { border: 0; }
+/* The Library in the sidebar's place: the page's own cells step back, the window's stay. */
+.arcadia.carbon .margin-sidebar .strip :is(.nav, .address-bar) { transition: opacity 110ms var(--c-std); }
+.arcadia:is(.library-open, .creating):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button, .window-button, .nav, .address-bar) { transition: none; } }

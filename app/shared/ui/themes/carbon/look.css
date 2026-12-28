@@ -1,101 +1,107 @@
-/* Carbon: IBM's look on Arcadia's window (looks/base.css, looks/bar.css): square, thin lines, a header of cells, New Tab a
-   block across the sidebar's top. The space's colour is its accent. */
+/* IBM Carbon, drawn whole (DESIGN.md): the 2x grid (8, 16, 32, 40, 48), square corners, Plex, layers of gray, one blue. Its
+   parts are its own (parts/); here are its colors and sizes. --c-*: the theme's own; --k-*: what the looks and Settings read
+   (the row, the tile, the front row, the font); --own-*: the panels Margin draws itself. */
 .arcadia.carbon {
   --space-default: #0f62fe;
   --k-font: "IBM Plex Sans", system-ui, sans-serif;
-  --k-tint: 2%;
-  --k-base-light: #ffffff;
-  --k-base-dark: #161616;
-  --k-fg: light-dark(#161616, #f4f4f4);
-  --k-muted: light-dark(#525252, #c6c6c6);
-  --k-hover: light-dark(rgb(141 141 141 / 12%), rgb(141 141 141 / 16%));
-  --k-press: light-dark(rgb(141 141 141 / 30%), rgb(141 141 141 / 34%));
-  --k-active: light-dark(rgb(141 141 141 / 20%), rgb(141 141 141 / 24%));
-  --k-line: light-dark(#e0e0e0, #393939);
-  --k-field: light-dark(#f4f4f4, #262626);
-  --k-field-hover: light-dark(#e8e8e8, #333);
-  --k-surface: light-dark(#fff, #262626);
-  --k-surface-fg: light-dark(#161616, #f4f4f4);
-  --k-surface-muted: light-dark(#525252, #c6c6c6);
-  --k-page: light-dark(#f4f4f4, #161616);
-  --k-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  --c-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --k-tint: 1.5%;
+  --k-base-light: #f4f4f4;
+  --k-base-dark: #262626;
+
+  /* Layers: the page's own ground, what lies on it, and that layer under the pointer, chosen, pressed. */
+  --c-bg: light-dark(#ffffff, #161616);
+  --c-layer: light-dark(#f4f4f4, #262626);
+  --c-hover: light-dark(#e8e8e8, #333333);
+  --c-sel: light-dark(#e0e0e0, #393939);
+  --c-selh: light-dark(#d1d1d1, #474747);
+  --c-press: light-dark(#c6c6c6, #525252);
+  --c-rule: light-dark(#e0e0e0, #393939);
+  --c-edge: light-dark(#c6c6c6, #525252);
+  --c-strong: light-dark(#8d8d8d, #8d8d8d);
+  --c-text: light-dark(#161616, #f4f4f4);
+  --c-text2: light-dark(#525252, #c6c6c6);
+  --c-inverse: light-dark(#393939, #f4f4f4);
+  --c-inverse-fg: light-dark(#ffffff, #161616);
+  --c-second: light-dark(#393939, #6f6f6f);
+  --c-secondh: light-dark(#474747, #5e5e5e);
+  --c-secondp: light-dark(#6f6f6f, #393939);
+  --c-red: light-dark(#da1e28, #da1e28);
+  --c-redh: #b81921;
+  --c-redp: #750e13;
+  --c-redtext: light-dark(#c21a23, #ff8389);
+  --c-green: light-dark(#198038, #42be65);
+  --c-yellow: #f1c21b;
+  --c-lift: 0 2px 6px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
+  /* How things move: Carbon's productive curves and times. */
+  --c-in: cubic-bezier(0, 0, 0.38, 0.9);
+  --c-std: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --c-out: cubic-bezier(0.2, 0, 1, 0.9);
+
+  --k-fg: var(--c-text);
+  --k-muted: var(--c-text2);
+  --k-hover: var(--c-hover);
+  --k-press: var(--c-press);
+  --k-active: var(--c-sel);
+  --k-behind: var(--c-hover);
+  --k-line: var(--c-rule);
+  --k-field: light-dark(#ffffff, #393939);
+  --k-field-hover: var(--c-hover);
+  --k-surface: light-dark(#ffffff, #262626);
+  --k-surface-fg: var(--c-text);
+  --k-surface-muted: var(--c-text2);
+  --k-surface-line: var(--c-rule);
+  --k-select: var(--c-hover);
+  --k-page: var(--c-bg);
+  --k-page-card: var(--c-layer);
+  --k-shadow: var(--c-lift);
   --k-row: 32px;
+  --k-tile: 48px;
   --k-gap: 0px;
   --k-r: 0px;
-  --k-mark: 18px;
-  --k-mark-s: 15px;
   --k-r-field: 0px;
-  --k-switch: 48px;
-  --k-switch-h: 24px;
+  --k-r-card: 0px;
+  --k-row-pad: 16px;
+  --k-icon-gap: 12px;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 600;
   --k-off: light-dark(#8d8d8d, #6f6f6f);
   --k-on: light-dark(#198038, #42be65);
+  --k-switch: 48px;
+  --k-switch-h: 24px;
   --k-knob: 18px;
   --k-knob-h: 18px;
   --k-knob-in: 3px;
   --k-knob-shadow: none;
-  --k-r-card: 0px;
-  --k-size: 14px;
-  --k-weight: 400;
-  --k-active-weight: 600;
-  --k-icon-gap: 14px;
-  --k-row-pad: 16px;
-  --k-sound: 1;
-  --pad: 0px;
-  --frame-radius: 0px;
-  --float-inset: 6px;
-  --k-bar: 48px;
-  --k-btn: 48px;
-  --k-pad: 0px;
-  --k-first: var(--width);
-  --k-start: calc(var(--width) + 144px);
-  --k-address-h: 47px;
-  --k-address: calc(100vw - var(--k-start) - 90px);
-  --k-new: flex;
-  --k-new-row: none;
-  --k-title-up: 104px;
-  --k-fav-end: 8px;
-  --k-fav-gap: 8px;
-  --k-title-h: 48px;
-}
-.arcadia.carbon[data-side="right"] { --k-last: var(--width); --k-start: calc(var(--k-lead) + 144px); --k-address: calc(100vw - var(--k-start) - var(--width) - 90px); --k-end: 0px; }
-.carbon .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not([m-selected]), .carbon.look-rows .favorite-tile.active { box-shadow: inset 4px 0 0 var(--accent); }
-.carbon .margin-sidebar .favorites { border-bottom: 1px solid var(--k-line); }
-.carbon .margin-sidebar .space-title { padding: 0 8px 0 16px; border-radius: 0; color: var(--fg); font-size: 14px; font-weight: 600; }
-.carbon .margin-sidebar .space-title .emoji { display: none; }
-.carbon .margin-sidebar .space-title > .title-chevron { order: 1; }
-.carbon .margin-sidebar .space-title > .title-more { order: 2; }
-.carbon .margin-sidebar .space-title:hover { background: none; }
-.carbon .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
-.carbon .margin-sidebar .today-split { height: 38px; margin-top: 8px; padding: 0 16px; border-top: 1px solid var(--k-line); }
-.carbon .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 12px; letter-spacing: 0.32px; }
-.carbon .margin-sidebar .today-split .rule { visibility: hidden; }
-.carbon .margin-sidebar .mini-player { --k-player: inset 0 1px 0 var(--k-line); box-shadow: none; margin: 0 0 1px; }
 
-.carbon .margin-sidebar .bar { height: 56px; padding: 0 8px; }
-/* The spaces: a switch in a line. */
-.carbon .margin-sidebar .spaces:not([m-crowded]) { justify-content: stretch; height: 40px; border: 1px solid var(--k-fg); border-radius: 4px; overflow: hidden; }
-.carbon .margin-sidebar .spaces:not([m-crowded]) .chip { max-width: none; height: 38px; margin: 0; }
-.carbon .margin-sidebar .spaces:not([m-crowded]) .chip + .chip { box-shadow: -1px 0 0 var(--k-line); }
-.carbon .margin-sidebar .spaces .chip-face::before { inset: 0 !important; border-radius: 0 !important; transition: none; } /* (its fill goes with the names: no fade as they turn to icons) */
-.carbon .margin-sidebar .spaces:not([m-crowded]) .chip.active { color: light-dark(#fff, #161616); font-weight: 600; }
-.carbon .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: var(--k-fg); }
-.carbon .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
-/* The header: a cell each. */
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-top: 104px; box-shadow: 1px 0 0 var(--k-line); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { box-shadow: 0 1px 0 var(--k-line); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { width: 48px; height: 48px; border-radius: 0; box-shadow: -1px 0 0 var(--k-line); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { width: 40px; height: 40px; margin: 0 4px 0 calc(var(--k-lead) + 4px); }
-.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { margin: 0 4px; }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { top: 0; box-shadow: -1px 0 0 var(--k-line); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 16px; background: none; font-size: 14px; }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address:hover { background: var(--k-hover); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new {
-  position: absolute; grid-area: auto; top: 48px; left: 0; width: var(--width); height: 48px; margin: 0; padding: 0 16px; flex-direction: row-reverse; justify-content: space-between; border-radius: 0; background: var(--accent); color: var(--on-accent); font-size: 14px;
+  /* The sidebar's width at each side of the page (what's centered over the page counts them). */
+  --side-l: var(--width);
+  --side-r: 0px;
+  --k-strip: 48px;
+  --k-page-top: 0px;
+  --k-inset: 0px;
+  --frame-radius: 0px;
+  --frame-inset: 0px;
+  --float-inset: 0px;
+  --pad: 0px;
 }
-.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { left: auto; right: 0; }
-.arcadia.carbon .margin-sidebar .top .look-new:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { right: 0; left: calc(48px + var(--k-lead)); padding-left: 0; }
-.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { right: 48px; left: 0; padding-left: 16px; }
-.arcadia.carbon:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: 48px; }
-.arcadia.carbon:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
-.arcadia.carbon.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { visibility: hidden; }
+/* The one color: the space's own (blue unless it has one), as a fill white words are read on, as words, as a line, as the
+   ring around what has the keys. Said again on a space sliding in, which has its own. */
+.arcadia.carbon, .arcadia.carbon .margin-sidebar .m-swipe-ghost {
+  --c-fill: oklch(from var(--accent) min(l, 0.555) c h);
+  --c-fillh: oklch(from var(--accent) calc(min(l, 0.555) - 0.05) c h);
+  --c-fillp: oklch(from var(--accent) calc(min(l, 0.555) - 0.17) calc(c * 0.8) h);
+  --c-link: light-dark(oklch(from var(--accent) min(l, 0.5) c h), oklch(from var(--accent) max(l, 0.76) min(c, 0.13) h));
+  --c-line: light-dark(oklch(from var(--accent) min(l, 0.555) c h), oklch(from var(--accent) max(l, 0.64) min(c, 0.19) h));
+  --c-focus: light-dark(oklch(from var(--accent) min(l, 0.555) c h), #ffffff);
+  --c-tag: light-dark(oklch(from var(--accent) 0.91 min(c, 0.05) h), oklch(from var(--accent) 0.38 min(c, 0.13) h));
+  --c-tagfg: light-dark(oklch(from var(--accent) 0.4 min(c, 0.17) h), oklch(from var(--accent) 0.9 min(c, 0.06) h));
+}
+.arcadia.carbon[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
+.arcadia.carbon .card-edge { box-shadow: none; }
+.arcadia.carbon :is(button, input, a) { font-family: inherit; }
+/* (Windows' own high contrast and more contrast: every line and second word as strong as the text.) */
+@media (prefers-contrast: more) {
+  .arcadia.carbon { --c-rule: var(--c-strong); --c-edge: var(--c-text); --c-text2: var(--c-text); --k-line: var(--c-strong); --k-muted: var(--c-text); }
+}

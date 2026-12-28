@@ -102,7 +102,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
   fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
   adwaita: look('#3584e4', 0.015, '#ebebed', '#2e2e32'),
-  carbon: look('#0f62fe', 0.02, '#ffffff', '#161616'),
+  carbon: look('#0f62fe', 0.015, '#f4f4f4', '#262626'),
   shadcn: look('#171717', 0.02, '#fafafa', '#171717'),
   'one-ui': look('#0381fe', 0.04, '#f1f2f6', '#0b0b0d'),
   dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),

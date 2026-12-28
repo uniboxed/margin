@@ -1,0 +1,70 @@
+/* The side navigation: a layer of gray from the header to the window's bottom, a thin line between it and the page. */
+.margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; box-sizing: border-box; width: var(--width); height: 100%;
+  display: flex; flex-direction: column; padding: var(--k-strip) 0 0; border-right: 1px solid var(--c-rule);
+  color: var(--c-text); font: 400 14px/18px var(--k-font); letter-spacing: 0;
+}
+.arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--c-rule); }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
+.margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.downloads-slot { flex: none; }
+
+/* The header: Carbon's darkest gray in light and dark alike, cells of 48 with a thin line between them. */
+.strip { color-scheme: dark; }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { box-sizing: border-box; align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); background: #161616; color: #f4f4f4; }
+.head-name { order: 2; box-sizing: border-box; flex: none; display: flex; align-items: stretch; width: calc(var(--width) - 48px); min-width: 0; padding-left: 16px; border-right: 1px solid var(--c-rule); container: name / inline-size; }
+.arcadia[data-side="right"] .head-name { order: 7; width: calc(var(--width) - 192px); min-width: 96px; border-right: 0; border-left: 1px solid var(--c-rule); }
+.head-drag { flex: 1; align-self: stretch; min-width: 0; }
+
+/* The spaces, on the tabs' own darker track. */
+.margin-sidebar .spaces { flex: none; position: relative; display: flex; box-sizing: border-box; height: 40px; background: var(--c-sel); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.margin-sidebar .chip { position: static; flex: 1 0 40px; box-sizing: border-box; min-width: 40px; width: auto; max-width: none; height: 40px; margin: 0; padding: 0; background: none; color: var(--c-text2); }
+.margin-sidebar .spaces[m-crowded] .chip { flex-basis: 28px; min-width: 28px; }
+.margin-sidebar .chip-face { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 40px; border-top: 2px solid transparent; box-shadow: inset -1px 0 0 var(--c-edge); font: 400 14px/18px var(--k-font); }
+.margin-sidebar .chip:last-of-type .chip-face, .margin-sidebar .chip:has(+ .active) .chip-face { box-shadow: none; }
+.margin-sidebar .chip-icon { font: 16px/20px system-ui, sans-serif; }
+.margin-sidebar .chip:not(.iconless) .chip-n, .margin-sidebar .chip.iconless .chip-icon { display: none; }
+.margin-sidebar .chip-n { font: 400 14px/18px var(--c-mono); }
+.margin-sidebar .chip:not(.active):hover .chip-face { background: var(--c-selh); color: var(--c-text); }
+.margin-sidebar .chip:not(.active):active .chip-face { background: var(--c-press); }
+.margin-sidebar .chip.active .chip-face { border-top-color: var(--c-line); background: var(--frame, var(--c-layer)); box-shadow: none; color: var(--c-text); }
+.margin-sidebar .chip.active .chip-n { font-weight: 600; }
+.margin-sidebar .chip:focus-visible { outline: none; }
+.margin-sidebar .chip:focus-visible .chip-face { box-shadow: inset 0 0 0 2px var(--c-focus); border-top-color: transparent; }
+.margin-sidebar .chip.m-drop-into .chip-face { box-shadow: inset 0 0 0 2px var(--c-line); background: var(--c-hover); }
+.margin-sidebar .chip.making svg.k-i { width: 16px; height: 16px; }
+.arcadia[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 48px; border-top: 2px solid var(--c-strong); background: var(--c-layer); }
+/* A space's name and its keys, under its tab: Carbon's tooltip. */
+.margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 44px; left: 8px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 16px); height: 34px; padding: 0 16px; background: var(--c-inverse); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.margin-sidebar .spaces:has(.chip[m-hover-hint]) { overflow: visible; }
+.margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.margin-sidebar .tip-profile { min-width: 0; overflow: hidden; opacity: 0.86; text-overflow: ellipsis; }
+.margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-family: var(--c-mono); font-size: 12px; }
+.chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+
+/* Hidden, and out over the page: the header is its first rows, seven cells of one width, then the space's name and the
+   address; a layer with Carbon's shadow, as high as the window. */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  padding: 0; background: var(--frame, var(--c-layer)); outline: none; box-shadow: var(--c-lift);
+  transform: translateX(calc(-100% - 12px)); visibility: hidden;
+  transition: transform 150ms var(--c-out), visibility 0s linear 150ms;
+}
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(100% + 12px)); }
+.arcadia.carbon[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--c-in); }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex: none; display: flex; flex-wrap: wrap; background: #161616; color: #f4f4f4; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .head-name { order: 4; width: 100%; height: 40px; border: 0; border-top: 1px solid var(--c-rule); }
+.arcadia.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar { transition: none !important; } }
+
+/* Its edge: 2 wide in the accent under the pointer. */
+.resizer { position: absolute; z-index: 2; top: var(--k-strip); bottom: 0; right: -4px; width: 7px; cursor: col-resize; touch-action: none; }
+.resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: var(--c-line); opacity: 0; }
+.resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.arcadia:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
+/* A space being made: its form (create-space.css) in the list's place. */
+.arcadia.creating .margin-sidebar .space-pane { display: none; }
