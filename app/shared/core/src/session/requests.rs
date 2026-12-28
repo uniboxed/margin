@@ -780,7 +780,14 @@ impl Core {
     async fn show_app(&self, w: i64, item: &str, bundle: &str, id: &str) -> Go {
         if self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) {
             let pace = if self.ports.is_hosted(id) { Pace::Quick } else { Pace::Usual };
-            self.showing(w, self.label(id).as_deref(), Some(bundle), pace);
+            let label = self.label(id);
+            // (Covered quiet at its pick, its window open: quiet still. Its loader's words were seen for two frames at each
+            // switch to a space with an app on its page, 2026-12-28.)
+            if pace == Pace::Quick && self.quiet_in(w) {
+                self.showing_quiet(w, label.as_deref(), Some(bundle), pace, &[item.to_string()]);
+            } else {
+                self.showing(w, label.as_deref(), Some(bundle), pace);
+            }
         }
         let go = self.show_app_in(w, item, bundle, id).await;
         // (Another item asked for meanwhile: the loader stays for it, never a frame without it in between.)

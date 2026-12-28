@@ -804,8 +804,10 @@ function makeNextSpaces() {
     measure: (of) => geometryOf(of ?? runtime),
     edges: (of) => {
       const page = (of ?? runtime)?.view.pageEl;
-      // (A split's: each pane's own, but one with its loader in it.)
-      return page ? [...cardParts(page).slice(1), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
+      // (A split's: each pane's own, but one with its loader in it. Margin's own parts lie at the card's box too, what's
+      // on it, not round it: Settings, a loader, the quiet colour over it. Faded as an edge, the loader's words shone
+      // through that colour, and Settings went before the next theme's came, the bare ground between, 2026-12-28.)
+      return page ? [...cardParts(page).slice(1).filter((p) => !p.localName.startsWith('m-')), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
     },
     floats: () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); },
     rings: (of) => [...((of ?? runtime)?.view.pageEl?.querySelectorAll('m-pane[m-focused]') ?? [])].map((p) => p.getBoundingClientRect()),

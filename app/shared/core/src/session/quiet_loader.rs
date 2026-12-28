@@ -9,7 +9,8 @@
 //! The rule, both platforms':
 //! - **Quiet:** a web item's show whose window is open already (a tab switch, its window moved in: show_web,
 //!   show_item_window), and the page area's cover when a pick's hold is let go for a tab that's slow (screen.rs
-//!   `tab_under_hold`: the pick's items, a split's panes). Every other loader is as before (an app's, a window made or
+//!   `tab_under_hold`: the pick's items, a split's panes), and an app's show covered so at its pick (its window open,
+//!   nothing hosted there before: `PickHold::Quiet`). Every other loader is as before (an app's, a window made or
 //!   launched, Margin's start, a copy slow for `slowSay`: its words).
 //! - **How:** before its loader is set, the Margin window's page is told `{"type":"pageQuiet","after":QUIET_FOR,
 //!   "fills":[{"item","color"}]}` (each item's colour as its page last said it, `hostShow`'s `color`; null: not known,
@@ -89,6 +90,11 @@ impl Core {
             self.quiet_loader_in.borrow_mut().insert(w);
         }
         self.ports.set_showing(w, label, app, pace);
+    }
+
+    /// Whether `w`'s page is told a quiet loader now.
+    pub(crate) fn quiet_in(&self, w: i64) -> bool {
+        self.quiet_loader_in.borrow().contains(&w)
     }
 
     /// `w`'s page told its quiet fill isn't wanted any more (once: only after one was).

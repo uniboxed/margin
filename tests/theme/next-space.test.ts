@@ -413,6 +413,39 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     await play(page, 600);
     await nothingLeft(page, 'work', 'luna');
   }),
+  'from Settings to an app open already: its page\'s colour until its window is there, never the words that it opens': (browser) => shown(browser, { spaces: SPACES.map((s) => (s.id === 'work' ? { ...s, theme: 'luna' } : s)) }, async (page) => {
+    await page.evaluate(() => { const w = window as any; w.send('pageHosted', { on: false }); w.send('marginPage', { page: 'settings' }); w.send('pageState', { state: 'empty' }); });
+    await made(page, 'work');
+    await hold(page);
+    // (As the core tells it: covered at the pick, the window there three frames on, its cover over.)
+    const seen = await page.evaluate(async () => {
+      const w = window as any, out: string[] = [];
+      w.app.answers = false;
+      const look = (at: string) => {
+        for (const root of [document, ...[...document.querySelectorAll('margin-next-space')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => w.rootOf(e))]) {
+          const loader = root.querySelector('m-page-loader'), fill = root.querySelector('m-page-quiet');
+          const words = loader && getComputedStyle(loader).visibility === 'visible' && loader.textContent!.trim() ? Number(getComputedStyle(loader).opacity) : 0;
+          const over = fill ? Number(getComputedStyle(fill).opacity) : 0;
+          if (words > 0 && over < 1) out.push(`${at}: ${root === document ? 'page' : 'coming in'} words ${words} under ${over}: ${loader!.textContent!.trim().slice(0, 40)}`);
+        }
+      };
+      w.marginApp.devDispatch('space.switch', 'work');
+      for (let i = 0; i < 6; i++) { await w.tick(16); look(`asked ${i}`); }
+      w.app.show('work');
+      w.send('pageQuiet', { fills: [{ item: 't-110', color: null }], after: 1 });
+      w.send('pageHosted', { on: true });
+      w.send('pageState', { state: 'loading', label: 'Calculator', bundleId: 'com.apple.calculator' });
+      for (let i = 0; i < 4; i++) { await w.tick(16); look(`loading ${i}`); }
+      w.send('pageState', { state: 'shown' });
+      w.send('pageQuiet', { fills: null });
+      w.send('marginPage', { page: null });
+      for (let i = 0; i < 30; i++) { await w.tick(16); look(`there ${i}`); }
+      return out;
+    });
+    assert.deepEqual(seen, []);
+    await play(page, 600);
+    await nothingLeft(page, 'work', 'luna');
+  }),
   'a space with nothing in front: the windows shown stay; from Settings, the launcher, nothing cut': async (browser) => {
     for (const hosted of [true, false]) await shown(browser, { bare: 'work' }, async (page) => {
       await page.evaluate((on) => (window as any).send('pageHosted', { on }), hosted);

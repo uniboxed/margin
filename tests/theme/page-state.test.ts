@@ -20,6 +20,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import { decodePng, cardPoints, px, W, H, APPS, ICONS, loaderFaded } from './page-card.ts';
 import type { Harness } from './harness.ts';
+import { parseColor } from '../../app/shared/ui/space-switch-motion.ts';
 
 declare const T: Harness;
 
@@ -440,6 +441,9 @@ for (const [engineName, engine] of ENGINES) {
           assert.equal(q.delay, 1000, `${id}: the loader let through after its time`);
           const unknown = await ev(() => T.rtPageQuiet('loading', { after: 1, fills: [{ item: 't-x', color: null }] }));
           assert.ok(unknown.el && unknown.color !== 'rgb(18, 52, 86)' && !/rgba\(.*, 0\)$/.test(unknown.color!), `${id}: a colour not known: the theme's loader's, opaque (${unknown.color})`);
+          // (Whatever way it's written back: Material's and NeXTSTEP's `color(srgb …)` was taken for none, 2026-12-28.)
+          const card = await ev(() => getComputedStyle(document.querySelector('m-page-loader')!).backgroundColor), [ca, cb] = [card, unknown.color!].map(parseColor);
+          assert.ok(ca && cb && ca.every((v, i) => Math.abs(v - cb[i]) <= 1), `${id}: the loader's own (${card}, ${unknown.color})`);
           const off = await ev(() => T.rtPageQuiet('loading', null));
           assert.equal(off.el, null, `${id}: not quiet any more while loading: gone at once`);
           assert.equal(off.attr, false, `${id}: the root's attribute too`);

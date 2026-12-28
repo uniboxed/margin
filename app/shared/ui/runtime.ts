@@ -29,7 +29,7 @@ import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import { View, type Layout, type ViewOptions } from './render.ts';
 import { startSettingsPage, type SettingsView } from './settings-switch.ts';
-import { holeOf } from './space-switch-motion.ts';
+import { holeOf, parseColor } from './space-switch-motion.ts';
 import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
@@ -1558,12 +1558,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const loader = (root.querySelector('m-page-loader:not([m-default])') ?? defaultLoader) as HTMLElement | null;
     for (const el of [loader, loader?.firstElementChild ?? null]) {
       if (!el) continue;
-      const c = win.getComputedStyle(el).backgroundColor;
-      const m = /^rgba?\(([^)]*)\)$/.exec(c.trim());
-      if (!m) continue;
-      const parts = m[1].split(/[\s,/]+/).filter(Boolean);
-      const alpha = parts.length > 3 ? parseFloat(parts[3]) / (parts[3].endsWith('%') ? 100 : 1) : 1;
-      if (alpha >= 0.9) return c;
+      // (One mixed by the theme is written back as `color(srgb …)`: said as `rgb()`, which Margin.app reads.)
+      const c = win.getComputedStyle(el).backgroundColor, its = parseColor(c);
+      if (its && its[3] >= 0.9) return c.startsWith('rgb') ? c : `rgb(${its.slice(0, 3).map(Math.round).join(', ')})`;
     }
     return 'Canvas';
   }

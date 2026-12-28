@@ -84,6 +84,25 @@ fn an_app_and_a_first_open_are_never_quiet() {
 }
 
 #[test]
+fn an_app_whose_window_is_open_picked_where_nothing_is_hosted_stays_quiet_until_its_there() {
+    // (A space with an app on its page, from one showing Settings: covered quiet at the pick, its loader's words for two
+    // frames as its show began.)
+    let (s, world, _) = tab_switch_world();
+    s.core().options.borrow_mut().ready_ahead = true;
+    *world.shown.borrow_mut() = None;
+    s.core().set_hosting(None);
+    world.hosted.borrow_mut().push("app:com.a".into());
+    acts(&world);
+    pump(&s, &world, pick(&s, "a1", 1), &mut usual);
+    let a = quiet_and_showing(&acts(&world));
+    let first = a.iter().position(|v| v[0] == "setShowing" && !v[2].is_null()).expect("covered");
+    let over = a.iter().position(|v| v[0] == "setShowing" && v[2].is_null()).expect("over");
+    let loud = a.iter().position(|v| v[0] == "pageQuiet" && v[2]["fills"].is_null()).expect("told once it's over");
+    assert_eq!(a[0][2]["fills"], json!([{ "item": "a1", "color": null }]), "{a:?}");
+    assert!(first < over && over < loud, "quiet from the pick to its window: {a:?}");
+}
+
+#[test]
 fn a_loud_loader_after_a_quiet_one_ends_it_told_once() {
     // (Its copy slow for `slowSay`: its words with the loader, at once, loud.)
     let (s, world, _) = tab_switch_world();
