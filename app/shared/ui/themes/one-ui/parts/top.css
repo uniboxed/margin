@@ -14,9 +14,10 @@
   .one-ui .margin-sidebar .top :is(.keep-open, .nav) svg { transition: transform 220ms var(--spring); }
   .one-ui .margin-sidebar .top :is(.keep-open, .nav):active svg { transform: scale(.86); }
 }
-/* The handle: a short bar in the middle of the page's bar, longer under the pointer. It moves the window. */
+/* The handle: a short bar in the middle of the page's bar, longer under the pointer. It moves the window. (None where the
+   buttons reach the middle.) */
 .one-ui .u-handle { display: none; }
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-handle { display: block; position: absolute; top: 7px; left: calc(50% - 22px); width: 44px; height: 4px; border-radius: 2px; background: light-dark(#c4c6ce, #55565f); pointer-events: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-handle { display: block; position: absolute; top: 7px; left: calc(50% - 22px); width: clamp(0px, (100% - 330px) * 99, 44px); height: 4px; border-radius: 2px; background: light-dark(#c4c6ce, #55565f); pointer-events: none; }
 .one-ui .margin-sidebar .top .spacer:hover .u-handle { background: var(--key); }
 @media (prefers-reduced-motion: no-preference) { .one-ui .u-handle { transition: transform 260ms var(--spring), background-color 160ms ease; } .one-ui .margin-sidebar .top .spacer:hover .u-handle { transform: scaleX(1.35); } }
 
