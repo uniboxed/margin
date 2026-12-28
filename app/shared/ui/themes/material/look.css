@@ -231,6 +231,7 @@ textarea { caret-color: var(--primary); }
 @layer margin-picker {
   :host { gap: 12px; width: 324px; padding: 12px 16px 16px; }
   .ui-bar { display: flex; margin: 0 -8px 0 0; padding: 0 0 0 4px; }
+  .ui-close svg { width: 20px; height: 20px; }
   .ui-list { border-radius: 20px; background: radial-gradient(circle, var(--outline-variant) 1px, transparent 1.35px) 0 0 / 10px 10px, var(--sc-lowest); }
   .appearance { gap: 2px; }
   .appearance button { width: 44px; height: 36px; box-shadow: none; }
