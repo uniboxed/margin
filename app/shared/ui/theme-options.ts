@@ -64,17 +64,20 @@ const MOST_GAP = 28;
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'dos']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
 const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero',
-  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+  'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+
+/** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
+const CELLS = new Set(['dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
@@ -97,12 +100,12 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
       }) });
     }
     add('accent', 'Accent color', 'accent', { help: 'On buttons, switches and what’s chosen.', choices: OWN_ACCENT.has(id) ? [{ value: null, name: 'Theme’s own' }, { value: 'space', name: 'The space’s color' }] : [{ value: null, name: 'The space’s color' }] });
-    add('tint', 'Space’s color in the window', 'choice', { choices: pick('Normal', ['more', 'More'], ['most', 'Most'])(PLAIN_GROUND.has(id) ? [] : [['none', 'None']]) });
+    if (!CELLS.has(id)) add('tint', 'Space’s color in the window', 'choice', { choices: pick('Normal', ['more', 'More'], ['most', 'Most'])(PLAIN_GROUND.has(id) ? [] : [['none', 'None']]) });
     add('font', 'Font', 'choice', { choices: pick('Theme’s own', ...([['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']] as [string, string][]).filter(([f]) => f !== 'system' || !['arcadia', 'liquid-glass'].includes(id)))([]) });
   }
-  add('text', 'Text size', 'choice', { choices: pick('Normal', ['large', 'Large'], ['larger', 'Larger'])([['small', 'Small']]) });
+  if (!CELLS.has(id)) add('text', 'Text size', 'choice', { choices: pick('Normal', ['large', 'Large'], ['larger', 'Larger'])([['small', 'Small']]) });
   if (known) {
-    if (id !== 'blocks') add('rows', 'Row height', 'choice', { choices: pick('Normal', ['roomy', 'Roomy'])([['compact', 'Compact']]) });
+    if (id !== 'blocks' && !CELLS.has(id)) add('rows', 'Row height', 'choice', { choices: pick('Normal', ['roomy', 'Roomy'])([['compact', 'Compact']]) });
     if (TILED.has(id)) add('tiles', 'Favorites', 'choice', { choices: pick('Normal', ['large', 'Large'])([['small', 'Small']]) });
     if (!SQUARE.has(id)) add('corners', 'Corners', 'choice', { choices: pick('Normal', ['more', 'More'])([['square', 'Square'], ['less', 'Less']]) });
     if (id in GAPS) add('gap', 'Space around the page', 'px', { min: LEAST_GAP[id] ?? 0, max: MOST_GAP, own: GAPS[id] });

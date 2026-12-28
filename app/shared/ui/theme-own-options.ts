@@ -6,7 +6,7 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'lines' | 'keys';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -101,7 +101,28 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  dos: [
+    { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
+      mono('green', 'Mono green', '#55ff55', '#00aa00', '#005500'), mono('amber', 'Mono amber', '#ffb000', '#b87800', '#5c3c00'), mono('white', 'Mono white', '#ffffff', '#aaaaaa', '#555555')] },
+    { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
+    { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-foot'], () => '20px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
+  ],
 };
+/** A text screen's rows, this many px high. */
+function lines(px: number) {
+  return (css: string) => decl(css, ['--k-row', '--row-h'], () => `${px}px`);
+}
+/** Turbo Pascal's screen: white lines, yellow letters, a gray bar, a green pointer, red keys on gray. In light mode the paper stays white. */
+function turbo(css: string) {
+  const to = { ink: '#000000,#ffff55', line: '#0000aa,#ffffff', head: '#0000aa,#55ffff', strong: '#0000aa,#ffffff', dim: '#555555,#aaaaaa', off: '#aaaaaa,#5555ff', sign: '#008200,#55ff55', cur: '#aaaaaa,#aaaaaa', 'cur-ink': '#0000aa,#0000aa', hov: '#00aa00,#00aa00', 'hov-ink': '#000000,#000000', many: '#aa0000,#55ffff' };
+  return `${css}.arcadia.dos:not([m-background]),.arcadia.dos:not([m-background]) [data-paper]:not([m-grounded]){--d-paper:light-dark(#ffffff,#0000aa)!important;${Object.entries(to).map(([k, v]) => `--d-${k}:light-dark(${v})!important;`).join('')}--d-key-bg:#aaaaaa;--d-key-ink:#840000}`;
+}
+/** A screen of one ink, dark whatever the Mac is: bright for letters and the bar, `mid` for lines, papers and the pointer. */
+function mono(value: string, name: string, bright: string, mid: string, low: string): Choice {
+  const to = (all: string, hexes: string[]) => Object.fromEntries(hexes.map((h) => [h, all]));
+  return { value, name, paint: swap({ ...to(bright, ['#55ffff', '#55fffe', '#ffffff', '#fffffe', '#ffff55', '#55ff55']), ...to(mid, ['#aaaaaa', '#00aaaa', '#00aa00', '#5555ff']), ...to(low, ['#555555', '#2a2a2a', '#004444']), ...to('#000000', ['#0000aa', '#aa0000', '#aa00aa', '#aa5500', '#840000']) }),
+    css: (css) => css.replace(/light-dark\(\s*(#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/gi, '$2') };
+}
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
   return (css: string) => css.replace(/(\.arcadia\.fluent \.margin-sidebar::before\{[^}]*?background:)([^;}]*)/, (_, head, v: string) => head + (times ? v.replace(/(\d+)%(?=,\s*transparent\)|\))/g, (all, n) => (Number(n) < 20 ? `${Number(n) * times}%` : all)) : 'none'));
@@ -153,8 +174,8 @@ export function ownCss(css: string, id: string, chosen: OwnChosen): string {
   const paint = painted(id, chosen);
   let out = paint ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => { const v = paintText(value, paint); return v === value ? all : `${name}:${v}`; }) : css;
   for (const o of ownOptions(id)) {
-    const at = o.id !== 'palette' || !paint ? chosen[o.id] : undefined;
-    if (at === undefined) continue;
+    const at = chosen[o.id];
+    if (at === undefined) continue; // (a scheme's own rules, if it has any beside its colors, go after them)
     if (o.id === 'dot') out = decl(out, ['background'], (v) => (v.trim() === '#d71921' ? (at === 'space' ? 'var(--space-color)' : at) : v));
     else out = o.choices.find((c) => c.value === at)?.css?.(out) ?? out;
   }
