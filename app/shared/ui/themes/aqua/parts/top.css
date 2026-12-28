@@ -59,4 +59,5 @@
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: none; }
 }
 .aqua :is(.margin-sidebar .clear, .margin-sidebar .split-pane-btn, .release-controls button)::after, .arcadia.aqua[m-page-toolbar] .margin-sidebar .top .keep-open::after { content: ""; position: absolute; inset: -2px 0; }
+.aqua .margin-sidebar .split-pane-btn::after { z-index: -1; }
 .aqua :is(.margin-sidebar .clear, .release-controls button) { position: relative; z-index: 1; }

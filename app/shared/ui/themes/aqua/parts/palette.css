@@ -56,8 +56,8 @@
 .aqua .palette [aria-selected="true"] .go-button { display: grid; }
 .aqua .palette .badge + .go-button, .aqua .palette .badge ~ .go-button { position: absolute; right: 6px; margin: 0; background: var(--sel); }
 .arcadia.aqua .palette .arrow-icon.k-i { width: 13px; height: 13px; }
-.aqua .palette .row-x { position: relative; }
-.aqua .palette .result:hover .row-x { display: grid; }
+.aqua .palette .row-x { position: relative; display: none; }
+.aqua .palette .result:is(:hover, [aria-selected="true"]) .row-x { display: grid; }
 .arcadia.aqua .palette .row-x svg.k-i { width: 10px; height: 10px; }
 .aqua .palette .row-x::before { content: ""; position: absolute; inset: -3px; }
 .aqua .palette .row-x:hover { box-shadow: inset 0 0 0 1px; }

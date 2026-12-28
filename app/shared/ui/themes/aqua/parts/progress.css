@@ -9,8 +9,8 @@
 .arcadia.aqua .gesture svg.k-i { width: 19px; height: 19px; }
 .aqua .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
 .aqua .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.aqua .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 44px), -50%); }
-.aqua .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 44px), -50%); }
+.aqua .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 36px), -50%); }
+.aqua .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 36px), -50%); }
 .aqua .gesture.swipe.forward .line-icon { scale: -1 1; }
 .aqua .gesture.armed { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 80%), rgb(255 255 255 / 18%) 88%, transparent), var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--blue-words); }
 .aqua .gesture.done { opacity: 0; transition: opacity 200ms ease 160ms, translate 300ms ease; }

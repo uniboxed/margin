@@ -9,10 +9,10 @@
 .aqua .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
 .aqua .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
 .aqua .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; border-radius: 0; }
-.aqua .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: aqua-card-show 140ms ease-out both; }
-.aqua .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 12px 30px rgb(0 0 0 / 46%); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); animation: aqua-card-in 160ms cubic-bezier(.2, .7, .3, 1) both; }
-.aqua .preview-backdrop.closing .preview-dim { animation: aqua-card-hide 120ms ease-in both; }
-.aqua .preview-backdrop.closing .preview-card { animation: aqua-card-out 120ms cubic-bezier(.4, 0, 1, 1) both; }
+.aqua .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: aqua-preview-fade-in 140ms ease-out both; }
+.aqua .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 12px 30px rgb(0 0 0 / 46%); color: var(--k-fg); font: 400 12.5px/16px var(--k-font); animation: aqua-preview-in 160ms cubic-bezier(.2, .7, .3, 1) both; }
+.aqua .preview-backdrop.closing .preview-dim { animation: aqua-preview-fade-out 120ms ease-in both; }
+.aqua .preview-backdrop.closing .preview-card { animation: aqua-preview-out 120ms cubic-bezier(.4, 0, 1, 1) both; }
 .aqua .preview-bar { position: relative; flex: none; box-sizing: border-box; display: grid; grid-template-rows: 22px 30px; height: 52px; pointer-events: auto; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); box-shadow: inset 0 1px var(--rim); }
 .aqua .quick-tab .preview-bar { grid-template-rows: 22px 38px; height: 60px; }
 .aqua .preview-lights { position: absolute; left: 5px; top: 1px; display: flex; color: rgb(0 0 0 / 72%); }
@@ -31,7 +31,7 @@
 .aqua :is(.preview-btn, .preview-round):active { filter: brightness(.76); }
 .aqua :is(.preview-btn, .preview-round):focus-visible { outline: 0; box-shadow: var(--glow); }
 /* Large drops, beside a card with no bar of its own. */
-.aqua .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: aqua-card-show 140ms ease-out both; }
+.aqua .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: aqua-preview-fade-in 140ms ease-out both; }
 .aqua .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
 .aqua .preview-round { --drop: #a9adb7; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; cursor: default; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 92%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 58%), transparent), var(--drop); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 46%), 0 2px 5px rgb(0 0 0 / 38%); color: rgb(0 0 0 / 78%); }
 .aqua .preview-round.red { --drop: #e2443b; }
@@ -57,12 +57,12 @@
 .aqua :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .quick-option:not(:hover, .chosen) :is(.quick-site, .quick-source) { color: var(--k-muted); }
 .aqua .quick-source { flex: none; margin-left: auto; font-size: 11.5px; }
-@keyframes aqua-card-in { from { opacity: 0; transform: translateY(-14px); } }
-@keyframes aqua-card-out { to { opacity: 0; transform: translateY(-14px); } }
-@keyframes aqua-card-show { from { opacity: 0; } }
-@keyframes aqua-card-hide { to { opacity: 0; } }
+@keyframes aqua-preview-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes aqua-preview-out { to { opacity: 0; transform: translateY(-14px); } }
+@keyframes aqua-preview-fade-in { from { opacity: 0; } }
+@keyframes aqua-preview-fade-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .aqua .preview-card { animation-name: aqua-card-show; }
-  .aqua .preview-backdrop.closing .preview-card { animation-name: aqua-card-hide; }
+  .aqua .preview-card { animation-name: aqua-preview-fade-in; }
+  .aqua .preview-backdrop.closing .preview-card { animation-name: aqua-preview-fade-out; }
   .aqua .preview-backdrop.loading .preview-page::after { animation: none; }
 }

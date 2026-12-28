@@ -40,14 +40,14 @@
 .aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--k-behind); }
 /* Shown: the blue of a list that has the keys, white on it. */
 .aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .aqua .margin-sidebar :is(.tab, .pin)[m-selected], .aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active:hover { background: var(--selected); box-shadow: inset 0 1px var(--sel-line), inset 0 -1px var(--sel-line); color: #ffffff; }
+.aqua .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 1px solid var(--sel-line); outline-offset: -1px; }
 .aqua .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible { box-shadow: inset 0 0 0 2px light-dark(#6b9ee6, #7fb0f2); }
 .aqua .margin-sidebar :is(.tab, .pin, .new-tab-row).active:focus-visible { box-shadow: inset 0 0 0 2px #cfe2fb; }
 .aqua .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
 .aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .45; }
 .aqua .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .6; }
-.aqua .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 50%; background: repeating-conic-gradient(light-dark(rgb(70 72 80 / 80%), rgb(220 222 228 / 80%)) 0 12deg, transparent 12deg 30deg); -webkit-mask: radial-gradient(closest-side, transparent 48%, #000 52%); mask: radial-gradient(closest-side, transparent 48%, #000 52%); box-shadow: none; color: transparent; }
+.aqua .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%) light-dark(#c3c8d3, #747986); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: transparent; }
 @media (prefers-reduced-motion: no-preference) {
-  .aqua .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { animation: aqua-spin 1s steps(12) infinite; }
   .aqua .margin-sidebar .fold-tri { transition: transform 140ms ease-out; }
 }
 /* New Tab: a green drop with a plus in it. */
@@ -67,9 +67,9 @@
 .aqua .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 auto; padding: 0; border-radius: 0; background: none; color: inherit; }
 .aqua .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 0; border-radius: 4px; background: rgb(127 127 127 / 28%); }
 .arcadia.aqua .margin-sidebar .row-sound svg.k-i { width: 15px; height: 15px; pointer-events: none; }
-/* A name typed where it stands: a field round it, with its light; nothing moved. */
-.aqua .margin-sidebar .m-renaming[contenteditable] { background: var(--k-field); box-shadow: 0 0 0 2px var(--k-field), 0 0 0 3px var(--sel), 0 0 0 5px color-mix(in srgb, #6b9ee6 55%, transparent); color: var(--k-fg); }
+/* A name typed where it stands: as it was, only its letters marked; nothing round it, nothing moved. */
 .aqua .margin-sidebar .m-renaming { --mark: light-dark(#b5d5ff, #3f638b); }
+.aqua .margin-sidebar :is(.active, [m-selected]) > .m-renaming { --mark: #ffffff; --mark-fg: #0b2a5c; }
 .aqua .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
 /* Today: the list's second header, clear. */
 .aqua .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 3px 0 24px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); color: var(--k-fg); font: 400 11.5px/16px var(--k-font); }
