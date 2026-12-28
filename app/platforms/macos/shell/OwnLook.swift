@@ -13,7 +13,7 @@ struct OwnLook {
             guard let said = said as? JSONObject else { return nil }
             let named = said.compactMapValues { OwnLook.color($0) }
             guard OwnLook.needed.allSatisfy({ named[$0] != nil }) else { return nil }
-            let ends = (said["bar"] as? [Any] ?? []).compactMap(OwnLook.color)
+            let ends = (said["bar"] as? [Any] ?? []).compactMap { OwnLook.color($0) }
             colors = named
             bar = ends.count == 2 && named["onBar"] != nil ? ends : []
         }
