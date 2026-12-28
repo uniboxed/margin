@@ -4,8 +4,8 @@ A theme is HTML and CSS, no JavaScript. Margin's runtime (`app/shared/ui/`)
 renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
-default: the window in the space's colour) and sixteen looks on Arcadia's own window, a
-style sheet each ("Margin's looks" below), among them `liquid-glass/` (macOS's
+default: the window in the space's colour) and sixteen looks on Arcadia's own window, each
+with parts of its own ("Margin's looks" below), among them `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3: every colour role worked out from
 the space's colour, at Material's tones with relative `oklch()` colours).
@@ -56,49 +56,128 @@ my-theme/
 
 ## Margin's looks (built-ins on Arcadia's window)
 
-Every built-in but Arcadia is Arcadia's window with other colours, type, corners, icons and, for some, a bar across the
-window: Liquid Glass, Material, Pixel, Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna
-and Gray. They're built-ins only: an imported theme is
-always a whole package. The build puts each one's package together (`scripts/build.ts` `builtinThemeHtml`,
-`builtinThemeCss`), so it has all of Arcadia (the Library, Create a Space, its motion, every setting) and every later fix
-of it, and it ships as any other package: the same checks, the same caps.
+Every built-in but Arcadia is a look: Liquid Glass, Material, Pixel, Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI,
+Dots, Metro, Aqua, Aero, Luna and Gray. A look has Arcadia's functions and its own design: it gives Arcadia's window its
+colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
+(`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
+fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.
 
 ```text
-looks/base.css     every look's rules: the --k-* tokens handed to Arcadia's own
-looks/icons.css    the looks' icons, their sizes and strokes
-looks/bar.css      the bar across the window (only for the ones with `bar`)
-looks/parts.html   what they add to Arcadia's template, hidden unless a look shows it
-<id>/theme.json    its manifest, as any theme's
-<id>/look.css      its own tokens and rules, last
-<id>/icons/        icons.svg (its whole set), SOURCES.txt, the licences
-<id>/look.html     only to replace or add a part (parts.html names them; Liquid Glass's panel and capsules)
-<id>/fonts/        its fonts and their licences
+<id>/theme.json     its manifest, as any theme's
+<id>/look.css       its tokens, and its rules for what it doesn't own
+<id>/parts/         the parts it owns: <part>.html, <part>.css; left-out.json (below)
+<id>/icons/         icons.svg (its whole set), SOURCES.txt, the licences
+<id>/look.html      only to replace or add one of looks/parts.html's small pieces
+<id>/fonts/         its fonts and their licences
+looks/base.css      every look's rules: the --k-* tokens handed to Arcadia's own
+looks/icons.css     the looks' icons, their sizes and strokes
+looks/bar.css       the bar across the window (only for the ones with `bar`)
+looks/parts.html    small pieces added to Arcadia's template, hidden unless a look shows them
 ```
 
-- **What a look has** is in `packages.ts` `ARCADIA_LOOKS`, each a class on its window (`look-bar`): `bar`, `title` (the
-  space's name over the favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on
-  cards of its own, whatever the space's background), `sites` (a tab marked by its site: `sameSite`).
-- **Its tokens** are set on `.arcadia.<id>`, light and dark in one place (`light-dark()`): the ground (`--k-base-light`,
-  `--k-base-dark`, `--k-tint` of the space's colour), words, fills, fields, surfaces, rows, corners. base.css hands them on
-  wherever Arcadia sets its own (a space sliding in, a space's background, more contrast, menus, the command bar, Settings),
-  so a look works with every setting. A rule of its own is for what no token says.
-- **Settings' controls are its own too:** a switch from tokens (`--k-switch` and `--k-switch-h` its size, `--k-knob` the knob's,
-  `--k-off`, `--k-on` and their edges), a check box in the looks of systems that had no switch, and a list's box with the
-  look's corners. Only the Mac's own looks keep the system's.
-- **As quick as Arcadia** (`tests/theme/bench-motion.ts`, Safari's engine first): no `letter-spacing` on the lists' words, and
-  no `:has()` on the sidebar that counts rows; each made a space's switch about twice as long. Counts come from the view model
-  (`space.crowd`).
-- **The bar** is Arcadia's top row and address laid over the window while the sidebar is docked. Hidden, out over the page,
-  or with Margin's toolbar over the page on, there is none and they're back in the sidebar. The sidebar's button is at the
-  window's corner in all of them. A title bar is `--k-caption`, a taskbar `--k-foot`.
-- **Its icons are its own:** `icons.svg` has one `<g id="name">` a line, the same names in every look. The build puts them
-  where Arcadia's template says `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar
-  (`ui/look-marks.ts`). Never Arcadia's, another look's, or a system's own symbols.
-- **Its ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
-- **Arcadia's template and rules are theirs too:** a changed class or part there reaches all sixteen.
-  `tests/looks.test.ts` holds each one's package, icons, fonts and ground; `tests/theme/looks.test.ts` its window (both
-  sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
-  (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
+### Owning a part
+
+`node scripts/look-part.ts` lists the parts: `window`, `sidebar`, `top`, `address`, `favorites`, `create-space`, `title`,
+`rows`, `player`, `update`, `bottom`, `library`, `progress`, `palette`, `menu`, `folder-card`, `space-editor`, `notice`, `prompt`,
+`loader`, `launcher`, `settings`, `settings-form`, `toast`, `preview`, `picker`, `quick-bar`; and four Margin draws itself, so they have
+rules only: `page-toolbar`, `site-panel`, `split`, `tooltips`. Then, for one:
+
+1. `node scripts/look-part.ts menu` prints Arcadia's HTML for it, **everything it does**, every rule it has now, the tokens
+   that stay, and the states its rules know.
+2. `node scripts/look-part.ts --own luna menu` makes it Luna's: `luna/parts/menu.html` (Arcadia's, to change) and
+   `luna/parts/menu.css` (what look.css said of it, moved). From now on Arcadia's and the looks' shared rules for the part
+   are **gone from Luna's sheet**: nothing to undo, and nothing drawn until you write it.
+3. Design it. Delete the `.html` if Arcadia's structure suits you: a part can be its rules alone (or its HTML alone, made by
+   hand, with Arcadia's rules still on it).
+4. `node scripts/look-part.ts --check luna` says what got lost, and how much of the size cap is left.
+
+**Its HTML** is any elements, classes and order you like (the template language is below), as long as it does what Arcadia's
+does: the same actions with the same arguments, lists, fields, `m-rename`, `m-drag`, `m-drop`, `data-*`, roles and `aria-*`, and
+each control named for VoiceOver.
+
+- `<!-- part: rows -->` on a line of its own is where another part goes. `sidebar` and `window` hold most of the others: put them
+  in the order you like, each once. A thing may move from one part to another if you own both.
+- `<!-- icon: close --><svg class="line-icon"></svg>` draws your icon of that name (`icons/icons.svg`).
+- `<!-- look: name -->` is where a small piece of `looks/parts.html` goes. Leave it out and write your own if you like.
+- Keep Arcadia's class on what is still that thing, with yours beside it (`class="tab luna-task"`): `margin-sidebar`, `space-pane`,
+  `page`, `card-edge`, `top`, `keep-open`, `nav`, `address`, `address-bar`, `favorite-tile`, `avatar`, `space-title`, `tab`, `pin`,
+  `folder`, `close`, `chip`, `palette`, `result`, `tab-menu`, `menu-item`. Margin, the options and the browser tests find them so.
+- Can something not be there on purpose? Say so in `parts/left-out.json`, in the words the check used:
+  `{ "menu": { "shows {{menu.panels[].items[].keys}}": "Luna's menus never had their keys" } }`. Only how a
+  thing looks may be left out, never what it does.
+
+**Its CSS** starts from nothing: place, size, colour, type and motion are yours to write.
+
+- Every rule under your class (`.luna .tab-menu`), as in look.css. Names of `@keyframes` start with your id.
+- Which rules are a part's is told by its classes: a rule goes when its selector names one only that part has, and from
+  `:is(.tab, .chip)` only that branch goes. A class several parts share (`line-icon`, `title`, `icon`, `letter`) stays
+  everyone's, and so does a rule that only sets variables.
+- Draw every state Arcadia's rules know (step 1 lists them): `:hover`, `:active`, `:focus-visible`, `[m-closing]`, the sidebar
+  hidden or out over the page (`[data-sidebar]`), on the right (`[data-side="right"]`), full screen or in a window
+  (`[data-mode]`), a space sliding in (`.m-swipe-ghost`, `[m-space-blend…]`), and `prefers-contrast`,
+  `prefers-reduced-motion`, `prefers-reduced-transparency`.
+- `looks/bar.css` is a shape of the window, not a part's design: with `bar` in `packages.ts` it lays `top` and `address` across
+  the window whoever owns them. Take `bar` away to lay them out yourself.
+- The colour picker has no HTML in Arcadia: own `picker` to have one ("Edit Theme Color drawn by your theme").
+
+### What there is to work with
+
+- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `title` (the space's name over the
+  favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
+  the space's background), `sites` (a tab marked by its site: `sameSite`).
+- **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
+  own (a space sliding in, a background, more contrast, menus, Settings), so use them in an owned part too and every setting
+  works in it:
+
+  | For | Yours to set | In a rule, use |
+  |---|---|---|
+  | the ground | `--k-base-light`, `--k-base-dark`, `--k-tint`, `--k-tint-dark` | `--ground`, `--frame`, `--space-color` |
+  | words | `--k-fg`, `--k-muted`, `--k-font`, `--k-size`, `--k-weight` | `--fg`, `--muted`, `--icon` |
+  | the accent | `--k-accent`, `--k-own` (how much of the space's color) | `--accent`, `--on-accent` |
+  | rows | `--k-hover`, `--k-press`, `--k-active(-fg, -shadow, -weight)`, `--k-behind`, `--k-line` | `--hover`, `--press`, `--active`, `--behind`, `--rule` |
+  | fields | `--k-field(-hover, -fg)` | `--field`, `--field-hover` |
+  | what floats | `--k-surface(-fg, -muted, -line)`, `--k-select(-fg)`, `--k-shadow` | the same |
+  | Margin's pages | `--k-page`, `--k-page-card` | the same |
+  | sizes | `--k-row`, `--k-gap`, `--k-row-pad`, `--k-tile`, `--k-r`, `--k-r-field`, `--k-r-card` | the same |
+  | icons | `--k-icon`, `--k-icon-gap`, `--k-mark`, `--k-mark-menu`, `--k-folder` | the same |
+  | controls | `--k-switch(-h, -r)`, `--k-knob…`, `--k-on`, `--k-off`, `--k-check` | the same |
+  | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-foot` (a taskbar), `--k-address…` | the same |
+
+  Over a space's background the sidebar's `--fg` and the rest are Margin's, to be read on it: `--k-fg` isn't. Use the short names.
+- **What each part can show** ("The view model" has the fields): `top` `window`, `tab`; `address` `address`; `favorites` `favorites`;
+  `title`, `rows` `space` (draw `space.pinnedFlat` and `space.rows`; its count is `space.tabCount`); `player` `mediaDeck`; `bottom` `spaces`;
+  `library` `library`; `palette` `palette`; `menu` `menu.panels`; `loader` `pageLoader`; `launcher` `launcher`; `settings` `settingsTab`;
+  `settings-form` `settingsForm`; `preview` `preview`; `quick-bar` `quickBar`; `folder-card` `folderCard`; `space-editor` `editor`; `create-space`
+  `newSpace`; `notice`, `prompt`, `toast` theirs. The window's (`window`, `space`, `spaces`, `tab`, `address`) can be shown anywhere in it, so a title bar
+  can have the space's name and the page's. In a guarded part (`menu`, `notice`, `prompt`, `space-editor`, `loader`, `toast`, `preview`,
+  `quick-bar`, `picker`, Settings' fields) words you write yourself are taken out: only bound ones show ("Security rules").
+- **Icons**: one `<g id="name">` a line in `icons.svg`, the same names in every look. The build puts them where the template says
+  `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar (`ui/look-marks.ts`). Never Arcadia's,
+  another look's, or a system's own symbols.
+- **The ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
+
+### As quick as Arcadia
+
+`tests/theme/bench-motion.ts` measures it, Safari's engine first. On the sidebar's lists no `letter-spacing`, no `:has()` that
+counts rows (counts come from the view model: `space.crowd`) and no variable of its own on every row: each made a space's
+switch about twice as long. No `filter: drop-shadow()`, no mask over the whole window. Animate only `transform` and `opacity`. A
+highlight comes and goes at once, never in a transition. A space sliding in from another theme is a still copy, so nothing
+seen at rest may wait for an animation or the pointer ("Motion").
+
+### Checking a look
+
+```sh
+node scripts/look-part.ts --check <id>                                   # what's lost, the size
+node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts
+MARGIN_TEST_LOOK=<id> node --test tests/theme/looks.test.ts              # its window in both engines, every button pressable
+MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its options; so for any test with themesInScope(
+```
+
+`node --test --test-name-pattern` runs nothing here, and says it passed: these tests are made as they run.
+
+The size cap is 256 KB of CSS and of HTML as built, with 5% kept free. An owned part's shared rules make room for yours (the
+Library's are 76 KB). What isn't owned is Arcadia's: a class or a part changed in `arcadia/` or `looks/` reaches every look that
+doesn't own it, and a new function in Arcadia's part fails the check of each look that does until it has it too.
 
 ## A built-in's pictures
 
@@ -115,6 +194,10 @@ styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look'
 `font`, `border-radius` and the like. So a built-in keeps those in one place each and sizes a row's parts from them
 (`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
 one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
+
+So a part a look owns takes them from the same names: rows `var(--k-row)`, favorites `var(--k-tile)`, corners `border-radius` in px or
+`--k-r`, `--k-r-field`, `--k-r-card`, type `font` or `font-size` in px (or `--k-size`) in `var(--k-font)`, the accent `var(--accent)`, the page's
+room `--frame-inset`. Favorites keep `.favorite-tile` with an `.avatar` or `.fav` in it, and the page's shadow stays on `.page` and `.card-edge`.
 
 What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
 function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
