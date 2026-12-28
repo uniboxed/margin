@@ -4,7 +4,7 @@
   :host { gap: 12px; padding: 22px 12px 12px; color: var(--k-fg); font: 500 14.5px/1.4 var(--k-font); }
   .ui-title { font: 600 28px/1.22 var(--k-font); letter-spacing: 0; }
   .ui-bar { justify-content: center; padding: 0 4px 2px; color: var(--fg); text-align: center; }
-  .ui-field { height: 42px; padding: 0 16px; border-radius: 21px; background: var(--card); }
+  .ui-field { height: 42px; padding: 0 16px; border-radius: 21px; background: var(--card); text-overflow: ellipsis; }
   .ui-field:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   form .ui-select { appearance: none; height: 42px; padding: 0 32px 0 16px; border-radius: 21px; background: var(--u-drop), var(--card); text-overflow: ellipsis; }
   label .ui-select { height: 100%; }
