@@ -7,7 +7,7 @@
 .platinum .mini-info:hover { color: #ffffff; }
 .platinum .mini-info:focus-visible { box-shadow: 0 0 0 2px var(--o-ring); }
 .platinum .mini-art { flex: none; display: grid; place-items: center; width: 16px; height: 16px; object-fit: contain; }
-.platinum .mini-art.letter { background: color-mix(in srgb, var(--letter, var(--o-a3)) 70%, #000000); color: #ffffff; font: 12px/16px var(--o-bold); }
+.platinum .mini-art.letter { background: var(--letter, color-mix(in srgb, var(--o-a3) 70%, #000000)); color: #ffffff; font: 12px/16px var(--o-bold); }
 .platinum .mini-title { flex: 1; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/16px var(--k-font); }
 .platinum .mini-controls { display: flex; align-items: center; height: 24px; margin-top: 6px; }
 .platinum .mini-btn { width: 28px; height: 24px; }

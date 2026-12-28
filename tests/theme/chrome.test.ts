@@ -573,7 +573,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid) ? before.top : 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });
