@@ -43,6 +43,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'dots.letters': 'dotted letters in var(--matrix)',
   'metro.tilecolor': 'a tile\'s color as --tile',
   'aqua.pattern': 'its pinstripes as --stripes',
+  'nextstep.workspace': 'the workspace as --n-ground-light and --n-ground-dark, the space it slides to as --n-to-light and --n-to-dark',
+  'nextstep.display': 'its colors written out: #rrggbb; its pictures as data:image/svg+xml;base64 in the sheet',
+  'nextstep.dock': 'the Dock as .margin-sidebar > .side with .favorites and .docked-only in it, the File Viewer as .nx-viewer',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */
