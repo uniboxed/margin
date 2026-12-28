@@ -15,6 +15,7 @@
 .palette .query::selection { background: var(--c-fill); color: #ffffff; }
 /* A site chosen to search: a filter's tag, in the site's color; what Tab would do. */
 .palette .site-pill { flex: none; display: flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 12px; background: var(--site); color: var(--site-ink, #ffffff); font: 400 12px/16px var(--k-font); white-space: nowrap; }
+.palette:not(.dark-ink) .site-pill { background: oklch(from var(--site) min(l, 0.555) c h); }
 .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin-right: -12px; padding: 0 12px; border-radius: 0; background: none; color: var(--c-link); font: 400 14px/18px var(--k-font); white-space: nowrap; }
 .palette .site-hint:hover { background: var(--c-hover); }
 .palette .site-hint:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }

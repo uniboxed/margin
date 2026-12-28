@@ -40,7 +40,10 @@
   .editor .tools button:active { background: var(--c-press); }
   .editor .ui-foot { gap: 0; padding: 0; border: 0; background: none; }
   .editor .ui-foot button { flex: 1; min-height: 48px; border-radius: 0; font-size: 14px; text-align: left; }
-  .ui-window > .ui-foot { position: sticky; z-index: 1; bottom: 0; }
+  /* The header and the button set stay, what is between them scrolls. */
+  .ui-window { display: flex; flex-direction: column; overflow: hidden; }
+  .ui-window > :is(.ui-bar, .ui-foot) { position: static; flex: none; }
+  .ui-window > :is(section, aside) { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
   .editor small { font-size: 12px; line-height: 16px; }
   article { border: 0; border-radius: 0; background: var(--c-layer); box-shadow: none; }
   article i { border-radius: 0; background: linear-gradient(90deg, var(--c-fill) 50%, var(--c-yellow) 0); }

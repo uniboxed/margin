@@ -130,7 +130,7 @@
 /* ---- what Margin draws itself (themes README): Carbon's own buttons, fields, tables and toggles --------------------------- */
 
 @layer margin-controls {
-  ::selection { background: color-mix(in srgb, var(--c-fill) 32%, transparent); }
+  ::selection { background: var(--c-fill); color: #ffffff; }
   input, textarea { caret-color: var(--c-text); }
   input[type="checkbox"]:not(.toggle) { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }
   input[type="checkbox"]:not(.toggle):checked { background: var(--c-text); }
@@ -179,8 +179,12 @@
   .ui-card { border: 0; background: var(--c-layer); box-shadow: none; }
   .ui-note { color: var(--c-text2); font-size: 12px; opacity: 1; }
   .ui-foot { border-color: var(--c-rule); }
-  .ui-switch { width: 32px; height: 16px; border: 0; border-radius: 8px; background: var(--c-strong); box-shadow: none; }
-  .ui-switch.ui-on { background: var(--k-on); }
+  /* The small toggle, 32 by 16, in a box of 24 to hit. */
+  .ui-switch, .ui-switch.ui-on { position: relative; width: 32px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-switch::before { content: ""; position: absolute; inset: 4px 0; border-radius: 8px; background: var(--c-strong); }
+  .ui-switch.ui-on::before { background: var(--k-on); }
+  .ui-switch::after { position: absolute; top: 7px; left: 3px; width: 10px; height: 10px; margin: 0; background: #ffffff; box-shadow: none; }
+  .ui-switch.ui-on::after { left: 19px; margin: 0; }
   .ui-button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--c-bg); }
   .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible, .ui-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
   .ui-button:disabled, .ui-tool:disabled { opacity: 0.42; }

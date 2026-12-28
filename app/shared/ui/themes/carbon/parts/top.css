@@ -13,7 +13,7 @@
 .arcadia.carbon.look-strip[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 6; border-right: 0; border-left: 1px solid var(--c-rule); }
 
 /* The window's buttons. */
-.arcadia.carbon .margin-sidebar .window-controls { position: static; order: 9; flex: none; display: flex; width: 144px; min-width: 0; height: auto; margin: 0; padding: 0; visibility: visible; }
+.arcadia.carbon .margin-sidebar .window-controls { position: static; order: 9; align-self: stretch; align-items: stretch; flex: none; display: flex; width: 144px; min-width: 0; height: auto; margin: 0; padding: 0; visibility: visible; }
 .arcadia.carbon .margin-sidebar .window-controls:empty { display: none; }
 .arcadia.carbon .window-button { flex: 1; display: grid; place-items: center; box-sizing: border-box; width: auto; min-width: 0; height: auto; padding: 0; border-left: 1px solid var(--c-rule); border-radius: 0; background: none; color: #f4f4f4; transition: background-color 110ms var(--c-std); }
 .arcadia.carbon .window-button svg { width: 16px; height: 16px; border-radius: 0; background: none; outline: none; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: square; stroke-linejoin: miter; }
