@@ -510,6 +510,22 @@ const withRuntime = Object.assign(T, {
     rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, ...patch } };
     rt.host.setState(rt.mock.state);
   },
+  /** Part of the state as the app tells it anew (the library's `undo`, favorites, splits…). */
+  rtPatch(patch: Record<string, unknown>) { rt.mock.state = { ...rt.mock.state, ...patch } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  /** A menu opened at a point, as a right-click there would. */
+  rtOpenMenu(target: { kind: 'add' | 'space', id?: string }, at: { x: number, y: number }) { rt.runtime!.setUi({ menu: { ...target, ...at } }); },
+  /** Whether what's drawn at a point is inside `selector`. */
+  rtClosestAt(x: number, y: number, selector: string) { return !!(rt.target as Document | ShadowRoot).elementFromPoint(x, y)?.closest(selector); },
+  /** The toast shown (the theme's own, or Margin's): its words, its button's label, and whether a press at its button's middle
+   *  reaches it; null: none. */
+  rtToast() {
+    const el = [...rt.target.querySelectorAll<HTMLElement>('m-toast')].find((t) => t.childNodes.length && getComputedStyle(t).display !== 'none');
+    const button = el?.querySelector('button') ?? null;
+    const r = button?.getBoundingClientRect();
+    const at = r ? (rt.target as Document | ShadowRoot).elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    const text = (el?.textContent ?? '').trim();
+    return el && text ? { text: button ? text.slice(0, -button.textContent!.length).trim() : text, button: button?.textContent ?? null, reached: !!button && at === button, own: el.hasAttribute('m-default') } : null;
+  },
   rtToolbarTint(tabId: number, url: string, color: string | null) { rt.host.toolbarTints.receive({ tabId, url, color }); },
   rtPageHistory(tabId: number, url: string, back: boolean, forward: boolean) { rt.host.pageHistory.receive({ tabId, url, back, forward }); },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)

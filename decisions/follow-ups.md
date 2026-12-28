@@ -96,8 +96,6 @@ Things to revisit. Remove an item once it's done.
   Margin's; Windows and Linux.
 - **A new person's first look at Margin.app is an empty dark window** (seen 2026-12-26): its sidebar starts hidden, as SPEC.md says for a
   new space, so the first space's naming card isn't seen. To decide: the sidebar shown at the very first start.
-- **A double-click on the sidebar's empty part with a menu open elsewhere** closes the menu and opens the command bar (seen 2026-12-26,
-  Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
   before a release.
 - **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): a pin with no tab open shows its site, not when it was last used
