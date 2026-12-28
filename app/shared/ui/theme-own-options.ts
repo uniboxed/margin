@@ -26,9 +26,10 @@ const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h <= b 
 
 /** Luna's and Aqua's blues in another hue: as light as they were, so what's written on them is read as well. */
 const blues = (to: (l: number, c: number) => [number, number, number]): Paint => (l, c, h) => (c > 0.015 && between(h, 225, 300) ? to(l, c) : null);
-/** Windows 95's schemes, as Windows had them: its greys a little of one color, its title bars another. */
-const desk = (face: [c: number, h: number], bar: [c: number, h: number]): Paint => (l, c, h, hex) => {
+/** Windows 95's schemes, as Windows had them: its greys a little of one color, its title bars another, its desktop a third. */
+const desk = (face: [c: number, h: number], bar: [c: number, h: number], ground: [c: number, h: number]): Paint => (l, c, h, hex) => {
   if (hex === '#ffffff' || l < 0.02) return null;
+  if (c > 0.03 && between(h, 185, 205)) return [l, Math.min(c, ground[0]), ground[1]];
   if (c > 0.05 && between(h, 225, 300)) return [l, Math.min(c, bar[0]), bar[1]];
   return c < 0.03 ? [l, face[0] * (l < 0.5 ? 0.55 : l > 0.9 ? 0.5 : 1), face[1]] : null;
 };
@@ -100,7 +101,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
-  gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
+  gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250], [0.035, 255])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27], [0.06, 45])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195], [0.055, 75])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150], [0.055, 170])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5], [0.05, 335]))] }],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {

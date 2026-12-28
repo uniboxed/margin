@@ -1,0 +1,22 @@
+/* A file coming in, at the foot of the sidebar: an item got, with a meter that fills. */
+.pixel .downloads-slot { flex: none; margin: 0 2px; }
+@layer margin-downloads {
+  :host { color: var(--k-fg); font: 400 15px/18px var(--k-font); }
+  ul { gap: 6px; padding: 4px 0 10px; }
+  .ui-card { border-radius: 0; background: var(--win); box-shadow: 0 -2px 0 var(--edge-ink), 0 2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink); }
+  .ui-card:hover { background: color-mix(in srgb, var(--win) 92%, var(--k-fg)); }
+  .ui-title { font: 400 15px/18px var(--k-font); }
+  .ui-note { color: var(--k-muted); font: 400 15px/18px var(--k-font); }
+  .open { padding: 6px 8px 7px; }
+  .bar { height: 8px; border: 2px solid var(--edge-ink); border-radius: 0; background: var(--slot); }
+  .bar i { border-radius: 0; background: var(--tip); }
+  .ui-tool { width: 24px; height: 24px; border-radius: 0; }
+  .ui-tool:hover { background: var(--k-press); }
+  /* (Margin's lines are round: the same signs in dots.) */
+  .open svg, .tools svg { background: currentColor; opacity: 1; }
+  svg path { display: none; }
+  .open.coming svg { clip-path: polygon(7.5px 0, 10.5px 0, 10.5px 6px, 15px 6px, 15px 7.5px, 13.5px 7.5px, 13.5px 9px, 12px 9px, 12px 10.5px, 10.5px 10.5px, 10.5px 12px, 9px 12px, 9px 15px, 15px 15px, 15px 12px, 18px 12px, 18px 18px, 0 18px, 0 12px, 3px 12px, 3px 15px, 9px 15px, 9px 12px, 7.5px 12px, 7.5px 10.5px, 6px 10.5px, 6px 9px, 4.5px 9px, 4.5px 7.5px, 3px 7.5px, 3px 6px, 7.5px 6px); }
+  .open.done svg { clip-path: polygon(1.5px 7.5px, 3px 7.5px, 3px 9px, 4.5px 9px, 4.5px 10.5px, 6px 10.5px, 6px 12px, 7.5px 12px, 7.5px 10.5px, 9px 10.5px, 9px 9px, 10.5px 9px, 10.5px 7.5px, 12px 7.5px, 12px 6px, 13.5px 6px, 13.5px 4.5px, 15px 4.5px, 15px 3px, 16.5px 3px, 16.5px 6px, 15px 6px, 15px 7.5px, 13.5px 7.5px, 13.5px 9px, 12px 9px, 12px 10.5px, 10.5px 10.5px, 10.5px 12px, 9px 12px, 9px 13.5px, 7.5px 13.5px, 7.5px 15px, 6px 15px, 6px 13.5px, 4.5px 13.5px, 4.5px 12px, 3px 12px, 3px 10.5px, 1.5px 10.5px); }
+  .tools svg { width: 12px; height: 12px; clip-path: polygon(evenodd, 1.5px 0, 7.5px 0, 7.5px 1.5px, 9px 1.5px, 9px 7.5px, 10.5px 7.5px, 10.5px 9px, 12px 9px, 12px 12px, 9px 12px, 9px 10.5px, 7.5px 10.5px, 7.5px 9px, 1.5px 9px, 1.5px 7.5px, 0 7.5px, 0 1.5px, 1.5px 1.5px, 1.5px 0, 3px 1.5px, 6px 1.5px, 6px 3px, 7.5px 3px, 7.5px 6px, 6px 6px, 6px 7.5px, 3px 7.5px, 3px 6px, 1.5px 6px, 1.5px 3px, 3px 3px, 3px 1.5px); }
+  .tools button:last-child svg { clip-path: polygon(0 0, 3px 0, 3px 1.5px, 4.5px 1.5px, 4.5px 3px, 7.5px 3px, 7.5px 1.5px, 9px 1.5px, 9px 0, 12px 0, 12px 3px, 10.5px 3px, 10.5px 4.5px, 9px 4.5px, 9px 7.5px, 10.5px 7.5px, 10.5px 9px, 12px 9px, 12px 12px, 9px 12px, 9px 10.5px, 7.5px 10.5px, 7.5px 9px, 4.5px 9px, 4.5px 10.5px, 3px 10.5px, 3px 12px, 0 12px, 0 9px, 1.5px 9px, 1.5px 7.5px, 3px 7.5px, 3px 4.5px, 1.5px 4.5px, 1.5px 3px, 0 3px); }
+}

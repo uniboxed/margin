@@ -1,0 +1,15 @@
+.gray .toast-slot { position: fixed; right: calc(var(--card-far) + 9px); bottom: calc(var(--card-inset) + var(--k-foot) + 9px); z-index: 60; pointer-events: none; }
+.gray .toast-pill { display: flex; align-items: center; gap: 11px; max-width: min(420px, 100vw - 32px); padding: 5px 9px 6px; border: 1px solid var(--dk); background: var(--tip); box-shadow: 2px 2px 0 rgb(0 0 0 / 35%); color: var(--tip-words); font: 12px/16px var(--k-font); overflow-wrap: anywhere; }
+.gray .toast-text { min-width: 0; }
+/* (Its button takes the pointer; the rest lets it through.) */
+.gray .toast-action.g-btn { min-width: 60px; height: 24px; margin: 1px -5px 0 0; padding: 0 10px; pointer-events: auto; }
+.gray .toast-action.g-btn:is(:hover, :focus-visible) { background: var(--lit); }
+.gray .toast-action.g-btn:active { padding: 2px 9px 0 11px; }
+.arcadia.gray[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 9px); }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { bottom: calc(var(--card-inset) + 9px); }
+/* (With a notice in the corner it's at the page's top instead, so never over it.) */
+.arcadia.gray m-notice:not(:empty) ~ .toast-slot { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 9px); bottom: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .gray .toast-pill { animation: gray-rise 120ms steps(4) both; }
+}
+@keyframes gray-rise { from { transform: translateY(12px); opacity: 0; } }

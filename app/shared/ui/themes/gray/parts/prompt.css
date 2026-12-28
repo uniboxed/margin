@@ -1,0 +1,10 @@
+/* A message box over the dithered screen, as Shut Down had it: every other point black. */
+.gray .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: repeating-conic-gradient(rgb(0 0 0 / 60%) 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+.gray .prompt { display: flex; flex-direction: column; width: max-content; min-width: min(300px, 100vw - 32px); max-width: min(420px, 100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: none; outline: none; overflow-wrap: anywhere; }
+.gray .prompt-body { display: flex; gap: 14px; padding: 16px 16px 6px 11px; }
+.gray .g-art { flex: none; width: 32px; height: 32px; }
+.gray .prompt .g-warn, .gray .prompt:has(.danger) .g-ask { display: none; }
+.gray .prompt:has(.danger) .g-warn { display: block; }
+.gray .prompt-title { height: auto; min-height: 22px; padding: 3px 6px; line-height: 16px; }
+.gray .prompt-text { min-width: 0; min-height: 32px; padding-top: 8px; }
+.gray .prompt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 12px 11px 11px; }

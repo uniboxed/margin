@@ -12,6 +12,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
+import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE], ['default', ARCADIA]] as const;

@@ -33,11 +33,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Windows Phone's and Windows 95's rows have no fill: Windows Phone's words change colour, Windows 95's name is underlined.)
+          // (Windows 95's rows have no fill: the name is underlined.)
           const fill = () => row.evaluate((el, words) => {
             const name = words && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
-          }, ['metro', 'gray'].includes(id));
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
+          }, (id as string) === 'gray');
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);
             const durations = s.transitionDuration.split(',').map(parseFloat);

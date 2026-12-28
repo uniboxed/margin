@@ -1,0 +1,29 @@
+/* An Easel and their gallery: the board white or black, its tools the application bar along the foot. */
+@layer margin-easels {
+  .ui-bar { min-height: 56px; }
+  header .ui-field { min-height: 38px; border-color: transparent; background: none; font-size: 22px; font-weight: 300; }
+  header .ui-field:hover { border-color: var(--box-line); }
+  header .ui-field:focus-visible { border-color: var(--fill); background: var(--box); }
+  section { background-image: none; }
+  .ui-foot { gap: 2px; padding: 7px 10px; border: 0; border-radius: 0; background: var(--chrome); color: var(--chrome-ink); box-shadow: none; }
+  .ui-foot .ui-tool { min-height: 38px; padding: 7px 10px; font: 400 15px/20px var(--k-font); text-transform: lowercase; }
+  .ui-foot .ui-tool:enabled:hover { background: var(--box-hover); }
+  .ui-foot .ui-tool.ui-on { background: var(--fill); color: #fff; }
+  .swatch { width: 24px; height: 24px; min-height: 24px; border: 0; border-radius: 0; }
+  .grid { gap: 6px; padding: 8px 16px 24px; }
+  .grid .ui-card { min-height: 150px; justify-content: space-between; padding: 14px; background: var(--fill); color: #fff; }
+  .grid .ui-card:nth-child(6n+2) { background: #d80073; }
+  .grid .ui-card:nth-child(6n+3) { background: #008000; }
+  .grid .ui-card:nth-child(6n+4) { background: #6a00ff; }
+  .grid .ui-card:nth-child(6n+5) { background: #c04a00; }
+  .grid .ui-card:nth-child(6n) { background: #007674; }
+  .grid .ui-card:hover { box-shadow: inset 0 0 0 3px rgb(255 255 255 / 45%); }
+  .grid .ui-card svg { color: #fff; }
+  .grid .ui-card strong { font-size: 22px; font-weight: 300; line-height: 28px; text-transform: lowercase; }
+  .grid .ui-card .ui-note { color: #fff; }
+  .more summary { border-radius: 0; }
+  .more > div { gap: 0; padding: 8px 0; border: 0; border-radius: 0; background: var(--chrome); color: var(--chrome-ink); }
+  .more > div > .ui-button { min-height: 38px; padding: 0 16px; border: 0; font-size: 16px; }
+  .empty strong { font-size: 28px; font-weight: 300; letter-spacing: -.02em; text-transform: lowercase; }
+  .empty { color: var(--k-muted); }
+}

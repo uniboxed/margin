@@ -1,0 +1,62 @@
+/* A new tab: the phone's start screen. Its word, a box, the pins as live tiles, and beside them what was put away. */
+.metro .launcher { --side: clamp(18px, 6%, 64px); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0 56px; box-sizing: border-box; height: 100%; padding: clamp(12px, 5vh, 44px) var(--side) 40px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--fg); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
+.metro .start-word { margin: 0 0 16px -4px; font-size: 72px; font-weight: 300; line-height: 1.111; letter-spacing: -.035em; white-space: nowrap; }
+.metro .search-field { max-width: 760px; }
+.metro .launcher .launcher-query { width: 100%; height: 54px; padding: 0 14px; border: 2px solid var(--box-line); border-radius: 0; outline: none; background: var(--box); color: var(--box-ink); caret-color: var(--fill); font: inherit; font-size: 25px; font-weight: 300; line-height: 1.36; }
+.metro .launcher .launcher-query::placeholder { color: var(--box-muted); opacity: 1; text-transform: lowercase; }
+.metro .launcher .launcher-query:is(:focus, :focus-visible) { border-color: var(--fill); }
+.metro .launcher h2 { margin: 30px 0 14px -2px; font-size: 38px; font-weight: 300; line-height: 1.211; letter-spacing: -.02em; }
+.metro .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 116px)); grid-auto-flow: dense; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.metro .launcher .tile-item { display: grid; }
+.metro .launcher .tile { position: relative; display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 1; padding-bottom: 14px; border-radius: 0; background: var(--tile); color: #fff; text-decoration: none; --tile: #0050ef; }
+.metro .launcher .tile-item:nth-child(7n+1) > .tile { --tile: var(--fill); }
+.metro .launcher .tile-item:nth-child(7n+2) > .tile { --tile: #d80073; }
+.metro .launcher .tile-item:nth-child(7n+3) > .tile { --tile: #c04a00; }
+.metro .launcher .tile-item:nth-child(7n+4) > .tile { --tile: #008000; }
+.metro .launcher .tile-item:nth-child(7n+5) > .tile { --tile: #6a00ff; }
+.metro .launcher .tile-item:nth-child(7n+6) > .tile { --tile: #007674; }
+.metro .launcher .tile-item:first-child { grid-area: span 2 / span 2; }
+.metro .launcher .tile:hover { background: color-mix(in srgb, var(--tile) 86%, #000); }
+.metro .launcher .tile:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.metro .launcher .tile :is(.avatar, .avatar.app) { width: 40px; height: 40px; margin: 0; border-radius: 0; }
+.metro .launcher .tile-item:first-child :is(.avatar, .avatar.app) { width: 72px; height: 72px; }
+.metro .launcher .tile .avatar.letter { display: grid; place-items: center; background: none; color: #fff; font-size: 44px; font-weight: 300; line-height: 1; text-transform: lowercase; }
+.metro .launcher .tile-item:first-child .avatar.letter { font-size: 80px; }
+.metro .launcher .tile .title { position: absolute; left: 9px; right: 7px; bottom: 7px; overflow: hidden; font-size: 14px; line-height: 1.286; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .launcher .archive-list { margin: 0; padding: 0; list-style: none; }
+.metro .launcher .archive-row { display: flex; align-items: center; gap: 12px; height: 50px; margin: 0 -10px; padding: 0 10px; border-radius: 0; color: inherit; text-decoration: none; }
+.metro .launcher .archive-row:hover { background: var(--k-hover); }
+.metro .launcher .archive-row:active { background: var(--fill); color: #fff; }
+.metro .launcher .archive-row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .launcher .archive-row .avatar { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 8px; border-radius: 0; background: light-dark(#ececec, #fff); }
+.metro .launcher .archive-row .avatar.app { padding: 2px; background: none; }
+.metro .launcher .archive-row .avatar.letter { padding: 0; background: var(--fill); color: #fff; font-size: 20px; font-weight: 300; text-transform: lowercase; }
+.metro .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; font-size: 20px; font-weight: 300; line-height: 1.4; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .launcher .archive-row .when { flex: none; color: var(--muted); font-size: 14px; }
+.metro .launcher .archive-row:active .when { color: inherit; }
+.metro .launcher .archive-more { height: 40px; margin-top: 12px; padding: 0 20px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--fg); font-size: 16px; text-transform: lowercase; }
+.metro .launcher .archive-more:hover { background: var(--k-hover); }
+.metro .launcher .archive-more:active { background: var(--fg); color: var(--k-page); }
+.metro .launcher .settings { margin-top: 28px; max-width: 640px; }
+.metro .launcher .settings-summary button { padding: 0; color: var(--accent-ink); font-size: 25px; font-weight: 300; line-height: 1.36; text-transform: lowercase; }
+.metro .launcher .settings-summary button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.metro .launcher .settings.open .settings-summary { margin-bottom: 14px; }
+.metro .launcher .settings > h1 { margin: 0 0 14px; font-size: 38px; font-weight: 300; line-height: 1.211; text-transform: lowercase; }
+.metro .launcher .none { max-width: 420px; margin: 0; color: var(--muted); font-size: 25px; font-weight: 300; line-height: 1.28; }
+/* Wide enough: the list beside the tiles, as a panorama's next page. */
+@media (min-width: 1040px) {
+  .metro .launcher:has(.archive-section):has(.pins-tiles) { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+  .metro .launcher:has(.archive-section):has(.pins-tiles) > :not(.pins-tiles, .archive-section) { grid-column: 1 / -1; }
+  .metro .launcher:has(.archive-section):has(.pins-tiles) .search-field { max-width: none; }
+}
+@media (max-height: 520px) { .metro .start-word { display: none; } }
+/* The Brief, as an app's page: the space's name small in capitals, its own large, each group's a light heading. */
+.metro m-launcher .brief-page { background: var(--k-page); font-family: var(--k-font); }
+.metro m-launcher .brief-page header span { font-size: 15px; font-weight: 600; letter-spacing: 0; opacity: 1; }
+.metro m-launcher .brief-page h1 { margin: 0 0 20px -4px; font-size: 72px; font-weight: 300; line-height: 1.111; text-transform: lowercase; }
+.metro m-launcher .brief-page .settings-form .setting-group { margin: 34px 0 14px -1px; padding: 0; border: 0; font-size: 32px; font-weight: 300; }
+.metro m-launcher .brief-page .settings-form > .setting-group:first-child { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .launcher .tile { transition: transform 240ms var(--metro-out); }
+  .metro .launcher .tile:active { transform: perspective(500px) rotateX(-8deg) rotateY(6deg) scale(.97); transition-duration: 60ms; }
+}

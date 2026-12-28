@@ -1,0 +1,35 @@
+/* The sidebar: the game's menu screen. The list lies in a window of its own (its frame is the space's part, so it slides with
+   its space); the rest is on the ground around it. */
+.pixel .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); background: none; color: var(--fg); -webkit-font-smoothing: antialiased; }
+.pixel[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.pixel .margin-sidebar .space-pane { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 2px 14px; color: var(--k-fg); }
+.pixel .margin-sidebar .space-pane::before { content: ""; position: absolute; z-index: -1; inset: 16px 0 0; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); }
+.pixel.creating .margin-sidebar .space-pane { display: none; }
+
+/* Hidden, and out over the page: the menu screen as one box. */
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); background: var(--ground); box-shadow: var(--edge), 6px 6px 0 2px var(--float-shade); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 180ms cubic-bezier(.2, 0, .3, 1), visibility 0s linear 180ms; }
+.pixel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.pixel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.pixel[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 180ms cubic-bezier(.2, 0, .3, 1); }
+.pixel.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .pixel .margin-sidebar { transition: none !important; } }
+/* (While a space with a background slides in or out, over Margin's copy of it.) */
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
+
+/* A space's slide. */
+.pixel .margin-sidebar.m-swiping { overflow: clip; }
+.pixel .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.pixel .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: pixel-settle var(--m-swipe-settle, 0s) forwards; }
+
+/* Its edge by the page: a column of dots. */
+.pixel .resizer { position: absolute; top: 0; right: -4px; width: 12px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.pixel .resizer::after { content: ""; position: absolute; top: 24px; bottom: 24px; right: 7px; width: 2px; background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 8px); opacity: 0; }
+.pixel .resizer:is(:hover, .m-resizing)::after { opacity: .5; }
+.pixel[data-side="right"] .resizer { right: auto; left: -4px; }
+.pixel[data-side="right"] .resizer::after { right: auto; left: 7px; }
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* The Library in its place. */
+.pixel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px * var(--m-toward-page, 1))); }
+.pixel.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+.pixel[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }

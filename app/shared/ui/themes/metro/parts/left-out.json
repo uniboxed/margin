@@ -1,0 +1,53 @@
+{
+  "title": {
+    "shows {{space.emoji}}": "the panorama is the name alone, in 50 px type; the space's icon is its mark in the application bar",
+    ".iconless": "the title has no icon in either case",
+    "[data-sidebar]": "the title is the same with the sidebar out over the page",
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+  },
+  "rows": {
+    "shows {{space.pinnedFlat[].icon}}": "the list is words alone, as the phone's lists of names were; a page's icon is on its live tile and in a split too narrow for words",
+    "shows {{space.pinnedFlat[].isApp}}": "with the icon: the list is words alone",
+    "m-icon=\"{{space.pinnedFlat[].icon}}\"": "with the icon: the list is words alone",
+    "shows {{space.pinnedFlat[].color}}": "with the icon: the list is words alone",
+    "shows {{space.pinnedFlat[].letter}}": "with the icon: the list is words alone",
+    "shows {{space.rows[].icon}}": "the list is words alone, as the phone's lists of names were",
+    "shows {{space.rows[].isApp}}": "with the icon: the list is words alone",
+    "m-icon=\"{{space.rows[].icon}}\"": "with the icon: the list is words alone",
+    "shows {{space.rows[].color}}": "with the icon: the list is words alone",
+    "shows {{space.rows[].letter}}": "with the icon: the list is words alone",
+    ".app": "an app's icon is only in a split too narrow for words, as large as a page's"
+  },
+  "settings": {
+    "shows {{settingsTab.categories[].isAppearance}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isTabs}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isBrowsing}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isApps}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isBrowser}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isBrief}}": "a pivot is words alone: the headings have no signs",
+    "shows {{settingsTab.categories[].isKeyboard}}": "a pivot is words alone: the headings have no signs"
+  },
+  "sidebar": {
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+  },
+  "favorites": {
+    "[data-sidebar]": "the tiles are the same with the sidebar out over the page",
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+  },
+  "library": {
+    "[m-changed]": "a section's tile tips under the press; its sign has no motion of its own",
+    "[aria-checked]": "a space edited on its page is the space editor's part (space-editor.css)"
+  },
+  "progress": {
+    "[data-sidebar]": "the dots run over the page's top edge wherever the sidebar is"
+  },
+  "palette": {
+    ".dark-ink": "the accent is taken dark enough for white words, whatever the space's color",
+    ".folder": "a folder's name is boxed as a space's is",
+    "prefers-color-scheme": "the page is in the accent in light and dark alike, its words white, the picked row black on white",
+    "[m-appearance]": "the page is in the accent in light and dark alike, its words white, the picked row black on white"
+  },
+  "split": {
+    "prefers-reduced-motion": "the strokes have no motion"
+  }
+}

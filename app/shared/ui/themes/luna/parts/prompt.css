@@ -1,0 +1,22 @@
+/* A message box. The page behind it isn't dimmed: such a box only stood in front. */
+.luna .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(0 0 0 / 8%); }
+.luna .prompt {
+  display: flex; flex-direction: column;
+  width: min(400px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 3px; overflow: hidden;
+  border-radius: 8px 8px 0 0; outline: none; background: var(--x-face); box-shadow: var(--x-window); color: var(--x-ink);
+  font: 12px/1.45 var(--k-font); overflow-wrap: anywhere;
+}
+.luna .prompt-title { flex: none; min-height: 28px; margin: -2px -2px 0; padding: 4px 10px 5px; border-radius: 7px 7px 0 0; background: var(--x-caption); color: #fff; font: 700 14px/19px var(--caption-font); text-shadow: var(--x-etch); }
+.luna .prompt-body { flex: 1; min-height: 0; display: flex; gap: 14px; align-items: flex-start; padding: 16px 16px 4px 14px; overflow: auto; overscroll-behavior: none; }
+.luna .prompt-mark { flex: none; width: 34px; height: 34px; }
+.luna .prompt-mark svg { display: block; width: 34px; height: 34px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.luna .prompt-mark .ask { border-radius: 50%; background: radial-gradient(circle at 32% 24%, #b8d2ff, #4a82ee 45%, #1b4bc0 88%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 1px 2px 3px rgb(0 0 0 / 45%); stroke: #fff; stroke-width: 3.6; }
+.luna .prompt-mark .sign { fill: #ffd42a; stroke: #b27a00; stroke-width: 1.4; }
+.luna .prompt-mark .bang { stroke: #1d1600; stroke-width: 3.4; }
+.luna .prompt-mark .warn, .luna .prompt:has(.danger) .ask { display: none; }
+.luna .prompt:has(.danger) .warn { display: block; }
+.luna .prompt-text { flex: 1; min-width: 0; align-self: center; }
+.luna .prompt-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 14px 12px 14px; }
+.luna .prompt-actions button { order: 1; max-width: 100%; white-space: normal; }
+.luna .prompt-actions :is(.primary, .danger) { order: 0; }
+@media (prefers-reduced-motion: no-preference) { .luna .prompt { animation: luna-in 80ms linear; } }

@@ -1,0 +1,58 @@
+/* The bar over a quick window: the application bar's color, a box with the address, one button in the space's color. */
+.metro.quick-bar-root { --quick-row: 46; --quick-rows: 8; --quick-menu: 20; position: relative; font-family: var(--k-font); }
+.metro.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; background: var(--chrome); color: var(--chrome-ink); }
+.metro.quick-bar-root .quick-lights { gap: 0; margin: 0; }
+.metro.quick-bar-root .quick-light { display: grid; place-items: center; width: 28px; height: 32px; border: 0; border-radius: 0; background: none; color: inherit; }
+.metro.quick-bar-root .quick-light svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: butt; stroke-linejoin: miter; }
+.metro.quick-bar-root.blurred .quick-light:not([m-hover]) { background: none; opacity: .5; }
+.metro.quick-bar-root .quick-light[m-hover] { background: var(--box-hover); }
+.metro.quick-bar-root .quick-close[m-hover] { background: #d01200; color: #fff; }
+.metro.quick-bar-root .quick-light:active { background: var(--fill); color: #fff; }
+.metro.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(34px, 100% - 6px); padding: 0; border-radius: 0; }
+.metro.quick-bar-root .quick-field { position: relative; justify-content: flex-start; padding: 0 34px 0 10px; border: 2px solid var(--box-line); background: var(--box); color: var(--box-ink); font-size: 15px; line-height: 1.333; }
+.metro.quick-bar-root .quick-field[m-hover] { border-color: var(--chrome-ink); }
+.metro.quick-bar-root .quick-field:active { border-color: var(--fill); }
+.metro .quick-profile { order: 2; display: flex; align-items: center; gap: 5px; max-width: 34%; margin-left: 10px; color: var(--box-muted); font-size: 14px; text-transform: lowercase; }
+.metro .quick-profile svg.k-i { width: 16px; height: 16px; }
+.metro :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.metro .quick-host { max-width: 60%; }
+.metro .quick-copy { position: absolute; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; }
+.metro .quick-copy > svg { position: absolute; }
+.metro.quick-bar-root .quick-copy svg.k-i { width: 18px; height: 18px; }
+/* Copied: a check in the link's place for a moment. */
+.metro .quick-copy svg.k-copied, .metro [m-copied] .quick-copy svg.addr-link { opacity: 0; animation: none; }
+.metro [m-copied] .quick-copy svg.k-copied { opacity: 1; animation: none; }
+.metro .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--fill); color: #fff; }
+.metro :is(.quick-go, .quick-find) button { flex: none; height: 100%; padding: 0; color: inherit; }
+.metro .quick-go button[m-hover] { background: rgb(0 0 0 / 16%); }
+.metro .quick-find button[m-hover] { background: var(--box-hover); }
+.metro .quick-go .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 15px; text-transform: lowercase; }
+.metro .quick-open b { font-weight: 600; }
+.metro.quick-bar-root .quick-open kbd { flex: none; text-transform: none; margin: 0; padding: 0; background: none; color: inherit; font: inherit; font-size: 14px; opacity: 1; }
+.metro.quick-bar-root .quick-more { display: grid; place-items: center; width: 32px; }
+.metro .quick-go .quick-more { box-shadow: inset 1px 0 0 rgb(255 255 255 / 40%); }
+.metro .quick-more svg.k-i { width: 18px; height: 18px; }
+.metro.quick-bar-root button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: -2px; }
+.metro.quick-bar-root .quick-go button:focus-visible { outline-color: #fff; }
+
+.metro .quick-bar-menu { position: absolute; top: 4px; right: 100px; width: 252px; max-height: calc(100% - 8px); margin: 0; padding: 0 0 10px; overflow: hidden; border-radius: 0; box-shadow: none; background: light-dark(#000, #fff); color: light-dark(#fff, #000); }
+.metro .quick-find { flex: none; display: flex; align-items: center; height: 38px; margin: 8px 8px 6px; padding: 0 0 0 8px; border: 2px solid var(--box-line); background: #fff; color: #000; }
+.metro .quick-find > svg.k-i { width: 18px; height: 18px; margin-right: 8px; }
+.metro .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 15px; }
+.metro .quick-find input::placeholder { color: #666; opacity: 1; text-transform: lowercase; }
+.metro .quick-find .quick-more svg.k-i { scale: 1 -1; }
+.metro .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.metro .quick-list .quick-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 10px; border-radius: 0; color: inherit; }
+.metro .quick-menu-item.chosen { background: color-mix(in srgb, currentColor 22%, transparent); }
+.metro .quick-tile { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 0; background: var(--row-color, #888); color: #fff; font-size: 16px; }
+.metro .iconless > .quick-tile::after { content: ""; width: 10px; height: 10px; background: #fff; }
+.metro .quick-label { font-size: 20px; font-weight: 300; line-height: 1.4; text-transform: lowercase; }
+.metro .quick-none { margin: 0; padding: 8px 12px 12px; font-size: 17px; font-weight: 300; text-transform: lowercase; }
+@media (max-width: 530px) {
+  .metro :is(.quick-open kbd, .quick-profile) { display: none; }
+  .metro .quick-host { max-width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metro [m-copied] .quick-copy svg.k-copied { animation: metro-over 160ms var(--metro-out); }
+  .metro .quick-bar-menu { animation: metro-rise 180ms var(--metro-out); }
+}

@@ -1,0 +1,68 @@
+{
+  "favorites": {
+    "[data-sidebar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar",
+    "[m-page-toolbar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar"
+  },
+  "title": {
+    "prefers-reduced-motion": "nothing in it moves, there's nothing to stop",
+    "[data-sidebar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar",
+    "[m-page-toolbar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar"
+  },
+  "player": {
+    ".paused": "its button says it, a play or a pause sign; the buttons keep their full strength"
+  },
+  "bottom": {
+    "[m-list-more]": "the taskbar always has its own light upper edge, with more rows above it or none",
+    "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()"
+  },
+  "library": {
+    "[m-background]": "a window of its own, tan or navy, whatever picture is behind the sidebar",
+    "<m-window-controls>": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.full}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "data-full=\"{{window.full}}\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.closeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.close\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.minimizeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.minimize\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.fullLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.fullscreen\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "[aria-checked]": "the space editor's color squares, on its card too: space-editor.css has them"
+  },
+  "palette": {
+    ".dark-ink": "the chosen row is always the menu's blue with white words, never the site's color"
+  },
+  "folder-card": {
+    "[m-left]": "it fades in where it stands, so it comes from no side"
+  },
+  "notice": {
+    ".primary": "its buttons are the push button in look.css, which has this state for every dialog",
+    ".danger": "its buttons are the push button in look.css, which has this state for every dialog"
+  },
+  "prompt": {
+    ":hover": "its buttons are the push button in look.css, which has this state for every dialog",
+    ":focus-visible": "its buttons are the push button in look.css, which has this state for every dialog",
+    ":active": "its buttons are the push button in look.css, which has this state for every dialog"
+  },
+  "loader": {
+    "[m-startup-action]": "its buttons are the push button in look.css, which has this state for every dialog",
+    ".with-icon": "the running blocks stand under the icon and are the same without one",
+    "[m-with-icon]": "the running blocks stand under the icon and are the same without one"
+  },
+  "toast": {
+    ":hover": "its button is the push button in look.css, which has this state for every dialog",
+    ":active": "its button is the push button in look.css, which has this state for every dialog",
+    ":focus-visible": "its button is the push button in look.css, which has this state for every dialog"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "its reload sign only goes while a page loads, it doesn't turn"
+  },
+  "tooltips": {
+    "prefers-reduced-motion": "nothing in it moves, there's nothing to stop"
+  },
+  "top": {
+    "[m-library-swipe]": "the Library comes under the title bar, or brings its own; the buttons never have to give way to it"
+  },
+  "settings-form": {
+    ":checked": "its check boxes are the browser's own as look.css draws them everywhere (margin-controls)"
+  }
+}
