@@ -62,10 +62,11 @@
 /* Folders: filled, squat, in the accent, a light line along the front; the arrow at the right. */
 .ubuntu .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--k-icon-gap); }
 .ubuntu .folder .title { font-weight: 600; }
-.ubuntu .folder-icon { position: relative; flex: none; width: 20px; height: 20px; margin: 0 -1px; }
+.ubuntu .folder-icon { position: relative; flex: none; width: 20px; height: 20px; margin: 0 -1px; translate: -1px -1px; }
 .arcadia.ubuntu :is(.margin-sidebar, .library) .folder-icon svg { position: absolute; inset: 0; width: 20px; height: 20px; fill: none; stroke: none; }
 .ubuntu .folder-back { fill: color-mix(in srgb, var(--u-orange) 76%, #000000); }
 .ubuntu .folder-front { fill: var(--u-orange); }
+.ubuntu .folder-open > .folder-front { fill: color-mix(in srgb, var(--u-orange) 85%, #ffffff); }
 .arcadia.ubuntu :is(.margin-sidebar, .library) .folder-icon .folder-line { fill: none; stroke: color-mix(in srgb, var(--u-orange) 52%, #ffffff); stroke-width: 1; }
 .ubuntu .folder-paper { fill: #ffffff; }
 .ubuntu :is(.folder, .lc-folder).open .folder-shut, .ubuntu :is(.folder, .lc-folder):not(.open) .folder-icon > .folder-open { opacity: 0; }

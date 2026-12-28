@@ -3,6 +3,6 @@
   .ui-bar { min-height: 0; padding: 10px; border: 0; background: none; }
   .ui-heading { font: 700 13px/18px var(--k-font); }
   .ui-tool { border-radius: 10px; }
-  .ui-foot { background: none; border-radius: 0; border-top: 1px solid var(--u-rule); }
+  .ui-foot { padding: 4px 8px; background: none; border-radius: 0; border-top: 1px solid var(--u-rule); }
   .ui-foot .ui-tab { border-radius: 8px; }
 }

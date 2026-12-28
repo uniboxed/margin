@@ -39,6 +39,7 @@
 .ubuntu .palette .result-section { padding: 12px 12px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-sys-muted); font-size: 13px; font-weight: 600; }
 .ubuntu .palette .big-icon { width: 20px; height: 20px; border-radius: 4px; }
 .ubuntu .palette .big-icon > img { min-width: 16px; }
+.ubuntu .palette:not(:has(.query:placeholder-shown)) .big-icon::after, .ubuntu .palette:has(.site-pill) .big-icon::after { content: none; }
 .ubuntu .palette .big-icon.sign { background: none; font-size: 15px; line-height: 20px; }
 .ubuntu .palette .big-icon.letter { font-size: 12px; }
 .ubuntu .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

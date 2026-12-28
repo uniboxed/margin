@@ -22,6 +22,7 @@
 
 /* The window's buttons: rounds of 24 px, 30 apart, their thin signs always there. */
 .arcadia.ubuntu .margin-sidebar .window-controls { flex: none; display: flex; align-items: center; gap: 0; }
+.arcadia.ubuntu .margin-sidebar .window-controls:empty { display: none; }
 .ubuntu .win-button { width: 30px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--k-fg); }
 .ubuntu .win-button > svg { width: 24px; height: 24px; box-sizing: border-box; padding: 4px; border-radius: 12px; background: var(--k-hover); fill: none; stroke: currentColor; stroke-width: 1.15; }
 .ubuntu .win-button:hover > svg { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }

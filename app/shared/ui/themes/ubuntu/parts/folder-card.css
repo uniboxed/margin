@@ -22,6 +22,9 @@
 /* A big icon (here, in the command bar, in the Library): an app's own as it is, a site's on a light plate unless it fills it. */
 .ubuntu .big-icon { flex: none; box-sizing: border-box; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #f7f7f7; }
 .ubuntu .big-icon > img { width: auto; height: auto; min-width: 28px; max-width: 100%; max-height: 100%; margin: 0; padding: 0; border-radius: 0; }
+/* (Lit from above, its lower edge darker, as in the dock.) */
+.ubuntu :is(.big-icon:not(.own, .sign), .launcher .tile-plate:not(.own)) { position: relative; }
+.ubuntu :is(.big-icon:not(.own, .sign), .launcher .tile-plate:not(.own))::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / 42%), inset 0 -2px 0 rgb(0 0 0 / 34%); background: linear-gradient(rgb(255 255 255 / 14%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 6%)); pointer-events: none; }
 .ubuntu .big-icon.own { overflow: visible; border-radius: 0; background: none; }
 .ubuntu .big-icon.own > img { width: 112%; height: 112%; max-width: none; max-height: none; margin: -6%; }
 .ubuntu .big-icon.letter { background: linear-gradient(color-mix(in srgb, var(--letter, #5d5d5d) 86%, #ffffff), color-mix(in srgb, var(--letter, #5d5d5d) 94%, #000000)); color: #ffffff; font-size: 22px; font-weight: 700; }
