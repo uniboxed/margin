@@ -54,8 +54,9 @@ Motion the train and the arrows stand still and nothing is lowered.
 | Player, toasts, what opens | the display in a carriage and on a platform |
 | Split view | two platforms: a white capsule joins them, as an interchange does |
 | Theme store | a corridor's posters, framed in white |
-| Edit Theme Color | a piece of map; the strength is a line that gets wider, the grain a station's clock |
-| Easels | a map's sheet with its grid |
+| Edit Theme Color | a sign with a round badge to each line; strength and grain are lines with a stop where they stand |
+| Easels | a map's sheet with its grid, its notes labels with a line's color at the head |
+| Boosts | a narrow sign, the color's field a piece of map with two stations on it |
 
 ## What's ours
 

@@ -12,7 +12,7 @@
 .arcadia.crowd .library { box-shadow: none; }
 /* (The sign over it has the window's buttons.) */
 .arcadia.crowd .library > .window-controls { display: none; }
-.lib-board { display: grid; grid-template: 58px minmax(0, 1fr) / 168px minmax(0, 1fr); height: 100%; }
+.lib-board { display: grid; grid-template: 58px minmax(0, 1fr) / 178px minmax(0, 1fr); height: 100%; }
 .arcadia.crowd .library svg.k-i { flex: none; width: 16px; height: 16px; }
 
 /* Its head: the section's name, and the way back. */
