@@ -73,8 +73,9 @@
 @keyframes blocks-shown { from { visibility: hidden; } }
 @keyframes blocks-out { to { opacity: 0; } }
 @keyframes blocks-drop { from { transform: translateY(-14px); opacity: 0; } }
-@keyframes blocks-grow-x { from { transform: scaleX(0); } }
-@keyframes blocks-grow-y { from { transform: scaleY(0); } }
+/* (A plane grows from a line, never from nothing: what is on it is there to be pressed from the first frame.) */
+@keyframes blocks-grow-x { from { transform: scaleX(.03); } }
+@keyframes blocks-grow-y { from { transform: scaleY(.03); } }
 .arcadia.blocks { --slide: cubic-bezier(.2, .8, .2, 1); }
 
 /* What Margin draws itself (themes/README.md): white planes with black lines, headings in the planes' own letters, the main
