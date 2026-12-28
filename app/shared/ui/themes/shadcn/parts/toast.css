@@ -1,0 +1,5 @@
+/* A toast: a card at the page's bottom corner. */
+.shadcn .toast-slot { position: fixed; z-index: 60; right: calc(var(--card-inset) + 16px); bottom: calc(var(--card-inset) + 16px); pointer-events: none; }
+.shadcn[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 16px); }
+.shadcn .toast-pill { display: flex; align-items: center; box-sizing: border-box; width: min(356px, 100vw - 32px); min-height: 52px; padding: 14px 16px; border-radius: 10px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 12px rgb(0 0 0 / 10%); color: var(--k-surface-fg); font-family: var(--k-font); font-size: 14px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+@media (prefers-reduced-motion: no-preference) { .shadcn .toast-pill { animation: shadcn-up 260ms cubic-bezier(.2, .8, .2, 1); } }

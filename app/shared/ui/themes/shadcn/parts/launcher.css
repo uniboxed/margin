@@ -1,0 +1,39 @@
+/* The New Tab page: one column. A field, the pins as outline cards, a table of what was archived last. */
+.shadcn .launcher { display: flex; flex-direction: column; align-items: center; gap: 32px; box-sizing: border-box; height: 100%; padding: clamp(40px, 14vh, 144px) 32px 48px; overflow-y: auto; overscroll-behavior: none; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.shadcn .launcher > * { flex: none; width: min(672px, 100%); }
+.shadcn .launcher .search-field { position: relative; }
+.shadcn .launcher .search-field svg.k-i { position: absolute; left: 14px; top: calc(50% - 8px); width: 16px; height: 16px; color: var(--k-surface-muted); pointer-events: none; }
+.shadcn .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px 0 40px; border: 1px solid var(--k-surface-line); border-radius: 10px; outline: none; background: var(--k-field); color: inherit; box-shadow: var(--xs); font: inherit; font-size: 15px; }
+.shadcn .launcher .launcher-query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.shadcn .launcher .launcher-query:focus { border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring-soft); }
+.shadcn .launcher h2 { margin: 0 0 12px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.shadcn .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+.shadcn .launcher .tile { display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 14px; border: 1px solid var(--k-surface-line); border-radius: 10px; background: var(--k-page-card); box-shadow: var(--xs); }
+.shadcn .launcher .tile:hover { background: var(--soft); }
+.shadcn .launcher .tile:active { background: var(--soft-hover); }
+.shadcn .launcher .tile .avatar { flex: none; width: 20px; height: 20px; border-radius: 5px; }
+.shadcn .launcher .tile img.avatar.app { width: 24px; height: 24px; margin: -2px; border-radius: 0; }
+.shadcn .launcher .tile .title { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .launcher .archive-list { overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 10px; background: var(--k-page-card); }
+.shadcn .launcher .archive-item + .archive-item { border-top: 1px solid var(--k-surface-line); }
+.shadcn .launcher .archive-row { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; font-size: 14px; }
+.shadcn .launcher .archive-row:hover { background: var(--soft); }
+.shadcn .launcher .archive-row .avatar { width: 16px; height: 16px; }
+.shadcn .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .launcher .archive-row .when { flex: none; color: var(--k-surface-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.shadcn .launcher .archive-more { display: block; box-sizing: border-box; height: 32px; margin: 12px 0 0 auto; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
+.shadcn .launcher .archive-more:hover { background: var(--soft); }
+.shadcn .launcher :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .launcher .settings-summary button { height: 32px; margin-left: -10px; padding: 0 10px; border-radius: 8px; color: var(--k-surface-muted); font-size: 14px; font-weight: 500; }
+.shadcn .launcher .settings-summary button:hover, .shadcn .launcher .settings.open .settings-summary button { background: var(--soft); color: inherit; }
+/* The Brief: Settings' page without its nav. */
+.arcadia.shadcn .brief-page { padding: 32px clamp(16px, 4%, 40px) 48px; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.arcadia.shadcn .brief-page header { padding-bottom: 24px; border-bottom: 1px solid var(--k-surface-line); }
+.arcadia.shadcn .brief-page header span { color: var(--k-surface-muted); font-size: 14px; font-weight: 500; letter-spacing: 0; line-height: 20px; text-transform: none; opacity: 1; }
+.arcadia.shadcn .brief-page h1 { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: 0; line-height: 32px; }
+.arcadia.shadcn .brief-page .settings-form .setting-group { margin: 28px 0 10px; padding: 0; border: 0; font-size: 14px; line-height: 20px; }
+.arcadia.shadcn .brief-page .settings-form .actions { flex-wrap: nowrap; align-items: center; gap: 16px; margin: 0; }
+.arcadia.shadcn .brief-page .settings-form .actions button { height: auto; min-height: 32px; padding: 5px 12px; }
+.arcadia.shadcn .brief-page .settings-form .actions .help { flex: 1; line-height: 18px; }
+.arcadia.shadcn .brief-page .settings-form > .help { margin: 0; font-size: 14px; line-height: 20px; }
+@media (max-width: 640px) { .arcadia.shadcn .brief-page .settings-form .actions { flex-wrap: wrap; } }

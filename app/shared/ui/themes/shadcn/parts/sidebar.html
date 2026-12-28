@@ -1,0 +1,37 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
+
+    <!-- part: address -->
+
+    <!-- New Tab, under the space's switcher (which is lifted over it from the space's part, so it still slides with its
+         space): the one button every tab begins with, its key beside it. -->
+    <div class="shadcn-head">
+      <button class="shadcn-new" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new">
+        <!-- icon: plus --><svg class="line-icon shadcn-plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
+        <span class="shadcn-word">New Tab</span>
+        <span class="shadcn-kbd" aria-hidden="true" m-attr:data-os="{{platform.os}}">⌘T</span>
+      </button>
+    </div>
+
+    <!-- part: favorites -->
+
+    <!-- part: create-space -->
+
+    <!-- The space's part (its name, the editor, the list): what a sideways swipe moves. -->
+    <div class="space-pane">
+      <!-- part: title -->
+
+      <m-editor class="editor-slot"></m-editor>
+
+      <!-- part: rows -->
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- part: bottom -->
+
+    <!-- Resize handle: the sidebar's edge by the page (160–500 px, the sidebarWidth setting). -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

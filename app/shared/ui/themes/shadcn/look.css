@@ -1,90 +1,114 @@
-/* shadcn: today's web apps' look on Arcadia's window (looks/base.css, looks/bar.css): near white, thin lines, small type,
-   the page in a card with the bar in its top. The space's colour is its accent, spare: its badge and marks. */
+/* shadcn (DESIGN.md): a web app's shell of today. A quiet sidebar, the page in a rounded card with its own header, neutral
+   greys, hairlines, small type, one strong button. Its parts are in parts/; here are its tokens, in both modes, and the
+   few rules for what it doesn't own. The space's color is its primary: black (white in the dark) for a space without one. */
 .arcadia.shadcn {
   --space-default: #171717;
   --k-font: Geist, Inter, system-ui, sans-serif;
   --k-tint: 2%;
   --k-base-light: #fafafa;
-  --k-base-dark: #0f0f10;
+  --k-base-dark: #171717;
   --k-fg: light-dark(#0a0a0a, #fafafa);
-  --k-muted: light-dark(#6b6b6b, #a3a3a3);
+  --k-muted: light-dark(#666666, #a1a1a1);
   --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 6%));
-  --k-active: light-dark(#ececec, #27272a);
-  --k-line: light-dark(#e5e5e5, #29292c);
-  --k-field: light-dark(#fff, #18181b);
-  --k-field-hover: light-dark(#f5f5f5, #1f1f23);
-  --k-surface: light-dark(#fff, #18181b);
-  --k-surface-muted: light-dark(#6b6b6b, #a3a3a3);
-  --k-select: light-dark(#f2f2f2, #27272a);
-  --k-page: light-dark(#fff, #0a0a0a);
+  --k-press: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --k-active: light-dark(#ebebeb, #2b2b2b);
+  --k-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 11%));
+  --k-field: light-dark(#ffffff, rgb(255 255 255 / 5%));
+  --k-field-hover: light-dark(#f7f7f7, rgb(255 255 255 / 8%));
+  --k-surface: light-dark(#ffffff, #171717);
+  --k-surface-fg: light-dark(#0a0a0a, #fafafa);
+  --k-surface-muted: light-dark(#666666, #a1a1a1);
+  --k-select: light-dark(#f4f4f4, #2a2a2a);
+  --k-page: light-dark(#ffffff, #0a0a0a);
+  --k-page-card: light-dark(#ffffff, #121212);
   --k-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
   --k-row: 32px;
-  --k-gap: 1px;
+  --k-gap: 2px;
+  --k-tile: 36px;
+  --k-tile-gap: 0px;
+  --k-fav-end: 8px;
   --k-r: 8px;
-  --k-mark: 16px;
-  --k-mark-s: 14px;
   --k-r-field: 8px;
-  --k-on: var(--fg);
-  --k-knob-off: light-dark(#fff, #fafafa);
-  --k-knob-lit: light-dark(#fff, #18181b);
   --k-r-card: 10px;
   --k-size: 14px;
   --k-weight: 400;
   --k-active-weight: 500;
-  --k-row-pad: 9px;
+  --k-row-pad: 8px;
+  --k-icon-gap: 8px;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
   --k-sound: 1;
-  --header: light-dark(#fff, #0a0a0a);
+  /* Its own: a filled button, a grey fill, what's destructive, the ring round what has the keys, a button's small shadow. */
+  --primary: light-dark(var(--accent), color-mix(in srgb, var(--accent) 60%, #ffffff));
+  --on-primary: light-dark(#ffffff, #171717);
+  --soft: light-dark(#f4f4f4, #262626);
+  --soft-hover: light-dark(#ebebeb, #303030);
+  --danger: light-dark(#c70a10, #ff6467);
+  --ring: light-dark(#737373, #a1a1a1);
+  --ring-soft: light-dark(rgb(115 115 115 / 28%), rgb(161 161 161 / 32%));
+  --xs: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  --drop: var(--primary);
+  /* The window: a card 8 px in from its edges, its header 48 px high in the top of it. */
+  --header: light-dark(#ffffff, #0a0a0a);
   --frame-radius: 12px;
-  --k-corners: 0 0 12px 12px;
+  --k-corners: 0 0 var(--frame-radius) var(--frame-radius);
+  --head-ring: 0 0 0 1px var(--k-line);
   --k-inset: 8px;
+  --float-inset: 8px;
   --k-bar: 48px;
   --k-caption: 8px;
-  --k-btn: 34px;
+  --k-pad: 8px;
+  --k-btn: 30px;
   --k-first: calc(var(--width) + 8px);
-  --k-start: calc(var(--width) + 122px);
-  --k-end: 120px; /* the New Tab button, the page card's edge */
-  --k-address: calc(100vw - var(--k-start) - 210px);
-  --k-new: flex;
+  --k-start: calc(var(--width) + 118px);
+  --k-address: calc(100vw - var(--k-start) - 20px);
+  --k-address-h: 32px;
+  --k-crumbs: max(302px, calc(var(--k-address) * .56));
+  --k-new: none;
   --k-new-row: none;
-  --k-title-up: 48px;
-  --k-title-h: 48px;
+  /* The switcher over the New Tab button. */
+  --head: 40px;
+  --switch: 48px;
+  --lift: 48px; /* how far the switcher goes up into the window's row, where the window's buttons aren't */
 }
+.arcadia.shadcn.framed { --float-inset: var(--frame-inset); }
+.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"]) { --lift: 0px; }
+/* (The Library: its nav 152 px, and beside it as much as Margin's own sections are drawn for.) */
+.arcadia.shadcn:not([m-sidebar-fixed]) { --library-width: max(457px, var(--width)); }
 .arcadia.shadcn[data-side="right"] {
   --k-last: var(--width);
-  --k-start: calc(16px + var(--k-lead) + 3 * var(--k-btn) + 10px);
-  --k-address: calc(100vw - var(--k-start) - var(--width) - 210px);
+  --k-start: calc(8px + var(--k-lead) + 110px);
+  --k-address: calc(100vw - var(--k-start) - var(--width) - 12px);
 }
-.shadcn .card-edge { box-shadow: 0 0 0 1px var(--k-line), 0 1px 3px rgb(0 0 0 / 10%); }
-/* The bar: the page card's top. */
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
-  content: ""; position: absolute; z-index: -1; top: 8px; bottom: 0; left: var(--width); right: 8px; border-radius: 12px 12px 0 0; background: var(--header); box-shadow: 0 0 0 1px var(--k-line); pointer-events: none;
+/* (A color of the space's own: dark enough for the white on it, light enough on black for the dark.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.shadcn {
+    --primary: light-dark(oklch(from var(--accent) min(l, calc(.55 - c * .2)) c h), oklch(from var(--accent) max(l, .68, calc(.92 - c * 4)) min(c, .16) h));
+    --on-primary: light-dark(#ffffff, #171717);
+  }
 }
-.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: 8px; right: var(--width); }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 10px; background: none; font-size: 14px; }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address:hover { background: var(--k-hover); }
-.shadcn .margin-sidebar .top .look-new { height: 32px; margin-right: 16px; padding: 0 12px 0 10px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--header); font-size: 13.5px; font-weight: 500; }
-.shadcn .margin-sidebar .top .look-new:hover { background: var(--k-hover); }
-/* The space: its badge, name and how many tabs it has open. */
-.shadcn .margin-sidebar .space-title { display: grid; height: 48px; grid-template: 1fr 1fr / 32px minmax(0, 1fr) 24px; gap: 0 9px; padding: 7px 8px; color: var(--fg); font-size: 14px; font-weight: 600; line-height: 17px; }
-.shadcn .margin-sidebar .space-title > :is(.emoji, .title-chevron) { grid-area: 1 / 1 / 3 / 2; place-self: center; }
-.shadcn .margin-sidebar .space-title > .title { grid-area: 1 / 2; align-self: end; }
-.shadcn .margin-sidebar .space-title > .look-count { display: block; grid-area: 2 / 2; font-size: 12px; }
-.shadcn .margin-sidebar .space-title > .title-more { grid-area: 1 / 3 / 3 / 4; align-self: center; }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: calc(38px + var(--k-lead)); }
-.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 38px; }
-.shadcn .margin-sidebar .space-title .emoji { width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--space-color) 14%, var(--k-field)); box-shadow: inset 0 0 0 1px var(--k-line); font-size: 15px; line-height: 32px; }
-/* (Beside the window's buttons there's room for the words alone.) */
-.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { grid-template-columns: 0 minmax(0, 1fr) 24px; }
-.arcadia.shadcn[data-mode="windowed"]:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title > :is(.emoji, .title-chevron) { display: none; }
-.shadcn .margin-sidebar .folder > .folder-toggle > .title { font-weight: 500; }
-/* A folder's pins behind a line. */
-.shadcn .margin-sidebar .pins .pin.nested { box-shadow: -8px 0 0 -7px var(--k-line); }
-.shadcn .margin-sidebar .today-split { height: 38px; padding: 8px 9px 0; }
-.shadcn .margin-sidebar .today-split .look-head { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
-.shadcn .margin-sidebar .today-split .rule { visibility: hidden; }
-.shadcn .margin-sidebar .bar { box-shadow: none; }
-.shadcn .margin-sidebar .spaces .chip { color: var(--muted); font-weight: 500; }
-.shadcn .margin-sidebar .spaces .chip.active { color: var(--fg); }
-.shadcn .margin-sidebar .spaces .chip.active .chip-face::before { background: var(--k-active); }
-.shadcn .palette .result[aria-selected="true"] { --pick-ink: var(--k-surface-fg); background: var(--k-select); }
-.shadcn .palette [aria-selected="true"] .go-button { color: var(--k-surface); }
+@media (prefers-contrast: more) {
+  .arcadia.shadcn { --ring-soft: var(--ring); --xs: 0 0 0 0 transparent; }
+}
+/* A key, wherever one's shown. */
+.shadcn .shadcn-kbd { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--soft); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 1; }
+/* The page's card, and what shows in its place while something opens (parts/loader.css draws it). */
+.shadcn .card-edge { box-shadow: 0 0 0 1px var(--k-line), 0 1px 3px 0 rgb(0 0 0 / 8%), 0 1px 2px -1px rgb(0 0 0 / 8%); }
+/* (At rest under its header, the card's line and shadow go round them both, whichever shadow is chosen for it: drawn from the
+   header's top, its own hidden.) */
+.shadcn .card-edge { visibility: var(--edge-own, visible); }
+.shadcn .card-edge::before { content: ""; display: var(--edge-all, none); visibility: visible; position: absolute; inset: calc(-1 * var(--k-bar)) 0 0; border-radius: var(--frame-radius); box-shadow: inherit; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], .library-open, [m-library-swipe], [m-library-clipped]):not(:has(> .page:is([m-split], [m-resize-clipped]))) {
+  --head-ring: inset 0 -1px 0 var(--k-line);
+  --edge-own: hidden;
+  --edge-all: block;
+}
+.arcadia.shadcn .page-loader, .arcadia.shadcn > m-startup, .arcadia.shadcn m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: var(--k-page-card); --load-edge: 0 0 0 1px var(--k-line); --load-fg: var(--k-surface-muted); }
+/* (A split's panes round their own corners: the card's top ones too, under the header.) */
+.arcadia.shadcn:has(> .page[m-split]) { --k-corners: var(--frame-radius); }
+.arcadia.shadcn:has(> .page[m-split]) .card-edge { clip-path: inset(-1px 0 100%); }
+/* What pops up: a short fade, from a little smaller; what goes: the same back. */
+@keyframes shadcn-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes shadcn-out { to { opacity: 0; } }
+@keyframes shadcn-up { from { opacity: 0; transform: translateY(12px); } }
+@keyframes shadcn-spin { to { transform: rotate(360deg); } }

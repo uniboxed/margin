@@ -1,0 +1,17 @@
+/* Settings as its own page: a heading over a rule, plain buttons at the left, the form's cards at the right. */
+.shadcn .settings-page { display: grid; grid-template: auto minmax(0, 1fr) / clamp(148px, 28%, 208px) minmax(0, 1fr); box-sizing: border-box; height: 100%; padding: 0 clamp(16px, 4%, 40px); background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.shadcn .settings-head { grid-column: 1 / -1; padding: 32px 0 24px; border-bottom: 1px solid var(--k-surface-line); }
+.shadcn .settings-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; }
+.shadcn .settings-nav { display: flex; flex-direction: column; gap: 4px; padding: 24px 0; overflow-y: auto; overscroll-behavior: none; }
+.shadcn .settings-category { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; color: inherit; font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; }
+.shadcn .settings-category:hover { background: var(--soft); }
+.shadcn .settings-category.selected { background: var(--soft); }
+.shadcn .settings-category:active { background: var(--soft-hover); }
+.shadcn .settings-category:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.shadcn .settings-category svg.k-i { flex: none; width: 16px; height: 16px; color: var(--k-surface-muted); }
+.arcadia.shadcn .settings-category.selected svg.k-i { color: inherit; }
+.shadcn .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .settings-pane { padding: 24px 0 48px clamp(16px, 4%, 40px); overflow-y: auto; overscroll-behavior: none; }
+.shadcn .settings-pane > * { max-width: 640px; }
+.shadcn .pane-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 28px; }
+.shadcn .pane-help { margin: 2px 0 24px; color: var(--k-surface-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }

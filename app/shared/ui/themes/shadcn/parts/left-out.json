@@ -1,0 +1,21 @@
+{
+  "title": {
+    "shows {{space.pinsExpanded}}": "The pinned tabs' own label folds them (parts/rows.html), as a group's label does in a sidebar.",
+    "[aria-expanded]": "Nothing in the switcher folds: the arrow is on the pinned tabs' label (parts/rows.css).",
+    "prefers-reduced-motion": "Nothing in the switcher moves."
+  },
+  "favorites": {
+    "[data-sidebar]": "Their box has the same place under the New Tab button wherever the sidebar is.",
+    "[m-page-toolbar]": "Their box has the same place under the New Tab button with the page's toolbar too."
+  },
+  "bottom": {
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
+  },
+  "library": {
+    "[m-grounded]": "A space's card is the theme's own surface with the space's color as its mark, so its words need no other color."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a light grey, never the space's color, so its icon keeps its ink.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  }
+}

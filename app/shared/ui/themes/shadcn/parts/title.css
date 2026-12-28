@@ -1,0 +1,27 @@
+/* The space's switcher: its tile, its name, how much is open, the two chevrons of a list to choose from. Lifted over the New Tab
+   button and the favorites from the space's own part, so it slides with its space. */
+.shadcn .margin-sidebar .space-title {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--head) + var(--switch) + 6px)); box-sizing: border-box; height: var(--switch);
+  display: grid; grid-template: 18px 16px / 32px minmax(0, 1fr) 16px; align-content: center; gap: 0 8px; padding: 0 8px; border-radius: 8px; color: var(--fg); container-type: inline-size;
+}
+.arcadia.shadcn:not([data-mode="windowed"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 34px; }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 34px; }
+.shadcn .margin-sidebar .space-title:hover { background: var(--hover); }
+.shadcn .margin-sidebar .space-title:has(> .title-more:active) { background: var(--press); }
+.shadcn .margin-sidebar .space-title > * { pointer-events: none; }
+.shadcn .margin-sidebar .space-title > :is(.title, .title-more) { pointer-events: auto; }
+.shadcn .margin-sidebar .space-title :is(.emoji, .shadcn-abbr) { grid-area: 1 / 1 / 3 / 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 16px; line-height: 1; }
+.shadcn .margin-sidebar .space-title .shadcn-abbr { font-size: 14px; font-weight: 600; }
+.shadcn .margin-sidebar .space-title:not(.iconless) .shadcn-abbr, .shadcn .margin-sidebar .space-title.iconless .emoji { display: none; }
+.shadcn .margin-sidebar .space-title .title { grid-area: 1 / 2; position: relative; z-index: 1; justify-self: start; max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .space-title .title.m-renaming { justify-self: stretch; }
+.shadcn .margin-sidebar .space-title .shadcn-open { grid-area: 2 / 2; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .space-title .title-more { position: absolute; inset: 0; display: grid; place-items: center end; padding: 0 8px; border-radius: 8px; color: var(--muted); }
+.shadcn .margin-sidebar .space-title:hover .title-more { color: var(--fg); }
+.shadcn .margin-sidebar .space-title .title-more:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+.shadcn .shadcn-updown { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+@container (max-width: 128px) { .shadcn .margin-sidebar .space-title .title { max-width: calc(100% + 22px); } .shadcn .margin-sidebar .space-title .shadcn-updown { display: none; } }
+.arcadia.shadcn[m-starting] .space-title :is(.emoji, .shadcn-abbr) { background: var(--press); color: transparent; }
+.arcadia.shadcn[m-starting] .space-title .title { width: 76px; height: 10px; align-self: center; border-radius: 4px; background: var(--press); }
+.arcadia.shadcn[m-starting] .space-title :is(.shadcn-open, .title-more) { visibility: hidden; }
