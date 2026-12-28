@@ -20,10 +20,7 @@
             <m-for each="launcher.pins" as="p">
               <li class="tile-item">
                 <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
-                  <m-if test="p.icon">
-                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
-                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
-                  </m-if>
+                  <span class="tile-pic"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if></span>
                   <span class="title">{{p.title}}</span>
                 </a>
               </li>

@@ -7,8 +7,9 @@
 .macintosh .launcher .pins-tiles { width: 100%; }
 .macintosh .launcher .pin-tiles { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 6px; margin: 0; padding: 0; }
 .macintosh .launcher .tile { display: grid; justify-items: center; gap: 3px; width: 92px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); }
-.macintosh .launcher .tile .avatar { width: 32px; height: 32px; isolation: isolate; background: #fff; mix-blend-mode: normal; filter: grayscale(1) contrast(100); }
-.macintosh .launcher .tile .avatar.letter { box-sizing: border-box; border-color: var(--blk); background: var(--wht); color: var(--blk); font: 700 16px/30px var(--k-font); filter: none; }
+.macintosh .launcher .tile-pic { display: block; isolation: isolate; width: 32px; height: 32px; background: var(--wht); clip-path: var(--s-1); }
+.macintosh .launcher .tile .avatar { width: 32px; height: 32px; }
+.macintosh .launcher .tile .avatar.letter { border-color: var(--blk); color: var(--blk); font: 700 16px/30px var(--k-font); }
 .macintosh .launcher .tile .title { max-width: 86px; padding: 0 3px; overflow: hidden; background: var(--wht); font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 .macintosh .launcher .tile:is(:hover, :focus-visible) { outline: 0; }
 .macintosh .launcher .tile:hover .title { box-shadow: 0 0 0 1px var(--blk); }

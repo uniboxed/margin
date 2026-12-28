@@ -37,6 +37,7 @@
   --dim-word: repeating-conic-gradient(var(--blk) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
   /* A site's picture in one bit: gray, then black or white, then over the paper so that it turns with it. */
   --bit: grayscale(1) contrast(100) invert(1);
+  --dither: conic-gradient(rgba(0, 0, 0, .2) 25%, rgba(255, 255, 255, .2) 0 50%, rgba(0, 0, 0, .43) 0 75%, rgba(255, 255, 255, .43) 0) 0 0 / 2px 2px;
   /* (Turned over: a hair of see-through, or a selection is blended to gray.) */
   --mark-on: color-mix(in srgb, var(--blk) 99.4%, transparent);
   --s-1: polygon(0 1px, 1px 1px, 1px 0, calc(100% - 1px) 0, calc(100% - 1px) 1px, 100% 1px, 100% calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 100%, 1px 100%, 1px calc(100% - 1px), 0 calc(100% - 1px));
@@ -190,7 +191,7 @@
 /* A space's or a folder's own sign, often a picture in color: gray in four steps of a pattern two points wide, then black
    or white as a site's. */
 .macintosh .mac-sign { position: relative; display: block; overflow: hidden; background: #fff; color: #000; font-style: normal; text-align: center; filter: var(--bit); mix-blend-mode: difference; }
-.macintosh .mac-sign::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgba(0, 0, 0, .2) 25%, rgba(255, 255, 255, .2) 0 50%, rgba(0, 0, 0, .43) 0 75%, rgba(255, 255, 255, .43) 0) 0 0 / 2px 2px; }
+.macintosh .mac-sign::after { content: ""; position: absolute; inset: 0; background: var(--dither); }
 
 /* A scroll bar: 16 wide, hollow arrows at its ends; the pattern and a white box only when there's more to see. */
 .macintosh .mac-scroll::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }
