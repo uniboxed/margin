@@ -99,6 +99,17 @@ func marginWindowTests() {
         check("back to its Space: looked at 0.15 s and 0.5 s after the change", MarginWindowController.backLooks == [0.15, 0.5])
     }
 
+    // ---- nothing shown and Margin in front: the keys are the sidebar's (2026-12-28: ⌘Z after Clear went to an empty window) ----
+    do {
+        func keeps(desktop: Bool = true, front: Bool = true, empty: Bool = true, coming: Bool = false, field: Bool = false, other: Bool = false, modal: Bool = false) -> Bool {
+            MarginWindowController.keepsEmptyKeys(onDesktop: desktop, inFront: front, empty: empty, coming: coming, fieldWantsKeys: field, otherWindowKey: other, modal: modal)
+        }
+        check("nothing shown, Margin in front: its panel has the keys with no field in use", keeps())
+        check("nothing shown: not with a page or an app there or on its way, nor with Margin behind another app or on another Desktop",
+              !keeps(empty: false) && !keeps(coming: true) && !keeps(front: false) && !keeps(desktop: false))
+        check("nothing shown: a field of Margin's has them its own way, another window of Margin's keeps them", !keeps(field: true) && !keeps(other: true) && !keeps(modal: true))
+    }
+
     // ---- Margin's UI in a non-activating panel (2026-11-17): key only when allowed, never main; the editing keys ----
     do {
         let panel = MarginPanel(frame: CGRect(x: -20000, y: -20000, width: 800, height: 600), harness: true)

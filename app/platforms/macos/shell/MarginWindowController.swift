@@ -1520,7 +1520,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func stopHasKeys() {
         if turn != nil { return awaitTurn() }
         guard NSApp.isActive else { return }
-        guard turnPressed else { return DispatchQueue.main.async { [weak self] in self?.stops.filter(\.isKeyWindow).forEach { $0.resignKey() } } }
+        guard turnPressed else {
+            return DispatchQueue.main.async { [weak self] in
+                self?.stops.filter(\.isKeyWindow).forEach { $0.resignKey() }
+                self?.emptyKeys()
+            }
+        }
         // (Margin itself was in front: on to the app shown. With none, all as before the press: its field's keys back, or
         // nobody's, the stops in their places again.)
         DispatchQueue.main.async { [weak self] in
@@ -1539,6 +1544,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         stops.filter(\.isKeyWindow).forEach { $0.orderOut(nil) }
         stopsOpen(true)
         settle()
+        emptyKeys()
     }
 
     // On the way back from hiding: an app comes out of it under the windows of the one that was in front. The base stays over
@@ -1708,11 +1714,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         settle()
     }
     // Margin made the active app by macOS's ⌘`: nothing of Margin's is raised but one of `stops`, which gets the keys a few ms
-    // after (up to 50): waited for. ⌘ is still held then, as it isn't after a click on Margin's Dock icon or ⌘Tab.
+    // after (up to 50): waited for. ⌘ is still held then, as it isn't after a click on Margin's Dock icon or ⌘Tab. (On another
+    // Desktop it's held for something else, a small window's ⌘O, a launcher's shortcut: Margin stayed there unseen, 2026-12-28.)
     private var turn: (from: [Int], since: Date)?
     func turnBegins() {
         guard options.onDesktop, !isClosed, hosted != nil, pageState == .shown, !NSApp.isActive, !options.harness else { return }
-        guard CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) else { return stopsOpen(false) }
+        guard isSeen, CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) else { return stopsOpen(false) }
         turn = (Self.serverOrder(), Date())
         awaitTurn()
     }
@@ -3118,7 +3125,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // A field of Margin's wants the keys (the page's `focus`): the panel key, the web view its first responder, Margin
     // not made the front app (a non-activating panel can be key while another app is: the hosted app keeps its active
-    // look). The panel can be key ONLY then (`allowKey`): never because Margin was activated (check10's run of
+    // look). The panel can be key ONLY then, or with nothing shown (`emptyKeys`): never because Margin was activated (check10's run of
     // 2026-11-17: after a press in the panel AppKit says Margin is active, `NSApp.isActive`, while the hosted app is
     // still the front app, and the panel kept the keys from then on). The web view is made first responder first: a
     // panel made key with no first responder keeps the keys itself (the old overlay's palette: its field focused, the
@@ -3179,6 +3186,23 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             keysOver = frontApps()
             panel.makeKey()
         }
+    }
+
+    // Nothing shown and Margin in front itself (its launcher pressed after Clear, its Dock icon): the keys are its panel's, no
+    // field in use, so ⌘Z and Tab reach the sidebar. AppKit gave them to a stop, which is deaf: ⌘Z did nothing until a field
+    // had been used once (2026-12-28). Let go of as a page is shown (`applyPage`).
+    nonisolated static func keepsEmptyKeys(onDesktop: Bool, inFront: Bool, empty: Bool, coming: Bool, fieldWantsKeys: Bool, otherWindowKey: Bool, modal: Bool) -> Bool {
+        onDesktop && inFront && empty && !coming && !fieldWantsKeys && !otherWindowKey && !modal
+    }
+    private func emptyKeys() {
+        let key = NSApp.keyWindow
+        guard !options.harness, !isClosed, isShown, panel.isVisible, turn == nil, owner?.desktop?.away != true, owner?.over(self) == nil,
+              Self.keepsEmptyKeys(onDesktop: options.onDesktop, inFront: NSApp.isActive && isSeen, empty: hosted == nil && pageState == .empty,
+                                  coming: waits || loadingLabel != nil || showingLabel != nil, fieldWantsKeys: pageWantsKeyboard,
+                                  otherWindowKey: key != nil && key !== panel && !(key is TurnStop), modal: NSApp.modalWindow != nil) else { return }
+        panel.allowKey = true
+        if panel.firstResponder !== webView { panel.makeFirstResponder(webView) }
+        if !panel.isKeyWindow { panel.makeKey() }
     }
 
     // Shown (its first entry, a show by hand): a field that asked for the keys before has them now.
@@ -3511,6 +3535,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard options.onDesktop, turn == nil else { return stopsOpen(true) }
         cameBack()
         stopsOpen(true, after: 0.5) // (AppKit picks its key window a few ms after this.)
+        emptyKeys()
     }
     func appResignedActive() { if options.onDesktop { stopsOpen(true) } }
     func returnKeys(looks: [TimeInterval] = [0, 0.03, 0.15, 0.5]) { lookBack(looks: looks) }

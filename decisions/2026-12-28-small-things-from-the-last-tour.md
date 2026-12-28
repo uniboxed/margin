@@ -13,6 +13,10 @@ Seen while going through the app on the real screen.
   it stayed behind before.
 - **A press on a small window's bar with another app's window over it** brought up the bar alone, its page still behind. The whole window comes in
   front with the keys now, as from any title bar; not for its own three buttons, nor with ⌘ held.
+- **⌘O in a small window** put its page into Margin and left the person on their own Desktop (the bar's button went there): ⌘ was still down as
+  Margin came in front, which was taken for macOS's ⌘`, and that never changes Desktops. Only on Margin's own Desktop it's taken for one now.
+- **⌘Z after Clear did nothing** until a field of Margin's had been used once: with nothing shown and Margin in front, AppKit gave the keys to an
+  empty window that's there for ⌘` only. The sidebar's panel has them then, so Tab gets to the toast's Undo too; the page shown next takes them.
 
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 
