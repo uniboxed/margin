@@ -3,10 +3,10 @@
 .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: hidden; }
 .chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
 .chip-face { display: flex; height: 20px; }
-.chip-face::before { content: ""; flex: 0 1 9px; }
+.chip-face::before { content: ""; flex: 0 1 auto; width: 9px; min-width: 0; }
 .chip-face::after { content: ""; flex: none; width: 9px; }
 .chip-face > .drive { flex: none; }
-.chip-face > .colon { flex: 0 1 9px; min-width: 0; overflow: hidden; }
+.chip-face > .colon { flex: 0 1 auto; width: 9px; min-width: 0; overflow: hidden; }
 .chip-name { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 .chip:active { background: var(--d-press); color: var(--d-press-ink); }
