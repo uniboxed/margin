@@ -1,0 +1,9 @@
+The bundled fonts. Margin never fetches one at run time: the runtime makes FontFace objects from these bytes.
+
+jetbrains-mono-*.woff2   JetBrains Mono (Regular, Medium, Bold, Italic), by JetBrains, fetched once on 2026-12-28 from
+                         https://github.com/JetBrains/JetBrainsMono (fonts/webfonts/)
+                         Copyright 2020 The JetBrains Mono Project Authors
+                         Changed for Margin, as its licence allows (it reserves no name): Latin in one file and the rest of
+                         Latin in another, with the Mac's key signs; without the ligatures, so a title reads as written.
+
+Licence (SIL Open Font License 1.1): OFL-JetBrainsMono.txt
