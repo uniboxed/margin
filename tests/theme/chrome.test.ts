@@ -348,12 +348,13 @@ for (const [name, engine] of ENGINES) {
           // (A look with a bar across the window, or a strip on the page's box, has none under the page toolbar: its toggle in the same corner of what's left.
           // A strip's row of tools goes with it, its title bar stays: in that, beside the window's buttons where they're at that end.)
           // (Or, at its far end, a Mac's lozenge: all of it takes the press.)
+          // (NeXTSTEP's is in its sidebar's own title bar, which stays as it is.)
           if (ARCADIA_LOOKS[id]?.lozenge) {
             assert.ok(now.x + now.width > 1280 - 20 && now.x + now.width <= 1280 && now.y >= 0 && now.y + now.height <= 30, `the title bar's far end: ${JSON.stringify(now)}`);
             assert.ok(now.width >= 28 && now.height >= 24, `${now.width} by ${now.height} to press`);
             const taken = await page.evaluate((b) => [[b.x + 1, b.y + 1], [b.x + b.width - 1, b.y + 1], [b.x + 1, b.y + b.height - 1], [b.x + b.width - 1, b.y + b.height - 1]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.keep-open')), now);
             assert.deepEqual(taken, [true, true, true, true], 'its every corner');
-          } else if (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= (ARCADIA_LOOKS[id]?.strip ? 100 : 10) && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
+          } else if (String(id) !== 'nextstep' && (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip)) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= (ARCADIA_LOOKS[id]?.strip ? 100 : 10) && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
           else assert.deepEqual(now, expected, 'the same corner and hit target');
           assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
         };
@@ -536,8 +537,8 @@ for (const [name, engine] of ENGINES) {
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
           if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
-          // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
-          const top = ARCADIA_LOOKS[id]?.strip ? (await layout()).top : topOfPage;
+          // (A strip goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then. NeXTSTEP's title bar too.)
+          const top = ARCADIA_LOOKS[id]?.strip || String(id) === 'nextstep' ? (await layout()).top : topOfPage;
           assert.ok(near(seam.bottom, top), `stable hosted inset: ${seam.bottom} ${top}`);
           if (content) {
             const from = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
