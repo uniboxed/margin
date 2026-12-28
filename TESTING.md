@@ -154,6 +154,12 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
   says so (after Margin comes back in front) with a button that opens Chrome's Extensions page. Delete
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: a step to connect Chrome to
   Margin; its button does it (the ready line within 3 s). A browser not chosen has one line, and how many steps it needs.
+- [ ] Settings… (⌘,) in Margin's menu: Margin's Settings with a window open, and with none (one opens first). Over a page, ⌘, is
+  the browser's own. The sidebar's + menu ends with Settings….
+- [ ] Settings › Keyboard: click Next tab and press ⌘T, a key Margin uses: it's recorded or refused under that row, and no command
+  bar opens. Esc, then ⌘T: the command bar again. ⌘Q while recording still asks.
+- [ ] Settings › Browsing, Open links from other apps in Margin: macOS asks; answer no and it stays off, answer yes and it's on. Turned
+  off, macOS asks for the browser that was the default before Margin.
 - [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
   `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; each page is a popup window with
   **no toolbar, tab strip or address field**: at the open, on switching to another Chrome item and back, after a reload.
