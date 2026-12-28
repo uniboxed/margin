@@ -304,6 +304,8 @@
 .look .palette .result { border-radius: max(0px, var(--k-r-card) - 6px); }
 .look .palette .result[aria-selected="true"] { background: var(--accent); }
 .look .palette .query { caret-color: var(--accent); }
+.arcadia.look .palette .site-hint, .arcadia.look .palette .site-hint kbd { color: var(--k-surface-muted); }
+.arcadia.look .palette .site-hint:hover { color: var(--k-surface-fg); }
 .look .palette [aria-selected="true"] .go-button { color: var(--accent); }
 
 /* New Tab, Settings. */
