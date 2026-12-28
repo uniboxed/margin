@@ -1477,7 +1477,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
 }
 
 // The palette opened: drawn how long after the word came (work, then frames until it's on screen), one line each time.
-function openPaletteTimed(options: { newTab: boolean, query?: string, selectAll?: boolean, split?: boolean }, by: string) {
+function openPaletteTimed(options: { newTab?: boolean, address?: boolean, split?: boolean }, by: string) {
   if (!runtime) return;
   const from = performance.now();
   runtime.openPalette(options);
@@ -1781,11 +1781,8 @@ function onMessage(msg: any) {
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
       else if (msg.name === 'copy-url') runtime?.dispatch('tab.copyUrl', undefined, 'behavior');
-      else if (msg.name === 'focus-address') {
-        const cur = runtime?.vm?.tab;
-        const url = runtime?.vm?.localAddress || (cur?.url && /^https?:\/\//i.test(cur.url) ? cur.url : '');
-        openPaletteTimed({ newTab: false, query: url, selectAll: true }, '⌘L');
-      } else if (msg.name === 'toggle-pin') {
+      else if (msg.name === 'focus-address') openPaletteTimed({ address: true }, '⌘L');
+      else if (msg.name === 'toggle-pin') {
         // The pin bound to the row in front, in a folder or not; the toast once the request has come back.
         host?.takeFailure(); // (an earlier request's failure isn't this one's)
         if (runtime) void togglePin(runtime.vm, runtime, () => host?.takeFailure() != null);
@@ -1922,7 +1919,8 @@ let keysCheck = false;
 // are Margin's while it's up, and the app doesn't hand them back to the hosted app at the press that opened it, which
 // made the page lose its focus and the menu close as it came. The hosted app stays the front app throughout: Margin's
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)
-const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen);
+// (The command bar too: its field has the keys while it's open, and a press beside it leaves them there.)
+const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen || runtime?.paletteOpen);
 const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;

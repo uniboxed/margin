@@ -60,22 +60,22 @@ test('each row\'s key: what a pick of it is learned by (a tab\'s item, open or n
 });
 
 test('a pick learned: the same text again puts it first; typed further too; another text\'s pick, nothing', () => {
-  // Without learning, "do": the Docs tab (its title's start) is the top hit.
-  assert.equal(rankPalette(learnedState([]), 'do', palette)[0].id, 'tab:13');
-  // The Docs pin picked for "do" a moment ago: first.
-  const s = learnedState([['do', 'pin:pc', 1]]);
-  assert.equal(rankPalette(s, 'do', palette)[0].id, 'pin:pc');
-  assert.equal(rankPalette(s, 'doc', palette)[0].id, 'pin:pc', 'typed further than then');
-  assert.equal(rankPalette(learnedState([['xy', 'pin:pc', 1]]), 'do', palette)[0].id, 'tab:13');
+  // Without learning, "wo": the Work board tab (its title's start) is the top hit.
+  assert.equal(rankPalette(learnedState([]), 'wo', palette)[0].id, 'tab:21');
+  // The Wiki pin (work.example/wiki) picked for "wo" a moment ago: first.
+  const s = learnedState([['wo', 'pin:pw', 1]]);
+  assert.equal(rankPalette(s, 'wo', palette)[0].id, 'pin:pw');
+  assert.equal(rankPalette(s, 'wor', palette)[0].id, 'pin:pw', 'typed further than then');
+  assert.equal(rankPalette(learnedState([['xy', 'pin:pw', 1]]), 'wo', palette)[0].id, 'tab:21');
   // Decayed by the core: back as it was.
-  assert.equal(rankPalette(learnedState([['do', 'pin:pc', 0.05]]), 'do', palette)[0].id, 'tab:13');
+  assert.equal(rankPalette(learnedState([['wo', 'pin:pw', 0.05]]), 'wo', palette)[0].id, 'tab:21');
   // A command picked for a text (the Actions scope and the bar both).
   const cmd = learnedState([['new', 'cmd:quick-tab', 1]]);
   assert.equal(rankPalette(cmd, 'new', { ...palette, site: 'actions' })[0].id, 'cmd:quick-tab');
   assert.equal(rankPalette(learnedState([]), 'new', { ...palette, site: 'actions' })[0].id, 'cmd:new-window');
   // The view model draws it so (no badge: no visual change).
-  const vm = buildViewModel({ state: s, ui: { windowId: W, tabId: 11, palette: { open: true, query: 'do' } }, platform: { browser: 'safari', os: 'mac' } } as never);
-  assert.equal(vm.palette.rows[0].id, 'pin:pc');
+  const vm = buildViewModel({ state: s, ui: { windowId: W, tabId: 11, palette: { open: true, query: 'wo' } }, platform: { browser: 'safari', os: 'mac' } } as never);
+  assert.equal(vm.palette.rows[0].id, 'pin:pw');
 });
 
 test('Settings: "Clear what the command bar learned" in Margin.app\'s window, asking the core to forget', () => {

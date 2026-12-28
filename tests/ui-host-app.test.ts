@@ -145,9 +145,10 @@ test('the app host: requests go to the app for this window, with a tab\'s hint; 
   assert.equal(await broken.send('x'), undefined);
 });
 
-test('only the latest suggestions and history update the palette after retyping the same text', async () => {
+test('only the latest suggestions and history update the palette after retyping the same text; one draw for the answers of one frame', async () => {
   const pending: ((reply: any) => void)[] = [];
-  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)) });
+  const frames: (() => void)[] = [];
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)), frame: (cb) => { frames.push(cb); } });
   const updates: (string | undefined)[] = [];
   host.onState((_, only) => updates.push(only));
   for (const q of ['git', 'gi', 'git']) {
@@ -165,7 +166,9 @@ test('only the latest suggestions and history update the palette after retyping 
   reply(2, 'middle');
   reply(0, 'old');
   await tick();
-  assert.deepEqual(updates, ['palette', 'palette']);
+  assert.deepEqual(updates, [], 'the next frame');
+  for (const next of frames.splice(0)) next();
+  assert.deepEqual(updates, ['palette']);
   assert.deepEqual(host.getState()!.search.items, ['new']);
   assert.deepEqual(host.getState()!.history.rows.map((r: { title: string }) => r.title), ['new']);
   host.destroy();

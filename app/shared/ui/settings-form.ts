@@ -123,12 +123,11 @@ export function currentShortcuts(settings: any, keyDefaults: unknown): Record<st
 }
 
 /**
- * Which engine searches use: in Margin.app's window (`appSearch`), the one chosen in Safari's Settings, as macOS keeps it
- * (core/session/suggest.rs); in Chrome, Chrome's; else Safari's default (the extension alone knows no other).
+ * Which engine searches use outside Margin.app's window (there it's chosen: `searchWith`, below): in Chrome, Chrome's;
+ * else Safari's default (the extension alone knows no other).
  */
 function engineText(settings: any, features: any) {
   if (features?.search === 'browser') return 'Searches use Chrome’s search engine (Chrome Settings → Search engine).';
-  if (features?.appSearch) return 'Searches use the search engine chosen in Safari (Safari › Settings › Search). Margin follows it when you change it there.';
   return `Searches use ${S.SAFARI_DEFAULT.name}.`;
 }
 
@@ -236,9 +235,19 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     }));
     list.push(field({ id: 'previewTransition', kind: 'button', label: 'Preview', status: status.previewTransition?.text ?? '', error: !!status.previewTransition?.error }));
   }
-  list.push(field({ id: 'engine', kind: 'info', label: engineText(s, f) }));
-  // The engine's suggestions as the command bar is typed in (Margin.app's window: core/session/suggest.rs).
-  if (f.appSearch) {
+  if (!f.appSearch) list.push(field({ id: 'engine', kind: 'info', label: engineText(s, f) }));
+  // Margin.app's window (core/session/suggest.rs): the engine searches use, as macOS keeps Safari's unless one is named
+  // here (`searchWith`), whatever browser the space opens in; and its suggestions as the command bar is typed in.
+  else {
+    const engine = S.SEARCH_WITH.find((e) => e.id === s.searchWith)?.id ?? 'safari';
+    const windows = ui.os === 'win';
+    list.push(field({
+      id: 'searchWith', kind: 'choice', label: 'Search with',
+      help: windows ? 'Used in every space, whatever browser it opens in.'
+        : 'Used in every space, whatever browser it opens in. Same as Safari: the one chosen in Safari › Settings › Search.',
+      value: engine,
+      options: [{ id: 'safari', name: windows ? 'Automatic' : 'Same as Safari' }, ...S.SEARCH_WITH].map((e) => ({ id: e.id, label: e.name, selected: e.id === engine })),
+    }));
     list.push(field({
       id: 'searchSuggestions', kind: 'toggle', label: 'Show search suggestions in the command bar',
       help: 'As you type, Margin asks your search engine (only that one) for suggestions. What you type as an address is never sent.',
@@ -573,7 +582,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['nestWebTabs', 'nestAppTabs', 'favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchWith', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock', 'quitGroup', 'appsAtQuit', 'askBeforeQuit']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 

@@ -469,8 +469,10 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const themeStore = ['themes.open'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
-  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion".
-  const history = ['palette.forget'];
+  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion"; View History's list.
+  const history = ['palette.forget', 'activity.history'];
+  // The hint beside the command bar's field, clicked: what Tab does.
+  const scope = ['palette.scope'];
   // Picture in picture (docs/PICTURE-IN-PICTURE.md): the command bar's, for the item in front.
   const pip = ['pip.open'];
   // Reload's button while the page loads (Arc's): Stop.
@@ -480,7 +482,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // The window's own buttons, each theme's (themes README "The window's buttons"): the list's `window.minimise` kept.
   const windowButtons = ['window.minimize'];
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

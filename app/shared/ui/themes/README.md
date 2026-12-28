@@ -980,7 +980,9 @@ host. Immutable: rows that didn't change are the same objects.
   `id` (Arc's "Delete Suggestion", best shown only on the hovered or selected row; in a `<button>` row an
   `<a role="button">`, never a button in a button); `hasRows`,
   `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
-  Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed)),
+  Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed). `siteHint` says what Tab
+  would do: "Search YouTube" (`verb`, `name`) while what's typed names a site, "Actions" (its `verb` empty) with nothing
+  typed. Draw it as a button with `palette.scope`, which does it),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
   `confirming`, `mark`: a folder's or a space's own icon, `''` for one with none, null for any other item. Where Margin draws the
   items' icons (Arcadia and its looks) it's drawn as theirs, the theme's own folder for none; elsewhere it's in `label`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
@@ -1084,8 +1086,11 @@ else is ignored and logged.
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
   `today.clear`.
-- The palette: `palette.open`, `palette.close`, `palette.run` (a row), `palette.forget` (a `deletable` row: its page
-  gone from Margin's history; any other row: nothing).
+- The palette: `palette.open` (on your address, with the class `address` or `m-toolbar-address`, it opens at the page's
+  address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
+  (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any
+  other row: nothing).
+- Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
   Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New

@@ -110,6 +110,8 @@ export const ACTIONS = Object.freeze({
   'palette.open': 'none',
   'palette.close': 'none',
   'palette.run': 'row',
+  // The hint at the field's end pressed (`palette.siteHint`): what Tab does, the site searched or Margin's commands.
+  'palette.scope': 'none',
   // A history row's ✕ ("Delete Suggestion", Arc's; ⇧⌫ on it): its page gone from Margin's history (Margin.app's).
   'palette.forget': 'row',
   'menu.open': 'menu',
@@ -127,6 +129,7 @@ export const ACTIONS = Object.freeze({
   'archive.restoreLast': 'none',
   // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
+  'activity.history': 'none',
   'activity.media': 'none',
   'activity.downloads': 'none',
   'boost.gallery': 'none',
@@ -447,7 +450,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | nav.back, .forward, .reload | none     | host, else goBack, goForward, reload | { windowId }                     |
 // | nav.stop           | none              | host, else stop               | { windowId }                            |
 // | nav.reloadOrStop   | none              | nav.stop while the tab in front loads (runtime.ts), else nav.reload     |
-// | palette.open, .close | none            | local                         |                                         |
+// | palette.open, .close, .scope | none     | local                         |                                         |
 // | palette.run        | row id            | the row's own request         | shared/search.ts rankPalette's action:  |
 // |                    |                   |                               | activateTab, openPin, restoreArchive,   |
 // |                    |                   |                               | newTab, search; or local: navigate,     |
@@ -503,11 +506,11 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
-const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
+const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'palette.scope', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'pins.toggle', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
+  'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload', 'nav.stop': 'stop' };
 
 /**
@@ -516,6 +519,7 @@ const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'r
  * - `split`: a tab's row (open or not), or a pin's with its tab, that item into the split of the item in front (Arc moves
  *   an open tab in); any other page or search, a new item there (`newTab`/`search` with `split`: the core makes the
  *   item and puts it in the split as one change, never shown alone first).
+ * - `tab`: a page or search the edited address would go to, in a new tab in front instead (the page kept).
  * - `background`: the page, or the search, in a new tab behind (`background`: the core keeps it, not shown).
  * - `card`: the page or search in the preview card (Quick Tab's way to it: local `palette.card`).
  */
@@ -528,22 +532,26 @@ export function paletteWayRequest(way: PaletteWay, row: any, { state, windowId, 
     const item = splitItemOf(action, state, windowId);
     if (item != null) return item === front ? null : { kind: 'send', type: 'addToSplit', payload: { tabId: item, windowId: at } };
   }
-  if (!page) return null;
+  if (!page || (way === 'tab' && action.type !== 'navigateTab')) return null;
   if (way === 'card') return { kind: 'local', name: 'palette.card', arg: page };
-  const flag = way === 'split' ? { split: true } : { background: true };
+  const flag = way === 'split' ? { split: true } : way === 'background' ? { background: true } : {};
   return 'url' in page
     ? { kind: 'send', type: 'newTab', payload: { windowId: at, url: page.url, ...flag } }
     : { kind: 'send', type: 'search', payload: { windowId: at, query: page.query, ...flag } };
 }
 
-// The library item a row names for a split (an open tab's row number, a kept tab's id; a pin's tab, open in this window
-// or kept), null: none (a new page then).
+// The rows whose request says the sidebar was peeking (`show`), as a click on them in it does.
+const SHOWS_ITS_ROW = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
+
+// The library item a row names for a split (an open tab's row number, a kept tab's id; a pin's or favorite's tab, open
+// in this window or kept), null: none (a new page then).
 function splitItemOf(action: any, state: Record<string, any> | null, windowId: number | null): number | string | null {
   if (action.type === 'activateTab') return Number.isInteger(action.tabId) || (typeof action.tabId === 'string' && action.tabId) ? action.tabId : null;
-  if (action.type !== 'openPin' || typeof action.pinId !== 'string') return null;
-  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.pinnedBy === action.pinId && t.windowId === windowId) as any;
+  const [by, owner] = action.type === 'openPin' ? ['pinnedBy', action.pinId] : action.type === 'openFavorite' ? ['favoriteId', action.favoriteId] : [];
+  if (!by || typeof owner !== 'string' || !owner) return null;
+  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.[by] === owner && t.windowId === windowId) as any;
   if (live && Number.isInteger(live.id)) return live.id;
-  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.pinnedBy === action.pinId) as any;
+  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.[by] === owner) as any;
   return typeof kept?.id === 'string' && kept.id ? kept.id : null;
 }
 
@@ -635,7 +643,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       // What only the app does (an installed app opened in the page area: `app.open`).
       if (typeof action.perform === 'string') return { kind: 'host', name: action.perform, arg: action.arg };
       const { type, ...payload } = action;
-      return send(type, type === 'activateTab' || type === 'openPin' || type === 'setSpace' ? { ...payload, ...show } : payload);
+      return send(type, SHOWS_ITS_ROW.has(type) ? { ...payload, ...show } : payload);
     }
     case 'palette.forget':
       // (Only a row that can be deleted: a page of Margin's history.)

@@ -3,6 +3,9 @@ import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { easelLink } from '../easel-art.ts';
+import { checkIconUrl } from '../sanitize.ts';
+import * as V from '../../../../extension/shared/view.ts';
+import type { State } from '../../../../types/margin';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
 // A picture or video in the person's Desktop, Documents or Downloads (Margin.app's `media`, Arc's Media): an opaque id,
@@ -46,6 +49,12 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .docked footer output{display:block;flex-basis:100%;padding:4px 7px}
 .docked nav small{min-width:55px}
 .docked nav{order:1}
+.visit{position:relative}
+.visit>button{width:100%;justify-content:flex-start;gap:12px;padding:8px 44px 8px 10px;text-align:left}
+.visit>.remove{position:absolute;right:8px;top:50%;translate:0 -50%;justify-content:center;width:28px;height:28px;min-height:0;padding:0;font-size:13px;opacity:0}
+.visit:is(:hover,:focus-within)>.remove{opacity:.75}
+.visit b{font-size:14px;font-weight:600}
+.visit img{width:18px;height:18px;border-radius:4px}
 .docked main{overflow:auto}
 .docked section{min-height:92px}
 [hidden]{display:none}
@@ -62,8 +71,11 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 
 export function installActivity(rt: Rt) {
   let close: (() => void) | null = null;
+  let docked = false; // the open one is the Library's own
   const { doc, win } = rt;
-  function open(downloads: boolean, dock?: HTMLElement) {
+  /** `pages`: every page visited (View History), beside the media and the downloads. */
+  function open(downloads: boolean, dock?: HTMLElement, pages = false) {
+    if (close && docked && !dock) close();
     if (close || rt.behaviors.easels.busy() || rt.behaviors.boosts.busy()) return false;
     rt.behaviors.menus.close();
     if (!dock) rt.behaviors.ends.closeLibrary();
@@ -76,7 +88,6 @@ export function installActivity(rt: Rt) {
     host.setAttribute('data-activity', '');
     const shadow = panelRoot(host, rt, 'activity', style);
     const dialog = el('dialog');
-    dialog.setAttribute('aria-label', 'Media and downloads');
     panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
     dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#bcc2fc');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
@@ -195,21 +206,61 @@ export function installActivity(rt: Rt) {
       b.onclick = action;
       return b;
     };
-    const media = button('Media', () => switchTo(false)), saved = button('Downloads', () => switchTo(true));
+    const visited = button('History', () => switchTo(false, true)), media = button('Media', () => switchTo(false)), saved = button('Downloads', () => switchTo(true));
     const choose = button('Choose folder…', () => void refreshFiles({ choose: true }));
     const forget = button('Disconnect', () => void (mediaMode ? readMedia({ forget: true }) : refreshFiles({ forget: true })));
     const refresh = button('Refresh', () => { void read(); void refreshFiles({}); });
     const done = button('Done', dismiss);
     done.className = 'primary';
-    header.append(media, saved, search, done);
+    header.append(visited, media, saved, search, done);
     nav.append(folder, choose, forget);
-    nav.hidden = !folders;
     status.setAttribute('aria-live', 'polite');
     search.type = 'search';
+    // Today and yesterday by name, a day before them by its date.
+    function dayName(date: Date) {
+      const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
+      return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    }
+    // A page visited: opened in a new tab (behind with ⌘), or deleted from the history as the command bar's ✕ does.
+    function visit(row: Activity, date: Date) {
+      const line = el('div');
+      line.className = 'visit';
+      const url = row.url!;
+      const b = button('', () => {});
+      b.onclick = (e) => {
+        const behind = e.metaKey || e.ctrlKey;
+        if (!behind) dismiss();
+        void rt.send('newTab', { windowId: rt.windowId() ?? undefined, url, ...(behind ? { background: true } : {}) });
+      };
+      const text = el('span'), at = new URL(url), glyph = el('b');
+      const address = (at.host + at.pathname + at.search).replace(/^www\./, '').replace(/\/$/, '');
+      text.append(el('strong', row.title || address), el('small', date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + address));
+      const icon = rt.state ? V.iconFor(rt.state as State, { url }) : null;
+      if (icon && checkIconUrl(icon)) {
+        const img = el('img');
+        img.alt = '';
+        img.src = icon;
+        glyph.append(img);
+      } else glyph.textContent = V.letterAvatar(at.hostname.replace(/^www\./, '')).letter;
+      glyph.setAttribute('aria-hidden', 'true');
+      b.append(glyph, text);
+      rt.view.help(b, url);
+      const remove = button('✕', () => {
+        const place = rows.indexOf(row);
+        rt.host.forgetHistory?.(url);
+        rows.splice(place, 1);
+        draw();
+        (list.querySelectorAll<HTMLElement>('.remove')[Math.min(place, rows.length - 1)] ?? search).focus();
+      });
+      remove.className = 'remove';
+      remove.setAttribute('aria-label', 'Delete ' + (row.title || address) + ' from history');
+      line.append(b, remove);
+      return line;
+    }
     function draw() {
       if (mediaMode) return drawMedia();
       const query = search.value.trim().toLowerCase();
-      const found = [...files.filter(f => (downloads || f.kind !== 'file') && f.title.toLowerCase().includes(query)), ...rows]
+      const found = [...(pages ? [] : files).filter(f => (downloads || f.kind !== 'file') && f.title.toLowerCase().includes(query)), ...rows]
         .filter(r => filter === 'all' || (filter === 'files' ? !!r.id : filter === 'requests' ? r.kind === 'request'
           : filter === 'video' ? ['video','movie'].includes(r.kind) : filter === 'audio' ? ['audio','music'].includes(r.kind) : r.kind === filter))
         .sort((a,b) => b.at - a.at);
@@ -217,9 +268,10 @@ export function installActivity(rt: Rt) {
       let previous = '';
       for (const row of found) {
         const date = new Date(row.at);
-        const day = date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+        const day = pages ? dayName(date) : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
         if (day !== previous) result.append(el('h3', day));
         previous = day;
+        if (pages) { result.append(visit(row, date)); continue; }
         const b = button('', async () => {
           if (row.id) {
             const res = await send('downloads', { reveal: row.id });
@@ -241,7 +293,7 @@ export function installActivity(rt: Rt) {
         result.append(b);
       }
       if (!found.length) result.append(el('p', query || filter !== 'all' ? 'No matches' : off ? 'Keep history is off in Settings.' :
-        downloads ? 'No download requests yet.' : 'Pages playing video or audio will appear here.'));
+        pages ? 'Pages you visit will appear here.' : downloads ? 'No download requests yet.' : 'Pages playing video or audio will appear here.'));
       list.replaceChildren(result);
     }
     async function refreshFiles(p: Record<string, boolean>) {
@@ -259,17 +311,20 @@ export function installActivity(rt: Rt) {
     async function read() {
       if (mediaMode) return readMedia();
       const ticket = ++version;
-      const answer = await send('history.activity', { kind: downloads ? 'downloads' : 'media', query: search.value });
+      const answer = await send('history.activity', { kind: pages ? 'pages' : downloads ? 'downloads' : 'media', query: search.value });
       if (ticket !== version || !host.isConnected) return;
       rows = Array.isArray(answer?.rows) ? answer.rows.filter((r: Activity) => !!easelLink(r.url ?? '')) : [];
       off = !!answer?.off;
-      status.textContent = !answer ? 'History unavailable.' : off ? 'Keep history is off.' : downloads ? 'Requests show the source page. Files come from your chosen folder.' : 'Recently played in Margin';
+      status.textContent = !answer ? 'History unavailable.' : off ? 'Keep history is off.' : pages ? 'Kept for 90 days, only on this computer' : downloads ? 'Requests show the source page. Files come from your chosen folder.' : 'Recently played in Margin';
       draw();
     }
-    function switchTo(next: boolean) {
+    function switchTo(next: boolean, all = false) {
       win.clearTimeout(timer);
       downloads = next;
-      mediaMode = !next && folders;
+      pages = all;
+      mediaMode = !next && !all && folders;
+      nav.hidden = !folders || all;
+      dialog.setAttribute('aria-label', all ? 'History' : 'Media and downloads');
       filter = 'all';
       seen.disconnect();
       choose.hidden = mediaMode;
@@ -277,11 +332,12 @@ export function installActivity(rt: Rt) {
       forget.textContent = mediaMode ? 'Stop Showing' : 'Disconnect';
       rows = [];
       search.value = '';
-      search.placeholder = downloads ? 'Search downloads' : 'Search media';
+      search.placeholder = pages ? 'Search history' : downloads ? 'Search downloads' : 'Search media';
       search.setAttribute('aria-label', search.placeholder);
-      media.setAttribute('aria-pressed', String(!downloads));
+      visited.setAttribute('aria-pressed', String(pages));
+      media.setAttribute('aria-pressed', String(!downloads && !pages));
       saved.setAttribute('aria-pressed', String(downloads));
-      const filters = downloads ? ['all','requests',...(folders ? ['files'] : [])] : mediaMode ? ['all','images','videos'] : ['all','video','audio'];
+      const filters = pages ? [] : downloads ? ['all','requests',...(folders ? ['files'] : [])] : mediaMode ? ['all','images','videos'] : ['all','video','audio'];
       footer.replaceChildren(...filters.map(f => {
         const b = button(f[0].toUpperCase() + f.slice(1), () => {
           filter = f;
@@ -323,7 +379,8 @@ export function installActivity(rt: Rt) {
       dialog.showModal();
       rt.panelChanged();
     }
-    switchTo(downloads);
+    docked = !!dock;
+    switchTo(downloads, pages);
     void refreshFiles({});
     if (!dock) search.focus();
     return true;

@@ -327,7 +327,8 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
         "w2",
         json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" }, "url": "https://two/" }),
     );
-    for kind in ["resetPin", "resetFavorite"] {
+    // (An edited address, `navigateTab`, goes the same way.)
+    for kind in ["resetPin", "resetFavorite", "navigateTab"] {
         let n = s.done().len();
         s.input(&json!({ "type": "library", "request": { "type": kind, "item": "w1", "url": "https://p/", "windowId": 1 } }));
         let out =
@@ -738,7 +739,6 @@ fn an_app_picked_in_the_palette() {
     space(&lib, "sp", 1);
     item(&lib, "old", json!({ "url": "app://com.b", "spaceId": "sp" }));
     for (bundle, want, line) in [
-        ("com.google.Chrome.beta", vec![], Some("com.google.Chrome.beta: Chrome and Edge aren't hosted yet")),
         ("COM.unibox.margin", vec!["newTab"], Some("Margin picked in its own palette: the surprise")),
         ("com.apple.Safari", vec!["newTab"], None),
         ("com.b", vec!["activateTab"], None),
@@ -754,6 +754,30 @@ fn an_app_picked_in_the_palette() {
         let own = s.done()[n..].iter().find(|l| !l.starts_with("t-")).cloned();
         assert_eq!(own.as_deref(), line, "{bundle}");
     }
+    // A browser Margin opens pages in: a new page in that one, whichever the space's own is (the space's own as it is).
+    for (bundle, target) in [
+        ("com.apple.Safari", Value::Null),
+        ("com.google.Chrome", json!({ "kind": "web", "browser": "chrome", "profile": null })),
+        ("com.microsoft.edgemac", json!({ "kind": "web", "browser": "edge", "profile": null })),
+        ("com.brave.Browser", json!({ "kind": "web", "browser": "brave", "profile": null })),
+        ("org.mozilla.firefox", json!({ "kind": "web", "browser": "firefox", "profile": null })),
+    ] {
+        performed(&world);
+        s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        let edit = performed(&world).into_iter().find(|e| e[1] == json!("newTab")).expect(bundle);
+        assert_eq!(edit[2]["url"], json!("about:blank"), "{bundle}");
+        assert_eq!(edit[2].get("target").cloned().unwrap_or_default(), target, "{bundle}");
+    }
+    // One it doesn't open pages in, and a web app a browser installed: apps like any other.
+    for bundle in ["com.google.Chrome.canary", "com.google.Chrome.app.abcdef"] {
+        performed(&world);
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        pump(&s, &world, out, &mut usual);
+        let edit = performed(&world).into_iter().find(|e| e[1] == json!("addItem")).expect(bundle);
+        assert_eq!(edit[2]["target"], json!({ "kind": "app", "bundleId": bundle, "name": bundle }));
+    }
+    let (s, world, lib) = session();
+    space(&lib, "sp", 1);
     let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": "com.c", "window": 1 } }));
     let seen = pump(&s, &world, out, &mut usual);
     assert_eq!(

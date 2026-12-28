@@ -562,6 +562,19 @@ fn the_uis_requests_routed() {
     assert_eq!(r["payload"].get("split"), None);
     let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "split": true }));
     assert_eq!((r["payload"]["split"].clone(), r["payload"].get("background")), (json!(true), None));
+    // The page's address edited (⌘L): an address as it is, a search as the engine's address with its words as the title.
+    let r = ui(&s, "navigateTab", json!({ "windowId": 1, "tabId": n, "url": "https://b/" }));
+    assert_eq!(
+        r,
+        json!({ "route": "perform", "action": "navigateTab", "payload": { "windowId": 1, "tabId": "a", "url": "https://b/" } })
+    );
+    let r = ui(&s, "navigateTab", json!({ "windowId": 1, "tabId": n, "query": " cats " }));
+    assert_eq!(r["payload"]["title"], json!("cats"));
+    assert_eq!(
+        r["payload"]["url"],
+        json!("https://www.google.com/search?client=safari&rls=en&q=cats&ie=UTF-8&oe=UTF-8")
+    );
+    assert_eq!(r["payload"].get("query"), None);
     let r = ui(&s, "addFavorite", json!({ "windowId": 1, "tabId": n, "scope": "profile:evil", "favoritesScope": "x" }));
     assert_eq!(r["payload"], json!({ "windowId": 1, "tabId": "a", "favoritesScope": "profile" }));
     *world.settings.borrow_mut() = Value::Null;
@@ -793,6 +806,19 @@ fn the_palettes_engine_and_suggestions() {
     let local = ui(&s, "search.suggest", json!({ "windowId": 1, "query": " Jupyter " }));
     assert_eq!(local["value"]["result"]["website"], "jupyter.org");
     assert_eq!(local.get("fetch"), None);
+    // "Search with" in the settings: that one, for searches, suggestions and the name shown, whatever macOS names.
+    *world.settings.borrow_mut() = json!({ "searchWith": "brave" });
+    let r = ui(&s, "search.suggest", json!({ "windowId": 1, "query": "we" }));
+    assert_eq!(r["value"]["result"]["engine"], json!({ "id": "brave", "name": "Brave Search" }));
+    assert_eq!(r["fetch"]["url"], json!("https://search.brave.com/api/suggest?q=we"), "nothing kept of the last's");
+    assert_eq!(
+        ui(&s, "search", json!({ "windowId": 1, "query": "a b" }))["payload"]["url"],
+        json!("https://search.brave.com/search?q=a%20b")
+    );
+    assert_eq!(engine(json!("com.bing.www"), json!("Bing"))["engine"]["id"], json!("brave"));
+    // (One not known: as with none.)
+    *world.settings.borrow_mut() = json!({ "searchWith": "gone" });
+    assert_eq!(engine(json!("com.duckduckgo"), Value::Null)["engine"]["id"], json!("duckduckgo"));
     // An engine not Safari's: none, and the search back to Google's.
     assert_eq!(engine(json!("com.baidu.www"), json!("Baidu")), json!({ "engine": null }));
     *world.settings.borrow_mut() = Value::Null;

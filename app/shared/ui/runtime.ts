@@ -164,6 +164,8 @@ export type Rt = {
   /** The palette as the host's palette key opens it (`paletteKeyOptions`), unless it's open: true, opened. `by`: what
    *  opened it, for the host's log (behaviors/empty.ts: a double-click on the sidebar). */
   openPaletteAsKey(by: string): boolean,
+  /** The palette at the page's address, to edit it (⌘L's; `tab`: a split's pane's, else the page in front). */
+  openAddress(tab?: { id: number | string, url?: string } | null): boolean,
   /**
    * A space's background drawn ahead of the state (the picker: ui/behaviors/background-picker.ts): `held` while a
    * gesture runs (until the next call), else until the state has it (PENDING_MS at most). Nothing else is drawn again.
@@ -1784,7 +1786,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
-    let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os) : 'plain';
+    let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     // (The bar opened for a split's new pane: ⏎ and a click take it there.)
     if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
@@ -1808,7 +1810,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (name === 'palette.run' && way === 'background' && request.kind === 'send' && request.payload.background === true) {
       const picked = items.find((i) => i.id === arg);
       if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
-      return sent(name, arg, request.type, request.payload);
+      // (Its row in the sidebar says it's there; with the sidebar away, words do.)
+      const opened = Promise.resolve(send(request.type, request.payload));
+      if (vm?.window.sidebar !== 'open') void opened.then((res: any) => { if (res?.tabId != null) showToast('Opened in a new tab behind'); });
+      render();
+      return true;
     }
     if (name === 'palette.run') {
       // (What was typed and the row picked for it: the host's core learns it, shared/ranking.ts `learned`. A site's
@@ -1953,12 +1959,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'palette.open': {
-        const address = !arg?.newTab && arg?.query == null ? vm?.localAddress : '';
+        // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
+        const at = arg?.address && !vm?.localAddress ? editedAddress(arg.tab) : null;
+        const address = !arg?.newTab && arg?.query == null ? at?.query ?? vm?.localAddress : '';
         const query = typeof arg?.query === 'string' ? arg.query : address || '';
         setUi({
           // Blank palettes start on the first row. A typed or prefilled
           // address must still honor results that require an explicit choice.
-          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address, ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || (!at && !!address), selectAll: !!arg?.selectAll || !!address, inPlace: at?.tabId ?? null, ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
           menu: null, newTabPending: false,
         });
         return true;
@@ -1969,6 +1977,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         behaviors.palette?.closed(false);
         onPalette?.('close');
         return true;
+      case 'palette.scope': return behaviors.palette.scope();
       case 'tab.preview':
       case 'tab.markdown':
       case 'tab.easel':
@@ -2012,6 +2021,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'activity.history': return behaviors.activity.open(false, undefined, true);
       case 'activity.media': return behaviors.activity.open(false);
       case 'activity.downloads': return behaviors.activity.open(true);
       case 'boost.gallery': return behaviors.boosts.open(true);
@@ -2215,9 +2225,22 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (behaviors.selection.press(name, arg, info.element, event as MouseEvent, false)) return;
     if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
+    if (name === 'palette.open' && info?.element?.matches?.('.address, .m-toolbar-address')) return void openAddress();
     const done = dispatch(name, arg, 'theme', info);
     if (name === 'tab.copyUrl' && done) markCopied(info?.element);
   }
+
+  // The address edited by ⌘L or a click on it: the page's in front (`tab`: a split's pane's own), without the name and
+  // password in it, and the tab Return goes there in. A preview card's while one is up, in a new tab: its page has no
+  // tab of its own yet.
+  function editedAddress(tab: { id: number | string, url?: string } | null | undefined = vm?.tab) {
+    const card = !!vm?.address.preview;
+    const shown = (card ? vm?.address.url : tab?.url) ?? '';
+    const query = /^https?:\/\//i.test(shown) ? shown.replace(/^(https?:\/\/)[^/?#]*@/i, '$1') : '';
+    return { query, tabId: !card && tab && (query || shown === 'about:blank') ? tab.id : null };
+  }
+  /** The palette at the address (⌘L; the address in the sidebar or the page's toolbar clicked). */
+  const openAddress = (tab?: { id: number | string, url?: string } | null) => !!local('palette.open', { address: true, tab: tab ?? undefined }, null);
 
   // The palette's key (Margin.app's ⌘T and the palette's own key, app/shared/host/overlay.ts `command palette`): in
   // Margin's own window, and in a page that isn't Margin's launcher, the palette to choose a new tab; on the launcher,
@@ -2261,7 +2284,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get ui() { return ui; },
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
-    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey,
+    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey, openAddress,
     windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
@@ -2467,8 +2490,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (tabId === frontTab()) switching.toFront(tabId, request);
       else switching.start(tabId, request);
     },
-    /** The palette, opened by the host (its key, ⌘T's hand-off, ⌘L address): `newTab`, to choose a new tab. */
-    openPalette: ({ newTab = false, query = '', selectAll = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, split?: boolean } = {}) => local('palette.open', { newTab, query, selectAll, split }, null),
+    /** The palette, opened by the host (its key, ⌘T's hand-off): `newTab`, to choose a new tab; `address`, at the
+     *  address of what's in front (⌘L). */
+    openPalette: ({ newTab = false, query = '', selectAll = false, address = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, address?: boolean, split?: boolean } = {}) =>
+      (address ? openAddress() : local('palette.open', { newTab, query, selectAll, split }, null)),
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     get selectingTabs() { return !!behaviors.selection.current(); },

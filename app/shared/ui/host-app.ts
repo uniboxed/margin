@@ -734,6 +734,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     state = built;
   };
   const emit = (only?: 'palette') => { if (state && !destroyed) for (const cb of [...listeners]) cb(state, only); };
+  // One key's answers (the suggestions, the history, the engine's push) that come in one frame: drawn once.
+  let paletteDue = false;
+  const emitPalette = () => {
+    if (paletteDue) return;
+    paletteDue = true;
+    frame(() => { paletteDue = false; emit('palette'); });
+  };
   // Margin.app's pushes that change what the page area shows carry a number (`seq`, margin-core page/drawn.rs): once
   // the frame with the highest one taken is on its way (the frame after the one it was drawn in: two animation frames),
   // it's said back (`drawn`), and the windows for its new holes come up (HostEngine `drawn`). Once a frame at most,
@@ -859,7 +866,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         if (JSON.stringify(next) === JSON.stringify(search)) return;
         search = next;
         if (state) state = { ...state, search } as typeof state;
-        emit('palette');
+        emitPalette();
       }).catch(() => {});
     },
     /**
@@ -874,9 +881,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       const setHistory = (next: HistoryAnswer | null) => {
         history = next;
         if (state) state = { ...state, history } as typeof state;
-        emit('palette');
+        emitPalette();
       };
-      if (history?.fresh.length) setHistory({ ...history, fresh: [] });
+      // (Not drawn for it: they're no longer late for the new text, which is drawn already.)
+      if (history?.fresh.length) {
+        history = { ...history, fresh: [] };
+        if (state) state = { ...state, history } as typeof state;
+      }
       if (!asked.trim()) return;
       void post('send', { type: 'history.search', payload: { query: asked, windowId } }).then((text) => {
         const res = typeof text === 'string' ? JSON.parse(text) : text;
@@ -1302,7 +1313,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (JSON.stringify(next) === JSON.stringify(search)) return;
           search = next;
           if (state) state = { ...state, search } as typeof state;
-          return emit('palette');
+          return emitPalette();
         }
         case 'pageOutside': {
           const next = appWindow && msg.on === true;
