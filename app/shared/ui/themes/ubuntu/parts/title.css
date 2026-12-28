@@ -14,5 +14,5 @@
 .ubuntu .space-title .m-renaming ~ .title-chevron { visibility: hidden; }
 .ubuntu .space-title .new-tab-row.active, .ubuntu .space-title .add[aria-expanded="true"] { background: var(--k-press); }
 /* (The window's buttons stand over its end with the sidebar on the right, docked: the name keeps clear of them.) */
-.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .space-title { padding-right: 103px; }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [m-page-toolbar]) .space-title { padding-right: 103px; }
 .arcadia.ubuntu[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; border-radius: 4px; background: var(--k-press); }

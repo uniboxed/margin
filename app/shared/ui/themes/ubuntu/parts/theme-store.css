@@ -8,6 +8,7 @@
   .pick, .find input { height: 34px; border-radius: 6px; }
   .pick { background: var(--own-button); font-weight: 600; }
   .pick:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .pick i { color: inherit; }
   .pick select { height: 34px; background: none; }
   .find input { width: 220px; padding-left: 34px; }
   .seg { border-radius: 6px; }

@@ -56,7 +56,7 @@
 .ubuntu .margin-sidebar .active > .row-sound { color: inherit; }
 .ubuntu .margin-sidebar .row-sound:hover { background: var(--k-hover); }
 .ubuntu .margin-sidebar .row-sound:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
-.arcadia.ubuntu .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; }
+.arcadia.ubuntu .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .ubuntu .row-sound:not(.muted) > .k-off, .ubuntu .row-sound.muted > .k-i:not(.k-off) { display: none; }
 
 /* Folders: filled, squat, in the accent, a light line along the front; the arrow at the right. */

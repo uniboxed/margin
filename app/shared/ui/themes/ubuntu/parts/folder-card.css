@@ -17,7 +17,7 @@
 .ubuntu .folder-tab:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 .ubuntu .folder-words { width: 100%; min-width: 0; }
 .ubuntu .folder-words > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 17px; }
-.ubuntu .folder-words > small { display: block; margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #c4c4c4; font-size: 12px; line-height: 15px; }
+.ubuntu .folder-words > small { display: block; margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dadada; font-size: 12px; line-height: 15px; }
 .ubuntu .folder-none { margin: 0; padding: 14px; text-align: center; color: #c4c4c4; }
 /* A big icon (here, in the command bar, in the Library): an app's own as it is, a site's on a light plate unless it fills it. */
 .ubuntu .big-icon { flex: none; box-sizing: border-box; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #f7f7f7; }
@@ -27,7 +27,7 @@
 .ubuntu :is(.big-icon:not(.own, .sign), .launcher .tile-plate:not(.own))::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / 42%), inset 0 -2px 0 rgb(0 0 0 / 34%); background: linear-gradient(rgb(255 255 255 / 14%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 6%)); pointer-events: none; }
 .ubuntu .big-icon.own { overflow: visible; border-radius: 0; background: none; }
 .ubuntu .big-icon.own > img { width: 112%; height: 112%; max-width: none; max-height: none; margin: -6%; }
-.ubuntu .big-icon.letter { background: linear-gradient(color-mix(in srgb, var(--letter, #5d5d5d) 86%, #ffffff), color-mix(in srgb, var(--letter, #5d5d5d) 94%, #000000)); color: #ffffff; font-size: 22px; font-weight: 700; }
+.ubuntu .big-icon.letter { background: linear-gradient(var(--letter, #5d5d5d), color-mix(in srgb, var(--letter, #5d5d5d) 86%, #000000)); color: #ffffff; font-size: 22px; font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
   .ubuntu .folder-card { animation: ubuntu-aside 150ms ease-out; }
   .ubuntu m-folder-card[m-left] .folder-card { animation-name: ubuntu-aside-left; }

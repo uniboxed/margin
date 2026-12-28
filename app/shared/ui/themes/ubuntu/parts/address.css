@@ -1,5 +1,5 @@
 /* The path bar: the space, a slash, the site; its tools and Reload at its end. */
-.ubuntu .address-bar { --tools: 0px; position: relative; flex: 1; min-width: 0; box-sizing: border-box; height: 34px; margin: 0 6px; padding: 3px; display: flex; align-items: center; border-radius: 6px; background: var(--k-hover); color: var(--k-muted); }
+.ubuntu .address-bar { --tools: 0px; container: path / inline-size; position: relative; flex: 1; min-width: 0; box-sizing: border-box; height: 34px; margin: 0 6px; padding: 3px; display: flex; align-items: center; border-radius: 6px; background: var(--k-hover); color: var(--k-muted); }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { order: 5; margin: 0 6px; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar { grid-area: 2 / 2; margin: 0 8px 11px; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { grid-area: 2 / 1; }
@@ -33,5 +33,11 @@
 .arcadia.ubuntu m-site-tools button { width: 30px; height: 28px; border-radius: 4px; }
 .arcadia.ubuntu m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--k-press); }
 .arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar { visibility: hidden; }
-/* Small: only the last part. */
+/* Small: only the last part; smaller still, without Copy URL too (the tab's menu has it). */
+@container path (max-width: 215px) {
+  .ubuntu .lid .address-bar > :is(.path-space, .path-line) { display: none; }
+  .ubuntu .address-bar .address-tools { display: none; }
+}
+@container path (max-width: 130px) { .arcadia.ubuntu .lid .address-bar m-site-tools { display: none; } }
+@container path (max-width: 90px) { .ubuntu .lid .address-bar .path-reload { display: none; } }
 @media (max-width: 899px) { .arcadia.ubuntu:not([data-sidebar="peek"]) .lid :is(.path-space, .path-line) { display: none; } }

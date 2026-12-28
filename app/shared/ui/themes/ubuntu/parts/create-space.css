@@ -40,8 +40,8 @@
 .arcadia.ubuntu :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 5px; }
 .ubuntu .ns-actions { flex: none; width: 100%; margin-top: auto; padding-top: 14px; display: grid; gap: 8px; }
 .ubuntu .ns-actions button { height: 34px; border-radius: 6px; font-weight: 600; }
-.ubuntu .ns-create { background: var(--u-go); color: #ffffff; opacity: .5; }
-.ubuntu .ns-create.ready { opacity: 1; }
+.ubuntu .ns-create { background: var(--k-hover); color: var(--k-muted); }
+.ubuntu .ns-create.ready { background: var(--u-go); color: #ffffff; }
 .ubuntu .ns-create.ready:hover { box-shadow: inset 0 0 0 20px rgb(255 255 255 / 12%); }
 .ubuntu .ns-create.ready:active { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 18%); }
 .ubuntu .ns-cancel { background: var(--k-hover); color: var(--u-strong); }

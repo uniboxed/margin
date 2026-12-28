@@ -35,6 +35,7 @@
 /* (The pill goes along with the fingers, by as much of a space as they have moved.) */
 .arcadia.ubuntu .margin-sidebar.m-swiping .pager > i.active { transform: translateX(calc(tan(atan2(var(--m-swipe-offset, 0px), var(--width))) * -11px)); }
 .ubuntu .clock { position: absolute; left: 50%; top: 3px; height: 26px; translate: -50% 0; display: flex; align-items: center; gap: 9px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+@media (max-width: 480px) { .ubuntu .clock > time:first-child { display: none; } }
 .ubuntu .panel-button { width: 32px; display: grid; place-items: center; padding: 0; }
 
 /* The header on the page's box. */
@@ -50,7 +51,7 @@
 /* Out over the page: the dock and the list side by side, flush with the window's edge, the header's rows over the list; the same in
    a window only as wide as the sidebar, under the panel. */
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  display: grid; grid-template: auto auto minmax(0, 1fr) / var(--u-dock) minmax(0, 1fr); padding: 0;
+  z-index: 1; display: grid; grid-template: auto auto minmax(0, 1fr) / var(--u-dock) minmax(0, 1fr); padding: 0;
   outline: none; background: linear-gradient(var(--u-line), var(--u-line)) 0 91px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 91px no-repeat, var(--u-side); box-shadow: 0 0 0 1px rgb(0 0 0 / 14%), 0 0 24px rgb(0 0 0 / 40%);
   transform: translateX(calc(-100% - 30px)); visibility: hidden; transition: transform 236ms var(--ease-out-cubic), visibility 0s linear 236ms;
 }
