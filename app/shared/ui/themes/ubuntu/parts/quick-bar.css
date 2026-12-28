@@ -1,12 +1,14 @@
 /* The bar over a quick window: a window's header, its path, one button in two halves, the window's buttons at its end. */
 .arcadia.ubuntu.quick-bar-root { --quick-row: 40; --quick-rows: 8; --quick-menu: 74; position: relative; color: var(--k-fg); font: 473 14px/20px var(--k-font); }
 .arcadia.ubuntu.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 7px; background: var(--u-head); box-shadow: inset 0 -1px var(--u-line); }
+/* (No dock nor wallpaper round this window to tell its space by: the space's background shows a little through the header.) */
+.arcadia.ubuntu.quick-bar-root .quick-bar > margin-background { opacity: .24; }
 .ubuntu.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(34px, 100% - 6px); padding: 0; border-radius: 6px; }
 .arcadia.ubuntu.quick-bar-root .quick-field { position: relative; justify-content: flex-start; gap: 0; padding: 3px; background: var(--k-hover); color: var(--k-muted); text-align: left; }
 .arcadia.ubuntu.quick-bar-root .quick-field[m-hover] { background: color-mix(in srgb, var(--k-fg) 16%, transparent); }
 .arcadia.ubuntu.quick-bar-root .quick-field:active { background: var(--k-press); }
 .ubuntu .quick-profile { flex: none; display: flex; align-items: center; gap: 6px; max-width: 40%; padding-left: 8px; }
-.ubuntu .quick-profile::after { content: "/"; padding-left: 2px; }
+.ubuntu .quick-profile::after { content: ""; flex: none; width: 1px; height: 14px; margin: 0 2px 0 5px; background: currentColor; transform: skewX(-18deg); }
 .ubuntu .quick-host { flex: 1; min-width: 0; padding: 0 8px; color: var(--u-strong); font-weight: 700; }
 .ubuntu :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.ubuntu.quick-bar-root svg.k-i { flex: none; width: 16px; height: 16px; }
