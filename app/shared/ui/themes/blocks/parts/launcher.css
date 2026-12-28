@@ -1,0 +1,50 @@
+/* A new tab: a wall, painted. A wide white field between black lines, a blue plane where its left ones cross, a yellow one high
+   on the right, red low in the corner. What there is to do stands in the white field. */
+.blocks .launcher { --left: clamp(24px, 17%, 220px); --right: clamp(24px, 11%, 150px); --head: clamp(64px, 20vh, 190px); position: relative; box-sizing: border-box; display: grid; align-content: start; height: 100%; padding: var(--head) var(--right) 0 var(--left); overflow-y: auto; overscroll-behavior: none; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+.blocks .bk-wall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(var(--line), var(--line)) 0 calc(var(--head) - var(--l3)) / 100% var(--l3) no-repeat, linear-gradient(var(--line), var(--line)) calc(var(--left) - var(--l3)) 0 / var(--l3) 100% no-repeat, linear-gradient(var(--line), var(--line)) calc(100% - var(--right) + var(--l3)) 0 / var(--l3) 100% no-repeat; }
+.blocks .bk-wall i { position: absolute; }
+.blocks .bk-w1 { left: 0; top: 0; width: calc(var(--left) - var(--l3)); height: calc(var(--head) - var(--l3)); background: var(--blue); }
+.blocks .bk-w2 { right: 0; top: var(--head); width: calc(var(--right) - var(--l3)); height: 26%; border-bottom: var(--l3) solid var(--line); background: var(--yellow); }
+.blocks .bk-w3 { left: 0; bottom: 0; width: calc(var(--left) - var(--l3)); height: 24%; border-top: var(--l3) solid var(--line); background: var(--red); }
+.blocks .bk-w4 { right: 0; bottom: 0; width: calc(var(--right) - var(--l3)); height: 38%; border-top: var(--l3) solid var(--line); background: var(--gray); }
+.blocks .launcher > :not(.bk-wall) { position: relative; min-width: 0; }
+.blocks .launcher .search-field { border-bottom: var(--l3) solid var(--line); }
+.blocks .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 76px; padding: 0 24px; border: 0; border-radius: 0; outline: none; background: var(--paper); box-shadow: none; color: var(--k-fg); caret-color: var(--red-ink); font: 700 24px/32px var(--k-font); }
+.blocks .launcher .launcher-query:focus-visible { outline: 3px solid var(--focus); outline-offset: -5px; }
+.blocks .launcher .launcher-query::placeholder { color: var(--k-muted); opacity: 1; }
+.blocks .launcher h2 { margin: 0; padding: 26px 24px 10px; color: var(--k-fg); font: 400 15px/20px var(--display); }
+.blocks .launcher :is(.pin-tiles, .archive-list) { margin: 0; padding: 0; list-style: none; }
+/* (Its pins: planes set close, each with the line at its right and foot.) */
+.blocks .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--l2); margin: 0 0 0 0; padding: var(--l2) 0; overflow: hidden; }
+.blocks .launcher .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 20px; box-sizing: border-box; height: 112px; padding: 14px 12px 10px; border-radius: 0; background: var(--paper); box-shadow: 0 0 0 var(--l2) var(--line); color: inherit; }
+.blocks .launcher .tile .avatar { width: 32px; height: 32px; border-radius: 0; }
+.blocks .launcher .tile img.avatar.app { width: 38px; height: 38px; margin: -3px; }
+.blocks .launcher .tile .avatar.letter { font-size: 18px; }
+.blocks .launcher .tile .title { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .launcher .tile:hover { background: var(--k-hover); }
+.blocks .launcher .tile:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .launcher .archive-row { display: flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 24px 0 0; border-top: var(--l1) solid var(--line); border-radius: 0; background: linear-gradient(var(--line), var(--line)) 56px 0 / var(--l1) 100% no-repeat; color: inherit; }
+.blocks .launcher .archive-item:last-child .archive-row { border-bottom: var(--l1) solid var(--line); height: 46px; }
+.blocks .launcher .archive-row:hover { background: linear-gradient(var(--line), var(--line)) 56px 0 / var(--l1) 100% no-repeat, var(--k-hover); }
+.blocks .launcher .archive-row .avatar { flex: none; width: 18px; height: 18px; margin: 0 34px 0 20px; border-radius: 0; }
+.blocks .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .launcher .archive-row .when { flex: none; margin-left: 12px; color: var(--k-muted); font-weight: 500; }
+.blocks .launcher :is(.archive-more, .settings-summary button) { min-height: 36px; margin: 16px 24px; padding: 0 16px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/20px var(--k-font); }
+.blocks .launcher :is(.archive-more, .settings-summary button):hover { background: var(--k-hover); }
+.blocks .launcher :is(.archive-more, .settings-summary button):active { background: var(--yellow); color: #0c0c0e; }
+.blocks .launcher .settings h1 { margin: 0; padding: 24px; font: 400 28px/34px var(--display); }
+.blocks .launcher .settings.open { padding-bottom: 40px; }
+.blocks .launcher .settings.open .settings-slot { display: block; border-top: var(--l3) solid var(--line); }
+.blocks .launcher-slot :is(a, button):focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+@container (max-width: 620px) { .blocks .launcher { --right: 18px; --left: 48px; --head: 72px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks :is(.bk-w1, .bk-w3) { transform-origin: 0 50%; animation: blocks-grow-x 240ms var(--slide); }
+  .blocks :is(.bk-w2, .bk-w4) { transform-origin: 100% 50%; animation: blocks-grow-x 240ms var(--slide) 70ms backwards; }
+}
+/* The Brief: its name on a red plane, the space's beside it. */
+.blocks .brief-page { box-sizing: border-box; min-height: 100%; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+.blocks .brief-page header { position: relative; display: grid; grid-template: "mark name" auto "mark space" auto / 96px minmax(0, 1fr); margin: 0; border-bottom: var(--l3) solid var(--line); }
+.blocks .brief-page .bk-head { grid-area: mark; border-right: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 58% / 100% var(--l2) no-repeat, linear-gradient(var(--red), var(--red)) 0 0 / 100% 58% no-repeat, var(--yellow); }
+.blocks .brief-page header h1 { grid-area: name; margin: 0; padding: 30px 24px 0; color: var(--k-fg); font: 400 34px/38px var(--display); letter-spacing: 0; }
+.blocks .brief-page header span { grid-area: space; padding: 4px 24px 20px; color: var(--k-muted); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; text-transform: none; }
+.blocks .brief-page .settings-form .setting-group { margin: 0; padding: 0; border-width: 0 0 var(--l3); font: inherit; }

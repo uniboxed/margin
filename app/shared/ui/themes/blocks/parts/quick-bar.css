@@ -1,0 +1,48 @@
+/* The bar of a quick window: one strip of the grid, black lines between its cells. */
+.blocks.quick-bar-root { --quick-row: 42; --quick-rows: 8; --quick-menu: 24; position: relative; font: 600 14px/20px var(--k-font); }
+.blocks .quick-bar { position: relative; display: flex; align-items: stretch; gap: var(--l1); padding: 0 0 var(--l2); background: var(--line); color: var(--k-fg); }
+.blocks.quick-bar-root .quick-lights { order: 9; flex: none; display: grid; grid-template: "min close" minmax(0, 1fr) "zoom close" minmax(0, 1fr) / 30px 42px; gap: var(--l1); margin: 0; }
+.blocks.quick-bar-root .quick-lights button.quick-light { display: grid; place-items: center; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--red); color: #ffffff; opacity: 1; }
+.blocks.quick-bar-root .quick-lights button.quick-close { grid-area: close; }
+.blocks.quick-bar-root .quick-lights button.quick-minimize { grid-area: min; background: var(--yellow); color: #0c0c0e; }
+.blocks.quick-bar-root .quick-lights button.quick-zoom { grid-area: zoom; background: var(--blue); }
+.blocks.quick-bar-root .quick-lights svg { width: 12px; height: 12px; fill: currentColor; opacity: 0; }
+.blocks.quick-bar-root .quick-lights:has([m-hover]) svg { opacity: 1; }
+.blocks.quick-bar-root .quick-lights button.quick-light:is([m-hover], :active) { box-shadow: inset 0 0 0 2px var(--line); }
+.blocks.quick-bar-root.blurred .quick-lights button.quick-light:not([m-hover]) { background: var(--gray); color: var(--k-fg); }
+.blocks .quick-field { position: relative; flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 0; min-width: 0; height: auto; padding: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 15px/20px var(--k-font); }
+.blocks .quick-field[m-hover] { background: var(--k-hover); }
+.blocks .quick-field:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .quick-profile { display: flex; align-items: center; gap: 8px; align-self: stretch; max-width: 34%; padding: 0 14px; border-right: var(--l1) solid var(--line); font-size: 13px; font-weight: 600; }
+.blocks .quick-profile svg.k-i { flex: none; width: 16px; height: 16px; }
+.blocks .quick-host { flex: 1; padding: 0 14px; text-align: left; }
+.blocks :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .quick-copy { position: relative; flex: none; display: grid; place-items: center; align-self: stretch; width: 42px; }
+.blocks .quick-copy svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; }
+.blocks .quick-copy .k-copied { opacity: 0; }
+.blocks .quick-go { flex: none; display: flex; align-items: stretch; gap: var(--l1); max-width: 45%; height: auto; padding: 0; border-radius: 0; }
+.blocks .quick-go button { flex: none; height: auto; padding: 0; border-radius: 0; background: var(--blue); color: #ffffff; font: inherit; }
+.blocks .quick-go button[m-hover] { background: #1f53c0; }
+.blocks .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px 0 16px; }
+.blocks .quick-open b { font-weight: 700; }
+.blocks.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 0 5px; border: 2px solid currentColor; border-radius: 0; background: none; color: inherit; font: 700 12px/18px var(--k-font); opacity: 1; }
+.blocks.quick-bar-root .quick-go .quick-more { display: grid; place-items: center; width: 34px; }
+.blocks .quick-more svg.k-i { width: 12px; height: 12px; }
+/* Its spaces, typed in. */
+.blocks .quick-bar-menu { position: absolute; top: 0; right: 74px; display: flex; flex-direction: column; box-sizing: border-box; width: 268px; max-height: calc(100% - 8px); margin: 0; padding: 0; gap: 0; overflow: hidden; border: var(--l2) solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); }
+.blocks .quick-find { flex: none; display: flex; align-items: stretch; height: 42px; border-bottom: var(--l2) solid var(--line); }
+.blocks .quick-find > svg.k-i { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 13px 12px 11px 14px; }
+.blocks .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; caret-color: var(--red-ink); font: inherit; }
+.blocks .quick-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.blocks .quick-find button { flex: none; display: grid; place-items: center; width: 40px; padding: 0; border: 0; border-left: var(--l1) solid var(--line); border-radius: 0; color: inherit; }
+.blocks .quick-find button[m-hover] { background: var(--k-hover); }
+.blocks .quick-find .quick-more svg.k-i { scale: 1 -1; }
+.blocks .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.blocks .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 42px; padding: 0 12px 0 0; border: 0; border-bottom: var(--l1) solid var(--line); border-radius: 0; color: inherit; font: inherit; text-align: left; }
+.blocks .quick-list .quick-menu-item:last-child { border-bottom: 0; }
+.blocks .quick-list .quick-menu-item.chosen { background: var(--red); color: #ffffff; }
+/* (Its color: a plane in the row's first cell, its icon on it.) */
+.blocks .quick-tile { flex: none; display: grid; place-items: center; align-self: stretch; box-sizing: content-box; width: 40px; border-right: var(--l1) solid var(--line); background: linear-gradient(var(--row-color, #888888), var(--row-color, #888888)) 0 0 / 8px 100% no-repeat, #ffffff; color: #0c0c0e; font-size: 14px; }
+.blocks .iconless > .quick-tile { background: var(--row-color, #888888); }
+.blocks .quick-none { margin: 0; padding: 14px; color: var(--k-muted); }
+@media (max-width: 560px) { .blocks :is(.quick-open kbd, .quick-profile) { display: none; } }
