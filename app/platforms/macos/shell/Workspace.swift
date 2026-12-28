@@ -96,51 +96,14 @@ final class Workspace {
         return ["revision": next, "invite": Self.invitation(origin, key: key)]
     }
 
-    // Files are read on demand in one explicitly chosen directory. The UI receives opaque ids, never paths.
-    private var directory: URL?
-    private var files: [String: URL] = [:]
-    private var reading = false
-    func downloads(_ p: JSONObject) async -> JSONObject {
-        if let id = p["reveal"] as? String {
-            guard let file = files[id], FileManager.default.fileExists(atPath: file.path) else { return ["error": "missing"] }
-            NSWorkspace.shared.activateFileViewerSelecting([file])
-            return ["ok": true]
-        }
-        if p["forget"] as? Bool == true { directory = nil; files.removeAll(); return ["rows": []] }
-        guard !reading else { return ["error": "busy"] }
-        reading = true
-        defer { reading = false }
-        if p["choose"] as? Bool == true {
-            let panel = NSOpenPanel()
-            panel.title = "Choose a Downloads Folder"
-            panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            panel.canChooseDirectories = true
-            panel.canChooseFiles = false
-            panel.allowsMultipleSelection = false
-            panel.overMargin()
-            NSApp.activate()
-            let response = await withCheckedContinuation { done in panel.begin { done.resume(returning: $0) } }
-            if response == .OK { directory = panel.url }
-        }
-        guard let folder = directory else { return ["rows": []] }
-        let entries = await Task.detached { Workspace.entries(folder) }.value
-        guard folder == directory, let entries else { return ["error": "unavailable"] }
-        files.removeAll()
-        let rows: [JSONObject] = entries.map { entry in
-            let id = UUID().uuidString
-            files[id] = entry.url
-            return ["id": id, "title": entry.url.lastPathComponent, "kind": entry.kind, "at": entry.at, "size": entry.size]
-        }
-        return ["rows": rows, "folder": folder.lastPathComponent]
-    }
-
     // ---- Media, the Library's (Arc's: "Save media to your Documents, Desktop, and Download Folders to see them here") ----
     // The images and videos in those three folders, newest first, once the person has said yes in Media (kept until
-    // they say stop); read when Media asks, never in the background. The UI receives opaque ids and small thumbnails,
-    // never a path.
+    // they say stop); read when Media asks, never in the background. The UI receives opaque ids (a file's the same at every
+    // reading) and small thumbnails, never a path, and the folders macOS didn't let Margin read.
     static let mediaAllowedKey = "MarginLibraryMedia"
     private var media: [String: URL] = [:]
-    private var scanning = false
+    private var mediaIds: [URL: String] = [:]
+    private var scan: Task<(found: [MediaEntry], refused: [String]), Never>? // under way: whoever asks meanwhile gets its answer
 
     func media(_ p: JSONObject) async -> JSONObject {
         let defaults = UserDefaults.standard
@@ -167,20 +130,41 @@ final class Workspace {
         }
         if p["allow"] as? Bool == true { defaults.set(true, forKey: Self.mediaAllowedKey) }
         guard defaults.bool(forKey: Self.mediaAllowedKey) else { return ["allowed": false, "rows": []] }
-        guard !scanning else { return ["error": "busy"] }
-        scanning = true
-        defer { scanning = false }
         let folders = [FileManager.SearchPathDirectory.desktopDirectory, .documentDirectory, .downloadsDirectory]
             .compactMap { FileManager.default.urls(for: $0, in: .userDomainMask).first }
-        let found = await Task.detached { Workspace.mediaEntries(folders) }.value
+        let reading = scan ?? Task.detached {
+            let refused = folders.filter(Workspace.refused)
+            return (Workspace.mediaEntries(folders.filter { !refused.contains($0) }), refused.map(\.lastPathComponent))
+        }
+        scan = reading
+        let (found, refused) = await reading.value
+        if scan == reading { scan = nil }
+        // (Stopped while they were read.)
+        guard defaults.bool(forKey: Self.mediaAllowedKey) else { return ["allowed": false, "rows": []] }
         media.removeAll()
         let rows: [JSONObject] = found.map { entry in
-            let id = UUID().uuidString
+            let id = mediaIds[entry.url] ?? UUID().uuidString
+            mediaIds[entry.url] = id
             media[id] = entry.url
             return ["id": id, "title": entry.url.lastPathComponent, "kind": entry.kind, "at": entry.at, "size": entry.size,
                     "folder": entry.folder, "local": entry.local]
         }
-        return ["allowed": true, "rows": rows]
+        return ["allowed": true, "rows": rows, "refused": refused]
+    }
+
+    /// Whether macOS doesn't let Margin read a folder (the person's Don't Allow, or a file's own permissions), said by
+    /// trying: a walk of a refused folder is an empty one. The first try is what makes macOS ask.
+    nonisolated static func refused(_ folder: URL) -> Bool {
+        do { _ = try FileManager.default.contentsOfDirectory(atPath: folder.path); return false }
+        catch let error as NSError {
+            if error.domain == NSCocoaErrorDomain, error.code == NSFileReadNoPermissionError { return true }
+            let under = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            return under?.domain == NSPOSIXErrorDomain && [EPERM, EACCES].contains(Int32(under?.code ?? 0))
+        }
+    }
+    /// System Settings where a refused folder is allowed again.
+    static func openFolderPrivacy() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") { NSWorkspace.shared.open(url) }
     }
 
     struct MediaEntry: Sendable { let url: URL, at: Double, size: Int, kind: String, folder: String, local: Bool }
@@ -223,11 +207,11 @@ final class Workspace {
     }
     struct FileEntry: Sendable { let url: URL, at: Double, size: Int, kind: String }
     nonisolated static func entries(_ folder: URL) -> [FileEntry]? {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .addedToDirectoryDateKey, .creationDateKey, .fileSizeKey, .contentTypeKey]
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isPackageKey, .isSymbolicLinkKey, .addedToDirectoryDateKey, .creationDateKey, .fileSizeKey, .contentTypeKey]
         guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return nil }
         return Array(urls.compactMap { url -> FileEntry? in
             guard !["part","crdownload","download","tmp"].contains(url.pathExtension.lowercased()),
-                  let v = try? url.resourceValues(forKeys: keys), v.isRegularFile == true, v.isSymbolicLink != true else { return nil }
+                  let v = try? url.resourceValues(forKeys: keys), v.isRegularFile == true || v.isPackage == true, v.isSymbolicLink != true else { return nil }
             let kind = v.contentType?.conforms(to: .image) == true ? "image" : v.contentType?.conforms(to: .movie) == true ? "movie" : v.contentType?.conforms(to: .audio) == true ? "music" : "file"
             let at = (v.addedToDirectoryDate ?? v.creationDate)?.timeIntervalSince1970 ?? 0
             return FileEntry(url: url, at: at * 1000, size: v.fileSize ?? 0, kind: kind)

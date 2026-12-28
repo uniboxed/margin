@@ -149,12 +149,17 @@ log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 **Set up:** quit Chrome and Edge. `npm run safari`. Load `dist/chromium` unpacked in each (`chrome://extensions`,
 Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again.
 
-- [ ] Settings › Browser: Safari, Google Chrome and Microsoft Edge listed (one not installed says so and can't be
-  chosen). Each installed Chromium browser's rows: registered ✓, Margin added and on ✓, open outside Margin ✓
-  (quit), linked "links when Margin opens it". Turn Margin off in Chrome: the row says so (after Margin comes back in
-  front) and Open Chrome's Extensions page opens it. Delete
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: the row says not
-  registered; Register puts it back (the row turns ✓ within 3 s).
+- [ ] Settings › Browsers: every browser Margin can use is in the menu (one not installed says so and can't be chosen).
+  Choose Chrome: one line, "Google Chrome is ready. It opens with your first page." Turn Margin off in Chrome: the step
+  says so (after Margin comes back in front) with a button that opens Chrome's Extensions page. Delete
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: a step to connect Chrome to
+  Margin; its button does it (the ready line within 3 s). A browser not chosen has one line, and how many steps it needs.
+- [ ] Settings… (⌘,) in Margin's menu: Margin's Settings with a window open, and with none (one opens first). Over a page, ⌘, is
+  the browser's own. The sidebar's + menu ends with Settings….
+- [ ] Settings › Keyboard: click Next tab and press ⌘T, a key Margin uses: it's recorded or refused under that row, and no command
+  bar opens. Esc, then ⌘T: the command bar again. ⌘Q while recording still asks.
+- [ ] Settings › Browsing, Open links from other apps in Margin: macOS asks; answer no and it stays off, answer yes and it's on. Turned
+  off, macOS asks for the browser that was the default before Margin.
 - [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
   `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; each page is a popup window with
   **no toolbar, tab strip or address field**: at the open, on switching to another Chrome item and back, after a reload.
@@ -164,7 +169,7 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
 - [ ] Margin's keys over a Chrome page: ⌘T, ⌘W, ⌘1–9, ⌘D, ⌘L; ⌘P opens Chrome's own print preview in the page.
 - [ ] Three or more Chrome items, switching between them fast: only windows move, never a tab change in one.
 - [ ] Quit Margin (Quit with Margin): Chrome, started by Margin, quits with it; with Chrome opened by hand before,
-  Margin's show says it's open outside Margin, Settings › Browser's Quit Chrome quits it, and the next show starts it.
+  Margin's show says it's open outside Margin, Settings › Browsers' Quit Chrome quits it, and the next show starts it.
 - [ ] The page toolbar's site controls over a Chrome page (decisions/2026-12-26-chromium-site-settings-extensions.md): Site Settings
   opens Chrome's own page about the site over it, and a press on the page closes that. Manage Extensions lists the profile's
   extensions; one with a panel opens it, sees the page's address, and Esc closes it. The page is never loaded again, no other
@@ -764,9 +769,10 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M4 spaces and pins
 
-- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, set an emoji (Ctrl+⌘+Space), pick a color, Save. The chip updates.
+- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, press the icon and pick one (typing in its search works too, and Ctrl+⌘+Space), pick a color, Save. The chip updates.
 - [ ] Right-click a chip: the editor opens. Rename and recolor work. (If Safari shows its own context menu instead, double-click the chip.)
-- [ ] Delete: the first click shows "Really delete?", the second deletes. That space's tabs and pins now show under the first space.
+- [ ] Delete: Margin asks, saying how many tabs and pins move and to which space. Cancel keeps the space; Delete Space deletes it, and its tabs and pins now show under the first space.
+- [ ] **Edit Theme Color's picture chooser** (Margin.app, a page or an app shown): Add Picture… › Cancel, then Escape: the color panel closes, the page doesn't get the key. Add one, then ⌘Z: the picture goes.
 - [ ] With only one space, Delete is disabled.
 - [ ] Drag a tab row onto another space's chip: it disappears from the list and appears when that space is selected.
 - [ ] Two windows can show different spaces at the same time.
@@ -1233,19 +1239,32 @@ Install the build once, then **quit and reopen Safari** (an earlier copy of Marg
 - [ ] ⌘T with the address bar focused, on Safari's own Start Page or a PDF: a new tab with Margin's palette opens (Margin's ⌘T shortcut, app-wide).
 - [ ] ⌃⌘← (previous space) still works on web pages; ⌃⌘→ everywhere.
 
-## The set-up window (2026-10-28)
+## Setting Margin up (2026-12-28)
 
-Run `scripts/make-xcode.sh`, then Run in Xcode (the reports need the packaged app; turn off a temporary copy of Margin).
+Settings › Browser is the one page for it; the set-up window of 2026-10-28 is gone (`decisions/2026-12-28-set-up-in-settings.md`).
 
-- [ ] The window opens titled "Set up Margin", fits the screen, can be resized and minimized, and keeps its place after ⌘H and back.
-- [ ] Turn Margin off and on in Safari's Extensions: the first step follows within a few seconds; "Open Safari Settings" opens Margin's page there.
-- [ ] Load a page in Safari: "every website" turns done or to do to match Edit Websites… (change it, load a page within a minute: it follows).
-- [ ] "Test: ⌘N, then +": with both new-window and new-tab settings on Margin it says "It works." and the step is done; with "New tabs open with" on Homepage, it fails naming the new-tab setting; on Start Page, it times out naming it.
-- [ ] Quit and reopen Safari: the new windows and tabs step is to do again until a new window and tab open Margin's page.
-- [ ] "Test: press ⌘T in Safari": with the App Shortcut set, passes; without it, fails ("Safari opened a new tab…") when new tabs open Margin. Clicking Safari's + afterwards leaves ⌘T done.
-- [ ] Quit the app, use Safari a while, reopen it and run a test at once: it still hears Safari.
-- [ ] "Copy “New Tab”" and "Copy Karabiner rule" put the text on the clipboard; "Open Keyboard Settings" opens Keyboard settings.
-- [ ] Dark mode looks right.
+- [ ] A new person's first start (an empty library): the sidebar is docked with the card for their space in it, its name selected. Without Margin's permission from macOS, Settings › Browser is open beside it.
+- [ ] Its first row says whether Margin may show apps and pages; Open System Settings opens Privacy & Security (up to 27.2 at Accessibility). Once it's given and Margin is in front again, the row has its check mark.
+- [ ] Margin › Set Up Margin… opens the same page. Holding Option as Margin opens changes nothing.
+- [ ] Safari's row says whether Margin works on every website, once Margin in Safari has said so. Its button opens Safari's Extensions settings, in front of Margin.
+
+## After Margin ends by itself (2026-12-28)
+
+`kill -9` the Margin.app that runs from Applications, with Notes and two Safari pages opened in it, a form half filled in on one of them.
+
+- [ ] Opened again (or by itself, as the extension asks for its link): its window is there, with what was shown last. Notes still runs, and is shown at its row's click as it was left.
+- [ ] Each page is shown in the window it was in, the form as it was, nothing loaded again. The other page's row closes its tab.
+- [ ] No window of Notes' or Safari's lies over Margin meanwhile, or is left on the Desktop.
+- [ ] Killed again within two minutes: Notes and Safari quit, and start anew when picked.
+
+## The menu bar (2026-12-28)
+
+- [ ] With a page shown and the pointer at the display's top edge: File, Edit, View, Tabs, Spaces, Window, Help. Each item does what its key does; Back, Forward, Reload and Copy Address are gray with an app or nothing shown. Spaces lists them by name, the one shown ticked.
+- [ ] Help's search field finds them. Services has the system's.
+- [ ] A key changed in Settings › Shortcuts is the menu's too. View › Toggle Sidebar shows ⌥S.
+- [ ] Margin › About Margin opens over Margin's window.
+- [ ] Two windows (⌘N): the Window menu names each by its space and what it shows.
+- [ ] The Dock icon's menu, from another app: New Window and New Tab, with a window open and with none.
 
 ## A tab Safari hasn't loaded (2026-10-29)
 
@@ -1365,7 +1384,7 @@ The honest numbers, until gate G16 measures them:
 Build with `npm run safari`. Use a copy of a theme to import, never one of Margin's folders as it is: `cp -R skills/margin-theme/template ~/Desktop/my-neo`, then in `~/Desktop/my-neo/theme.json` set `"id": "my-neo"` and `"name": "My Neo"`. Check it first: `MARGIN_THEMES=~/Desktop/my-neo npm run test:security`. Make a `.margintheme` too: `npm run theme:pack ~/Desktop/my-neo ~/Desktop/my-neo.margintheme`.
 
 1. **Import a folder over full screen.** Safari in full screen, Margin's new-tab page, Settings › Import Theme…. The file panel shows over full-screen Safari, not on another Space. Choose `my-neo`. The window draws My Neo at once, with a dark bar at the top: "Previewing “My Neo” 1.0.0 by Margin. Use this theme?". The pages move to My Neo's box.
-2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again and wait 30 s: it ends by itself and Settings says so.
+2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again, click a tab, open the command bar and press Escape: the preview stays. Leave it for 30 s: the last ten are counted down, it ends by itself and the theme store says so.
 3. **Use it.** Import again, press Use Theme. Settings lists “My Neo” 1.0.0 with Remove, and the Theme menu shows My Neo. Other profiles keep their theme; their Settings list My Neo too.
 4. **The `.margintheme` file.** Change the version in `theme.json` to 1.1.0, pack it again, import the file: the bar says "Replaces version 1.0.0". Use it.
 5. **A broken theme.** Add an `evil.js` file to the folder and import it: nothing previews, Settings says it can't use it and names `evil.js`. Finder's Compress on the folder, renamed `.margintheme`: imports like the folder.

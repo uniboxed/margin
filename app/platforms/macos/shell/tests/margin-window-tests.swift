@@ -173,18 +173,58 @@ func marginWindowTests() {
     check("hosted: a drag region", MarginWindowGeometry.inDragRegion(CGPoint(x: 100, y: 10), [CGRect(x: 80, y: 0, width: 180, height: 28)])
           && !MarginWindowGeometry.inDragRegion(CGPoint(x: 100, y: 40), [CGRect(x: 80, y: 0, width: 180, height: 28)]))
 
+    // ---- why Margin has no Desktop of its own (OwnDesktop.swift): each reason said once, until it has had one ----
+    if let defaults = UserDefaults(suiteName: testSuite("own-desktop")) {
+        func said(_ why: OwnDesktop.Reason?, had: Bool = false) -> OwnDesktop.Reason? { OwnDesktop.toSay(why, had: had, defaults) }
+        check("own Desktop: why there's none is said once, each reason for itself, nothing with no reason",
+              said(.shared) == .shared && said(.shared) == nil && said(nil) == nil && said(.permission) == .permission && said(.shared) == nil)
+        check("own Desktop: ...and again once it has had one meanwhile", said(nil, had: true) == nil && said(.shared) == .shared)
+    }
+
     // ---- Margin's menu bar ----
     let target = MarginMenuTarget()
     var ran: [MarginMenuAction] = []
     target.handle = { ran.append($0) }
     let bar = MarginMenu.build(target: target)
-    check("hosted: the menu bar: Margin, File, Edit, View, Window", bar.items.map(\.title) == ["Margin", "File", "Edit", "View", "Window"], "\(bar.items.map(\.title))")
+    check("hosted: the menu bar: Margin, File, Edit, View, Tabs, Spaces, Window, Help", bar.items.map(\.title) == ["Margin", "File", "Edit", "View", "Tabs", "Spaces", "Window", "Help"], "\(bar.items.map(\.title))")
     func key(_ action: MarginMenuAction) -> (String, NSEvent.ModifierFlags)? { MarginMenu.item(action, in: bar).map { ($0.keyEquivalent, $0.keyEquivalentModifierMask) } }
     check("hosted: New Tab is ⌘T", key(.newTab).map { $0 == ("t", .command) } == true)
     check("hosted: New Window is ⌘N", key(.newWindow).map { $0 == ("n", .command) } == true)
     check("hosted: Close Tab is ⌘W", key(.closeTab).map { $0 == ("w", .command) } == true)
+    let arrow = { (n: Int) in String(Character(Unicode.Scalar(UInt32(n))!)) }
+    let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
+        (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
+        (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.back, "", []),
+    ]
+    let unlike = keys.filter { k in key(k.0).map { $0 == (k.1, k.2) } != true }.map { "\($0.0): \(String(describing: key($0.0)))" }
+    check("hosted: an item shows the key Margin holds for it, one with none shows none", unlike.isEmpty, unlike.joined(separator: ", "))
+    // Changed in Settings › Shortcuts: the menu follows. (⌘T opens the command bar whatever else does.)
+    let rebound = ShortcutSet.bindings(from: ["toggle-sidebar": ["Ctrl+Meta+KeyB"], "palette": ["Ctrl+Meta+KeyA"], "copy-url": [""], "ask-intelligence": ["Meta+F5"]])
+    MarginMenu.setKeys(rebound.filter { $0.value != .togglePin }, in: bar, target: target)
+    check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
+          && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
+    MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
+    // The Spaces menu: them by name as it opens, the one shown ticked, once however often it opens; Pin Tab by what's shown.
+    if let spaces = bar.items[5].submenu {
+        var went: [Int] = []
+        target.goes = { went.append($0) }
+        target.facts = { MarginMenuFacts(item: true, pinned: true, spaces: ["🏠 Home", "Work"], space: 1) }
+        target.menuNeedsUpdate(spaces)
+        target.menuNeedsUpdate(spaces)
+        let named = spaces.items.suffix(2)
+        check("hosted: Spaces: each by its name, the one shown ticked, its key beside it", spaces.items.count == 5 && named.map(\.title) == ["🏠 Home", "Work"] && named.map(\.state) == [.off, .on]
+              && named.map(\.keyEquivalent) == ["1", "2"] && named.last?.keyEquivalentModifierMask == .control, "\(spaces.items.map(\.title))")
+        if let work = named.last, let action = work.action { _ = target.perform(action, with: work) }
+        check("hosted: Spaces: picked: that one gone to", went == [2])
+        let pin = MarginMenu.item(.pinTab, in: bar)
+        _ = pin.map(target.validateMenuItem)
+        let on = pin?.title
+        target.facts = { MarginMenuFacts() }
+        _ = pin.map(target.validateMenuItem)
+        target.menuNeedsUpdate(spaces)
+        check("hosted: Pin Tab is Unpin Tab for a pin; no spaces, none named", on == "Unpin Tab" && pin?.title == "Pin Tab" && spaces.items.count == 2)
+    }
     check("hosted: Minimize is ⌘M, Margin's own (AppKit's is never enabled over the display)", key(.minimize).map { $0 == ("m", .command) } == true && MarginMenuAction.minimize.effect == .minimize)
-    check("hosted: Toggle Sidebar is ⌃⌘S", key(.toggleSidebar).map { $0 == ("s", [.command, .control]) } == true)
     let items = bar.items.flatMap { $0.submenu?.items ?? [] }
     let fullScreen = items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
     check("hosted: Enter Full Screen is the window's own (⌃⌘F, titled by AppKit), no target", fullScreen?.keyEquivalent == "f" && fullScreen?.keyEquivalentModifierMask == [.command, .control] && fullScreen?.target == nil)
@@ -192,6 +232,8 @@ func marginWindowTests() {
     let always = MarginMenu.build(target: target, fullScreenItem: false).items.flatMap { $0.submenu?.items ?? [] }
     check("hosted: always full screen: no Enter/Exit Full Screen item, no ⌃⌘F, Toggle Sidebar still there", !always.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
           && !always.contains { $0.keyEquivalent == "f" && $0.keyEquivalentModifierMask == [.command, .control] } && always.contains { $0.representedObject as? String == MarginMenuAction.toggleSidebar.rawValue })
+    check("hosted: ...nor Zoom, which has no window to act on there; Minimize is Margin's own", items.contains { $0.action == #selector(NSWindow.performZoom(_:)) } && !always.contains { $0.action == #selector(NSWindow.performZoom(_:)) }
+          && always.contains { $0.representedObject as? String == MarginMenuAction.minimize.rawValue })
     check("hosted: Margin's windows are always full screen by default", MarginWindows.Options().alwaysFullScreen && !MarginWindowController.Options().alwaysFullScreen)
     // Always full screen and not in: asked only when macOS would take it (Margin active, its window on the current
     // Space), looked at again with a back-off until it's in.
@@ -211,10 +253,14 @@ func marginWindowTests() {
           forwards == [.both, nil, .both, .both, nil, nil], "\(forwards)")
     retry.entered()
     check("hosted: full screen: in: the back-off and the forwards from the start again the next time", retry.nextLook() == 0.3 && retry.forward(sinceLast: .infinity) == .both)
-    check("hosted: the standard app menu: About, Hide, Hide Others, Show All, Quit ⌘Q",
-          [#selector(NSApplication.orderFrontStandardAboutPanel(_:)), #selector(NSApplication.hide(_:)), #selector(NSApplication.hideOtherApplications(_:)),
+    check("hosted: the standard app menu: Services, Hide, Hide Others, Show All, Quit ⌘Q; About Margin's own, to come over its window",
+          MarginMenu.item(.about, in: bar)?.title == "About Margin" && bar.items[0].submenu?.items.contains { $0.submenu?.title == "Services" } == true
+          && [#selector(NSApplication.hide(_:)), #selector(NSApplication.hideOtherApplications(_:)),
            #selector(NSApplication.unhideAllApplications(_:)), #selector(NSApplication.terminate(_:))].allSatisfy { sel in bar.items[0].submenu?.items.contains { $0.action == sel } == true }
           && bar.items[0].submenu?.items.last?.keyEquivalent == "q")
+    check("hosted: Settings… is ⌘, right after About in Margin's menu, and opens Margin's own Settings",
+          key(.settings).map { $0 == (",", .command) } == true && MarginMenu.item(.settings, in: bar)?.title == "Settings…"
+          && bar.items[0].submenu?.items.firstIndex { $0.representedObject as? String == MarginMenuAction.settings.rawValue } == 2 && MarginMenuAction.settings.effect == .settings)
     check("hosted: Edit's keys for the UI's fields (copy, paste, select all)",
           [#selector(NSText.copy(_:)), #selector(NSText.paste(_:)), #selector(NSText.cut(_:)), #selector(NSText.selectAll(_:))].allSatisfy { sel in items.contains { $0.action == sel } })
     check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true
@@ -329,12 +375,21 @@ func marginWindowTests() {
     source.perform("updateSettings", ["patch": ["defaultBrowser": true, "defaultBrowserAsked": true], "windowId": 3])
     check("default browser: the switch asks macOS, the answer kept, the switch's value never kept",
           asked == [true] && source.drawnSettings["defaultBrowserAsked"] as? Bool == true && settingsLibrary.liveValues("settings")["defaultBrowser"] == nil, "\(asked) \(settingsLibrary.liveValues("settings"))")
+    check("default browser: …what macOS is being asked drawn while its question is up",
+          source.drawnSettings["defaultBrowserPending"] as? Bool == true && source.drawnSettings["defaultBrowser"] as? Bool == false)
     macDefault = true
     finish?()
-    check("default browser: macOS's change done: read again and drawn", source.drawnSettings["defaultBrowser"] as? Bool == true && changed > drawnBefore + 1)
-    let n = changed
+    check("default browser: macOS's change done: read again and drawn",
+          source.drawnSettings["defaultBrowser"] as? Bool == true && source.drawnSettings["defaultBrowserPending"] == nil && changed > drawnBefore + 1)
     source.perform("updateSettings", ["patch": ["defaultBrowser": false], "windowId": 3])
-    check("default browser: turned off: Safari asked for, nothing else drawn again until macOS says so", asked == [true, false] && changed == n)
+    check("default browser: turned off: asked for, the question drawn", asked == [true, false] && source.drawnSettings["defaultBrowserPending"] as? Bool == false)
+    let n = changed
+    finish?()
+    check("default browser: …the answer no: drawn as macOS still has it", source.drawnSettings["defaultBrowser"] as? Bool == true
+          && source.drawnSettings["defaultBrowserPending"] == nil && settingsLibrary.liveValues("settings")["defaultBrowserPending"] == nil && changed == n + 1)
+    check("default browser: turned off, the links go back to the browser from before, Safari with none known or gone",
+          LinkBrowser.back(before: "org.mozilla.firefox") { _ in true } == "org.mozilla.firefox"
+          && LinkBrowser.back(before: "org.mozilla.firefox") { _ in false } == LinkBrowser.safari && LinkBrowser.back(before: nil) { _ in true } == LinkBrowser.safari)
     source.defaultBrowser = nil
     check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])
@@ -404,7 +459,8 @@ func marginWindowTests() {
         // The built-in packages Margin carries (dist/app, as the app's Resources/app has them).
         let builtins = BuiltinThemes(root: testAppRoot)
         for id in ["arcadia", "pixel", "liquid-glass", "material", "blocks", "crowd", "fluent", "adwaita", "carbon",
-                   "shadcn", "one-ui", "dots", "metro", "aqua", "aero", "luna", "gray"] {
+                   "shadcn", "one-ui", "dots", "metro", "aqua", "aero", "luna", "gray",
+                   "omarchy", "ubuntu", "plasma", "platinum", "macintosh", "nextstep", "beos", "dos"] {
             let json = builtins.message(id)
             let o = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }
             check("built-in themes: \(id)'s package, in the theme message's shape", o?["id"] as? String == id && o?["html"] is String && o?["css"] is String && o?["manifest"] is String)

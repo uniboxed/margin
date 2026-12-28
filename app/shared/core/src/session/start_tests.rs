@@ -1327,16 +1327,14 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(asked.borrow().as_slice(), [true], "an item's own open asks first");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, "Notes", "com.apple.Notes"])]);
-    assert!(
-        s.done().iter().any(|l| l == "Margin's window 1: n's app is open outside Margin: its card (Open in Margin)")
-    );
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, "Notes", "com.apple.Notes", null])]);
+    assert!(s.done().iter().any(|l| l == "Margin's window 1: n's app is open outside Margin: its card"));
     assert_eq!(world.shown.borrow().as_deref(), None, "nothing shown");
     // Open in Margin: the item shown again, its open taking the window in (the card gone as that show begins).
     let out = input(&s, json!({ "type": "ui", "kind": "outside.take", "payload": { "windowId": 1 } }));
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(asked.borrow().as_slice(), [true, false], "that open doesn't ask");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null, null])]);
     assert_eq!(world.shown.borrow().as_deref(), Some("app:com.apple.Notes"));
     assert!(s.core().outside_taken.borrow().is_empty(), "its yes used up by that open");
     // Its next first open asks again; the card's window closed: its card forgotten.
@@ -1413,7 +1411,7 @@ fn an_items_card_goes_when_its_tab_is_closed_with_nothing_next() {
     );
     pump(&s, &world, out, 4, &mut answers);
     assert_eq!(s.core().card_item(1), None, "the card gone");
-    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null, null])]);
     assert!(
         s.live_plan(None, &mut |_| true).is_none_or(|(_, rows)| rows.iter().all(|r| !r.active)),
         "nothing in front"

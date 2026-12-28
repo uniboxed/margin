@@ -102,13 +102,18 @@ for (const [name, engine] of ENGINES) {
         });
 
         await t.test('Margin\'s notices in the theme\'s notice part: the words and buttons it\'s given', async () => {
-          await ev(() => T.rtSetUi({ notice: { id: 'not-responding#1', text: 'Margin isn’t responding on this page (it was probably updated). Reload the page to fix it.', actions: [{ id: 'reload', label: 'Reload', primary: true }, { id: 'later', label: 'Not now' }] } }));
-          assert.deepEqual(await ev(() => T.rtText('.notice .text, .notice button')), ['Margin isn’t responding on this page (it was probably updated). Reload the page to fix it.', 'Reload', 'Not now']);
+          await ev(() => T.rtSetUi({ notice: { id: 'not-responding#1', text: 'Margin isn’t responding on this page. Reload it to fix that.', actions: [{ id: 'later', label: 'Not Now' }, { id: 'reload', label: 'Reload', primary: true }] } }));
+          assert.deepEqual(await ev(() => T.rtText('.notice .text, .notice button:not(.notice-close)')), ['Margin isn’t responding on this page. Reload it to fix that.', 'Not Now', 'Reload']);
           assert.equal(await ev(() => T.rtVisible('.notice')), true);
           const reload = (await ev(() => T.rtBox('.notice button.primary')))!;
           await page.mouse.click(reload.x, reload.y);
           assert.equal(await ev(() => T.rtCount('.notice')), 0);
           assert.deepEqual((await ev(() => T.rtPerformedFull())).at(-1), ['notice', { id: 'not-responding#1', action: 'reload' }]);
+          // Escape closes it, once nothing nearer takes the key.
+          await ev(() => T.rtSetUi({ notice: { id: 'later#2', text: 'Hi.', actions: [] } }));
+          await page.keyboard.press('Escape');
+          assert.equal(await ev(() => T.rtCount('.notice')), 0, 'Escape');
+          assert.deepEqual((await ev(() => T.rtPerformedFull())).at(-1), ['notice', { id: 'later#2', closed: true }]);
         });
 
         assert.deepEqual(seen.errors, []);

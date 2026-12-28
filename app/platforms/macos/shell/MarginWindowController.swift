@@ -218,7 +218,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `elsewhere`: not hosting, its item in another Margin window or parked (one window hosts at a time): its card, faded
     // ("… is in another window. Click to show it here."); focused, the item comes back here (HostedSession `focused`).
     enum PageState: String {
-        case empty, loading, shown, elsewhere, minimized, outside
+        case empty, loading, shown, elsewhere, minimized, outside, failed
         init(code: UInt8) {
             switch code {
             case 1: self = .loading
@@ -226,6 +226,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             case 3: self = .elsewhere
             case 4: self = .minimized
             case 5: self = .outside
+            case 6: self = .failed
             default: self = .empty
             }
         }
@@ -256,8 +257,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard core.setMinimized(label, app: app, restorable: restorable) else { return }
         settlePage()
     }
-    func setOutside(_ label: String?, app: String?) {
-        guard core.setOutside(label, app: app) else { return }
+    func setOutside(_ label: String?, app: String?, why: String?) {
+        guard core.setOutside(label, app: app, why: why) else { return }
+        settlePage()
+    }
+    func setFailed(_ label: String?, app: String?, why: String?) {
+        guard core.setFailed(label, app: app, why: why) else { return }
         settlePage()
     }
     // Its item in another Margin window now (margin-core session/elsewhere.rs `arrived`): its card. Whole under that one on
@@ -1059,15 +1064,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return #"{"item":"# + item + #","label":"# + label + #","bundleId":"# + (p.app.flatMap { jsonString($0) } ?? "null") + "}"
     }
     private(set) var paneMinimumsJSON = "{}"
-    // A split's panes kept in it whose window didn't open (their items): its page draws that in their boxes, with a
-    // way to try again (behaviors/split.ts). Said when it changes, and in each hello.
+    // A split's panes kept in it whose window didn't open (their items), and why (margin-core session/failed.rs, by item):
+    // its page draws that in their boxes, with what helps (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var panesUnopened: [String] = []
-    func setPanesUnopened(_ items: [String]) {
-        guard items != panesUnopened else { return }
-        panesUnopened = items
+    private var paneWhys: [String: String] = [:]
+    func setPanesUnopened(_ items: [String], whys: [String: String]) {
+        guard items != panesUnopened || whys != paneWhys else { return }
+        (panesUnopened, paneWhys) = (items, whys)
         pushLayout(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
     }
-    var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
+    // (An item alone, or `[item, why]`.)
+    var panesUnopenedJSON: String {
+        "[" + panesUnopened.compactMap { item in
+            guard let id = jsonString(item) else { return nil }
+            return paneWhys[item].flatMap { jsonString($0) }.map { "[\(id),\($0)]" } ?? id
+        }.joined(separator: ",") + "]"
+    }
     // A pane whose page's window has its browser's toolbar in it, and the least that window takes then (HostEngine `widens`; none:
     // no more): it opens to fit by itself meanwhile (behaviors/split.ts). A moment's: in no hello.
     func setPaneOpens(_ needs: [String: CGSize]) {
@@ -3162,8 +3174,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         app.activate(from: NSRunningApplication.current, options: [])
     }
     private(set) var handBacks: [pid_t] = []
+    // (Something of Margin's that wants them still, the color panel a file chooser was opened from: the app is the active
+    // one again and nothing more, the keys the panel's a moment later. Its window was key for the app's activation, and
+    // the page, which never let go, wouldn't ask again: Escape and ⌘Z went to the app until 2026-12-28.)
     func keysBack(_ why: String) {
-        guard let hosted, pageState == .shown else { return }
+        guard let hosted, pageState == .shown else { return keysAgain() }
         if !pageWantsKeyboard { letGoKeys() }
         keysGivenBack += 1
         if keysGivenBack == 1 || keysGivenBack % 200 == 0 { Diagnostics.note("Margin's window \(id): the keys back to the app shown: \(why) (\(keysGivenBack) so far)") }
@@ -3172,7 +3187,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if handBacks.count > 50 { handBacks.removeFirst(handBacks.count - 50) }
             if !options.harness, owner?.desktop?.atFilm() != true { handBack(pid) } // (at its film: not there)
         }
+        if pageWantsKeyboard { return keysAgain() }
         owner?.onFieldClosed?(self)
+    }
+
+    // The keys taken again for a field or a panel of Margin's that never let go of them (nothing if none wants them then).
+    static let keysAgainAfter: TimeInterval = 0.05
+    func keysAgain() {
+        guard pageWantsKeyboard else { return }
+        let again = { [weak self] in
+            guard let self, !self.isClosed, self.pageWantsKeyboard, !self.panel.isKeyWindow, self.owner?.desktop?.away != true else { return }
+            self.takeKeys()
+        }
+        if options.harness { return again() } // (a test's clock: at once)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.keysAgainAfter, execute: again)
     }
 
     nonisolated static func ownerPid(_ number: Int) -> pid_t? {
@@ -3700,8 +3728,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // never fall through to closing an unrelated foreground tab.
             push(#"{"type":"command","name":"close-selection"}"#)
         case .source(let type): ask(type, [:])
+        case .settings: ask("openLauncher", ["settings": true]) // (as the command bar's Settings opens them)
         case .newWindow: _ = owner?.openNew(from: self)
         case .closeWindow: closeByPerson()
+        case .about: owner?.showAbout()
         case .minimize: minimize()
         }
     }
@@ -3761,6 +3791,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func push(_ json: String) {
         if json.hasPrefix(#"{"type":"pip"#), let pip = owner?.pip { return pip.push(json) }
         if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
+        // (A download link pressed in its page: Downloads', which has it offered here the first time.)
+        if json.hasPrefix(#"{"type":"downloadAsked""#) {
+            if owner?.downloads.asked() == true { push(#"{"type":"hostNote","kind":"downloads"}"#, kept: true) }
+            return
+        }
         push(json, kept: true)
     }
     // What the tests' list keeps of a push: a small one whole, as they read it (a toast, a peek, a note); a large one (a
@@ -3795,10 +3830,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // The source's state changed: drawn again; its theme too, if that changed (another theme chosen, or this window
     // showing a space with another theme), and its light or dark first.
+    // By its space and what it shows, in the Window menu and to VoiceOver: several were all "Margin". (Never the panel's own
+    // title: Mission Control draws that under the window.)
+    private func named(_ title: String?) {
+        let title = title ?? "Margin"
+        guard window.title != title else { return }
+        window.title = title
+        panel.setAccessibilityTitle(title)
+    }
+
     func stateChanged() {
         guard asked, let owner else { return }
         followAppearance()
         saySystemAppearance()
+        named(owner.windowTitle(self))
         let state = owner.source.stateText(window: id)
         // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
         // the screen waits for, margin-core session/screen.rs.)
@@ -3825,10 +3870,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             owner?.onIntelligence?(self, payload["tabId"] as? Int)
             return nil
         }
+        // (Its Settings record a shortcut, or are done: Margin's own keys let go meanwhile, so the page hears them.)
+        if type == "keys.recording" { recordsKeys(payload["on"] as? Bool == true); return nil }
         var payload = payload
         if payload["windowId"] == nil { payload["windowId"] = id }
         asks.append(type)
         return owner?.source.perform(type, payload)
+    }
+
+    private(set) var recordingKeys = false
+    private func recordsKeys(_ on: Bool) {
+        guard on != recordingKeys else { return }
+        recordingKeys = on
+        owner?.onRecordsKeys?()
     }
 
     func pageHello() -> String {
@@ -3838,6 +3892,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // the page draws: `enterFirst`.)
         if !firstAsked, !options.harness { DispatchQueue.main.async { [weak self] in self?.enterFirst("its page's script runs") } }
         sidebarResizing(false) // (a page loaded again mid-drag never says it's over)
+        recordsKeys(false) // (nor that it stopped recording)
         guard let owner else { return "null" }
         followAppearance() // (before the page draws anything: its first frame is in the space's light or dark)
         // (The facts this window reads, in the order the Swift read them; the hello itself the core's: its fields, their
@@ -4089,7 +4144,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": (payload["id"] as? String).flatMap { owner?.themePackage($0) } ?? ""]
         }
         if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
-        if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
+        if type == "downloads" { return ["ok": true, "result": await owner?.downloads.request(payload) ?? [:]] }
+        if type == "folderPrivacy" { Workspace.openFolderPrivacy(); return ["ok": true, "result": true] }
         if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
@@ -4125,27 +4181,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             SafariFolderGrant.ask(over: nil)
             return ["ok": true, "result": true]
         }
-        // A space that came in in its own theme (ui/next-space.ts): the page area it has there comes with the request, so
-        // its windows are placed once, at it; those shown until now never are.
-        if type == "setSpace", let layout = payload["layout"] as? JSONObject {
-            var payload = payload
-            payload["layout"] = nil
-            let panesChanged = takeLayout(layout)
-            let answer = ask(type, payload)
-            updatePage()
-            if hosting, panesChanged { owner?.onPanes?(self) }
-            return answer ?? ["ok": true, "result": true]
-        }
         return ask(type, payload) ?? ["ok": true, "result": true]
-    }
-
-    // A page area its page will have, taken before anything is placed at it (whether a split's panes changed with it).
-    private func takeLayout(_ geometry: JSONObject) -> Bool {
-        guard !isClosed, let data = PageLayout.bytes(geometry) else { return false }
-        return data.withUnsafeBytes { bytes in
-            guard case .layout(true, let panesChanged) = core.said("layout", bytes.bindMemory(to: UInt8.self), content: contentFrame) else { return false }
-            return panesChanged
-        }
     }
 
     func pageTheme(_ themeId: String) -> String? { owner?.theme(id, themeId) }
@@ -4243,8 +4279,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     private var libraryPresentation = LibraryPresentation()
+    // Its theme's word on what Margin draws outside its page (OwnLook.swift): nil with none.
+    private(set) var look: OwnLook?
 
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "ownLook" {
+            look = OwnLook(body["look"])
+            owner?.looked(self)
+            return
+        }
         if op == "topGround" {
             // (With the page's own frame: shown at once it was a frame or two ahead of it.)
             let look = DesktopLook.Band.Look(body)
@@ -4424,6 +4467,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         asked = false
         revealMark = nil
         sidebarResizing(false)
+        recordsKeys(false)
         pages.ready { [weak self] in self?.loadPage() }
     }
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
@@ -4478,9 +4522,16 @@ final class MarginWindows {
     // Picture in picture's floating panel (PipPanel.swift): the core's pushes for it from any window go there.
     private(set) lazy var pip: PipPanelController = {
         let p = PipPanelController(pages: pages, harness: options.harness)
+        pipMade = true
         p.homeScreen = { [weak self] in (self?.front ?? self?.controllers.first)?.window.screen }
+        p.look = (front ?? controllers.first)?.look
         return p
     }()
+    private var pipMade = false
+    /// A window's page said what its theme draws Margin's own windows in: picture in picture's now.
+    func looked(_ controller: MarginWindowController) {
+        if pipMade, controller === front ?? controllers.first { pip.look = controller.look }
+    }
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }
@@ -4510,6 +4561,7 @@ final class MarginWindows {
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
     var onIntelligence: ((MarginWindowController, Int?) -> Void)?
+    var onRecordsKeys: (() -> Void)? // a window's Settings began to record a shortcut, or stopped (`recordingKeys`)
     var canAsk: ((MarginWindowController) -> Bool)? // whether there's something in it to ask about, with Ask switched on (the View menu's item)
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
@@ -4522,6 +4574,15 @@ final class MarginWindows {
     var browser = "safari" // the engine hosted pages are in (Settings offers its features)
     // The quick windows' bars (QuickBar.swift): the core's pushes for them from any window go there.
     private(set) lazy var quickBars = QuickBars(pages: pages, harness: options.harness)
+    // The person's downloads folder and what's coming into it (Downloads.swift): one for every window. (A harness's: its
+    // own answers and no folder.)
+    private(set) lazy var downloads: Downloads = {
+        var o = Downloads.Options()
+        if options.harness { o.defaults = UserDefaults(suiteName: "margin-tests-downloads") ?? .standard; o.standard = nil }
+        let d = Downloads(options: o)
+        d.tell = { [weak self] message in if let json = jsonString(message) { self?.tell(json) } }
+        return d
+    }()
     /// The profiles' names told again to every window's page (they changed: MarginWindows.profiles).
     func tellProfiles() { for c in controllers { c.tellProfiles() } }
     /// The imported themes' index told again to every window's page (one stored, linked, unlinked or removed: Settings
@@ -4635,7 +4696,20 @@ final class MarginWindows {
     // Keep real desktop/activation events out of simulated Space changes.
     let workspaceEvents: NotificationCenter
     let menuTarget = MarginMenuTarget()
-    private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen)
+    private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen && !options.onDesktop)
+    var windowTitle: (MarginWindowController) -> String? = { _ in nil }
+    var menuFacts: (MarginWindowController) -> MarginMenuFacts = { _ in MarginMenuFacts() }
+    func setMenuKeys(_ bindings: [Combo: AppCommand]) { if bindings != menuTarget.keys { MarginMenu.setKeys(bindings, in: menu, target: menuTarget) } }
+    // Margin's About window, over Margin's own.
+    private weak var aboutWindow: NSWindow?
+    func showAbout() {
+        guard !options.harness else { return }
+        let there = NSApp.windows
+        NSApp.orderFrontStandardAboutPanel(nil)
+        aboutWindow = NSApp.windows.first { w in !there.contains { $0 === w } } ?? aboutWindow
+        aboutWindow?.overMargin()
+        aboutWindow?.makeKeyAndOrderFront(nil)
+    }
 
     init(pages: OverlayPages, source: MarginWindowSource, options: Options = Options()) {
         self.pages = pages
@@ -4646,9 +4720,21 @@ final class MarginWindows {
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in
-            guard action != .newWindow else { return true }
+            guard action != .newWindow, action != .about, action != .settings else { return true }
             guard let self, let front = self.front else { return false }
-            return action != .intelligence || self.canAsk?(front) == true
+            switch action {
+            case .intelligence: return self.canAsk?(front) == true
+            case .back, .forward, .reload, .copyAddress: return self.menuFacts(front).web
+            case .pinTab, .addSplit: return self.menuFacts(front).item
+            case .reopenTab: return self.menuFacts(front).closed()
+            default: return true
+            }
+        }
+        menuTarget.facts = { [weak self] in self.flatMap { s in s.front.map(s.menuFacts) } ?? MarginMenuFacts() }
+        menuTarget.goes = { [weak self] n in
+            guard let self, !holdsMenu() else { return }
+            front?.push(#"{"type":"command","name":"space-index","index":\#(n)}"#)
+            front?.menuItemRan()
         }
         pointer.onMove = { [weak self] at, held in
             guard self?.isHeld != true else { return } // (over Mission Control's row and pictures, not Margin's own)
@@ -5039,7 +5125,8 @@ final class MarginWindows {
         if options.alwaysFullScreen { UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false]) }
         if desktop != nil { menuTarget.hides(menu, { [weak self] in self?.hide() }, others: { [weak self] in self?.hideOthers() }) }
         NSApp.mainMenu = menu
-        NSApp.windowsMenu = menu.items.first { $0.submenu?.identifier?.rawValue == "margin.window-menu" }?.submenu
+        func its(_ id: String) -> NSMenu? { menu.items.lazy.flatMap { [$0.submenu] + ($0.submenu?.items.map(\.submenu) ?? []) }.compactMap { $0 }.first { $0.identifier?.rawValue == id } }
+        (NSApp.windowsMenu, NSApp.servicesMenu, NSApp.helpMenu) = (its("margin.window-menu"), its("margin.services-menu"), its("margin.help-menu"))
     }
 
     // A new window the person asked for (⌘N, New Window, the core's `newWindow`): the space of the window it came
@@ -5200,8 +5287,14 @@ final class MarginWindows {
     // engine's private call); false: not taken (AppKit's activation tried then).
     var takeFront: (Int) -> Bool = { _ in false }
     func perform(_ action: MarginMenuAction) {
+        if action == .about { return showAbout() }
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { openNew(); return }
+        // (No window: Settings open one first.)
+        if action == .settings, controllers.allSatisfy(\.closeHeld) {
+            if !lastCloses({ $0.opens().run(action) }) { opens().run(action) }
+            return
+        }
         // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)
         // (On the Desktop all of them are there, one over the others: the one in use.)
         if action == .closeWindow, let shown = desktop != nil ? front : controllers.first(where: { $0.window.isOnActiveSpace && $0.window.isVisible }) {

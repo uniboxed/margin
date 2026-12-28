@@ -1,10 +1,12 @@
-// node tests/theme/bench-motion.ts. Run alone for timings. The runtime and layout
+// node tests/theme/bench-motion.ts [--spaces]. Run alone for timings. The runtime and layout
 // are real. The host supplies prepared state, so these are renderer costs only.
+// `--spaces`: only the switch between two themes (Margin's real page, a crowded library).
 import assert from 'node:assert/strict';
-import { chromium, webkit } from 'playwright';
+import { chromium, webkit, type Browser } from 'playwright';
 import { enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
+import { drawnIn, made, mountSpaces, type Space } from './spaces-fixture.ts';
 
 declare const T: Harness;
 declare const __rt: HarnessRt;
@@ -97,12 +99,72 @@ async function measure() {
   return out;
 }
 
+// A switch from one theme to another, by a flick and by a click, there and back: every frame from the lift (the press)
+// until the page draws the new theme itself. The frames of its motion are apart from those after it, where nothing moves;
+// of those, the frames of the new theme coming in (`blend`), each with what the page itself took. Within one theme first,
+// to compare. `--pairs a-b,c-d`: these alone.
+const PAIRS = [['arcadia', 'arcadia'], ['arcadia', 'luna'], ['arcadia', 'material'], ['metro', 'arcadia']];
+const asked = process.argv.indexOf('--pairs');
+const pairs = asked < 0 ? PAIRS : process.argv[asked + 1].split(',').map((p) => p.split('-'));
+async function switches(browser: Browser, engine: string) {
+  for (const [from, to] of pairs) {
+    const spaces: Space[] = [{ id: 'home', theme: from, color: '#6c5ce7' }, { id: 'work', theme: to, color: '#0984e3' }];
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    const errors = await mountSpaces(page, { spaces, crowded: true });
+    const by: Record<string, { gaps: number[], moving: number[], blend: number[], ms: number[], work: number[] }> = {};
+    for (let i = 0; i < 12; i++) {
+      const there = i % 2 === 0, way = i % 4 < 2 ? 'swipe' : 'click', id = there ? 'work' : 'home';
+      if (from === to) await page.waitForFunction(() => !document.querySelector('.m-swiping')); else await made(page, id);
+      await page.evaluate(async () => { for (let i = 0; i < 20; i++) await (window as any).frame(); });
+      const run = page.evaluate(async ({ way, dir, theme, id }) => {
+        const w = window as any, own = w.requestAnimationFrame.bind(w);
+        const at: number[] = [], still: boolean[] = [], blend: boolean[] = [];
+        let from = 0, on = true;
+        const each = (t: number) => {
+          if (!on) return;
+          at.push(t);
+          // (Read off the elements' own style: a computed one would be a style change's work of its own.)
+          const over = [...document.querySelectorAll<HTMLElement>('margin-next-space')].some((el) => el.style.visibility === 'visible' && el.style.animation !== '');
+          still.push(!over && !document.querySelector('.m-swiping'));
+          blend.push(over);
+          own(each);
+        };
+        if (way === 'swipe') { await w.swipe(dir, 10); own(each); from = performance.now(); w.lift(); }
+        else { await new Promise<void>((go) => { document.addEventListener('click', () => go(), { capture: true, once: true }); w.pressable = true; }); from = performance.now(); own(each); }
+        for (;;) {
+          await new Promise((r) => own(r));
+          const s = w.marginApp.stats();
+          if (s.themeDrawn === theme && !s.swapsPending && w.marginApp.shownSpace() === id && !document.querySelector('.m-swiping')) break;
+          if (performance.now() - from > 6000) throw Error(`${theme} never drawn`);
+        }
+        on = false;
+        w.pressable = false;
+        return { at, still, blend, ms: performance.now() - from, work: w.marginApp.stats().themeSwaps.at(-1)?.ms ?? 0 };
+      }, { way, id, dir: there ? 1 : -1, theme: there ? to : from });
+      if (way === 'click') { await page.waitForFunction(() => (window as any).pressable); await page.locator(`.chip[data-space-id="${id}"]`).click(); }
+      const one = await run;
+      await drawnIn(page, there ? to : from);
+      if (i < 4) continue; // (each way once, unmeasured)
+      const mine = by[way] ??= { gaps: [], moving: [], blend: [], ms: [], work: [] };
+      one.at.slice(1).forEach((t, k) => { const gap = t - one.at[k]; mine.gaps.push(gap); if (!one.still[k] && !one.still[k + 1]) mine.moving.push(gap); if (one.blend[k]) mine.blend.push(gap); });
+      mine.ms.push(one.ms);
+      mine.work.push(one.work);
+    }
+    assert.deepEqual(errors, []);
+    const of = (list: number[]) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => +(s[Math.min(s.length - 1, Math.ceil(s.length * p) - 1)] ?? 0).toFixed(1); return { p50: at(0.5), p95: at(0.95), worst: at(1), frames: s.length }; };
+    for (const [way, r] of Object.entries(by)) console.log(JSON.stringify({ engine, from, to, way, moving: of(r.moving), blend: of(r.blend), all: of(r.gaps), ms: of(r.ms).p50, drawn: of(r.work).p50 }));
+    await page.close();
+  }
+}
+
 const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
+const only = process.argv.includes('--spaces');
 const script = harnessScript();
 for (const [engine, browserType] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   const browser = await browserType.launch({ headless: true });
   try {
-    for (const [name, dir] of themesInScope(themes)) {
+    await switches(browser, engine);
+    for (const [name, dir] of only ? [] : themesInScope(themes)) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       const errors: string[] = [];
       page.on('pageerror', e => errors.push(e.message));

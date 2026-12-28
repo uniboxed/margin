@@ -3,5 +3,5 @@
 
 nonisolated enum EngineOperation: String, CaseIterable {
     case open, show, parkShown, close, setLayout, pageRectChanged, focus, focusPages, activateShown, releaseScreen, start, prepare
-    case restore, restartSafari, rename, ownWindow
+    case restore, rename, ownWindow
 }

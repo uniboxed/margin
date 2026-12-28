@@ -12,7 +12,7 @@ nonisolated enum IdleQuit {
 
     struct State: Equatable {
         var startedInBackground: Bool // started with no window: --background, a login item, the handler's link start
-        var shown: Bool // a window of Margin's has been shown since (Margin's own window, or the set-up window)
+        var shown: Bool // a window of Margin's has been shown since
         var hosting: Bool // an app or a Safari window is hosted, or one is still being given back
         var linked: Bool // an extension copy is linked
         var browserOpen: Bool // a browser Margin works in is running

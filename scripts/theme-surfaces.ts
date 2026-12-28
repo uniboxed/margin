@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -77,7 +77,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     tab(115, 'Spacing in folders', 'https://forge.example/spacing');
     tab(116, 'Overview', 'https://gauge.example/overview');
     s.splits = [{ id: 'pair', spaceId: 'home', axis: 'horizontal', panes: ['115', '116'], ratios: [0.5, 0.5] }];
-    s.folders.push({ id: 'type', spaceId: 'home', name: 'Type', open: false, pos: 2, emoji: '' }, { id: 'week', spaceId: 'home', name: 'Dinner', open: false, pos: 3 });
+    s.folders.push({ id: 'type', spaceId: 'home', name: 'Type', open: false, pos: 2, emoji: '' }, { id: 'week', spaceId: 'home', name: 'Dinner', open: false, pos: 3, emoji: '🍲' });
     const pin = (id: string, title: string, url: string, folderId?: string, pos = 9, extra = {}) => s.pins.push({ id, spaceId: 'home', url, title, pos, ...(folderId ? { folderId } : {}), ...extra });
     s.pins.find((p: any) => p.id === 'p4').folderId = 'type';
     pin('p5', 'Specimen: a warm grotesque', 'https://northtype.example/warm', 'type', 1);
@@ -85,6 +85,16 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     pin('p7', 'Weeknight dal', 'https://breadnotes.example/dal', 'week', 0);
     pin('p8', 'Tomatoes, twice', 'https://breadnotes.example/tomatoes', 'week', 1);
     pin('p9', 'Ledger', 'app://example.ledger', undefined, 4, { target: { kind: 'app', bundleId: 'example.ledger', name: 'Ledger' } });
+  }
+  if (o.sound) {
+    // (Playing and muted, wherever a row has a speaker: a tab, a pin, a split's part.)
+    for (const [id, pin, muted] of [[118, 'p1', false], [119, 'p2', true]] as const) {
+      const p = s.pins.find((x: any) => x.id === pin);
+      s.tabs[id] = { id, windowId: 1, index: 200 - id, title: p.title, url: p.url, favIconUrl: '', active: false, lastActive: 200 - id, mid: `t-${id}`, pinnedBy: pin, audible: true, muted };
+      s.tabSpace[id] = 'home';
+    }
+    Object.assign(s.tabs[115], { audible: true });
+    Object.assign(s.tabs[116], { muted: true });
   }
   if (o.appInFront) {
     for (const t of Object.values(s.tabs as Record<string, any>)) t.active = false;
@@ -374,6 +384,7 @@ on('sidebar', 'sidebar', 'The sidebar', { library: full, ui: { media: MEDIA } },
 on('sidebar', 'sidebar-narrow', 'At its narrowest', { library: full, settings: { sidebarWidth: 160 }, ui: { media: MEDIA } }, SIDE);
 on('sidebar', 'sidebar-wide', 'At its widest', { library: full, settings: { sidebarWidth: 500 }, ui: { media: MEDIA } }, SIDE);
 on('sidebar', 'sidebar-tall', 'All of its rows', { library: full, size: [900, 1160] }, SIDE);
+on('sidebar', 'sidebar-sound', 'Playing and muted, and the player open', { library: { full: true, sound: true }, size: [900, 1160], ui: { media: [{ ...MEDIA[0], muted: true }, { ...MEDIA[0], id: 'tab:115', tabId: 115, title: 'Spacing in folders', subtitle: 'Forge', artwork: null }] } }, SIDE, async (s) => { await s.page.locator('.mini-player').hover(); });
 
 on('rows', 'row-hover', 'A tab under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('tab', 101));
 on('rows', 'row-pressed', 'A tab pressed', { library: full, size: [900, 1160] }, SIDE, async (s) => { await s.hover('tab', 101); await s.page.mouse.down(); });
@@ -459,14 +470,11 @@ on('launcher', 'launcher-small', 'In a small window', { over: 'browser', library
 
 // (A list open beside another: both.)
 const MENU: Crop = { around: ['m-menu [role=menu]', 'm-menu'], margin: 40 };
-const menu = (id: string, title: string, kind: string, row?: string | number, act?: (s: Stage) => Promise<unknown>) =>
-  on('menus', `menu-${id}`, title, { library: full }, MENU, async (s) => { await s.menu(kind, row); await act?.(s); });
+const menu = (id: string, title: string, kind: string, row?: string | number, act?: (s: Stage) => Promise<unknown>, its: Library = full) =>
+  on('menus', `menu-${id}`, title, { library: its }, MENU, async (s) => { await s.menu(kind, row); await act?.(s); });
 menu('tab', 'A tab’s menu', 'tab', 101);
-menu('tab-group', 'A tab’s menu, a list in it open', 'tab', 101, async (s) => {
-  const id = await s.page.evaluate(() => (window as any).__rt.runtime.vm.menu.items.find((i: any) => String(i.id).startsWith('group-'))?.id);
-  if (!id) throw new Error('no list in the menu');
-  await s.click('menu.run', id);
-});
+menu('tab-group', 'A tab’s folders', 'tab', 101, (s) => s.click('menu.run', 'group-folders'));
+menu('tab-spaces', 'A tab’s spaces', 'tab', 101, (s) => s.click('menu.run', 'group-spaces'), { full: true, spaces: 13 });
 const itemOf = async (s: Stage, words: string) => {
   const id = await s.page.evaluate((w) => (window as any).__rt.runtime.vm.menu?.items.find((i: any) => String(i.label).includes(w))?.id, words);
   if (!id) throw new Error(`no ${words} in the menu`);
@@ -477,7 +485,7 @@ menu('favorite', 'A favorite’s menu', 'favorite', 'fa');
 menu('folder', 'A folder’s menu', 'folder', 'trip');
 menu('space', 'A space’s menu', 'space.switch', 'studio');
 on('menus', 'menu-add', 'The + menu', { library: full }, MENU, (s) => s.click('menu.open', 'add'));
-menu('folder-icon', 'A folder’s icons', 'folder', 'trip', async (s) => { await s.click('menu.run', await itemOf(s, 'Icon')); });
+on('menus', 'icon-picker', 'The icons to choose from', { library: full }, { around: ['margin-icon-picker'], margin: 24 }, async (s) => { await s.menu('folder', 'trip'); await s.click('menu.run', await itemOf(s, 'Icon')); await s.page.locator('margin-icon-picker').waitFor(); });
 on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { around: ['m-folder-card'], margin: 60 }, async (s) => {
   await s.hover('folder', 'type');
   await s.page.mouse.move(...(await s.at('folder', 'type')).map((v) => v + 2) as [number, number]);
@@ -508,7 +516,7 @@ on('toolbar', 'toolbar-narrow', 'In a narrow window', { library: full, settings:
 on('toolbar', 'site-panel', 'The site’s panel', { library: full, settings: TOOLBAR, answers: tools }, PANEL, pressed('controls'));
 on('toolbar', 'site-extensions', 'The site’s extensions', { library: full, settings: TOOLBAR, answers: tools }, PANEL, async (s) => {
   await pressed('controls')(s);
-  await s.page.locator('m-site-panel button', { hasText: /Manage|Extensions/ }).first().click();
+  await s.page.locator('m-site-panel').getByRole('button', { name: 'Manage Extensions' }).click();
   await s.page.locator('m-site-panel', { hasText: 'Reading ruler' }).waitFor();
 });
 on('split', 'split-two', 'A split of two', { library: { full: true, split: 2 } }, 'window');
@@ -571,7 +579,7 @@ on('notices', 'tooltip', 'What a button does', { library: full, settings: TOOLBA
   await s.page.locator('m-page-toolbar [data-tool=copy]').first().hover();
   await s.page.locator('m-tool-hint').waitFor();
 });
-on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, (s) => s.hover('space.switch', 's5'));
+on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, async (s) => { await s.still(); await s.page.locator('.chip[data-space-id="s5"]').hover(); await s.page.locator('.chip[data-space-id="s5"] > .chip-tip').waitFor(); });
 
 // ---- the page area with no page yet ----
 
@@ -624,7 +632,7 @@ on('smart', 'brief', 'The Brief', { library: full, over: 'own', size: [1100, 760
 
 const quickBar = once(() => bundled("import { createQuickBar } from './quick-bar.ts'; import { loadTheme } from './theme-loader.ts'; globalThis.QB = { createQuickBar, loadTheme };"));
 const QUICK = {
-  quickId: 'quick-1', browser: 'safari', profile: 's-work', host: 'lantern.example', url: 'https://lantern.example/bench', title: 'A bench by the window', space: 'home', spaceName: 'Home', key: '⌘O',
+  quickId: 'quick-1', browser: 'safari', profile: 's-work', host: 'lantern.example', url: 'https://lantern.example/bench', title: 'A bench by the window', space: 'home', spaceName: 'Home', emoji: '◆', color: '#7c86e8', key: '⌘O',
   actions: ['close', 'minimize', 'zoom', 'copy', 'open'], spaces: [{ id: 'studio', name: 'Studio', emoji: '●', color: '#e0865a' }, { id: 'trip', name: 'Lisbon', emoji: '▲', color: '#3fa58a' }],
 };
 const quick = (id: string, title: string, height: number, open: boolean) => add('apart', id, title, (s) => s.aside(980, height, async (page) => {
@@ -648,9 +656,9 @@ const quick = (id: string, title: string, height: number, open: boolean) => add(
 quick('quick-bar', 'The bar over a quick window', 52, false);
 quick('quick-bar-spaces', 'Its spaces to open in', 260, true);
 
-// (Margin.app's whole page, its part played: the fingers rest half way from a space in another theme to one in this.)
-add('apart', 'slide', 'A space sliding in from another theme', (s) => slide(s, 1));
-add('apart', 'slide-back', 'This theme going, the other coming', (s) => slide(s, -1));
+// (Margin.app's whole page, its part played: the fingers past half way and lifted, the space slid in, and its own theme half in over the one it came in in.)
+add('apart', 'slide', 'This theme coming in over another, half way', (s) => slide(s, 1));
+add('apart', 'slide-back', 'Another coming in over this one, half way', (s) => slide(s, -1));
 const slide = (s: Stage, way: 1 | -1) => s.aside(...WINDOW, async (page) => {
   const { mountOverlay } = await import('../tests/theme/overlay-fixture.ts');
   const next = other(s), themes = way > 0 ? [next, s.id] : [s.id, next];
@@ -665,19 +673,29 @@ const slide = (s: Stage, way: 1 | -1) => s.aside(...WINDOW, async (page) => {
   await mountOverlay(page);
   await page.evaluate(([state, theme]) => { const w = window as any; w.send('state', { state }); w.send('theme', { theme }); }, [stored, themePackage(themes[0])] as const);
   await page.waitForFunction((id) => { const { drawnAhead, swapsPending } = (window as any).marginApp.stats(); return !swapsPending && drawnAhead.some((d: any) => d.space === 'studio' && d.theme === id); }, themes[1]);
-  // (As far as half of the window, wherever that is in this theme's own slide.)
+  // (Held where it's half in: its opacity is an animation's, the card's way and the rims a clock's.)
   await page.evaluate(async () => {
     const w = window as any, frame = () => new Promise((r) => requestAnimationFrame(r)), phase = (p: string) => w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: p }));
     const layer = () => [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible');
     phase('mayBegin'); phase('began');
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 30; i++) {
       const at = document.querySelector('[m-swipe="spaces"]')!.getBoundingClientRect(), x = at.left + at.width / 2, y = at.top + at.height * 0.6;
       document.elementFromPoint(x, y)?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: 9, deltaY: 0, clientX: x, clientY: y }));
       await frame();
-      const over = layer();
-      if (over && Math.abs(over.getBoundingClientRect().left) < innerWidth * 0.55) return;
     }
-    throw new Error('it never came half way');
+    phase('ended');
+    for (let i = 0; i < 300; i++) {
+      await frame();
+      const coming = layer()?.getAnimations()[0];
+      if (!coming) continue;
+      const half = Number(coming.effect!.getComputedTiming().duration) / 2, at = performance.now() + half;
+      performance.now = () => at;
+      for (let id = Number(setTimeout(() => {})); id > 0; id--) clearTimeout(id);
+      coming.pause(); coming.currentTime = half;
+      for (let n = 0; n < 3; n++) await frame();
+      return;
+    }
+    throw new Error('its theme never came in');
   });
 }, false);
 

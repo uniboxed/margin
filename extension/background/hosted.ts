@@ -121,6 +121,11 @@ const NEW_TAB = /^(?:about|chrome|edge):\/*(?:home|newtab|new-tab-page)\b/i;
 const LEFT_OVER_MS = 1500;
 // How long a page's word that its next window is a tab holds (`opensTab`).
 const OPENING_MS = 2000;
+/** A new tab with no address yet (`window.open('')`, its address set a moment later: a payment's, an export's, "Open in…"):
+ * how long it's waited for, and a page a site made itself instead of one at an address (a PDF, a print view). */
+export const BLANK_MS = 1000;
+const NO_ADDRESS = /^(?:about:blank)?$/i;
+const MADE_HERE = /^(?:blob|data):/i;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -151,10 +156,14 @@ const rect = (w: (Placed & { type?: string }) | null | undefined) => (w && [w.le
 
 export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false, pipInPage: PipInPage = async () => null, moves: () => boolean = () => true) {
   const byItem = new Map<string, number>();
-  // Browsers without onCreatedNavigationTarget may supply only an opener until the first URL change.
-  const pendingTargets = new Map<number, number>();
   // The tabs whose next window is to be a new tab, by their page's word (`opensTab`), and when it was said.
-  const opening = new Map<number, { active: boolean, at: number }>();
+  type Said = { active: boolean, at: number };
+  const opening = new Map<number, Said>();
+  // New tabs with no address yet, until they have one (`targetAddress`) or have been blank for BLANK_MS: the tab each came
+  // from, and that page's word of it (`opening`'s, which holds for a moment only).
+  type Pending = { source: number, said: Said | null, timer?: ReturnType<typeof setTimeout> };
+  const pendingTargets = new Map<number, Pending>();
+  const waited = (tabId: number) => { const p = pendingTargets.get(tabId); clearTimeout(p?.timer); pendingTargets.delete(tabId); return p; };
   // ...and the tabs that came so in a popup of their own, which has an address bar (as any window a page opens): one
   // without made around each at once, in its place, their item's window then (`popupFor`).
   const inPopup = new Map<number, Promise<{ id?: number } | null>>();
@@ -282,8 +291,10 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
     if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
     const url = typeof tab.url === 'string' && tab.url.length <= 8192 ? tab.url : '';
-    if (!/^https?:\/\//i.test(url)) return;
     const title = String(tab.title ?? '').slice(0, 300);
+    // (A page the site made itself: its name alone, once it has one. Never in the history.)
+    if (MADE_HERE.test(url) && change.title && title) push(tab.windowId, { type: 'visit', itemId: item, tabId, url: '', title, load: false });
+    if (!/^https?:\/\//i.test(url)) return;
     const both = `${url}\n${title}`;
     const load = change.status === 'complete' || (!!change.url && change.status === undefined && tab.status === 'complete');
     if (!load) {
@@ -601,54 +612,83 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const url = tab.pendingUrl || tab.url;
       const sourceTabId = tab.openerTabId ?? openerIn(tab, url);
       if (tab.id == null || sourceTabId == null || !tagged(sourceTabId) || cards.has(tab.windowId ?? -1)) return false;
-      if (!url || url === 'about:blank') {
-        pendingTargets.set(tab.id, sourceTabId);
+      // (Never given up here: what else opens a blank tab in Safari can't be told from a page's.)
+      if (!url || NO_ADDRESS.test(url)) {
+        pendingTargets.set(tab.id, { source: sourceTabId, said: null });
         return false;
       }
       return this.navigationTarget({ sourceTabId, tabId: tab.id, url }, windows);
     },
+    /** A new tab's address, once it has one. */
     async targetAddress(tabId: number, url: string, windows: { get(id: number): Promise<{ type?: string }> }) {
-      const sourceTabId = pendingTargets.get(tabId);
-      if (sourceTabId == null || !url || url === 'about:blank') return false;
-      pendingTargets.delete(tabId);
-      return this.navigationTarget({ sourceTabId, tabId, url }, windows);
+      if (!pendingTargets.has(tabId) || NO_ADDRESS.test(url)) return false;
+      const { source, said } = waited(tabId)!;
+      return this.navigationTarget({ sourceTabId: source, tabId, url }, windows, said);
     },
     /** A page of an item's said the window it opens next is a tab (content/new-tabs.ts), in front or not. */
     opensTab(tabId: number, active: boolean) { if (tagged(tabId)) opening.set(tabId, { active, at: Date.now() }); },
-    forgetTarget(tabId: number) { pendingTargets.delete(tabId); targets.delete(tabId); opening.delete(tabId); adopted.delete(tabId); inPopup.delete(tabId); },
+    forgetTarget(tabId: number) { waited(tabId); targets.delete(tabId); opening.delete(tabId); adopted.delete(tabId); inPopup.delete(tabId); },
     /** A new tab a page opened (`webNavigation.onCreatedNavigationTarget`: a `target=_blank` link, `window.open`, a
      * middle or Ctrl click): said to the app (`hostTabOpened`, for the source's window) when its source is a Margin
      * item's tab in a window the app hosts, with the new tab's window's type (a page's own sized window is a `popup`:
      * the app leaves it as the browser's) and whether it's in front. The app makes it an item (margin-core
-     * session/tab_opened.rs) and takes the tab as its own (`adopt`). Whether it was said. */
-    async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string }, windows: { get(id: number): Promise<{ type?: string }>, create?(p: Record<string, unknown>): Promise<{ id?: number } | null | undefined> }): Promise<boolean> {
-      if (d.sourceTabId == null || d.tabId == null) return false;
-      const opener = [...byItem.entries()].find(([, t]) => t === d.sourceTabId)?.[0];
-      if (!opener || opener === CARD_ITEM || tagged(d.tabId)) return false;
-      const source = await tabs().get(d.sourceTabId).catch(() => null);
-      if (source?.windowId == null || !shownIn.has(source.windowId)) return false;
-      const tab = await tabs().get(d.tabId).catch(() => null);
-      if (tab?.windowId == null) return false;
-      const w = await windows.get(tab.windowId).catch(() => null);
-      const url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
-      if (!w || targets.has(d.tabId) || tagged(d.tabId)) return false;
-      const said = opening.get(d.sourceTabId);
-      opening.delete(d.sourceTabId);
-      const asTab = said && Date.now() - said.at < OPENING_MS ? said : null;
-      const popup = w.type === 'popup' && !asTab;
-      if (!popup) targets.set(d.tabId, { source: d.sourceTabId, from: tab.windowId, to: source.windowId });
+     * session/tab_opened.rs) and takes the tab as its own (`adopt`). Whether it was said.
+     * A tab with no address yet is waited for (`held`: what its page had said of it by then); one still blank after BLANK_MS
+     * (`still`), or at an address only its own page has, in a window of its own: that page's, kept with it as a sized one. */
+    async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string, still?: boolean }, windows: { get(id: number): Promise<{ type?: string }>, create?(p: Record<string, unknown>): Promise<{ id?: number } | null | undefined> }, held?: Said | null): Promise<boolean> {
+      const { sourceTabId, tabId } = d;
+      if (sourceTabId == null || tabId == null) return false;
+      const opener = [...byItem.entries()].find(([, t]) => t === sourceTabId)?.[0];
+      if (!opener || opener === CARD_ITEM || tagged(tabId)) return false;
+      let said = held ?? null;
+      if (held === undefined) {
+        const word = opening.get(sourceTabId);
+        opening.delete(sourceTabId);
+        if (word && Date.now() - word.at < OPENING_MS) said = word;
+      }
+      let url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
+      // (Kept before anything is asked: its address can come meanwhile.)
+      const mine: Pending | null = NO_ADDRESS.test(url) && !d.still ? { source: sourceTabId, said } : null;
+      if (mine) pendingTargets.set(tabId, mine);
+      const source = await tabs().get(sourceTabId).catch(() => null);
+      const tab = source?.windowId != null && shownIn.has(source.windowId) ? await tabs().get(tabId).catch(() => null) : null;
+      const w = tab?.windowId != null ? await windows.get(tab.windowId).catch(() => null) : null;
+      if (mine && pendingTargets.get(tabId) !== mine) return false; // (it came: said with it, or the tab gone)
+      if (source?.windowId == null || tab?.windowId == null || !w || targets.has(tabId) || tagged(tabId)) {
+        if (mine) waited(tabId);
+        return false;
+      }
+      const sized = w.type === 'popup' && !said;
+      if (mine) {
+        const now = String(tab.pendingUrl || tab.url || '').slice(0, 8192);
+        // (A sign-in's window often opens blank too: the app keeps it with its item from the start.)
+        if (!sized && NO_ADDRESS.test(now)) {
+          mine.timer = setTimeout(() => {
+            if (pendingTargets.get(tabId) !== mine) return;
+            waited(tabId);
+            void this.navigationTarget({ ...d, still: true }, windows, said);
+          }, BLANK_MS);
+          return false;
+        }
+        waited(tabId);
+        if (!sized) url = now;
+      }
+      const popup = sized || w.type === 'popup' && (d.still === true || MADE_HERE.test(url));
+      const asTab = popup ? null : said;
+      if (!popup) targets.set(tabId, { source: sourceTabId, from: tab.windowId, to: source.windowId });
       // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
       const bounds = popup ? rect(w) : null;
       const there = !!asTab && w.type === 'popup' && !!windows.create;
       if (there) {
         // (Where the window it's opened from is, as big; a place mostly off the screen is refused: wherever the browser puts
         // it, the app places it.)
-        const around = (at: object) => windows.create!({ type: 'popup', tabId: d.tabId, ...at });
-        inPopup.set(d.tabId, windows.get(source.windowId).then(rect, () => null)
+        const around = (at: object) => windows.create!({ type: 'popup', tabId, ...at });
+        inPopup.set(tabId, windows.get(source.windowId).then(rect, () => null)
           .then((at) => at ?? rect(w)).then((at) => (at ? around(at).catch(() => around({})) : around({}))).then((n) => n ?? null, () => null));
       }
-      const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
-      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(there ? { there } : {}), ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
+      // (Safari's PDF or image a site made: its row has only this name, no address.)
+      const title = (popup || MADE_HERE.test(url)) && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(there ? { there } : {}), ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
       return true;
     },
     /** A page's new tab behind (a ⌘ or middle click in Chromium, engines/chromium/new-tabs-page.ts): made here, a popup with
@@ -714,6 +754,19 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       shownIn.delete(windowId);
       return out;
+    },
+    /** A tab closed (`tabs.onRemoved`): an item's, by its page or in the browser, is said to the app, whose row for it goes
+     * (`hostTabClosed`, margin-core session/page_closed.rs); its own closes drop the tag first. Not one that goes with its
+     * window (`isWindowClosing`: a quit, a window the app closes), nor one still there (only moved). */
+    async tabGone(tabId: number, info: { windowId?: number, isWindowClosing?: boolean } | undefined): Promise<boolean> {
+      const itemId = this.itemOf(tabId);
+      if (!itemId || itemId === CARD_ITEM || info?.isWindowClosing === true || info?.windowId == null) return false;
+      const still = await tabs().get(tabId).catch(() => null);
+      if (still?.id === tabId || byItem.get(itemId) !== tabId) return false;
+      byItem.delete(itemId);
+      placed.delete(itemId);
+      push(info.windowId, { type: 'hostTabClosed', itemId, tabId });
+      return true;
     },
     /** A page's colour (`pageColor`, content/page-color.ts: `#rrggbb`), kept for its tab when it's an item's (not the
      * card's): false otherwise, nothing kept. The card's is said to the app at once, for its close (`peekColor`; still

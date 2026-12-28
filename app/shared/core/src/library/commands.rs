@@ -76,7 +76,11 @@ pub const CATALOGUE: &[Spec] = &[
     spec("rename-tab", "Rename Current Tab…", &["Rename Tab", "Rename"], "rename", None),
     spec("duplicate-tab", "Duplicate Current Tab", &["Duplicate Tab", "Duplicate", "Copy Tab"], "duplicate", None),
     spec("copy-url", "Copy URL", &["Copy Link", "Copy Address"], "copy", Some("copy-url")),
-    spec("close-tab", "Close Tab", &["Archive Tab", "Close Current Tab", "Exit Tab"], "close", None),
+    spec("reload", "Reload Page", &["Reload", "Refresh", "Refresh Page"], "reload", None),
+    spec("go-back", "Go Back", &["Back", "Previous Page"], "back", None),
+    spec("go-forward", "Go Forward", &["Forward", "Next Page"], "forward", None),
+    spec("reset-tab", "Reset Pinned Tab", &["Reset Tab", "Reset", "Back to Pinned Page"], "reset", None),
+    spec("close-tab", "Close Tab", &["Close", "Archive Tab", "Close Current Tab", "Exit Tab"], "close", None),
     spec(
         "reopen-closed",
         "Restore Last Closed Tab",
@@ -125,6 +129,13 @@ pub const CATALOGUE: &[Spec] = &[
         "quick-tab",
         Some("little-arc"),
     ),
+    spec(
+        "view-history",
+        "View History",
+        &["History", "Show History", "Recently Visited", "Browsing History"],
+        "history",
+        None,
+    ),
     spec("recent-media", "Media History", &["Recent Media", "Videos", "Audio"], "easel", None),
     spec("recent-downloads", "Downloads", &["Download History", "Downloaded Files"], "folder", None),
     spec("boost-gallery", "Boost Gallery", &["Browse Boosts"], "boost", None),
@@ -136,18 +147,54 @@ pub const CATALOGUE: &[Spec] = &[
     spec("library", "View Library", &["Library", "Media", "Downloads"], "library", None),
     spec("archive", "View Archive", &["Archive", "Archived Tabs", "Closed Tabs"], "archive", None),
     spec("settings", "Settings", &["Preferences", "Options", "Open Settings"], "settings", None),
-    spec("settings-appearance", "Appearance Settings", &["Appearance", "Theme Settings"], "appearance", None),
+    spec(
+        "settings-appearance",
+        "Appearance Settings",
+        &["Appearance", "Theme Settings", "Sidebar Position", "Page Toolbar", "Space Transition"],
+        "appearance",
+        None,
+    ),
     spec("settings-themes", "Themes", &["Theme Store", "Change Theme", "Browse Themes", "Get Themes"], "themes", None),
-    spec("settings-tabs", "Tab Settings", &["Sleeping Tabs", "Archive Settings", "Tab Sleep"], "tabs", None),
+    spec(
+        "settings-tabs",
+        "Tab Settings",
+        &["Archive Settings", "Favorites Settings", "Memory", "Nested Tabs"],
+        "tabs",
+        None,
+    ),
     spec(
         "settings-browsing",
         "Browsing Settings",
-        &["Search Settings", "Search Engine", "Gestures", "Default Browser"],
+        &[
+            "Search Settings",
+            "Search Engine",
+            "Gestures",
+            "Swipe",
+            "Trackpad",
+            "Default Browser",
+            "History Settings",
+            "Clear History",
+            "Preview Links",
+        ],
         "browsing",
         None,
     ),
     spec("link-rules", "Link Rules", &["Link Preferences", "Link Routing", "Open Links in Space"], "link", None),
-    spec("settings-apps", "App Settings", &["Apps", "Dock Icon"], "apps", None),
+    spec(
+        "settings-browser",
+        "Browser Settings",
+        &["Browsers", "Change Browser", "Choose Browser", "Open Pages In", "Set Up Margin"],
+        "browser",
+        None,
+    ),
+    spec("settings-apps", "App Settings", &["Apps", "Dock Icon", "Quit Settings", "Ask Before Quitting"], "apps", None),
+    spec(
+        "settings-brief",
+        "Smart Intelligence Settings",
+        &["Smart Intelligence", "Brief", "Brief Settings", "AI Settings"],
+        "brief",
+        None,
+    ),
     spec(
         "edit-shortcuts",
         "Edit Keyboard Shortcuts",
@@ -164,12 +211,14 @@ pub fn spec_of(id: &str) -> Option<&'static Spec> {
 
 /// Each Settings command's category (app/shared/ui/settings-form.ts `SETTINGS_CATEGORIES`: the page leaves out one it
 /// doesn't draw on this platform, as its Settings does).
-const SETTINGS_CATEGORIES: [(&str, &str); 6] = [
+const SETTINGS_CATEGORIES: [(&str, &str); 8] = [
     ("settings-appearance", "appearance"),
     ("settings-tabs", "tabs"),
     ("settings-browsing", "browsing"),
     ("link-rules", "browsing"),
+    ("settings-browser", "browser"),
     ("settings-apps", "apps"),
+    ("settings-brief", "brief"),
     ("edit-shortcuts", "keyboard"),
 ];
 
@@ -205,10 +254,16 @@ pub struct Command {
     /// Whether it acts on the item in front ([`ON_FRONT`]): the page greys it while it draws another in front ahead of
     /// the core's word (a switch under way).
     pub front: bool,
+    /// Whether it closes something ([`CLOSES`]).
+    pub closes: bool,
 }
 
+/// The commands that close tabs or a window: in the bar only their words typed in full put one first (ranking.rs), so
+/// two or three letters and Return never close anything.
+pub const CLOSES: [&str; 4] = ["close-tab", "clear-today", "close-pane", "close-window"];
+
 /// The commands that act on the window's item in front (its row's number, its pin, its favorite, its split).
-pub const ON_FRONT: [&str; 15] = [
+pub const ON_FRONT: [&str; 19] = [
     "move-to-space",
     "move-to-space-switch",
     "pin",
@@ -219,6 +274,10 @@ pub const ON_FRONT: [&str; 15] = [
     "rename-tab",
     "duplicate-tab",
     "copy-url",
+    "reload",
+    "go-back",
+    "go-forward",
+    "reset-tab",
     "close-tab",
     "add-split",
     "flip-split",
@@ -332,6 +391,7 @@ fn make(m: Make<'_>) -> Command {
         category: SETTINGS_CATEGORIES.iter().find(|(id, _)| *id == m.spec.id).map(|(_, c)| *c),
         on_per_profile: None,
         front: ON_FRONT.contains(&m.spec.id),
+        closes: CLOSES.contains(&m.spec.id),
     }
 }
 
@@ -532,13 +592,35 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("duplicate-tab", on, run));
     let (on, run) = on_row("tab.copyUrl", web.is_some_and(|k| js::is_http(&k.url)));
     out.push(plain("copy-url", on, run));
+    // Its page's: loaded again, back, forward; a pin or favorite that went elsewhere, back at its own page.
+    for (id, action) in [("reload", "nav.reload"), ("go-back", "nav.back"), ("go-forward", "nav.forward")] {
+        out.push(plain(id, web.is_some(), vec![(action, Value::Null)]));
+    }
+    let away = |url: &str| k.is_some_and(|k| js::normalize_url(&k.url) != js::normalize_url(url));
+    let (title, reset) = match (pin, favorite) {
+        (Some(p), _) => {
+            let gone = s.pins.iter().any(|x| *x.id == *p && away(&x.url));
+            (None, gone.then(|| ("pin.reset", Value::from(p))))
+        }
+        (None, Some(f)) => {
+            let gone = s.favorites.iter().any(|x| *x.id == *f && away(&x.url));
+            (Some("Reset Favorite"), gone.then(|| ("favorite.reset", Value::from(f))))
+        }
+        (None, None) => (None, None),
+    };
+    out.push(make(Make {
+        spec: entry("reset-tab"),
+        of: None,
+        title,
+        key: None,
+        on: reset.is_some(),
+        run: reset.into_iter().collect(),
+    }));
     let (on, run) = on_row("tab.close", k.is_some());
     out.push(plain("close-tab", on, run));
     out.push(plain("reopen-closed", !s.archive.is_empty(), vec![("archive.restoreLast", Value::Null)]));
-    let unbound = shown.is_some_and(|sp| {
-        s.kept.values().any(|x| *x.space_id == *sp.id && pin_of(s, x).is_none() && favorite_of(s, x).is_none())
-    });
-    out.push(plain("clear-today", unbound, vec![("today.clear", Value::Null)]));
+    let listed = shown.is_some_and(|sp| !super::actions::loose_items(s, &sp.id, false).is_empty());
+    out.push(plain("clear-today", listed, vec![("today.clear", Value::Null)]));
 
     // Split View: a pane added (a new split with the item in front, or another pane of its split); its split's axis
     // flipped, the pane closed or separated.
@@ -576,6 +658,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
     out.push(plain("close-window", w.new_windows, vec![("window.close", Value::Null)]));
+    out.push(plain("view-history", true, vec![("activity.history", Value::Null)]));
     out.push(plain("recent-media", true, vec![("activity.media", Value::Null)]));
     out.push(plain("recent-downloads", true, vec![("activity.downloads", Value::Null)]));
     out.push(plain("boost-gallery", true, vec![("boost.gallery", Value::Null)]));
@@ -621,6 +704,9 @@ pub fn command_json(c: &Command) -> Value {
     }
     if c.front {
         o.insert("front".into(), true.into());
+    }
+    if c.closes {
+        o.insert("closes".into(), true.into());
     }
     if let Some(cat) = c.category {
         o.insert("category".into(), cat.into());

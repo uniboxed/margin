@@ -126,6 +126,17 @@ test('a close of the row in front: the core\'s pick where the page\'s own guess 
   }
 });
 
+test('several rows closed at once (Clear): the one shown next is given, never another row on its way out', () => {
+  const s = picked(state(), { 't-1': 't-2' }); // (on its own, the next would be 2, closing too)
+  const clearing = createIntents();
+  for (const id of [1, 2]) clearing.close(id, s, W, null, 3);
+  const out = clearing.apply(s, s);
+  assert.deepEqual([out.front, Object.keys(out.state.tabs)], [{ tab: 3, pin: null }, ['3']]);
+  const last = createIntents();
+  for (const id of [1, 2, 3]) last.close(id, s, W, null, null);
+  assert.equal(last.apply(s, s).front, null, 'nothing stays: nothing in front');
+});
+
 test('a close corrected: its request failed, or answered and the state still has the row a while later', async () => {
   const c = clock();
   let changes = 0;

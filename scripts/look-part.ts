@@ -5,11 +5,13 @@
 //   node scripts/look-part.ts --own <id> <part> make it that look's: Arcadia's HTML to change, and look.css's own rules for it, in <id>/parts/
 //   node scripts/look-part.ts --shape           other shapes of window: a taskbar, a title bar, another order in the sidebar
 //   node scripts/look-part.ts --shape <id> <shape>  give that look one to start from: its parts and its rules
-//   node scripts/look-part.ts --check [<id>]    what the parts a look owns have lost, and how much room it has left
+//   node scripts/look-part.ts --check [<id>]    what the parts a look owns have lost (what they do, and what the store's
+//                                               options find in them), and how much room it has left
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { LIMITS } from '../app/shared/ui/sanitize.ts';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { builtinThemeCss, builtinThemeHtml, minifyThemeCss } from './build.ts';
+import { optionsLostBy } from './look-options.ts';
 import { FOUND, LOOK_PARTS, LOOK_SHAPES, SHARED, functionsOf, lostBy, ownParts, rulesFor, shapeFor, statesOf, templateParts, themeText, withoutUnplayed } from './look-parts.ts';
 
 const [what, id, wanted] = process.argv.slice(2);
@@ -24,10 +26,10 @@ if (what === '--check') {
   if (id) isLook();
   let bad = 0;
   for (const look of id ? [id] : Object.keys(ARCADIA_LOOKS)) {
-    const own = ownParts(look), lost = lostBy(look, own), names = Object.keys(LOOK_PARTS).filter((n) => own.html.has(n) || own.css.has(n));
+    const own = ownParts(look), sheet = builtinThemeCss(look), lost = [...lostBy(look, own), ...optionsLostBy(look, sheet, own)], names = Object.keys(LOOK_PARTS).filter((n) => own.html.has(n) || own.css.has(n));
     bad += lost.length;
     if (!names.length && !id) continue;
-    const [html, css] = [builtinThemeHtml(look), builtinThemeCss(look)].map((s) => kb(Buffer.byteLength(s)));
+    const [html, css] = [builtinThemeHtml(look), sheet].map((s) => kb(Buffer.byteLength(s)));
     console.log(`${look} owns ${names.join(', ') || 'no part'}. ${css} of CSS and ${html} of HTML, of the ${kb(LIMITS.cssBytes * 0.95)} a look may have of each.`);
     for (const l of lost) console.log(`  ${l}`);
   }

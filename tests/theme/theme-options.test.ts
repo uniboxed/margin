@@ -1,7 +1,8 @@
 // What a person can change about each built-in theme (docs/THEME-STORE.md §4; ui/theme-options.ts), drawn in both engines:
 // every value of every option, a theme's own ones too (ui/theme-own-options.ts), changes what its theme draws, by as much as it says; the biggest type fits the lowest rows;
 // what's written stays as easy to read, whatever the accent and however much of a space's color; and with all of it put
-// back the theme is drawn exactly as it was. What's kept, and of what: tests/theme-options.test.ts.
+// back the theme is drawn exactly as it was. An option that does nothing: said with the name it finds a theme's numbers by,
+// and first of all which of a look's own parts lost it (scripts/look-options.ts). What's kept, and of what: tests/theme-options.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
@@ -10,6 +11,8 @@ import { harnessScript, themeDir, themeForPage, themesInScope } from './package.
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { optionKey, themeOptions, type OptionId } from '../../app/shared/ui/theme-options.ts';
 import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
+import { builtinThemeCss } from '../../scripts/build.ts';
+import { findsFor, optionsLostBy } from '../../scripts/look-options.ts';
 import { sampleState } from '../../app/shared/ui/theme-store/sample.ts';
 import { scaled } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
@@ -143,11 +146,12 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         const wrong: string[] = [];
         found.set(id, wrong);
         const ok = (is: unknown, says: string) => { if (!is) wrong.push(says); };
+        wrong.push(...optionsLostBy(id, builtinThemeCss(id)));
         await page.emulateMedia({ colorScheme: 'light' });
         await windowOf(page, id);
         await give(page, id, {});
         const own = await still(page);
-        ok(own.rows.length >= 3 && own.page.right >= 0, `its window is drawn: ${own.rows.length} rows`);
+        if (own.rows.length < 3 || own.page.right < 0) { wrong.push(`its window isn't drawn, or its rows have lost the class "tab": ${own.rows.length} rows, the page ${JSON.stringify(own.page)} from the edges`); continue; }
         const options = themeOptions(id);
         // (Transit's rows get thinner from the seventeenth tab on: enough of them to see.)
         const many = (on: boolean) => page.evaluate((x) => {
@@ -155,9 +159,12 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           for (let id = 900; id < 924; id++) if (x) { tabs[id] = { ...tabs[101], id, index: id }; tabSpace[id] = 'home'; } else { delete tabs[id]; delete tabSpace[id]; }
           host.setState({ ...s, tabs, tabSpace });
         }, on);
+        const note = ok;
         for (const o of options) {
+          const ok = (is: unknown, says: string) => note(is, `${says}. “${o.name}” finds ${findsFor(id, o.id)}`);
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
           if (o.id === 'thinner') await many(true);
+          if (o.id === 'gap') ok(Math.abs(own.page.right - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
           const before = o.id === 'thinner' ? (await give(page, id, {}), await drawn(page)) : own;
           for (const value of values) {
             await give(page, id, { [o.id]: value });
@@ -193,7 +200,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           for (const what of [null, 'palette', 'prompt'] as const) { await showing(page, what); (seen[String(accent)] ??= []).push((await drawn(page)).all); }
           await showing(page, null);
         }
-        for (const [accent, all] of Object.entries(seen)) if (accent !== 'null') ok(all.some((x, i) => x !== seen.null[i]), `accent ${accent}: nothing changed`);
+        for (const [accent, all] of Object.entries(seen)) if (accent !== 'null') ok(all.some((x, i) => x !== seen.null[i]), `accent ${accent}: nothing changed. It finds ${findsFor(id, 'accent')}`);
         // The biggest type in the lowest rows, and all of them together: a row's words whole, no row over the next.
         for (const values of [{ text: 'larger', rows: 'compact', tiles: 'small', font: 'serif' }, { text: 'larger', rows: 'roomy', tiles: 'large', font: 'mono', corners: 'more', gap: 28, shadow: 'deep', tint: 'most' }, { text: 'small', rows: 'compact', corners: 'square', gap: 6, shadow: 'none', tint: 'more' }] as Values[]) {
           await give(page, id, values);

@@ -202,7 +202,7 @@ impl Core {
     }
 
     /// The items shown now, each with its Margin window: shown in one, or a pane of its layout.
-    fn shown_now(&self) -> BTreeMap<String, i64> {
+    pub(crate) fn shown_now(&self) -> BTreeMap<String, i64> {
         self.read(|s| {
             let mut out = BTreeMap::new();
             for (w, item) in &s.shown {

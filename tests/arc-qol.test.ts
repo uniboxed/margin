@@ -29,7 +29,8 @@ test('M2.1: <m-toast> slot and toast part are guarded against static theme text'
 test('M2.1: toast view model renders text and caps length', () => {
   const s = M.defaultState();
   const vm = buildViewModel({ state: s, ui: { windowId: 1, toast: { id: 't1', text: 'Copied Current URL' } } });
-  assert.deepEqual(vm.toast, { id: 't1', text: 'Copied Current URL' });
+  assert.deepEqual(vm.toast, { id: 't1', text: 'Copied Current URL', action: '', hasAction: false });
+  assert.deepEqual(buildViewModel({ state: s, ui: { windowId: 1, toast: { id: 't2', text: 'Closed 3 Tabs', action: 'Undo' } } }).toast, { id: 't2', text: 'Closed 3 Tabs', action: 'Undo', hasAction: true });
   const vmEmpty = buildViewModel({ state: s, ui: { windowId: 1, toast: null } });
   assert.equal(vmEmpty.toast, null);
 });

@@ -1,0 +1,30 @@
+{
+  "about": "One archived tab deleted, a space that isn't the window's cleared, the archive emptied; the most exact link rule wins.",
+  "from": "hand",
+  "cases": [{
+    "about": "the archive and Clear from the Library",
+    "values": {
+      "spaces":{"a":{"name":"A","order":0},"b":{"name":"B","order":1}},
+      "tabs":{"t-1":{"spaceId":"b","url":"https://b.example/","title":"B","icon":"","order":0,"openedAt":1,"lastActive":1,"target":{"kind":"web","browser":"safari","profile":null}}},
+      "archive":{"x-1":{"url":"https://one.example/","title":"One","spaceId":"a","icon":"","closedAt":2},"x-2":{"url":"https://two.example/","title":"Two","spaceId":"b","icon":"","closedAt":1}},
+      "windows":{"1":{"spaceId":"a"}}
+    },
+    "steps": [
+      {"perform":"removeArchive","payload":{"archiveId":"x-9"},"env":{"now":1000,"ids":[]},"expect":{"ok":false,"result":null,"error":"no such entry","changes":[],"requests":[]}},
+      {"perform":"removeArchive","payload":{"archiveId":"x-1"},"env":{"now":1001,"ids":[]},"expect":{"ok":true,"result":null,"changes":[{"collection":"archive","id":"x-1","deleted":true}],"requests":[]}},
+      {"perform":"clearToday","payload":{"windowId":1,"spaceId":"gone"},"env":{"now":1002,"ids":[]},"expect":{"ok":false,"result":null,"error":"no such space","changes":[],"requests":[]}},
+      {"perform":"clearToday","payload":{"windowId":1,"spaceId":"b"},"env":{"now":1003,"ids":["n001"]},"expect":{"ok":true,"result":["t-1"],"changes":[{"collection":"tabs","id":"t-1","deleted":true},{"collection":"archive","id":"a-n001","value":{"url":"https://b.example/","title":"B","spaceId":"b","icon":"","closedAt":1003,"target":{"kind":"web","browser":"safari","profile":null}}}],"requests":[{"type":"clearToday","windowId":1,"spaceId":"b","items":["t-1"]}]}},
+      {"perform":"removeArchive","payload":{"all":true},"env":{"now":1004,"ids":[]},"expect":{"ok":true,"result":null,"changes":[{"collection":"archive","id":"a-n001","deleted":true},{"collection":"archive","id":"x-2","deleted":true}],"requests":[]}}
+    ]
+  }, {
+    "about": "a rule for one host before a wildcard's made first",
+    "values": {
+      "spaces":{"a":{"name":"A","order":0},"b":{"name":"B","order":1}},
+      "airTraffic":{"r1":{"pattern":"*.google.com","spaceId":"a","enabled":true,"order":0},"r2":{"pattern":"docs.google.com","spaceId":"b","enabled":true,"order":1}}
+    },
+    "steps": [
+      {"perform":"routeUrl","payload":{"url":"https://docs.google.com/d/1"},"env":{"now":1000,"ids":[]},"url":true,"expect":{"ok":true,"result":{"ruleId":"r2","pattern":"docs.google.com","spaceId":"b","target":{"kind":"web","browser":"safari","profile":null}},"changes":[],"requests":[]}},
+      {"perform":"routeUrl","payload":{"url":"https://mail.google.com/"},"env":{"now":1000,"ids":[]},"url":true,"expect":{"ok":true,"result":{"ruleId":"r1","pattern":"*.google.com","spaceId":"a","target":{"kind":"web","browser":"safari","profile":null}},"changes":[],"requests":[]}}
+    ]
+  }]
+}

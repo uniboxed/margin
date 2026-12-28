@@ -9,7 +9,8 @@ export type PanelEvents = {
   undo: () => void,
   escape: () => void,
   done: () => void,
-  all: (s: PickerState) => void,
+  /** Use for All Spaces; false: every space had it already, so there's nothing to undo. */
+  all: (s: PickerState) => boolean,
   tick?: (kind: TickKind) => void,
 };
 
@@ -23,7 +24,7 @@ export const WORDS = Object.freeze({
   complementary: 'Complementary', analogous: 'Analogous', wheel: 'How the other colors follow the first',
   presets: 'Presets', prev: 'Previous presets', next: 'Next presets', preset: 'Set space color to',
   intensity: 'Intensity', texture: 'Texture', amount: 'Texture amount', textureHint: 'Click for the next texture; turn, drag or scroll for its amount',
-  all: 'Use for All Spaces', allDone: 'Used for all spaces', done: 'Done',
+  all: 'Use for All Spaces', allUndo: 'Undo for All Spaces', allDone: 'Used for all spaces', done: 'Done',
   // A space's picture (M2.9 step 7: Margin.app only).
   picture: 'Picture', pictureAdd: 'Add Picture…', pictureChange: 'Change Picture…', pictureRemove: 'Remove Picture',
   pictureFit: 'How the picture fits', pictureDrop: 'Drop a picture here', pictureAdding: 'Adding the picture…',

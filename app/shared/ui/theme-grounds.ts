@@ -106,6 +106,14 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#efecdc', '#27282d'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
+  omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
+  ubuntu: look('#e95420', 0, '#fafafa', '#2c2c2c'),
+  plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
+  platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
+  macintosh: look('#000000', 0, '#ffffff', '#000000'),
+  nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
+  beos: look('#336698', 0, '#d8d8d8', '#38383b'),
+  dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

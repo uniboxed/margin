@@ -39,7 +39,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.keyboard.press('Escape');
       await page.locator('.bar-button.add').click();
       const paths = await page.locator('m-menu .menu-item .menu-icon svg path').evaluateAll(list => list.map(p => p.getAttribute('d')));
-      assert.deepEqual(paths, [menuGlyphs.space, menuGlyphs.folder, menuGlyphs.easel, menuGlyphs.boost, menuGlyphs.split, menuGlyphs.tab].map(g => g.d));
+      assert.deepEqual(paths, [menuGlyphs.space, menuGlyphs.folder, menuGlyphs.easel, menuGlyphs.boost, menuGlyphs.split, menuGlyphs.tab, menuGlyphs.settings].map(g => g.d));
       await page.keyboard.press('Escape');
 
       await page.evaluate(() => T.rtSetUi({ palette: { query: 'example.org', open: true, selected: 0 } }));

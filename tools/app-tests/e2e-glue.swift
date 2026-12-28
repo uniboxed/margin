@@ -1011,6 +1011,13 @@ func glueScenario() async {
   _ = await until(3) { c.pointerMoved(fieldAt, buttonsDown: false); return !c.panel.ignoresMouseEvents }
   let overPalette = c.panel.ignoresMouseEvents
   check("⌘T: the pointer over the palette is Margin's (not passed to the app under it)", !overPalette, "hits \(c.hits.count) all \(c.captureAll)")
+  // A file chooser that something of Margin's still open asked for closes (Edit Theme Color's Add Picture…): the app shown is
+  // the active one again, and the keys come back to what's open, which would else lose Escape and ⌘Z to the app.
+  let chooserAsks = c.keyAsks, chooserHands = c.handBacks.count
+  c.keysBack("a file chooser closed")
+  check("a file chooser closed over something of Margin's still open: the app shown active again, the keys that thing's again, not let go",
+        c.handBacks.count == chooserHands + 1 && c.handBacks.last == calcPid && c.keyAsks == chooserAsks + 1 && c.pageWantsKeyboard && c.hasKeys && c.panel.allowKey && c.panel.firstResponder === c.webView,
+        "hand-backs \(c.handBacks.count - chooserHands) asks \(c.keyAsks - chooserAsks) wants \(c.pageWantsKeyboard) has \(c.hasKeys) allow \(c.panel.allowKey)")
   let letsBefore = c.keyLets, handsEscape = c.handBacks.count
   key(c.panel, "\u{1b}", code: 53) // (Escape, a real key event to the panel)
   let paletteClosed = await waitJS(c.webView, "return !document.querySelector('[m-input=\"palette\"]')")

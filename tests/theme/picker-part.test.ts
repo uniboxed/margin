@@ -215,7 +215,7 @@ for (const [engineName, engine] of ENGINES) {
         const m = (await saves()).length;
         await press('.tp-all');
         assert.deepEqual((await saves()).slice(m).map((p) => p.spaceId).sort(), ['personal', 'studio', 'work']);
-        assert.deepEqual(await text('.tp-all'), ['Used for all spaces']);
+        assert.deepEqual(await text('.tp-all'), ['Undo for All Spaces']);
         await apply();
         await page.keyboard.press('Escape');
         assert.equal(await isOpen(), false);

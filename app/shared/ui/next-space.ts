@@ -1,31 +1,32 @@
-// A space whose theme isn't the one on screen comes in as one solid sheet: a drawing of the whole window in its own theme
-// (its sidebar, its bars, its page card) slides over the one shown, all of it, from the side the space lies on
-// (decisions/2026-12-27-the-next-space-in-its-own-theme.md). Nothing of the two themes is mixed: until then, what stays
-// in place within one theme (favorites, the bar, the page card) went from one theme to the other as the list slid,
-// drawn twice where the two put it in different places (2026-12-27: "it looks hideous").
+// How a space's own theme comes in, in Margin.app's own window, where each space has one
+// (decisions/2026-12-28-the-slide-then-the-theme.md). The space slides in in the theme on screen, as between two spaces of
+// one theme (behaviors/swipe.ts); as it lands the whole window goes over into its own theme in one blend: its sidebar, its
+// frame, and the page card moving to its new place, the app's window in it.
 //
-// A still drawing (ui/runtime.ts `still`: the same runtime, no listeners, nothing asked of the app but its reads) in a
-// layer over the page's own, made ahead while nothing goes on and kept, hidden, up to date at the touch. Its page area
-// is a plain plate in the page's own colour while it slides (no window can be there yet, and none is pictured). Asked
-// for near its end, that page area is the one told to the app, so windows are placed once, where they stay; once the app
-// says they're there the plate goes. Landed, the sheet stays in front (`front`) until the page has drawn the theme under
-// it, then goes: the same picture, nothing seen.
+// Nothing is waited for: the window in that theme is drawn ahead, a still drawing (ui/runtime.ts `still`: the same runtime,
+// no listeners, nothing asked of the app but its reads) in a layer over the page's own, made while nothing goes on and
+// kept hidden, up to date and painted as the slide settles. What moves then is its opacity, the browser's to run, and one
+// opening cut through both drawings at the card in between, whose place the app is told each frame, as for a drag of the
+// sidebar's edge. Whole, it stays in front until the page itself has drawn that theme under it, then goes: the same
+// picture, nothing seen (tests/theme/next-space.test.ts).
 //
-// A run of swipes goes on over it: with a sheet in front every other space comes in by a drawing of its own, one in the
-// page's own theme too, and one in the theme in front by its list alone, as within one theme anywhere. The slide's steps
-// are the swipe's own (behaviors/swipe.ts), its settle one CSS animation of the sheet.
+// The other ways in Settings (ui/space-transitions.ts) are the same with another way in: in a circle, at once, or whole
+// under the app's picture of the theme before, which the app takes apart. With less motion asked for, a short fade.
+//
+// It turns back from wherever it is: another slide begun, another space shown, its space's theme changed.
 import type { Geometry, Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import { cutOutAll, type PageBox } from './background.ts';
 import type { UiState } from './view-model.ts';
 import type { createRuntime } from './runtime.ts';
-import { FADE_MS, closeSlot, fadeAt, openSlot, smooth, type SwipeSlot } from './swipe-slot.ts';
 import { appearanceOf } from './background-look.ts';
 import { baseSheet, baseSheetIn } from './render.ts';
 import type { Scheme } from './scheme-css.ts';
-import { spaceFrontRow } from './picks.ts';
+import { spaceFrontRow, spaceShowsSplit } from './picks.ts';
 import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { markHover } from './hover-marks.ts';
+import { REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
 type Runtime = ReturnType<typeof createRuntime>;
 /** Margin.app's host as this needs it (host-app.ts). */
@@ -34,70 +35,65 @@ export type StillHost = Host & {
   reportLayout(geometry: Geometry, options?: { motion?: boolean }): void,
 };
 
-// A click's fade, its steps (`settle`'s `timed`).
-const STEPS = Array.from({ length: 25 }, (_, i) => i / 24);
-// A landed layer whose theme never comes (refused, another chosen meanwhile) goes by itself after this long.
-const FRONT_MAX_MS = 4000;
-// At most this many kept (the two spaces beside the one shown; and the one in front).
+/** The blend, and one with less motion asked for. */
+export const BLEND_MS = 300, LESS_MS = 150;
+/** Its way back, from all the way in; from less, less. */
+const BACK_MS = 200;
+const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+const CURVE = `linear(${Array.from({ length: 25 }, (_, i) => Math.round(smooth(i / 24) * 1e4) / 1e4).join(', ')})`;
+// The part of the card's way that its shadow takes to go, and to come.
+const RIM = 0.4;
+// A whole one whose theme never comes (refused, another chosen meanwhile) goes back by itself after this long.
+const WHOLE_MAX_MS = 4000;
+// A split's windows are laid out under a screen the app holds still: what began before would stand, then jump.
+const SPLIT_MAX_MS = 450;
+// At most this many kept (the two spaces beside the one shown; and what's over the page), and none that nobody has needed
+// for this long: made again as they're needed, or the pointer comes back.
 const LAYERS = 2;
-// What the sheet comes in over is dimmed as it's covered, and the sheet's own edge has a soft shadow: two windows, one
-// over the other, where both are as light (or as dark) and nothing else would tell them apart.
-const DIM = 0.16;
-const EDGE = '0 0 44px rgb(0 0 0 / .26)';
-// The sidebar leads, whichever side the sheet comes from: from the other side its page area would, an empty plate over
-// most of the way. There it's uncovered instead, its edge going over the window and itself but this far from its place.
-const NUDGE = 90;
-// Its plate goes over this long once the window is there; without word of the window, this long after it has landed.
-const PLATE_MS = 120, PLATE_MAX_MS = 700;
-// The rest of its way for a sheet the fingers caught past the middle, the next swipe under way already.
-const GLIDE_MS = 160;
-const GLIDE = 'cubic-bezier(.2, .8, .3, 1)';
+const KEPT_MS = 120_000;
 // Of the other spaces' themes, this many read ahead (with the page's own, those host/overlay.ts keeps).
 const THEMES = 3;
 // What the still drawing may ask of the app: where a space's list was scrolled to.
 const READS = new Set(['sidebarScroll']);
+// A press on a drawing (the page's own is under it, laid out another way): these go to the page as from it; no other does.
+const PRESSES = new Set(['space.switch', 'tab.activate', 'tab.close', 'tab.new', 'pin.open', 'favorite.open', 'split.focus', 'folder.toggle',
+  'window.close', 'window.minimize', 'window.fullscreen']);
 const TAG = 'margin-next-space';
-const SLIDE = '@keyframes m-next-slide { from { transform: translateX(var(--m-next-from)); } to { transform: translateX(var(--m-next-to)); } }';
-const SHEETS = `@keyframes m-next-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes m-next-dim { from { opacity: var(--m-next-from); } to { opacity: var(--m-next-to); } }
-@keyframes m-next-sheet { from { transform: translateX(var(--m-next-from)); } to { transform: translateX(var(--m-next-to)); } }`;
-const VEIL = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;background:#000;visibility:hidden;opacity:0;';
+// (Two names for the same: one under way begins afresh only under another.)
+const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: var(--m-next-from); } to { opacity: var(--m-next-to); } }
+@keyframes m-next-circle-${n} { from { clip-path: circle(var(--m-next-from) at var(--m-next-at)); } to { clip-path: circle(var(--m-next-to) at var(--m-next-at)); } }`).join('\n');
 const REST = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;contain:strict;visibility:hidden;opacity:0;';
 const INNER = 'position:absolute;inset:0;display:block;margin:0;padding:0;border:0;contain:strict;';
+const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;display:none;';
 const LOW = 2147483000;
 
 type Layer = {
-  /** The sheet, and its drawing in it. */
+  /** The drawing: how much of it is in is `el`'s, the opening through it `inner`'s. */
   el: HTMLElement, inner: HTMLElement, root: ShadowRoot, runtime: Runtime, theme: LoadedTheme, space: string,
   /** The state it's drawn from, and the page's it was made of. */
   raw: unknown, state: ReturnType<Host['getState']>,
-  slot: SwipeSlot | null, shown: boolean,
-  /** Under its drawing: the ground around the page's corners and between a split's panes (`ground`; the app's own at
-   *  rest), and its plates, one per window (`plates`, `plated` while they're there). */
-  ground: HTMLElement, plates: HTMLElement, plated: boolean, plateTimer: ReturnType<typeof setTimeout> | null,
-  /** Its page area, as last measured in its place. */
-  area: Geometry | null,
-  /** Its plates on their way out, the window under them there. */
-  going: boolean,
-  /** What it comes in over, dimmed under it. */
-  veil: HTMLElement,
-  /** Whether its ground is cut at the app's holes: those said since the app switched to its space. */
-  cut: boolean,
-  /** Those said while it was still on its way: cut there once it's in its place. */
-  said: { holes: readonly PageBox[], filled: boolean } | null,
+  /** Under it, the colour round its page card (none with the space's own background there). */
+  ground: HTMLElement,
+  shown: boolean,
+  /** How much of it is in: from one to the other, since when, how long; in a circle, or by its opacity (null). */
+  from: number, to: number, at: number, ms: number, circle: { x: number, y: number, r0: number, r1: number } | null,
+  /** What's marked under the pointer in it (hover-marks.ts). */
+  hover: Element[],
   /** The light or dark its sheets are made for, the page's own being the other; null: the page's (the theme's own sheets). */
   scheme: Scheme | null, made: CSSStyleSheet[],
 };
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, themeFor, live, openings, measure, tintOf, remeasure, conceal, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, floats, cut, remeasure, conceal, style, picture, pointer, press, cameIn, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
   make: typeof createRuntime,
-  /** Whether the next space comes in its own theme now (the transition chosen, motion allowed, Margin's own window). */
+  /** Whether a space's own theme comes in this way now (Margin's own window, on screen). */
   on(): boolean,
+  /** Less motion asked for. */
+  less(): boolean,
   /** A theme by its id, read and ready; null: not yet (it's asked for then), or it can't be. */
   themeFor(id: string): LoadedTheme | null,
   /** What the page draws now: its theme's id, its space, what of its UI the still drawing follows. */
@@ -106,32 +102,47 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
   openings(area: Geometry): PageBox[],
   /** A drawing's page area as the page tells it to the app (its corners' colours too); null: the page's own. */
   measure(runtime: Runtime | null): Geometry | null,
+  /** What a theme draws round its card and round a split's panes, their shadows and rings; null: the page's own. */
+  edges(runtime: Runtime | null): HTMLElement[],
+  /** Whether something of the page's floats over its page area now (the sidebar out over it, the command bar, a menu): nothing is
+   *  cut through that, each drawing's card is as it is. */
+  floats(): boolean,
+  /** The page's own drawing cut at `holes`, the card in between, and the space's background under it at `ground`; null: as it is. */
+  cut(holes: readonly PageBox[] | null, ground: readonly PageBox[] | null): void,
   /** The page's own layout told again. */
   remeasure(): void,
-  /** What the window of the item `row` (a pane's, a space's front one) will look like, as far as it's known (ui/plate-color.ts); null: not. */
-  tintOf(row: string | number | null): string | null,
   /** The page's own drawing out of sight (it stays as it is), or back. */
   conceal(on: boolean): void,
+  /** The way chosen for the next one (ui/space-transitions.ts), taken once. */
+  style(): string,
+  /** The app's picture of the window, for the effects it takes it apart with; null: it has none. */
+  picture: Cover | null,
+  /** Where the pointer is; null: not over the window. */
+  pointer(): readonly [number, number] | null,
+  /** A press on the drawing, for the page to do. */
+  press(name: string, arg: unknown): void,
+  /** One begins to come in over the page, or turns back (null): what's above the window follows. */
+  cameIn?(runtime: Runtime | null): void,
+  /** The drawings asked for again (`early`), after a while with nobody there. */
+  ahead(): void,
   log?(text: string): void,
 }) {
   const layers: Layer[] = []; // the one used last first
+  // Over the page now, the lowest first: the one on its way in, or whole, last (`aim`); none is with all of them going.
+  let stack: Layer[] = [];
+  let aim: Layer | null = null, whole = false, taken = false; // (`taken`: the page draws the same under it)
+  // The card's way: from one page area to another. (`held`: the page's own layout kept from the app meanwhile; `follows`: the
+  // app's window follows the ones told.)
+  let way: { from: Geometry, to: Geometry, at: number, ms: number } | null = null;
+  let held = false, follows = false;
+  let stands: Geometry | null = null; // where the card is with nothing moving, when that isn't the page's own place (one whole over it)
+  let frame = 0, timer: ReturnType<typeof setTimeout> | null = null, wholeTimer: ReturnType<typeof setTimeout> | null = null;
+  // What a split's windows are waited for with (`come`).
+  let begin: (() => void) | null = null;
   let sliding = false;
-  let front: Layer | null = null;
-  // The one asked of the app (its page area is the one told, the page's own held meanwhile).
-  let asked: Layer | null = null;
-  let holding = false;
-  let frontTimer: ReturnType<typeof setTimeout> | null = null;
-  let fadeSheet: CSSStyleSheet | null = null;
-  // A click's fade under way: the layer's opacity by time, not by where the slide is.
-  let fading: { from: number, to: number, at: number, ms: number } | null = null;
-  // The sheet's side: 1 from the right (the next space), -1 from the left.
-  let side = 1;
-  // One caught past the middle: its rest of the way by itself, over the one it came in over (null: the page's own).
-  let gliding: { layer: Layer, under: Layer | null, timer: ReturnType<typeof setTimeout> } | null = null;
-  // The one coming in now.
-  let coming: Layer | null = null;
-  // How many have come in one over the other since nothing was in front (each above the last).
-  let high = 0;
+  let sheet: CSSStyleSheet | null = null;
+  let turn = 0; // (which of the two names is next)
+  let pictured = false; // the app's picture is over the window
 
   const features = () => (host.platform as { features?: Record<string, any> }).features;
   const active = (state: any): string | null => state?.activeSpaceByWindow?.[host.windowId as number] ?? null;
@@ -140,26 +151,21 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     const space = state?.spaces?.find((s) => s.id === id);
     return space && spaceThemesOn(features()) ? spaceThemeId(space, state!.settings, features()) : null;
   }
-  /** The theme a space has, when it isn't the one the page draws; null: the page's own draws it. */
+  /** The theme a space has, when it isn't the one the page draws: it comes in once the space has slid in. */
   function otherTheme(id: string | null | undefined): string | null {
     if (!id || !on()) return null;
     const theme = themeOf(id);
     return theme && theme !== live().theme ? theme : null;
   }
-  /** The theme a space comes in in by a drawing of its own: one that isn't the page's; any with a sheet in front (the
-   *  page's own drawing lies under it, in the theme before still); null: the page's own list brings it. */
-  function drawnApart(id: string | null | undefined): string | null {
-    if (!id || !on()) return null;
-    return front ? themeOf(id) : otherTheme(id);
-  }
-  /** The theme on screen: the one in front's, else the page's. */
-  const seen = () => front?.theme.id ?? live().theme;
 
   // What the app will have in a space's page area: its own window, one of the space shown now that stays (a space with
   // nothing in front: the core's `setSpace` with no item leaves the hosted windows as they are), or nothing (the launcher).
   // (Drawn as the launcher whatever stayed, a split went dark for 0.3 s and came back, 2026-12-27.)
   const pageHosted = () => (host as { pageHosted?: boolean }).pageHosted === true;
   const pageOf = (space: string) => (spaceFrontRow(host.getState(), space, host.windowId) != null ? 'own' : pageHosted() ? 'stays' : 'none');
+  const switchedTo = (layer: Layer) => active(host.getState()) === layer.space;
+  /** Whether a window of the app's stands in the page area now, seen through both drawings. */
+  const windowThere = (layer: Layer) => (switchedTo(layer) ? pageHosted() && host.pageState === 'shown' : pageOf(layer.space) !== 'none');
 
   // The state as it'll be with `space` shown: it the window's, and its front row's tab the one in front (its row lit, its
   // address, its split laid out: only a tab in front has one, and a split came in as one window, 2026-12-27). With nothing of
@@ -174,7 +180,7 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
 
   // The page as this space has it: its own state, with this space the window's; before the app has switched to it, a page
   // area with a window in it (what's there now shows through), or the launcher.
-  function hostFor(layer: { space: string, raw: unknown, state: Layer['state'] }, runtime: () => Runtime | null): Host {
+  function hostFor(layer: { space: string, raw: unknown, state: Layer['state'] }): Host {
     const there = () => active(host.getState()) === layer.space;
     const empty = () => pageOf(layer.space) === 'none';
     const own = {
@@ -189,7 +195,7 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
       onState: () => () => {},
       send: (type: string, payload?: Record<string, any>) => (READS.has(type) ? host.send(type, payload) : Promise.resolve(undefined)),
       perform: () => false,
-      reportLayout: () => { if (asked && asked.runtime === runtime()) tellAsked(); },
+      reportLayout: () => {},
       holdLayout: () => {},
     };
     const out = Object.create(host);
@@ -202,16 +208,17 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     now('pageHosted', () => !empty());
     now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty' })[pageOf(layer.space)]);
     for (const k of ['pageStarting', 'pageSlow', 'pageRestorable']) now(k, () => false);
-    for (const k of ['pageOpening', 'pageOpeningBundleId', 'pagePicture', 'pageQuiet']) now(k, () => null);
+    for (const k of ['pageOpening', 'pageOpeningBundleId', 'pagePicture', 'pageQuiet', 'pageWhy']) now(k, () => null);
     return out;
   }
 
-  // What the still drawing follows of the page's own UI: the sidebar and its folded groups; the row its space puts in
-  // front, one not open (an open one: `switchedState`).
+  // What the still drawing follows of the page's own UI: the sidebar and its folded groups, what stays open as the page
+  // draws the theme itself (host/overlay.ts mount); the row its space puts in front, one not open (an open one:
+  // `switchedState`).
   function uiFor(layer: { space: string }): Partial<UiState> & Record<string, any> {
     const { ui } = live(), row = spaceFrontRow(host.getState(), layer.space, host.windowId);
     return {
-      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage,
+      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage, palette: ui.palette, notice: ui.notice,
       switchingTo: typeof row === 'string' ? row : null,
     };
   }
@@ -225,46 +232,42 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     inner.setAttribute('style', INNER);
     el.append(inner);
     const root = inner.attachShadow({ mode: 'closed' });
-    const sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
-    sheet.replaceSync(SLIDE);
-    root.adoptedStyleSheets = [sheet];
-    if (!fadeSheet) {
-      fadeSheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
-      fadeSheet.replaceSync(SHEETS);
-      doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, fadeSheet];
+    if (!sheet) {
+      sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
+      sheet.replaceSync(SHEETS);
+      doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
     }
     // (Under the background's own layer, which is as low as can be: before it, as low.)
-    const ground = doc.createElement('div'), plates = doc.createElement('div');
-    for (const under of [ground, plates]) under.setAttribute('style', 'position:fixed;inset:0;z-index:-2147483647;display:none');
-    root.append(ground, plates);
-    const veil = doc.createElement('div');
-    veil.setAttribute('aria-hidden', 'true');
-    veil.setAttribute('style', VEIL);
-    doc.documentElement.append(veil, el);
-    const layer = { el, inner, veil, root, theme, space, ground, plates, plated: false, plateTimer: null, going: false, area: null, raw: null, state: null, slot: null, shown: false, cut: false, said: null, scheme: null, made: [] } as unknown as Layer;
-    let runtime: Runtime | null = null;
+    const ground = doc.createElement('div');
+    ground.setAttribute('style', GROUND);
+    root.append(ground);
+    root.adoptedStyleSheets = [sheet];
+    doc.documentElement.append(el);
+    const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], scheme: null, made: [] } as unknown as Layer;
     try {
-      runtime = make({ host: hostFor(layer, () => runtime), theme, container: root, ui: uiFor(layer), still: true, onWarn: () => {} });
+      const ui = uiFor(layer);
+      drawnOf.set(layer, sourcesOf(layer, ui));
+      layer.runtime = make({ host: hostFor(layer), theme, container: root, ui, still: true, onWarn: () => {} });
     } catch (e) {
       el.remove();
-      veil.remove();
       log?.(`the next space's theme ${JSON.stringify(theme.id.slice(0, 64))} couldn't be drawn ahead (${e instanceof Error ? e.message : e})`);
       return null;
     }
-    layer.runtime = runtime;
     dress(layer);
-    uncut(layer);
-    runtime.view.rootElement()?.setAttribute('m-passthrough', '');
+    layer.runtime.view.rootElement()?.setAttribute('m-passthrough', '');
     return layer;
   }
   // In its space's own light or dark, or the system's. The page's own is the shown space's (Margin.app's web view): where
   // that's the other, the theme's sheets made for this one take their place (scheme-css.ts), kept while it's shown.
   // (A dark space came in light, then turned dark all at once, 2026-12-27.)
   const pageDark = doc.defaultView?.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
-  function dress(layer: Layer) {
-    const space = host.getState()?.spaces?.find((s) => s.id === layer.space);
+  function schemeOf(id: string): Scheme {
+    const space = host.getState()?.spaces?.find((s) => s.id === id);
     const system = typeof host.systemDark === 'boolean' ? host.systemDark : !!pageDark?.matches;
-    const scheme = appearanceOf(space?.background, spaceDark(host.getState(), layer.space, features(), system));
+    return appearanceOf(space?.background, spaceDark(host.getState(), id, features(), system));
+  }
+  function dress(layer: Layer) {
+    const scheme = schemeOf(layer.space);
     if (layer.el.style.colorScheme !== scheme) layer.el.style.colorScheme = scheme;
     const its = (scheme === 'dark') === !!pageDark?.matches && !(layer.shown && layer.scheme === scheme) ? null : scheme;
     if (layer.scheme === its) return;
@@ -277,130 +280,72 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
   }
   const schemeChanged = () => { for (const l of layers) if (l.shown) dress(l); };
   pageDark?.addEventListener?.('change', schemeChanged);
-  // (Not while the browser moves it: WebKit reads each box at the instant it's asked for, so two of them, the sheet and
-  // its page area, are up to a pixel apart, and the app was told as much.)
-  function areaOf(layer: Layer): Geometry | null {
-    if (!layer.area || !layer.el.style.animation) layer.area = measure(layer.runtime);
-    return layer.area;
+
+  // ---- the drawings kept ----
+
+  // Somebody there: the pointer over Margin, a touch, a switch. For KEPT_MS after it the neighbours are kept drawn; then
+  // they go, and are made again at the next.
+  let there = 0, dropTimer: ReturnType<typeof setTimeout> | null = null;
+  const later = () => {
+    const left = there + KEPT_MS - performance.now();
+    dropTimer = left > 0 || stack.length ? setTimeout(later, Math.max(1000, left)) : null;
+    if (!dropTimer) for (const l of [...layers]) drop(l);
+  };
+  function seen() {
+    const now = performance.now(), away = !dropTimer;
+    if (!away && now - there < 1000) return;
+    there = now;
+    if (!away) return;
+    dropTimer = setTimeout(later, KEPT_MS);
+    if (on()) ahead();
   }
-  const openingsOf = (layer: Layer) => { const area = areaOf(layer); return area ? openings(area) : []; };
-  // Its page area until the app says its windows are there: open, for the plates under it (a sheet's), or for what's
-  // there now (one in the theme in front, its list alone coming in); whole for a space with nothing there.
-  function uncut(layer: Layer) {
-    layer.cut = false;
-    cutAt(layer, pageOf(layer.space) === 'none' ? [] : openingsOf(layer));
-    if (layer.plated && !layer.going) plate(layer);
-  }
-  const hasBackground = (layer: Layer) => drawsBackground(host.getState()?.spaces?.find((s) => s.id === layer.space)?.background);
-  const path = (list: readonly PageBox[]) => cutOutAll(0, 0, list);
-  // Its ground (the space's background, or the theme's own colour round the page) cut at `holes`.
-  function cutAt(layer: Layer, holes: readonly PageBox[], filled = false) {
-    layer.runtime.groundHoles(holes, filled);
-    const { style } = layer.ground;
-    const page = hasBackground(layer) ? null : areaOf(layer);
-    const color = page?.fills?.find((c) => typeof c === 'string') ?? page?.under; // (none round a square page: its loader's)
-    style.display = page && color ? 'block' : 'none';
-    if (!page || !color) return;
-    const { insets: i, container: c } = page;
-    style.backgroundColor = color;
-    style.clipPath = `path(evenodd, 'M${i.left} ${i.top}H${c.width - i.right}V${c.height - i.bottom}H${i.left}Z${path(holes)}')`;
-  }
-  // Its windows as plain plates while it slides, in the colour each page last said it has (an app's: the system's light or
-  // dark), else the one its theme's loader draws there: what's seen there next in either case.
-  function plate(layer: Layer) {
-    const what = pageOf(layer.space);
-    layer.plated = what !== 'none';
-    layer.going = false;
-    const { style } = layer.plates;
-    style.transition = '';
-    style.opacity = '1';
-    style.display = layer.plated ? 'block' : 'none';
-    if (!layer.plated) { layer.plates.replaceChildren(); return; }
-    const page = areaOf(layer), corners = page?.panes ? layer.runtime.view.measurePaneCorners() : [];
-    // (Rounded by the space's background over them; on the theme's own ground, by themselves.)
-    const own = hasBackground(layer);
-    const front = spaceFrontRow(host.getState(), layer.space, host.windowId);
-    layer.plates.replaceChildren(...openingsOf(layer).map((o, i) => {
-      const at = doc.createElement('div');
-      const radii = own ? [] : corners[i]?.radii ?? o.radii;
-      Object.assign(at.style, {
-        position: 'absolute', left: `${o.left}px`, top: `${o.top}px`, width: `${o.width}px`, height: `${o.height}px`,
-        borderRadius: radii.map((r) => `${r}px`).join(' '),
-        backgroundColor: (what === 'own' ? tintOf(page?.panes?.[i]?.id ?? front) : null) ?? page?.under ?? 'Canvas',
-      });
-      return at;
-    }));
-  }
-  // The window's there: its plate goes, over it.
-  function unplate(layer: Layer) {
-    clearTimeout(layer.plateTimer!);
-    if (!layer.plated || layer.going) return;
-    layer.going = true;
-    layer.plates.style.transition = `opacity ${PLATE_MS}ms ease-out`;
-    layer.plates.style.opacity = '0';
-    requestAnimationFrame(() => requestAnimationFrame(() => tell('seen')));
-    layer.plateTimer = setTimeout(() => plateGone(layer), PLATE_MS + 20);
-  }
-  function plateGone(layer: Layer) {
-    clearTimeout(layer.plateTimer!);
-    layer.plated = layer.going = false;
-    layer.plates.style.display = 'none';
-    layer.plates.replaceChildren();
-    // (Round one window the app's own ground is there now, in the colour told with its place.)
-    if (layer.cut && windows.length < 2) layer.ground.style.display = 'none';
-    tell('seen', 'gone');
-  }
-  // Whoever waits for the plate in front (`settled`).
-  const waiting: Record<'seen' | 'gone', (() => void)[]> = { seen: [], gone: [] };
-  const tell = (...steps: ('seen' | 'gone')[]) => { for (const step of steps) for (const go of waiting[step].splice(0)) go(); };
-  let windows: readonly PageBox[] = [], filled = false; // the app's holes, as it last said them
-  /** The app's holes for the space it has switched to, in its drawing (`list`): once it's in its place. */
-  function holesIn(layer: Layer, list: readonly PageBox[], filled: boolean) {
-    // (None while a window is on its way there: not yet.)
-    if (layer.plated && !list.length && pageOf(layer.space) !== 'none') return;
-    if (layer === front ? gliding?.layer === layer : sliding) { layer.said = { holes: list, filled }; return; }
-    layer.said = null;
-    layer.cut = true;
-    cutAt(layer, list, filled);
-    unplate(layer);
-  }
-  const switchedTo = (layer: Layer) => active(host.getState()) === layer.space;
-  function sync(layer: Layer) {
-    layer.runtime.setUi(uiFor(layer));
-    dress(layer);
-    if (!layer.cut || !switchedTo(layer)) uncut(layer);
-  }
+  there = performance.now();
+  dropTimer = setTimeout(later, KEPT_MS);
+  doc.addEventListener('pointerover', seen, { capture: true, passive: true });
+
   function drop(layer: Layer) {
     const at = layers.indexOf(layer);
     if (at >= 0) layers.splice(at, 1);
-    if (front === layer) front = null;
-    if (asked === layer) asked = null;
-    clearTimeout(layer.plateTimer!);
+    stack = stack.filter((l) => l !== layer);
+    if (aim === layer) aim = null;
     layer.runtime.destroy();
     layer.el.remove();
-    layer.veil.remove();
   }
-  const layerOf = (id: string | null | undefined) => {
-    const theme = drawnApart(id);
-    return theme ? layers.find((l) => l.space === id && l.theme.id === theme) ?? null : null;
-  };
-
-  /**
-   * A space made ready to come in in a drawing of its own, up to date (`ahead`: only made, brought up to date at the
-   * touch). False: the page's own list brings it, or its theme isn't read yet.
-   */
-  function ready(id: string | null | undefined, ahead = false): boolean {
-    const themeId = drawnApart(id);
-    if (!id || !themeId) return false;
-    const theme = themeFor(themeId);
-    if (!theme) return false;
-    let layer = layerOf(id);
+  // (Drawn again only where something it's drawn from is another: twice in a switch otherwise, once in the card's way.)
+  let said = 0; // how often the app has said anything of the state or of its page
+  const drawnOf = new WeakMap<Layer, unknown[]>();
+  const sourcesOf = (layer: Layer, ui: object) => [layer.space, said, host.getState(), ...Object.values(ui)];
+  function sync(layer: Layer) {
+    const ui = uiFor(layer), of = sourcesOf(layer, ui), was = drawnOf.get(layer);
+    if (was && of.every((v, i) => v === was[i])) return dress(layer);
+    drawnOf.set(layer, of);
+    layer.runtime.setUi(ui);
+    dress(layer);
+    if (layer.shown) grounds(layer);
+  }
+  const kept = (id: string, theme: string) => layers.find((l) => l.space === id && l.theme.id === theme) ?? null;
+  const used = (layer: Layer) => { layers.splice(layers.indexOf(layer), 1); layers.unshift(layer); };
+  /** The space `id` drawn ahead, while somebody's there. Whether it was drawn now (kept from before, it's brought up to date
+   *  as it's needed). */
+  function early(id: string): boolean {
+    const theme = dropTimer && otherTheme(id), it = theme && themeFor(theme);
+    if (!theme || !it) return false;
+    const layer = kept(id, theme);
+    if (layer?.theme === it) { used(layer); return false; }
+    return !!drawing(id);
+  }
+  /** The drawing of the space `id` in its own theme, up to date; null: its theme isn't read yet, or is the page's. */
+  function drawing(id: string | null | undefined): Layer | null {
+    const themeId = otherTheme(id);
+    const theme = themeId && themeFor(themeId);
+    if (!id || !theme) return null;
+    let layer = kept(id, themeId);
     if (layer && layer.theme !== theme && !layer.shown) { drop(layer); layer = null; }
     if (!layer) {
       // (Those of the page's own theme go first; then one of the same theme shows this space instead; then the one used
       // longest ago makes room.)
-      if (!front) for (const l of [...layers]) if (l.theme.id === live().theme && !l.shown) drop(l);
-      const spare = layers.length >= LAYERS + (front ? 1 : 0) ? layers.filter((l) => !l.shown) : [];
+      for (const l of [...layers]) if (l.theme.id === live().theme && !l.shown) drop(l);
+      const spare = layers.length >= LAYERS + stack.length ? layers.filter((l) => !l.shown) : [];
       const again = spare.reverse().find((l) => l.theme === theme);
       if (again) {
         again.space = id;
@@ -410,17 +355,15 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
       } else {
         if (spare.length) drop(spare[0]);
         layer = makeLayer(id, theme);
-        if (!layer) return false;
+        if (!layer) return null;
         layers.push(layer);
       }
-    } else if (ahead) dress(layer);
-    else sync(layer);
-    layers.splice(layers.indexOf(layer), 1);
-    layers.unshift(layer);
-    return true;
+    } else sync(layer);
+    used(layer);
+    return layer;
   }
 
-  /** The themes of the spaces `ids` (the nearest first) read, so any of them, a click's too, comes in in its own. */
+  /** The themes of the spaces `ids` (the nearest first) read, so any of them, a click's too, has its own ready. */
   function readThemes(ids: Iterable<string>) {
     const themes = new Set<string>();
     for (const id of ids) {
@@ -431,373 +374,416 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     for (const theme of themes) themeFor(theme);
   }
 
-  // ---- the slide ----
+  // ---- how much of it is in ----
 
-  // One in front, in its place: the page's own drawing, the theme before still, is out of sight under it.
-  let concealed = false;
-  function cover(on = !!front && !(gliding && !gliding.under)) {
-    if (on === concealed) return;
-    concealed = on;
-    conceal(on);
-  }
-  const width = () => doc.defaultView?.innerWidth || 1;
-  function show(layer: Layer, opacity: number) {
-    const { style } = layer.el;
-    if (style.animation && gliding?.layer !== layer) style.animation = layer.inner.style.animation = '';
-    if (!layer.shown) {
-      layer.shown = true;
-      const z = LOW + 2 * Math.min(300, ++high);
-      style.zIndex = String(z);
-      layer.veil.style.zIndex = String(z - 1);
-      style.visibility = 'visible';
-      style.willChange = 'transform, opacity';
-      layer.inner.style.willChange = 'transform';
-    }
-    style.opacity = String(Math.round(opacity * 1000) / 1000);
-  }
-  /** Its drawing's own way against the sheet's: none where its sidebar leads, else all of it but NUDGE. */
-  const against = (layer: Layer) => ((side > 0) === (layer.runtime.vm?.window.side === 'right') ? -(1 - NUDGE / width()) : 0);
-  // (By whole pixels: Chromium keeps a layer's text and edges as far between two as they were when it was first moved.)
-  const shift = (x: number) => (Math.round(x) ? `translateX(${Math.round(x)}px)` : '');
-  /** As a sheet, `q` (0 to 1) of the way over what's shown, which is dimmed as far. */
-  function over(layer: Layer, q: number) {
-    const { style } = layer.el, veil = layer.veil.style;
-    if (!layer.shown) plate(layer);
-    show(layer, 1);
-    const x = side * (1 - q) * width();
-    style.transform = shift(x);
-    if (layer.inner.style.animation) layer.inner.style.animation = '';
-    layer.inner.style.transform = shift(x * against(layer));
-    style.boxShadow = q < 1 ? EDGE : '';
-    if (veil.animation) veil.animation = '';
-    veil.visibility = q > 0 && q < 1 ? 'visible' : 'hidden';
-    veil.opacity = String(Math.round(DIM * q * 1000) / 1000);
-  }
-  /** Its way from `a` to `b` (as `over`'s `q`) as one animation, its end held; `curve`: its easing. */
-  function overBy(layer: Layer, a: number, b: number, ms: number, curve: string) {
-    over(layer, b);
-    const { style } = layer.el, veil = layer.veil.style, w = width(), other = against(layer);
-    style.boxShadow = EDGE;
-    for (const [on, part] of [[style, 1], [layer.inner.style, other]] as const) {
-      if (!part) continue;
-      on.setProperty('--m-next-from', `${Math.round(side * (1 - a) * w * part)}px`);
-      on.setProperty('--m-next-to', `${Math.round(side * (1 - b) * w * part)}px`);
-      on.animation = `m-next-sheet ${ms}ms ${curve} both`;
-    }
-    veil.visibility = 'visible';
-    veil.setProperty('--m-next-from', String(DIM * a));
-    veil.setProperty('--m-next-to', String(DIM * b));
-    veil.animation = `m-next-dim ${ms}ms ${curve} both`;
+  const inAt = (l: Layer, now = performance.now()) => l.from + (l.to - l.from) * (l.ms > 0 ? smooth((now - l.at) / l.ms) : 1);
+  function show(layer: Layer) {
+    if (layer.shown) return;
+    layer.shown = true;
+    layer.from = layer.to = layer.ms = 0;
+    layer.circle = null;
+    layer.el.style.willChange = 'opacity';
+    layer.el.style.visibility = 'visible';
+    dress(layer);
+    grounds(layer);
   }
   function hide(layer: Layer) {
-    rest(layer);
     if (!layer.shown) return;
     layer.shown = false;
-    const { style } = layer.el, veil = layer.veil.style;
-    const inner = layer.inner.style;
-    style.animation = style.willChange = style.transform = style.boxShadow = veil.animation = inner.animation = inner.transform = inner.willChange = '';
-    style.visibility = veil.visibility = 'hidden';
+    const { style } = layer.el;
+    style.animation = style.willChange = style.clipPath = layer.inner.style.clipPath = '';
+    style.visibility = 'hidden';
     style.opacity = '0';
-    layer.said = null;
-    layer.cut = false;
-    if (layer.plated) plateGone(layer);
+    layer.ground.style.display = 'none';
   }
-  /** Its moving parts at rest, its slot as it was. */
-  function rest(layer: Layer) {
-    const { slot } = layer;
-    if (!slot) return;
-    layer.slot = null;
-    for (const p of slot.panes) for (const k of ['transform', 'animation', '--m-next-from', '--m-next-to']) p.style.removeProperty(k);
-    slot.el.classList.remove('m-swiping');
-    closeSlot(slot);
-  }
-  function slotOf(layer: Layer): SwipeSlot | null {
-    // (Its list drawn anew mid-slide: measured again.)
-    if (layer.slot && !layer.slot.panes.every((p) => p.isConnected)) rest(layer);
-    if (!layer.slot) {
-      const el = layer.runtime.view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined;
-      if (!el) return null;
-      layer.slot = openSlot(el);
-      el.classList.add('m-swiping');
-    }
-    return layer.slot;
-  }
-  /** Its moving parts `at` slots away (0: in place). */
-  function move(layer: Layer, at: number) {
-    const slot = slotOf(layer);
-    if (!slot) return;
-    for (const p of slot.panes) {
-      if (p.style.animation) p.style.animation = '';
-      p.style.transform = `translateX(${Math.round(at * slot.width * 10) / 10}px)`;
-    }
-  }
-  /** Who takes part toward `to` (null: past the ends): the space coming in, the one in front; whether it comes as a
-   *  sheet (another theme than the one on screen), or by its list alone. */
-  function parts(to: string | null) {
-    const at = layerOf(to), top = at === front ? null : at;
-    return { top, base: front, sheet: !!top && top.theme.id !== seen() };
+  /** It comes in as far as `to` (0 to 1) from as far as it is, in `ms` (0: at once). */
+  function bring(layer: Layer, to: number, ms: number) {
+    const from = inAt(layer), { style } = layer.el, { circle } = layer;
+    Object.assign(layer, { from, to, ms, at: performance.now() });
+    const put = (p: number) => (circle ? `${Math.round(circle.r0 + (circle.r1 - circle.r0) * p)}px` : String(Math.round(p * 1000) / 1000));
+    style.opacity = circle ? '1' : put(to);
+    style.clipPath = circle && to < 1 ? `circle(${put(to)} at ${circle.x}px ${circle.y}px)` : '';
+    if (!ms || from === to) { style.animation = ''; return; }
+    style.setProperty('--m-next-from', put(from));
+    style.setProperty('--m-next-to', put(to));
+    if (circle) style.setProperty('--m-next-at', `${circle.x}px ${circle.y}px`);
+    style.animation = `m-next-${circle ? 'circle-' : ''}${'ab'[turn++ % 2]} ${ms}ms ${CURVE} both`;
   }
 
-  /** A slide begins (a swipe's, a click's), from the space shown. */
-  function begin() {
-    sliding = true;
-    fading = null;
-    clearTimeout(frontTimer!);
+  // ---- the page area ----
+
+  const hasBackground = (layer: Layer) => drawsBackground(host.getState()?.spaces?.find((s) => s.id === layer.space)?.background);
+  let windows: readonly PageBox[] = [], filled = false, windowsOf: string | null = null; // the app's holes, as it last said them, and in which space
+  /** A drawing's ground: the space's background, or the theme's own colour round its card, whole while the card moves (what
+   *  shows through is cut in all of it), else cut where the app's windows are. */
+  function grounds(layer: Layer) {
+    const area = measure(layer.runtime), said = whole && layer === aim && windowsOf === layer.space;
+    const holes = way ? [] : said ? windows : area && windowThere(layer) ? openings(area) : [];
+    layer.runtime.groundHoles(holes, said && filled);
+    const { style } = layer.ground, color = hasBackground(layer) ? null : area?.fills?.find((c) => typeof c === 'string') ?? area?.under;
+    // (Round one window the app's own ground is there, in the colour told with its place; none round a square page.)
+    style.display = color && area && (way || holes.length !== 1 || !said) ? 'block' : 'none';
+    if (!color || !area) return;
+    style.backgroundColor = color;
+    const { insets: i, container: c } = area;
+    style.clipPath = way ? '' : `path(evenodd, 'M${i.left} ${i.top}H${c.width - i.right}V${c.height - i.bottom}H${i.left}Z${cutOutAll(0, 0, holes)}')`;
   }
-  /**
-   * The slide with the space shown `at` of a slot from its place (> 0: to the right, the previous space coming in), `to`
-   * the space that way. How much of it is in (0 to 1); null: the page's own slide alone.
-   */
-  function place(at: number, to: string | null): number | null {
-    fading = null;
-    const { top, base, sheet } = parts(to);
-    for (const l of layers) if (l !== top && l !== base && l !== gliding?.under) hide(l);
-    cover();
-    if (!top && !base) { coming = null; return null; }
-    const q = Math.min(1, Math.abs(at));
-    side = at > 0 ? -1 : 1;
-    // (Under a sheet everything stays as it is.)
-    if (base) { show(base, 1); if (sheet) rest(base); else move(base, at); }
-    coming = top;
-    if (!top) return 0;
-    if (sheet) { over(top, q); return q; }
-    if (base?.plated && !top.plated && !top.cut) plate(top);
-    show(top, fadeAt(q));
-    move(top, at + side);
-    return fadeAt(q);
-  }
-  /** As `place` says, nothing moved (a settle under way moves it: `settle`). */
-  function shows(at: number, to: string | null): number | null {
-    const { top, base, sheet } = parts(to);
-    if (!top) return base ? 0 : null;
-    const q = Math.min(1, Math.abs(at));
-    if (sheet) return q;
-    return fading ? fading.from + (fading.to - fading.from) * smooth((performance.now() - fading.at) / fading.ms) : fadeAt(q);
-  }
-  /** Where the sheet is drawn this instant, as `place`'s `at`; null: none is under way toward `to`. */
-  function drawn(to: string | null): number | null {
-    const { top, sheet } = parts(to);
-    if (!top || !sheet || !top.shown) return null;
-    const x = /matrix\(([^)]+)\)/.exec(doc.defaultView!.getComputedStyle(top.el).transform)?.[1].split(',')[4];
-    return -side * (1 - Math.min(1, Math.abs(parseFloat(x ?? '0')) / width()));
-  }
-  /**
-   * The settle from `from` to `end` (of a slot), `ms` long, `points` its curve (0 to 1, evenly spaced in time). `timed`:
-   * a click's or a key's slide of the list, two thirds of the way in by its second frame (Arc's switch): the layer comes
-   * in over FADE_MS instead.
-   */
-  function settle(from: number, end: number, to: string | null, ms: number, points: readonly number[] | null, timed = false) {
-    const { top, base, sheet } = parts(to);
-    if (!top && !base) return;
-    if (!ms || !points?.length) { place(end, to); return; }
-    const curve = `linear(${points.join(', ')})`;
-    side = (end || from) > 0 ? -1 : 1;
-    coming = top;
-    if (top && sheet) {
-      if (base) { show(base, 1); rest(base); }
-      const part = (x: number) => (x * side > 0 ? 0 : Math.min(1, Math.abs(x)));
-      overBy(top, part(from), part(end), ms, curve);
-      return;
+  // The same for the page's own drawing, under it in the document.
+  const ownGround = doc.createElement('div');
+  ownGround.setAttribute('style', GROUND);
+
+  /** Where the card is this instant (null: at the page's own place). */
+  const area = (now = performance.now()) => (way ? mixArea(way.from, way.to, smooth(way.ms ? (now - way.at) / way.ms : 1)) : stands);
+  /** The card at `g`: the opening through every drawing over the page and the page's own, the app told. */
+  function put(g: Geometry) {
+    const top = aim ?? stack[stack.length - 1];
+    const holes = top && windowThere(top) ? openings(g) : null, over = floats();
+    const path = holes ? `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, holes)}")` : '';
+    // (What floats over the page is in the drawings themselves: only the grounds under them are cut then, or the window under
+    // it all was gone until the end.)
+    for (const l of stack) {
+      l.inner.style.clipPath = over ? '' : path;
+      l.ground.style.clipPath = path;
+      if (over && hasBackground(l)) l.runtime.groundHoles(holes ?? []);
     }
-    // (The layer's own, from the slide's place at each point: nothing of a space on the other side.)
-    const fadeMs = timed ? Math.min(ms, FADE_MS) : ms;
-    const fade = () => {
-      if (timed) {
-        fading = { from: fadeAt(Math.abs(from)), to: fadeAt(Math.abs(end)), at: performance.now(), ms: fadeMs };
-        return `linear(${STEPS.map((t) => Math.round((fading!.from + (fading!.to - fading!.from) * smooth(t)) * 1000) / 1000).join(', ')})`;
+    cut(over ? null : holes, holes);
+    ownGround.style.clipPath = path;
+    if (pictured) picture?.cut({ ...cardBox(g), radii: Array(4).fill(g.outer.radius) });
+    host.reportLayout({ ...g, ...(top ? { pageHosted: windowThere(top) } : {}) }, { motion: true });
+  }
+  const cardBox = ({ outer: o, container: c }: Geometry) => ({ left: o.left, top: o.top, width: c.width - o.left - o.right, height: c.height - o.top - o.bottom });
+  // The card's shadow (a pane's ring) in each theme stays where that theme's card is: gone before the card is far from the old one, in as it
+  // comes to the new one.
+  type Edge = { els: HTMLElement[], from: number, to: number, at: number, ms: number };
+  const rims: { old: Edge | null, next: Edge | null } = { old: null, next: null };
+  const rimAt = (e: Edge | null, rest: number) => (e ? e.from + (e.to - e.from) * Math.min(1, Math.max(0, (performance.now() - e.at) / e.ms)) : rest);
+  function rim(which: 'old' | 'next', els: HTMLElement[], to: number, wait: number, ms: number) {
+    const was = rims[which], from = rimAt(was, (which === 'old') === (to === 0) ? 1 : 0);
+    for (const el of was?.els ?? []) if (!els.includes(el)) unrim(el);
+    rims[which] = { els, from, to, at: performance.now() + wait, ms };
+    const name = `m-next-${'ab'[turn++ % 2]}`;
+    for (const { style } of els) {
+      style.setProperty('--m-next-from', String(from));
+      style.setProperty('--m-next-to', String(to));
+      style.animation = `${name} ${ms}ms linear ${wait}ms both`;
+    }
+  }
+  function unrim({ style }: HTMLElement) { for (const p of ['animation', '--m-next-from', '--m-next-to']) style.removeProperty(p); }
+  /** The card begins its way to `to` from where it is (the page's own place, at rest); `at`: later (Infinity: not yet). */
+  function move(to: Geometry | null, ms: number, at = performance.now()) {
+    const own = measure(null), from = area() ?? own, top = aim ?? stack[stack.length - 1];
+    if (!held) { held = true; host.holdLayout(true); }
+    if (!from || !to || (sameArea(from, to) && !way)) { way = null; return; }
+    if (!way) {
+      const color = drawsBackground(host.getState()?.spaces?.find((s) => s.id === live().space)?.background) ? null : own?.fills?.find((c) => typeof c === 'string') ?? own?.under;
+      ownGround.style.backgroundColor = color ?? '';
+      ownGround.style.display = color ? 'block' : 'none';
+      doc.documentElement.insertBefore(ownGround, doc.body);
+      if (top && windowThere(top) && ms) {
+        const size = from.panes || to.panes ? null : keptSize(from, to);
+        follows = host.perform?.('sidebar.resizing', { on: true, ...(size ? { keep: size } : {}) }) === true;
       }
-      return `linear(${points.map((p) => {
-        const x = from + (end - from) * p;
-        return Math.round(fadeAt(x * side > 0 ? 0 : Math.min(1, Math.abs(x))) * 1000) / 1000;
-      }).join(', ')})`;
-    };
-    const run = (layer: Layer, a: number, b: number, opacity: string | null) => {
-      show(layer, 1);
-      move(layer, b);
-      const slot = layer.slot;
-      for (const p of slot?.panes ?? []) {
-        p.style.setProperty('--m-next-from', `${a * slot!.width}px`);
-        p.style.setProperty('--m-next-to', `${b * slot!.width}px`);
-        p.style.animation = `m-next-slide ${ms}ms ${curve} both`;
-      }
-      if (opacity) layer.el.style.animation = `m-next-fade ${fadeMs}ms ${opacity} both`;
-    };
-    if (top) run(top, from + side, end + side, fade());
-    if (base) run(base, from, end, null);
+    }
+    way = { from, to, at, ms };
+    if (ms && at < Infinity) {
+      const part = Math.round(ms * RIM);
+      if (aim) { rim('old', edges(null), 0, 0, part); rim('next', edges(aim.runtime), 1, ms - part, part); }
+      else { rim('old', edges(null), 1, ms - part, part); rim('next', rims.next?.els ?? (top ? edges(top.runtime) : []), 0, 0, part); }
+    }
+    for (const l of stack) grounds(l);
+    put(ms ? from : to);
   }
-  /**
-   * The slide is over, `id` the space shown: one drawn apart stays in front until the page has drawn it. `left`: that
-   * much of its way (0 to 1) still to go, the fingers on already (a sheet caught past the middle): it goes by itself.
-   */
-  function land(id: string | null, left = 0) {
-    endGlide();
-    sliding = false;
-    fading = coming = null;
-    const before = front, next = layerOf(id);
-    front = next?.shown ? next : null; // (switched to without its slide: the page draws it as before)
-    clearTimeout(frontTimer!);
-    if (!front) high = 0;
-    if (front && front !== before && left > 0) {
-      gliding = { layer: front, under: before, timer: setTimeout(endGlide, GLIDE_MS) };
-      for (const l of layers) if (l !== front && l !== before) hide(l);
-      overBy(front, 1 - left, 1, GLIDE_MS, GLIDE);
-      cover();
-    } else arrive();
-    if (front) frontTimer = setTimeout(() => { if (!sliding && front) { log?.(`the next space's own theme let go: its theme never came`); release(); } }, FRONT_MAX_MS);
-    if (asked && asked !== front) asked = front;
-    if (asked) tellAsked(); else unhold();
+  /** The card at its end: nothing cut, nothing followed. */
+  function moved() {
+    if (!way) return;
+    way = null;
+    for (const l of stack) { l.inner.style.clipPath = ''; grounds(l); }
+    cut(null, null);
+    ownGround.remove();
+    for (const which of ['old', 'next'] as const) { rims[which]?.els.forEach(unrim); rims[which] = null; }
+    if (follows) host.perform?.('sidebar.resizing', { on: false });
+    follows = false;
   }
-  function endGlide() {
-    if (!gliding) return;
-    clearTimeout(gliding.timer);
-    gliding = null;
-    arrive();
+
+  // ---- on its way ----
+
+  let first = false; // (the clock starts with the first frame, as the browser's own of its animations does)
+  function step() {
+    frame = 0;
+    const now = performance.now(), top = aim ?? stack[stack.length - 1];
+    if (!top) return;
+    if (first) {
+      first = false;
+      const late = now - top.at;
+      for (const l of stack) l.at += late;
+      if (way) way.at += late;
+      for (const e of [rims.old, rims.next]) if (e) e.at += late;
+    }
+    const over = now >= top.at + top.ms && (!way || now >= way.at + way.ms);
+    if (over) return arrive();
+    const g = area(now);
+    if (g) put(g);
+    frame = doc.defaultView!.requestAnimationFrame(step);
   }
-  /** The one in front in its place: nothing under it is seen from here, and its window comes in once it's there. */
+  function go(ms: number) {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer!);
+    first = true;
+    frame = doc.defaultView!.requestAnimationFrame(step);
+    timer = setTimeout(arrive, ms + 250); // (a window given no frames)
+  }
   function arrive() {
-    for (const l of layers) if (l !== front && l !== coming) hide(l);
-    cover();
-    const at = front;
-    if (!at) return;
-    show(at, 1);
-    if (!sliding) rest(at);
-    at.el.style.transform = at.el.style.boxShadow = at.veil.style.animation = at.inner.style.animation = at.inner.style.transform = '';
-    at.veil.style.visibility = 'hidden';
-    if (at.said) holesIn(at, at.said.holes, at.said.filled);
-    if (at.plated && !at.going) {
-      // (A space with nothing of its own in front: the window that stays, there already.)
-      clearTimeout(at.plateTimer!);
-      const stays = pageOf(at.space) === 'stays';
-      at.plateTimer = setTimeout(() => { if (stays && windows.length) { at.cut = true; cutAt(at, windows, filled); } unplate(at); }, stays ? PLATE_MS : PLATE_MAX_MS);
-    }
-    home();
+    cancelAnimationFrame(frame);
+    clearTimeout(timer!);
+    frame = 0;
+    const g = way?.to ?? (aim && !whole ? measure(aim.runtime) : null);
+    if (way) put(way.to);
+    if (!aim) return rest();
+    if (whole) return;
+    whole = true;
+    stands = g;
+    if (!way && g) host.reportLayout({ ...g, pageHosted: windowThere(aim) }, { motion: true }); // (its colours round the card)
+    bring(aim, 1, 0);
+    conceal(true);
+    for (const l of stack) if (l !== aim) hide(l);
+    stack = [aim];
+    moved();
+    const at = aim;
+    tell(at);
+    wholeTimer = setTimeout(() => { if (aim === at) { log?.('the next space\'s own theme let go: its theme never came'); back(); } }, WHOLE_MAX_MS);
   }
-  /** One in front in the page's own theme (a run of swipes that came back to it): no theme of its own comes for it. It
-   *  goes once the page has drawn its space. */
-  let homing = false;
-  function home() {
-    const at = front;
-    const there = () => front === at && !!at && !sliding && !gliding && at.theme.id === live().theme && live().space === at.space && switchedTo(at);
-    if (homing || !there()) return;
-    homing = true;
-    void settled('gone').then(() => requestAnimationFrame(() => { homing = false; if (there()) release(); }));
-  }
-  /** Once the window is seen in the one in front (`seen`: its plate on its way out), or its plate has gone. */
-  function settled(step: 'seen' | 'gone' = 'gone'): Promise<void> {
-    if (!front?.plated) return Promise.resolve();
-    return new Promise((resolve) => { waiting[step].push(resolve); });
-  }
-
-  // ---- its page area ----
-
   function unhold() {
-    asked = null;
-    if (!holding) return;
-    holding = false;
+    if (!held) return;
+    held = false;
     host.holdLayout(false);
-    remeasure();
   }
-  /**
-   * A drawing's page area for the space `id`, one for a hosted window where that space will have one, whatever the app
-   * hosts now: it places a window only at an area said to be for one (from a space with nothing in front, the area went
-   * unused until the app had answered and the page was measured again, tools/app-tests/e2e-hosted.swift, 2026-12-27).
-   */
-  function areaFor(id: string, of: Layer | null): Geometry | null {
-    const g = of ? areaOf(of) : measure(null);
-    return g && { ...g, pageHosted: pageOf(id) !== 'none' };
-  }
-  function tellAsked() {
-    const g = asked && areaFor(asked.space, asked);
-    if (g) host.reportLayout(g, { motion: true });
-  }
-  /**
-   * The space `id` asked of the app: the page area it'll have, to go with the request (its windows placed once, there);
-   * null: the page's own. Told as any layout after it (`told`).
-   */
-  function ask(id: string): Geometry | null {
-    const layer = sliding || front ? layerOf(id) : null;
-    if (!layer?.shown) {
-      if (!holding) return null;
-      asked = null;
-      return areaFor(id, null);
-    }
-    asked = layer;
-    holding = true;
-    host.holdLayout(true);
-    sync(layer);
-    return areaFor(id, layer);
-  }
-  function told() {
-    if (asked) tellAsked(); else unhold();
-  }
-
-  /** The page's state or its page changed: what's on screen drawn again. */
-  function stateChanged() {
-    for (const l of layers) if (l.shown) {
-      sync(l);
-      if (sliding && l.slot && !l.slot.panes.every((p) => p.isConnected)) rest(l);
-    }
-    // (Another space shown meanwhile, not by a slide: its own drawing.)
-    if (front && !sliding && live().space !== front.space) release();
-    else home();
-  }
-  /** What's in front goes, the page's own drawing under it (a slide on from it: once that has landed, `home`). */
-  function release() {
-    if (sliding) return;
-    clearTimeout(frontTimer!);
-    if (gliding) clearTimeout(gliding.timer);
-    gliding = front = null;
-    high = 0;
-    cover();
+  /** Nothing over the page any more. */
+  function rest() {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer!);
+    clearTimeout(wholeTimer!);
+    frame = 0;
+    begin = null;
+    const over = !!stack.length;
+    aim = null;
+    whole = taken = false;
+    conceal(false);
     for (const l of layers) hide(l);
-    while (layers.length > LAYERS) drop(layers[layers.length - 1]);
+    stack = [];
+    stands = null;
+    if (over) cameIn?.(null);
+    const wasHeld = held;
     unhold();
+    if (wasHeld) remeasure(); // (its last layout before the follow is over)
+    moved();
+    unpicture();
+    tell(null);
+    while (layers.length > LAYERS) drop(layers[layers.length - 1]);
+  }
+  function unpicture() {
+    if (!pictured) return;
+    pictured = false;
+    picture?.end();
   }
 
-  // The landed layer is a drawing: a press meanwhile isn't one on the page's own under it.
+  /** The slide settles toward the space `id`: its drawing up to date and painted, out of sight still. */
+  function arm(id: string | null | undefined) {
+    seen();
+    const layer = aim ? null : drawing(id);
+    if (!layer) return;
+    show(layer);
+    hovered(layer);
+  }
+  /** The element of a drawing at a point (it takes no pointer itself). */
+  function under({ el, root }: Layer, x: number, y: number) {
+    el.style.pointerEvents = 'auto';
+    el.removeAttribute('inert');
+    const at = root.elementFromPoint(x, y);
+    el.style.pointerEvents = 'none';
+    el.setAttribute('inert', '');
+    return at;
+  }
+  // (What lights up under the pointer is lit in it too, or it came on all at once as the page drew the theme.)
+  function hovered(layer: Layer) {
+    const at = pointer();
+    layer.hover = markHover(layer.hover, at && under(layer, ...at));
+  }
+
+  /**
+   * The space `id`'s own theme comes in over the page: on its way, or in already (true); false: it's the page's own, or
+   * not read yet.
+   */
+  function come(id: string | null | undefined): boolean {
+    const theme = otherTheme(id);
+    if (aim && aim.space === id && aim.theme.id === theme) return true;
+    const layer = theme ? drawing(id) : null;
+    if (!layer || !id) { back(); return false; }
+    cancelAnimationFrame(frame);
+    clearTimeout(timer!);
+    clearTimeout(wholeTimer!);
+    tell(null);
+    // (One on its way before it stays as it is, under this one.)
+    for (const l of stack) if (l !== layer) bring(l, inAt(l), 0);
+    if (!layer.shown) { show(layer); hovered(layer); }
+    for (const l of layers) if (l !== layer && l.shown && !stack.includes(l)) hide(l);
+    stack = [...stack.filter((l) => l !== layer), layer];
+    stack.forEach((l, i) => { l.el.style.zIndex = String(LOW + i); });
+    aim = layer;
+    whole = false;
+    begin = () => {
+      begin = null;
+      clearTimeout(timer!);
+      const how = less() ? 'fade' : style();
+      if (picture && !['fade', 'circle', 'off'].includes(how)) return void takeApart(layer, how);
+      const to = measure(layer.runtime), from = measure(null);
+      if (how === 'circle' && from && to) {
+        const c = revealCircle(cardBox(from), cardBox(to), to.container);
+        layer.circle = { ...c, r0: windowThere(layer) ? c.r0 : 0 };
+      }
+      // (At once: the card alone still goes to its place.)
+      const ms = less() ? LESS_MS : how === 'circle' ? REVEAL_MS : BLEND_MS, comes = how === 'off' ? 0 : ms;
+      move(to, less() ? 0 : BLEND_MS);
+      bring(layer, 1, comes);
+      if (!comes) conceal(true);
+      cameIn?.(layer.runtime);
+      go(ms);
+    };
+    // (A split's windows first: SPLIT_MAX_MS.)
+    if (spaceShowsSplit(host.getState(), id) && !(windowsOf === id && windows.length > 1)) timer = setTimeout(() => begin?.(), SPLIT_MAX_MS);
+    else begin();
+    return true;
+  }
+
+  // One of the app's effects (CoverEffects.swift): its picture of the theme before goes up, this one stands whole under it,
+  // and the picture is taken apart. The card keeps its place, the picture's own, until about half of that has come apart,
+  // then goes to its own (moved at once, or once it had all gone, it was seen in the other theme: 2026-12-09).
+  async function takeApart(layer: Layer, how: string) {
+    const up = await picture!.show().catch(() => false);
+    if (aim !== layer || whole) { if (up === true) picture!.end(); return; }
+    const from = measure(null), to = measure(layer.runtime), ms = BLEND_MS;
+    pictured = up === true;
+    move(to, ms, pictured ? Infinity : undefined);
+    bring(layer, 1, pictured ? 0 : ms);
+    if (pictured) conceal(true);
+    cameIn?.(layer.runtime);
+    go(pictured ? WHOLE_MAX_MS : ms);
+    if (!pictured) return;
+    const circle = from && to ? revealCircle(cardBox(from), cardBox(to), to.container) : { x: 0, y: 0, r0: 0, r1: 0 };
+    const mine = picture!.reveal(circle, revealDuration(how), how).then(unpicture, unpicture);
+    await Promise.race([picture!.underway?.().catch(() => false), mine]);
+    if (aim !== layer || whole || !way) return;
+    way.at = performance.now();
+    go(ms);
+  }
+
+  /** What's over the page goes back, from as far in as it is: the page's own drawing is under it. */
+  function back() {
+    if (taken) return rest();
+    if (!aim) { if (!stack.length) for (const l of layers) hide(l); return; }
+    const most = Math.max(...stack.map((l) => inAt(l)));
+    aim = null;
+    whole = false;
+    begin = null;
+    clearTimeout(wholeTimer!);
+    tell(null);
+    unpicture();
+    conceal(false);
+    if (!most) return rest();
+    const ms = less() ? LESS_MS : Math.round(60 + BACK_MS * most * 0.7);
+    if (held) move(measure(null), ms);
+    for (const l of stack) bring(l, 0, ms);
+    cameIn?.(null);
+    go(ms);
+  }
+
+  // Whoever waits for the one coming in to be whole (true), or to have turned back (false).
+  let waiting: ((layer: Layer | null) => void)[] = [];
+  function tell(layer: Layer | null) { for (const w of waiting.splice(0)) w(layer); }
+  function arrived(): Promise<boolean> {
+    if (!aim) return Promise.resolve(false);
+    if (whole) return Promise.resolve(true);
+    return new Promise((resolve) => { waiting.push((l) => resolve(!!l)); });
+  }
+
+  /** The page's own drawing drew again (its state, its page, what's typed in the command bar): what's over it follows, or
+   *  goes back where it isn't its space's any more. */
+  function follow() {
+    if (taken) return;
+    // (While it slides in still, the page shows the space it left.)
+    if (aim && (otherTheme(aim.space) !== aim.theme.id || (!sliding && live().space !== aim.space))) return back();
+    const was = aim && drawnOf.get(aim);
+    for (const l of layers) if (l.shown) sync(l);
+    if (!way || !aim || drawnOf.get(aim) === was) return;
+    const to = measure(aim.runtime);
+    if (to) way.to = to;
+  }
+
+  // Pressed on a drawing: the page's own is under it, laid out another way.
+  let down: Layer | null = null; // (the one the press began on)
   const presses = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const;
-  const swallow = (e: Event) => { if (front && !sliding) { e.preventDefault(); e.stopImmediatePropagation(); } };
-  for (const type of presses) doc.addEventListener(type, swallow, true);
+  function pressed(e: Event) {
+    if (e.type === 'pointerdown') down = begin ? null : aim;
+    if (!aim || (begin && !whole)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type !== 'click' || !e.isTrusted || down !== aim) return;
+    const { clientX: x, clientY: y } = e as MouseEvent;
+    const hit = aim.runtime.view.actionAt(under(aim, x, y));
+    if (hit && PRESSES.has(hit.name)) press(hit.name, hit.arg);
+  }
+  for (const type of presses) doc.addEventListener(type, pressed, true);
 
   return {
-    otherTheme, ready, readThemes, begin, place, shows, drawn, settle, land, settled, ask, told, stateChanged, release,
-    /** The page draws the front space's theme now (`theme`): its own layout told from here, `release` once it's drawn. */
+    otherTheme, early, readThemes, arm, come, arrived, follow,
+    /** The app has said something of the state or of its page (`follow` once the page has drawn it). */
+    stateChanged() { said++; },
+    /** Whether a space's light or dark isn't the page's own: the window turns to it as the app switches. */
+    turns: (id: string | null | undefined) => !!otherTheme(id) && (schemeOf(id!) === 'dark') !== !!pageDark?.matches,
+    /** A slide of the sidebar's begins (what's over the page turns back: the fingers move the page's own), or is over. */
+    slides(on: boolean) {
+      sliding = on;
+      if (on) back();
+      else if (!aim) for (const l of layers) if (!stack.includes(l)) hide(l);
+    },
+    /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
+    still() { if (stack.length) rest(); },
+    /** The theme on its way in, or whole, over the page: its id; null: none. */
+    get theme() { return aim?.theme.id ?? null; },
+    get whole() { return whole; },
+    /** What the page's own drawing, made anew in the theme `theme`, takes the place of: true, it's in front and stays until
+     *  `release`; anything else over the page goes. */
     taking(theme: string) {
-      if (!front || front.theme.id !== theme) return false;
-      cover(false);
-      asked = null;
-      if (holding) { holding = false; host.holdLayout(false); }
+      if (!aim || !whole || aim.theme.id !== theme) { if (stack.length) rest(); return false; }
+      clearTimeout(wholeTimer!);
+      taken = true;
+      conceal(false);
+      unhold();
       return true;
     },
+    release: rest,
+    /** The app's holes for the space it has switched to: a split's windows are there with them. */
     groundHoles(list: readonly PageBox[], fill: boolean) {
       windows = list;
       filled = fill;
-      for (const l of layers) if (l.shown && switchedTo(l)) holesIn(l, list, fill);
+      windowsOf = active(host.getState());
+      if (!aim || windowsOf !== aim.space) return;
+      if (begin && list.length > 1) begin();
+      else if (whole) grounds(aim);
     },
-    /** Whether a space comes in in a drawing of its own (made: `ready`). */
-    has: (id: string | null | undefined) => !!layerOf(id),
-    /** Whether it comes over what's shown as a sheet, which stays as it is under it. */
-    comesOver: (id: string | null | undefined) => parts(id ?? null).sheet,
-    /** The space in front in its own theme, the page's own drawing under it still another's; null: none. */
-    get front() { return front ? { space: front.space, theme: front.theme.id } : null; },
-    /** A click's fade goes on by the clock (`shows` changes though the slide stands). */
-    get timed() { return !!fading; },
-    /** A slide with one of them, or one in front. */
-    get active() { return !!front || (sliding && layers.some((l) => l.shown)); },
+    /** Somebody's there (a touch): the neighbours kept drawn from here. */
+    seen,
     /** The themes drawn here now (kept read while they are). */
     uses: (theme: LoadedTheme) => layers.some((l) => l.theme === theme),
     /** For the tests: each one kept, its layer, its drawing. */
     get layers() { return layers.map((l) => ({ space: l.space, theme: l.theme.id, el: l.el, runtime: l.runtime, shown: l.shown })); },
     destroy() {
-      clearTimeout(frontTimer!);
+      rest();
+      clearTimeout(dropTimer!);
       pageDark?.removeEventListener?.('change', schemeChanged);
-      for (const type of presses) doc.removeEventListener(type, swallow, true);
-      if (gliding) clearTimeout(gliding.timer);
-      gliding = front = null;
-      cover();
-      tell('seen', 'gone');
+      doc.removeEventListener('pointerover', seen, true);
+      for (const type of presses) doc.removeEventListener(type, pressed, true);
       for (const l of [...layers]) drop(l);
-      if (fadeSheet) doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== fadeSheet);
+      if (sheet) doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== sheet);
     },
   };
 }

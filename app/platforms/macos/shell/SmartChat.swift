@@ -263,7 +263,7 @@ private struct ChatView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Smart Intelligence", systemImage: "sparkles").font(.headline)
+                Label("Smart Intelligence", systemImage: "sparkles").ownFont(.headline)
                 Spacer()
                 Button { chat.clear(); typing = true } label: { Image(systemName: "square.and.pencil") }.help("Clear conversation")
                 Button(action: close) { Image(systemName: "xmark.circle.fill") }.help("Close and clear chat")
@@ -280,7 +280,7 @@ private struct ChatView: View {
                 conversation
                 if !chat.notice.isEmpty { Text(chat.notice).foregroundStyle(.secondary) }
                 composer
-                Text("On this Mac only · Closing clears this chat.").font(.caption).foregroundStyle(.secondary)
+                Text("On this Mac only · Closing clears this chat.").ownFont(.caption).foregroundStyle(.secondary)
             } else {
                 Spacer()
                 ContentUnavailableView("On-device AI unavailable", systemImage: "sparkles",
@@ -311,7 +311,7 @@ private struct ChatView: View {
                     ScrollView { Text(verbatim: chat.attachment).textSelection(.enabled) }.frame(maxHeight: 100)
                 }
                 Button { chat.detach() } label: { Image(systemName: "xmark") }.help("Remove text and clear answers")
-            }.font(.caption)
+            }.ownFont(.caption)
             if !chat.usingBrief {
                 Button("Summarize for Brief") { chat.send(summary: true) }
                     .disabled(chat.busy).controlSize(.small)
@@ -325,7 +325,7 @@ private struct ChatView: View {
                 Button("Compare editor") { chat.compare(.editor) }
             }.controlSize(.small).disabled(chat.busy)
             Text("Compare checks the first 1,800 characters again when you return to this panel.")
-                .font(.caption).foregroundStyle(.secondary)
+                .ownFont(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -333,12 +333,12 @@ private struct ChatView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(state.mode == .editor ? "Comparing editor" : "Comparing page", systemImage: "arrow.left.arrow.right")
-                    .font(.headline)
+                    .ownFont(.headline)
                 Spacer()
                 Button("Stop comparing") { chat.detach() }
             }
             Text("Checks the first 1,800 characters on return. Changes can come from anyone.")
-                .font(.caption).foregroundStyle(.secondary)
+                .ownFont(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Check now") { chat.recheck() }
                 if state.change != nil {
@@ -352,16 +352,16 @@ private struct ChatView: View {
 
     @ViewBuilder private func comparisonPreview(_ state: ChatComparison) -> some View {
         if let change = state.change {
-            Text("Earlier").font(.headline)
+            Text("Earlier").ownFont(.headline)
             Text(verbatim: change.before.isEmpty ? "(Empty)" : change.before).foregroundStyle(.secondary)
-            Text("Now").font(.headline)
+            Text("Now").ownFont(.headline)
             Text(verbatim: change.after.isEmpty ? "(Empty)" : change.after)
             if change.shortened {
-                Text("Long change shortened. Only the passages above will be summarized.").font(.caption)
+                Text("Long change shortened. Only the passages above will be summarized.").ownFont(.caption)
             }
             Button("Summarize changes") { chat.send(summary: true) }.disabled(chat.busy)
         } else {
-            Text("Starting excerpt").font(.headline)
+            Text("Starting excerpt").ownFont(.headline)
             Text(verbatim: state.original.text.isEmpty ? "(Empty)" : state.original.text)
         }
     }
@@ -373,7 +373,7 @@ private struct ChatView: View {
                     if let comparison = chat.comparison {
                         comparisonPreview(comparison)
                     } else if chat.turns.isEmpty && chat.pending.isEmpty {
-                        Text("What would you like to know?").font(.title3.bold())
+                        Text("What would you like to know?").ownFont(.title3, .bold)
                         Text(chat.attachment.isEmpty ? "Only the title is included. Attach a passage or paste text to ask about its details." : "Review the excerpt above before sending. Changing it starts a new conversation.")
                             .foregroundStyle(.secondary)
                         if !chat.attachment.isEmpty {
@@ -392,7 +392,7 @@ private struct ChatView: View {
                                 Button(turn.saved ? "Added to Brief" : "Add to Brief") { chat.saveSummary(turn.id) }
                                     .disabled(chat.busy || turn.saved)
                                 Text(turn.saved ? "Added to this space. Manage retention in Brief." : "Check the summary first. Only the summary and source title will be added. This space’s Brief retention setting applies.")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .ownFont(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -411,10 +411,10 @@ private struct ChatView: View {
             if !chat.busy && !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if chat.draft.count <= 1800 && chat.comparison == nil {
                     Button("Use as passage") { chat.useDraft(); expanded = true }
-                        .buttonStyle(.link).font(.caption).help("Replace the attachment and clear earlier answers")
+                        .buttonStyle(.link).ownFont(.caption).help("Replace the attachment and clear earlier answers")
                 }
                 if chat.draft.count > 1200 {
-                    Text(chat.comparison == nil ? "Limit questions to 1,200 characters and passages to 1,800." : "Limit questions to 1,200 characters.").font(.caption).foregroundStyle(.red)
+                    Text(chat.comparison == nil ? "Limit questions to 1,200 characters and passages to 1,800." : "Limit questions to 1,200 characters.").ownFont(.caption).foregroundStyle(.red)
                 }
             }
             HStack(alignment: .bottom) {
@@ -426,8 +426,8 @@ private struct ChatView: View {
                 } else {
                     Button { chat.send() } label: { Image(systemName: "arrow.up.circle.fill") }.disabled(!chat.canSend).help("Send question")
                 }
-            }.buttonStyle(.plain).font(.body).padding(10)
-                .background(.background, in: RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(.plain).ownFont(.body).padding(10)
+                .ownCard(RoundedRectangle(cornerRadius: 12).fill(.background))
         }
     }
 }
@@ -438,7 +438,7 @@ final class SmartChatPanel: NSPanel {
     var dismissed: (() -> Void)?
     override var canBecomeKey: Bool { true }
 
-    init(_ model: SmartChat, beside parent: NSWindow) {
+    init(_ model: SmartChat, beside parent: NSWindow, look: OwnLook? = nil) {
         chat = model
         let area = parent.frame.insetBy(dx: 14, dy: 14)
         let width = min(380, area.width)
@@ -452,13 +452,14 @@ final class SmartChatPanel: NSPanel {
         level = parent.level
         collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
         minSize = NSSize(width: 320, height: 400)
-        contentView = NSHostingView(rootView: ChatView(chat: model) { [weak self] in self?.close() })
+        contentView = NSHostingView(rootView: ChatView(chat: model) { [weak self] in self?.close() }.owned(look, ground: .clear))
         contentView?.wantsLayer = true
-        contentView?.layer?.cornerRadius = 16
+        contentView?.layer?.cornerRadius = look.map { min($0.r, 24) } ?? 16
         contentView?.layer?.masksToBounds = true
         contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         isOpaque = false
         backgroundColor = .clear
+        appearance = look?.appearance
     }
 
     func checkSource() { if !chat.current() { close() } }
@@ -549,7 +550,7 @@ extension Shell {
             self.briefSettings.activity.save(space: source.space, title: source.title, text: text, at: self.library.now())
             self.briefSettings.morning.publish(self)
         }
-        let panel = SmartChatPanel(model, beside: controller.panel)
+        let panel = SmartChatPanel(model, beside: controller.panel, look: controller.look)
         chatPanel = panel
         panel.dismissed = { [weak self, weak panel] in
             if self?.chatPanel === panel { self?.chatPanel = nil }

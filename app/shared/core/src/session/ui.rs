@@ -12,6 +12,7 @@ use super::target::Target;
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
+use crate::library::actions::undo;
 
 /// Safari's default engine, Google's.
 pub const GOOGLE: &str = "https://www.google.com/search?client=safari&rls=en&q=%s&ie=UTF-8&oe=UTF-8";
@@ -71,8 +72,7 @@ fn fetch_json(f: &suggest::Fetch) -> Value {
 }
 
 /// The requests the UI makes that need nothing here (its scroll, the copy's own waking).
-pub const QUIET: &[&str] =
-    &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab", "noticeAction"];
+pub const QUIET: &[&str] = &["sidebarScroll", "setSidebarScroll", "wakeSleeping", "windowState", "cancelNewTab"];
 
 /// The first `n` characters of a text as Swift's `prefix(_:)` counts them (whole characters: a scalar that extends the
 /// one before it stays with it).
@@ -153,7 +153,29 @@ impl Core {
         }
         let ok = || json!({ "route": "answer", "value": { "ok": true, "result": true } });
         let none = || json!({ "route": "none" });
-        let perform = |action: &str, p: Object| json!({ "route": "perform", "action": action, "payload": p });
+        // (An edit the person asked for, marked as theirs with its window: it can be undone, library/actions/undo.rs. What
+        // the session does by itself never is. `words`, `group`: the page's own, for one of its own that spans requests.)
+        let said = payload.remove("undo");
+        let mark = |action: &str| -> Option<Value> {
+            let word = |k: &str| said.as_ref().and_then(|u| json::string(u.get(k))).filter(|w| !w.is_empty());
+            let words = word("words");
+            if words.is_none() && !undo::TAKEN.contains(&action) {
+                return None;
+            }
+            let mut out = json!({ "window": window });
+            for (key, value) in [("words", words), ("group", word("group"))] {
+                if let Some(value) = value {
+                    out[key] = value.into();
+                }
+            }
+            Some(out)
+        };
+        let perform = |action: &str, mut p: Object| {
+            if let Some(mark) = mark(action) {
+                p.insert("undo".into(), mark);
+            }
+            json!({ "route": "perform", "action": action, "payload": p })
+        };
         match kind {
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
@@ -202,12 +224,22 @@ impl Core {
                 }
                 return perform("newTab", p.as_object().cloned().unwrap_or_default());
             }
+            // (The page's address edited, ⌘L: to an address, or a search's, in the page's own tab.)
+            "navigateTab" => {
+                let query = payload.remove("query");
+                let query = trimmed(json::string(query.as_ref()).unwrap_or(""));
+                if !query.is_empty() {
+                    payload.insert("url".into(), self.search_address(query).into());
+                    payload.insert("title".into(), query.into());
+                }
+            }
             // What's typed in the palette (each change): the engine's suggestions for it (suggest.rs), known at once
             // in the answer, else asked of the engine by the shell (`fetch`) and pushed to the page when it answers.
             "search.suggest" => {
                 let typed = json::string(payload.get("query")).unwrap_or("");
                 let on = self.ports.settings().get("searchSuggestions").and_then(Value::as_bool) != Some(false);
                 let Some(window) = window else { return none() };
+                self.engine_in_use();
                 let ask = self.suggest.borrow_mut().ask(window, typed, on);
                 let mut result = json!({ "engine": self.engine_json(), "on": on });
                 // Independent of history and online suggestions. Only the local
@@ -236,6 +268,8 @@ impl Core {
             // A row picked in the command bar, and Settings' "Clear what the command bar learned": the library
             // object's (library/learned.rs, beside its files, never in its set), through the edits' path.
             "palettePicked" | "paletteForget" => {}
+            // The person's last change undone (library/actions/undo.rs): the library object's too.
+            "undo" => {}
             // Margin's history (library/history.rs): the command bar's search of it, a row's ✕, Settings' Clear
             // History…: the library object's, through the edits' path. A visit is the session's only (visits.rs,
             // from a copy's push under its rules): never a page's.
@@ -274,19 +308,38 @@ impl Core {
                 }
                 return none();
             }
-            // (A browser of the person's quit as they answered, said by the platform: outside.rs.)
+            // (A browser of the person's asked to quit as they chose, and gone, said by the platform: outside.rs.)
+            "outside.quitting" => {
+                self.outside_stage(
+                    json::string(payload.get("browser")).unwrap_or(""),
+                    json::string(payload.get("why")),
+                );
+                return none();
+            }
             "outside.gone" => {
                 self.outside_gone(json::string(payload.get("browser")).unwrap_or(""));
+                return none();
+            }
+            // (The card of an item that couldn't be shown: asked for again by its button, or by the platform once what was
+            // in the way, `why`, is put right: failed.rs.)
+            "failed.retry" => {
+                if let Some(w) = self.ports.window(window) {
+                    self.retry_failed(w);
+                }
+                return none();
+            }
+            "failed.over" => {
+                self.failed_over(json::string(payload.get("why")).unwrap_or(""), json::string(payload.get("browser")));
+                return none();
+            }
+            // (A button of a notice a copy said about a page: route.rs `copy_notice`.)
+            "noticeAction" => {
+                self.notice_action(&payload);
                 return none();
             }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();
-                return ok();
-            }
-            // (The safari-restart notice's answer, its button's or its going unanswered: restart.rs.)
-            "safariRestart" => {
-                self.safari_restart_answer(json::string(payload.get("action")).unwrap_or(""));
                 return ok();
             }
             "startup.skip" => {
@@ -299,9 +352,10 @@ impl Core {
                 self.call_flow(None, "openLauncher", args);
                 return none();
             }
-            "addFavorite" => {
+            "addFavorite" | "clearToday" => {
                 // (Which favorites it joins: the person's setting, whatever the page sent; the library takes the
-                // scope from it and the window's space (library.ts addFavorite), never a scope a page names.)
+                // scope from it and the window's space (library.ts addFavorite), never a scope a page names. Clear: the
+                // ones the sidebar shows, whose pages it leaves.)
                 let settings = self.ports.settings();
                 let scope = if settings.get("favoritesScope").and_then(Value::as_str) == Some("profile") {
                     "profile"
@@ -389,15 +443,23 @@ impl Core {
         perform(kind, payload)
     }
 
-    /// A search's address: the engine macOS's record names (suggest.rs), else Google's, as Safari's default
-    /// (`search_url`). Never guessed.
+    /// The engine searches go to: the one Settings names (`searchWith`), else the one macOS's record does (suggest.rs).
+    fn engine_in_use(&self) -> Option<&'static suggest::Engine> {
+        let settings = self.ports.settings();
+        let chosen = settings.get("searchWith").and_then(Value::as_str).and_then(suggest::engine_named);
+        let mut suggest = self.suggest.borrow_mut();
+        suggest.choose(chosen);
+        suggest.engine()
+    }
+
+    /// A search's address: that engine's, else Google's, as Safari's default (`search_url`). Never guessed.
     pub(crate) fn search_address(&self, query: &str) -> String {
-        search_url(query, self.suggest.borrow().engine().map(|e| e.search))
+        search_url(query, self.engine_in_use().map(|e| e.search))
     }
 
     /// The palette's engine as the page takes it (`{ id, name }`; null: none known).
     fn engine_json(&self) -> Value {
-        self.suggest.borrow().engine().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
+        self.engine_in_use().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
     }
 
     /// macOS's web search record read (`Input::SearchEngine`): the engine it names, logged when it changes.
@@ -434,7 +496,10 @@ impl Core {
     /// list as its own (`of`: that window, its own item in front, kept on its card while another hosts too: so its row stays
     /// highlighted, its split laid out, ready for when it's in front again); without one, the window hosting.
     pub(crate) fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        let carded: Option<i64> = self.outside.borrow().keys().chain(self.minimized.borrow().keys()).min().copied();
+        let carded: Option<i64> = {
+            let (outside, minimized, failed) = (self.outside.borrow(), self.minimized.borrow(), self.failed.borrow());
+            outside.keys().chain(minimized.keys()).chain(failed.keys()).min().copied()
+        };
         let (window, front, mut listed) = self.read(|s| {
             let window = of
                 .or(s.hosting_window)

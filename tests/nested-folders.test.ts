@@ -34,7 +34,7 @@ test('M2.2 nested folders: the tree flattens in order and the menu enforces the 
   s.folders[0].open = false;
   const closed = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.ok(menuItems({ kind: 'pin', id: 'p-deep' }, { state: s, space: closed.space })
-    .some(i => i.label === 'Move to 📁 Depth 0 › Depth 1 › Depth 2'));
+    .some(i => i.label === 'Move to Depth 0 › Depth 1 › Depth 2'));
 });
 
 test('M2.2 nested folders: collapsing an ancestor hides its descendants except the active pin, peeking under it', () => {

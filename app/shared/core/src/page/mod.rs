@@ -3,7 +3,7 @@
 //! page object). What its page card shows and when, where the hosted windows show through and what's around them, how
 //! it's kept in front of them, and the page area its page's layout makes:
 //!
-//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`, `outside`): hosting, with a window hosted and ready
+//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`, `outside`, `failed`): hosting, with a window hosted and ready
 //!   (no slow step, no show under way) `shown`, else `loading`; not hosting, its card when its item is in another
 //!   window, else the launcher (`empty`). Into `loading` from neither `loading` nor `elsewhere`, for a show not known to
 //!   be slow, what's drawn stays for the loader's grace (a deadline: the caller's one timer calls `grace_over` then);
@@ -77,6 +77,8 @@ pub enum PageState {
     /// Its item's app is open outside Margin with a window of the person's (Tirth, 2026-12-07): the card says so, with
     /// Open in Margin, which takes that window in (session/outside.rs).
     Outside,
+    /// Its item couldn't be shown: the card says so, why in plain words, and the one thing that helps (session/failed.rs).
+    Failed,
 }
 
 impl PageState {
@@ -88,6 +90,7 @@ impl PageState {
             PageState::Elsewhere => "elsewhere",
             PageState::Minimized => "minimized",
             PageState::Outside => "outside",
+            PageState::Failed => "failed",
         }
     }
 }
@@ -240,15 +243,22 @@ pub struct Page {
     minimized: Option<String>,
     minimized_app: Option<String>,
     minimized_restorable: bool,
-    /// `setOutside`'s card: the item whose app is open outside Margin, and its app.
+    /// `setOutside`'s card: the item whose app is open outside Margin, its app, and what its quit is waiting for.
     outside: Option<String>,
     outside_app: Option<String>,
+    outside_why: Option<String>,
+    /// `setFailed`'s card: the item that couldn't be shown, its app, and why (a code the page has the words for).
+    failed: Option<String>,
+    failed_app: Option<String>,
+    failed_why: Option<String>,
     stuck: Option<String>,
     state: PageState,
     loader: Option<String>,
     loader_app: Option<String>,
     /// What the page was told of the minimized card's way back (`minimized_restorable`): its change alone is news too.
     loader_restorable: bool,
+    /// The outside or failed card's `why`, as the page was told it.
+    loader_why: Option<String>,
     grace_until: Option<f64>,
     page_rect: Option<Rect>,
     page_radius: f64,
@@ -334,11 +344,16 @@ impl Page {
             minimized_restorable: false,
             outside: None,
             outside_app: None,
+            outside_why: None,
+            failed: None,
+            failed_app: None,
+            failed_why: None,
             stuck: None,
             state: PageState::Empty,
             loader: None,
             loader_app: None,
             loader_restorable: false,
+            loader_why: None,
             grace_until: None,
             page_rect: None,
             page_radius: 0.0,
@@ -734,10 +749,10 @@ impl Page {
         true
     }
 
-    /// The loader says the browser's copy is slow: loading the item being shown (not an engine's slow step, not
-    /// Margin's start), its copy slow.
+    /// The loader says the browser's copy is slow: loading the item being shown (not Margin's start), its copy slow, or
+    /// not linked yet a while into its window's open.
     pub fn copy_slow(&self) -> bool {
-        self.copy_slow && self.state == PageState::Loading && self.loading.is_none() && !self.starting()
+        self.copy_slow && self.state == PageState::Loading && !self.starting()
     }
 
     /// `setElsewhere`'s card (its item in another Margin window, or parked; None: none). False: nothing new.
@@ -766,14 +781,35 @@ impl Page {
         true
     }
 
-    /// `setOutside`'s card (its item's app is open outside Margin; None: none). False: nothing new.
-    pub fn set_outside(&mut self, label: Option<&str>, app: Option<&str>) -> bool {
-        if label == self.outside.as_deref() && app == self.outside_app.as_deref() {
+    /// `setOutside`'s card (its item's app is open outside Margin; None: none), and what the quit asked of it is waiting
+    /// for (`quitting`, `asking`; None: not asked). False: nothing new.
+    pub fn set_outside(&mut self, label: Option<&str>, app: Option<&str>, why: Option<&str>) -> bool {
+        let why = label.and(why);
+        if label == self.outside.as_deref() && app == self.outside_app.as_deref() && why == self.outside_why.as_deref()
+        {
             return false;
         }
         self.outside = label.map(str::to_owned);
         self.outside_app = label.and(app).map(str::to_owned);
+        self.outside_why = why.map(str::to_owned);
         true
+    }
+
+    /// `setFailed`'s card (its item couldn't be shown; None: none), and why (session/failed.rs). False: nothing new.
+    pub fn set_failed(&mut self, label: Option<&str>, app: Option<&str>, why: Option<&str>) -> bool {
+        let why = label.and(why);
+        if label == self.failed.as_deref() && app == self.failed_app.as_deref() && why == self.failed_why.as_deref() {
+            return false;
+        }
+        self.failed = label.map(str::to_owned);
+        self.failed_app = label.and(app).map(str::to_owned);
+        self.failed_why = why.map(str::to_owned);
+        true
+    }
+
+    /// Why, on the outside or the failed card (a code the page has the words for); None: the card says none, or no such card.
+    pub fn card_why(&self) -> Option<&str> {
+        self.loader_why.as_deref()
     }
 
     /// The minimized card's window can be brought back (its click shown): only while the card is up.
@@ -939,6 +975,8 @@ impl Page {
                 PageState::Minimized
             } else if self.outside.is_some() {
                 PageState::Outside
+            } else if self.failed.is_some() {
+                PageState::Failed
             } else {
                 PageState::Empty
             }
@@ -963,6 +1001,7 @@ impl Page {
             && (self.state != PageState::Elsewhere || self.elsewhere.is_some() && self.showing_pace == Pace::Quick)
             && self.state != PageState::Minimized
             && self.state != PageState::Outside
+            && self.state != PageState::Failed
             && self.loading.is_none()
             && self.showing_pace != Pace::Slow
             && !self.copy_slow
@@ -988,18 +1027,26 @@ impl Page {
             PageState::Elsewhere => (self.elsewhere.as_deref(), self.elsewhere_app.as_deref()),
             PageState::Minimized => (self.minimized.as_deref(), self.minimized_app.as_deref()),
             PageState::Outside => (self.outside.as_deref(), self.outside_app.as_deref()),
+            PageState::Failed => (self.failed.as_deref(), self.failed_app.as_deref()),
             _ => (None, None),
         };
         let restorable = state == PageState::Minimized && self.minimized_restorable;
+        let why = match state {
+            PageState::Outside => self.outside_why.as_deref(),
+            PageState::Failed => self.failed_why.as_deref(),
+            _ => None,
+        };
         let changed = state != self.state
             || label != self.loader.as_deref()
             || app != self.loader_app.as_deref()
-            || restorable != self.loader_restorable;
+            || restorable != self.loader_restorable
+            || why != self.loader_why.as_deref();
         if changed {
-            let (label, app) = (label.map(str::to_owned), app.map(str::to_owned));
+            let (label, app, why) = (label.map(str::to_owned), app.map(str::to_owned), why.map(str::to_owned));
             self.loader = label;
             self.loader_app = app;
             self.loader_restorable = restorable;
+            self.loader_why = why;
         }
         self.state = state;
         Applied { changed, shown: state == PageState::Shown }

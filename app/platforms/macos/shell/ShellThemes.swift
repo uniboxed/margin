@@ -410,9 +410,14 @@ extension Shell {
     }
 
     // Something of Margin's that needed it active is over (a picker, the quit prompt): the app shown in the window
-    // hosting gets the activation back (MarginWindowController `keysBack`; nothing if nothing's shown).
+    // hosting gets the activation back (MarginWindowController `keysBack`). Nothing shown: only the keys, to the window
+    // whose panel wants them still.
     func keysBackToShown(_ why: String) {
-        guard let windows = marginWindows, let w = hosted?.hostingWindow.flatMap({ id in windows.controllers.first { $0.id == id } }) else { return }
+        guard let windows = marginWindows else { return }
+        guard let w = hosted?.hostingWindow.flatMap({ id in windows.controllers.first { $0.id == id } }) else {
+            windows.controllers.first { $0.pageWantsKeyboard }?.keysAgain()
+            return
+        }
         w.keysBack(why)
     }
 }

@@ -246,8 +246,12 @@ impl Core {
     }
 
     /// Asked once whether Margin should be the default browser (the settings say whether it is, and whether it was
-    /// asked): the `default-browser` notice in a Margin window (None: the front one).
+    /// asked): the `default-browser` notice in a Margin window (None: the front one). Never before something of the
+    /// person's has been shown in this run: at a first start the space being named was asked over.
     pub(crate) fn ask_default_browser(&self, window: Option<i64>) {
+        if self.read(|s| s.shown.is_empty()) {
+            return;
+        }
         let settings = self.ports.settings();
         let is_default = settings.get("defaultBrowser").and_then(Value::as_bool);
         let asked = settings.get("defaultBrowserAsked").and_then(Value::as_bool) == Some(true);

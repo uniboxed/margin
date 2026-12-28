@@ -13,7 +13,8 @@ use crate::geometry::Rect;
 impl Page {
     /// The page card's state for its page (MarginWindowController `pageStateJSON`): its state, the loader's words
     /// (null: none), the loader's app (`bundleId`, only with one), `starting` while Margin starts, what's wrong at the
-    /// start (`stuck`, only while starting), and `slow` while the browser's copy is slow.
+    /// start (`stuck`, only while starting), `slow` while the browser's copy is slow, and `why` on the outside and the
+    /// failed card.
     pub fn state_message(&self) -> String {
         let starting = self.starting();
         let mut o = String::with_capacity(128);
@@ -40,6 +41,10 @@ impl Page {
         }
         if self.minimized_restorable() {
             o.push_str(",\"restorable\":true");
+        }
+        if let Some(why) = self.card_why() {
+            o.push_str(",\"why\":");
+            ns_string(&mut o, why);
         }
         o.push('}');
         o
@@ -291,11 +296,20 @@ mod tests {
 
         // (Its app open outside Margin: `outside`, its name and app, never `restorable`.)
         let mut p = Page::new(0.12, START);
-        assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes")));
+        assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes"), None));
         p.settle(1.0);
         assert_eq!(
             p.state_message(),
             r#"{"type":"pageState","state":"outside","label":"Notes","bundleId":"com.apple.Notes"}"#
+        );
+
+        // (Couldn't be shown: `failed`, its name and app, and why, a code the page has the words for.)
+        let mut p = Page::new(0.12, START);
+        assert!(p.set_failed(Some("Notes"), Some("com.apple.Notes"), Some("window")));
+        p.settle(1.0);
+        assert_eq!(
+            p.state_message(),
+            r#"{"type":"pageState","state":"failed","label":"Notes","bundleId":"com.apple.Notes","why":"window"}"#
         );
     }
 

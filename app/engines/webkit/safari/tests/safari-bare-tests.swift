@@ -96,7 +96,7 @@ func safariBareTests() {
     check("safari bare: an earlier marker's value kept (what's saved now may be the damage)", again.shown == [v6: true, v4: true], "\(again.shown)")
     check("safari bare: the marker read back as written", SafariBare.Marker(m.plist) == m && SafariBare.Marker(nil) == nil && SafariBare.Marker(["at": 1.0]) == nil)
 
-    let suite = "margin-safari-bare-tests-\(UUID().uuidString)"
+    let suite = testSuite("safari-bare")
     if let defaults = UserDefaults(suiteName: suite) {
         defer { defaults.removePersistentDomain(forName: suite) }
         var prefs: [String: Any] = [
