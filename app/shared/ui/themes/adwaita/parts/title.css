@@ -33,6 +33,11 @@
   .adwaita .margin-sidebar .space-title:not(:hover) .title-chevron:not(:focus-visible, [aria-expanded="false"]) { width: 0; margin: 0; overflow: hidden; }
   .arcadia.adwaita:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title::before { flex-basis: 34px; }
 }
+/* (At the narrowest on the right the window's buttons leave no room for a name: it's in the switcher at the bottom. Renamed, it has its menu's room.) */
+@container (max-width: 64px) {
+  .adwaita .margin-sidebar .space-title .title:not(.m-renaming) { display: none; }
+  .adwaita .margin-sidebar .space-title:has(.m-renaming) .title-more { display: none; }
+}
 .adwaita .margin-sidebar .space-title .title.m-renaming { text-overflow: clip; }
 .arcadia.adwaita[m-starting] .space-title .title { width: 76px; height: 12px; border-radius: 6px; background: var(--press); color: transparent; }
 .arcadia.adwaita[m-starting] .space-title :is(.title-chevron, .title-more) { visibility: hidden; }

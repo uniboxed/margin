@@ -13,7 +13,7 @@
 .adwaita .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .arcadia.adwaita .library svg.k-i { flex: none; width: 16px; height: 16px; }
 .adwaita .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.adwaita .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; outline: none; background: var(--k-page); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-line); --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); --active: var(--k-active); --field: var(--k-field); --field-hover: var(--k-field-hover); }
+.adwaita .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; outline: none; background: var(--k-page); color: var(--k-surface-fg); box-shadow: -1px 0 var(--k-line), 0 -1px var(--k-line); --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); --active: var(--k-active); --field: var(--k-field); --field-hover: var(--k-field-hover); }
 .adwaita .lib-head { flex: none; margin: 0; padding: 0 12px; overflow: hidden; font-size: 14px; font-weight: 700; line-height: 46px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .adwaita .lib-top { flex: none; display: flex; gap: 6px; padding: 0 12px 12px; }
 .adwaita .lib-search { flex: 1; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 34px; padding: 0 9px; border-radius: 9px; background: var(--field); }
@@ -101,7 +101,7 @@
 /* The sidebar at the right. */
 .arcadia.adwaita[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.adwaita[data-side="right"] .lib-rail { left: auto; right: 0; }
-.arcadia.adwaita[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; }
+.arcadia.adwaita[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; box-shadow: 1px 0 var(--k-line), 0 -1px var(--k-line); }
 .arcadia.adwaita[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); }
 .arcadia.adwaita.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
@@ -111,7 +111,7 @@
 .arcadia.adwaita[m-page-toolbar] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc(var(--width) - 7px - var(--controls-r)); width: var(--controls-r); gap: 0; }
 .arcadia.adwaita[m-page-toolbar]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
 .arcadia.adwaita[m-page-toolbar][data-side="right"] .library > .window-controls { left: auto; right: 7px; }
-.arcadia.adwaita[m-page-toolbar] .library:has(> .window-controls:not(:empty)) :is(.lib-rail, .lib-main) { padding-top: 47px; }
+.arcadia.adwaita[m-page-toolbar] .library:has(> .window-controls:not(:empty)) :is(.lib-rail, .lib-main) { top: 47px; }
 /* A card dragged among the others (Margin's drag): over them, and they make room. */
 .adwaita.m-drag-space, .adwaita.m-drag-space * { cursor: grabbing; }
 .adwaita.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--card-shadow), 0 8px 22px rgb(0 0 6 / 20%); }

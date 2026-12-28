@@ -14,6 +14,9 @@
 .arcadia.adwaita[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--out); }
 .arcadia.adwaita.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .arcadia.adwaita .margin-sidebar { transition: none !important; } }
+/* (Over a framed page it lies on the frame too: the page's own line stops at it.) */
+.arcadia.adwaita[data-sidebar="peek"] .card-edge { clip-path: inset(-2px -2px -2px calc(var(--width) - var(--card-left))); }
+.arcadia.adwaita[data-side="right"][data-sidebar="peek"] .card-edge { clip-path: inset(-2px calc(var(--width) - var(--card-left)) -2px -2px); }
 /* Two spaces blended (a swipe between them): Margin draws the color under it. */
 .arcadia.adwaita[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 .arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
