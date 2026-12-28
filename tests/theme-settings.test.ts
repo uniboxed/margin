@@ -127,6 +127,13 @@ test('Remove asks first, in Margin\'s words around the theme\'s name', () => {
   assert.equal(p.id, 'remove-theme:mine');
   assert.equal(p.text, 'Remove “Mine”? Windows using it go back to Arcadia.');
   assert.deepEqual(p.actions.map((a) => a.id), ['remove', 'cancel']);
+  // (Margin.app's own window, a theme per space: which spaces change, to what, and what becomes of the theme.)
+  const says = (names: string[], entry: object = {}) => removePrompt('removeTheme:mine', [{ ...LIST[0], ...entry }], { names, next: 'Material' })!.text;
+  assert.equal(says(['Work']), 'Remove “Mine”? Work uses it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['Work', 'Studio']), 'Remove “Mine”? Work and Studio use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['A', 'B', 'C'], { linked: true }), 'Remove “Mine”? A, B and C use it and will change to Material. Its folder stays where it is.');
+  assert.equal(says([...'ABCDEF']), 'Remove “Mine”? 6 spaces use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says([], { store: {} }), 'Remove “Mine”? You can get it again from the theme store.');
   assert.equal(removePrompt('removeTheme:arcadia', LIST), null);
   assert.equal(removePrompt('removeTheme:nope', LIST), null);
   assert.equal(removePrompt('theme', LIST), null);
