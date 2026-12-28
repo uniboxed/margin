@@ -2050,7 +2050,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'menu.open': {
         const box = info?.element?.getBoundingClientRect?.();
         // The space's menu (a button beside its name, at the sidebar's top): the space in front's, under the button.
-        // "add" (the bottom bar's "+"): above it.
+        // "add" (the bottom bar's "+"): above it; under it where a theme has that bar in the window's upper half.
         if (arg === 'preview') {
           if (!ui.peek || ui.peek.littleArc) return false;
           return behaviors.menus.open({ kind: 'preview' }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, {});
@@ -2065,7 +2065,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
           if (!ui.newSpace) return false;
           return behaviors.menus.open({ kind: 'profile', id: null }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
         }
-        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: box.top } : { x: 0, y: 0 }, { above: true });
+        const above = !box || box.top + box.bottom >= win.innerHeight;
+        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: above ? box.top : box.bottom } : { x: 0, y: 0 }, { above });
       }
       case 'menu.run': return behaviors.menus.run(arg);
       case 'menu.close': behaviors.menus.close(); return true;

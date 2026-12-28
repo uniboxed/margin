@@ -717,11 +717,12 @@ export function installToolbar(rt: Rt) {
         const left = Math.max(6, Math.min(from, width - popup.offsetWidth - 6));
         // Keep the anchor in place as extra commands or a long list of
         // extensions appear. In short windows the list scrolls instead.
-        if (compact) {
-          const below = Math.floor(height - rect.bottom * k - 18);
-          popup.style.maxHeight = below >= 180 ? below + 'px' : '';
-        }
-        const top = Math.max(6, Math.min(rect.bottom * k + (compact ? 12 : 5), height - popup.offsetHeight - 6));
+        // (Over its button where a theme has the address low in the window.)
+        const gap = compact ? 12 : 5;
+        const below = Math.floor(height - rect.bottom * k - gap - 6), over = Math.floor(rect.top * k - gap - 6);
+        const up = below < 180 && over > below;
+        if (compact) popup.style.maxHeight = Math.max(below, over) >= 180 ? (up ? over : below) + 'px' : '';
+        const top = Math.max(6, Math.min(up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap, height - popup.offsetHeight - 6));
         popup.style.left = Math.round(left) + 'px';
         popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');

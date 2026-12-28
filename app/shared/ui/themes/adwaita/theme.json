@@ -1,11 +1,11 @@
 {
   "format": 2,
   "id": "adwaita",
-  "name": "Adwaita",
+  "name": "GNOME",
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Flat, calm and centered",
-  "description": "GNOME’s look: a plain gray sidebar, a white header bar, round-cornered rows and a switch for your spaces.",
+  "description": "A plain gray sidebar, a white header bar, round-cornered rows and a switch for your spaces.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Inter.txt. Icons: CC0 1.0, see icons/LICENSE-GnomeIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

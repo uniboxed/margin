@@ -757,7 +757,7 @@ func hostedScenario() async {
               after4.count == n4 + 1 && after4.last?["id"] as? String == "blocks" && after4.last?["picture"] as? String == "cover" && c.cover.shows == covers4 + 1 && gone,
               "\(after4.suffix(2)) covers \(c.cover.shows - covers4)")
       } else {
-        check("De Stijl's package beside the app's page (dist/webkit/themes/blocks)", false, themes.path)
+        check("Mondrian's package beside the app's page (dist/webkit/themes/blocks)", false, themes.path)
       }
       // ---- a swipe begun while a theme is on its way (2026-12-09, Tirth: swiping fast back and forth, it slowed down and
       // stopped between spaces): the theme gives way, its runtime (the swipe's) kept, drawn once the swipe has landed ----

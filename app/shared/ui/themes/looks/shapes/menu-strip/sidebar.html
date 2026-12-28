@@ -1,0 +1,22 @@
+<!-- A row of menus across the window's top, after the window's buttons, with the address at its end. -->
+<aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <div class="strip">
+    <!-- part: top -->
+    <button class="strip-menu docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="space">{{space.name}}</button>
+    <button class="strip-menu docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="add">New</button>
+    <button class="strip-menu docked-only" m-action="library.open">Library</button>
+    <button class="strip-menu docked-only" m-action="settings.open">Settings</button>
+    <!-- part: address -->
+  </div>
+  <!-- part: favorites -->
+  <!-- part: create-space -->
+  <div class="space-pane">
+    <!-- part: title -->
+    <m-editor class="editor-slot"></m-editor>
+    <!-- part: rows -->
+  </div>
+  <!-- part: player -->
+  <!-- part: update -->
+  <!-- part: bottom -->
+  <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+</aside>
