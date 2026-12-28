@@ -20,11 +20,11 @@
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 6px 5px 26px; }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .fav-root { grid-column: 1 / -1; margin-left: -23px; }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile { position: relative; display: grid; place-items: center; height: 30px; border-radius: 0; }
-.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .look-name { display: none; }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .look-name { position: absolute; inset: 0; max-width: none; padding: 0; opacity: 0; }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile:is(:hover, :focus-visible) { background: var(--face); box-shadow: var(--thin-up); }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile.active { background: var(--dither); box-shadow: var(--thin-down); }
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .drift-dot { position: absolute; right: 4px; top: 4px; margin: 0; }
-.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; margin: 0; background: var(--list); box-shadow: 0 0 0 1px var(--twig); }
+.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; z-index: 1; right: 0; bottom: 0; width: 16px; height: 16px; margin: 0; background: var(--list); box-shadow: 0 0 0 1px var(--twig); }
 .arcadia.gray .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg.k-i { width: 14px; height: 14px; }
 .gray .favorites.m-drop-into { outline: 1px dotted var(--words); outline-offset: -4px; }
 .gray .favorites-drop { display: none; }
