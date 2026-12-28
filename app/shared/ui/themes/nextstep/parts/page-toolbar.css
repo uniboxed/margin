@@ -18,6 +18,8 @@
 /* The slim one: the address in the bar's middle, 260 px at least where there's room. */
 .arcadia.nextstep[m-page-toolbar="compact"] m-page-toolbar .m-tool-url { min-width: min(260px, 40cqw); justify-content: center; }
 .arcadia.nextstep[m-page-toolbar="compact"] m-page-toolbar > div { gap: 1px; }
+/* (The link's key is wider than the room left for one: the address is what's in the middle.) */
+.arcadia.nextstep[m-page-toolbar="compact"] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -24px; }
 .arcadia.nextstep[m-page-toolbar="compact"] m-page-toolbar > div:last-child { gap: 1px; padding-right: 4px; }
 .arcadia.nextstep[m-page-toolbar="compact"] m-page-toolbar [data-tool="copy"] { margin: 0; }
 /* A page being worked on: a dark strip, the address in the green of a display. */
