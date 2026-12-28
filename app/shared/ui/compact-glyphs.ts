@@ -84,6 +84,11 @@ export const menuGlyphs = {
   profile: line('M7.5 7a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0ZM3.5 20Q4 14 12 14q8 0 8.5 6 0 1.5-2 1.5h-13q-2 0-2-1.5Z', 1.9),
   grid: line(tab + 'M12 4.5v15M3.3 12h17.4'),
   layout: line(tab + 'M12 4.5v15'),
+  // (A split's layouts, and where a pane moves.)
+  columns: line(tab + 'M9.1 4.5v15M14.9 4.5v15', 1.9), rows: line(tab + 'M3.3 9.5h17.4M3.3 14.5h17.4', 1.9),
+  main: line(tab + 'M13.6 4.5v15M13.6 12h7.1', 1.9), stacked: line(tab + 'M3.3 12h17.4'),
+  left: line('M21.2 12H2.8M10 4.8 2.8 12l7.2 7.2', 2.2), right: move,
+  up: line('M12 21.2V2.8M4.8 10 12 2.8l7.2 7.2', 2.2), down: line('M12 2.8v18.4M4.8 14l7.2 7.2 7.2-7.2', 2.2),
   ask: line('M12 3.4c5.6 0 9.5 3.2 9.5 7.6s-3.9 7.6-9.5 7.6q-1.5 0-2.9-.3L4.4 20.9l.7-4.2Q2.5 14.4 2.5 11C2.5 6.6 6.4 3.4 12 3.4ZM8 11v.2m4-.2v.2m4-.2v.2', 1.9),
   detach: line('M8.6 4.5H4q-2 0-2 2v11q0 2 2 2h4.6q1.6 0 1.6-2v-11q0-2-1.6-2ZM15.4 4.5H20q2 0 2 2v11q0 2-2 2h-4.6q-1.6 0-1.6-2v-11q0-2 1.6-2Z', 1.8),
 };

@@ -82,6 +82,10 @@
 <g id="reset"><path fill="currentColor" stroke="none" d="M18,28A12,12,0,1,0,6,16v6.2L2.4,18.6,1,20l6,6,6-6-1.4-1.4L8,22.2V16H8A10,10,0,1,1,18,26Z"/></g>
 <g id="open"><path fill="currentColor" stroke="none" d="M26,28H6a2.003,2.003,0,0,1-2-2V6A2.003,2.003,0,0,1,6,4H16V6H6V26H26V16h2V26A2.003,2.003,0,0,1,26,28ZM20 2 20 4 26.586 4 18 12.586 19.414 14 28 5.414 28 12 30 12 30 2 20 2z"/></g>
 <g id="grid"><path fill="currentColor" stroke="none" d="M12,4H6A2,2,0,0,0,4,6v6a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V6A2,2,0,0,0,12,4Zm0,8H6V6h6ZM26,4H20a2,2,0,0,0-2,2v6a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,8H20V6h6ZM12,18H6a2,2,0,0,0-2,2v6a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V20A2,2,0,0,0,12,18Zm0,8H6V20h6ZM26,18H20a2,2,0,0,0-2,2v6a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V20A2,2,0,0,0,26,18Zm0,8H20V20h6Z"/></g>
+<g id="columns"><path stroke-width="2" d="M3 5h26v22H3ZM12 5v22M20 5v22"/></g>
+<g id="rows"><path stroke-width="2" d="M3 5h26v22H3ZM3 12.3h26M3 19.7h26"/></g>
+<g id="main"><path stroke-width="2" d="M3 5h26v22H3ZM18 5v22M18 16h11"/></g>
+<g id="stacked"><path stroke-width="2" d="M3 5h26v22H3ZM3 16h26"/></g>
 <g id="detach"><path fill="currentColor" stroke="none" d="M15 4H17V28H15zM10,7V25H4V7h6m0-2H4A2,2,0,0,0,2,7V25a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V7a2,2,0,0,0-2-2ZM28,7V25H22V7h6m0-2H22a2,2,0,0,0-2,2V25a2,2,0,0,0,2,2h6a2,2,0,0,0,2-2V7a2,2,0,0,0-2-2Z"/></g>
 <g id="collapse"><path fill="currentColor" stroke="none" d="M26,20H6a2,2,0,0,0-2,2v4a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V22A2,2,0,0,0,26,20Zm0,6H6V22H26ZM17 7.828 19.586 10.414 21 9 16 4 11 9 12.414 10.414 15 7.828 15 14 4 14 4 16 28 16 28 14 17 14 17 7.828z"/></g>
 <g id="expand"><path fill="currentColor" stroke="none" d="M4 18 15 18 15 24.172 12.414 21.586 11 23 16 28 21 23 19.586 21.586 17 24.172 17 18 28 18 28 16 4 16 4 18zM26,4H6A2,2,0,0,0,4,6v4a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,6H6V6H26Z"/></g>
