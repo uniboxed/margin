@@ -56,5 +56,7 @@
 /* The Brief: a notice as Settings', without the directory. */
 .arcadia.crowd .brief-page { box-sizing: border-box; height: 100%; max-width: none; margin: 0; padding: 30px 34px 40px; overflow-y: auto; overscroll-behavior: none; background: var(--k-page); color: var(--k-fg); font: 500 15px/21px var(--k-font); }
 .arcadia.crowd .brief-page > * { max-width: 760px; margin-left: 0; margin-right: 0; }
+.arcadia.crowd .brief-page .settings-form .setting-group { margin: 0; padding: 0; border-top: 0; font: inherit; }
+.arcadia.crowd .brief-page .settings-form .setting-group + .setting-group { margin-top: 30px; }
 @media (max-width: 560px) { .arcadia.crowd .brief-page { padding: 20px 16px 32px; } }
 @media (prefers-contrast: more) { .launcher-query::placeholder { color: #ffffff; } }
