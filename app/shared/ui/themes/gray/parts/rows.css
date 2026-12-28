@@ -32,6 +32,7 @@
 .gray .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) .title { flex: 0 1 auto; min-width: 0; padding: 1px 4px 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover .title { background: var(--k-hover); }
+.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active .title { background: var(--face); outline: 1px dotted var(--words); outline-offset: -1px; }
 .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible .title { outline: 1px dotted var(--words); outline-offset: -1px; }
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row).behind .title { background: var(--face); }
 .gray .margin-sidebar :is(.tab, .pin)[m-selected] > .title { background: var(--navy); color: var(--navy-words); }

@@ -81,5 +81,8 @@
  "tooltips": {
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
   "[m-kind]": "one kind of tip for everything, yellow"
+ },
+ "top": {
+  "prefers-reduced-motion": "its buttons go down at once and come up at once, as in Windows 95, so nothing moves to be made still"
  }
 }

@@ -17,6 +17,8 @@
   --list: light-dark(#ffffff, #1b1b1d);
   --navy: var(--accent);
   --navy-words: var(--on-accent);
+  /* Navy as a mark on the face, with no words on it (a bar's blocks, the split's frame): lighter in dark, where navy sinks into the face. */
+  --mark-navy: light-dark(var(--navy), color-mix(in srgb, var(--navy) 50%, #ffffff));
   --dots: #ffff80;
   --off: light-dark(#6a6a6a, #48484d);
   --tip: light-dark(#ffffe1, #3f3c22);
@@ -35,7 +37,7 @@
   --rh: round(var(--k-row), 2px);
   --etched: linear-gradient(var(--lo) 1px, var(--hi) 1px 2px, transparent 2px) no-repeat;
   /* An hourglass of 32, row by row (a picture can't be named in a theme's sheet but from its package). */
-  --glass: linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 0px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 4px, #ffd95e 4px 28px, #000000 28px 30px, transparent 30px 32px) 0 2px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 4px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 26px, #000000 26px 28px, transparent 28px 32px) 0 6px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 8px, #008080 8px 24px, #ffffff 24px 26px, #000000 26px 28px, transparent 28px 32px) 0 8px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 10px, #008080 10px 22px, #ffffff 22px 26px, #000000 26px 28px, transparent 28px 32px) 0 10px / 32px 2px no-repeat, linear-gradient(90deg, transparent 6px, #000000 6px 8px, #ffffff 8px 12px, #008080 12px 20px, #ffffff 20px 24px, #000000 24px 26px, transparent 26px 32px) 0 12px / 32px 2px no-repeat, linear-gradient(90deg, transparent 8px, #000000 8px 10px, #ffffff 10px 14px, #008080 14px 18px, #ffffff 18px 22px, #000000 22px 24px, transparent 24px 32px) 0 14px / 32px 2px no-repeat, linear-gradient(90deg, transparent 10px, #000000 10px 12px, #ffffff 12px 14px, #008080 14px 18px, #ffffff 18px 20px, #000000 20px 22px, transparent 22px 32px) 0 16px / 32px 2px no-repeat, linear-gradient(90deg, transparent 8px, #000000 8px 10px, #ffffff 10px 14px, #008080 14px 18px, #ffffff 18px 22px, #000000 22px 24px, transparent 24px 32px) 0 18px / 32px 2px no-repeat, linear-gradient(90deg, transparent 6px, #000000 6px 8px, #ffffff 8px 14px, #008080 14px 18px, #ffffff 18px 24px, #000000 24px 26px, transparent 26px 32px) 0 20px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 14px, #008080 14px 18px, #ffffff 18px 26px, #000000 26px 28px, transparent 28px 32px) 0 22px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 12px, #008080 12px 20px, #ffffff 20px 26px, #000000 26px 28px, transparent 28px 32px) 0 24px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 8px, #008080 8px 24px, #ffffff 24px 26px, #000000 26px 28px, transparent 28px 32px) 0 26px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 28px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 4px, #ffd95e 4px 28px, #000000 28px 30px, transparent 30px 32px) 0 30px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 32px / 32px 2px no-repeat;
+  --glass: linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 0px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 4px, #ffd95e 4px 28px, #000000 28px 30px, transparent 30px 32px) 0 2px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 4px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 26px, #000000 26px 28px, transparent 28px 32px) 0 6px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 8px, #000080 8px 24px, #ffffff 24px 26px, #000000 26px 28px, transparent 28px 32px) 0 8px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 10px, #000080 10px 22px, #ffffff 22px 26px, #000000 26px 28px, transparent 28px 32px) 0 10px / 32px 2px no-repeat, linear-gradient(90deg, transparent 6px, #000000 6px 8px, #ffffff 8px 12px, #000080 12px 20px, #ffffff 20px 24px, #000000 24px 26px, transparent 26px 32px) 0 12px / 32px 2px no-repeat, linear-gradient(90deg, transparent 8px, #000000 8px 10px, #ffffff 10px 14px, #000080 14px 18px, #ffffff 18px 22px, #000000 22px 24px, transparent 24px 32px) 0 14px / 32px 2px no-repeat, linear-gradient(90deg, transparent 10px, #000000 10px 12px, #ffffff 12px 14px, #000080 14px 18px, #ffffff 18px 20px, #000000 20px 22px, transparent 22px 32px) 0 16px / 32px 2px no-repeat, linear-gradient(90deg, transparent 8px, #000000 8px 10px, #ffffff 10px 14px, #000080 14px 18px, #ffffff 18px 22px, #000000 22px 24px, transparent 24px 32px) 0 18px / 32px 2px no-repeat, linear-gradient(90deg, transparent 6px, #000000 6px 8px, #ffffff 8px 14px, #000080 14px 18px, #ffffff 18px 24px, #000000 24px 26px, transparent 26px 32px) 0 20px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 14px, #000080 14px 18px, #ffffff 18px 26px, #000000 26px 28px, transparent 28px 32px) 0 22px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 12px, #000080 12px 20px, #ffffff 20px 26px, #000000 26px 28px, transparent 28px 32px) 0 24px / 32px 2px no-repeat, linear-gradient(90deg, transparent 4px, #000000 4px 6px, #ffffff 6px 8px, #000080 8px 24px, #ffffff 24px 26px, #000000 26px 28px, transparent 28px 32px) 0 26px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 28px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 4px, #ffd95e 4px 28px, #000000 28px 30px, transparent 30px 32px) 0 30px / 32px 2px no-repeat, linear-gradient(90deg, transparent 2px, #000000 2px 30px, transparent 30px 32px) 0 32px / 32px 2px no-repeat;
   --dither: repeating-conic-gradient(var(--hi) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px;
   /* What the looks' shared rules read (looks/base.css). */
   --k-font: Tahoma, "MS Sans Serif", Geneva, Verdana, system-ui, sans-serif;
@@ -94,7 +96,7 @@
   --k-lead: 0px;
   --k-address-h: 26px;
   --k-address: calc(100vw - var(--k-start) - 6px);
-  --k-title-bar: block;
+  --k-title-bar: flex;
   --k-drag: block;
   --k-drag-h: var(--k-caption);
   --k-drag-x: 76px;
@@ -107,6 +109,8 @@
 /* ---- What every window of it is made of ---------------------------------------------------------------------------- */
 /* A window: its raised frame, a navy caption with its picture, words and buttons. */
 .gray .g-win { padding: 3px; background: var(--face); box-shadow: var(--frame-up); color: var(--words); font: 12px/16px var(--k-font); }
+/* A picture's own desktop, dark where the window's is. */
+.gray svg .on-desk { fill: var(--desk); }
 .gray .g-cap { flex: none; display: flex; align-items: center; gap: 5px; height: 22px; margin: 0; padding: 0 2px 0 4px; background: var(--navy); color: var(--navy-words); font: 700 12px/22px var(--k-font); }
 .gray .g-cap > svg:first-child { flex: none; width: 16px; height: 16px; }
 .gray .g-cap > .g-name { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; }
@@ -157,16 +161,7 @@
 .gray .resizer::after { top: 0; bottom: 0; right: 4px; width: 4px; border-radius: 0; background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
 .gray .resizer:is(:hover, .m-resizing)::after { opacity: .55; }
 .arcadia.gray[data-side="right"] .resizer::after { right: auto; left: 4px; }
-/* The title bar and the toolbar. */
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { background: linear-gradient(var(--navy), var(--navy)) no-repeat 3px 3px / calc(100% - 6px) 22px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
-.gray .look-caption { justify-self: start; align-self: start; max-width: calc(100% - 100px); margin-top: 3px; padding-left: 9px; color: var(--navy-words); font: 700 12px/22px var(--k-font); }
-.arcadia.gray[data-mode="windowed"] .look-caption { padding-left: 74px; }
-.gray .margin-sidebar .top :is(.nav, .keep-open) { width: 32px; height: 30px; margin: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--k-fg); }
-.gray .margin-sidebar .top :is(.nav, .keep-open):enabled:hover { background: var(--lit); }
-.gray .margin-sidebar .top :is(.nav, .keep-open):active { box-shadow: var(--pressed); }
-.arcadia.gray .margin-sidebar :is(.bar-button, .nav, .keep-open)::before { content: none; }
-.gray .margin-sidebar .top :is(.toggle-icon, .nav:not(.loading) .nav-icon, .nav.loading .nav-stop) { opacity: 1; }
+.arcadia.gray .margin-sidebar .bar-button::before { content: none; }
 .gray .margin-sidebar .space-pane { margin-bottom: 6px; padding: 0 3px 3px; background: var(--list); box-shadow: inset 1px 0 var(--lo), inset -1px -1px var(--hi), inset 2px 0 var(--dk), inset -2px -2px var(--lt); }
 .gray .margin-sidebar:not(:has(> .favorites)) .space-pane { padding-top: 3px; box-shadow: var(--down); }
 

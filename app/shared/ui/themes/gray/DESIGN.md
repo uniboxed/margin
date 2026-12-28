@@ -29,11 +29,11 @@ The model is Windows 95 as it shipped in August 1995, drawn anew: no artwork, ic
 
 | Part | After |
 |---|---|
-| window, top, address | a window's caption and Explorer's toolbar with its Address field |
+| top, address | a window's caption with the page's icon and title, Explorer's toolbar with its Address field; out over the page the sidebar is a window of its own |
 | favorites, title, rows | Explorer's tree: three branches, dotted lines, boxes with + and −, a scroll bar when it's needed |
 | bottom | the taskbar: a button that opens a menu upward, a button for each space, a sunken field at the end |
 | palette | Run, over Find's list with its columns |
-| menu, tooltips | the system's own; access letters underlined, a black arrow for a list |
+| menu, tooltips | the system's own; access letters underlined, a black arrow for a list; + opens the taskbar button's menu, large icons beside a band with the name |
 | prompt, notice | a message box over the screen dithered as Shut Down had it; a small box with the bubble |
 | toast, update | a yellow tip; a button that opens to a window |
 | settings, settings-form | a property sheet on the desktop, with Display Properties' monitor, group boxes, check boxes, spin boxes |

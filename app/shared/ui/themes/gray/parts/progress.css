@@ -3,11 +3,11 @@
 .gray .loader { position: absolute; top: 0; left: 50%; width: 132px; height: 8px; margin-left: -66px; overflow: hidden; background: var(--face); box-shadow: var(--thin-down); opacity: 0; visibility: hidden; pointer-events: none; }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader { top: 3px; }
 .arcadia.gray.loading .loader { opacity: 1; visibility: visible; }
-.gray .loader-bar { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 34px; background: repeating-linear-gradient(90deg, var(--navy) 0 6px, transparent 6px 7px); }
+.gray .loader-bar { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 34px; background: repeating-linear-gradient(90deg, var(--mark-navy) 0 6px, transparent 6px 7px); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.gray.loading .loader-bar { animation: gray-run 1.4s steps(24) infinite; } }
 @keyframes gray-run { from { transform: translateX(-35px); } to { transform: translateX(133px); } }
 .gray .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; padding-bottom: 5px; background: var(--face); box-shadow: var(--up); color: var(--words); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
-.gray .gesture::before { content: ""; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 4px; background: var(--navy); transform: scaleX(var(--g)); transform-origin: 0 0; }
+.gray .gesture::before { content: ""; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 4px; background: var(--mark-navy); transform: scaleX(var(--g)); transform-origin: 0 0; }
 .arcadia.gray .gesture svg.k-i { width: 16px; height: 16px; }
 .gray .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
 .gray .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 48px), -50%); }

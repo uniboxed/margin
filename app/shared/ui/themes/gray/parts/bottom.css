@@ -17,7 +17,7 @@
 .gray .chip.active .chip-in { padding: 1px 5px 0 7px; }
 .gray .chip.active { font-weight: 700; }
 .gray .chip:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
-.gray .chip.m-drop-into { outline: 2px solid var(--navy); outline-offset: -2px; }
+.gray .chip.m-drop-into { outline: 2px solid var(--mark-navy); outline-offset: -2px; }
 @container (max-width: 58px) {
   .gray .chip .chip-in { padding: 0; }
   .gray .chip .look-name { display: none; }

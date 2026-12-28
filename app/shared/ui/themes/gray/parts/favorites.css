@@ -11,7 +11,7 @@
 .gray .favorite-tile.active > .look-name { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
 .gray .favorite-tile:focus-visible { outline: 0; }
 .gray .favorite-tile:focus-visible > .look-name { outline: 1px dotted var(--words); outline-offset: -1px; }
-.gray .favorite-tile > .drift-dot { flex: none; order: -1; width: 5px; height: 5px; margin: 0 -7px 0 0; background: var(--navy); }
+.gray .favorite-tile > .drift-dot { flex: none; order: -1; width: 5px; height: 5px; margin: 0 -7px 0 0; background: var(--mark-navy); }
 .gray .favorite-tile.muted > .avatar { opacity: .65; }
 /* More than six: their pictures four side by side, the one in front pressed in. */
 .gray .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 6px 5px 26px; }

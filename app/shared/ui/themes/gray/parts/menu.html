@@ -2,6 +2,8 @@
   <template m-part="menu">
     <m-for each="menu.panels" as="panel">
       <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+        <!-- Margin's name up the band of the menu of what can be made, where Windows had its own (drawn, no word to read). -->
+        <m-if test="menu.arc"><svg class="menu-band" viewBox="0 0 21 72" aria-hidden="true"><path transform="translate(0 70) rotate(-90)" d="M3 15.5V4l5 7 5-7v11.5M24.5 7v8.5M24.5 11.2a4.1 4.1 0 1 1-8.2 0a4.1 4.1 0 1 1 8.2 0M30 7v8.5M30 11.5q0-4.3 4.5-4.3M46 7v8.8q0 3.5-4.1 3.5q-2.2 0-3.7-1.1M46 11.2a4.1 4.1 0 1 1-8.2 0a4.1 4.1 0 1 1 8.2 0M51.5 7v8.5M51.5 2.6v2.2M57 7v8.5M57 11.2q0-4 3.7-4q3.7 0 3.7 4v4.3"></path></svg></m-if>
         <m-for each="panel.items" as="i">
           <m-if test="i.separator">
             <div class="menu-separator" role="separator"></div>
