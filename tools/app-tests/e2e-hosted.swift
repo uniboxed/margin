@@ -724,7 +724,7 @@ func hostedScenario() async {
           !document.documentElement.hasAttribute('m-theme-motion'), !(document.documentElement.getAttribute('style') ?? '').includes('--m-theme'),
           !(page?.getAttribute('style') ?? '').includes('!important'), running.length === 0],
           running: running.map((a) => { const e = a.effect, t = e?.target;
-            return [a.animationName ?? a.transitionProperty ?? 'script', e?.pseudoElement ?? '', t?.localName, t?.getAttribute('class'), 'in', t?.parentElement?.getAttribute('class'), a.playState, a.currentTime].join(' '); }) };
+            return [a.animationName ?? a.transitionProperty ?? 'script', e?.pseudoElement ?? '', t?.localName, t?.getAttribute('class'), 'in', t?.parentElement?.getAttribute('class'), a.playState, a.currentTime, 'of', e?.getComputedTiming().endTime].join(' '); }) };
         """) as? JSONObject
       let clean = atEnd?["clean"] as? [Bool] ?? []
       let narrow = await slot()
