@@ -68,10 +68,10 @@ const LINED = new Set(['pixel', 'blocks', 'gray']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero', 'metro', 'shadcn',
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'aero', 'metro', 'shadcn', 'aqua',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray',
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);

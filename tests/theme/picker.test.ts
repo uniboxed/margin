@@ -413,6 +413,7 @@ for (const [engineName, engine] of ENGINES) {
       // Margin's panel.
       const OWN: Record<string, { variant: string, sliders: string[][] } | null> = {
         arcadia: null,
+        aqua: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         'my-theme': { variant: 'cells', sliders: [] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },

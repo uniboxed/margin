@@ -48,9 +48,9 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
-          // (Metro's player is a tile, its title always there, no taller under the pointer; Pixel's a cassette, a dot and a half taller.)
-          const tile = (id as string) === 'metro', [strip, open] = tile ? [64, 64] : (id as string) === 'pixel' ? [36, 72] : [33, 66];
-          assert.equal(await page.locator('.mini-title').isVisible(), tile);
+          // (A look's player can be of its own height, and one whose title is always there no taller under the pointer: at rest, open.)
+          const [strip, open] = ({ metro: [64, 64], aqua: [40, 40], pixel: [36, 72] } as Record<string, number[]>)[id] ?? [33, 66];
+          assert.equal(await page.locator('.mini-title').isVisible(), strip === open);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height];

@@ -1,0 +1,56 @@
+/* The words of a setting end where its control starts, all down the pane; what goes without a word (a check box with its
+   own after it, a button) starts there too. */
+.aqua .settings-form { --half: 46%; container-type: inline-size; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.aqua .settings-page .settings-form { padding: 14px 18px 18px; border-radius: 5px; background: light-dark(rgb(0 0 0 / 3.5%), rgb(0 0 0 / 14%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 42%)), 0 1px var(--rim); }
+.aqua .settings-form .group-label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 18px 0 6px; font: 700 13px/18px var(--k-font); }
+.aqua .settings-form .group-label::after { content: ""; flex: 1; height: 1px; background: var(--groove); box-shadow: 0 1px var(--rim); }
+.aqua .settings-form .setting-group:first-child > .group-label { padding-top: 0; }
+.aqua .settings-form .setting-group:not(:first-child) > .setting-rows:first-child { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--groove); }
+.aqua .settings-form .setting { display: grid; grid-template-columns: var(--half) minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 30px; padding: 3px 0; }
+.aqua .settings-form .setting > .label { grid-column: 1; text-align: right; overflow-wrap: anywhere; }
+.aqua .settings-form .setting > .control { grid-column: 2; display: flex; min-width: 0; }
+.aqua .settings-form .setting > .help { grid-column: 2; margin: 3px 0 5px; color: var(--k-muted); font-size: 11.5px; line-height: 15px; }
+.aqua .settings-form .setting > .help.error { color: light-dark(#b3170c, #ff8d82); }
+.aqua .settings-form .setting.check { grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; padding-left: calc(var(--half) + 10px); }
+.aqua .settings-form .setting.check > .label { grid-column: 2; grid-row: 1; text-align: left; }
+.aqua .settings-form .setting.check > .control { grid-column: 1; grid-row: 1; }
+.aqua .settings-form .setting.disabled { opacity: .5; }
+.aqua .settings-form .setting.joined { margin-top: -5px; }
+.aqua .settings-form .setting.info { display: flex; align-items: flex-start; gap: 7px; min-height: 0; margin: 0; padding: 5px 0 5px calc(var(--half) + 10px); color: var(--k-muted); font-size: 11.5px; line-height: 15px; }
+.aqua .settings-form .setting.info.ready { color: var(--k-fg); font-size: 13px; line-height: 18px; }
+.arcadia.aqua .settings-form svg.ready-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; color: light-dark(#2f7d1c, #8fdc72); }
+/* A push button. */
+.aqua .settings-form .setting-button { min-width: 76px; max-width: 100%; height: 24px; padding: 0 14px; overflow: hidden; border: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.aqua .settings-form .setting-button:active { background: var(--gel-down); }
+.aqua .settings-form .setting-button:disabled { opacity: .5; }
+.aqua .settings-form .setting-button:focus-visible { outline: 0; box-shadow: var(--glow); }
+/* A check box: clear gel, blue once it is on, its check black and out over the corner. */
+.aqua .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
+.aqua .settings-form input.toggle:checked { background: var(--blue-gel); box-shadow: var(--blue-shade); }
+.aqua .settings-form input.toggle:checked::before { content: ""; position: absolute; left: 3px; top: -2px; width: 14px; height: 15px; background: light-dark(#0b0c0e, var(--blue-words)); clip-path: path("M0 7.500 2.200 6 5 9.800Q8 3.500 12.500 0L13.500 1Q8.500 6.500 5.500 14Z"); }
+.aqua .settings-form input.toggle:active { filter: brightness(.84); }
+.aqua .settings-form input.toggle:focus-visible { outline: 0; box-shadow: var(--glow); }
+/* Fields. */
+.aqua .settings-form :is(input.number, input.shortcut, textarea) { box-sizing: border-box; height: 24px; margin: 0; padding: 0 7px; border: 0; border-radius: 0; outline: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.aqua .settings-form input.number { width: 74px; }
+.aqua .settings-form input.shortcut { width: 132px; text-align: center; }
+.aqua .settings-form textarea { width: 100%; height: auto; min-height: 66px; padding: 5px 7px; resize: vertical; }
+.aqua .settings-form :is(input.number, input.shortcut, textarea):focus, .aqua .settings-form input.shortcut.recording { box-shadow: var(--well), var(--glow); }
+.aqua .settings-form .setting.stacked { align-items: start; }
+.aqua .settings-form .setting.stacked > .label { padding-top: 5px; }
+/* A color's well: its color in a clear frame. */
+.aqua .settings-form input.color { -webkit-appearance: none; appearance: none; width: 48px; height: 26px; margin: 0; padding: 5px; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
+.aqua .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.aqua .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 42%); }
+.aqua .settings-form input.color:focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua .settings-form .theme-own input.color { opacity: .72; }
+/* A pop-up menu: a clear tube, its end blue with the two triangles. */
+.aqua .settings-form select { -webkit-appearance: none; appearance: none; box-sizing: border-box; max-width: 100%; height: 24px; margin: 0; padding: 0 31px 1px 11px; border: 0; border-radius: 6px; color: var(--gel-words); font: 400 13px/22px var(--k-font); text-overflow: ellipsis; background: var(--popup); box-shadow: var(--gel-shade); }
+.aqua .settings-form select:active { filter: brightness(.86); }
+.aqua .settings-form select:focus-visible { outline: 0; box-shadow: var(--glow); }
+.aqua .settings-form select option { color: var(--k-fg); background: var(--list); }
+@container (max-width: 380px) {
+  .aqua .settings-form .setting:not(.check, .info) { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 5px 0; }
+  .aqua .settings-form .setting:not(.check) > :is(.label, .control, .help) { grid-column: 1; text-align: left; }
+  .aqua .settings-form :is(.setting.check, .setting.info) { padding-left: 0; }
+}
