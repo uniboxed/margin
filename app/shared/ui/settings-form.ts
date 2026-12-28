@@ -17,6 +17,7 @@ import { siteList } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
 import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.ts';
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
+import { DEFAULT_BROWSER } from './platform.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
 import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartState } from './brief-settings.ts';
@@ -321,11 +322,17 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   // Links from other apps in a quick window while the person is elsewhere (`features.quickWindows`, the Mac's own
   // window: margin-core session/quick.rs `QUICK_SETTING`; docs/LINK-ROUTING.md): on unless turned off, as Arc's
   // "Links from other apps open in Little Arc".
+  // (Safari's spaces only, decisions/2026-12-27-links-in-a-spaces-own-browser.md: with none, it's there and says why it does nothing.)
   if (f.quickWindows) {
+    const spaces = Array.isArray(ui.airTraffic?.spaces) ? ui.airTraffic.spaces as { browser?: unknown }[] : [];
+    const inSafari = !spaces.length || spaces.some((sp) => (sp?.browser || DEFAULT_BROWSER) === DEFAULT_BROWSER);
     list.push(field({
       id: 'quickWindows', kind: 'toggle', label: 'Open links from other apps in a quick window',
-      help: 'A link from Mail, Messages or another app opens in a small window of its space’s browser with Margin’s bar, over the app you’re in; Open in (⌘O) moves it into its space. While you’re in Margin, a link opens in a preview instead. Turned off, they open in Margin’s window.',
+      help: inSafari
+        ? 'In a space that uses Safari, a link from Mail, Messages or another app opens in a small window with Margin’s bar, over the app you’re in; Open in (⌘O) moves it into its space. In other spaces, or turned off, it opens in Margin’s window. While you’re in Margin, a link opens in a preview instead.'
+        : 'Quick windows are for spaces that use Safari, and none of yours does. Links from other apps open in Margin’s window.',
       checked: s.quickWindows !== false,
+      disabled: !inSafari,
     }));
   }
   // Margin opening at sign-in (`features.openAtSignIn`; margin-core session/sign_in.rs): the OS's own registration, as
