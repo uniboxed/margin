@@ -1,23 +1,23 @@
 /* Small tiles, 34 high, 4 apart, 4 from the sidebar's edges. As many side by side as Margin balances them, fewer where a tile
    would be narrower than 40. */
-.favorites { --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 4px) / var(--fav-cols, 3) - 0.1px); --fewer: calc((100% - (var(--fav-few, 3) - 1) * 4px) / var(--fav-few, 3) - 0.1px); flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 44px - 4px - 100%) * 999)), 1fr)); gap: 4px; padding: 2px 4px 6px; }
-.favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); background: var(--o-fill); box-shadow: inset 0 0 0 1px var(--o-hair); color: var(--o-fg); text-decoration: none; cursor: default; outline: none; }
-.favorite-tile:hover { background: var(--o-hover); box-shadow: inset 0 0 0 1px var(--o-line); }
-.favorite-tile:active { background: var(--o-press); }
-.favorite-tile.active { background: var(--o-hover); box-shadow: inset 0 0 0 2px var(--o-accent); }
-.favorite-tile:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
-.favorite-tile .avatar { width: 16px; height: 16px; }
-.favorite-tile .avatar.app { width: 22px; height: 22px; }
-.favorite-tile:is(.asleep, .muted) .avatar { opacity: 0.5; }
+:where(.omarchy) .favorites { --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 4px) / var(--fav-cols, 3) - 0.1px); --fewer: calc((100% - (var(--fav-few, 3) - 1) * 4px) / var(--fav-few, 3) - 0.1px); flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 44px - 4px - 100%) * 999)), 1fr)); gap: 4px; padding: 2px 4px 6px; }
+:where(.omarchy) .favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); background: var(--o-fill); box-shadow: inset 0 0 0 1px var(--o-hair); color: var(--o-fg); text-decoration: none; cursor: default; outline: none; }
+:where(.omarchy) .favorite-tile:hover { background: var(--o-hover); box-shadow: inset 0 0 0 1px var(--o-line); }
+:where(.omarchy) .favorite-tile:active { background: var(--o-press); }
+:where(.omarchy) .favorite-tile.active { background: var(--o-hover); box-shadow: inset 0 0 0 2px var(--o-accent); }
+:where(.omarchy) .favorite-tile:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
+:where(.omarchy) .favorite-tile .avatar { width: 16px; height: 16px; }
+:where(.omarchy) .favorite-tile .avatar.app { width: 22px; height: 22px; }
+:where(.omarchy) .favorite-tile:is(.asleep, .muted) .avatar { opacity: 0.5; }
 /* Gone from its own page: the corner turned down. */
-.favorite-tile .drift-dot { position: absolute; top: 0; right: 0; width: 8px; height: 8px; background: var(--o-accent); clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.favorite-tile > .fav-sound { all: unset; position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 24px; height: 24px; }
+:where(.omarchy) .favorite-tile .drift-dot { position: absolute; top: 0; right: 0; width: 8px; height: 8px; background: var(--o-accent); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+:where(.omarchy) .favorite-tile > .fav-sound { all: unset; position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 24px; height: 24px; }
 .arcadia.omarchy .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; }
-.favorite-tile > .fav-sound:hover { background: var(--o-press); }
-.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
-.favorites.m-drop-into { outline: 2px solid var(--o-accent); outline-offset: -2px; }
-.favorites-drop { display: none; }
-:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.favorites-drop-zone { position: absolute; left: 4px; right: 4px; top: 2px; height: var(--k-tile); border: 1px dashed var(--o-line); background: var(--o-fill); }
-.favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--o-accent); background: var(--o-hover); }
-.arcadia.creating .margin-sidebar .favorites { display: none; }
+:where(.omarchy) .favorite-tile > .fav-sound:hover { background: var(--o-press); }
+:where(.omarchy) .favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
+:where(.omarchy) .favorites.m-drop-into { outline: 2px solid var(--o-accent); outline-offset: -2px; }
+:where(.omarchy) .favorites-drop { display: none; }
+:where(.omarchy) :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+:where(.omarchy) .favorites-drop-zone { position: absolute; left: 4px; right: 4px; top: 2px; height: var(--k-tile); border: 1px dashed var(--o-line); background: var(--o-fill); }
+:where(.omarchy) .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--o-accent); background: var(--o-hover); }
+.arcadia:where(.omarchy).creating .margin-sidebar .favorites { display: none; }
