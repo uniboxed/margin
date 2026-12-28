@@ -1,0 +1,100 @@
+<!-- library: a tile of its own beside the page: the sections at the left as a file manager's places, the one shown as a listing with
+     "/" to search it, a status line with the way back under both. Spaces: a workspace each, side by side. -->
+  <m-if test="library.shown">
+    <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- look: controls -->
+      <!-- (Where the sidebar has them, not moving as the Library comes over it.) -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="window-button" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.8 3.8 8.2 8.2M8.2 3.8 3.8 8.2"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 6H8.7"/></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.7 3.4H8.6V5.3M5.3 8.6H3.4V6.7"/><path class="shrink" d="M8.9 5.1H6.9V3.1M3.1 6.9H5.1V8.9"/></svg></button>
+      </m-window-controls>
+      <!-- /look: controls -->
+      <div class="lib-tile">
+      <header class="lib-head"><span class="lib-block"><!-- icon: archive --><svg viewBox="0 0 16 16"></svg><span>Library</span></span><span class="lib-here">{{library.label}}</span></header>
+      <nav class="lib-rail" aria-label="Library sections">
+        <m-for each="library.sections" as="sec">
+          <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}"><m-if test="sec.easels"><!-- icon: easel --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.routing"><!-- icon: route --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.media"><!-- icon: media --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.downloads"><!-- icon: downloads --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.spaces"><!-- icon: spaces --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.boosts"><!-- icon: boost --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.archive"><!-- icon: archive --><svg class="li" viewBox="0 0 16 16"></svg></m-if><span class="lib-label">{{sec.label}}</span></button>
+        </m-for>
+      </nav>
+      <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
+        <m-if test="library.search">
+          <div class="lib-top">
+            <label class="lib-search"><svg class="o-slash" viewBox="0 0 7.8 20" width="7.8" height="20" aria-hidden="true"><path d="M.78 15.93 5.33 3.71H7.02L2.47 15.93Z"></path></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+            <m-if test="library.filter"><button class="lib-filter o-b" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg viewBox="0 0 16 16"></svg><span>Filter</span></button></m-if>
+          </div>
+        </m-if>
+        <m-if test="library.filtering">
+          <div class="lib-ranges">
+            <m-for each="library.ranges" as="range">
+              <button class="lib-range" m-class:active="{{range.active}}" m-attr:aria-pressed="{{range.active}}" m-action="library.filter" m-arg="{{range.id}}">{{range.label}}</button>
+            </m-for>
+          </div>
+        </m-if>
+        <m-if test="library.hasGroups">
+          <div class="lib-list" role="list">
+            <m-for each="library.items" as="r" window>
+              <m-if test="r.day">
+                <h3 class="lib-day">{{r.label}}</h3>
+                <m-else>
+                  <div class="lib-row" role="listitem">
+                    <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
+                      <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                      <span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span>
+                    </a>
+                    <span class="lib-tools"><button class="lib-tool" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><!-- icon: restore --><svg viewBox="0 0 16 16"></svg></button><button class="lib-tool" data-help="Delete" aria-label="Delete" m-action="archive.remove" m-arg="{{r.id}}"><!-- icon: close --><svg viewBox="0 0 16 16"></svg></button></span>
+                  </div>
+                </m-else>
+              </m-if>
+            </m-for>
+            <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
+          </div>
+          <m-else>
+            <m-if test="library.empty">
+              <div class="lib-empty" m-attr:data-icon="{{library.section}}">
+                <div class="lib-empty-line"><m-for each="library.sections" as="sec"><m-if test="sec.active"><m-if test="sec.easels"><!-- icon: easel --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.routing"><!-- icon: route --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.media"><!-- icon: media --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.downloads"><!-- icon: downloads --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.spaces"><!-- icon: spaces --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.boosts"><!-- icon: boost --><svg class="li" viewBox="0 0 16 16"></svg></m-if><m-if test="sec.archive"><!-- icon: archive --><svg class="li" viewBox="0 0 16 16"></svg></m-if></m-if></m-for>
+                <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if></div>
+                <p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><!-- icon: close --><svg class="lib-x" viewBox="0 0 16 16" aria-label="✕"></svg></m-if>{{library.empty.after}}</p>
+                <m-if test="library.empty.search"><button class="lib-further o-b" m-action="library.searchHistory">Search History</button></m-if></div>
+            </m-if>
+          </m-else>
+        </m-if>
+        <!-- Spaces: each on its own wallpaper's color (or its background), its tile as its sidebar has it. -->
+        <m-if test="library.wide">
+          <div class="lib-spaces" role="list" aria-label="Spaces">
+            <m-for each="library.spaces" as="sp">
+              <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
+                <div class="lc-tile">
+                <header class="lc-head" m-drag="space">
+                  <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
+                  <m-if test="sp.hasProfile"><span class="lc-profile"><!-- icon: profile --><svg class="lc-profile-icon" viewBox="0 0 16 16"></svg>{{sp.profile}}</span></m-if>
+                  <button class="lc-edit" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><!-- icon: edit --><svg viewBox="0 0 16 16"></svg></button>
+                </header>
+                <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
+                <div class="lc-list">
+                  <m-for each="sp.pinned" as="r">
+                    <m-if test="r.isFolder">
+                      <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><m-if test="r.emoji"><span class="folder-emoji" m-attr:data-mark="{{r.emoji}}" aria-hidden="true">{{r.emoji}}</span><m-else><span class="folder-icon" aria-hidden="true"><!-- icon: folder+folder-open --><svg viewBox="0 0 16 16"></svg></span></m-else></m-if><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
+                      <m-else>
+                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
+                      </m-else>
+                    </m-if>
+                  </m-for>
+                  <m-if test="sp.hasToday">
+                    <div class="lc-split"><span class="lc-today">Today</span><span class="lc-rule"></span><button class="lc-clear" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}"><!-- icon: archive --><svg viewBox="0 0 16 16"></svg>Clear</button></div>
+                    <m-for each="sp.today" as="t">
+                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
+                    </m-for>
+                  </m-if>
+                </div>
+                <footer class="lc-foot"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"><!-- icon: move-all --><svg viewBox="0 0 16 16"></svg></span><button class="lc-more" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><!-- icon: more --><svg viewBox="0 0 16 16"></svg></button></footer>
+                </div>
+              </section>
+            </m-for>
+          </div>
+        </m-if>
+      </section>
+      <footer class="lib-bottom"><button class="lib-back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg viewBox="0 0 16 16"></svg><span>Back to tabs</span></button><span class="lib-end" aria-hidden="true"></span><span class="lib-status" aria-hidden="true">{{library.label}}</span></footer>
+      </div>
+    </aside>
+  </m-if>

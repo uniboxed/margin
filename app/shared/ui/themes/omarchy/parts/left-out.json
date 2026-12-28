@@ -52,5 +52,15 @@
   },
   "tooltips": {
     "prefers-reduced-motion": "Nothing in it moves"
+  },
+  "library": {
+    "[aria-checked]": "the colors' squares are space-editor.css's, on a card too",
+    "[m-background]": "nothing of its own over a background: the tile is opaque, and the picture lies round it as the wallpaper does",
+    "[m-changed]": "a section's icon doesn't move when it's chosen: nothing in a list does here",
+    "[m-page-slides]": "no shadow between the panel and the page to take away: a gap",
+    "[m-grounded]": "a card's words stand on its own opaque tile, not on the background"
+  },
+  "space-editor": {
+    ":disabled": "every push button's (look.css)"
   }
 }
