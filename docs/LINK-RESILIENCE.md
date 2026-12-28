@@ -190,10 +190,13 @@ platform.
 ### Rules (margin-core `session/start.rs`)
 
 1. **Gate only on what the first thing shown needs.** `resume_last` computes the need from `last_item_of`:
-   - a web item of profile P: wait for P only;
+   - a page of Safari's, of profile P: wait for P only;
+   - a page of a browser with a window per item (Chrome, Edge, Brave, Firefox): no wait at the start screen. Its own show
+     starts that browser and waits for its copy, behind the loader (2026-12-28,
+     decisions/2026-12-28-the-last-page-of-any-browser-at-a-start.md);
    - an app, Margin's own page, or no item (the launcher): no wait at all. The window shows at once.
    The browser's preparation still runs, out of sight, but nothing waits for it.
-2. **Prepare the profile that's needed.** `prepare_browser` prepares the last item's profile when it's a web item,
+2. **Prepare the profile that's needed.** `prepare_browser` prepares the last item's profile when it's a page of Safari's,
    else the space's profile (as today). The window made ready is then the one the first show uses.
 3. **Other profiles link lazily**, on first use through `show_web` → `host` → `ensure_linked_for` (already so). The
    start screen never waits for them.

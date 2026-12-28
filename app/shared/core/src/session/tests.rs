@@ -989,6 +989,8 @@ mod requests_tests;
 
 #[path = "archive_tests.rs"]
 mod archive_tests;
+#[path = "browser_copy_tests.rs"]
+mod browser_copy_tests;
 #[path = "card_tests.rs"]
 mod card_tests;
 #[path = "pip_tests.rs"]

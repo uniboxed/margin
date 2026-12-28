@@ -18,7 +18,7 @@ use std::task::Poll;
 
 use serde_json::{Value, json};
 
-use super::hosting::HostTarget;
+use super::hosting::{BrowserCopy, Ended, HostTarget};
 use super::target::Target;
 use super::{Core, Field, OpenItem, Until, object, swift_int};
 use crate::browsers;
@@ -640,22 +640,27 @@ impl Core {
                 let mut p = if browsers::tabbed(&browser) {
                     self.profile_opened(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
                 } else {
-                    // (None named, where any profile does: the copy linked or started, linked already.)
-                    let (p, linked) = match profile.filter(|p| !p.is_empty()) {
-                        Some(p) => (p, false),
-                        None if self.options.borrow().any_browser_profile => {
-                            match self.any_browser_profile(&browser, self.space_of_item(item).as_deref()).await {
-                                Some(p) => (p, true),
-                                None => return,
-                            }
-                        }
-                        None => return self.note(format!("{item}: no {browser} profile")),
+                    let named = profile.unwrap_or_default();
+                    let its = |p: &str| {
+                        self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.to_string(), browser.clone()));
                     };
-                    self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
-                    if !linked && !self.browser_linked(&p, &browser, self.space_of_item(item).as_deref()).await {
-                        return;
+                    if !named.is_empty() {
+                        its(&named);
+                    } else if !self.options.borrow().any_browser_profile {
+                        return self.note(format!("{item}: no {browser} profile"));
                     }
-                    p
+                    let space = self.space_of_item(item);
+                    let hosts = self.hosts_asked.get();
+                    let ended = || self.wait_ended(w, hosts, self.show_gone(w, item).is_some());
+                    match self.browser_copy(&browser, &named, space.as_deref(), &ended).await {
+                        BrowserCopy::Linked(p) => {
+                            its(&p);
+                            p
+                        }
+                        BrowserCopy::Outside => return self.browser_outside(w, item).await,
+                        BrowserCopy::Ended(Ended::Elsewhere) => return self.waits_for_front(w, item),
+                        BrowserCopy::Unlinked | BrowserCopy::Ended(Ended::Overtaken) => return,
+                    }
                 };
                 // (A browser whose items each have a window of their own: this item's.)
                 let own = self.item_windowed(&p);

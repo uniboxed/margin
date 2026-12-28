@@ -134,7 +134,7 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-outside', 'browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');
@@ -147,7 +147,7 @@ test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happ
   assert.equal(asked('mac'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. macOS asks you to confirm. You can change this in Settings › Browsing.');
   assert.equal(asked('win'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. Windows Settings opens, where you choose Set default. You can change this in Settings › Browsing.');
   assert.equal(asked(undefined), asked('mac'), 'no OS said: the Mac\'s');
-  // Chrome's or Edge's profile Margin couldn't start (margin-core session/hosting.rs browser_linked): the browser's name
+  // Chrome's or Edge's profile Margin couldn't start (margin-core session/hosting.rs browser_copy): the browser's name
   // and the space's filled in.
   assert.match(words.fillNotice(words.NOTICES['browser-profile'].text, { browser: 'Edge', space: 'Work' }), /^Margin couldn’t open the Edge profile of “Work”/);
   assert.match(words.fillNotice(words.NOTICES['browser-start'].text, { browser: 'Chrome', space: 'Work' }), /Chrome/);
@@ -597,6 +597,29 @@ test('Margin.app\'s own question: restart a Safari the person opened; its button
   n.say('theme-failed');
   assert.equal(n.run({ id: shown.at(-1)!.id, closed: true }), true);
   timers.at(-1)!();
+  assert.deepEqual(ran, []);
+});
+
+test('Margin.app\'s own: a page\'s browser open outside Margin; its name in the words and on the button, its Quit told with which browser it is, Not now nothing', () => {
+  const ran: [string, string, unknown][] = [];
+  const shown: (AppNotice | null)[] = [];
+  const timers: (() => void)[] = [];
+  const n = createAppNotices({ show: (v) => shown.push(v), send: () => assert.fail('nothing to the copy'), local: (kind, action, values) => ran.push([kind, action, values?.id]), setTimer: (fn) => timers.push(fn), clearTimer: () => {} });
+  assert.equal(n.push({ type: 'notice', kind: 'browser-outside' }), false, 'not the copy\'s to say');
+  assert.equal(words.isNoticeAction('browser-outside', 'quit'), false, 'nor its to run');
+  assert.equal(n.say('browser-outside', { browser: 'Brave', id: 'brave' }), true);
+  const v = shown.at(-1)!;
+  assert.match(v.text, /^Brave is already open outside Margin\. To show its pages here, Margin has to quit it and start its own\./, 'says why');
+  assert.match(v.text, /Brave’s own windows close, and typed text and downloads there are lost\. Your tabs in Margin stay\.$/, 'says what\'s lost');
+  assert.deepEqual(v.actions.map((a) => [a.id, a.label, a.primary === true]), [['quit', 'Quit Brave', true], ['later', 'Not now', false]]);
+  assert.equal(n.run({ id: v.id, action: 'quit' }), true);
+  assert.deepEqual(ran, [['browser-outside', 'quit', 'brave']]);
+  // Unanswered, or closed: nothing waits on it, so nothing is told.
+  ran.length = 0;
+  n.say('browser-outside', { browser: 'Chrome', id: 'chrome' });
+  timers.at(-1)!();
+  n.say('browser-outside', { browser: 'Chrome', id: 'chrome' });
+  assert.equal(n.run({ id: shown.at(-1)!.id, closed: true }), true);
   assert.deepEqual(ran, []);
 });
 

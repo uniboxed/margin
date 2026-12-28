@@ -41,7 +41,7 @@ extension Shell {
     }
 
     // The browser chosen in Settings › Browser: kept, and every space whose new tabs open in another browser moved to it
-    // (its profile its browser's own: none named, the first copy linked: margin-core `any_browser_profile`). Tabs the
+    // (its profile its browser's own: none named, the first copy linked: margin-core `browser_copy`). Tabs the
     // person has keep theirs. False: not one Margin hosts, or not installed.
     @discardableResult func chooseBrowser(_ id: String) -> Bool {
         let out = SessionRules.call(["rule": "defaultBrowser", "setting": id])
@@ -61,7 +61,8 @@ extension Shell {
 
     // A Settings › Browser button: Margin.app registered with the browser again (its host files), the browser's Extensions
     // page opened (in the browser, as the person would: it runs outside Margin then), or a browser open outside Margin
-    // asked to quit (as its own Quit would; a question it asks is the person's). The rows are read again after.
+    // asked to quit (as its own Quit would; a question it asks is the person's; the `browser-outside` notice's button too).
+    // The rows are read again after.
     func browserFix(_ browser: String, _ action: String) {
         guard let (short, bundle, extensions) = ChromiumBrowser.named(browser).map({ ($0.short, $0.bundle, $0.extensionsPage) })
             ?? (browser == GeckoSetup.id ? (GeckoSetup.name, GeckoSetup.bundle, GeckoSetup.addonsPage) : nil) else { return }
@@ -74,15 +75,27 @@ extension Shell {
         case "quit":
             // (Only an instance Margin didn't start: Margin's own is quit with Margin, or as its last window closes.)
             let ours = host?.launchedPid(bundleId: bundle)
-            for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundle) where app.processIdentifier != ours {
-                app.terminate()
-            }
+            let theirs = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { $0.processIdentifier != ours }
+            for app in theirs { app.terminate() }
+            quitting(theirs, short) { [weak self] in _ = self?.hosted?.uiRequest("outside.gone", ["browser": browser]) }
         default:
             return
         }
-        Diagnostics.note("browser: \(short): \(action) asked from Settings")
+        Diagnostics.note("browser: \(short): \(action) asked")
         for delay in [1.0, 3.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.hostedSettings?.readBrowserSetup() }
         }
+    }
+
+    // `gone` once every one of `apps`, asked to quit, has: a window whose card said its page's browser is open outside
+    // Margin shows that page then (margin-core session/outside.rs `outside_gone`). Looked at for a minute (it may ask the
+    // person something first); after that the card's own button does it.
+    private func quitting(_ apps: [NSRunningApplication], _ name: String, looks: Int = 240, gone: @escaping () -> Void) {
+        guard apps.contains(where: { !$0.isTerminated }) else {
+            Diagnostics.note("browser: \(name): has quit")
+            return gone()
+        }
+        guard looks > 0 else { return Diagnostics.note("browser: \(name): still open a minute after it was asked to quit") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.quitting(apps, name, looks: looks - 1, gone: gone) }
     }
 }

@@ -519,7 +519,7 @@ final class HostedSession {
         var quitWait: Double? // the engine's own (HostEngine.Options.quitWait), set as they're joined: at quit, a copy's request it waits for no longer
         // (decisions/2026-12-18-mac-chromium-hosting.md) Chrome's and Edge's web items hosted too, each in a window of its
         // own (margin-core `Options::browsers`, `item_windows`), in the browser's first copy linked when their space
-        // names no profile (`any_browser_profile`); a browser Margin starts for them: its copy waited for this long.
+        // names no profile (`browser_copy`); a browser Margin starts for them: its copy waited for this long.
         var browsers = Browsers.all.map(\.id)
         var itemWindows = HostTarget.itemBrowsers.map(\.id)
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
@@ -1687,10 +1687,12 @@ final class HostedSession {
     }
 
     // Chrome's or Edge's copy of `profile` linked (empty: any of that browser's), for the core's `ensureLinked { profile,
-    // browser }` (margin-core session/hosting.rs `browser_linked`, `any_browser_profile`). Linked already: at once. Not
-    // running: started by the engine as a first open starts an app (no window of its own, no Dock icon; quit with
-    // Margin), its copy waited for (`browserLinkWait`). Running and not linked (Margin's copy not in it, turned off, or
-    // its host file missing: Settings › Browser says which), or not started: `why: "start"` (the person told so).
+    // browser }` (margin-core session/hosting.rs `browser_copy`). Linked already: at once. Not running: started by the
+    // engine as a first open starts an app (no window of its own, no Dock icon; quit with Margin), its copy waited for
+    // (`browserLinkWait`). One a Margin that ended left, or that's quitting, is waited out and started again
+    // (HostBrowser.swift `startBrowser`). The person's own, open outside Margin: left alone, `why: "outside"` (its card and
+    // notice). Not started, or not linked (Margin's copy not in it, turned off, or its host file missing: Settings ›
+    // Browser says which): `why: "start"` (the person told so).
     func browserLinked(_ browser: String, profile: String) async -> JSONObject {
         func linkedNow() -> String? {
             let list = links.browserProfiles(browser)
@@ -1699,20 +1701,20 @@ final class HostedSession {
         if let p = linkedNow() { return ["linked": true, "profile": p] }
         let name = HostEngine.browserName(browser)
         guard let bundle = HostTarget.itemBrowser(browser)?.bundle else { return ["linked": false, "why": "start"] }
-        if engine.appRuns(bundleId: bundle) == true, engine.launchedPid(bundleId: bundle) == nil {
-            note("\(name) runs, opened outside Margin, with no copy of Margin linked\(profile.isEmpty ? "" : " for that profile"): not started again")
+        guard await engine.start(bundleId: bundle) != nil else {
+            // (Looked at only now: whether it's the person's isn't known before the engine has dealt with what the last
+            // Margin left.)
+            if engine.appRuns(bundleId: bundle) == true, engine.launchedPid(bundleId: bundle) == nil {
+                note("\(name) runs, opened outside Margin, with no copy of Margin linked\(profile.isEmpty ? "" : " for that profile"): not started again")
+                return ["linked": false, "why": "outside"]
+            }
+            note("\(name) couldn't be started")
             return ["linked": false, "why": "start"]
         }
         let started = now()
-        if engine.launchedPid(bundleId: bundle) == nil {
-            guard await engine.start(bundleId: bundle) != nil else {
-                note("\(name) couldn't be started")
-                return ["linked": false, "why": "start"]
-            }
-        }
         while now() - started < options.browserLinkWait {
             if let p = linkedNow() {
-                note("\(name)'s copy linked \(secs(since: started)) s after it was asked")
+                note("\(name)'s copy linked \(secs(since: started)) s after its start")
                 return ["linked": true, "profile": p]
             }
             await sleep(options.every * 4)

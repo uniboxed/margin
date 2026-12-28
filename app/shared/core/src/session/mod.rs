@@ -348,7 +348,8 @@ pub enum Command {
     /// `closeWoken` `{ profile, except, why }`. (The launch's preparation's `ensureLinked` says `prepare`: its look
     /// is `margin_session_prepare_wanted`.) Chrome's and Edge's, where a platform hosts them: `ensureLinked`
     /// `{ profile, browser }` → `{ linked, why? }` (the browser started in that profile's folder: host/browser_start.rs;
-    /// not linked, `why` `"profile"` or `"start"`: hosting.rs `browser_linked`).
+    /// not linked, `why` `"profile"`, `"start"` or `"outside"`, the person's own browser running: hosting.rs
+    /// `browser_copy`).
     Waker { op: String, args: Object },
     /// An `Ask` given up (its pick overtaken): `id` is that ask's command id. Carried out like it (`HostedLinks.cancel`:
     /// the link's `cancel`, the copy told), answered at once; the ask's own answer, if it still comes, is let go.

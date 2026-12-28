@@ -69,10 +69,10 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
-  // Margin.app (margin-core session/hosting.rs `browser_linked`, host/browser_start.rs): a space's Chrome or Edge profile
-  // isn't linked and Margin couldn't start it. `browser-profile`: the browser runs and Margin doesn't know that profile's
+  // Margin.app (margin-core session/hosting.rs `browser_copy`, host/browser_start.rs): a space's profile of a browser
+  // with a window per item (Chrome, Edge, Brave, Firefox) isn't linked and Margin couldn't start it. `browser-profile`: the browser runs and Margin doesn't know that profile's
   // folder yet (it learns it once the profile is opened in the browser). `browser-start`: the browser didn't start or
-  // Margin's copy in it didn't link. `{browser}`: Chrome or Edge; `{space}`: the space's name as the person typed it.
+  // Margin's copy in it didn't link. `{browser}`: its name; `{space}`: the space's name as the person typed it.
   'browser-profile': {
     text: 'Margin couldn’t open the {browser} profile of “{space}”. Open that profile in {browser} once, then pick the item again.',
     actions: [{ id: 'ok', label: 'OK' }],
@@ -120,15 +120,25 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     local: true,
     expires: 'later',
   },
+  // The same for a browser with a window per item, `{browser}` (margin-core session/outside.rs): the person's own is open,
+  // and Margin shows pages in one it starts. Nothing waits on it: the page's card says it's open outside Margin meanwhile.
+  // Quit is Settings › Browser's own button for it (`browser.fix`); once it's gone the card's page is shown.
+  'browser-outside': {
+    text: '{browser} is already open outside Margin. To show its pages here, Margin has to quit it and start its own. {browser}’s own windows close, and typed text and downloads there are lost. Your tabs in Margin stay.',
+    actions: [{ id: 'quit', label: 'Quit {browser}', primary: true }, { id: 'later', label: 'Not now' }],
+    ms: 30000,
+    tab: false,
+    local: true,
+  },
 });
 
-// A notice's words with its values filled in (`{app}`: an installed app's name, at most 60 characters, plain text;
+// A notice's words, or a button's, with its values filled in (`{app}`: an installed app's name, at most 60 characters, plain text;
 // anything else left out). Words without a value are as they are.
 export function fillNotice(text: string, values: Record<string, unknown> = {}): string {
   const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '');
   // (`{space}`: a space's name as the person typed it.)
   // (`{rule}`: a link rule's site pattern, as the person made it.)
-  // (`{browser}`: Chrome's or Edge's name, as the core says it.)
+  // (`{browser}`: a browser's name, as the core says it.)
   // (`{how}`: how the OS has the person confirm Margin as the default browser, by `os`: Margin's own words.)
   return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
     .replace(/\{rule\}/g, clean(values.rule) || 'this site').replace(/\{browser\}/g, clean(values.browser) || 'your browser')

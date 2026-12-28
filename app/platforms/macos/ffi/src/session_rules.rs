@@ -530,6 +530,10 @@ mod tests {
             {"id":"b","value":{"selected":true,"lastUsed":5},"target":{"kind":"app","bundleId":"com.x","name":""}},
             {"id":"a","value":{"selected":true,"lastUsed":5},"target":{"kind":"app","bundleId":"com.y","name":"Y"}}]}));
         assert_eq!(last, json!({"item":"a","name":"Y","app":"com.y"}));
+        // (A page of any browser: by its title, else its browser's name.)
+        let page = json!({"id":"c","value":{"selected":true,"lastUsed":5,"title":""},"target":{"kind":"web","browser":"brave","profile":null}});
+        let last = call(json!({"rule":"lastItem","items":[page]}));
+        assert_eq!(last, json!({"item":"c","name":"Brave","app":null}));
         assert_eq!(call(json!({"rule":"lastItem","items":[]})), json!({"item":null}));
         assert_eq!(
             call(json!({"rule":"searchUrl","query":"a b","template":"https://e/?q=%s"}))["url"],

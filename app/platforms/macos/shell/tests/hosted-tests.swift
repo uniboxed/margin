@@ -55,6 +55,8 @@ final class FakeHostedWindow: HostedWindow {
         if label == nil, elsewhere != nil { elsewhereClears.append(hosting) }
         elsewhere = label; elsewhereApp = app; elsewherePicture = picture
     }
+    var outside: String?, outsideApp: String? // its card's: the item's app is open outside Margin (setOutside)
+    func setOutside(_ label: String?, app: String?) { (outside, outsideApp) = (label, app) }
     var onHosting: (() -> Void)? // called as it's told to host (a test closes it then)
     var stuck: String? // what the start screen says is wrong now (HostedSession `holdStartup`)
     var stucks: [String?] = [] // each setStartupStuck, in order
@@ -173,7 +175,7 @@ final class FakeHostedLinks: HostedLinks {
     var epochs: [String: String] = [:]
     func restoredWindowIds(of profile: String) -> [Int]? { profiles.contains(profile) ? (restored[profile] ?? []) : nil }
     func linkEpoch(of profile: String) -> String? { profiles.contains(profile) ? (epochs[profile] ?? "e1") : nil }
-    // (Chrome's and Edge's copies linked now, by browser.)
+    // (The other browsers' copies linked now, by browser.)
     var chromium: [String: [String]] = [:]
     func browserProfiles(_ browser: String) -> [String] { browser == "safari" ? profiles : (chromium[browser] ?? []).sorted() }
     var picture: String? // the copy's answer to hostPicture
@@ -188,7 +190,8 @@ final class FakeHostedLinks: HostedLinks {
     func opens(in w: FakeHostWorld) {
         world = w
         func made(_ id: Int, _ profile: String) {
-            guard let pid = w.running(bundleId: FakeHostWorld.safari).first?.pid else { return }
+            let bundle = chromium.first { $0.value.contains(profile) }.flatMap { HostTarget.itemBrowser($0.key)?.bundle } ?? FakeHostWorld.safari
+            guard let pid = w.running(bundleId: bundle).first?.pid else { return }
             let step = 22 * CGFloat(profileOf.count % 8 + 1)
             (windows[id], profileOf[id]) = (w.newWindow(of: pid, CGRect(x: 100 + step, y: 100 + step, width: 800, height: 600)), profile)
         }
@@ -204,7 +207,7 @@ final class FakeHostedLinks: HostedLinks {
     }
     func request(profile: String, _ type: String, _ payload: JSONObject) async -> (result: JSONObject?, error: String?) {
         asked.append((profile, type, payload))
-        guard profiles.contains(profile) else { return (nil, "not linked") }
+        guard profiles.contains(profile) || chromium.values.contains(where: { $0.contains(profile) }) else { return (nil, "not linked") }
         if refuse.contains(type) { return (nil, "refused") }
         switch type {
         case "newWindow":
@@ -307,6 +310,8 @@ final class StubLaunchEngine: HostedEngine {
     func start(bundleId: String) async -> HostApp? {
         // (Safari: as before, never started by this stand-in.)
         guard bundleId != safariIdentifier else { return nil }
+        if let pid = launchedOthers[bundleId] { return HostApp(pid: pid, bundleId: bundleId, launchedAt: 1) } // (it runs)
+        guard runs != true else { return nil } // (the person's own)
         startsAsked.append(bundleId)
         let pid = pid_t(300 + startsAsked.count)
         launchedOthers[bundleId] = pid
@@ -323,10 +328,11 @@ final class HostedRig {
     static let page = CGRect(x: 260, y: 41, width: 1244, height: 933)
     let w: FakeHostWorld, engine: HostEngine, margin: FakeMargin, links: FakeHostedLinks, session: HostedSession, window: FakeHostedWindow
     // `names`: the apps' names in the catalog, by bundle id. (Safari opens no window of its own as it starts: every one of its
-    // here is its copy's. `w.windowless.remove(FakeHostWorld.safari)`: it does, as the real one.)
-    init(_ library: Library, _ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks(), names: [String: String] = [:]) {
+    // here is its copy's. `w.windowless.remove(FakeHostWorld.safari)`: it does, as the real one.) `marker`: the record of what
+    // Margin started, a later one's to read.
+    init(_ library: Library, _ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks(), names: [String: String] = [:], marker: URL? = nil) {
         w.windowless.insert(FakeHostWorld.safari)
-        let engine = HostEngine(system: w, marker: nil, pid: FakeHostWorld.own, observation: w), margin = FakeMargin(w, engine)
+        let engine = HostEngine(system: w, marker: marker, pid: FakeHostWorld.own, observation: w), margin = FakeMargin(w, engine)
         let session = HostedSession(library: library, engine: engine, links: links), window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
         (self.w, self.engine, self.margin, self.links, self.session, self.window) = (w, engine, margin, links, session, window)
         links.opens(in: w)
@@ -343,6 +349,7 @@ final class HostedRig {
         engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
         engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1, role: $2, background: $3) }
         engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
+        engine.browserLinked = { !links.browserProfiles($0).isEmpty }
         engine.safariCopyWindows = { links.copyWindows(of: $0) }
         engine.safariCopyLink = { links.linkEpoch(of: $0) }
         engine.safariLinked = { await session.safariLinked($0, wakeIf: $1) }
@@ -768,7 +775,7 @@ func safariWakeTests(_ library: Library) {
     }
     // Chrome's or Edge's copy for the core's `ensureLinked { profile, browser }` (decisions/2026-12-18-mac-chromium-
     // hosting.md): linked already, at once; not running, started by the engine and its copy waited for; open outside
-    // Margin, never started again; a copy that never links: given up after `browserLinkWait`, `why: start`.
+    // Margin, never started again (`why: outside`); a copy that never links: given up after `browserLinkWait`, `why: start`.
     do {
         let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
         links.chromium = ["chrome": ["p-c2", "p-c1"]]
@@ -789,7 +796,7 @@ func safariWakeTests(_ library: Library) {
         stub.runs = true
         let outside = hostRun { await s.browserLinked("chrome", profile: "p-c9") }
         check("chromium link: open outside Margin with no copy linked for it: never started again, said",
-              outside?["linked"] as? Bool == false && outside?["why"] as? String == "start" && stub.startsAsked == ["com.microsoft.edgemac"]
+              outside?["linked"] as? Bool == false && outside?["why"] as? String == "outside" && stub.startsAsked == ["com.microsoft.edgemac"]
               && s.done.contains { $0.contains("Chrome runs, opened outside Margin") }, "\(s.done.suffix(2))")
     }
     do {
@@ -1483,7 +1490,99 @@ func hostedTests() {
     sidebarResizeTests()
     hostedFrontTests()
     hostedResumeTests()
+    hostedResumeBrowserTests()
     hostedSupersedeTests()
+}
+
+// ...a page of a browser with a window per item (Chrome, Edge, Brave, Firefox) shown last, each in the space's own browser:
+// its browser started and waited for behind the loader, then its page (2026-12-28: an empty New Tab until then).
+func hostedResumeBrowserTests() {
+    for b in HostTarget.itemBrowsers {
+        let root = tempFolder("hosted-resume-\(b.id)"), marker = root.appendingPathComponent("hosted.json")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library.open(dataRoot: root.appendingPathComponent("library"), background: false)
+        _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+        let space = library.spaces().first?.id ?? ""
+        _ = library.perform("setSpaceProfile", ["spaceId": space, "profile": NSNull(), "browser": b.id])
+        _ = library.perform("newTab", ["windowId": 1, "url": "https://last.example/", "title": "Last page"])
+        let page = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? "", its = "\(b.id)-default"
+        let shown = HostTarget.browserWindow(b.id, its, page).id
+        // (Its copy links 0.4 s after its process is there, and its link goes with it.)
+        func launch(_ w: FakeHostWorld = FakeHostWorld(), linksIn seconds: Double? = 0.4) -> HostedRig {
+            let links = FakeHostedLinks()
+            w.installed.insert(b.bundle)
+            if !b.startsWithWindow { w.windowless.insert(b.bundle) }
+            w.onLaunch = { pid in if w.apps[pid]?.bundle == b.bundle, let seconds { w.after(seconds) { links.chromium[b.id] = [its] } } }
+            w.onAppQuit = { _ in if w.pid(b.bundle) == 0 { links.chromium = [:] } }
+            let r = HostedRig(library, w, links: links, names: ["com.apple.Notes": "Notes"], marker: marker)
+            r.session.options.preparesBrowser = false
+            r.session.options.browserLinkWait = 5
+            return r
+        }
+        // (A browser is waited for outside the session's turn, so `idle` doesn't wait for it.)
+        func settles(_ r: HostedRig, _ seconds: Double = 2) { r.run { await r.w.sleep(seconds) } }
+        func starts(_ r: HostedRig) -> Int { r.w.calls.filter { $0.hasPrefix("launch ") && $0.hasSuffix(b.bundle) }.count }
+        func says(_ r: HostedRig, _ kind: String) -> Int { r.window.pushed.filter { $0.contains("\"\(kind)\"") }.count }
+        do {
+            let r = launch()
+            r.window.isFullScreen = false
+            r.session.resumeLast(r.window)
+            let atOnce = r.window.hosting && r.window.slowShowings == ["Last page"] && r.session.requested[1] == page && starts(r) == 0
+            r.window.isFullScreen = true
+            settles(r)
+            check("resume, \(b.name): its page last: the loader with its title as the window is made, its browser started once, the page shown, no launcher in between",
+                  atOnce && starts(r) == 1 && r.engine.shown == shown && r.session.shown[1] == page && r.window.showing == nil && r.window.hostings == [true] && r.session.resuming == nil && r.window.pushed.allSatisfy { !$0.contains("hostNote") },
+                  "at once \(atOnce) \(starts(r)) \(String(describing: r.engine.shown)) \(r.window.hostings) \(r.session.done.suffix(5))")
+            // That Margin ends without its quit, its browser left running: the next one's start waits it out, and it's never taken
+            // for the person's.
+            let left = r.w.pid(b.bundle)
+            let next = launch(r.w)
+            next.run { await next.engine.recover() }
+            next.session.resumeLast(next.window)
+            settles(next)
+            check("resume, \(b.name): its browser left by a Margin that ended: that one quit, a new one started, the page shown, nothing said of one open outside",
+                  !next.w.processRuns(pid: left) && starts(next) == 2 && next.engine.shown == shown && next.window.outside == nil && says(next, "browser-outside") == 0,
+                  "\(next.w.acts.suffix(6)) \(next.session.done.suffix(5))")
+            next.run { await next.engine.quitAll() }
+        }
+        do {
+            let r = launch(linksIn: nil)
+            r.session.resumeLast(r.window)
+            settles(r, 7)
+            check("resume, \(b.name): Margin's copy isn't in it: the launcher after its wait, the person told, nothing left pending",
+                  starts(r) == 1 && r.engine.shown == nil && !r.window.hosting && r.window.showing == nil && r.session.requested[1] == nil && says(r, "browser-start") == 1, "\(r.window.pushed.suffix(2)) \(r.session.done.suffix(4))")
+            r.run { await r.engine.quitAll() }
+        }
+        do {
+            let r = launch()
+            let theirs = r.w.start(b.bundle)
+            r.session.resumeLast(r.window)
+            settles(r)
+            check("resume, \(b.name): the person's own open outside Margin: left alone, its card and the notice with its Quit",
+                  starts(r) == 0 && r.w.processRuns(pid: theirs) && r.engine.shown == nil && r.window.outside == b.name && r.window.outsideApp == b.bundle && says(r, "browser-outside") == 1, "\(String(describing: r.window.outside)) \(r.window.pushed.suffix(2)) \(r.session.done.suffix(4))")
+            // The person has it quit from there (ShellBrowsers.swift `browserFix`): the page.
+            r.w.quitNow(theirs)
+            _ = r.session.uiRequest("outside.gone", ["browser": b.id])
+            settles(r)
+            check("resume, \(b.name): ...once it has quit: Margin's own started, the page shown, no card left",
+                  starts(r) == 1 && r.engine.shown == shown && r.window.outside == nil && r.session.shown[1] == page, "\(starts(r)) \(String(describing: r.window.outside)) \(r.session.done.suffix(4))")
+            r.run { await r.engine.quitAll() }
+        }
+        // Another item picked while its browser starts: that one, and the page never over it as its copy links late.
+        do {
+            let r = launch(linksIn: 3)
+            r.w.after(1) { r.session.openApp("com.apple.Notes", windowId: 1) }
+            r.session.resumeLast(r.window)
+            var early: HostID?
+            r.w.after(2.5) { early = r.engine.shown }
+            settles(r, 6)
+            let notes = HostTarget.app("com.apple.Notes").id
+            check("resume, \(b.name): an app picked while it starts: shown at once, and still as the browser's copy links", early == notes && r.engine.shown == notes && r.session.shown[1] != page && says(r, "browser-start") == 0
+                  && r.window.hosting && r.window.elsewhere == nil,
+                  "\(String(describing: early)) \(String(describing: r.engine.shown)) \(r.session.done.suffix(5))")
+            r.run { await r.engine.quitAll() }
+        }
+    }
 }
 
 // At launch, the item the window showed last (HostedSession.resumeLast): the library, with an item selected in the

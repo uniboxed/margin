@@ -8,6 +8,8 @@
 
 use super::engine_op::EngineOp;
 use std::collections::BTreeMap;
+use std::pin::Pin;
+use std::task::Poll;
 
 use serde_json::{Value, json};
 
@@ -24,6 +26,29 @@ use crate::data::profiles::DEFAULT_PROFILE;
 
 /// How long a window asked for ahead waits for its copy's link to come back (seconds).
 const LINK_BACK_WITHIN: f64 = 15.0;
+
+/// What became of the copy a page of a browser with a window per item opens in (`Core::browser_copy`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BrowserCopy {
+    /// Its profile.
+    Linked(String),
+    /// Its browser is open outside Margin, the person's own.
+    Outside,
+    /// Not linked nor started: the person told.
+    Unlinked,
+    /// No longer waited for.
+    Ended(Ended),
+}
+
+/// Why a page's show in a Margin window stops waiting for its browser's copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ended {
+    /// For good: another item picked there (its show decides what the window has), the window or the page closed, or
+    /// Margin quits.
+    Overtaken,
+    /// Another Margin window in use hosts: the page's card, until its own window is in front again.
+    Elsewhere,
+}
 
 /// What's hosted (Host.swift `HostTarget`): an app by its bundle id, a Safari profile's window in a role, or a Chrome or
 /// Edge profile's (its browser, its profile, its role: on a platform that hosts them, `Options::browsers`).
@@ -352,20 +377,79 @@ impl Core {
         DEFAULT_PROFILE.into()
     }
 
-    /// Chrome's or Edge's profile `p` linked: its copy linked already, or its browser started by the platform in that
-    /// profile's folder (`ensureLinked { profile, browser }`, the folder learned by launch evidence: `browser_start`).
-    /// Not: the person told why in Margin's window (`browser-profile`: the browser runs and Margin can't tell its
-    /// folder; `browser-start`: it didn't start or link), and false.
-    pub(crate) async fn browser_linked(&self, p: &str, browser: &str, space: Option<&str>) -> bool {
-        if self.ports.profiles(browser).iter().any(|l| l == p) {
-            return true;
-        }
-        let answer = self.waker("ensureLinked", json!({ "profile": p, "browser": browser })).await;
+    /// The copy a page of a browser with a window per item opens in: its profile's (`named`), else, none named (empty:
+    /// `Options::any_browser_profile`), its browser's first copy linked (by its id's bytes). Linked already, or its
+    /// browser started by the platform (`ensureLinked { profile, browser }`: a named profile's folder learned by launch
+    /// evidence, `browser_start`; with none named its answer's `profile`).
+    ///
+    /// Waited for outside the session's turn: that browser can take many seconds to start, or never link, and a pick
+    /// elsewhere went nowhere meanwhile (a start of Margin with its page shown last, 2026-12-28). Given up as soon as
+    /// `wanted` says so: another item picked, the window closed, Margin quitting.
+    ///
+    /// Not linked: the person told why in Margin's window (`not_linked`), but for the person's own browser open outside
+    /// Margin, which the caller says (its card: outside.rs).
+    pub(crate) async fn browser_copy(
+        &self,
+        browser: &str,
+        named: &str,
+        space: Option<&str>,
+        ended: &dyn Fn() -> Option<Ended>,
+    ) -> BrowserCopy {
+        let answer = loop {
+            let linked = self.ports.profiles(browser);
+            let there =
+                if named.is_empty() { linked.into_iter().min() } else { linked.into_iter().find(|p| p == named) };
+            if let Some(p) = there {
+                return BrowserCopy::Linked(p);
+            }
+            let args = object(json!({ "profile": named, "browser": browser }));
+            let left = self.exec.leave_turn();
+            let mut answer = self.exec.command(Command::Waker { op: "ensureLinked".into(), args });
+            let mut changed = self.exec.changed();
+            let answer = std::future::poll_fn(|cx| {
+                while Pin::new(&mut changed).poll(cx).is_ready() {
+                    if let Some(why) = ended() {
+                        return Poll::Ready(Err(why));
+                    }
+                }
+                Pin::new(&mut answer).poll(cx).map(Ok)
+            })
+            .await;
+            if left {
+                self.exec.rejoin().await;
+            }
+            // (Asked again in turn: a pick made while the turn was waited for counts too. One picked over it is for good:
+            // its show is over by the time the turn comes, with nothing asked for there any more. 2026-12-28: read then
+            // alone, the page given up drew its card over the app picked instead.)
+            let now = ended();
+            let over = answer == Err(Ended::Overtaken) || now == Some(Ended::Overtaken);
+            if over {
+                self.note(format!("{browser}: its start for a page no longer waited for (another item picked, the window or the page closed, or Margin quits)"));
+                return BrowserCopy::Ended(Ended::Overtaken);
+            }
+            if now.is_some() {
+                self.note(format!(
+                    "{browser}: its start for a page no longer waited for (another Margin window hosts)"
+                ));
+                return BrowserCopy::Ended(Ended::Elsewhere);
+            }
+            // (Given up for another window, and the page's own in front again since: waited for on.)
+            if let Ok(answer) = answer {
+                break answer;
+            }
+        };
         if answer.get("linked").and_then(Value::as_bool) == Some(true) {
-            return true;
+            let its = answer.get("profile").and_then(Value::as_str).unwrap_or("");
+            let p = if named.is_empty() { its } else { named };
+            if !p.is_empty() {
+                return BrowserCopy::Linked(p.to_string());
+            }
+        }
+        if answer.get("why").and_then(Value::as_str) == Some("outside") {
+            return BrowserCopy::Outside;
         }
         self.not_linked(browser, &answer, space);
-        false
+        BrowserCopy::Unlinked
     }
 
     /// A browser's copy not linked nor started (the waker's answer): the person told why in Margin's window.
@@ -387,27 +471,9 @@ impl Core {
         }
     }
 
-    /// The copy a Chrome, Edge or Firefox web item with no profile opens in (`Options::any_browser_profile`): its browser's first
-    /// copy linked (by its id's bytes), else the one the waker's start links (`ensureLinked { profile: "", browser }`,
-    /// its answer's `profile`). None: the person told why, as `browser_linked` tells it.
-    pub(crate) async fn any_browser_profile(&self, browser: &str, space: Option<&str>) -> Option<String> {
-        if let Some(p) = self.ports.profiles(browser).into_iter().min() {
-            return Some(p);
-        }
-        let answer = self.waker("ensureLinked", json!({ "profile": "", "browser": browser })).await;
-        let p = answer.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty());
-        if answer.get("linked").and_then(Value::as_bool) == Some(true)
-            && let Some(p) = p
-        {
-            return Some(p.to_string());
-        }
-        self.not_linked(browser, &answer, space);
-        None
-    }
-
     /// The profile a Chrome, Edge or Firefox web item opens in as far as it's known now: the one it names, else (where any does,
     /// `Options::any_browser_profile`) the one its own window is in, else its browser's first copy linked (as
-    /// `any_browser_profile` takes it). None: not known until its browser is linked.
+    /// `browser_copy` takes it). None: not known until its browser is linked.
     pub(crate) fn browser_profile_now(&self, item: &str, browser: &str, profile: Option<String>) -> Option<String> {
         if let Some(p) = profile.filter(|p| !p.is_empty()) {
             return Some(p);
@@ -441,11 +507,16 @@ impl Core {
 
     /// The Chrome, Edge and Firefox items among `items` whose browser isn't linked and couldn't be (started for them first, once
     /// for all of a browser's; the person told why): where any profile does (`Options::any_browser_profile`), a split's
-    /// panes ask before their windows, as one page's show does. Elsewhere none.
-    pub(crate) async fn unlinked_browser_items(&self, items: &[String]) -> Vec<String> {
-        let mut out = Vec::new();
+    /// panes ask before their windows, as one page's show does. Elsewhere none. With them, the browser of one of them that is
+    /// open outside Margin, for the caller to say. An error: no longer waited for (`ended`).
+    pub(crate) async fn unlinked_browser_items(
+        &self,
+        items: &[String],
+        ended: &dyn Fn() -> Option<Ended>,
+    ) -> Result<(Vec<String>, Option<String>), Ended> {
+        let (mut out, mut outside) = (Vec::new(), None);
         if !self.options.borrow().any_browser_profile {
-            return out;
+            return Ok((out, outside));
         }
         let mut asked: BTreeMap<(String, String), bool> = BTreeMap::new();
         for id in items {
@@ -459,10 +530,14 @@ impl Core {
                 Some(l) => l,
                 None => {
                     let space = self.space_of_item(id);
-                    let l = if named.is_empty() {
-                        self.any_browser_profile(&browser, space.as_deref()).await.is_some()
-                    } else {
-                        self.browser_linked(&named, &browser, space.as_deref()).await
+                    let l = match self.browser_copy(&browser, &named, space.as_deref(), ended).await {
+                        BrowserCopy::Linked(_) => true,
+                        BrowserCopy::Outside => {
+                            outside = Some(browser.clone());
+                            false
+                        }
+                        BrowserCopy::Unlinked => false,
+                        BrowserCopy::Ended(why) => return Err(why),
                     };
                     asked.insert((browser, named), l);
                     l
@@ -472,7 +547,7 @@ impl Core {
                 out.push(id.clone());
             }
         }
-        out
+        Ok((out, outside))
     }
 
     /// A profile's copy linked, woken through Safari's menu if it has no window (the Mac's SafariWaker).

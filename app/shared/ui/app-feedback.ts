@@ -23,14 +23,14 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
   show: (notice: { id: string, text: string, actions: { id: string, label: string, primary?: boolean }[] } | null) => void,
   send: (type: string, payload: Record<string, any>) => unknown,
   frontTab?: () => number | null,
-  local?: (kind: string, action: string) => void,
+  local?: (kind: string, action: string, values?: Record<string, unknown>) => void,
   setTimer?: (fn: () => void, ms: number) => any,
   clearTimer?: (timer: any) => void,
 }) {
   let current: { id: string, kind: string, tabId: number | null, front: boolean, values?: Record<string, unknown> } | null = null;
   let timer: unknown = null; // (setTimer's)
   let count = 0;
-  const viewOf = (c: { id: string, kind: string, values?: Record<string, unknown> }) => ({ id: c.id, text: fillNotice(NOTICES[c.kind].text, c.values), actions: NOTICES[c.kind].actions.map((a) => ({ ...a })) });
+  const viewOf = (c: { id: string, kind: string, values?: Record<string, unknown> }) => ({ id: c.id, text: fillNotice(NOTICES[c.kind].text, c.values), actions: NOTICES[c.kind].actions.map((a) => ({ ...a, label: fillNotice(a.label, c.values) })) });
   function clear(redraw = true) {
     clearTimer(timer);
     timer = null;
@@ -40,9 +40,9 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
   }
   // An overlay's own question gone unanswered (its time out, closed, another in its place, the overlay gone): its
   // `expires` action told, so whoever asked never waits on it (shared/notices.ts).
-  function unanswered(c: { kind: string } | null) {
+  function unanswered(c: { kind: string, values?: Record<string, unknown> } | null) {
     const words = c ? NOTICES[c.kind] : null;
-    if (c && words?.local && words.expires) local(c.kind, words.expires);
+    if (c && words?.local && words.expires) local(c.kind, words.expires, c.values);
   }
   function put(kind: unknown, tabId: unknown = null, values?: Record<string, unknown>) {
     if (!isNotice(kind)) return false;
@@ -91,7 +91,7 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
      * */
     run(arg: { id?: string, action?: string, closed?: boolean }) {
       if (!current || arg?.id !== current.id) return false;
-      const { kind, tabId } = current;
+      const { kind, tabId, values } = current;
       if (arg.closed === true) {
         const had = current;
         clear(false);
@@ -100,7 +100,7 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
       }
       clear(false);
       // The overlay's own: its buttons are the overlay's (`local`); the copy hears nothing.
-      if (NOTICES[kind].local) local(kind, String(arg.action ?? ''));
+      if (NOTICES[kind].local) local(kind, String(arg.action ?? ''), values);
       else void send('noticeAction', { notice: kind, action: String(arg.action ?? ''), ...(tabId != null ? { tabId } : {}) });
       return true;
     },

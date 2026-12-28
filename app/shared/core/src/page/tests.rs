@@ -1052,11 +1052,13 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
     );
     assert_eq!(loading(&p), ["a"], "only the new pane loads");
     assert_eq!(p.pane_holes(), &[PaneHole { rect: b, window: 9, card: false }]);
+    assert!(p.backdrop_ground(), "alone in its pane: what's round it there is its own, as with nothing loading");
     // The new pane's window said hosted at its rect: both holes; its loader held until the end.
     p.set_hosted(Some(2));
     p.set_hosted_frame(Some(a));
     p.place_hole(C);
     assert_eq!(p.holes(), &[b, a]);
+    assert!(!p.backdrop_ground());
     // The new layout said (9 at its pane, 2 at its own): as any other.
     let shown = |w: i64, r: Rect| Shown { window: w, rect: r, z: w, role: role::PANE, focused: false };
     p.set_visible(&[shown(9, b), shown(2, a)]);

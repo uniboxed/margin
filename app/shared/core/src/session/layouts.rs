@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use super::hosting::HostTarget;
+use super::hosting::{Ended, HostTarget};
 use super::page_area::{placement_json, rect_json};
 use super::state::{Extra, Layout, host_role_name};
 use super::target::Target;
@@ -202,21 +202,41 @@ impl Core {
             self.set_requested(w, Some(focus));
             self.ports.changed();
         }
-        let mut main = self.split_main(w, &split.id, &panes, &webs).unwrap_or_else(|| panes[0].clone());
         // (The panes kept in the split whose window didn't open as main: not asked again this time, their boxes saying so.
-        // First, where a browser is started for its pages, those of one that couldn't be.)
-        let mut kept: Vec<String> = self.unlinked_browser_items(&webs).await;
+        // First, where a browser is started for its pages, those of one that couldn't be. Picked over while it was waited
+        // for, or the window closed: that one's show decides.)
+        let hosts = self.hosts_asked.get();
+        let ended = || {
+            let over =
+                self.ports.window(Some(w)).is_none() || self.requested_in(w).is_some_and(|r| !panes.contains(&r));
+            self.wait_ended(w, hosts, over)
+        };
+        let (mut kept, outside) = match self.unlinked_browser_items(&webs, &ended).await {
+            Ok(asked) => asked,
+            Err(why) => {
+                if why == Ended::Elsewhere {
+                    self.waits_for_front(w, focus);
+                }
+                self.settle_hosting();
+                self.ports.changed();
+                return SplitShown::Ended;
+            }
+        };
+        let mut main = self.split_main(w, &split.id, &panes, &webs).unwrap_or_else(|| panes[0].clone());
         if !kept.is_empty() {
-            // (Waited for: picked over since, or the window closed: that one's show decides.)
-            let wanted =
-                self.ports.window(Some(w)).is_some() && self.requested_in(w).is_none_or(|r| panes.contains(&r));
-            let rest: Vec<&String> = panes.iter().filter(|p| wanted && !kept.contains(p)).collect();
+            let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
             let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
                 self.note(format!("split {}: its browser isn't linked: not shown", split.id));
+                if outside.is_some() {
+                    self.browser_outside(w, focus).await;
+                }
                 self.settle_hosting();
                 self.ports.changed();
                 return SplitShown::Ended;
             };
+            if let Some(browser) = &outside {
+                self.browser_outside_said(browser);
+            }
             if kept.contains(&main) {
                 main = next;
             }

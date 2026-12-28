@@ -10,7 +10,7 @@ use super::engine_op::EngineOp;
 use serde_json::{Value, json};
 
 use super::exec::{Either, first_of};
-use super::hosting::HostTarget;
+use super::hosting::{Ended, HostTarget};
 use super::target::Target;
 use super::{Command, Core, Field, object};
 use crate::hosted_browser::Role;
@@ -43,6 +43,29 @@ impl Core {
         self.note(format!(
             "Margin's window {w}: its item {item} shown in another window now: its card{with}, until it's in front again"
         ));
+    }
+
+    /// Whether what `w` waits for a browser's copy for has ended. `over`: for good, as far as its show can tell (or Margin
+    /// quits). Else another Margin window has asked for its item (`left_since`), or hosts, asked since (`hosts`:
+    /// `hosts_asked` as the wait began), and `w` isn't the one in front: it would take the page area from the window in use.
+    pub(crate) fn wait_ended(&self, w: i64, hosts: u64, over: bool) -> Option<Ended> {
+        if over || self.quit_at.get().is_some() {
+            return Some(Ended::Overtaken);
+        }
+        let hosted = self.hosts_asked.get() != hosts
+            && self.hosting().is_some_and(|h| h != w && self.ports.window(Some(h)).is_some())
+            && self.ports.window(None) != Some(w);
+        (hosted || self.left_since(w)).then_some(Ended::Elsewhere)
+    }
+
+    /// `item`, asked for in `w`, given up for the window that hosts since: `w` has its card, and shows it once it's in
+    /// front again (`focused`), as a window left does.
+    pub(crate) fn waits_for_front(&self, w: i64, item: &str) {
+        let Some(was) = self.ports.window(Some(w)) else { return };
+        self.ports.set_hosted(was, None);
+        self.showing(was, None, None, Pace::Usual);
+        self.ports.window_set_hosting(was, false);
+        self.show_elsewhere(item, was, None);
     }
 
     /// A card's words for `item` (elsewhere's, minimized's): the app's name, else the page's title, else its address

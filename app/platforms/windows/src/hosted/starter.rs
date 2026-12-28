@@ -1,5 +1,5 @@
 //! Chrome or Edge started for a space's profile whose copy isn't linked (the session's `ensureLinked { profile,
-//! browser }`, margin-core session/hosting.rs `browser_linked`): the rules are margin-core's (`host::browser_start`);
+//! browser }`, margin-core session/hosting.rs `browser_copy`): the rules are margin-core's (`host::browser_start`);
 //! this carries them out. Asked: what the browser's `Local State` and its running say, planned; a launch in the
 //! profile's folder (the shell's), the ask answered once that profile's copy links (`linked: true`), or not within
 //! `START_WAIT` (`why: "start"`); nothing Margin can start: at once (`why: "profile"`). The first copy of a browser to

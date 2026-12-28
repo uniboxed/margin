@@ -274,6 +274,11 @@ impl Core {
                 }
                 return none();
             }
+            // (A browser of the person's quit as they answered, said by the platform: outside.rs.)
+            "outside.gone" => {
+                self.outside_gone(json::string(payload.get("browser")).unwrap_or(""));
+                return none();
+            }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();

@@ -1014,7 +1014,10 @@ impl Page {
         let placed = self.place_hole_now(content);
         self.ground_said = placed.ground;
         let page = self.page_rect.map(|p| layout::below_strip(&p, self.strip()));
-        self.hole_inside = placed.ground == Ground::One
+        // (A split's panes covered, one window alone kept seen in its pane: as when it's alone there. A small app's surround
+        // turned the space's colour for as long as the pane beside it loaded, 2026-12-28.)
+        let alone = placed.ground == Ground::One || (self.cover.is_some() && self.ground_holes.len() == 1);
+        self.hole_inside = alone
             && self.hole.zip(page).is_some_and(|(h, p)| {
                 let (h, p) = (cg::standard(&h), cg::standard(&p));
                 h.x > p.x + 1.0 || h.y > p.y + 1.0 || h.max_x() < p.max_x() - 1.0 || h.max_y() < p.max_y() - 1.0
