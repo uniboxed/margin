@@ -12,7 +12,7 @@
 .platinum .window-controls:not([data-front]):hover > .pt-box { border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); }
 .platinum .top :is(.keep-open, .nav) { position: absolute; top: 27px; width: 28px; height: 23px; translate: var(--m-library-offset, none); }
 .platinum .top .keep-open { left: calc(100% - var(--strip) + 9px + var(--card-shift)); }
-.platinum .top .back { left: calc(100% - var(--strip) + 47px + var(--card-shift)); }
+.platinum .top .back { width: 27px; border-right: 0; left: calc(100% - var(--strip) + 47px + var(--card-shift)); }
 .platinum .top .forward { left: calc(100% - var(--strip) + 74px + var(--card-shift)); }
 .platinum .top .reload { left: calc(100% - var(--strip) + 107px + var(--card-shift)); }
 .platinum .top .nav-stop { display: none; }
@@ -30,7 +30,7 @@
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { --strip: 0px; right: 0; height: 60px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top :is(.keep-open, .nav) { top: 27px; width: 25px; height: 23px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .keep-open { left: 20px; }
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 49px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 49px; width: 24px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .forward { left: 73px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 101px; }
 /* On the right: the page is at the left, its sidebar button at the end by the sidebar. */

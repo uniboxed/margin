@@ -72,7 +72,7 @@
 }
 /* A name being changed: Finder's black box round it, white, the words marked. Nothing moves. */
 .platinum .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title.m-renaming { position: relative; z-index: 1; background: var(--o-well); color: var(--o-ink); box-shadow: 0 0 0 2px var(--o-well), 0 0 0 3px var(--o-line); text-overflow: clip; }
-.platinum .m-renaming ~ .icon { visibility: hidden; }
+.platinum .margin-sidebar .title.m-renaming ~ .icon { visibility: hidden; }
 
 /* A folder: its triangle in the gutter, its own lavender drawing, open or shut; a sign of its own on the front. */
 .platinum .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--k-icon-gap); }
@@ -136,7 +136,7 @@
 .platinum .m-drag-ghost .icon { visibility: hidden; }
 .arcadia.platinum.m-dragging :is(.tab, .pin, .folder):hover:not(.m-drag-ghost) { background: none; }
 .arcadia.platinum.m-dragging :is(.tab, .pin):hover .icon { visibility: hidden; }
-.arcadia.platinum .margin-sidebar :is(.m-drop-before::before, .m-drop-after::after, .pins.m-drop-end::after) { content: ""; position: absolute; z-index: 3; left: 0; right: 0; width: auto; height: 2px; margin: 0; border-radius: 0; background: var(--o-ink); animation: none; opacity: 1; transform: none; pointer-events: none; }
+.arcadia.platinum .margin-sidebar .m-drop-before::before, .arcadia.platinum .margin-sidebar .m-drop-after::after, .arcadia.platinum .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 3; left: 0; right: 0; width: auto; height: 2px; margin: 0; border-radius: 0; background: var(--o-ink); animation: none; opacity: 1; transform: none; pointer-events: none; }
 .arcadia.platinum .margin-sidebar .m-drop-before::before { top: -1px; bottom: auto; }
 .arcadia.platinum .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; }
 .platinum .folder.m-drop-into { background: var(--o-hl); }
@@ -148,7 +148,7 @@
 
 /* A narrow list: + alone in its header, Clear beside it. */
 @container (max-width: 196px) { .platinum .new-tab-row > .title { display: none; } .platinum :is(.pl-pinned, .today-split) { padding-left: 26px; } .platinum .pl-pinned > .pt-tri { left: 5px; } }
-@container (max-width: 150px) { .platinum .today-split > .clear { padding-inline: 4px; } }
+@container (max-width: 150px) { .platinum .today-split > .clear { padding-inline: 4px; } .platinum :is(.pl-pinned, .today-split) { padding-left: 8px; } .platinum .pl-pinned > .pt-tri { display: none; } }
 
 /* Back to the tab in front: a bevel over the list's end. */
 .platinum .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 22px); width: 28px; height: 24px; }
