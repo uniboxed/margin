@@ -63,6 +63,23 @@ func quickBarTests() {
     check("quick bar: without the calls to follow it, only its box to read: never faster than that",
           wakes(.fast, true) == .milliseconds(1) && wakes(.fast, false) == .milliseconds(33) && wakes(.still, true) == .milliseconds(33) && wakes(.hidden, true) == .milliseconds(250))
 
+    // ---- its window moved, a button of it pressed ----
+    do {
+        let hand = QuickBarHand(), gate = DispatchSemaphore(value: 0), began = DispatchSemaphore(value: 0), over = DispatchSemaphore(value: 0), lock = NSLock()
+        var did: [String] = []
+        let say = { (s: String) in lock.lock(); did.append(s); lock.unlock() }
+        hand.move { began.signal(); gate.wait(); say("1") } // (its browser doesn't answer)
+        began.wait()
+        for n in 2...9 { hand.move { say("\(n)") } }
+        hand.press { say("minimized"); over.signal() }
+        gate.signal()
+        over.wait()
+        check("quick bar: dragged while its browser hangs: Margin never waits, then the newest place alone, its button after it", did == ["1", "9", "minimized"], "\(did)")
+        hand.move { say("10"); over.signal() }
+        over.wait()
+        check("quick bar: …and moved again after", did.last == "10", "\(did)")
+    }
+
     // ---- the bars ----
     let bars = QuickBars(pages: OverlayPages(root: OverlayPages.appRoot, sharesProcess: false), harness: true)
     var windows: [Set<Int>] = []

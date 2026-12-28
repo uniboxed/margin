@@ -165,11 +165,42 @@ nonisolated enum QuickBarAX {
         return AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) == .success
     }
 
-    // One of its window's own buttons pressed (close, minimize, zoom: its full screen).
+    // Its window's moves give up soon, the next one is on its way; one of its buttons is waited for.
+    static let moveWithin: Float = 0.1, pressWithin: Float = 1
+    // One of its window's own buttons pressed (close, minimize, zoom: its full screen). (`QuickBarHand`'s, never the main thread.)
     static func press(_ w: AXUIElement, _ button: String) -> Bool {
+        AXUIElementSetMessagingTimeout(w, pressWithin)
+        defer { AXUIElementSetMessagingTimeout(w, moveWithin) }
         guard let b = attr(w, button) else { return false }
+        AXUIElementSetMessagingTimeout(b as! AXUIElement, pressWithin)
         return AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success
     }
+}
+
+// What's asked of the window's browser as the bar is dragged or a button pressed, one after another off the main thread: a
+// browser that doesn't answer for a moment held all of Margin up, 0.1 s for each move. Only the newest point is kept while
+// one is on its way; a press comes after the move before it.
+nonisolated final class QuickBarHand: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "margin.quick-bar.hand", qos: .userInteractive)
+    private let lock = NSLock()
+    private var next: (() -> Void)?, moving = false
+
+    func move(_ to: @escaping () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        next = to
+        guard !moving else { return }
+        moving = true
+        queue.async { [self] in while let step = take() { step() } }
+    }
+    private func take() -> (() -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        defer { next = nil }
+        if next == nil { moving = false }
+        return next
+    }
+    func press(_ button: @escaping () -> Void) { queue.async { button() } }
 }
 
 // ---- the panel ----
@@ -267,6 +298,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private var ready = false
     private var waiting: [String] = []
     private var ax: AXUIElement?
+    private let hand = QuickBarHand()
     private var chrome = QuickBarMath.defaultChrome
     private var room: CGFloat?
     private var buttons: [(rect: CGRect, drags: Bool)] = [] // (`drags`: its field, which most of the bar is)
@@ -339,7 +371,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         let theme = owner?.theme() ?? "null", clean = owner?.cleanTheme(theme) ?? "null"
         let profiles = owner?.profiles() ?? "null"
         let instant = owner?.instantHighlights() == true
-        return #"{"theme":\#(theme),"profiles":\#(profiles),"instantHighlights":\#(instant)}"#
+        return #"{"theme":\#(theme),"clean":\#(clean),"profiles":\#(profiles),"instantHighlights":\#(instant)}"#
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
@@ -400,10 +432,10 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     private func performed(_ name: String, _ arg: JSONObject) {
         switch name {
         case "quickBar.minimize":
-            if let ax { _ = QuickBarAX.press(ax, kAXMinimizeButtonAttribute) }
+            if let ax { hand.press { _ = QuickBarAX.press(ax, kAXMinimizeButtonAttribute) } }
         case "quickBar.zoom":
             // (Safari's own green button: its full screen; the bar hides there and comes back as it leaves.)
-            if let ax { _ = QuickBarAX.press(ax, kAXFullScreenButtonAttribute) || QuickBarAX.press(ax, kAXZoomButtonAttribute) }
+            if let ax { hand.press { _ = QuickBarAX.press(ax, kAXFullScreenButtonAttribute) || QuickBarAX.press(ax, kAXZoomButtonAttribute) } }
         default:
             owner?.perform?(quickId, name, arg)
         }
@@ -426,7 +458,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 tell(#"{"type":"quickBarDragged"}"#)
             }
             guard let drag, let ax else { return }
-            _ = QuickBarAX.move(ax, to: CGPoint(x: drag.origin.x + at.x - drag.start.x, y: drag.origin.y + at.y - drag.start.y))
+            let to = CGPoint(x: drag.origin.x + at.x - drag.start.x, y: drag.origin.y + at.y - drag.start.y)
+            hand.move { _ = QuickBarAX.move(ax, to: to) }
         default:
             drag = nil
         }
@@ -445,7 +478,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         DispatchQueue.global(qos: .userInitiated).async {
             let w = QuickBarAX.window(pid: pid, frame: frame)
             let c = w.flatMap(QuickBarAX.chrome(of:))
-            if let w { AXUIElementSetMessagingTimeout(w, 0.1) } // (its drag and its buttons ask on the main thread: 6 s each else)
+            if let w { AXUIElementSetMessagingTimeout(w, QuickBarAX.moveWithin) } // (6 s each else)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if let w { self.ax = w; self.stale = false } else if self.stale { return }
@@ -684,6 +717,7 @@ final class QuickBars {
     var sky: () -> SkyLight? = { nil }
     // The theme package its page draws with (JSON; nil: Arcadia), and Margin's profiles' names (JSON).
     var theme: () -> String? = { nil }
+    var cleanTheme: (String) -> String? = { _ in nil } // (MarginWindows `cleanTheme`)
     var instantHighlights: () -> Bool = { false }
     func highlightsChanged() {
         guard !bars.isEmpty else { return }
@@ -717,7 +751,6 @@ final class QuickBars {
               let id = m["quickId"] as? String else { return }
         if m["bar"] is NSNull || m["bar"] == nil {
             pending[id] = nil
-    var cleanTheme: (String) -> String? = { _ in nil } // (MarginWindows `cleanTheme`)
             guard let bar = bars.removeValue(forKey: id) else { return }
             bar.stop()
             onWindows?(windows)
