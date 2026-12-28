@@ -25,8 +25,9 @@ m-settings { container-type: inline-size; }
 .setting .value { order: 5; flex: 1 1 auto; display: flex; align-items: center; min-width: 0; max-width: 100%; min-height: 30px; }
 .settings-form .o-eq { margin-right: 14px; color: var(--o-muted); }
 .setting.disabled :is(.label, .value) { opacity: 0.42; }
-/* (A row's own button, under the row it belongs to: no = of its own.) */
-.setting:not(:has(.label)) .value { padding-left: 252px; }
+/* (A row's own button, under the row it belongs to: no = of its own; a long one takes from the room before it.) */
+.setting:not(:has(.label)) .value { flex-basis: 0; }
+.setting:not(:has(.label)) .value::before { content: ""; flex: 0 9999 252px; }
 .setting:not(:has(.label)) .o-eq { visibility: hidden; }
 .setting.joined .help:first-child { padding-top: 0; }
 /* A line that only says something. */
@@ -63,7 +64,7 @@ m-settings { container-type: inline-size; }
 .toggle:active + .toggle-word { background: var(--o-press); }
 .toggle:focus-visible + .toggle-word { border-color: var(--o-fg); }
 .arcadia.omarchy .settings-form .setting-button { flex: 0 1 auto; min-height: 24px; padding: 1px 9px; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 540px) { .setting:not(:has(.label)) .value { padding-left: 0; } .setting:not(:has(.label)) .o-eq { display: none; } }
+@container (max-width: 460px) { .setting:not(:has(.label)) .value::before { content: none; } .setting:not(:has(.label)) .o-eq { display: none; } }
 .settings-form :is(select, input, textarea):disabled { opacity: 1; cursor: default; }
 .setting.stacked .value { flex-basis: 260px; align-items: flex-start; }
 .setting.stacked .o-eq { margin-top: 5px; }

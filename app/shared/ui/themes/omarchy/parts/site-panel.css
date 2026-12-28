@@ -25,7 +25,7 @@
   :host .site-group > :is(button, div) { flex: none; }
   :host .site-group > div { display: block; }
   :host .site-group > div > div { display: flex; align-items: center; }
-  :host .site-group > div > div > button:first-child { flex: 1; justify-content: flex-start; padding: 0 6px; }
+  :host .site-group > div > div > button:first-child { flex: 1; justify-content: flex-start; gap: 12px; padding: 0 6px; }
   :host .site-group > button { justify-content: flex-start; gap: 12px; padding: 0 6px; }
   :host .site-group small { padding: 6px; white-space: normal; }
   :host section { flex: none; display: grid; gap: 4px; grid-auto-columns: minmax(0, 1fr); }
