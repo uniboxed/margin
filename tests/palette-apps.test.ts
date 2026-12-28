@@ -45,6 +45,21 @@ test('local addresses round trip through the installed catalogue, including Unic
   }
 });
 
+test("the page toolbar's address while something opens: a page's own, never the browser it opens in; an app's at once", () => {
+  const state = withApps([...APPS, { bundleId: 'com.google.Chrome', name: 'Google Chrome', icon: null }]);
+  const opening = (name: string, bundleId: string | null) => buildViewModel({
+    state, ui: { windowId: W, appWindow: true, pageOpening: { name, bundleId } }, platform: { browser: 'safari', os: 'mac' },
+  });
+  const page = opening('GitHub', 'com.google.Chrome');
+  assert.match(page.tab?.url ?? '', /^https:/, 'a page in front');
+  assert.equal(page.localAddress, '', "a page: the web address its toolbar shows, not the browser's");
+  assert.ok(page.pageLoader, 'its loader as it was');
+  const app = Object.values(state.tabs).find((t) => t.windowId === W && t.active)!;
+  Object.assign(app, { url: 'app://com.apple.Notes', title: 'Notes', target: { kind: 'app', bundleId: 'com.apple.Notes', name: 'Notes' } });
+  assert.equal(opening('Notes', 'com.apple.Notes').localAddress, 'app://notes', 'an app');
+  assert.equal(opening('Code', 'com.microsoft.VSCode').localAddress, 'app://visual-studio-code', 'an app opened from another');
+});
+
 test('duplicate app names require a choice, and their full addresses survive reordering and removal', () => {
   const other = { bundleId: 'org.test.Notes', name: 'Notes!', icon: null };
   const apps = [...APPS, other];

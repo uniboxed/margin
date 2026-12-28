@@ -1076,7 +1076,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // 30 s grace), never the tab or app in front of this window. Its sources: Margin.app's `media` push (ui.media),
   // and a tab the state says is audible that none of them is.
   const activeBundleId = current ? appOfItem(current) : null;
-  const bundle = loadingApp ?? activeBundleId;
+  // (A page's loader names the browser it opens in, for its icon: its address stays the page's own.)
+  const bundle = /^https?:/i.test(current?.url ?? '') ? null : loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
     : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
