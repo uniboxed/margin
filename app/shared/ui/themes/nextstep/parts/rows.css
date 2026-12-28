@@ -70,6 +70,9 @@
 /* A name typed in place: a white field, what's marked on light gray. */
 .nextstep .margin-sidebar .m-renaming { --mark: var(--n-mark); --mark-fg: var(--n-fg); }
 .nextstep .margin-sidebar :is(.title, .nx-cap).m-renaming[contenteditable] { flex: 1; min-width: 0; margin-right: 0; background: var(--n-field); color: light-dark(#000000, #ffffff); box-shadow: 0 0 0 1px var(--n-lo); text-overflow: clip; }
+/* (White at both ends too: a name chosen whole has the list's own gray.) */
+.nextstep .margin-sidebar :is(.title, .nx-cap).m-renaming[contenteditable] { border: solid var(--n-field); border-width: 0 4px; }
+.nextstep .margin-sidebar .title.m-renaming[contenteditable] { margin-left: -4px; }
 .nextstep .margin-sidebar .m-renaming[contenteditable] ~ :is(.icon, .nx-sub) { visibility: hidden; }
 .nextstep .margin-sidebar :is(.tab, .pin):has(> .m-renaming) { padding-right: 6px; }
 /* Dragging: the row itself, raised; a black line where it lands. */
