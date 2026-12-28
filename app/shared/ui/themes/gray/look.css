@@ -167,7 +167,8 @@
 .gray .margin-sidebar:not(:has(> .favorites)) .space-pane { padding-top: 3px; box-shadow: var(--down); }
 
 /* Its icons' insides, in the sixteen colours of the day. */
-.arcadia.gray .k-2 { fill: light-dark(#fff, #5d5d62); }
+/* (--paper: none in a row that's chosen, where the outline is white and a white inside would hide it.) */
+.arcadia.gray .k-2 { fill: var(--paper, light-dark(#fff, #5d5d62)); }
 .arcadia.gray .k-gold { fill: light-dark(#ffd95e, #a8842a); }
 .arcadia.gray .k-blue { fill: light-dark(#7fc4e8, #2f6d92); }
 .arcadia.gray .k-red { fill: light-dark(#f08a7c, #a8463a); }

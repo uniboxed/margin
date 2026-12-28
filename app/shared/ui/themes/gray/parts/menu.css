@@ -16,7 +16,7 @@
 .gray .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; position: absolute; right: 7px; top: 8px; width: 4px; height: 7px; background: currentColor; clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 3px 4px, 3px 5px, 2px 5px, 2px 6px, 1px 6px, 1px 7px, 0 7px); }
 .gray .tab-menu .menu-item.inert { color: var(--grayed); text-shadow: 1px 1px var(--hi); }
 .gray .tab-menu .menu-item:is(.confirming, [data-icon=return]) { font-weight: 700; }
-.gray m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .gray m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .gray m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--navy); color: var(--navy-words); text-shadow: none; }
+.gray m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .gray m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .gray m-menu[m-keyboard] .tab-menu .menu-item:focus { --paper: transparent; background: var(--navy); color: var(--navy-words); text-shadow: none; }
 .gray .menu-separator { height: 2px; margin: 4px 1px; background: var(--etched); }
 /* The menu of what can be made, up from the taskbar's first button: a Start menu, a band down its left side, large icons. */
 .gray m-menu[m-creation] .tab-menu { min-width: 208px; padding-left: 27px; background: linear-gradient(var(--navy), var(--navy)) 3px 3px / 21px calc(100% - 6px) no-repeat, var(--face); }

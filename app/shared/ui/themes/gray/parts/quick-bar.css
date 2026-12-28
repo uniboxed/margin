@@ -31,7 +31,7 @@
 .gray .quick-find input::placeholder { color: var(--grayed); }
 .gray .quick-list { min-height: 0; margin: 0 5px 5px; padding: 2px; }
 .gray .quick-list .quick-menu-item { display: flex; align-items: center; gap: 7px; width: 100%; height: 26px; padding: 0 6px; }
-.gray .quick-menu-item.chosen { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .quick-menu-item.chosen { --paper: transparent; background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
 .gray .quick-tile { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 13px; }
 .gray .iconless > .quick-tile::after { content: ""; width: 10px; height: 10px; border: 1px solid var(--dk); background: var(--row-color, #888888); }
 .gray .quick-none { margin: 0 5px 5px; padding: 14px; text-align: center; color: var(--quiet); }
