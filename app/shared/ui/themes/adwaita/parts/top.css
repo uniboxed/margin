@@ -34,6 +34,8 @@
 @media (prefers-contrast: more) { .adwaita .adw-control svg { box-shadow: inset 0 0 0 1px currentColor; } }
 .arcadia.adwaita.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { display: none; }
 .adwaita[data-side="right"] .toggle-icon { scale: -1 1; }
+/* (On the right its button stands beside the window's, with Margin's toolbar on as without it.) */
+.arcadia.adwaita[data-side="right"][m-page-toolbar] .margin-sidebar .top > .keep-open { order: 8; }
 
 /* Docked: the row runs across the window, over both panes. */
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top {
