@@ -1,0 +1,52 @@
+/* A site's card: a popover. Four outline buttons, its extensions, then its settings as rows of a small table. */
+.arcadia.shadcn m-site-panel { --tool-bg: var(--k-surface); --tool-fg: var(--k-surface-fg); box-sizing: border-box; width: min(256px, 100vw - 12px); padding: 4px; overscroll-behavior: none; border-radius: 10px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), var(--k-shadow); color: var(--k-surface-fg); font-family: var(--k-font); transform-origin: var(--tip) 0; }
+.arcadia.shadcn m-site-panel button { height: 32px; border-radius: 6px; font-size: 14px; font-weight: 400; }
+.arcadia.shadcn m-site-panel button[hidden] { display: none; }
+.arcadia.shadcn m-site-panel button:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.arcadia.shadcn m-site-panel [data-tool=extensions]::after { content: ""; width: 5px; height: 5px; margin: 0 3px 0 auto; border: solid var(--k-surface-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.arcadia.shadcn m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.shadcn m-site-panel.site-card { width: min(288px, 100vw - 12px); padding: 12px; }
+.arcadia.shadcn .site-card strong { flex: none; display: flex; align-items: center; height: 20px; margin: 12px 0 6px; padding: 0; opacity: 1; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.arcadia.shadcn .site-card strong button { width: auto; height: 24px; margin-left: auto; padding: 0 6px; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; }
+.arcadia.shadcn .site-card section { flex: none; display: grid; gap: 8px; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.shadcn .site-card .site-actions { grid-auto-flow: column; }
+.arcadia.shadcn .site-card .site-actions + .site-actions { margin-top: 8px; }
+.arcadia.shadcn .site-card :is(section, footer) button { justify-content: center; box-sizing: border-box; height: 36px; padding: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--k-surface-line), var(--xs); background: var(--k-field); }
+.arcadia.shadcn .site-card .site-actions svg { width: 16px; height: 16px; }
+.arcadia.shadcn .site-card .site-actions button:disabled { opacity: 1; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+.arcadia.shadcn .site-card .site-actions button:disabled svg { opacity: .4; }
+.arcadia.shadcn .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.arcadia.shadcn .site-card .site-manage { grid-column: 1 / -1; }
+.arcadia.shadcn .site-tiles > div { position: relative; }
+.arcadia.shadcn .site-card .site-pin { color: var(--k-surface-muted); font-size: 14px; font-weight: 500; }
+.arcadia.shadcn .site-card .site-pin m-ext-icon { width: 18px; height: 18px; }
+.arcadia.shadcn .site-card .site-tiles button[data-tool=pin] { position: absolute; right: -5px; top: -5px; width: 18px; height: 18px; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-muted); box-shadow: 0 0 0 1px var(--k-surface-line); }
+.arcadia.shadcn .site-card .site-tiles button[data-tool=pin][aria-pressed=true] { background: var(--primary); color: var(--on-primary); box-shadow: 0 0 0 2px var(--k-surface); }
+.arcadia.shadcn .site-tiles [data-tool=pin] svg { width: 10px; height: 10px; }
+.arcadia.shadcn .site-card button.site-setting { gap: 10px; height: 44px; margin: 0 -4px; padding: 0 8px 0 4px; border-radius: 6px; color: inherit; font-size: 14px; font-weight: 500; line-height: 18px; }
+.arcadia.shadcn .site-setting > * { pointer-events: none; }
+.arcadia.shadcn .site-setting small { padding: 0; opacity: 1; color: var(--k-surface-muted); font-size: 12px; font-weight: 400; line-height: 16px; }
+.arcadia.shadcn .site-setting svg { box-sizing: border-box; width: 32px; height: 32px; padding: 8px; border-radius: 8px; background: var(--soft); color: var(--k-surface-fg); }
+.arcadia.shadcn .site-setting[aria-pressed=true] svg { background: var(--primary); color: var(--on-primary); }
+.arcadia.shadcn .site-card .site-setting[aria-pressed]::after { content: none; }
+.arcadia.shadcn .site-card .site-setting:disabled { opacity: .5; }
+.arcadia.shadcn .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px -12px -12px; padding: 8px 8px 8px 12px; border-top: 1px solid var(--k-surface-line); border-radius: 0 0 10px 10px; background: light-dark(#fafafa, rgb(255 255 255 / 3%)); }
+.arcadia.shadcn .site-card .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; color: var(--k-surface-muted); font-size: 13px; font-weight: 500; }
+.arcadia.shadcn .site-host svg { width: 14px; height: 14px; }
+.arcadia.shadcn .site-card footer button { width: 28px; height: 28px; border-radius: 6px; background: none; box-shadow: none; }
+.arcadia.shadcn .site-card .site-origin { padding: 8px 4px 0; color: var(--k-surface-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.arcadia.shadcn .site-card .site-origin[hidden] { display: none; }
+.arcadia.shadcn m-site-panel button:enabled:hover, .arcadia.shadcn m-site-panel button[aria-expanded=true] { background: var(--k-select); }
+.arcadia.shadcn m-site-panel button:enabled:active { background: var(--soft-hover); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.shadcn m-site-panel { animation: shadcn-in 120ms ease-out; } }
+/* The extensions' own list: which have a button in the toolbar. A muted pin, and filled where it has one. */
+.arcadia.shadcn m-site-panel button[data-tool=pin] { color: var(--muted); }
+.arcadia.shadcn m-site-panel button[data-tool=pin]:hover { color: var(--fg); }
+.arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--primary); }
+.arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] svg.k-i { fill: currentColor; }
+/* (Said once more in its block, which is over the sheet: the pin on a tile is a round mark.) */
+@layer margin-site-panel {
+  .site-tiles [data-tool="pin"] { border-radius: 50%; color: var(--k-surface-muted); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { color: var(--on-primary); }
+  .site-actions .ui-button, .site-tiles .ui-button { height: 34px; padding: 0; }
+}

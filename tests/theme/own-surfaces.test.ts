@@ -8,7 +8,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Harness } from './harness.ts';
 import { closeOwn, mountOwn, openOwn, OWN_VIEWS, ownPage, readOwn, type OwnView } from './own-page.ts';
-import { harnessScript, themesInScope } from './package.ts';
+import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 
 declare const T: Harness;
