@@ -1303,9 +1303,9 @@ private func chromiumFindField() {
             let a = w.attach(.other, to: n, c.frame)
             r.waits(2)
             check("\(browser): \(c.what): \(c.seen ? "seen through Margin where it is" : "nothing seen through Margin")", r.margin.through == (c.seen ? [c.frame] : []) && r.margin.letIn == nil, "\(r.margin.through)")
-            its.shows("\(browser): \(c.what): its page as before", "mail")
             w.closeWindow(a)
             r.waits(0.1)
+            its.shows("\(browser): \(c.what): gone: its page as before", "mail")
             check("\(browser): \(c.what): gone: Margin whole again at once", r.margin.through.isEmpty, "\(r.margin.through)")
         }
     }
