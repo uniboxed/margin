@@ -92,8 +92,8 @@
   .arcadia.liquid-glass {
     --light-b: oklch(from var(--space-shown) l c calc(h + 42));
     --light-c: oklch(from var(--space-shown) l c calc(h - 36));
-    /* (White reads on it whatever the accent.) */
-    --blue: oklch(from var(--accent) min(l, .575) c h);
+    /* (White reads on it whatever the accent: greens, light to the eye, are taken further down.) */
+    --blue: oklch(from var(--accent) min(l, .565 - .042 * max(0, cos((h - 165) * 1deg))) c h);
   }
 }
 
