@@ -3,6 +3,7 @@
 .arcadia.quick-bar-root.aqua { --quick-row: 28; --quick-rows: 10; --quick-menu: 64; position: relative; color: var(--k-fg); font: 400 12.5px/16px var(--k-font); }
 .aqua.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 9px; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 60%) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); }
 .aqua.quick-bar-root .quick-lights { gap: 0; margin: 0; color: rgb(0 0 0 / 72%); }
+.arcadia.aqua.quick-bar-root .quick-lights button.gem { background: none; }
 .aqua.quick-bar-root:not(.blurred) .gem-red, .aqua.quick-bar-root .gem-red[m-hover] { --gem: #e2443b; --gem-top: #b3271f; --gem-foot: #ffa79a; --gem-edge: #7f1a15; }
 .aqua.quick-bar-root:not(.blurred) .gem-yellow, .aqua.quick-bar-root .gem-yellow[m-hover] { --gem: #f0ad2b; --gem-top: #c47d10; --gem-foot: #ffe99a; --gem-edge: #8f5b0b; }
 .aqua.quick-bar-root:not(.blurred) .gem-green, .aqua.quick-bar-root .gem-green[m-hover] { --gem: #56b93b; --gem-top: #2f8a1f; --gem-foot: #c4f29a; --gem-edge: #23661a; }

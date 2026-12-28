@@ -4,6 +4,7 @@
 .aqua .favorite-tile > .avatar.letter { display: grid; place-items: center; width: 22px; height: 22px; margin: 1px; border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 28%); color: #ffffff; font-size: 13px; font-weight: 700; }
 .aqua .fav-name { max-width: 100%; padding: 0 4px; overflow: hidden; border-radius: 7px; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .favorite-tile:hover { background: none; }
+.aqua .favorite-tile:not(.active):hover::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 1px; width: 34px; height: 30px; margin-left: -17px; border-radius: 4px; background: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 10%)); }
 .aqua .favorite-tile:hover > .avatar { filter: brightness(1.06); }
 .aqua .favorite-tile:active > .avatar { filter: brightness(.66); }
 /* The one shown: a dark well behind its picture, its name on the blue. */

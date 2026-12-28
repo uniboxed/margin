@@ -10,3 +10,6 @@ About them: https://go.dev/blog/go-fonts
 Licence (BSD 3-clause), from the same folder's README:
 LICENSE-Go.txt     https://raw.githubusercontent.com/golang/image/master/font/gofont/ttfs/README
 Copyright (c) 2016 Bigelow & Holmes Inc.
+
+One change was made to both files: the zero is drawn without the slash through
+it, so that times and numbers read as they did on the first Mac OS X.

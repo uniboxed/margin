@@ -3,8 +3,8 @@
 .aqua .mini-card { position: relative; flex: none; display: grid; grid-template: 1fr / auto minmax(0, 1fr); gap: 7px; align-items: center; height: 40px; padding: 0 2px; background: var(--stripes), var(--body); }
 .aqua .mini-player:is(:hover, :has(:focus-visible)):has(.mini-card + .mini-card) .mini-deck { padding: 6px; margin: -6px; border-radius: 6px; background: var(--stripes), var(--body); box-shadow: var(--k-shadow); }
 .aqua .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
-/* (More than one plays: the next one's edge shows behind.) */
-.aqua .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; left: 14px; right: 14px; top: -3px; height: 4px; border-radius: 4px 4px 0 0; background: var(--body-2); box-shadow: 0 0 0 1px var(--edge); }
+/* (More than one plays: the next one's display shows its edge behind this one's.) */
+.aqua .mini-player:not(:hover, :has(:focus-visible)) .mini-card:has(+ .mini-card) .mini-info::before { content: ""; position: absolute; left: 6px; right: 6px; top: -4px; height: 4px; border-radius: 3px 3px 0 0; background: light-dark(#cfd4b6, #9ba184); box-shadow: inset 0 1px light-dark(#7f836c, #14150f), inset 1px 0 light-dark(#7f836c, #14150f), inset -1px 0 light-dark(#7f836c, #14150f); }
 .aqua .mini-controls { order: -1; display: flex; align-items: center; gap: 3px; }
 .aqua .mini-btn { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); }
 .aqua .mini-play { width: 30px; height: 30px; }

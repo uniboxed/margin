@@ -118,9 +118,9 @@
 .aqua .margin-sidebar::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
   inset: var(--drawer-top) 0 calc(var(--k-foot) + var(--drawer-end)) 8px; border-radius: 9px 0 0 9px; background: var(--stripes), var(--body);
-  box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)), inset 0 1px var(--rim), inset 1px 0 var(--rim), 0 3px 10px rgb(0 0 0 / 34%);
+  box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 75%)), inset 0 1px var(--rim), inset 1px 0 var(--rim), 0 3px 10px rgb(0 0 0 / 34%); clip-path: inset(-16px 0 -16px -16px);
 }
-.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { left: 0; right: 8px; border-radius: 0 9px 9px 0; }
+.arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { left: 0; right: 8px; border-radius: 0 9px 9px 0; clip-path: inset(-16px -16px -16px 0); }
 .arcadia.aqua:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
 
 /* By itself (hidden, or out over the page) the sidebar is a small window of its own. */

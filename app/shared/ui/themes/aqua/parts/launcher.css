@@ -11,9 +11,9 @@
 .aqua .pins-tiles h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .aqua .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 6px; margin: 0; padding: 0; list-style: none; }
 .aqua .tile { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 4px 2px; border-radius: 0; color: inherit; }
-.aqua .tile .avatar { width: 48px; height: 48px; border-radius: 9px; object-fit: contain; }
-.aqua .tile .avatar:not(.app) { padding: 5px; border-radius: 12px; }
-.aqua .tile .avatar.letter { display: grid; place-items: center; width: 38px; height: 38px; margin: 5px; padding: 0; border-radius: 8px; background: linear-gradient(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%) 49%, transparent 51%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; font: 700 19px/1 var(--k-font); }
+.aqua .launcher .tile .avatar, .aqua .launcher .tile img.avatar.app { width: 48px; height: 48px; margin: 0; border-radius: 9px; object-fit: contain; }
+.aqua .launcher .tile .avatar:not(.app) { padding: 5px; border-radius: 12px; }
+.aqua .launcher .tile .avatar.letter { display: grid; place-items: center; width: 38px; height: 38px; margin: 5px; padding: 0; border-radius: 8px; background: linear-gradient(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%) 49%, transparent 51%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; font: 700 19px/1 var(--k-font); }
 .aqua .tile .title { max-width: 100%; padding: 1px 7px 2px; overflow: hidden; border-radius: 9px; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .tile:hover .title { background: var(--k-hover); }
 .aqua .tile:is(:active, :focus-visible) { outline: 0; }
@@ -45,3 +45,17 @@
 .aqua .settings-summary button::before { content: ""; width: 0; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: light-dark(#5b5c62, #b9bac1); }
 .aqua .settings-summary button[aria-expanded="true"]::before { transform: rotate(90deg); }
 .aqua .settings-summary button:focus-visible { outline: 0; box-shadow: var(--glow); }
+/* A space's Brief: a pane of its own on the striped ground, its groups under each other, a button's words beside it. */
+.arcadia.aqua .brief-page { padding: 26px clamp(16px, 5cqi, 48px) 40px; background: var(--stripes), var(--body); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.arcadia.aqua .brief-page > * { max-width: 640px; }
+.arcadia.aqua .brief-page header { display: flex; align-items: baseline; gap: 10px; padding: 0 4px 12px; }
+.arcadia.aqua .brief-page h1 { order: -1; margin: 0; font: 700 22px/28px var(--k-font); letter-spacing: 0; }
+.arcadia.aqua .brief-page header span { color: var(--k-muted); font: 400 13px/18px var(--k-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.aqua .brief-page .settings-form { --half: -10px; padding: 16px 20px 20px; border-radius: 5px; background: light-dark(rgb(0 0 0 / 3.5%), rgb(0 0 0 / 14%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 42%)), 0 1px var(--rim); }
+.arcadia.aqua .brief-page .settings-form .setting-group { margin: 0; padding: 18px 0 8px; border: 0; font: 700 13px/18px var(--k-font); }
+.arcadia.aqua .brief-page .settings-form .setting-group:first-child { padding-top: 0; }
+.arcadia.aqua .brief-page .settings-form .actions { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); align-items: start; gap: 6px 14px; margin: 0; padding: 4px 0; }
+.arcadia.aqua .brief-page .settings-form .actions button { justify-self: stretch; height: auto; min-height: 24px; padding: 3px 12px 4px; font: 400 12.5px/17px var(--k-font); text-align: center; color: var(--gel-words); }
+.arcadia.aqua .brief-page .settings-form .actions .help { padding-top: 4px; font-size: 11.5px; line-height: 15px; }
+.arcadia.aqua .brief-page .settings-form > .help { margin: 0; padding: 0 0 6px; color: var(--k-fg); font-size: 13px; line-height: 18px; }
+@media (max-width: 560px) { .arcadia.aqua .brief-page .settings-form .actions { grid-template-columns: minmax(0, 1fr); } }
