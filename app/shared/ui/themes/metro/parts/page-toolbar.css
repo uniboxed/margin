@@ -1,6 +1,8 @@
 /* The bar over the page, flat in the page's own color or the application bar's: plain signs, the address as words. */
 .metro m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--chrome)); --m-toolbar-color: var(--m-tab-ink, var(--chrome-ink)); padding: 0 8px; border-bottom: 0; font: 400 15px/1.333 var(--k-font); }
-.metro m-page-toolbar button { width: 36px; height: 100%; border-radius: 0; }
+/* (Each as high as the bar, to press.) */
+.metro m-page-toolbar > div { align-self: stretch; align-items: stretch; }
+.metro m-page-toolbar button { width: 36px; height: auto; align-self: stretch; border-radius: 0; }
 .metro m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 40px; }
 .metro m-page-toolbar button svg.k-i { width: 20px; height: 20px; }
 .metro m-page-toolbar button:enabled:active { background: var(--fill); color: #fff; }

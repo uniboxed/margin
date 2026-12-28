@@ -34,9 +34,11 @@
 .metro .site-tiles > div { position: relative; }
 .metro .site-card .site-pin { font-size: 22px; font-weight: 300; }
 .metro .site-card .site-pin m-ext-icon { width: 26px; height: 26px; }
-.metro .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; top: 0; width: 20px; height: 20px; background: var(--fill); color: #fff; }
-.metro .site-card .site-tiles [data-tool=pin] svg.k-i { width: 14px; height: 14px; }
-.metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: var(--chrome-ink); color: var(--chrome); }
+/* (Its square in the tile's corner; a little more round it to press.) */
+.metro .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; top: 0; display: grid; place-items: start end; width: 26px; height: 26px; padding: 0; background: none; color: #fff; }
+.metro .site-card .site-tiles [data-tool=pin] svg.k-i { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; background: var(--fill); }
+.metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: none; }
+.metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) svg.k-i { background: var(--chrome-ink); color: var(--chrome); }
 .metro .site-card button.site-setting { gap: 10px; width: calc(100% + 32px); height: 50px; margin: 0 -16px; padding: 0 16px; font-size: 17px; font-weight: 300; line-height: 1.235; }
 .metro .site-setting > * { pointer-events: none; }
 .metro .site-setting small { display: block; padding: 0; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.231; opacity: 1; }

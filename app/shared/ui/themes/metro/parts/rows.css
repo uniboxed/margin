@@ -98,12 +98,13 @@
 .metro .margin-sidebar .split-row { position: relative; flex: none; display: flex; align-items: stretch; height: var(--k-row); padding: 0 calc(var(--pad) - 6px); background: var(--row, none); font-size: 17px; font-weight: 300; line-height: 1.647; text-transform: lowercase; }
 .metro .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; padding: 0 6px; container-type: inline-size; color: var(--fg); outline: none; }
 .metro .margin-sidebar .split-pane-btn:hover { background: var(--hover); }
-.metro .margin-sidebar .split-pane-btn:active { color: var(--accent-ink); }
 .metro .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 7px; width: 2px; background: var(--k-line); pointer-events: none; }
 .metro .margin-sidebar .split-row.active { font-weight: 400; }
 .metro .margin-sidebar .split-row.active .split-pane-btn { color: var(--muted); }
 .metro .margin-sidebar .split-row.active .split-pane-btn.active { color: var(--accent-ink); }
 .metro .margin-sidebar .split-pane-btn.asleep { color: var(--muted); }
+.metro .margin-sidebar .split-row .split-pane-btn:not(.active):hover { color: var(--fg); }
+.metro .margin-sidebar .split-row .split-pane-btn:not(.active):active { color: var(--accent-ink); }
 .metro .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
 .metro .margin-sidebar .split-pane-btn > .avatar { display: none; width: 18px; height: 18px; margin: 0; border-radius: 0; }
 .metro .margin-sidebar .split-pane-btn > .icon { right: 2px; }

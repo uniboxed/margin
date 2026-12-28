@@ -24,6 +24,7 @@
 .metro .settings-form input.shortcut.recording { border-color: var(--fill); background-color: var(--fill); color: #fff; }
 .metro .settings-form input.color { width: 88px; padding: 4px; cursor: default; }
 .metro .settings-form textarea { max-width: none; padding: 8px 10px; resize: vertical; }
+.metro .settings-form :is(input, textarea)::placeholder { color: var(--k-muted); }
 .metro .settings-form .setting-group { margin: 34px 0 16px -1px; font-size: 32px; font-weight: 300; line-height: 1.25; letter-spacing: -.02em; text-transform: lowercase; }
 .metro .settings-form > .setting-group:first-child { margin-top: 0; }
 .metro .settings-form .help { margin: -10px 0 20px; color: var(--k-muted); font-size: 14px; line-height: 1.357; }
