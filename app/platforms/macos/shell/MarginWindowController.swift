@@ -866,10 +866,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             fitPanel("hosting nothing")
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
-        pushLayout(PageCore.pushMessage(.pageHosted, on: on))
-        saySlides()
-        updatePage()
-        settlePage()
+        together {
+            pushLayout(PageCore.pushMessage(.pageHosted, on: on))
+            saySlides()
+            updatePage()
+            settlePage()
+        }
     }
 
     // (`pageSlides`: the theme's `m-page-slides`, ui/host-app.ts: its Library slides the page past the window's edge,
@@ -3777,12 +3779,32 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func pushLayout(_ json: String) {
         guard asked, !untold else { return }
         sendState() // (its number before this one's)
-        push(core.tagPush(json) ?? json)
+        if gathered != nil { gathered?.append(json) } else { send(core.tagPush(json) ?? json) }
     }
-    // The last number given to a push of its page's, a state still waiting to be sent among them.
+    // The last number given to a push of its page's, what's still waiting to be sent among them.
     private var drawnMark: UInt64 {
+        sendGathered()
         sendState()
         return core.drawnMark
+    }
+
+    // The layout pushes of one change (Settings opened over what was hosted: the page hosted no more, sliding again, its card's
+    // state) as one message with one number, `{ type: 'together', parts }`: its page takes them one after another and draws
+    // once (host/overlay.ts). Anything else said meanwhile, or their number read, sends the ones before it first.
+    private var gathered: [String]?
+    private func together(_ change: () -> Void) {
+        guard gathered == nil else { return change() }
+        gathered = []
+        change()
+        sendGathered()
+        gathered = nil
+    }
+    private func sendGathered() {
+        guard let parts = gathered, let first = parts.first else { return }
+        gathered = []
+        let json = parts.count == 1 ? first : #"{"type":"together","parts":["# + parts.joined(separator: ",") + "]}"
+        let tagged = core.tagPush(json)
+        send(tagged ?? json, notes: parts.map { tagged == nil ? $0 : #"{"seq":"# + "\(core.drawnMark)," + $0.dropFirst() })
     }
     // During a handoff the base window can still be ordered in on the old
     // Space. Only the panel containing WebKit can supply the two frames the
@@ -3828,9 +3850,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     func push(_ json: String, kept: Bool, kind: String = "pagePicture") {
         guard asked else { return } // its hello, when it asks, has this already
-        sendState() // (what changed before it, first)
-        pushes += 1
-        pushed.append(kept ? Self.pushedNote(json) : #"{"type":"\#(kind)"}"#)
+        sendGathered() // (what changed before it, first)
+        sendState()
+        send(json, notes: [kept ? Self.pushedNote(json) : #"{"type":"\#(kind)"}"#])
+    }
+    // (`notes`: what the tests' list keeps of it.)
+    private func send(_ json: String, notes: [String]? = nil) {
+        let notes = notes ?? [Self.pushedNote(json)]
+        pushes += notes.count
+        pushed += notes
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }
@@ -3870,6 +3898,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard stateWaits else { return }
         stateWaits = false
         guard asked, let owner else { return }
+        sendGathered()
         followAppearance()
         saySystemAppearance()
         named(owner.windowTitle(self))
@@ -3880,7 +3909,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             stateSent = (state, windows, icons)
             // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
             // the screen waits for, margin-core session/screen.rs.)
-            push(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + whole + #","windows":"# + windows + "}")
+            send(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + whole + #","windows":"# + windows + "}")
         }
         if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent { sayTheme(theme) }
     }
@@ -4513,7 +4542,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         isReady = false
         hasTabSelection = false
         asked = false
-        stateSent = nil
+        (stateSent, stateWaits) = (nil, false)
         revealMark = nil
         sidebarResizing(false)
         recordsKeys(false)

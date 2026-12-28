@@ -483,7 +483,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -742,7 +742,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     }
     state = built;
   };
-  const emit = (only?: 'palette') => { if (state && !destroyed) for (const cb of [...listeners]) cb(state, only); };
+  // (Under `together`: once, when all of it is taken.)
+  let held: { due: boolean } | null = null;
+  const emit = (only?: 'palette') => {
+    if (held) { held.due = true; return; }
+    if (state && !destroyed) for (const cb of [...listeners]) cb(state, only);
+  };
   // One key's answers (the suggestions, the history, the engine's push) that come in one frame: drawn once.
   let paletteDue = false;
   const emitPalette = () => {
@@ -1305,6 +1310,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     },
     /** A push's number taken (`seq`): said back once its frame is on its way (the overlay's for the ones it takes itself). */
     drawnAfter,
+    /** Several of the app's pushes for one change (its `together`, host/overlay.ts), taken in `take` and drawn once. */
+    together(take: () => void) {
+      if (held) return take();
+      held = { due: false };
+      let due = false;
+      try { take(); } finally { due = held.due; held = null; }
+      if (due) emit();
+    },
     /** What the app passes on (app/platforms/macos/shell/MarginWindowController.swift push). */
     receive(msg: any) {
       if (destroyed || !msg || typeof msg !== 'object') return;

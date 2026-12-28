@@ -2028,6 +2028,23 @@ document.addEventListener('focusout', (e) => {
 
 // ---- start ----------------------------------------------------------------------------------
 
+/** The app's words on its own windows, taken here and not by the host; false: another one. (Their number, if they carry one,
+ *  said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.) */
+function windowsWord(msg: any): boolean {
+  switch (msg?.type) {
+    // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
+    // page area waits for them (swapTheme).
+    case 'hostedFrame': host?.drawnAfter(msg.seq); hostedFrameSaid(msg.rect); tellHostedFrames(); return true;
+    // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
+    // split view's panes (docs/PEEK-SPLIT.md §2-§4).
+    case 'hostedFrames': host?.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); wakeHostedWaiters(); tellHostedFrames(); return true;
+    // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
+    // there, its number said back once drawn.
+    case 'groundHoles': host?.drawnAfter(msg.seq); groundHolesSaid(msg.holes, msg.filled === true); return true;
+    default: return false;
+  }
+}
+
 /** The app's way in (OverlayController.pushJSON): one message as JSON text. */
  (globalThis as any).marginApp = {
   receive(json: string, sampledAt?: number) {
@@ -2041,16 +2058,7 @@ document.addEventListener('focusout', (e) => {
       hoverAt(msg.x, msg.y);
       return;
     }
-    // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
-    // page area waits for them (swapTheme).
-    // (Their number, if they carry one, said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.)
-    if (msg?.type === 'hostedFrame') { host.drawnAfter(msg.seq); hostedFrameSaid(msg.rect); tellHostedFrames(); return; }
-    // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
-    // split view's panes (docs/PEEK-SPLIT.md §2-§4).
-    if (msg?.type === 'hostedFrames') { host.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); wakeHostedWaiters(); tellHostedFrames(); return; }
-    // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
-    // there, its number said back once drawn.
-    if (msg?.type === 'groundHoles') { host.drawnAfter(msg.seq); groundHolesSaid(msg.holes, msg.filled === true); return; }
+    if (windowsWord(msg)) return;
     if (msg?.type === 'topGround') {
       top = msg.above > 0 && msg.above < 200 ? { above: Number(msg.above), below: Math.min(20, Math.max(0, Number(msg.below) || 0)) } : null;
       topKey = null;
@@ -2095,17 +2103,24 @@ document.addEventListener('focusout', (e) => {
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
-    const cause = () => (msg?.type === 'changes' ? `changes to ${Object.keys(msg.changes ?? {}).join(', ') || 'site icons'}` : msg?.type === 'push' ? `the copy's ${msg.msg?.type}` : String(msg?.type));
+    // (One change said in several parts, MarginWindowController `together`: each taken as if it came alone, drawn once.)
+    const parts: any[] = msg?.type === 'together' && Array.isArray(msg.parts) ? msg.parts : [msg];
+    const said = (...types: string[]) => parts.some((p) => types.includes(p?.type));
+    const cause = () => (msg?.type === 'together' ? parts.map((p) => p?.type).join(' and ') : msg?.type === 'changes' ? `changes to ${Object.keys(msg.changes ?? {}).join(', ') || 'site icons'}` : msg?.type === 'push' ? `the copy's ${msg.msg?.type}` : String(msg?.type));
     timed('taking the app\'s word', cause, () => {
       const before = !!host?.getState();
-      host?.receive(msg);
-      if (early && (msg?.type === 'marginPage' || msg?.type === 'pageHosted' || msg?.type === 'state' || msg?.type === 'pageState')) startIncoming();
-      if (hostedWaiters.size && (msg?.type === 'pageHosted' || msg?.type === 'marginPage') && localSettings()) wakeHostedWaiters();
+      if (parts[0] === msg) host?.receive(msg);
+      else {
+        host?.drawnAfter(msg.seq);
+        host?.together(() => { for (const p of parts) if (!windowsWord(p)) host?.receive(p); });
+      }
+      if (early && said('marginPage', 'pageHosted', 'state', 'pageState')) startIncoming();
+      if (hostedWaiters.size && said('pageHosted', 'marginPage') && localSettings()) wakeHostedWaiters();
       // A notice about one tab's page goes once another tab is in front.
-      if (msg?.type === 'windows' || msg?.type === 'state' || msg?.type === 'changes') notices.front(host?.frontTabId ?? null);
+      if (said('windows', 'state', 'changes')) notices.front(host?.frontTabId ?? null);
       // The window's mode, or the sidebar alone in Margin's own window: measured again after this drawing (a theme
       // whose drawing doesn't change with it changes nothing the watcher sees, and the app waits for that layout).
-      if (msg?.type === 'windows' || msg?.type === 'pageOutside' || msg?.type === 'pageHosted' || msg?.type === 'pageSlides' || msg?.type === 'pageState') { followOutside(); queueMicrotask(measureNow); }
+      if (said('windows', 'pageOutside', 'pageHosted', 'pageSlides', 'pageState')) { followOutside(); queueMicrotask(measureNow); }
       // The app asks for a measure now: the window took a size its page hasn't drawn yet (no frame since, so no resize
       // event; seen 2026-11-15 after a hosted tile left: 4.8 s), and the web view's size is what a measure reads.
       if (msg?.type === 'measure') measureNow();

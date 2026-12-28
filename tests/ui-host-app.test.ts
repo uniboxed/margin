@@ -1154,6 +1154,33 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(listed({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })), { rects: [], all: false }, 'held by the list: cut at its edge, off the slot');
 });
 
+test('one change said in several parts is drawn once, all of it there; a state without its icons keeps the ones it has', () => {
+  const b = bridge();
+  const icons = { 'https://a.example': { data: 'data:image/png;base64,iVBORw0KGgoAAAA=', href: '', at: 1 } };
+  const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageSlides: false, pageState: 'shown' }), post: b.post });
+  const drawn: unknown[] = [];
+  host.onState(() => drawn.push([host.pageHosted, host.pageSlides, host.pageState]));
+  host.together(() => {
+    host.receive({ type: 'pageHosted', on: false });
+    host.receive({ type: 'pageSlides', on: true });
+    host.receive({ type: 'pageState', state: 'empty', label: null });
+  });
+  assert.deepEqual(drawn, [[false, true, 'empty']]);
+  host.together(() => host.receive({ type: 'pageHosted', on: false }));
+  assert.equal(drawn.length, 1, 'nothing changed: nothing drawn');
+  host.receive({ type: 'pageHosted', on: true });
+  assert.equal(drawn.length, 2, 'alone: at once, as before');
+  // (margin-core's state, its `favicons` only when they changed: MarginWindowController `sendState`.)
+  const state = stored();
+  host.receive({ type: 'state', state: { ...state, favicons: icons } });
+  assert.deepEqual(host.getState()!.favicons, icons);
+  const { favicons: _none, ...rest } = { ...state, favicons: {} };
+  host.receive({ type: 'state', state: rest });
+  assert.deepEqual(host.getState()!.favicons, icons, 'not said: kept');
+  host.receive({ type: 'state', state: { ...rest, favicons: {} } });
+  assert.deepEqual(host.getState()!.favicons, {}, 'said to be none: none');
+});
+
 test('dist/app is up to date with app/shared/host and extension/ (run `npm run build`)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'margin-app-test-'));
   try {
