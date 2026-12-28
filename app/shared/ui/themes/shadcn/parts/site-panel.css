@@ -39,3 +39,8 @@
 .arcadia.shadcn m-site-panel button:enabled:hover, .arcadia.shadcn m-site-panel button[aria-expanded=true] { background: var(--k-select); }
 .arcadia.shadcn m-site-panel button:enabled:active { background: var(--soft-hover); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.shadcn m-site-panel { animation: shadcn-in 120ms ease-out; } }
+/* The extensions' own list: which have a button in the toolbar. A muted pin, and filled where it has one. */
+.arcadia.shadcn m-site-panel button[data-tool=pin] { color: var(--muted); }
+.arcadia.shadcn m-site-panel button[data-tool=pin]:hover { color: var(--fg); }
+.arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--primary); }
+.arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] svg.k-i { fill: currentColor; }
