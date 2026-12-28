@@ -1,0 +1,11 @@
+<header class="top">
+  <!-- look: controls -->
+  <!-- /look: controls -->
+  <i class="ln gap"></i>
+  <m-if test="window.pinnedOpen">
+    <button class="keep-open sg" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle"><i>[</i><b class="to-left">◄</b><b class="to-right">►</b><i>]</i></button>
+    <m-else>
+      <button class="keep-open sg" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle"><i>[</i><b class="to-left">►</b><b class="to-right">◄</b><i>]</i></button>
+    </m-else>
+  </m-if>
+</header>

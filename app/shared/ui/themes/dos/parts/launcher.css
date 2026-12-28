@@ -1,0 +1,31 @@
+/* Empty space is the desktop. */
+.launcher { height: 100%; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: none; padding: max(20px, round(down, 14vh, 20px)) 18px 60px; scrollbar-width: none; }
+.start { width: min(684px, round(down, 100% - 18px, 9px)); margin: 0 auto; padding: 0 9px 20px; }
+.start:not(:has(> :is(.search-field, .pins-tiles, .archive-section))) { display: none; }
+.search-field { display: flex; height: 20px; padding: 0 9px; margin-bottom: 20px; }
+.start .cli { flex: 0 1 auto; max-width: 40%; color: #aaaaaa; white-space: nowrap; }
+.start h2 { display: flex; gap: 9px; height: 20px; margin: 0 -4px; font: inherit; color: #ffff55; white-space: nowrap; }
+.start h2 > .short { flex: 0 0 13px; }
+.start ul { margin: 0; padding: 0; list-style: none; }
+.pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(216px, 100%), 1fr)); margin-bottom: 20px !important; }
+.arcadia .launcher :is(.tile, .archive-row) { display: flex; height: 20px; padding: 0 9px 0 10px; color: #ffffff; text-decoration: none; white-space: nowrap; outline: 0; cursor: default; }
+.launcher :is(.tile, .archive-row) > .avatar.avatar.avatar { margin: 2px 10px 0 0; }
+.launcher .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.launcher .when { flex: none; margin-left: 18px; color: #aaaaaa; }
+.arcadia .launcher :is(.tile, .archive-row):hover { background: #00aaaa; color: #000000; }
+.arcadia .launcher :is(.tile, .archive-row):focus-visible { background: var(--accent); color: var(--on-bar); }
+.arcadia .launcher :is(.tile, .archive-row):active { background: #ffffff; color: #000000; }
+.launcher .archive-row:is(:hover, :focus-visible, :active) > .when { color: inherit; }
+.arcadia .launcher .archive-more { height: 20px; margin: 20px 9px 0; padding: 0; border: 0; background: none; color: #ffffff; font: inherit; }
+.archive-more > i { color: #55ff55; }
+.arcadia .launcher .archive-more:is(:hover, :focus-visible) { outline: 0; background: #00aaaa; color: #000000; }
+.launcher > .settings { width: min(684px, round(down, 100% - 18px, 9px)); margin: 40px auto 0; }
+.launcher > .settings.open { padding: 20px 18px; background: var(--g-paper); box-shadow: var(--drop-shadow); color: #000000; }
+.launcher h1 { margin: 0 0 20px; font: inherit; }
+/* The Brief's page: gray, as Settings is, in the screen's one size of letters. (Margin's own rules for it are m-launcher's.) */
+.brief-page { box-sizing: border-box; min-height: 100%; background: var(--g-paper); color: #000000; }
+.arcadia .launcher-slot > .brief-page { padding: 20px 27px; }
+.brief-page > header { display: flex; gap: 18px; margin-bottom: 20px; }
+.arcadia .launcher-slot .brief-page h1 { order: -1; margin: 0; padding: 0 9px; background: var(--g-strip); font: inherit; letter-spacing: 0; }
+.arcadia .launcher-slot .brief-page header span { font: inherit; letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia .launcher-slot .brief-page .settings-form .setting-group { margin: 0; padding: 0 0 20px; border: 0; font: inherit; }

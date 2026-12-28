@@ -133,7 +133,8 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
       return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
     },
   },
-  dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
+  // The nearest of eight papers, white in light mode (its look.css `data-paper`); a screen of one ink is dark in both.
+  dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' && !/^(green|amber|white)$/.test(palette ?? '') ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

@@ -1,0 +1,28 @@
+<!-- A space edited, under its name in the panel (or on its card in the Library): a small dialog, its name on the white strip. -->
+<template m-part="space-editor">
+  <div class="editor gbox" role="form" m-attr:aria-label="{{editor.labels.title}}">
+    <span class="box-name" aria-hidden="true">{{editor.labels.title}}</span>
+    <div class="row">
+      <input class="emoji field" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+      <input class="name field" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="swatches ns-colors" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+      <m-for each="editor.colors" as="c">
+        <button class="swatch" role="radio" m-attr:data-paper="{{c.color}}" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+      </m-for>
+    </div>
+    <m-if test="editor.hasProfiles">
+      <button class="theme-choice btn" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button>
+    </m-if>
+    <m-if test="editor.hasThemes">
+      <button class="theme-choice btn" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button>
+    </m-if>
+    <i class="hair" aria-hidden="true"></i>
+    <div class="row actions">
+      <button class="delete btn" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+      <span class="spacer"></span>
+      <button class="btn" m-action="editor.cancel">{{editor.labels.cancel}}</button>
+      <button class="primary btn" m-action="editor.save">{{editor.labels.save}}</button>
+    </div>
+  </div>
+</template>

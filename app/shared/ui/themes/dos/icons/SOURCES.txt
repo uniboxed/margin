@@ -1,10 +1,8 @@
-Icons, from Pixelarticons 2.4.2, each of their pixels a round dot, fetched
-once on 2026-12-26 (npm package pixelarticons). Margin never fetches them at
-run time: icons.svg holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on 16 by 16 dots, as the letters
+beside them are: uprights two dots wide, lines one. What the character set
+has a sign for is that sign, in its dots: the arrows, triangles, notes, the
+check mark, + - x i, the face and the sun, from BlockZone
+(../fonts/SOURCES.txt); the rest are Margin's own.
 
-https://github.com/halfmage/pixelarticons
-
-Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
-unpin, layout, split, detach, star-off, columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Pixelarticons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt;
+the letters' (SIL Open Font License 1.1): ../fonts/OFL-BlockZone.txt
