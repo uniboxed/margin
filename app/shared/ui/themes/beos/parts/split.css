@@ -1,11 +1,11 @@
 /* Two windows that touch: each pane with its own frame of five lines, its tab over it (window.css); the one with the keys has the
    yellow tab. The line between them is their two frames, and moves them. */
-.arcadia.beos { --m-split-gap: 10px;
-  --b-frame-out: 0 0 0 1px var(--b-l2), -1px -1px 0 1px var(--b-l3), 1px 1px 0 1px var(--b-shine), 0 0 0 3px var(--b-panel), -1px -1px 0 3px var(--b-shine), 1px 1px 0 3px var(--b-l3), -1px -1px 0 4px var(--b-l2), 1px 1px 0 4px var(--b-l4); }
-.beos m-pane { --m-pane-ground: var(--b-panel); border-radius: 0; box-shadow: var(--b-frame-out); }
+.arcadia.beos, .arcadia.beos:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --m-split-gap: 10px;
+  --pane-shadow: 0 0 0 1px var(--b-l2), -1px -1px 0 1px var(--b-l3), 1px 1px 0 1px var(--b-shine), 0 0 0 3px var(--b-panel), -1px -1px 0 3px var(--b-shine), 1px 1px 0 3px var(--b-l3), -1px -1px 0 4px var(--b-l2), 1px 1px 0 4px var(--b-l4); }
+.beos m-pane { --m-pane-ground: var(--b-panel); border-radius: 0; box-shadow: var(--pane-shadow); }
 .beos m-pane[m-focused]::after { content: none; }
 .beos m-page[m-split] ~ .card-edge > .b-page-frame { display: none; }
-.beos m-divider { background: none; color: var(--b-ink); font: 700 12px/16px var(--k-font); }
+.beos m-divider { background: var(--b-panel); color: var(--b-ink); font: 700 12px/16px var(--k-font); }
 .beos m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 34px; margin: -17px 0 0 -3px; border-radius: 0; background: var(--b-face); box-shadow: 0 0 0 1px var(--b-l4), inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l2); transform: none; transition: none; opacity: 0; pointer-events: none; }
 .beos m-divider[m-axis="column"]::after { width: 34px; height: 6px; margin: -3px 0 0 -17px; }
 .beos m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; background: var(--b-tab); transform: none; }

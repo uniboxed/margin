@@ -128,8 +128,12 @@ for (const [name, engine] of ENGINES) {
         assert.equal(p.dividers[0].band, false, 'side by side: no toolbar band (Safari\'s toolbars rest under Margin\'s top frame)');
         assert.equal(p.dividers[0].cursor, 'col-resize');
         const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
-        assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
-        if (arcadiaBuilt(id)) {
+        // (BeOS's panes are windows with one frame: the tab over the focused one is yellow, the other's gray.)
+        if ((id as string) === 'beos') {
+          const tabs = await ev(() => [0, 1].map((i) => T.rtComputedNth('.b-pane-top .b-tab', i, 'background-image')));
+          assert.ok(tabs[0] && tabs[1] && tabs[0] !== tabs[1], `the focused pane's tab: ${tabs}`);
+        } else assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
+        if (arcadiaBuilt(id) && (id as string) !== 'beos') {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
