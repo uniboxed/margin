@@ -174,6 +174,12 @@
   --field-hover: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.13));
   --behind: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1));
 }
+/* (Both drawn by Margin, the one coming in over this one as far as it's come (m-space-blend-drawn): this theme's ground is
+   clear, nothing here changes with each frame but the dots of the window's buttons, which are its color, and the copy is
+   mixed from its own.) */
+.arcadia[m-space-blend-drawn][m-space-blend-drawn][m-space-blend-appearance] { --ground: transparent; }
+.arcadia[m-space-blend-drawn] .margin-sidebar .m-swipe-ghost { --space-shown: var(--space-to); --frame: var(--frame-to); }
+.arcadia[m-space-blend-drawn] .window-controls { --frame: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%)); }
 .arcadia *, .arcadia *::before, .arcadia *::after { box-sizing: border-box; }
 .arcadia img { -webkit-user-drag: none; }
 .arcadia :is(input, textarea) { -webkit-user-select: text; user-select: text; cursor: auto; }
@@ -2949,6 +2955,19 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .pull-button { right: auto; left: -15px; transform: translateX(min(28px, var(--m-pull, 0px) * 1.65)); }
 .arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-glow { transform: translateX(-83px); }
 .arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-30px); }
+
+/* What a slide changes with each frame, and where that stops. Margin writes how far one has come on one element, the
+   sidebar (--m-swipe-offset, --m-pull) or the root (--m-library-progress), and all in it inherits it: every row was styled anew for
+   each frame, 8 ms with 60 tabs, 20 with 200. Only a few parts move with it, so what's in those has it said again as one
+   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here.) */
+.margin-sidebar.m-swiping :is(.top, .address-bar, .favorites, .bar, .mini-player, .release-slot, .tabs-section, .new-space > *) {
+  --m-swipe-offset: 0px; --m-swipe-progress: 0; --m-pull: 0px; --m-pull-progress: 0;
+}
+.arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > * > :not(.look-new), .library > :not(.window-controls),
+  :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
+  --m-library-progress: 0; --m-library-wide-progress: 0; --lib-p: 0; --lib-wide: 0; --library-panel: 0px;
+  --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;
+}
 
 /* A child stays an ordinary tab with the same close and drag targets. */
 .tab.child-tab {

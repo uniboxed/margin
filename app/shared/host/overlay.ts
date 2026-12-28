@@ -410,6 +410,12 @@ function placeGesture(tab: unknown) {
 // The colour round the page's rounded corners alone, with the layout last measured (a swipe's frame: nothing measured
 // moved, `swipeFrame`). Said once it changes; the next full measure says it all again.
 let lastReport: Geometry | null = null;
+let fillsQueued = false;
+function fillsSoon() {
+  if (fillsQueued) return;
+  fillsQueued = true;
+  queueMicrotask(() => { fillsQueued = false; followFills(); });
+}
 function followFills() {
   // A local page has no native hole to colour. The end of the slide and
   // any return to hosting both get a full layout report.
@@ -898,7 +904,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     addSplit: () => addSplitPane(),
     // (A space's background drawn, changed or gone: the colours around the page's corners told again.)
     onGround: () => measureNow(),
-    onTopGround: () => { sayTopGround(); reportLook(); },
+    onTopGround: () => { sayTopGround(); reportLook(); if (sliding()) fillsSoon(); },
     // (Edit Theme Color opened or closed: the keys taken or given back with it, and what takes the pointer told again.)
     onPanel: () => { hitsSoon(); queueMicrotask(followPopup); },
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
