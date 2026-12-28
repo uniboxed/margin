@@ -159,7 +159,8 @@
 
 /* A push button: 20 high, 59 wide at least; turned over while it's pressed. `.mb-go`: what the Return key does. */
 .macintosh .mb { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 59px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); white-space: nowrap; }
-.macintosh .mb::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
+/* (Its outline a gradient, no color: the ground its word is read on is its face.) */
+.macintosh .mb::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--blk) 0 0); clip-path: var(--s-2o); pointer-events: none; }
 .macintosh .mb-go::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
 .macintosh .mb:enabled:active { background: var(--face-on); color: var(--wht); }
 .macintosh .mb:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
@@ -231,7 +232,7 @@
 @layer margin-panels {
   .ui-window { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
   .ui-button { position: relative; isolation: isolate; box-sizing: border-box; min-height: 20px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); font: 700 16px/16px var(--k-font); text-align: center; white-space: nowrap; }
-  .ui-button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); pointer-events: none; }
+  .ui-button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--blk) 0 0); clip-path: var(--s-2o); pointer-events: none; }
   .ui-main::after { content: ""; position: absolute; inset: -4px; background: var(--accent); clip-path: var(--ring); pointer-events: none; }
   .ui-button:hover { background: var(--face); }
   .ui-button:enabled:active { transform: none; background: var(--face-on); color: var(--wht); }
