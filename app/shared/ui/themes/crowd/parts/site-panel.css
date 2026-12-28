@@ -17,6 +17,7 @@
   :host [data-tool=extensions]::after { content: none; }
   :host .site-group { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; margin-top: 10px; padding-top: 8px; border-top: 2px solid #3a4049; }
   :host .site-group:not(:has(> *)) { display: none; }
+  :host:not(.site-card) > .site-group:not(.site-group ~ .site-group) { margin-top: 0; padding-top: 0; border-top: 0; }
   :host .site-group > strong { padding: 0; font-size: 14px; line-height: 20px; }
   :host .site-group > :is(button, div) { flex: none; }
   :host .site-group > div { display: block; }
@@ -36,6 +37,7 @@
   :host .site-tiles > div { position: relative; }
   :host .site-tiles > div > button { width: 100%; }
   :host .site-manage { grid-column: 1 / -1; }
+  :host .site-tiles:not(:has(> :not(.site-manage))) { grid-template-columns: 1fr; }
   :host .site-pin m-ext-icon { width: 20px; height: 20px; }
   :host .site-tiles button[data-tool=pin] { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #14171b; box-shadow: 0 0 0 2px #ffffff; color: #ffffff; opacity: 0; }
   :host .site-tiles div:is(:hover, :focus-within) > button[data-tool=pin] { opacity: 1; }

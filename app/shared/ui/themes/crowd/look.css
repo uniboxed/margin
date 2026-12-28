@@ -72,6 +72,10 @@
 @supports (color: oklch(from red min(l, .5) c h)) {
   .arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .78) min(c, .14) h)); }
 }
+/* (White on a dark line, black on a light one, whichever reads better; where it's written, as a space beside this one has its own color.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.crowd :is(.space-title .emoji, .folder-badge, .scroll-jump, .search-glyph, .quick-letter, .gesture, .pull-tile, m-site-panel) { --on-accent: oklch(from var(--accent) calc((0.59 - l) * 1000) 0 0); }
+}
 @media (prefers-contrast: more) {
   .arcadia.crowd { --t-sign: #000000; --k-line: light-dark(#5b6068, #a7adb6); --k-surface-line: light-dark(#5b6068, #a7adb6); }
 }

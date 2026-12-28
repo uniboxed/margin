@@ -30,6 +30,7 @@
   .seg { gap: 0; padding: 2px; border-radius: 4px; background: light-dark(#e0e2dd, #2a2f36); }
   .seg button { height: 26px; padding: 0 11px; border-radius: 3px; color: var(--k-fg); font-weight: 500; }
   .seg button:hover { background: var(--k-hover); }
+  .groups button.ui-on, .groups button.ui-on:is(:hover, :active), .seg button.ui-on, .seg button.ui-on:is(:hover, :active) { background: var(--own-main); color: var(--own-on-main); font-weight: 600; }
   .seg:has(.chips) { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); width: 100%; }
   .chips .ink { width: 12px; height: 12px; }
   .body { padding: 22px 20px 44px; }

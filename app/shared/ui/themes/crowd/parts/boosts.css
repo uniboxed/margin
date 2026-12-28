@@ -19,15 +19,16 @@
   .editor .samples { padding: 3px; border-radius: 4px; background: #2a2f36; box-shadow: none; }
   .editor .samples button { min-height: 28px; border-radius: 3px; color: #ffffff; }
   .editor .samples button:hover { background: #3b424b; color: #ffffff; }
-  .editor .samples .ui-tab.ui-on { background: #ffffff; color: #14171b; }
+  .editor .samples button.ui-on, .editor .samples button.ui-on:hover { background: #ffffff; color: #14171b; }
   .editor .tones { margin-block: 0; padding: 0; background: none; }
   .editor .tones i { border-radius: 50%; }
-  .editor .tones .ui-tab.ui-on { background: none; box-shadow: inset 0 0 0 2px #ffffff; }
+  .editor .tones button.ui-on, .editor .tones button.ui-on:hover { background: none; box-shadow: inset 0 0 0 2px #ffffff; }
   .editor .tray { gap: 8px; }
   .editor .well { height: 34px; border: 0; border-radius: 4px; background: #2a2f36; color: #ffffff; font: 600 14px/20px var(--k-font); }
   .editor .well:hover { background: #3b424b; }
   .editor .well.on, .editor .well.on:hover { background: #ffffff; color: #14171b; }
   .editor .well svg { width: 17px; height: 17px; }
+  .editor section .ui-select { width: 100%; }
   .editor .tools { gap: 6px; }
   .editor .tools button { flex: 1; min-height: 28px; padding: 0 4px; font-size: 13px; }
   .editor input[type="checkbox"] { width: 16px; height: 16px; padding: 0; border: 2px solid currentColor; border-radius: 3px; background: none; }

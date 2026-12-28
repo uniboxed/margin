@@ -115,7 +115,8 @@
 :is(.lc-edit, .lc-more, .lc-clear):focus-visible { box-shadow: 0 0 0 2px var(--t-focus); }
 .lc-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 0 10px; }
 .lc-row { position: relative; display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px 0 calc(40px + min(var(--depth, 0) * 13px, 40%)); color: inherit; outline: none; }
-.lc-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(18px + min(var(--depth, 0) * 13px, 40%)); width: 5px; background: var(--card-color); }
+/* (In a folder two lines run side by side: the main one and the branch the folder is on.) */
+.lc-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: 18px; width: calc(5px + min(var(--depth, 0) * 13px, 40%)); background: linear-gradient(var(--card-color) 0 0) 0 0 / 5px 100% no-repeat, linear-gradient(var(--card-color) 0 0) 100% 0 / 5px 100% no-repeat; }
 .lc-row::after { content: ""; position: absolute; left: calc(15px + min(var(--depth, 0) * 13px, 40%)); top: 50%; box-sizing: border-box; width: 11px; height: 11px; margin-top: -5.5px; border: 2.5px solid #14171b; border-radius: 50%; background: #ffffff; }
 a.lc-row:hover { background: linear-gradient(var(--hover), var(--hover)) 34px 0 no-repeat; }
 a.lc-row:active { background: linear-gradient(var(--press), var(--press)) 34px 0 no-repeat; }

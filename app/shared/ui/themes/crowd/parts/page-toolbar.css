@@ -15,6 +15,7 @@ m-page-toolbar:not([m-loading]) .m-tool-stop, m-page-toolbar[m-loading] svg:has(
 .arcadia m-page-toolbar button.m-tool-url:enabled:hover { background: light-dark(#eceeea, #2f353d); }
 /* A page being built: works: a yellow and black edge over its tools. */
 m-page-toolbar[m-developer] { background: repeating-linear-gradient(-45deg, #14171b 0 7px, var(--t-out) 7px 14px) 0 100% / 100% 4px no-repeat, light-dark(#ffffff, #20252c); }
+.arcadia m-page-toolbar[m-developer] button[data-tool="controls"]:not(:hover, :active, [aria-expanded=true]) { color: var(--t-word); }
 m-page-toolbar[m-developer] .m-tool-url { box-shadow: none; font: 600 14px/20px var(--k-font); }
 
 /* The bar over a hosted window's own top band. */

@@ -18,7 +18,7 @@
 .crowd .spaces { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
 .crowd .spaces .chip { position: static; flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; outline: none; }
 .crowd .chip-face { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--chip-color, var(--accent)); color: #ffffff; font: 700 13px/22px var(--k-font); font-variant-numeric: tabular-nums; }
-@supports (color: oklch(from red calc(l * 2) 0 0)) { .crowd .chip-face { color: oklch(from var(--chip-color, var(--accent)) calc((0.67 - l) * 1000) 0 0); } }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .crowd .chip-face { color: oklch(from var(--chip-color, var(--accent)) calc((0.59 - l) * 1000) 0 0); } }
 .crowd .chip:not(.iconless) .chip-n, .crowd .chip.iconless .chip-icon { display: none; }
 .crowd .chip-icon { font: 12px/22px system-ui, sans-serif; }
 .crowd .chip:hover .chip-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--muted); }
@@ -28,10 +28,11 @@
 .crowd .chip.m-drop-into .chip-face { transform: scale(1.2); box-shadow: 0 0 0 2px var(--ground), 0 0 0 5px var(--fg); }
 .crowd .chip.making .chip-face { border: 2px dashed var(--fg); box-shadow: none; background: none; }
 /* (More than fit: the others small stops, on one thin line; the one in front whole.) */
-.crowd .spaces[m-crowded] .chip { flex: 1 1 14px; width: auto; max-width: 26px; }
-.crowd .spaces[m-crowded] .chip:not(.active) .chip-face { width: 10px; height: 10px; font-size: 0; }
+.crowd .spaces[m-crowded] .chip { flex: 1 1 14px; width: auto; min-width: 0; max-width: 26px; }
+.crowd .spaces[m-crowded] .chip:not(.active) .chip-face { width: 8px; height: 8px; font-size: 0; }
 .crowd .spaces[m-crowded] .chip:not(.active) .chip-face > * { display: none; }
-.crowd .spaces[m-crowded] .chip.active { flex: 0 0 32px; max-width: none; }
+.crowd .spaces[m-crowded] .chip.active { flex: 0 0 30px; max-width: none; }
+.crowd .spaces[m-crowded] .chip:not(.active):is(:hover, :focus-visible) { flex: 0 0 24px; }
 .crowd .spaces[m-crowded] .chip:not(.active):hover .chip-face { transform: scale(1.4); }
 
 /* A space's name over the key, as a small sign. */
