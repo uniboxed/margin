@@ -55,10 +55,10 @@
 .luna .lib-row:is(:hover, :focus-within) .lib-sub { color: #e0eaff; }
 .luna .lib-tools { flex: none; display: none; gap: 2px; padding-left: 6px; }
 .luna .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
-.luna .library .lib-tool { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: 3px; color: #fff; }
+.luna .library .lib-tool { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid #fff; border-radius: 3px; background: linear-gradient(#fff, #dfe6f6); color: #0b1526; }
 .luna .lib-tool svg { width: 18px; height: 18px; }
-.luna .lib-tool:hover { border-color: rgb(255 255 255 / 70%); background: rgb(255 255 255 / 22%); }
-.luna .lib-tool:active { background: rgb(10 25 90 / 35%); }
+.luna .library .lib-tool:hover { box-shadow: var(--x-btn-hot); }
+.luna .library .lib-tool:active { background: #cdd6ec; box-shadow: none; }
 .luna .lib-note { margin: 0; padding: 12px 14px; color: var(--x-dim); font-size: 12px; line-height: 17px; text-align: center; }
 
 .luna .lib-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 24px 40px; border: 1px solid var(--x-field-edge); background: var(--x-paper); text-align: center; }

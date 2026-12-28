@@ -124,7 +124,7 @@
   --own-on-key: light-dark(#fff, #10172c);
   --own-lift: 1px 1px 3px rgb(0 0 0 / 25%);
   --own-r: 0px;
-  --own-edge: 1px solid var(--x-field-edge);
+  --own-edge: 3px solid var(--x-rim); /* (a window's rim, for the ones outside the page; in it each has its own, below) */
   --own-font: var(--k-font);
   --own-button: light-dark(#f3f2ec, #3f4f80);
   --own-on-button: var(--x-ink);
@@ -134,8 +134,6 @@
   --own-button-edge: 1px solid var(--x-btn-edge);
   --own-bar: var(--x-title);
   --own-on-bar: #fff;
-  --own-hi: light-dark(#fff, #6d7fb4);
-  --own-lo: light-dark(#aca899, #0e1424);
 }
 /* (With the tools over the page: the title bar alone.) */
 .arcadia.luna[m-page-toolbar] { --k-strip: var(--k-caption); }
@@ -201,6 +199,7 @@
 }
 /* Then every panel: a window with a blue title bar, push buttons, tools flat until the pointer's over them, white lists. */
 @layer margin-panels {
+  :host { --own-edge: 1px solid var(--x-field-edge); }
   .ui-window { border: 3px solid var(--x-rim); border-top: 0; border-radius: 8px 8px 0 0; background: var(--x-face); box-shadow: 0 0 0 1px var(--x-rim-dark), 3px 5px 16px rgb(0 0 0 / 38%); color: var(--x-ink); }
   .ui-bar { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 3px 1px 8px; border: 0; background: var(--x-title); box-shadow: var(--x-title-edge); color: #fff; font: 700 14px/27px var(--caption-font); letter-spacing: 0; text-shadow: var(--x-etch); }
   .ui-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #fff; font: inherit; letter-spacing: 0; opacity: 1; }

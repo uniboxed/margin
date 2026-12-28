@@ -61,5 +61,8 @@
   },
   "top": {
     "[m-library-swipe]": "the Library comes under the title bar, or brings its own; the buttons never have to give way to it"
+  },
+  "settings-form": {
+    ":checked": "its check boxes are the browser's own as look.css draws them everywhere (margin-controls)"
   }
 }

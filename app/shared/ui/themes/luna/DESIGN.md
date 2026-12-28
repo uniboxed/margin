@@ -43,8 +43,15 @@ icon, sound, wallpaper or font of Microsoft's.
 | Edit Theme Color | the Edit Colors box: colours in sunken boxes, a slider with green ends, option buttons |
 | The Brief | the help centre's page: a blue band with an orange line, each subject a group box |
 | Questions | a message box: the round "?" or the yellow "!", its buttons in the middle |
-| Tooltips, notices, a new version | yellow notes; a notice is a balloon from the taskbar's end |
-| Site controls, menus | a menu, a dialog's page |
+| Tooltips, notices, a new version, Undo, the bar while a theme is tried | yellow notes; a notice is a balloon from the taskbar's end, its ✕ at its corner |
+| Site controls, extensions | small windows let down from the address |
+| Menus, the icons to choose from | a menu's white sheet; the icons with a field at its top and flat tools along its foot |
+| The theme store | a folder in Explorer: a tool strip, the kinds of themes in a blue pane, the themes as its pictures; pointed at, a card is a yellow note |
+| An Easel, their gallery | Paint: its name on the blue bar, a tool strip, the sheet; the gallery as Explorer's tiles |
+| Boosts | a tool window: sunken wells, a grid of letters |
+| Downloads | the box a file is copied in: green blocks filling a trough; the same blocks, small, under the Library's sign |
+| Lists, check boxes, sliders, scroll bars | the system's own controls, redrawn: `margin-controls` in look.css, once for all |
+| Quitting, picture in picture | a window's tan and its blue rim |
 | A split | windows side by side with Explorer's tan splitter between them, the one with the keys in a rim of the space's color |
 | The small player | the media player's blue strip |
 | Starting, an empty window | the boot screen's three blocks; the welcome screen with the space's picture |
