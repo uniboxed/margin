@@ -341,7 +341,13 @@ for (const [name, engine] of ENGINES) {
           const now = (await toggle.boundingBox())!;
           // (A look with a bar across the window has none under the page toolbar: its toggle in the same corner of what's left.
           // A strip's row of tools goes with it, its title bar stays: in that, beside the window's buttons where they're at that end.)
-          if (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= (ARCADIA_LOOKS[id]?.strip ? 100 : 10) && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
+          // (Or, at its far end, a Mac's lozenge: all of it takes the press.)
+          if (ARCADIA_LOOKS[id]?.lozenge) {
+            assert.ok(now.x + now.width > 1280 - 20 && now.x + now.width <= 1280 && now.y >= 0 && now.y + now.height <= 30, `the title bar's far end: ${JSON.stringify(now)}`);
+            assert.ok(now.width >= 28 && now.height >= 24, `${now.width} by ${now.height} to press`);
+            const taken = await page.evaluate((b) => [[b.x + 1, b.y + 1], [b.x + b.width - 1, b.y + 1], [b.x + 1, b.y + b.height - 1], [b.x + b.width - 1, b.y + b.height - 1]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.keep-open')), now);
+            assert.deepEqual(taken, [true, true, true, true], 'its every corner');
+          } else if (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= (ARCADIA_LOOKS[id]?.strip ? 100 : 10) && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
           else assert.deepEqual(now, expected, 'the same corner and hit target');
           assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
         };
