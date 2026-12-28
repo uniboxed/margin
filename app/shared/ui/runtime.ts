@@ -380,6 +380,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     windowId: windowId(),
     tabId: ownTab(),
     mode: host.mode ?? 'inpage',
+    focused: ui.focused !== false && host.focused !== false,
+    // The window's buttons: a theme's to draw in Margin's own window, the third as its app says (`pageAlone`).
+    windowButtons: !!host.appWindow,
+    windowLook: host.appWindow ? (host.platform as any)?.features?.windowLook === true : undefined,
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
@@ -1766,6 +1770,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (edited) behaviors.editor.save();
       behaviors.themeStore.aim(arg || edited);
     }
+    // (Margin's window covers the display and is never a window: the third button leaves the page alone on it.)
+    if (name === 'window.fullscreen' && now.windowLook === false) return pageAlone(!ui.fullPage);
+    if (name === 'sidebar.toggle' && ui.fullPage) {
+      // (Out of that by the sidebar's own button: kept open from now, as it was before or by the request below.)
+      pageAlone(false);
+      if (viewState(state)?.settings?.sidebarPinnedOpen) return true;
+    }
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
@@ -1894,6 +1905,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     render();
     // (⌘D's toast waits for the answer: the new pin's id, or null, ui/shortcut-targets.ts togglePin.)
     if (name === 'tab.pin' || name === 'tab.unpin') return request;
+    return true;
+  }
+
+  // The page alone to the display's edges, the sidebar and the frame away (as with both off in Settings, and back as they
+  // were): this window's, never saved.
+  function pageAlone(on: boolean) {
+    behaviors.peek?.reset();
+    setUi({ fullPage: on, sidebar: null });
     return true;
   }
 

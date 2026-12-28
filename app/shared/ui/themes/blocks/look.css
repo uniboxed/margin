@@ -131,4 +131,4 @@
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new:hover { background: #1f53c0; }
 .blocks .look-new .look-word { display: none; }
 .arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 12px; font-size: 14px; font-weight: 700; }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { color: light-dark(#0c0c0e, #fff); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.window-controls, .keep-open) { color: light-dark(#0c0c0e, #fff); }

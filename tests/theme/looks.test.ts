@@ -47,25 +47,25 @@ for (const [name, engine] of ENGINES) {
         const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        // (In a sidebar too narrow for them all, the last buttons of its top row wrap out of it, as Arcadia's.)
-        const row = top.getBoundingClientRect();
         const pressed = [...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')].flatMap((el) => {
           const b = box(el);
-          return b && (!top.contains(el) || (b.top + b.bottom) / 2 < row.bottom) ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
+          return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b && (b.top + b.bottom) / 2 < row.bottom);
+        const three = [...top.querySelectorAll('.nav')].map(box).filter((b) => b);
         return { pressed, three, capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 
       for (const side of ['left', 'right'] as const) for (const mode of ['fullscreen', 'windowed'] as const) for (const [size, wide] of [['usual', width.default], ['narrowest', width.min], ['widest', width.max]] as const) {
         const at = `${side}, ${mode}, the ${size} sidebar`;
-        await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
+        await page.evaluate(([side, mode, wide]) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode, appWindow: true, settings: { sidebarSide: side, sidebarPinnedOpen: true, sharedSidebarWidth: wide } } as any), [side, mode, wide] as const);
         const now = await read();
         assert.ok(Math.abs(now.side!.right - now.side!.left - wide) <= 1, `${at}: as wide as asked`);
-        if (id === 'liquid-glass') assert.ok(now.capsule && now.three.length > 0, `${at}: a capsule, and buttons on it`);
-        if (now.capsule) assert.ok(Math.abs(now.capsule.left - Math.min(...now.three.map((b) => b!.left))) < 1 && Math.abs(now.capsule.right - Math.max(...now.three.map((b) => b!.right))) < 1, `${at}: the capsule as wide as the buttons there's room for: ${JSON.stringify([now.capsule, now.three])}`);
+        assert.equal(now.pressed.filter((p) => ['Close Window', 'Minimize'].includes(p.what) || /(Full Screen|Full Page)$/.test(p.what)).length, 3, `${at}: the window's three buttons`);
+        assert.equal(now.three.length, 3, `${at}: back, forward and reload all there`);
+        if (id === 'liquid-glass') assert.ok(now.capsule, `${at}: a capsule`);
+        if (now.capsule) assert.ok(Math.abs(now.capsule.left - Math.min(...now.three.map((b) => b!.left))) < 1 && Math.abs(now.capsule.right - Math.max(...now.three.map((b) => b!.right))) < 1, `${at}: the capsule as wide as its buttons: ${JSON.stringify([now.capsule, now.three])}`);
         for (const p of now.pressed) {
           assert.equal(p.dragged, false, `${at}: ${p.what} where a drag moves the window`);
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);

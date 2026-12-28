@@ -211,7 +211,7 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
   function uiFor(layer: { space: string }): Partial<UiState> & Record<string, any> {
     const { ui } = live(), row = spaceFrontRow(host.getState(), layer.space, host.windowId);
     return {
-      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused,
+      sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage,
       switchingTo: typeof row === 'string' ? row : null,
     };
   }

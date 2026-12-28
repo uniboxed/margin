@@ -138,7 +138,7 @@
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--cut-left) var(--cut-top), var(--cut-left) var(--cut-bottom), var(--cut-right) var(--cut-bottom), var(--cut-right) var(--cut-top), var(--cut-left) var(--cut-top));
 }
 .my-theme:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-left: var(--gutter); }
-/* Windowed: the window's rounded corners and its controls at the top left; the card keeps the whole gutter above it. */
+/* Windowed: the window's rounded corners at the top left; the card keeps the whole gutter above it. */
 .my-theme[data-mode="windowed"] { --frame-top: var(--gutter); }
 /* "Keep the frame when hidden" off: the page fills the window, no shadow. */
 .my-theme:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --gutter: 0px; }
@@ -188,7 +188,6 @@
 .sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; margin-top: calc(var(--side-top) - var(--frame-top)); display: flex; color: var(--ink); }
 /* (A space's slide shows out to the window's edge and the page card: the sidebar sits on the ground, its slot that wide.) */
 .column { width: var(--sidebar); height: 100%; box-sizing: border-box; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; --m-swipe-bleed: var(--gutter) var(--gap); }
-.window-bar { display: none; }
 .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 2px; height: 30px; }
 .tool { width: 28px; height: 26px; color: var(--ink-2); }
 /* Icons drawn at whole multiples of their grid (crisp at 1x and 2x): 12-unit ones at 12 px, 8 × 7 ones at 16 × 14. */
@@ -362,16 +361,18 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .my-theme[data-side="right"] .toolbar > .grow { order: 1; }
 .my-theme[data-side="right"] .toolbar > .side-toggle { order: 2; }
 
-/* Windowed: Margin covers the toolbar, so the theme shows the window's controls (three notched pixel squares,
-   outlined, filled on hover) and a place to drag the window by. */
-.my-theme[data-mode="windowed"] .window-bar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 20px; }
+/* The window's buttons (three notched pixel squares, outlined, filled with the pointer on any, quieter while the window
+   isn't in front) and a place to drag it by. */
+.window-bar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 20px; }
 .window-controls { display: flex; gap: 8px; padding: 0 2px; }
 .wc { width: 14px; height: 14px; box-shadow: inset 0 0 0 2px var(--c); color: transparent; clip-path: var(--notch); }
 .wc .pix { width: 7px; height: 7px; }
 .wc.close { --c: #e8364f; }
 .wc.min { --c: #e8a317; }
 .wc.full { --c: #1aa260; }
-.window-controls:hover .wc { background: var(--c); color: #1d1b36; }
+.window-controls:is(:hover, :focus-within) .wc { background: var(--c); color: #1d1b36; }
+.window-controls:not([data-front], :hover, :focus-within) .wc { opacity: .5; }
+.wc:not(.back) .in, .wc.back .out { display: none; }
 .drag-region { flex: 1; height: 100%; }
 /* In a page (Chrome and Edge outside the Mac) the browser's toolbar stays. */
 .my-theme[data-mode="inpage"] .toolbar { display: none; }
