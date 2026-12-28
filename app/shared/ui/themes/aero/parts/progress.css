@@ -14,14 +14,16 @@
 }
 @keyframes aero-run { from { transform: translateX(-130px); } to { transform: translateX(100vw); } }
 
-/* The gestures: the blue orb coming in from the page's edge, its light rising as the fingers go. */
+/* The gestures: the blue orb coming in from the edge of the page it's for (--gesture-left and the others: a split's pane, or under a
+   toolbar), its light rising as the fingers go. */
 .aero .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #0d2444; border-radius: 50%; background: linear-gradient(#cfe1f6, #6c9fdb 47%, #17509f 50%, #2f86d8); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 25%), 0 3px 10px rgb(0 0 0 / 40%); color: #ffffff; pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .aero .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(80% 60% at 50% 104%, #a9f6ff, rgb(120 230 255 / 0)); opacity: var(--g); }
 .aero .gesture .line-icon { position: relative; width: 20px; height: 20px; }
-.aero .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 44px)); }
+.aero .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 36px)); }
 .aero .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.aero .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 34px), -50%); }
-.aero .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 34px), -50%); }
+.aero .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.aero .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 34px), -50%); }
+.aero .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 34px), -50%); }
 .aero .gesture.swipe.forward .line-icon { scale: -1 1; }
 .aero .gesture.armed { background: linear-gradient(#e6f1fd, #83b6ee 47%, #2263ba 50%, #45a0f0); box-shadow: inset 0 1px 1px rgb(255 255 255 / 85%), 0 0 14px 2px rgb(110 210 255 / 90%); }
 .aero .gesture.done { opacity: 0; }
