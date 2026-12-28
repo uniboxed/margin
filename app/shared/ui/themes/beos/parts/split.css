@@ -15,8 +15,7 @@
 .beos m-divider:has(+ m-pane[m-focused]) > m-band-title { background: var(--b-tab); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); }
 .beos m-pane > m-pane-open { border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); opacity: 1; }
 .beos m-pane > m-pane-open:is(:hover, [m-hover]) { transform: none; background: var(--b-tab); }
-.beos m-pane > :is(m-pane-unopened, m-pane-loader) { border-radius: 0; background: var(--b-panel); color: var(--b-ink); font: 13px/18px var(--k-font); }
-.beos m-pane-loader > m-pane-spinner { width: 200px; height: 9px; border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--b-l4); background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: none; }
+.beos m-pane > m-pane-unopened { border-radius: 0; background: var(--b-panel); color: var(--b-ink); font: 13px/18px var(--k-font); }
 .beos m-pane-unopened > m-pane-retry { min-width: 76px; height: 24px; padding: 0 14px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 12px/22px var(--k-font); }
 .beos m-pane-unopened > m-pane-retry:hover { background: var(--b-shine); }
 .beos m-pane-unopened > m-pane-retry:active { background: var(--b-l2); box-shadow: var(--b-down); }
