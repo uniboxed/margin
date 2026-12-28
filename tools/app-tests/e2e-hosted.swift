@@ -696,12 +696,15 @@ func hostedScenario() async {
       await send(["type": "theme", "theme": pixel])
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2) && marginApp.stats().themeSwaps.at(-1).id === 'pixel'")
       let moved = (await swaps()).last
-      let clean = await js(c.webView, """
-        const page = document.querySelector('m-page');
-        return [!!document.querySelector('.pixel') && !document.querySelector('.arcadia:not(.look)'), !document.getElementById('m-theme-card'),
+      let atEnd = await js(c.webView, """
+        const page = document.querySelector('m-page'), running = document.getAnimations();
+        return { clean: [!!document.querySelector('.pixel') && !document.querySelector('.arcadia:not(.look)'), !document.getElementById('m-theme-card'),
           !document.documentElement.hasAttribute('m-theme-motion'), !(document.documentElement.getAttribute('style') ?? '').includes('--m-theme'),
-          !(page?.getAttribute('style') ?? '').includes('!important'), document.getAnimations().length === 0];
-        """) as? [Bool] ?? []
+          !(page?.getAttribute('style') ?? '').includes('!important'), running.length === 0],
+          running: running.map((a) => { const e = a.effect, t = e?.target;
+            return [a.animationName ?? a.transitionProperty ?? 'script', e?.pseudoElement ?? '', t?.localName, t?.getAttribute('class'), 'in', t?.parentElement?.getAttribute('class'), a.playState, a.currentTime].join(' '); }) };
+        """) as? JSONObject
+      let clean = atEnd?["clean"] as? [Bool] ?? []
       let narrow = await slot()
       _ = await until(2, { c.window.pageRect != areaBefore })
       let areas = published[from...].compactMap { $0 }
@@ -714,7 +717,7 @@ func hostedScenario() async {
       check("… the page areas the app took each toward the new one, the last the new theme's (its page area narrower)", !areas.isEmpty && toward && areas.last == areaAfter
             && (areaAfter?.width ?? .infinity) < (areaBefore?.width ?? 0) && narrow.count == 4 && wide.count == 4 && narrow[2] < wide[2],
             "before \(String(describing: areaBefore)) after \(String(describing: areaAfter)) said \(areas.map { "\(Int($0.minX)),\(Int($0.width))" }) \(wide) \(narrow)")
-      check("… and the page as Pixel draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean)")
+      check("… and the page as Pixel draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean) \(atEnd?["running"] as? [String] ?? [])")
       // (The theme before pictured by the app, ThemeCover.swift, not a view transition, whose pictures WebKit keeps for
       // good: 2026-12-08, Margin's page at 2.5 GB after a few minutes of switches. Its cover gone once it's over.)
       let coverGone = await until(2, { !c.cover.isUp })
