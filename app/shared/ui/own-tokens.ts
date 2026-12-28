@@ -12,7 +12,7 @@ export interface OwnShade {
   muted: string,
   button: string, onButton: string, main: string, onMain: string,
   /** The line round it, and round a button (their widths are the look's). */
-  edge: string, buttonEdge: string,
+  rim: string, buttonRim: string,
   /** A title bar, from its left to its right, and its words: for a theme whose bar isn't its paper. */
   bar?: [string, string], onBar?: string,
   /** Edges that stand up, lit from the top left: their light side and their dark one. */
@@ -25,7 +25,7 @@ export interface OwnLook {
   /** Light or dark as the space shown has it; null: as the system. */
   mode: 'light' | 'dark' | null,
   /** Points: its corners, a button's, the lines' widths. */
-  r: number, buttonR: number, edge: number, buttonEdge: number,
+  r: number, buttonR: number, rim: number, buttonRim: number,
   /** Its type's families, the first there is to be used. */
   font: string[],
   light: OwnShade, dark: OwnShade,
@@ -66,7 +66,7 @@ const COLORS = /(?:rgba?|color|oklch|oklab|lab|lch|hsla?)\([^()]*\)|#[0-9a-f]{3,
 /** A theme's look by its `--own-*` as its root has them (`said`: empty when it says nothing of one); null: it says no
  *  ground, so Margin's own look. `plain`: an imported theme's: colours and corners only. */
 export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: string) => string, read: OwnRead, { plain = false } = {}): OwnLook | null {
-  const all = (name: string) => said(`--own-${name}`).trim();
+  const all = (name: string) => said(name.startsWith('--') ? name : `--own-${name}`).trim();
   if (!all('paper')) return null;
   const shade = (dark: boolean): OwnShade => {
     const end = dark ? BLACK : WHITE, far = dark ? WHITE : BLACK;
@@ -79,13 +79,13 @@ export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: stri
     const key = apart(of('key', paper, ink), [paper], 4.5);
     const button = of('button', paper, over(ink, 0.08, paper)), main = of('main', paper, key);
     const line = of('line', paper, over(ink, 0.15, paper));
-    const edge = (name: string) => { const v = all(name); return (v && on(read('border-top-color', v, dark), paper)) || line; };
+    const rim = (name: string) => { const v = all(name); return (v && on(read('border-top-color', v, dark), paper)) || line; };
     const out: OwnShade = {
       paper: hex(paper), ink: hex(ink), muted: hex(apart(over(ink, 0.72, paper), [paper, surface], 4.5)), line: hex(line), surface: hex(surface),
       key: hex(key), onKey: hex(apart(of('on-key', key, paper), [key], 4.5)),
       button: hex(button), onButton: hex(apart(of('on-button', button, ink), [button], 4.5)),
       main: hex(main), onMain: hex(apart(of('on-main', main, paper), [main], 4.5)),
-      edge: hex(edge('edge')), buttonEdge: hex(edge('button-edge')),
+      rim: hex(rim('--own-edge')), buttonRim: hex(rim('--own-button-edge')),
     };
     if (plain) { out.danger = hex(apart(hexToRgb(dark ? '#ffa6ad' : '#ba2432')!, [paper, surface], 5.5)); return out; }
     const bar = all('bar'), found = !bar ? [] : (read('background-image', bar, dark).match(COLORS) ?? [read('color', bar, dark)]).map((c) => on(c, paper)).filter((c) => c != null);
@@ -101,7 +101,7 @@ export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: stri
   const r = size('r', 'border-top-left-radius', 40, 12);
   return {
     theme, mode, r, buttonR: size('button-r', 'border-top-left-radius', 40, Math.min(r, 9)),
-    edge: size('edge', 'border-top-width', 4, 1), buttonEdge: size('button-edge', 'border-top-width', 4, 0),
+    rim: size('--own-edge', 'border-top-width', 4, 1), buttonRim: size('--own-button-edge', 'border-top-width', 4, 0),
     font: plain ? [] : read('font-family', all('font') || 'system-ui', false).split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).filter(Boolean).slice(0, 8),
     light: shade(false), dark: shade(true),
   };
@@ -157,7 +157,7 @@ export function ownVars(look: OwnLook): Record<string, string> {
     '--own-key': both('key'), '--own-on-key': both('onKey'), '--own-button': both('button'), '--own-on-button': both('onButton'),
     '--own-main': both('main'), '--own-on-main': both('onMain'),
     '--own-r': `${look.r}px`, '--own-button-r': `${look.buttonR}px`,
-    '--own-edge': `${look.edge}px solid ${both('edge')}`, '--own-button-edge': `${look.buttonEdge}px solid ${both('buttonEdge')}`,
+    '--own-edge': `${look.rim}px solid ${both('rim')}`, '--own-button-edge': `${look.buttonRim}px solid ${both('buttonRim')}`,
     '--own-hi': both('hi'), '--own-lo': both('lo'), '--own-muted': both('muted'), '--m-danger': both('danger'),
   };
   if (look.font.length) out['--own-font'] = look.font.map((f) => (/^[a-z-]+$/i.test(f) ? f : `"${f.replace(/["\\]/g, '')}"`)).join(',');
@@ -171,7 +171,7 @@ export function lookFrom(v: unknown): OwnLook | null {
   if (!o || typeof o !== 'object' || typeof o.theme !== 'string') return null;
   const num = (n: unknown, most: number) => (typeof n === 'number' && n >= 0 && n <= most ? n : 0);
   const shade = (s: any): OwnShade | null => {
-    const names = ['paper', 'ink', 'muted', 'line', 'surface', 'key', 'onKey', 'button', 'onButton', 'main', 'onMain', 'edge', 'buttonEdge'] as const;
+    const names = ['paper', 'ink', 'muted', 'line', 'surface', 'key', 'onKey', 'button', 'onButton', 'main', 'onMain', 'rim', 'buttonRim'] as const;
     if (!s || !names.every((n) => HEX.test(s[n]))) return null;
     const out = Object.fromEntries(names.map((n) => [n, s[n]])) as unknown as OwnShade;
     if (HEX.test(s.hi) && HEX.test(s.lo)) { out.hi = s.hi; out.lo = s.lo; }
@@ -182,7 +182,7 @@ export function lookFrom(v: unknown): OwnLook | null {
   if (!light || !dark) return null;
   return {
     theme: o.theme.slice(0, 64), mode: o.mode === 'light' || o.mode === 'dark' ? o.mode : null,
-    r: num(o.r, 40), buttonR: num(o.buttonR, 40), edge: num(o.edge, 4), buttonEdge: num(o.buttonEdge, 4),
+    r: num(o.r, 40), buttonR: num(o.buttonR, 40), rim: num(o.rim, 4), buttonRim: num(o.buttonRim, 4),
     font: (Array.isArray(o.font) ? o.font : []).filter((f: unknown): f is string => typeof f === 'string' && f.length < 80).slice(0, 8), light, dark,
   };
 }

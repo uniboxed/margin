@@ -329,7 +329,7 @@ final class QuitPromptView: NSView {
 
     // The same in the theme's look: its ground and edge, its title bar, the list on its raised (or sunken) surface.
     private func draw(in look: OwnLook) {
-        look.box(bounds, radius: look.r, ground: look["paper"], line: look["edge"], width: look.edge)
+        look.box(bounds, radius: look.r, ground: look["paper"], line: look["rim"], width: look.rim)
         let ends = look.bar(effectiveAppearance)
         if ends.count == 2, let ink = look.color("onBar") {
             let bar = NSRect(x: 3, y: bounds.height - 3 - Self.barHeight, width: bounds.width - 6, height: Self.barHeight)
@@ -502,7 +502,7 @@ final class PromptButton: NSView {
             let main = style == .destructive, frame = main && look.stands ? bounds.insetBy(dx: 1, dy: 1) : bounds
             if frame != bounds { NSColor.black.setFill(); bounds.fill() }
             let ground = look[main ? "main" : "button"], lit = look.stands || !(hovered || pressed) ? ground : ground.blended(withFraction: pressed ? 0.16 : 0.08, of: textColor) ?? ground
-            look.box(frame, radius: look.buttonR, ground: lit, line: look["buttonEdge"], width: look.buttonEdge, sunk: pressed)
+            look.box(frame, radius: look.buttonR, ground: lit, line: look["buttonRim"], width: look.buttonRim, sunk: pressed)
         } else {
             fill.setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()

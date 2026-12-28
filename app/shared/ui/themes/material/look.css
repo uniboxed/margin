@@ -273,8 +273,6 @@
   :host::before, :host::after { --surface: var(--sc-high); }
   .ui-bar { display: none; }
   .ui-heading { padding: 14px 4px 8px; font: 600 14px/20px var(--k-font); }
-  .ui-link { width: auto; height: 28px; margin: -4px -4px -4px auto; padding: 0 10px; border-radius: 14px; color: var(--primary); opacity: 1; font: 600 13px/20px var(--k-font); }
-  .ui-link:enabled:hover { background: var(--k-hover); text-decoration: none; }
   section.site-actions { gap: 3px; }
   .site-actions button { height: 44px; padding: 0; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
   .site-actions button:first-child { border-radius: 22px 8px 8px 22px; }

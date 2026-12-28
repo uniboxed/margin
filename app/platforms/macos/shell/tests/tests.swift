@@ -515,11 +515,11 @@ final class FakeRegistrar: HotKeyRegistrar {
     // In a theme's look (OwnLook.swift): its colours, title bar, corners; the same words and buttons; nil: Margin's own.
     do {
         let shade: JSONObject = ["paper": "#c0c0c0", "ink": "#000000", "muted": "#303030", "line": "#808080", "surface": "#ffffff", "key": "#000080", "onKey": "#ffffff", "button": "#c0c0c0", "onButton": "#000000",
-                                 "main": "#c0c0c0", "onMain": "#000000", "edge": "#000000", "buttonEdge": "#000000", "bar": ["#000080", "#1084d0"], "onBar": "#ffffff", "hi": "#ffffff", "lo": "#808080"]
+                                 "main": "#c0c0c0", "onMain": "#000000", "rim": "#000000", "buttonRim": "#000000", "bar": ["#000080", "#1084d0"], "onBar": "#ffffff", "hi": "#ffffff", "lo": "#808080"]
         var night = shade
         night["paper"] = "#333336"
         night["ink"] = "#ececee"
-        let said: JSONObject = ["theme": "gray", "mode": NSNull(), "r": 0, "buttonR": 0, "edge": 1, "buttonEdge": 0, "font": ["No Such Type", "Tahoma", "system-ui"], "light": shade, "dark": night]
+        let said: JSONObject = ["theme": "gray", "mode": NSNull(), "r": 0, "buttonR": 0, "rim": 1, "buttonRim": 0, "font": ["No Such Type", "Tahoma", "system-ui"], "light": shade, "dark": night]
         let look = OwnLook(said)
         check("a theme's look: read as its page said it; one colour that isn't one, or none: no look at all",
               look != nil && look?.hasBar == true && look?.stands == true && OwnLook(nil) == nil && OwnLook(["theme": "gray"]) == nil
