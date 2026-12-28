@@ -1,6 +1,5 @@
 /* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. */
 .dots .margin-sidebar .bar { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; height: 44px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
-.dots .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: -30px 0 100%; }
 .dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .bar .bar-button::before { display: none; }
 .dots .margin-sidebar .bar .bar-button:hover { background: var(--k-field-hover); }
