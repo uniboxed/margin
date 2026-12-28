@@ -11,6 +11,7 @@ import type { Selection } from './tab-selection.ts';
 import { commandKeys } from '../command-view.ts';
 import { FAVORITES_CAP, MAX_FOLDER_DEPTH, favoriteScopeOf, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { normalizeUrl } from '../../../../extension/shared/view.ts';
+import { layoutOf, panesLie, paneToward, treeOf } from '../../../../extension/shared/split-tree.ts';
 import { themeChoices, spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
@@ -45,17 +46,32 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   let s = 0;
   const item = (label: string, action: string, arg?: unknown, extra = {}) => list.push({ id: `i${n++}`, label, separator: false, danger: false, confirm: false, action, ...(arg === undefined ? {} : { arg }), ...extra });
   const separator = () => { if (list.length && !list.at(-1)!.separator) list.push({ id: `s${s++}`, label: '', separator: true, danger: false, confirm: false, action: null }); };
+  // (A split names its panes by their items: an open tab's `mid`, never its number.)
+  const paneOf = (tabId: unknown) => state.tabs?.[tabId as number]?.mid ?? String(tabId);
+  const splitOf = (tabId: unknown) => (state.splits ?? []).find((g) => g.panes.includes(paneOf(tabId)) || g.panes.includes(String(tabId)));
   const splitItems = (split: NonNullable<State['splits']>[number], tabId: unknown) => {
     item('Separate from Split View', 'split.breakOut', tabId);
     if (split.panes.length > 2) item('Separate All Tabs', 'split.separate', tabId);
-    item('Swap Panes', 'split.swap', split.id);
-    item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id);
-    // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one.)
-    if (split.panes.length < 3) return;
-    item('Arrange in Columns', 'split.arrange', { split: split.id, preset: 'columns', main: null });
-    item('Arrange in Rows', 'split.arrange', { split: split.id, preset: 'rows', main: null });
-    item('Arrange in a Grid', 'split.arrange', { split: split.id, preset: 'grid', main: null });
-    item('Make This the Main Pane', 'split.arrange', { split: split.id, preset: 'main', main: tabId });
+    const two = split.panes.length < 3, tree = treeOf(split), pane = split.panes.includes(String(tabId)) ? String(tabId) : paneOf(tabId);
+    // (Two change places. Of more, this pane with the one beside it, each way there is one: as the keys that move it.)
+    if (two) item('Swap Panes', 'split.swap', split.id);
+    else {
+      const at = split.panes.indexOf(pane), boxes = panesLie(tree);
+      for (const [side, label, icon] of [['left', 'Move Left', 'left'], ['right', 'Move Right', 'right'], ['top', 'Move Up', 'up'], ['bottom', 'Move Down', 'down']] as const) {
+        const to = paneToward(boxes, at, side);
+        if (to >= 0) item(label, 'split.swapPanes', { split: split.id, a: at, b: to }, { icon });
+      }
+    }
+    item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id, { icon: split.axis === 'vertical' ? 'layout' : 'stacked' });
+    // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one. The one it's in has a checkmark.)
+    if (two) return;
+    const now = layoutOf(tree);
+    const arrange = (label: string, preset: string, main: unknown, on: boolean) =>
+      item(label, 'split.arrange', { split: split.id, preset, main }, { icon: preset, ...(on ? { keys: '✓' } : {}) });
+    arrange('Arrange in Columns', 'columns', null, now === 'columns');
+    arrange('Arrange in Rows', 'rows', null, now === 'rows');
+    arrange('Arrange in a Grid', 'grid', null, now === 'grid');
+    arrange('Make This the Main Pane', 'main', tabId, typeof now === 'object' && now?.main === pane);
   };
   const pinned = space?.pinned ?? [];
   const flat = space?.pinnedFlat ?? null;
@@ -208,7 +224,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (canAddFav(url)) item('Add to Favorites', 'favorite.add', tabId);
       // Split View (docs/PEEK-SPLIT.md §4): a pane's own items; any other row (not one of Margin's own pages) is added to
       // the split of the item in front, or split with it (the row's menu is the chooser of what's added).
-      const inSplit = (state.splits ?? []).find((g) => g.panes.includes(String(tabId)) || (live?.mid && g.panes.includes(live.mid)));
+      const inSplit = splitOf(tabId);
       if (inSplit) splitItems(inSplit, tabId);
       else if (!/^margin:/i.test(url)) {
         if (features?.nestedTabs && tabId != null) {
@@ -314,7 +330,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // A pane's Split View Options (its toolbar's button, behaviors/toolbar.ts), as Arc's: what its tab's own menu has for
       // a split, and Close.
       const tabId = target.id;
-      const split = (state.splits ?? []).find((g) => g.panes.includes(String(tabId)));
+      const split = splitOf(tabId);
       if (!split || tabId == null) return [];
       splitItems(split, tabId);
       separator();

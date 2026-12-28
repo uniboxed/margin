@@ -1094,7 +1094,7 @@ for (const [engineName, engine] of ENGINES) {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
       const ev = <A, R>(fn: (a: A) => R, a?: A) => page.evaluate(fn as any, a) as Promise<Awaited<R>>;
       assert.equal((await page.evaluate(([p]) => T.loadBuiltin(p, 'arcadia', []), [themeForPage(ARCADIA)] as const)).ok, true);
-      await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
+      await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', hosted: true }));
       await page.waitForFunction(() => T.rtLayouts().length > 0);
       const rect = (s: string, n = 0) => ev(([sel, i]) => T.rtRect(sel, i), [s, n] as const);
       const away = async () => { await page.mouse.move(900, 400); await page.waitForTimeout(40); };
@@ -1126,8 +1126,9 @@ for (const [engineName, engine] of ENGINES) {
         const toggle = (await rect('.keep-open'))!;
         assert.deepEqual([toggle.width, toggle.height, toggle.top], [32, 32, 8], 'the top bar\'s buttons: 32 pt, 8 pt down');
         assert.equal(toggle.top, (await rect('.card-edge'))!.top, 'the page card\'s top level with them');
-        const controls = (await rect('.window-controls'))!;
-        assert.deepEqual([controls.left, controls.y], [12, 24], 'the window\'s buttons from 12 pt, centred on the bar (Arc\'s 24)');
+        // The window's buttons: Arc's 12 pt dots, 20 apart from 17, centred on the bar (each drawn inside its button, 20 by 32).
+        const dots = await ev(() => [...document.querySelectorAll('.window-button')].map((b) => { const r = b.querySelector('svg')!.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; }));
+        assert.deepEqual(dots, [[23, 24, 12, 12], [43, 24, 12, 12], [63, 24, 12, 12]], 'the window\'s buttons');
         assert.equal(toggle.left, 77, 'the sidebar toggle at 77 pt, as Arc\'s');
         const pill = (await rect('.address'))!;
         assert.deepEqual([pill.left, pill.top, pill.height], [8, 46, 36], 'the address pill');

@@ -37,7 +37,7 @@
   --k-icon-gap: 13px;
   --k-row-pad: 11px;
   --k-sound: 1;
-  --pad: 12px;
+  --pad: 12px; --buttons-top: 12px;
   --frame-inset: 12px;
   --frame-radius: 28px;
   --float-radius: 28px;

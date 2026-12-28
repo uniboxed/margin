@@ -62,6 +62,9 @@ features! {
     BareCards = "bareCards",
     /// A theme drawn light or dark whatever the system is (the theme store's option; library/object.rs `space_appearance`).
     ThemeScheme = "themeScheme",
+    /// Its window can be a window as well as cover the display: the third window button goes between the two. Without it
+    /// the window always covers the display, and that button leaves the page alone on it (ui/runtime.ts `pageAlone`).
+    WindowLook = "windowLook",
 }
 
 /// The features' names as the hello has them: a JSON list.

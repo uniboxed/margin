@@ -1102,7 +1102,10 @@
       "words": [
         "appearance settings",
         "appearance",
-        "theme settings"
+        "theme settings",
+        "sidebar position",
+        "page toolbar",
+        "space transition"
       ],
       "icon": "appearance",
       "key": null,
@@ -1129,9 +1132,10 @@
       ],
       "words": [
         "tab settings",
-        "sleeping tabs",
         "archive settings",
-        "tab sleep"
+        "favorites settings",
+        "memory",
+        "nested tabs"
       ],
       "icon": "tabs",
       "key": null,
@@ -1161,7 +1165,12 @@
         "search settings",
         "search engine",
         "gestures",
-        "default browser"
+        "swipe",
+        "trackpad",
+        "default browser",
+        "history settings",
+        "clear history",
+        "preview links"
       ],
       "icon": "browsing",
       "key": null,
@@ -1208,6 +1217,39 @@
       "category": "browsing"
     },
     {
+      "id": "settings-browser",
+      "command": "settings-browser",
+      "title": [
+        {
+          "text": "Browser Settings"
+        }
+      ],
+      "words": [
+        "browser settings",
+        "browsers",
+        "safari",
+        "google chrome",
+        "microsoft edge",
+        "brave",
+        "firefox",
+        "open pages in"
+      ],
+      "icon": "window",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "browser"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "browser"
+    },
+    {
       "id": "settings-apps",
       "command": "settings-apps",
       "title": [
@@ -1218,7 +1260,9 @@
       "words": [
         "app settings",
         "apps",
-        "dock icon"
+        "dock icon",
+        "quit settings",
+        "ask before quitting"
       ],
       "icon": "apps",
       "key": null,
@@ -1234,6 +1278,34 @@
         ]
       ],
       "category": "apps"
+    },
+    {
+      "id": "settings-brief",
+      "command": "settings-brief",
+      "title": [
+        {
+          "text": "Smart Intelligence Settings"
+        }
+      ],
+      "words": [
+        "smart intelligence settings",
+        "smart intelligence",
+        "ai settings"
+      ],
+      "icon": "settings",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "brief"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "brief"
     },
     {
       "id": "edit-shortcuts",

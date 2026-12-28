@@ -8,7 +8,7 @@ const commands: Record<string, keyof typeof shapes> = {
   rename:'rename', editBackground:'palette', update:'edit', setTheme:'palette', delete:'trash', copyUrl:'link', copyLinks:'link',
   markdown:'markdown', duplicate:'duplicate', mute:'sound', unload:'sleep', pinAt:'folder', icon:'palette',
   moveToSpace:'move', nest:'move', openIn:'open', 'newSpace.open':'space', 'quickTab.open':'open',
-  'split.breakOut':'detach', 'split.separate':'open', 'split.toggleAxis':'swap', 'split.remove':'detach', 'split.closePane':'close', 'split.arrange':'grid', 'favorite.remove':'starOff',
+  'split.breakOut':'detach', 'split.separate':'open', 'split.remove':'detach', 'split.closePane':'close', 'favorite.remove':'starOff',
   'pin.move':'folder', favorite:'star', linkRules:'route', 'boost.open':'boost', 'easel.open':'easel', 'settings.open':'settings',
 };
 export function drawMenuIcons(slot: HTMLElement, marks?: LookMarks | null) {

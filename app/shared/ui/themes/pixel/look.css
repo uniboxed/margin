@@ -65,7 +65,7 @@
   --k-tile-gap: 6px;
   --k-fav-end: 10px;
   --k-title-room: 46px;
-  --pad: 12px;
+  --pad: 12px; --buttons-top: 12px;
   --cursor: 14px;
   --frame-inset: 12px;
   --frame-radius: 0px;

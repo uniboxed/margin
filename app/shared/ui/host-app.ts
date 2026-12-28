@@ -35,8 +35,9 @@
 //   in the page area (`app.open`, its bundle id only);
 // - Margin's own window (docs/MARGIN-APP.md phase 2, app/platforms/macos/shell/MarginWindowController.swift):
 //   the hello's `host` is 'app-window' (`appWindow`): the UI is drawn in Margin's window, not over a
-//   browser's, its mode the window's own (windowed or full screen, from `windows`); where the theme
-//   draws the window's buttons and its drag regions go to the app (`chromeRects`, { op: 'chrome' }).
+//   browser's, its mode the window's own (windowed or full screen, from `windows`, which also says whether it's the
+//   one in front: `focused`); the theme draws the window's buttons (`perform('window.close')`, `window.minimize`,
+//   `window.fullscreen`), and its drag regions go to the app (`chromeRects`, { op: 'chrome' }).
 //   While the window hosts another app's window beside it (app/platforms/macos/shell/HostedSession.swift: Margin's
 //   window is then only its sidebar's tile in its full-screen Space, the page area a window of its own), the hello's
 //   `pageOutside` is true, and `{ type: 'pageOutside', on }` says when that changes: the UI is laid out with no page
@@ -383,7 +384,7 @@ export function splitShadows(value: string): string[] {
  * (app/platforms/macos/shell/MarginWindowController.swift `pageGround`). `fills`, each corner's colour outside the card
  * (top left, clockwise), and `edge`, the card's border (width and colour) when it has one. A corner's fill is the colour at the
  * page area's corner point (outside the card's own rounded edge; inside it, its border or what's behind it): of the
- * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: De Stijl's; an offset ink shadow at its bottom right, Pixel's), else
+ * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Mondrian's; an offset ink shadow at its bottom right, Pixel's), else
  * the nearest background an ancestor draws. A blurred shadow is left out (Arcadia's soft card shadow: a few levels
  * darker there on screen). Null: nothing found (the app's window colour is used). Computed styles only: no pixel read.
  * `ground`: the colour Margin draws under the theme at a point of the window (a space's background: ui/runtime.ts
@@ -437,16 +438,14 @@ export function cornerFill(el: Element | null | undefined, { getStyle = (e: Elem
 }
 
 /**
- * Where the theme draws the window's buttons (`<m-window-controls>`, the first one with a box) and
- * where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own
- * window, whose traffic lights go there and which moves by those regions. null / []: none drawn.
- * [x, y, width, height] each, to the half pixel; a drag region only as much as its row shows of it (in a sidebar too
- * narrow for its top row, Arcadia's wraps out of it, over the address: a press there would move the window).
+ * Where a drag moves the window (`<m-drag-region>`), in the container's pixels: for Margin's own window. [] none drawn.
+ * [x, y, width, height] each, to the half pixel, and only as much as its row shows of it (one cut by its row: a press
+ * past that would move the window). The window's buttons are the theme's own (`<m-window-controls>`), pressed as any
+ * other of its: their box isn't the app's to know.
  * */
-export function chromeRects(root: Element | null): { controls: number[] | null, drags: number[][] } {
+export function chromeRects(root: Element | null): { drags: number[][] } {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2) / 2) : null; };
-  if (!root) return { controls: null, drags: [] };
-  const controls = [...root.querySelectorAll('m-window-controls')].map(box).find((r) => r) ?? null;
+  if (!root) return { drags: [] };
   const drags = [...root.querySelectorAll('m-drag-region')].map((el) => {
     const r = box(el), row = el.parentElement;
     if (!r || !row || getComputedStyle(row).overflow === 'visible') return r;
@@ -454,7 +453,7 @@ export function chromeRects(root: Element | null): { controls: number[] | null, 
     const width = Math.min(r[0] + r[2], by.right) - left, height = Math.min(r[1] + r[3], by.bottom) - top;
     return width > 0 && height > 0 ? [left, top, width, height] : null;
   }).filter((r): r is number[] => !!r).slice(0, 32);
-  return { controls, drags };
+  return { drags };
 }
 
 /** The page's next animation frame (where there's none, a 60 Hz frame's time). */
@@ -492,6 +491,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let mode = hello?.mode === 'windowed' ? 'windowed' : 'fullscreen';
   // Drawn in Margin's own window (its hello's `host`), not over a browser's: never changes for a page.
   const appWindow = hello?.host === 'app-window';
+  // Its entry in the list of windows; whether it's the one in front (none said: it is), for its buttons' look.
+  const ownWindow = () => windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
+  const inFrontNow = () => !appWindow || ownWindow()?.focused !== false;
+  let focused = inFrontNow();
   // What this OS's app can do that not every one does, as its hello lists it (margin-core page/features.rs: each OS's app
   // has its own list), in Margin's own window. Asked by name everywhere here, never worked out from the OS.
   const offered = new Set<unknown>(appWindow && Array.isArray(hello?.platform?.features) ? hello.platform.features : []);
@@ -683,7 +686,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -762,7 +765,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   rebuild();
   // The window's tab in front, if it's Margin's new-tab page (its launcher is drawn here then).
   const frontPage = () => {
-    const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
+    const own = ownWindow();
     const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
     const tab = id != null ? state?.tabs?.[id] : null;
     return tab && isLauncherPage(tab.url) ? { id: tab.id, url: String(tab.url) } : null;
@@ -973,6 +976,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     focusLauncherAtMount: false,
     get tabId() { return frontPage()?.id ?? null; },
     get mode() { return (mode as 'fullscreen' | 'windowed'); },
+    get focused() { return focused; },
     // Margin's start page (#launcher, #settings) chooses a new tab; a new-tab page opens it there.
     get inNewTab() { const p = frontPage(); return !!p && !/#(launcher|settings)\b/.test(p.url); },
     // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole). Not
@@ -988,7 +992,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageTabId() { return frontPage()?.id ?? null; },
     // The window's tab in front, Margin's new-tab page or not.
     get frontTabId() {
-      const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
+      const own = ownWindow();
       const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
       return Number.isInteger(id) ? id : null;
     },
@@ -1069,6 +1073,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         }
         case 'window.close':
+        case 'window.minimize':
           if (!appWindow) return false;
           void post('perform', { name, arg: null }).catch(() => {});
           return true;
@@ -1285,7 +1290,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         }
         case 'state':
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
-          if (Array.isArray(msg.windows)) windows = msg.windows;
+          if (Array.isArray(msg.windows)) { windows = msg.windows; focused = inFrontNow(); }
           rebuild();
           return emit();
         case 'changes':
@@ -1481,10 +1486,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!Array.isArray(msg.list)) return;
           const page = pageKey();
           windows = msg.list;
-          const own = windows.find((w: { windowId?: number, id?: number } | null) => (w?.windowId ?? w?.id) === windowId);
-          const before = mode;
+          const own = ownWindow();
+          const before = mode, was = focused;
           if (own) mode = modeOf(own);
-          if (mode !== before || pageKey() !== page) emit();
+          focused = inFrontNow();
+          if (mode !== before || focused !== was || pageKey() !== page) emit();
           return;
         }
         case 'push':

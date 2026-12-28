@@ -1,0 +1,10 @@
+/* The address at the bottom, the spaces at the top. (+ opens its menu under it there, and a space's tooltip is under the bar.) */
+.shape .margin-sidebar .address-bar { margin: 8px 0; }
+.shape .margin-sidebar .bar .chip-tip { top: calc(100% - 5px); bottom: auto; }
+.arcadia.shape[m-list-more] .margin-sidebar .bar { box-shadow: none; }
+.arcadia.shape[m-list-more] .margin-sidebar .address-bar { box-shadow: 0 -9px 0 -8px var(--bar-rule); }
+.arcadia.shape.creating .margin-sidebar .swipes { display: none; }
+.shape .margin-sidebar.m-swiping .swipes { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.shape .margin-sidebar.m-settling .swipes { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.shape m-menu[m-creation][m-below] .tab-menu { transform-origin: 50% 0; }
+.shape m-menu[m-creation][m-below] .tab-menu::after { top: -8px; bottom: auto; transform: scaleY(-1); }

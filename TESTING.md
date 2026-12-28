@@ -164,7 +164,7 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
 - [ ] Three or more Chrome items, switching between them fast: only windows move, never a tab change in one.
 - [ ] Quit Margin (Quit with Margin): Chrome, started by Margin, quits with it; with Chrome opened by hand before,
   Margin's show says it's open outside Margin, Settings › Browsers' Quit Chrome quits it, and the next show starts it.
-- [ ] The page toolbar's site controls over a Chrome page (decisions/2026-12-26-chromium-site-settings-extensions.md): Site permissions
+- [ ] The page toolbar's site controls over a Chrome page (decisions/2026-12-26-chromium-site-settings-extensions.md): Site Settings
   opens Chrome's own page about the site over it, and a press on the page closes that. Manage Extensions lists the profile's
   extensions; one with a panel opens it, sees the page's address, and Esc closes it. The page is never loaded again, no other
   page comes up for a moment, and Chrome's own toolbar is never seen. Again with "Show toolbar above the page" off, and in both
@@ -199,7 +199,7 @@ decisions/2026-12-26-firefox-pages.md. Set up as in docs/DEVELOPMENT.md "Firefox
 - [ ] Beside another page and beside an app; the sidebar's edge and the split's dragged; every row closed one by one.
 - [ ] With "Open previous windows and tabs" on and some tabs left from Firefox used by itself: after a run of Margin's, Firefox opened
   by hand has them all.
-- [ ] The page toolbar's Site permissions, Manage Extensions, an extension with a panel, and the developer tools
+- [ ] The page toolbar's Site Settings, Manage Extensions, an extension with a panel, and the developer tools
   (decisions/2026-12-26-firefox-site-settings-extensions.md), as in Chrome's list above, on one page and in both halves of a split.
 - [ ] Close a page's row, then look at Firefox's History, Recently Closed Windows: the page isn't there, the person's own are.
 
@@ -497,7 +497,10 @@ Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions
 - [ ] Open a site with a solid header. Change its light/dark setting, follow a same-site link, return, and switch to another site and back. Watch for a delayed color change or a flash of another site's color. A site without a usable color should use the current appearance. Repeat in Developer Mode and check the Space background stays in place.
 - [ ] Turn the global setting off. Use Site controls to enable Developer Mode for one host. Check its full URL, Inspector and Console, switch to a subdomain and back, then turn it off. A fresh localhost should stay in the sidebar. With Safari developer features off, expect guidance and no preference changes.
 - [ ] Copy a screenshot from a focused split pane and paste it into Preview. Check the correct viewport, with no sidebar or other pane. Switch tabs during capture and check the old image is discarded.
-- [ ] Open Site permissions. Verify Safari shows the current site. Open Extensions, pin an exposed extension, switch profiles and back, then unpin it. Check an extension removed from Safari can be unpinned and that an unavailable command gives guidance without a new access request.
+- [ ] Site controls › Share, with the toolbar on and off, in full screen and in a split's second pane: macOS's share menu opens under the button and stays until something's picked or it's closed; then the page has the keys. Copy, Mail or Messages, and one more.
+- [ ] Site controls › Capture Text on an article, in Safari and Chrome: "Text copied", and it pastes as lines in reading order. On a page with no words: "No text found on this page".
+- [ ] Press a pinned extension twice, fast, in Chrome: its button stays pressed until the panel is there, no message comes. With more than four pinned, the puzzle piece beside them opens the list of all.
+- [ ] Open Site Settings. Verify Safari shows the current site. Open Extensions, pin an exposed extension, switch profiles and back, then unpin it. Check an extension removed from Safari can be unpinned and that an unavailable command gives guidance without a new access request.
 
 ## Track 2 — Arc/Dia Feature Suite (2026-11-20)
 
@@ -550,7 +553,9 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
      relaunch: the ratios kept.
   5. **Sidebar drag.** Drag the sidebar's edge: every pane follows, the sidebar stops where the panes wouldn't fit.
   6. **Stacked.** Right-click a pane's row in the capsule → **Stacked**: the panes one above the other; **Side by Side**
-     back. **Swap Panes**: the first two change places (in a split of two, each window keeps its tab: no page reloads).
+     back. **Swap Panes**: the two change places (each window keeps its tab: no page reloads). With three panes or more that's
+     **Move Left**, **Right**, **Up** and **Down** instead, for the pane whose menu it is, only the ways there is a pane; and the
+     layout the split is in has a checkmark. The same from a pane's own toolbar (its Split View Options).
   7. **Leaving and coming back.** Pick an item outside the split in the sidebar: it alone, the panes' windows gone from
      sight (not in Mission Control, not on the Desktop). Click a pane in the capsule: the whole split again, that pane
      focused, no new Safari window (`made for hosting` not said again).
@@ -562,7 +567,8 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
      of them separate, that one shown. ⌥ held over a part: its × becomes the one that takes it out, the rest shown.
      Drag the row by a part: it goes between other tabs, or onto another space's icon, as one.
   10. **⌃⇧=.** With a tab in front and another used before: ⌃⇧= splits them (the one used last added). In a space with
-     only one item: the palette opens; the tab picked there is added beside the one in front.
+     only one item: the palette opens, its field saying "Open in Split View…"; a site, a search or a tab taken there comes in
+     beside the one in front, never alone first. An app the space doesn't have opens, then is put beside it.
   11. **No room.** In a small window (or with 3 panes), add a pane that can't fit: a toast "Not enough room for another
      pane", nothing changes.
   12. **All 5 themes**, light and dark: the gap, the grip (hover, drag), the focused ring, the capsule row.

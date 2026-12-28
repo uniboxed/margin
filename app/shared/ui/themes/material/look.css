@@ -44,7 +44,7 @@
   --k-tile: 46px;
   --k-tile-gap: 3px;
   --k-fav-end: 10px;
-  --pad: 12px;
+  --pad: 12px; --buttons-top: 10px;
   --frame-radius: 20px;
   --float-inset: 8px;
   --float-radius: 24px;

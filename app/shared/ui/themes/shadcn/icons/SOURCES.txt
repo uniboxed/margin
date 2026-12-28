@@ -4,4 +4,6 @@ ones it draws, their paths joined and rounded.
 
 https://github.com/lucide-icons/lucide
 
+Drawn for Margin instead: columns, rows, main, stacked.
+
 Licence (ISC (some icons MIT, from Feather)): LICENSE-Lucide.txt

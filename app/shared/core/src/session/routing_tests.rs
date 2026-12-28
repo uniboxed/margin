@@ -134,6 +134,23 @@ fn toolbar_colour_is_only_for_the_named_hosted_tab() {
 }
 
 #[test]
+fn a_cards_pages_colour_reaches_the_window_the_card_is_in() {
+    let (s, world, _) = session();
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "safariWindows": { "put": [["s-default", "main", 90], ["s-default", "card", 91]] } }),
+    );
+    let said = json!({ "type": "peekColor", "url": "https://a.example/", "color": "#101214", "evil": 1 });
+    message(&s, "s-default", Some(77), said.clone());
+    assert!(named(&acts(&world), "push").is_empty(), "a window that isn't Margin's");
+    message(&s, "s-default", Some(91), said);
+    let pushed = named(&acts(&world), "push");
+    assert_eq!(pushed.len(), 1);
+    let page: Value = serde_json::from_str(pushed[0][2].as_str().unwrap_or("")).unwrap_or_default();
+    assert_eq!(page, json!({ "type": "peekColor", "url": "https://a.example/", "color": "#101214" }));
+}
+
+#[test]
 fn where_a_page_can_go_is_only_for_the_named_hosted_tab() {
     let (s, world, lib) = session();
     item(&lib, "a", json!({ "url": "https://a.example/", "spaceId": "home" }));

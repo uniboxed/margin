@@ -167,7 +167,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
               const k = { small: 0.92, large: 1.1, larger: 1.2 }[value as 'small'];
-              const least = (d: Drawn) => Math.min(...d.titles.map((x) => x.size)); // (De Stijl's first page is a title)
+              const least = (d: Drawn) => Math.min(...d.titles.map((x) => x.size)); // (Mondrian's first page is a title)
               ok(Math.abs(least(it) - least(own) * k) < 0.11, `${at}: a row's words ${least(own)} → ${least(it)}`);
             }
             if (o.id === 'rows') ok(value === 'compact' ? times(it.rows[0].height, own.rows[0].height) < 0.93 : times(it.rows[0].height, own.rows[0].height) > 1.1, `${at}: a row ${own.rows[0].height} → ${it.rows[0].height}`);

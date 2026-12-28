@@ -220,7 +220,7 @@ Built 2026-11-28 on feat/split-moves.
 - **The library's `arrangeSplit`** (`splitId`, `preset`, `main`) applies it to the split's panes, in both copies and the
   extension's handlers, then shows the split again. The vectors were re-recorded.
 - **The split's menu** (a pane's row) offers them from three panes: Arrange in Columns, in Rows, in a Grid, and Make
-  This the Main Pane. `split.arrange` is behavior-only.
+  This the Main Pane, the one it's in marked (since 2026-12-28), each with its own icon. `split.arrange` is behavior-only.
 
 ### Keys (Margin.app's hot keys, margin-core's commands)
 

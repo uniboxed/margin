@@ -57,7 +57,7 @@
   /* The panel: 8 px in from the window and from the page; what's in it 10 px in from its edge. */
   --panel-in: 8px;
   --panel-r: 22px;
-  --pad: 18px;
+  --pad: 18px; --buttons-top: 17px;
   --frame-radius: 18px;
   --float-inset: 8px;
   --float-radius: var(--panel-r);
@@ -111,19 +111,20 @@
 }
 .arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar::after { --sheet: calc(100% * (1 - var(--m-space-blend, 0))); }
 
-/* The top: the toggle round, back, forward and reload on one capsule, as wide as the ones there's room for (Arcadia's
-   row wraps out the rest): `--beside`, the toggle's 32, and in a window its three buttons' 67 too. */
+/* The top: the toggle round, back, forward and reload on one capsule, exactly as wide as they are. In a narrow sidebar
+   the window's buttons give up the room beside them first (67 to 59), then the toggle (to 26), then these three. */
 .liquid-glass .margin-sidebar .top { position: relative; isolation: isolate; column-gap: 0; margin: 17px 0 9px; }
 .liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { margin-top: 10px; }
 .liquid-glass .margin-sidebar .top :is(.keep-open, .bar-button) { border-radius: 16px; }
-.liquid-glass .margin-sidebar .top .nav { width: 31px; }
+.liquid-glass .margin-sidebar .top .keep-open { flex: none; width: clamp(26px, 100% - 160px, 32px); }
+.liquid-glass .margin-sidebar .top .nav { flex: none; width: min(31px, (100% - 85px) / 3); }
 .liquid-glass .margin-sidebar .top .nav svg { scale: 0.92; }
 .liquid-glass .margin-sidebar .top :is(.keep-open, .bar-button)::before { inset: 2px; }
 .liquid-glass .margin-sidebar .top .nav::before { inset: 2px 1.5px; }
-.liquid-glass .look-group { position: absolute; z-index: -1; top: 0; right: 0; width: min(93px, round(down, 100% - var(--beside, 32px), 31px)); height: 32px; border-radius: 16px; background: var(--k-field); box-shadow: var(--capsule-edge); }
-.liquid-glass[data-mode="windowed"] .look-group { --beside: 99px; }
-.liquid-glass[data-side="right"] .look-group { right: auto; left: 0; }
-.liquid-glass[data-side="right"][data-mode="windowed"] .look-group { left: 67px; }
+.liquid-glass .look-group { position: absolute; z-index: -1; top: 0; right: 0; width: min(93px, 100% - 85px); height: 32px; border-radius: 16px; background: var(--k-field); box-shadow: var(--capsule-edge); }
+.liquid-glass[data-side="right"] .margin-sidebar .top { padding-right: clamp(26px, 100% - 160px, 34px); }
+.liquid-glass[data-side="right"] .margin-sidebar .top .nav { width: min(31px, (100% - 59px) / 3); }
+.liquid-glass[data-side="right"] .look-group { right: auto; left: clamp(59px, 100% - 119px, 67px); }
 /* Nothing in it: a new space being made, or the page's own toolbar holding the three. */
 .liquid-glass:is(.creating, [m-page-toolbar]) .look-group { display: none; }
 .liquid-glass .margin-sidebar .address-bar { height: 34px; margin-bottom: 6px; }
