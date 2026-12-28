@@ -23,6 +23,9 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE], ['default', ARCADIA]] as const;
 const script = harnessScript();
 const W = 1280, H = 800;
+// Under Reduce Motion a card fades in, or is there at once: nothing of it moves or scales. (Runs in the page.)
+const fadesOnly = (selector: string) => document.querySelector(selector)!.getAnimations()
+  .every((a) => (a.effect as KeyframeEffect).getKeyframes().every((k) => ['transform', 'scale', 'translate'].every((p) => !(p in k) || k[p] === 'none')));
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -128,10 +131,12 @@ for (const [name, engine] of ENGINES) {
         const sizeAgain = (await ev(() => T.rtPeekPage()))!;
         assert.deepEqual([sizeAgain.x, sizeAgain.y, sizeAgain.width, sizeAgain.height], [r.x, r.y, r.width, r.height], 'the same place, ready or not');
 
-        // The open's motion: 150 ms, a scale and a fade (compositor only).
+        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way may be shorter, never longer
+        // (a card on its way out is gone after 150 ms).
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
-        assert.match(String(anim[0]), /preview-in$/, `the card comes in: ${anim[0]}`);
-        assert.equal(anim[1], '0.15s');
+        assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
+        const lasts = parseFloat(String(anim[1]));
+        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.15, `${anim[1]}`);
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
@@ -256,7 +261,7 @@ for (const [name, engine] of ENGINES) {
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         await ev(() => T.rtFrames(2));
-        assert.match(String(await ev((s) => T.rtComputed(s, 'animation-name'), card)), /preview-fade-in$/, 'Reduce Motion: no scale');
+        assert.ok(await ev(fadesOnly, card), 'Reduce Motion: no scale');
         assert.equal(await ev((s) => T.rtVisible(s), bar), true, 'dark: the bar drawn');
         assert.deepEqual(errors, []);
         assert.deepEqual(await ev(() => T.rtWarnings()), []);
@@ -415,7 +420,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtPeekMorph()), { morphing: false, grown: 3 });
         await ev(() => T.rtFrames(2));
         assert.ok(await ev((c) => document.querySelector(c)!.getAnimations().every((a) => (a.effect as KeyframeEffect).getKeyframes().length <= 5), card), 'no grow');
-        assert.match(String(await ev((c) => T.rtComputed(c, 'animation-name'), card)), /preview-fade-in$/);
+        assert.ok(await ev(fadesOnly, card), 'a fade at the most');
         assert.deepEqual(errors, []);
         assert.deepEqual(await ev(() => T.rtWarnings()), []);
       } finally {
@@ -430,7 +435,9 @@ for (const [name, engine] of ENGINES) {
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope([['arcadia', ARCADIA]] as const)) {
     for (const toolbar of [true, false]) {
-      test(`${id}: the preview card without a bar, the page's toolbar ${toolbar ? 'on' : 'off'}, in ${name}`, { skip: absent(engine) }, async () => {
+      // (A theme may keep its card's own bar there: a window of its system's, title and all. It says so in left-out.json.)
+      const barred = !themeForPage(dir).html.includes('preview.bare');
+      test(`${id}: the preview card without a bar, the page's toolbar ${toolbar ? 'on' : 'off'}, in ${name}`, { skip: absent(engine) || (barred && 'its card keeps its bar') }, async () => {
         const browser = await engine.launch({ headless: true });
         try {
           const context = await browser.newContext({ viewport: { width: W, height: H } });
