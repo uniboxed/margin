@@ -59,4 +59,4 @@
   .pixel .preview-backdrop.loading .preview-page::after { animation: pixel-meter 800ms steps(5, jump-none) infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .pixel .preview-card { animation: pixel-show 120ms linear both; } .pixel .preview-backdrop.closing .preview-card { animation: pixel-hide 120ms linear both; } }
-@keyframes pixel-card { from { opacity: 0; transform: scale(.92); } }
+@keyframes pixel-card { from { opacity: 0; transform: translateY(-6px); } }

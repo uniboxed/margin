@@ -39,4 +39,4 @@
 .pixel .px-paints .px-blocks button:hover:not(.on) { background: var(--k-select); }
 .pixel .px-note { margin: 0; color: var(--k-surface-muted); }
 .pixel .px-end { justify-content: space-between; margin-top: 4px; }
-@media (prefers-reduced-motion: no-preference) { .pixel .px-paints { transform-origin: 50% 0; animation: pixel-open 100ms steps(4); } }
+@media (prefers-reduced-motion: no-preference) { .pixel .px-paints { transform-origin: 50% 0; animation: pixel-open 100ms steps(3); } }

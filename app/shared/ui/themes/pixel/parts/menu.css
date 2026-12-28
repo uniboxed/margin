@@ -36,7 +36,7 @@
 }
 @media (prefers-contrast: more) { .pixel .tab-menu .menu-keys { color: inherit; } }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel m-menu .tab-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(4); }
+  .pixel m-menu .tab-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(3); }
   .pixel m-menu[m-creation] .tab-menu { transform-origin: 50% 100%; }
   .pixel m-menu[m-closing] .tab-menu { animation: pixel-hide 60ms steps(2) both; }
 }

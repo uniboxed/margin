@@ -107,7 +107,8 @@
 .arcadia.pixel :is(input, textarea)::selection { background: var(--accent); color: var(--on-accent); }
 
 @keyframes pixel-blink { 50% { opacity: 0; } }
-@keyframes pixel-open { from { transform: scaleY(.15); } }
+/* A window comes: from three dots above, never scaled, so what's in it is where it will be from its first frame. */
+@keyframes pixel-open { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes pixel-show { from { opacity: 0; } }
 @keyframes pixel-hide { to { opacity: 0; } }
 @keyframes pixel-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }

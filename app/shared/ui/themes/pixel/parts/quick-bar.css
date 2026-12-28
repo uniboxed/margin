@@ -46,4 +46,4 @@
 .pixel .iconless > .quick-tile::after { content: ""; width: 6px; height: 6px; background: var(--row-color, #888888); }
 .pixel .quick-none { margin: 0; padding: 10px 8px 12px; color: var(--k-surface-muted); }
 @media (max-width: 530px) { .pixel :is(.quick-open kbd, .quick-profile) { display: none; } .pixel .quick-host { max-width: 60%; } }
-@media (prefers-reduced-motion: no-preference) { .pixel .quick-bar-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(4); } }
+@media (prefers-reduced-motion: no-preference) { .pixel .quick-bar-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(3); } }

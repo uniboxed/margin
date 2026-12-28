@@ -16,6 +16,6 @@
 .pixel .folder-words > small { color: var(--k-surface-muted); }
 .pixel .folder-none { margin: 0; padding: 10px 8px 14px; color: var(--k-surface-muted); }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel .folder-card { animation: pixel-open 100ms steps(4); }
+  .pixel .folder-card { animation: pixel-open 100ms steps(3); }
   .pixel m-folder-card[m-closing] .folder-card { animation: pixel-hide 60ms steps(2) both; }
 }

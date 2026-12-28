@@ -42,4 +42,4 @@
 .pixel .site-card footer button { width: 36px; }
 .pixel .site-card .site-origin { white-space: normal; overflow-wrap: anywhere; padding: 10px 4px 4px; }
 .pixel .site-card .site-origin[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) { .pixel m-site-panel { animation: pixel-open 100ms steps(4); transform-origin: 50% 0; } }
+@media (prefers-reduced-motion: no-preference) { .pixel m-site-panel { animation: pixel-open 100ms steps(3); transform-origin: 50% 0; } }

@@ -44,7 +44,7 @@ four corners. Focus: 2 pt of the accent. Disabled: 45%. Asleep: a z over the ico
 
 ## Motion
 
-In steps, never eased: a window unfolds from its top in four (80 to 100 ms), what goes fades in two (60 ms). Only a space's slide, the
+In steps, never eased: a window comes down 6 pt in three (80 to 100 ms), never scaled, so what is in it can be pressed at once, what goes fades in two (60 ms). Only a space's slide, the
 sidebar coming out and the Library follow the fingers and stay smooth. Loops run while something opens, or a few seconds as music
 starts. With Reduce Motion everything stands where it lands.
 
