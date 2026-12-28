@@ -1,5 +1,5 @@
 import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
-import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
+import { boosts, boostSite, cases, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { menuGlyphs } from '../compact-glyphs.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { panelRoot } from '../panel-root.ts';
@@ -57,6 +57,7 @@ dialog[data-theme=arcadia].editor.right{justify-items:end}
 .editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--paper);justify-content:center;flex-wrap:wrap;padding:7px;gap:4px}
 .editor[data-theme=arcadia] footer button:first-child{margin:0;color:light-dark(#ba2432,#ffa6ad)}
 .editor[data-theme=arcadia] footer .primary{flex:1}
+.editor[data-theme=arcadia] footer button{min-width:max-content}
 .editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px;flex:none}
 .editor[data-theme=arcadia] input[type=checkbox]:checked{background:var(--key)}
 .editor[data-theme=arcadia] input[type=checkbox]::after{content:'';display:block;border-radius:50%;width:14px;height:14px;background:white;box-shadow:0 1px 2px #0003}
@@ -103,6 +104,8 @@ header button{font-size:13px}
 header strong{margin-right:auto}
 `;
 
+// Each change is saved as it's made, so the page beside the editor shows it at once (Arc's); Done, Escape and a press on
+// the page only close it. Nothing is written before the first change. Revert is the Boost as it was when the editor opened.
 export function installBoosts(rt: Rt) {
   const { doc, container } = rt;
   let close: (() => void) | null = null;
@@ -133,9 +136,10 @@ export function installBoosts(rt: Rt) {
     const error = el('small');
     error.setAttribute('role', 'alert');
     header.append(el('strong', 'Site Boosts'));
-    const cancel = el('button', 'Cancel'), save = el('button', 'Save Boost'), remove = el('button', 'Remove');
-    save.className = 'primary';
-    footer.append(remove, cancel, save);
+    const revert = el('button', 'Revert'), done = el('button', 'Done'), remove = el('button', 'Remove');
+    rt.view.help(revert, 'As it was when you opened it');
+    done.className = 'primary';
+    footer.append(remove, revert, done);
     main.append(header, body, footer);
     dialog.append(main);
     shadow.append(el('style', style), dialog);
@@ -160,19 +164,20 @@ export function installBoosts(rt: Rt) {
       toggle.type = 'checkbox';
       return toggle;
     };
-    const sites = choice('Site', [...new Set([site, ...[...list.keys()].sort()].filter(Boolean))]);
+    // (A new one is for the page in front: with none, there's no site to pick, saved ones or not.)
+    const sites = choice('Site', site || editing ? [...new Set([site, ...[...list.keys()].sort()].filter(Boolean))] : []);
     if (editing && list.has(editing)) sites.value = editing;
     const sample = el('article'), orb = el('i'), text = el('span', 'A quiet place to read.');
     sample.append(orb, text);
     body.append(sample);
-    const tone = choice('Color', Object.keys(tones)), font = choice('Typeface', Object.keys(fonts)), size = choice('Page size', sizes, '%');
+    const tone = choice('Color', Object.keys(tones)), font = choice('Typeface', Object.keys(fonts)), size = choice('Page size', sizes, '%'), letters = choice('Case', Object.keys(cases));
     const previews: { button: HTMLButtonElement, field: HTMLSelectElement, value: string }[] = [];
     if (compact) {
       const reset = el('button');
       reset.className = 'reset';
       rt.view.help(reset, 'Reset style');
       reset.setAttribute('aria-label', 'Reset style');
-      reset.onclick = () => { load(initialBoost(sites.value)); publish.textContent = 'Publish…'; };
+      reset.onclick = () => { load(initialBoost(sites.value)); changed(); };
       header.append(reset);
       for (const field of [tone, font]) {
         const group = el('div');
@@ -201,10 +206,11 @@ export function installBoosts(rt: Rt) {
       }
     }
     const still = check('Reduce motion'), hide = check('Hide images'), enabled = check('Enable Boost');
-    body.append(el('small', compact ? 'For this site in all local profiles.' : 'Applies to this exact site across Margin profiles on this device.'), error);
+    body.append(el('small', 'For this site in every profile.'), error);
     const read = (): Boost => ({
       site: sites.value, tone: tone.value as Boost['tone'], font: font.value as Boost['font'], size: Number(size.value),
       still: still.checked, hideImages: hide.checked, enabled: enabled.checked,
+      ...(letters.value !== 'As is' ? { case: letters.value as Boost['case'] } : {}),
     });
     let updateSwatches: (() => void) | undefined;
     function paint() {
@@ -213,6 +219,7 @@ export function installBoosts(rt: Rt) {
       sample.style.filter = tones[b.tone];
       text.style.fontFamily = fonts[b.font];
       text.style.fontSize = b.size + '%';
+      text.style.textTransform = cases[b.case ?? 'As is'];
       orb.hidden = b.hideImages;
       updateSwatches?.();
       remove.textContent = 'Remove';
@@ -222,11 +229,19 @@ export function installBoosts(rt: Rt) {
       tone.value = b.tone;
       font.value = b.font;
       size.value = String(b.size);
+      letters.value = b.case ?? 'As is';
       still.checked = b.still;
       hide.checked = b.hideImages;
       enabled.checked = b.enabled;
-      remove.hidden = !list.has(sites.value);
       paint();
+      offer();
+    }
+    // Remove while there's one saved; Revert once it isn't as it was when the editor opened.
+    const opened = new Map(list);
+    function offer() {
+      const now = list.get(sites.value), was = opened.get(sites.value);
+      remove.hidden = !now || !gallery.hidden;
+      revert.hidden = !was || JSON.stringify(now) === JSON.stringify(was) || !gallery.hidden;
     }
     const workspace = async (payload: object) => {
       try { return await rt.host.send('workspace', payload); } catch { return null; }
@@ -271,13 +286,13 @@ export function installBoosts(rt: Rt) {
       };
       const dismissButton = el('button');
       dismissButton.className = 'dismiss';
-      named(dismissButton, 'Close without saving', menuGlyphs.close.d, 'close');
-      dismissButton.onclick = () => cancel.click();
+      named(dismissButton, 'Close', menuGlyphs.close.d, 'close');
+      dismissButton.onclick = () => done.click();
       const reset = header.querySelector<HTMLButtonElement>('.reset')!;
       named(reset, 'Reset style', menuGlyphs.reset.d, 'reset');
       browse.className = 'browse';
       named(browse, 'Boost Gallery', 'm4 8 8 8 8-8', 'chevron-down');
-      browse.prepend('My Boost');
+      browse.prepend(list.has(sites.value) ? 'Edit Boost' : 'New Boost');
       header.prepend(dismissButton);
       header.append(reset);
       header.querySelector('strong')!.className = 'gallery-title';
@@ -320,23 +335,17 @@ export function installBoosts(rt: Rt) {
       sizeLabel.className = 'well';
       const sizeText = el('span');
       sizeLabel.prepend(sizeText);
-      const missing = (title: string, d: string, mark = '', solid = false) => {
-        const button = el('button', title);
-        button.className = 'well';
-        button.disabled = true;
-        button.setAttribute('aria-description', 'Unavailable');
-        rt.view.help(button, 'Unavailable');
-        if (d) button.append(glyph(d, solid, mark));
-        return button;
-      };
-      sizeRow.append(sizeLabel, missing('Case', ''));
-      const zap = missing('Zap', 'M13 1h8l-7 9h6L6 23l4-10H4Z', 'zap', true);
-      const editor = missing('Code', 'M9 2c-5 0-2 7-4 9l-2 1 2 1c2 2-1 9 4 9M15 2c5 0 2 7 4 9l2 1-2 1c-2 2 1 9-4 9', 'code');
+      const caseLabel = letters.parentElement!;
+      caseLabel.firstChild!.remove();
+      caseLabel.className = 'well';
+      const caseText = el('span');
+      caseLabel.prepend(caseText);
+      sizeRow.append(sizeLabel, caseLabel);
       const fontRow = font.parentElement!;
       fontRow.className = 'field';
       fontRow.firstChild!.remove();
       // Keep the native picker for its keyboard search and named fonts.
-      body.prepend(sample, tray, looks, faces, sizeRow, zap, editor, siteRow, fontRow);
+      body.prepend(sample, tray, looks, faces, sizeRow, siteRow, fontRow);
       tools.className = 'tools';
       updateSwatches = () => {
         power.classList.toggle('on', !enabled.checked);
@@ -344,6 +353,8 @@ export function installBoosts(rt: Rt) {
         rt.view.help(power, enabled.checked ? 'Disable Boost' : 'Enable Boost');
         sizeText.textContent = size.value === '100' ? 'Size' : size.value + '%';
         rt.view.help(sizeLabel, 'Page size ' + size.value + '%');
+        caseText.textContent = ({ UPPERCASE: 'AA', lowercase: 'aa', Capitalize: 'Aa' } as Record<string, string>)[letters.value] ?? 'Case';
+        rt.view.help(caseLabel, 'Case · ' + letters.value);
         rt.view.help(tone.parentElement!, 'Color · ' + tone.value);
         sample.classList.toggle('empty', !!orb.hidden);
         sample.classList.toggle('plain', enabled.checked && (tone.value === 'Mono' || tone.value === 'Dim'));
@@ -364,17 +375,16 @@ export function installBoosts(rt: Rt) {
       if (reset) reset.hidden = show || !sites.value;
       gallery.hidden = back.hidden = !show;
       body.hidden = browse.hidden = show;
-      save.hidden = show || !sites.value;
-      remove.hidden = show || !list.has(sites.value);
+      offer();
       publish.textContent = 'Publish…';
       if (show) search.focus();
       else if (compact && dialog.open) { main.focus({ preventScroll: true }); main.scrollTop = 0; }
     }
     function use(style: Look) {
-      if (!sites.value) { hint.textContent = 'Open a site to apply this style.'; return; }
+      if (!sites.value) { hint.textContent = 'Open a web page to use this style.'; return; }
       load({ ...style, site: sites.value, enabled: true });
+      changed();
       mode(false);
-      error.textContent = 'Save Boost to apply this style to ' + sites.value + '.';
     }
     function renderGallery() {
       grid.replaceChildren();
@@ -388,7 +398,7 @@ export function installBoosts(rt: Rt) {
         card.onclick = () => use(style);
         grid.append(card);
       }
-      hint.textContent = grid.childElementCount ? 'Choose a style to preview. Save Boost applies it to your site.' :
+      hint.textContent = grid.childElementCount ? (sites.value ? 'Choose a style for ' + sites.value + '.' : 'Open a web page to use one of these.') :
         q ? 'No matching styles' : 'No published Boosts yet.';
     }
     function showFeatured() {
@@ -458,45 +468,66 @@ export function installBoosts(rt: Rt) {
       close = null;
       rt.panelChanged();
     };
-    async function commit(deleting: boolean) {
-      const b = read(), next = saved();
-      if (JSON.stringify(next.get(b.site)) !== JSON.stringify(list.get(b.site))) {
-        error.textContent = 'This Boost changed in another window. Reopen it to see the latest version.';
-        return;
-      }
-      if (deleting) next.delete(b.site); else next.set(b.site, b);
-      if (next.size > 500) {
-        error.textContent = 'Remove a Boost before adding another site.';
-        return;
-      }
-      save.disabled = remove.disabled = true;
-      const siteBoosts = [...next.values()].map(v => JSON.stringify(v));
-      try {
-        const result = await rt.host.send('updateSettings', { patch: { siteBoosts } });
-        if (result?.ok === false || result?.error) throw new Error();
-        if (host.isConnected) dismiss();
-      } catch {
-        error.textContent = 'Couldn’t save this Boost. Try again.';
-        save.disabled = remove.disabled = false;
-      }
+    // One write after another, each over the settings as they are then. This editor's own writes are known (a state that's
+    // still to catch up with one isn't another window's change).
+    const known = new Map<string, Set<string>>();
+    const ours = new Map<string, Boost | undefined>();
+    let writes: Promise<unknown> = Promise.resolve();
+    const as = (b?: Boost) => JSON.stringify(b) ?? '';
+    function keep(to: string, b: Boost | undefined): Promise<boolean> {
+      const mine = known.get(to) ?? new Set([as(opened.get(to))]);
+      known.set(to, mine.add(as(b)));
+      if (b) list.set(to, b); else list.delete(to);
+      offer();
+      const wrote = writes.then(async () => {
+        const next = saved();
+        if (!mine.has(as(next.get(to)))) {
+          error.textContent = 'This Boost changed in another window. Reopen it to see the latest version.';
+          return false;
+        }
+        ours.set(to, b);
+        for (const [name, own] of ours) if (own) next.set(name, own); else next.delete(name);
+        if (next.size > 500) {
+          ours.delete(to);
+          error.textContent = 'Remove a Boost before adding another site.';
+          return false;
+        }
+        const siteBoosts = [...next.values()].map(v => JSON.stringify(v));
+        try {
+          const result = await rt.host.send('updateSettings', { patch: { siteBoosts } });
+          if (result?.ok === false || result?.error) throw new Error();
+          return true;
+        } catch {
+          error.textContent = 'Couldn’t save this Boost. Try again.';
+          return false;
+        }
+      });
+      writes = wrote;
+      return wrote;
+    }
+    function changed() {
+      publish.textContent = 'Publish…';
+      void keep(sites.value, read());
     }
     body.onchange = e => {
-      publish.textContent = 'Publish…';
-      if (e.target === sites) load(); else paint();
+      if (e.target === sites) { publish.textContent = 'Publish…'; load(); } else { paint(); changed(); }
     };
     if (sites.value) load();
     else {
-      body.replaceChildren(el('p', 'Open a web page to create your first Boost.'));
-      remove.hidden = save.hidden = true;
-      cancel.textContent = 'Done';
+      body.replaceChildren(el('p', 'Open a web page to create a Boost for it.'));
+      remove.hidden = revert.hidden = true;
     }
-    save.onclick = () => void commit(false);
-    remove.onclick = () => {
-      if (remove.textContent === 'Remove Boost?') void commit(true);
-      else remove.textContent = 'Remove Boost?';
+    revert.onclick = () => {
+      const was = opened.get(sites.value);
+      load(was);
+      void keep(sites.value, was);
+    };
+    remove.onclick = async () => {
+      if (remove.textContent !== 'Remove Boost?') { remove.textContent = 'Remove Boost?'; return; }
+      if (await keep(sites.value, undefined) && host.isConnected) dismiss();
     };
     close = dismiss;
-    cancel.onclick = dismiss;
+    done.onclick = dismiss;
     dialog.onkeydown = e => e.stopPropagation();
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
     dialog.onclick = e => { if (e.target === dialog) dismiss(); };

@@ -4,7 +4,7 @@ import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { normalizePattern } from '../../../../extension/shared/air-traffic.ts';
-import { boosts } from '../../../../extension/shared/boosts.ts';
+import { boosts, boostWords } from '../../../../extension/shared/boosts.ts';
 import { installActivity } from './activity.ts';
 import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
@@ -196,7 +196,7 @@ export function installLibraryPanels(rt: Rt) {
         list.replaceChildren();
         const saved = boosts(rt.state?.settings?.siteBoosts);
         for (const [site, rule] of saved) {
-          item(site, rule.enabled ? rule.tone + ' · ' + rule.font + ' · ' + rule.size + '%' : 'Off',
+          item(site, rule.enabled ? boostWords(rule) : 'Off',
             () => rt.behaviors.boosts.open(false, site));
         }
         if (!saved.size) empty('Site Boosts', 'Change a site’s colors, text and motion.');
