@@ -253,7 +253,7 @@ impl Core {
         let mut kept: Vec<String> = match self.unlinked_browser_items(&webs, &ended).await {
             Ok(asked) => {
                 for (item, why) in &asked {
-                    self.pane_why(item, *why);
+                    self.pane_why(item, why);
                 }
                 asked.into_iter().map(|(i, _)| i).collect()
             }
