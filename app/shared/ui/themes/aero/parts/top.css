@@ -1,0 +1,79 @@
+/* What's in the glass: the two orbs, Reload at the address's end, the window's buttons, and the sidebar's own button at the
+   head of the strip of commands. */
+.aero .margin-sidebar .top svg { pointer-events: none; }
+.aero .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; padding: 0; }
+.aero .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; }
+.aero .drag-top { display: none; }
+
+/* The orbs: blue glass, lit from below, in a trough cut into the glass. */
+.aero .orbs { flex: none; position: relative; display: flex; gap: 1px; padding: 1px 2px; border-radius: 16px; background: linear-gradient(light-dark(rgb(20 45 78 / 42%), rgb(0 0 0 / 62%)), light-dark(rgb(120 150 184 / 34%), rgb(120 150 184 / 22%))); box-shadow: inset 0 1px 2px rgb(0 0 0 / 36%), 0 1px 0 var(--w-shine); }
+.aero .margin-sidebar .top .orbs .nav { width: 28px; height: 28px; border-radius: 50%; border: 1px solid light-dark(#1f4371, #050b13); background: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 22%); color: #ffffff; }
+.aero .margin-sidebar .top .orbs .nav svg { width: 14px; height: 14px; }
+.aero .margin-sidebar .top .orbs .nav:is(:hover, :focus-visible) { background: radial-gradient(86% 62% at 50% 103%, light-dark(#c9fbff, #92e8ff), rgb(141 240 255 / 0)), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b3ea, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6)); }
+.aero .margin-sidebar .top .orbs .nav:active { background: linear-gradient(light-dark(#4b7ab2, #254a77), light-dark(#2b5f9f, #173a63) 47%, light-dark(#0d3b7c, #0a2647) 50%, light-dark(#1f69b4, #17497a)); box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%); }
+
+/* Reload: the last cell of the address. */
+.aero .margin-sidebar .top .renew { width: 26px; height: 24px; border-radius: 2px; color: light-dark(#2a5487, #a9d1f7); }
+.aero .margin-sidebar .top .renew svg { width: 14px; height: 14px; }
+.aero .margin-sidebar .top .renew .nav-stop { width: 13px; height: 13px; color: light-dark(#c03a1f, #ff9a84); }
+.aero .margin-sidebar .top .renew:not(.loading) .nav-stop, .aero .margin-sidebar .top .renew.loading .nav-reload { visibility: hidden; }
+.aero .margin-sidebar .top .renew:is(:hover, :focus-visible) { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .margin-sidebar .top .renew:active { background: var(--w-btn-down); }
+
+/* The sidebar's own button. */
+.aero .margin-sidebar .top .keep-open { width: 28px; height: 24px; border: 1px solid transparent; border-radius: 3px; }
+.arcadia.aero[data-side="right"] .toggle-icon { scale: -1 1; }
+.aero .margin-sidebar .top .keep-open:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: linear-gradient(light-dark(rgb(255 255 255 / 95%), #405870), light-dark(rgb(255 255 255 / 60%), #33485d) 48%, light-dark(#d9e6f4, #283a4c) 50%, light-dark(#e6f0fa, #32475c)); }
+.aero .margin-sidebar .top .keep-open:active { border-color: light-dark(#97a9bf, #0b1219); background: linear-gradient(light-dark(#d2e0ef, #1a2734), light-dark(#c2d3e7, #223344)); }
+
+/* Over the window. (Where a drag moves it: the band over the address, and the glass left free before the window's buttons;
+   no button lies on either.) */
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .drag-top { display: block; grid-area: 1 / 1 / 2 / 4; align-self: start; height: 7px; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { grid-area: 1 / 3; align-self: stretch; justify-self: end; width: 58px; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .orbs { grid-area: 1 / 2; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .renew { grid-area: 1 / 3; z-index: 4; justify-self: end; margin-right: 64px; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .window-controls { grid-area: 1 / 4; z-index: 1; align-self: start; margin-right: 8px; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 2 / 1 / 3 / -1; z-index: 1; justify-self: start; margin: 0 0 1px calc(var(--k-inset) + 5px); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { justify-self: end; margin: 0 calc(var(--k-inset) + 5px) 1px 0; }
+/* With the tools over the page: the page's title in the glass, a white glow behind it. */
+.aero .caption { display: none; }
+.arcadia.aero[m-page-toolbar] .margin-sidebar .caption { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 12px; pointer-events: none; color: var(--w-glass-ink); font: 13px/1.4 var(--k-font); text-shadow: var(--w-halo); }
+.arcadia.aero[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .caption { grid-area: 1 / 1 / 2 / 4; }
+.arcadia.aero[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { grid-area: 1 / 1 / 2 / 4; justify-self: stretch; width: auto; }
+.aero .margin-sidebar .top .caption-word { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aero .caption-icon { flex: none; width: 16px; height: 16px; border-radius: 2px; }
+.arcadia.aero[m-page-toolbar] .orbs { display: none; }
+
+/* The sidebar's own, out over the page: its title bar, and under it the orbs and Reload. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { flex: none; display: grid; grid-template: 27px 35px / auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 3px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .window-controls { grid-area: 1 / 1 / 2 / -1; align-self: start; justify-self: end; margin-right: 2px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .drag-top { display: block; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin-right: 108px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 2 / 1; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .orbs { grid-area: 2 / 2; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { grid-area: 2 / 3; align-self: stretch; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .renew { grid-area: 2 / 4; color: var(--w-glass-ink); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .orbs { grid-area: 2 / 1; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .renew { grid-area: 2 / 2; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .keep-open { grid-area: 2 / 4; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-page-toolbar] .margin-sidebar .caption { grid-area: 2 / 2 / 3 / -1; padding: 0 6px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-page-toolbar] .margin-sidebar .top .spacer { grid-area: 2 / 2 / 3 / -1; }
+
+/* The window's buttons: a strip of glass hanging from its top, 21 points high (each takes a press 5 further down). */
+.arcadia.aero .window-controls { position: relative; flex: none; display: flex; width: auto; height: 21px; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; box-shadow: 0 0 0 1px var(--w-shine); }
+.aero .window-button { position: relative; display: grid; place-items: center; width: 28px; height: 20px; padding: 0; border-radius: 0; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 28%) 47%, light-dark(rgb(40 66 96 / 34%), rgb(0 0 0 / 42%)) 50%, light-dark(rgb(150 180 210 / 30%), rgb(120 150 180 / 20%))); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); color: #ffffff; }
+.aero .window-button::after { content: ""; position: absolute; inset: 0 0 -6px; }
+.aero .window-button + .window-button { border-left: 1px solid light-dark(#33485f, #04070b); }
+.aero .window-button.minimize { border-radius: 0 0 0 4px; }
+.aero .window-button.close { width: 46px; border-radius: 0 0 4px 0; background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); }
+.aero .window-button svg { width: 16px; height: 12px; overflow: visible; fill: #ffffff; stroke: light-dark(#3d4f62, #0d151e); stroke-width: 1; paint-order: stroke; stroke-linejoin: round; }
+.aero .window-button.close svg { stroke: #61190c; }
+.aero .window-controls:not([data-full]) .shrink, .aero .window-controls[data-full="false"] .shrink, .aero .window-controls[data-full="true"] .grow { display: none; }
+.aero .window-controls:hover .window-button:not(.close) { background: linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 42%) 47%, light-dark(rgb(40 76 116 / 34%), rgb(20 40 62 / 60%)) 50%, light-dark(rgb(170 206 240 / 46%), rgb(120 160 200 / 34%))); }
+.arcadia.aero .window-controls .window-button:not(.close):is(:hover, :focus-visible) { background: radial-gradient(80% 62% at 50% 108%, #a8f3ff, rgb(130 230 255 / 0)), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 9px light-dark(rgb(90 190 255 / 80%), rgb(90 190 255 / 60%)); }
+.arcadia.aero .window-controls .window-button.close:is(:hover, :focus-visible) { background: radial-gradient(70% 66% at 50% 108%, #ffe08a, rgb(255 190 90 / 0)), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 11px rgb(255 86 46 / 85%); }
+.arcadia.aero .window-controls .window-button:not(.close):active { background: linear-gradient(#5f8db7, #366a99 47%, #0b3d6c 50%, #1f6fa8); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%); }
+.arcadia.aero .window-controls .window-button.close:active { background: linear-gradient(#c5786a, #a43f2b 47%, #6f0f02 50%, #a4371b); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%); }
+.aero .window-controls[data-front="false"]:not(:hover) .window-button { background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 16%)); }
+.aero .window-controls[data-front="false"]:not(:hover) svg { opacity: 0.72; }
+.arcadia.aero .window-button:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }

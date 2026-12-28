@@ -1,0 +1,29 @@
+<!-- The sidebar: the glass and Explorer's strip of commands across the window's top, the white pane of favorites, folders
+     and tabs under them, the taskbar across its bottom. Out over the page it's a small window of its own. -->
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="strip">
+      <!-- part: top -->
+      <!-- part: address -->
+      <div class="commands docked-only">
+        <button class="command" aria-haspopup="menu" m-action="menu.open" m-arg="space">Organize<!-- icon: chevron-down --><svg class="drop" viewBox="0 0 24 24"></svg></button>
+        <button class="command" m-action="tab.new">New tab</button>
+        <button class="command wide" m-action="folder.new">New folder</button>
+        <m-if test="space.hasToday"><button class="command wide" m-action="today.clear">Clear today’s tabs</button></m-if>
+        <span class="gap"></span>
+        <button class="command" data-help="Settings" aria-label="Settings" m-action="settings.open"><!-- icon: settings --><svg viewBox="0 0 24 24"></svg></button>
+      </div>
+    </div>
+    <div class="panes" data-swipe-box>
+      <!-- part: favorites -->
+      <!-- part: create-space -->
+      <div class="space-pane">
+        <!-- part: title -->
+        <m-editor class="editor-slot"></m-editor>
+        <!-- part: rows -->
+      </div>
+      <!-- part: player -->
+      <!-- part: update -->
+    </div>
+    <!-- part: bottom -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

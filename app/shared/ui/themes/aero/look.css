@@ -1,104 +1,168 @@
-/* Aero: Windows 7's look on Arcadia's window (looks/base.css, looks/bar.css): glass in the space's colour, light falling
-   across it, glossy buttons, soft blue selections. */
-.arcadia.aero {
+/* Aero: Windows 7. A window of glass in the space's colour, light falling across it: Back and Forward as two joined orbs, a
+   breadcrumb address and the window's buttons in the glass; Explorer's strip of commands under it; a white pane of folders
+   and tabs beside the page; the taskbar with its round button and the spaces. Each part is in parts/, what it's drawn after
+   in DESIGN.md. Here: the colours, the window's frame, and the pieces several parts use (buttons, fields, small windows). */
+.arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost {
   --space-default: #4a9bd6;
   --k-font: Selawik, "Segoe UI", system-ui, sans-serif;
-  --k-tint: 40%;
-  --k-tint-dark: 30%;
-  --k-base-light: #e2f0fa;
-  --k-base-dark: #0b141d;
-  --k-own: 45%;
+  --k-tint: 44%;
+  --k-tint-dark: 32%;
+  --k-base-light: #dbe8f4;
+  --k-base-dark: #0b131d;
+  --k-own: 0%;
   --k-accent: #2f7fd0;
-  --k-fg: light-dark(#0b1a2b, #f2f8ff);
-  --k-muted: light-dark(rgb(11 26 43 / 72%), rgb(235 245 255 / 74%));
-  --k-hover: light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 13%));
-  --k-active: light-dark(#cfe6fc, #2f5f92);
-  --k-active-fg: light-dark(#0b1a2b, #fff);
-  --k-behind: light-dark(#e6f1fb, #274a6e);
-  --glass-edge: light-dark(rgb(71 105 140 / 62%), rgb(0 0 0 / 60%));
-  --k-line: light-dark(rgb(71 105 140 / 40%), rgb(255 255 255 / 16%));
-  --k-field: light-dark(rgb(255 255 255 / 82%), rgb(8 18 30 / 55%));
-  --k-field-hover: light-dark(#fff, rgb(8 18 30 / 70%));
-  --k-surface: light-dark(#f7fafd, #1b2733);
-  --k-page: light-dark(#f4f9fd, #121b25);
-  --k-shadow: 0 6px 18px rgb(0 0 0 / 34%);
-  --glass: linear-gradient(light-dark(rgb(255 255 255 / 84%), rgb(255 255 255 / 30%)), light-dark(rgb(255 255 255 / 44%), rgb(255 255 255 / 14%)) 48%, light-dark(rgb(255 255 255 / 20%), rgb(255 255 255 / 5%)) 50%, light-dark(rgb(255 255 255 / 48%), rgb(255 255 255 / 13%)));
-  --box: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
-  --glow: light-dark(rgb(255 255 255 / 58%), rgb(255 255 255 / 12%));
-  --k-row: 31px;
+  /* Words on the white panes. */
+  --k-fg: light-dark(#12202e, #e9f2fa);
+  --k-muted: light-dark(#55677b, #a7b8c9);
+  --k-line: light-dark(#d3dfeb, #2f4256);
+  --k-hover: var(--w-hov);
+  --k-press: light-dark(#d5e6f7, #14202c);
+  --k-active: var(--w-sel);
+  --k-active-fg: var(--k-fg);
+  --k-behind: var(--w-idle);
+  --k-field: light-dark(#ffffff, #101a25);
+  --k-field-hover: light-dark(#ffffff, #142130);
+  --k-surface: light-dark(#f2f4f7, #1d2a38);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: var(--k-muted);
+  --k-surface-line: light-dark(#c5d0dc, #3a4f64);
+  --k-page: light-dark(#ffffff, #15202b);
+  --k-page-card: light-dark(#f5f9fd, #1b2938);
+  --k-select: light-dark(#dcebfb, #27435f);
+  --k-shadow: 0 4px 14px rgb(0 0 0 / 38%);
+  --k-row: 28px;
   --k-gap: 1px;
   --k-r: 3px;
-  --k-mark: 18px;
-  --k-mark-s: 15px;
-  --k-folder: light-dark(#d79a1c, #f0be55);
-  --k-r-field: 3px;
-  --k-switch-r: 2px;
-  --k-off: light-dark(#fff, #16222f);
-  --k-off-edge: inset 0 0 0 1px light-dark(#8e8f8f, #6d8299), inset 0 0 0 2px light-dark(#f4f4f4, #1d2b3b);
-  --k-on: linear-gradient(light-dark(#fff, #1b2a3a), light-dark(#d9ecf9, #20384f));
-  --k-on-edge: inset 0 0 0 1px light-dark(#3c7fb1, #7fb6df);
-  --k-check: light-dark(#26489b, #bfe3ff);
+  --k-r-field: 2px;
   --k-r-card: 6px;
-  --k-size: 14px;
+  --k-size: 13px;
   --k-weight: 400;
   --k-active-weight: 400;
-  --k-row-pad: 9px;
-  --k-tile: 44px;
+  --k-row-pad: 8px;
+  --k-icon-gap: 6px;
+  --k-tile: 40px;
   --k-tile-gap: 4px;
-  --k-sound: 1;
-  --frame-radius: 2px;
-  --pad: 8px;
-  --k-bar: 56px;
-  --k-pad: 8px;
-  --k-page-top: 2px;
-  --k-inset: 8px;
-  --k-btn: 40px;
-  --k-end: 116px;
-  --k-address-h: 31px;
-  --k-address: calc(100vw - var(--k-start) - var(--k-end) - 74px);
-  --k-new: flex;
-  --k-new-row: none;
+  --k-mark: 16px;
+  --k-mark-s: 12px;
+  --k-switch-r: 0px;
+  --k-check: light-dark(#21408c, #bfe0ff);
+  --k-on: light-dark(#f3f9ff, #1c2f43);
+  --k-off: light-dark(#ffffff, #101a25);
+  --k-on-edge: inset 0 0 0 1px light-dark(#5a7fa6, #6f9cc8);
+  --k-off-edge: inset 0 0 0 1px light-dark(#8e979f, #5e7388);
+
+  /* The panes: white, the strip of commands, a dialog's face and its foot. */
+  --w-pane: light-dark(#ffffff, #15202b);
+  --w-face: light-dark(#f0f0f0, #1f2c3a);
+  --w-foot: light-dark(#f0f0f0, #1a2633);
+  --w-ink: light-dark(#1e395b, #cfe1f3);
+  --w-head: light-dark(#003399, #9ccbff);
+  --w-link: light-dark(#0059b8, #83c1ff);
+  --w-strip: linear-gradient(light-dark(#fcfdff, #2b3c4e), light-dark(#eaf2fb, #223141) 48%, light-dark(#dfe9f6, #1b2836) 50%, light-dark(#e2ecf8, #202f3f));
+  --w-strip-line: light-dark(#a3b3c7, #0b1219);
+  /* What's chosen and what's under the pointer: pale blue with light in its upper half, a fine rounded edge. */
+  --w-sel: linear-gradient(color-mix(in srgb, var(--accent) 15%, light-dark(#ffffff, #1d2c3b)), color-mix(in srgb, var(--accent) 29%, light-dark(#ffffff, #1a2836)));
+  --w-sel-edge: color-mix(in srgb, var(--accent) 58%, light-dark(#d3dbe3, #1c2b3a));
+  --w-hov: linear-gradient(color-mix(in srgb, var(--accent) 2%, light-dark(#ffffff, #1f2e3d)), color-mix(in srgb, var(--accent) 10%, light-dark(#ffffff, #1c2a38)));
+  --w-hov-edge: color-mix(in srgb, var(--accent) 34%, light-dark(#ffffff, #22313f));
+  --w-idle: linear-gradient(light-dark(#fafafa, #243342), light-dark(#e6e8ea, #1e2b38));
+  --w-idle-edge: light-dark(#cfd4d9, #3b4d5f);
+  --w-gloss: inset 0 0 0 1px light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%));
+  /* A push button: two grays with a step in the middle; blue under the pointer. */
+  --w-btn: linear-gradient(light-dark(#f4f4f4, #3b4c5d), light-dark(#ececec, #314151) 48%, light-dark(#dedede, #263443) 50%, light-dark(#d1d1d1, #2b3b4b));
+  --w-btn-edge: light-dark(#707070, #0a1118);
+  --w-btn-hov: linear-gradient(light-dark(#eaf6fd, #456c8f), light-dark(#d9f0fc, #375c7d) 48%, light-dark(#bee6fd, #264864) 50%, light-dark(#a7d9f5, #2f5776));
+  --w-btn-hov-edge: light-dark(#3c7fb1, #7fbdee);
+  --w-btn-down: linear-gradient(light-dark(#e5f4fc, #26425b), light-dark(#c4e5f6, #1f384e) 48%, light-dark(#98d1ef, #162b3e) 50%, light-dark(#68b3db, #1c3a52));
+  --w-field: light-dark(#ffffff, #0f1923);
+  --w-field-edge: light-dark(#abadb3, #52677c);
+  --w-field-on: light-dark(#5794bf, #7fbdee);
+  --w-ring: light-dark(#1b5fae, #9fd2ff);
+
+  /* The glass. Its own light: two slanting streaks and a glow at the corner, one picture across the window. */
+  --w-streak: light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 9%));
+  --w-light: linear-gradient(115deg, rgb(255 255 255 / 0) 9%, var(--w-streak) 9.2%, rgb(255 255 255 / 0) 17%, rgb(255 255 255 / 0) 23%, var(--w-streak) 23.2%, rgb(255 255 255 / 0) 27%, rgb(255 255 255 / 0) 61%, var(--w-streak) 61.2%, rgb(255 255 255 / 0) 70%), radial-gradient(46vw 120px at 0 0, light-dark(rgb(255 255 255 / 62%), rgb(160 205 255 / 20%)), rgb(255 255 255 / 0));
+  --w-veil: linear-gradient(light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 9%)), light-dark(rgb(255 255 255 / 10%), rgb(255 255 255 / 2%)));
+  --w-glass-ink: light-dark(#0c1824, #ffffff);
+  --w-halo: 0 0 5px light-dark(rgb(255 255 255 / 95%), rgb(0 0 0 / 70%)), 0 0 9px light-dark(rgb(255 255 255 / 90%), rgb(0 0 0 / 55%)), 0 0 14px light-dark(rgb(255 255 255 / 80%), rgb(0 0 0 / 35%));
+  --w-rim: light-dark(rgb(45 70 98 / 72%), rgb(0 0 0 / 78%));
+  --w-shine: light-dark(rgb(255 255 255 / 62%), rgb(255 255 255 / 24%));
+  /* The taskbar and the dark panes of glass: the same glass, deeper. */
+  --w-deep: linear-gradient(rgb(255 255 255 / 20%), rgb(255 255 255 / 7%) 48%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 5%)), linear-gradient(light-dark(rgb(16 38 66 / 78%), rgb(4 9 16 / 72%)), light-dark(rgb(12 30 54 / 82%), rgb(3 7 12 / 80%)));
+  --w-deep-solid: color-mix(in srgb, var(--frame) 26%, light-dark(#12294a, #060c14));
+
+  --frame-inset: 7px;
+  --frame-radius: 0px;
+  --float-inset: 6px;
+  --float-radius: 7px;
+  --pad: 6px;
+  --w-cap: 43px;
+  --w-cmd: 31px;
+  --k-strip: calc(var(--w-cap) + var(--w-cmd));
+  --k-foot: 40px;
+  --k-page-top: 0px;
 }
-.arcadia.aero[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-end) - var(--k-last) - 74px); }
-/* Light on the glass: the same light over the bar and the sidebar. */
-.arcadia.aero .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(115deg, transparent 12%, var(--glow) 12.2%, transparent 20%, transparent 34%, var(--glow) 34.2%, transparent 40%) 0 0 / 100vw 100vh, radial-gradient(120% 45% at 20% 104%, light-dark(rgb(190 232 120 / 70%), rgb(90 160 60 / 30%)), transparent) 0 100% / 100% 100%; }
-.arcadia.aero:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--width); right: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 12%, var(--glow) 12.2%, transparent 20%, transparent 34%, var(--glow) 34.2%, transparent 40%) calc(-1 * var(--width)) 0 / 100vw 100vh; }
-.aero .card-edge { box-shadow: 0 0 0 1px light-dark(#2f4d6b, #000), 0 0 0 2px var(--glow); }
-/* Orbs. */
-.aero .margin-sidebar .top .nav { width: 29px; height: auto; aspect-ratio: 1; border: 1px solid #1d3f68; border-radius: 50%; background: radial-gradient(70% 45% at 50% 100%, #7fe3ff, transparent), linear-gradient(#a9cdf0, #3f7fc4 48%, #13519c 50%, #2f8bd8); box-shadow: 0 0 0 1px rgb(255 255 255 / 50%), inset 0 1px 1px rgb(255 255 255 / 70%); color: #fff; }
-.aero .margin-sidebar .top .spacer + .nav { width: 36px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer + .nav { width: 30px; }
-.aero .margin-sidebar .top .nav svg { opacity: 1 !important; scale: 0.88; }
-.aero .margin-sidebar .top .nav:not(.loading) > .nav-stop, .aero .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0 !important; }
-.aero .margin-sidebar .top .nav:hover { filter: brightness(1.12); }
-.aero .margin-sidebar .top .nav:active { filter: brightness(0.9); }
-.aero .margin-sidebar .top .nav::before { background: none; }
-.aero .margin-sidebar .address { padding-left: 11px; border: 1px solid var(--glass-edge); box-shadow: 0 0 0 1px var(--glow); font-size: 14px; }
-.aero .margin-sidebar .top .look-new { height: 31px; padding: 0 12px; border: 1px solid var(--glass-edge); border-radius: 4px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glow); font-size: 14px; }
-.aero .margin-sidebar .top .look-new:hover { background: linear-gradient(light-dark(#f7fcff, #4b7fae), light-dark(#d8eefd, #31618f) 48%, light-dark(#bfe3fb, #234d78) 50%, light-dark(#dff3ff, #3c709f)); }
-/* Boxes of glass. */
-.aero .margin-sidebar .favorites { margin-top: 2px; padding: 4px; margin-bottom: 4px; }
-.aero .margin-sidebar :is(.favorites, .pins.has.expanded, .tabs) { border: 1px solid var(--glass-edge); border-radius: 6px; background: var(--box); box-shadow: inset 0 0 0 1px var(--glow); }
-.aero .margin-sidebar :is(.pins.has.expanded, .tabs) { padding: 4px; }
-.aero .margin-sidebar .favorite-tile { border: 1px solid var(--glass-edge); border-radius: 4px; background: var(--glass); }
-.aero .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px var(--glow); }
-.aero .margin-sidebar .tabs-section { padding-top: 2px; }
-.aero .margin-sidebar .m-renaming { --mark: light-dark(rgb(38 116 214 / 34%), rgb(178 214 255 / 40%)); }
-.aero .margin-sidebar .space-title { height: 30px; padding: 0 4px; color: var(--k-title-fg, var(--fg)); font-size: 14px; font-weight: 600; }
-.aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) { border: 1px solid transparent; padding: 0 8px; }
-.aero .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active) { border-color: light-dark(#a9cdee, rgb(255 255 255 / 22%)); }
-.aero .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not([m-selected]) { --row: linear-gradient(light-dark(#f4faff, #4f86bb), light-dark(#d2e8fd, #35679a) 48%, light-dark(#b3d8fb, #23507f) 50%, light-dark(#cfe8fe, #3d74a8)); border-color: light-dark(#5a94d1, #0c2034); box-shadow: inset 0 0 0 1px var(--glow); }
-.aero .margin-sidebar .folder > .folder-toggle > .title { font-weight: 600; }
-.aero .margin-sidebar .today-split { height: 24px; padding: 0 4px; color: var(--k-title-fg, var(--fg)); }
-.aero .margin-sidebar .today-split .rule { visibility: hidden; }
-.aero .margin-sidebar .mini-player { --k-player: inset 0 0 0 1px var(--glass-edge); margin-bottom: 4px; }
-.aero .margin-sidebar .mini-card { background: light-dark(#eaf4fc, #213344); }
-.aero .margin-sidebar .bar { height: 44px; box-shadow: none; }
-.aero .margin-sidebar .spaces { justify-content: stretch; gap: 4px; }
-.aero .margin-sidebar .spaces .chip { max-width: none; height: 31px; margin: 0; font-size: 13.5px !important; }
-.aero .margin-sidebar .spaces .chip .chip-face::before { inset: 0 !important; border: 1px solid var(--glass-edge); border-radius: 4px !important; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glow); }
-.aero .margin-sidebar .spaces .chip.active .chip-face::before { background: linear-gradient(light-dark(#fff, #4f86bb), light-dark(#d2e8fd, #35679a) 48%, light-dark(#a6d2fb, #23507f) 50%, light-dark(#d5ecff, #3d74a8)); }
-.aero .margin-sidebar .spaces[m-crowded] { gap: 0; }
-.aero .margin-sidebar .spaces[m-crowded] .chip-face::before { visibility: hidden; }
+.arcadia.aero[m-page-toolbar] { --w-cap: 31px; }
+
+/* ---- The frame ------------------------------------------------------------- */
+/* The page and the pane beside it are one white window in the glass: a dark line round the two, a light one outside it. */
+.arcadia.aero .card-edge { box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 1px 1px 0 var(--w-rim), 2px 2px 0 var(--w-shine); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: -1px 1px 0 var(--w-rim), -2px 2px 0 var(--w-shine); }
+.arcadia.aero:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+
+/* ---- The sidebar ----------------------------------------------------------- */
+.arcadia.aero .margin-sidebar { color: var(--k-fg); font: 13px/1.3 var(--k-font); }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: var(--k-strip) 0 calc(var(--k-foot) + var(--k-inset)) var(--k-inset); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: var(--k-strip) var(--k-inset) calc(var(--k-foot) + var(--k-inset)) 0; }
+/* The white pane: the favorites, the space's folders and tabs, what's playing. */
+.aero .panes { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--w-pane); color: var(--k-fg); }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: inset -1px 0 0 light-dark(#d6e2ee, #0c141c), -1px 1px 0 var(--w-rim), -2px 2px 0 var(--w-shine); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: inset 1px 0 0 light-dark(#d6e2ee, #0c141c), 1px 1px 0 var(--w-rim), 2px 2px 0 var(--w-shine); }
+.arcadia.aero .margin-sidebar .panes :is(.pins, .tabs, .today-split, .favorites, .space-title) { color: var(--k-fg); }
+.aero .resizer::after { top: 0; bottom: 0; right: 7px; width: 3px; border-radius: 0; background: var(--accent); }
+.aero .resizer:hover::after, .aero .resizer.m-resizing::after { opacity: 0.55; }
+
+/* Across the window: the glass over the strip of commands. */
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
+  display: grid; grid-template: var(--w-cap) var(--w-cmd) / var(--k-inset) auto minmax(0, 1fr) auto; gap: 0; align-items: center; padding: 0;
+  background: var(--w-veil) 0 0 / 100% var(--w-cap) no-repeat, linear-gradient(var(--w-shine), var(--w-shine)) 0 0 / 100% 1px no-repeat;
+  color: var(--w-glass-ink);
+}
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--w-light) 0 0 / 100vw 100vh; }
+/* Explorer's strip of commands. */
+.aero .commands { display: none; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .commands {
+  grid-area: 2 / 1 / 3 / -1; align-self: stretch; display: flex; align-items: center; gap: 1px; min-width: 0; margin: 0 var(--k-inset); padding: 0 5px 1px 36px; overflow: hidden; clip-path: inset(-3px -3px 0);
+  background: var(--w-strip); box-shadow: inset 0 -1px 0 var(--w-strip-line), inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 8%)), -1px -1px 0 var(--w-rim), 1px -1px 0 var(--w-rim), -2px -2px 0 var(--w-shine), 2px -2px 0 var(--w-shine);
+  color: var(--w-ink);
+}
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .commands { padding: 0 36px 1px 5px; }
+.aero .commands .gap { flex: 1; }
+.aero .command { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: var(--w-ink); font: 13px/1 var(--k-font); white-space: nowrap; }
+.aero .command svg { flex: none; width: 16px; height: 16px; pointer-events: none; }
+.aero .command .drop { width: 9px; height: 9px; margin: 1px -2px 0 -1px; }
+.aero .command:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: linear-gradient(light-dark(rgb(255 255 255 / 95%), #405870), light-dark(rgb(255 255 255 / 60%), #33485d) 48%, light-dark(#d9e6f4, #283a4c) 50%, light-dark(#e6f0fa, #32475c)); box-shadow: var(--w-gloss); }
+.aero .command:active, .aero .command[aria-expanded="true"] { border-color: light-dark(#97a9bf, #0b1219); background: linear-gradient(light-dark(#d2e0ef, #1a2734), light-dark(#c2d3e7, #223344)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%); }
+@media (max-width: 720px) { .aero .command.wide { display: none; } }
+
+/* Hidden or out over the page: a small glass window of its own. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 6px; outline: 0; background: var(--w-veil), var(--ground); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 6px 22px rgb(0 0 0 / 42%); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--k-ground); background: var(--w-light) 0 0 / 100vw 100vh; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { margin-bottom: 6px; box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
+
+/* ---- Pieces several parts use ---------------------------------------------- */
+/* A push button; the one Return presses has a blue edge inside. */
+.arcadia.aero .w-button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 76px; height: 25px; padding: 0 12px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1 var(--k-font); white-space: nowrap; }
+.arcadia.aero .w-button:is(.primary, [m-primary]) { border-color: var(--w-btn-hov-edge); box-shadow: inset 0 0 0 1px light-dark(#62c5ee, #4b8fc4); }
+.arcadia.aero .w-button:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
+.arcadia.aero .w-button:active { border-color: light-dark(#2c628b, #7fbdee); background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); }
+.arcadia.aero .w-button:is([aria-disabled="true"], :disabled) { border-color: light-dark(#adb2b5, #324252); background: light-dark(#f4f4f4, #22303e); box-shadow: none; color: light-dark(#6c7074, #8d9cab); }
+.arcadia.aero :is(.w-button, .command, .nav, .keep-open, .address, .address-tool, .title-chevron, .title-more, .chip, .bar-button, .orb):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
+
+@media (prefers-contrast: more) {
+  .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: rgb(255 255 255 / 0); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-streak: rgb(255 255 255 / 0); --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
+}

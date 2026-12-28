@@ -1,0 +1,9 @@
+<!-- What this look draws in place of the looks' own (looks/parts.html). -->
+<!-- part: controls -->
+<!-- The window's buttons as Windows 7 has them, one strip of glass hanging from the window's top at its right: minimize,
+     full screen, a wide red close. Their light comes up while the pointer is on any; pale with another window in front. -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button minimize" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M3 6.5h10v3H3Z"/></svg></button>
+  <button class="window-button full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 16 12" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M2.5 1.5h11v9h-11ZM5 4.5V8h6V4.5Z"/><path class="shrink" fill-rule="evenodd" d="M5.5 .5h8.5v6.5h-2.5v4.5H2.5V4.5h3ZM7.5 3v1.5h4V5H12V3ZM4.7 7v2.3h4.6V7Z"/></svg></button>
+  <button class="window-button close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2.5 1h3.7L8 3.3 9.8 1h3.7L10 6l3.5 5H9.8L8 8.7 6.2 11H2.5L6 6Z"/></svg></button>
+</m-window-controls>
