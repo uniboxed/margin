@@ -113,6 +113,9 @@
   .pixel .split-pane-btn > .avatar { margin-inline: auto; }
   .pixel .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .pixel .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
+  .pixel .margin-sidebar .split-pane-btn > .row-sound { width: 12px; margin: 0 auto 0 -5px; }
+  .pixel .margin-sidebar .split-pane-btn > .row-sound svg.k-i { width: 12px; height: 12px; }
+  .pixel .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 18px); }
 }
 
 /* Dragged: the row picked up, its shade under it; where it goes, a line of dots with a ▶. */
@@ -123,6 +126,9 @@
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
 .pixel .margin-sidebar .m-drop-before.m-drop-before::before, .pixel .margin-sidebar .m-drop-after.m-drop-after::after { content: ""; position: absolute; z-index: 1; visibility: inherit; opacity: 1; left: 0; right: 0; width: auto; top: -1px; bottom: auto; height: 2px; clip-path: none; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
 .pixel .margin-sidebar .m-drop-after.m-drop-after::after { top: auto; bottom: -1px; }
+/* (Between two slots side by side it stands in the gap.) */
+.pixel .margin-sidebar .m-drop-beside.m-drop-before::before, .pixel .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -5px; right: auto; width: 2px; height: auto; background: repeating-linear-gradient(var(--drop) 0 4px, transparent 4px 6px); }
+.pixel .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -5px; }
 .pixel .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 2px; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
 .pixel .margin-sidebar .tabs.m-drop-into { box-shadow: 0 0 0 2px var(--drop); }
 .pixel .margin-sidebar .drop-hint { display: none; }

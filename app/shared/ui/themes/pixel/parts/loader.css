@@ -1,5 +1,6 @@
 /* An app opening: it comes walking. */
-.pixel :is(.page-loader, m-pane > m-pane-loader) { --load-fg: var(--k-surface-muted); }
+.pixel :is(.page-loader, m-page-restore, m-pane > m-pane-loader) { --load-fg: var(--k-surface-muted); }
+.pixel > m-page-restore > [m-restore-detail] { color: var(--load-fg); font: 15px/20px var(--k-font); opacity: 1; }
 .pixel .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 0; padding-bottom: 8px; }
 .pixel .px-walker { position: relative; display: grid; justify-items: center; }
 .pixel .px-body { display: grid; place-items: center; width: 40px; height: 40px; }

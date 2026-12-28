@@ -1,5 +1,8 @@
 /* What stands in a page's place while there's none: its button is a key, its words the menu's. */
 @layer margin-page-cards {
-  .ui-button { min-height: 32px; padding: 0 12px 3px; }
+  .ui-button { min-height: 32px; padding: 0 14px 3px; background: var(--plate); box-shadow: var(--main-lip); color: #fff; }
+  .ui-button:is(:hover, [m-hover]) { background: color-mix(in srgb, var(--plate) 88%, #000); }
+  .ui-button ~ .ui-button { background: var(--key); box-shadow: var(--key-lip); color: var(--k-surface-fg); }
+  .ui-button ~ .ui-button:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
   .ui-note { color: var(--k-surface-muted); }
 }
