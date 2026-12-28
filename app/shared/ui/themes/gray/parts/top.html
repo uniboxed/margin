@@ -1,7 +1,7 @@
     <!-- The window's title bar, with the page's picture and its title (the space's name while it has no page), and under it
          the toolbar. Where the sidebar is a window by itself, out over the page or beside Margin's toolbar, its title bar
          says so, with the sidebar's button at its end. -->
-    <header class="top">
+    <header class="top" m-attr:data-front="{{window.focused}}">
       <m-drag-region class="spacer"></m-drag-region>
       <m-drag-region class="look-drag"></m-drag-region>
       <span class="look-caption" aria-hidden="true">
@@ -12,7 +12,13 @@
         </m-if>
       </span>
       <span class="side-caption" aria-hidden="true">Margin</span>
-      <m-window-controls class="window-controls"></m-window-controls>
+      <!-- The window's three buttons, as Windows 95 had them: at the title bar's right end, close last. The middle one is two
+           windows while a press makes Margin smaller. -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="g-x" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 11 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 7h6v2H1z"></path></svg></button>
+        <button class="g-x" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 11 9" shape-rendering="crispEdges" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M1 0h9v9H1zM2 2v6h7V2z"></path><path class="shrink" fill-rule="evenodd" d="M3 0h7v6H8V5h1V2H4v1H3zM1 3h6v6H1zM2 5v3h4V5z"></path></svg></button>
+        <button class="g-x" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button>
+      </m-window-controls>
       <m-if test="window.pinnedOpen">
         <button class="keep-open" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
         <m-else><button class="keep-open" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle"><!-- icon: sidebar --><svg class="line-icon toggle-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-else>

@@ -64,10 +64,12 @@
 .arcadia.gray[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 /* Beside Margin's toolbar: its own title bar, and everything else under it. */
 .gray .lib-caption { display: none; }
-.arcadia.gray[m-page-toolbar] .lib-caption { position: absolute; top: 3px; left: 3px; right: 3px; display: block; height: 22px; overflow: hidden; padding: 0 6px; background: var(--navy); color: var(--navy-words); font: 700 12px/22px var(--k-font); white-space: nowrap; }
-.gray .lib-caption > m-drag-region { position: absolute; inset: 0; }
+.arcadia.gray[m-page-toolbar] .lib-caption { position: absolute; top: 3px; left: 3px; right: 3px; display: block; height: 22px; overflow: hidden; padding: 0 92px 0 6px; background: var(--navy); color: var(--navy-words); font: 700 12px/22px var(--k-font); white-space: nowrap; }
+.gray .lib-caption > m-drag-region { position: absolute; inset: 0 90px 0 0; }
 .arcadia.gray[m-page-toolbar] :is(.lib-rail, .lib-main) { top: 31px; }
-.arcadia.gray[data-mode="windowed"][m-page-toolbar]:not([data-side="right"]) .lib-caption { padding-left: 74px; }
+.gray .library > .window-controls { display: none; }
+.arcadia.gray[m-page-toolbar] .library > .window-controls { display: flex; top: 5px; right: 5px; }
+.gray .lib-caption:not([data-front]) { --navy: light-dark(#737373, #4c4c50); --navy-words: light-dark(#ffffff, #d6d6da); }
 /* While an app is hosted: the sidebar's own width, the icons alone. */
 .arcadia.gray[m-sidebar-fixed] :is(.lib-rail, .lib-bottom) { width: 46px; }
 .arcadia.gray[m-sidebar-fixed] :is(.lib-label, .lib-filter, .lib-back > span) { display: none; }

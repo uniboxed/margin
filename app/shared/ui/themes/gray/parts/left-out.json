@@ -83,6 +83,7 @@
   "[m-kind]": "one kind of tip for everything, yellow"
  },
  "top": {
-  "prefers-reduced-motion": "its buttons go down at once and come up at once, as in Windows 95, so nothing moves to be made still"
+  "prefers-reduced-motion": "its buttons go down at once and come up at once, as in Windows 95, so nothing moves to be made still",
+  "[m-library-swipe]": "the title bar and its buttons stay as the Library comes in under them; beside Margin's toolbar the Library brings its own"
  }
 }

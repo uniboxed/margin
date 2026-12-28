@@ -100,8 +100,8 @@
   --k-title-bar: flex;
   --k-drag: block;
   --k-drag-h: var(--k-caption);
-  --k-drag-x: 76px;
-  --k-drag-w: calc(100vw - 76px);
+  --k-drag-x: 0px;
+  --k-drag-w: calc(100vw - 74px);
 }
 @media (prefers-contrast: more) {
   .arcadia.gray { --quiet: var(--words); --grayed: var(--quiet); --lo: light-dark(#404040, #000000); --hi: light-dark(#ffffff, #b0b0b6); --k-line: var(--words); }
@@ -154,7 +154,6 @@
 .gray .g-drop::after { content: ""; position: absolute; top: 2px; right: 2px; width: 17px; height: calc(100% - 4px); background-color: var(--face); background-repeat: no-repeat; box-shadow: var(--up); pointer-events: none; }
 .gray .g-drop:active::after { box-shadow: var(--pressed); }
 .gray .g-drop > select:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
-.arcadia.gray[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.gray[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 6px); }
 .gray .card-edge { box-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
 /* (Out over the page it's a window in front of it, the page's edge too.) */
