@@ -1,0 +1,44 @@
+/* A favorite: an app's icon in a place of 60 px in the dock; round means space, square means app. */
+.ubuntu .favorites { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ubuntu .favorites::after { content: ""; flex: none; width: calc(var(--u-app) - 4px); height: 1px; margin: 5px 0 7px; background: rgb(238 238 236 / 30%); }
+.ubuntu .favorite-tile, .ubuntu .dock-tile { position: relative; flex: none; box-sizing: border-box; width: min(60px, var(--u-dock) - 8px); height: var(--k-tile); display: grid; place-items: center; border-radius: 12px; color: var(--u-white); outline: none; }
+.ubuntu :is(.favorite-tile, .dock-tile):hover { background: rgb(242 242 242 / 10%); }
+.ubuntu .dock-tile:active { background: rgb(238 238 238 / 26%); }
+.ubuntu .favorite-tile.active { background: rgb(238 238 238 / 20%); }
+.ubuntu :is(.favorite-tile, .dock-tile):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+/* An app's own icon as it is; a site's small one on a plate of the same shape in its own colors, lit from above, its lower edge
+   darker (what's see-through in it: light gray); a large one fills the plate. */
+.ubuntu .favorite-tile .avatar.app { width: calc(var(--u-app) + 2px); height: calc(var(--u-app) + 2px); object-fit: contain; }
+.ubuntu .plate { box-sizing: border-box; width: calc(var(--u-app) - 4px); height: calc(var(--u-app) - 6px); margin-bottom: 1px; display: grid; place-items: center; border-radius: 9px; position: relative; overflow: hidden; background: #f7f7f7; }
+.ubuntu .plate-ground { position: absolute; z-index: 0; inset: -30%; width: 160%; height: 160%; object-fit: cover; filter: blur(7px) saturate(1.25); }
+.ubuntu .plate::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), inset 0 -2px 0 rgb(0 0 0 / 34%); background: linear-gradient(rgb(255 255 255 / 16%), rgb(0 0 0 / 5%)); }
+.ubuntu .favorite-tile .plate > .avatar { position: relative; z-index: 2; width: auto; height: auto; min-width: calc(var(--u-app) - 20px); max-width: 100%; max-height: 100%; border-radius: 0; object-fit: contain; }
+.ubuntu .plate.letter { background: linear-gradient(color-mix(in srgb, var(--letter, #5d5d5d) 86%, #ffffff), color-mix(in srgb, var(--letter, #5d5d5d) 94%, #000000)); color: #ffffff; }
+.ubuntu .favorite-tile .plate > .avatar.letter { display: grid; place-items: center; background: none; font-size: 20px; font-weight: 700; line-height: 1; }
+/* What's open: the dock's dot, at its outer edge; away from its address, a ring of it. */
+.ubuntu .favorite-tile.open::before { content: ""; position: absolute; left: 2px; top: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 3px; background: var(--u-orange); }
+.arcadia.ubuntu[data-side="right"] .favorite-tile.open::before { left: auto; right: 2px; }
+.ubuntu .favorite-tile .drift-dot { position: absolute; top: 5px; right: 5px; box-sizing: border-box; width: 9px; height: 9px; border: 2px solid var(--u-black); border-radius: 5px; background: #f2f2f2; }
+.ubuntu .favorite-tile.muted .avatar { opacity: .55; }
+/* Playing: a small round with the speaker at the icon's foot, a press mutes it. */
+.ubuntu .favorite-tile > .fav-sound { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border-radius: 11px; background: var(--u-black); color: var(--u-white); }
+.ubuntu .favorite-tile > .fav-sound:hover { background: #3a3a3a; }
+.ubuntu .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; }
+/* Dragged over: a ring round them; none yet: a place for the first one. */
+.ubuntu .favorites.m-drop-into { outline: 2px solid var(--u-orange); outline-offset: -1px; border-radius: 12px; }
+.ubuntu .favorites-drop { display: none; }
+.arcadia.ubuntu:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; width: 60px; height: 0; }
+.ubuntu .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--k-tile); border: 2px dashed rgb(242 242 242 / 50%); border-radius: 12px; background: var(--u-black); }
+.ubuntu .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--u-orange); background: #2a2a2a; }
+/* The nine dots, the dock's foot. */
+.ubuntu .dock > .apps { margin: 2px auto 0; --k-tile: 60px; }
+.ubuntu .nine { width: 48px; height: 48px; fill: #f2f2f2; }
+.arcadia.ubuntu.library-open .dock > .apps { background: rgb(238 238 238 / 20%); }
+/* What's coming down: a line under them, as long as how much of it has come. */
+.ubuntu .receiving { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(242 242 242 / 25%); }
+.ubuntu .receiving::before { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--u-orange); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.ubuntu .receiving.unsure::before { transform: none; animation: receiving 1.1s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .ubuntu .receiving::before { transition: none; animation: none; } }
+@media (max-height: 420px) { .ubuntu .dock > .apps { --k-tile: 48px; } .ubuntu .nine { width: 40px; height: 40px; } }
+.arcadia.ubuntu.creating .favorites { opacity: .45; }

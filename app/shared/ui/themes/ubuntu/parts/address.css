@@ -1,0 +1,37 @@
+/* The path bar: the space, a slash, the site; its tools and Reload at its end. */
+.ubuntu .address-bar { --tools: 0px; position: relative; flex: 1; min-width: 0; box-sizing: border-box; height: 34px; margin: 0 6px; padding: 3px; display: flex; align-items: center; border-radius: 6px; background: var(--k-hover); color: var(--k-muted); }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { order: 5; margin: 0 6px; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar { grid-area: 2 / 2; margin: 0 8px 11px; }
+.arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { grid-area: 2 / 1; }
+.ubuntu .address-bar > :is(.path-space, .address), .ubuntu .address-bar :is(.address-tool, .path-reload) { height: 28px; padding: 0 8px; display: flex; align-items: center; border-radius: 4px; }
+.ubuntu .path-space { flex: none; gap: 7px; max-width: 42%; min-width: 0; }
+.ubuntu .path-space .emoji { flex: none; font-size: 13px; line-height: 20px; }
+.ubuntu .path-space.iconless .emoji { display: none; }
+.ubuntu .path-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ubuntu .path-line { flex: none; }
+.ubuntu .address { flex: 1; min-width: 0; text-align: left; }
+.ubuntu .address .host { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 700; }
+.ubuntu .address .hint { color: var(--k-muted); font-weight: 473; }
+.ubuntu .address-bar :is(.path-space, .address, .address-tool, .path-reload):hover { background: var(--k-hover); color: var(--k-fg); }
+.ubuntu .address-bar :is(.path-space, .address, .address-tool, .path-reload):active { background: var(--k-press); }
+.ubuntu .address-bar :is(.path-space, .address, .address-tool, .path-reload):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .path-space[aria-expanded="true"] { background: var(--k-press); }
+.ubuntu .address-tools { flex: none; display: flex; }
+/* (Copy URL is there under the pointer, for the keys, and while its check says it's done; its place is kept.) */
+.ubuntu .address-bar:not(:hover, :focus-within) .address-tool:not(.site, [m-copied]) { visibility: hidden; }
+.ubuntu .address-bar :is(.address-tool, .path-reload) { position: relative; flex: none; justify-content: center; width: 30px; padding: 0; color: var(--k-fg); }
+.arcadia.ubuntu .address-bar svg.k-i { width: 16px; height: 16px; }
+.ubuntu .address-bar .nav-stop { position: absolute; inset: 0; margin: auto; }
+.ubuntu .path-reload:not(.loading) .nav-stop, .ubuntu .path-reload.loading .nav-reload { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .path-reload:active .nav-reload { transform: rotate(60deg); transition: transform 150ms ease-out; } }
+/* (Margin's own tools for a site come at its end, before Reload: Copy URL moves up for them.) */
+.arcadia.ubuntu[m-site-tools] .address-bar m-site-tools { position: static; order: 1; transform: none; color: var(--k-fg); }
+.arcadia.ubuntu[m-site-tools] .address-bar .path-reload { order: 2; }
+.arcadia.ubuntu[m-site-tools] .address-bar .address { padding-right: 8px; }
+.arcadia.ubuntu[m-site-tools] .address-bar .address-tools { position: static; }
+.arcadia.ubuntu[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.ubuntu m-site-tools button { width: 30px; height: 28px; border-radius: 4px; }
+.arcadia.ubuntu m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--k-press); }
+.arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar { visibility: hidden; }
+/* Small: only the last part. */
+@media (max-width: 899px) { .arcadia.ubuntu:not([data-sidebar="peek"]) .lid :is(.path-space, .path-line) { display: none; } }

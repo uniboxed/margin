@@ -1,0 +1,33 @@
+/* The spaces in the dock: rounds in their own color, lit from above. */
+.ubuntu .spaces { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ubuntu .chip { position: relative; flex: none; box-sizing: border-box; width: min(60px, var(--u-dock) - 8px); height: var(--k-tile); padding: 0; display: grid; place-items: center; border-radius: 12px; outline: none; }
+.ubuntu .chip:hover { background: rgb(242 242 242 / 10%); }
+.ubuntu .chip.active { background: rgb(238 238 238 / 20%); }
+.ubuntu .chip:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .chip-face {
+  box-sizing: border-box; width: calc(var(--u-app) - 6px); height: calc(var(--u-app) - 6px); margin-bottom: 1px; display: grid; place-items: center; border-radius: 24px;
+  background: linear-gradient(color-mix(in srgb, var(--chip-color, #e95420) 88%, #ffffff), color-mix(in srgb, var(--chip-color, #e95420) 94%, #000000));
+  box-shadow: 0 1.500px 0 color-mix(in srgb, var(--chip-color, #e95420) 62%, #000000), inset 0 1px 0 rgb(255 255 255 / 42%);
+}
+.ubuntu .chip-icon { font-size: 21px; line-height: 1; }
+.ubuntu .dock-fit[m-crowded] .chip-icon, .ubuntu .dock-fits[m-crowded] .chip-icon { font-size: 18px; }
+.ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded]) .chip-icon { font-size: 15px; }
+.ubuntu .chip.iconless .chip-icon { width: 16px; height: 16px; border-radius: 8px; background: #ffffff; }
+/* Its tabs, one dot each, up to four; none in an empty space. */
+.ubuntu .chip::before { content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 29px; translate: 0 -50%; background: radial-gradient(circle at 2.500px 2.500px, var(--u-orange) 2.200px, transparent 2.700px) 0 0 / 5px 8px; }
+.ubuntu .chip:is(.making, [data-count="0"])::before { content: none; }
+.ubuntu .chip[data-count="1"]::before { height: 5px; }
+.ubuntu .chip[data-count="2"]::before { height: 13px; }
+.ubuntu .chip[data-count="3"]::before { height: 21px; }
+.arcadia.ubuntu[data-side="right"] .chip::before { left: auto; right: 2px; }
+.ubuntu .chip.making { pointer-events: none; }
+.ubuntu .chip.making .chip-face { background: none; box-shadow: inset 0 0 0 2px rgb(242 242 242 / 60%); }
+.ubuntu .chip.m-drop-into { outline: 2px solid var(--u-orange); outline-offset: -2px; background: rgb(242 242 242 / 10%); }
+.arcadia.ubuntu[m-starting] .spaces::before { content: ""; flex: none; width: 42px; height: 42px; margin: 9px; border-radius: 21px; background: rgb(242 242 242 / 14%); }
+/* Its name beside it: a black pill, the key after it. (Fixed, where it stands: the dock's scroller would cut it.) */
+.ubuntu .chip-tip { position: fixed; z-index: 8; margin: 14px 0 0 calc(var(--u-dock) + 6px); justify-self: start; align-self: start; box-sizing: border-box; height: 32px; max-width: 260px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 16px; background: rgb(0 0 0 / 90%); color: var(--u-white); font-size: 14px; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.arcadia.ubuntu[data-side="right"] .chip-tip { justify-self: end; margin: 14px calc(var(--u-dock) + 6px) 0 0; }
+.ubuntu .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 400ms; }
+.ubuntu .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ubuntu .tip-profile { flex: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: #b4b4b4; }
+.ubuntu .tip-keys { display: flex; color: #b4b4b4; }

@@ -107,7 +107,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   luna: look('#316ac5', 0.05, '#efecdc', '#27282d'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
   omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
-  ubuntu: look('#e95420', 0, '#fafafa', '#2c2c2c'),
+  ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
   platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),

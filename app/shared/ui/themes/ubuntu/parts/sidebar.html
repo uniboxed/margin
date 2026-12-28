@@ -1,0 +1,59 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- The panel across the top: one dot a space, the date and time, single buttons. -->
+    <div class="strip">
+      <m-drag-region class="panel-drag docked-only"></m-drag-region>
+      <button class="pager docked-only" aria-label="Search or enter address" m-action="palette.open"><m-for each="spaces" as="s"><i m-class:active="{{s.active}}"></i></m-for></button>
+      <span class="clock docked-only"><time m-clock="date"></time><time m-clock="time"></time></span>
+      <button class="panel-button docked-only" aria-label="Downloads" data-help="Downloads" m-action="library.section" m-arg="downloads"><!-- icon: downloads --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
+      <m-if test="media"><button class="panel-button docked-only" aria-label="Jump to playing media" data-help="Jump to playing media" m-action="media.focus"><!-- icon: sound --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>
+      <button class="panel-button docked-only" aria-label="Settings" data-help="Settings" m-action="settings.open"><!-- icon: settings --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
+    </div>
+
+    <!-- The header bar on the page: the sidebar's button, Back, Forward, the path, the window's buttons. -->
+    <div class="lid">
+      <!-- part: top -->
+
+      <!-- part: address -->
+    </div>
+
+    <!-- The dock: favorites, a line, the spaces; the nine dots at its foot. (Full: smaller icons, then it scrolls; m-fit
+         twice, one inside the other, since each says one step.) -->
+    <div class="dock bar">
+      <div class="dock-fit" m-fit="items">
+        <div class="dock-fits" m-fit="items">
+          <!-- part: favorites -->
+
+          <!-- part: bottom -->
+        </div>
+      </div>
+      <button class="dock-tile apps" data-help="Library" data-help-kind="dock-end" aria-label="Library" m-action="library.open">
+        <svg class="nine" viewBox="0 0 48 48" aria-hidden="true"><path d="M12.5 11h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zM12.500 21h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zM12.500 31h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500zm10 0h3a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500v-3a1.500 1.500 0 0 1 1.500-1.500z"></path></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+      </button>
+    </div>
+
+    <!-- The window's list pane. -->
+    <div class="list" data-swipe-box>
+      <!-- part: create-space -->
+
+      <!-- The space's part (its name, the editor, the list): what a sideways swipe moves. -->
+      <div class="space-pane">
+        <!-- part: title -->
+
+        <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+        <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+
+        <!-- part: rows -->
+      </div>
+
+      <!-- part: player -->
+
+      <!-- part: update -->
+
+      <!-- What's being downloaded and what just was: Margin's own cards. -->
+      <div class="downloads-slot"></div>
+    </div>
+
+    <!-- Resize handle: the sidebar's edge by the page (the sidebarWidth setting). -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>
