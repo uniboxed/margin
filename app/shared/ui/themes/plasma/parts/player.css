@@ -3,7 +3,7 @@
 .plasma .mini-card { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: var(--k-tile); }
 .plasma .mini-info { flex: 1; min-width: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 100%; padding: 0 6px 0 4px; outline: none; }
 .plasma .mini-art { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 3px; object-fit: cover; }
-.plasma .mini-art.letter { background: var(--letter, var(--accent)); color: #fff; font-size: 15px; font-weight: 600; }
+.plasma .mini-art.letter { background: oklch(from var(--letter, var(--accent)) min(l, .53) c h); color: #fff; font-size: 15px; font-weight: 600; }
 .plasma .mini-text { flex: 0 1 196px; min-width: 0; display: grid; text-align: left; line-height: 16px; }
 .plasma :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plasma .mini-title { font-size: 13px; }
@@ -30,7 +30,10 @@
 .plasma .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { height: var(--k-tile); }
 .arcadia.plasma.creating .margin-sidebar .mini-player { visibility: hidden; }
 /* (The words go before the pager's names do.) */
-@container (max-width: 250px) { .plasma .mini-text { display: none; } }
+@container (max-width: 250px) {
+  .plasma .mini-text { display: none; }
+  .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .mini-dismiss { top: -6px; right: calc(100% + 22px); width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1px var(--ring); }
+}
 @media (max-width: 420px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { display: none; } }
 @media (max-width: 720px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { flex-basis: 108px; min-width: 108px; } .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; } }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-info { justify-content: flex-start; padding-left: 8px; }

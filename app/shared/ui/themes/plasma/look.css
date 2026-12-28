@@ -115,6 +115,9 @@
   .arcadia.plasma { --k-line: color-mix(in srgb, var(--k-fg) 50%, var(--win)); --edge: var(--k-line); --head-line: var(--k-line); --ring: var(--k-line); --k-muted: color-mix(in srgb, var(--k-fg) 88%, var(--win)); }
 }
 
+/* A site with no icon: its letter on its own color, dark enough for white to read. */
+.plasma .avatar.letter { background: oklch(from var(--letter, #636e72) min(l, .53) c h); }
+
 /* The page: right under the toolbar and beside the list, its lower corner the window's. */
 .arcadia.plasma .page { box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--w3) calc(var(--k-ground) * 100%), transparent); }
 .arcadia.plasma .card-edge { box-shadow: none; }

@@ -3,5 +3,6 @@
   nav { gap: 2px; padding: 4px; border-radius: 5px; background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); }
   nav .ui-tool { border-radius: 5px; }
   /* (A note's paper is light in the dark too: its buttons in the ink of its words.) */
+  small, output { color: var(--k-muted); opacity: 1; }
   article.note button { color: inherit; }
 }

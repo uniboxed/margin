@@ -6,4 +6,5 @@
   .dismiss svg { padding: 0; background: none; }
   .dismiss path { stroke: currentColor; stroke-width: 1.5; }
   .well { height: 32px; }
+  small, .gallery small { color: var(--k-muted); opacity: 1; }
 }

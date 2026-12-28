@@ -20,8 +20,10 @@
 
 /* The window's buttons: a sign alone; under the pointer a round in the ink with the sign cut out of it, ✕ in red. */
 .arcadia.plasma .plasma-buttons { flex: none; min-width: 0; width: auto; height: 24px; margin: 0; padding: 0; gap: 0; --round: var(--cap-fg); --cut: var(--cap); }
-.plasma .plasma-buttons .window-button { position: relative; width: 24px; height: 24px; }
-.plasma .plasma-buttons .window-button::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--round); opacity: 0; transition: opacity 100ms ease-in-out; }
+/* (20 wide and 4 apart, the room between them pressed too.) */
+.plasma .plasma-buttons .window-button { position: relative; width: 20px; height: 20px; margin: 2px; }
+.plasma .plasma-buttons .window-button::after { content: ""; position: absolute; inset: -2px; }
+.plasma .plasma-buttons .window-button::before { content: ""; position: absolute; inset: 1px; border-radius: 50%; background: var(--round); opacity: 0; transition: opacity 100ms ease-in-out; }
 .arcadia.plasma .plasma-buttons .window-button svg { position: relative; width: 18px; height: 18px; border-radius: 0; background: none; stroke: currentColor; stroke-width: 1.1; }
 .arcadia.plasma .plasma-buttons .window-button path { opacity: 1; transition: none; }
 .plasma .plasma-buttons .window-button:hover::before { opacity: 1; }
