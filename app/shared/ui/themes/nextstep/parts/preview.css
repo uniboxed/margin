@@ -12,7 +12,7 @@
 /* (No toolbar of the app's own over its page: the panel over the whole of the page's place.) */
 .nextstep .preview-backdrop.bare > :is(.preview-dim, .preview-card) { top: calc(16px - var(--m-bar-height, 0px)); bottom: 16px; }
 .nextstep .preview-backdrop.morphing .preview-card { box-shadow: none; }
-.nextstep .nx-pvbar { position: relative; flex: none; box-sizing: border-box; height: 22px; padding: 0 26px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; pointer-events: auto; }
+.nextstep .nx-pvbar { position: relative; flex: none; box-sizing: border-box; height: 22px; padding: 0 26px; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; pointer-events: auto; }
 .nextstep .nx-pvname { display: block; overflow: hidden; font-weight: 700; line-height: 20px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .nx-pvbar .nx-wb { position: absolute; right: 3px; top: 3px; }
 .nextstep .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }

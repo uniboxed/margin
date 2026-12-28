@@ -21,7 +21,7 @@
 .nextstep .margin-sidebar :is(.tab, .pin)[m-selected] { background: var(--n-sel); color: var(--n-sel-fg); --n-fg: #000000; box-shadow: inset 0 0 0 1px #000000; }
 .nextstep .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn):focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
 /* The pictures. */
-.nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar, .arcadia.nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn) > img.avatar.app { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 3px; object-fit: contain; }
+.nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 3px; object-fit: contain; }
 .nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; font: 700 11px/16px var(--n-font); }
 .nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: 0.5; }
 /* Loading: the disc in the picture's place, in eight steps. */
@@ -101,7 +101,8 @@
 /* A split: one row, its pages side by side with a line between. */
 .nextstep .margin-sidebar .split-row { gap: 0; padding: 0; }
 .nextstep .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--k-icon-gap); height: 100%; padding: 0 6px 0 7px; container-type: inline-size; color: inherit; outline: none; }
-.nextstep .margin-sidebar .split-pane-btn + .split-pane-btn { padding-left: 13px; }
+/* (Both halves as wide: the line's room is the icon's, not the half's.) */
+.nextstep .margin-sidebar .split-pane-btn + .split-pane-btn > .avatar { margin-left: 6px; }
 .nextstep .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(90deg, #000000 1px, var(--n-hi) 0); }
 .nextstep .margin-sidebar .split-row.active .split-pane-btn:not(.active) { color: var(--n-sel-2); }
 .nextstep .margin-sidebar .split-row:not(.active) .split-pane-btn:hover { box-shadow: var(--n-cell); }

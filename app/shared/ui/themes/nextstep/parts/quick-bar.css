@@ -2,7 +2,7 @@
 .arcadia.nextstep.quick-bar-root { --quick-row: 22; --quick-rows: 9; --quick-menu: 50; position: relative; background: transparent; font: 13px/20px var(--n-font); }
 .nextstep .quick-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: var(--n-face); color: var(--n-fg); box-shadow: inset 0 -1px 0 #000000; }
 .arcadia.nextstep .quick-bar { padding: 0; gap: 0; }
-.nextstep .nx-qbar { position: relative; flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 22px; padding: 0 12px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; }
+.nextstep .nx-qbar { position: relative; flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 22px; padding: 0 12px; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; }
 .nextstep.blurred .nx-qbar { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
 .nextstep .nx-qname { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; line-height: 20px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.nextstep button.quick-light { flex: none; width: 15px; height: 15px; border: 0; border-radius: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; opacity: 1; }
@@ -19,6 +19,7 @@
 .nextstep .quick-profile { flex: 0 1 auto; margin-left: auto; color: var(--n-hint); font-size: 12px; }
 .nextstep .quick-copy { position: absolute; right: 3px; top: 3px; bottom: 2px; width: 22px; background: var(--n-face); box-shadow: var(--n-cell); }
 .arcadia.nextstep .quick-copy svg.k-i { position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; }
+.arcadia.nextstep .quick-field:not(.copied) .quick-copy .copy-check, .arcadia.nextstep .quick-field.copied .quick-copy svg:not(.copy-check) { display: none; }
 .arcadia.nextstep .nx-qrow .nx-key { flex: none; display: flex; align-items: center; gap: 9px; width: auto; height: auto; min-width: 0; min-height: 0; max-width: 45%; padding: 0 10px 1px; }
 .nextstep .nx-qrow .nx-key[m-hover] { background: var(--n-hot); color: #000000; }
 .arcadia.nextstep .nx-qrow .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 13px/20px var(--n-keys); opacity: 1; }
