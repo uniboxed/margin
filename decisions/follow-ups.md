@@ -102,3 +102,5 @@ Things to revisit. Remove an item once it's done.
   them back in place, and stay open. To decide.
 - **A theme from somebody else drawn in the store** (decisions/2026-12-27-theme-drawings.md): Margin for Windows has no store of them yet
   (its host would answer `theme.package`), and in its engine a theme that only asks `prefers-color-scheme` would be drawn in the system's.
+- **Two theme tests hold Arcadia's sizes for every look** (`folder-card`, `peek-card`, seen 2026-12-27): run for Luna alone (`MARGIN_TEST_THEMES=luna`)
+  they fail on the card's place and its square corners, as CI would after a change to Luna.

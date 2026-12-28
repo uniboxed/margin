@@ -149,6 +149,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .facts dt{font-size:12.5px;color:var(--soft)}.facts dd{margin-bottom:12px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 @container store (max-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,208px),1fr));gap:20px 16px}.back{padding:11px 12px;gap:6px}.back p{-webkit-line-clamp:3}.back .few{display:none}.top,.body{padding-left:16px;padding-right:16px}.find{order:1;flex:1 1 100%}.find input{width:100%}.head .acts{margin-left:0}.opt{grid-template-columns:minmax(0,1fr)}}
 /* (A picture as large as fits with its row of small ones in one look at the window.) */
+@container store (max-width:460px){.bar.second{flex-wrap:wrap}.groups{flex:1 1 100%}.groups button{padding:0 7px}.groups{margin-left:-7px}}
 @container store (min-width:861px){.one{max-width:min(1240px,max(800px,calc((100vh - 320px)*1.6 + 236px)))}}
 @container store (max-width:860px){.stage{grid-template-columns:minmax(0,1fr);gap:22px}.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 20px}}
 @media (prefers-contrast:more){.store{--soft:var(--ink);--line:color-mix(in srgb,var(--ink) 55%,transparent)}.b,.pick,.find input,.seg{box-shadow:inset 0 0 0 1px var(--line)}}
