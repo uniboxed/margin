@@ -36,7 +36,7 @@
 .macintosh .lid-bar:is(.behind, .beside, .under) { background: var(--wht); }
 .macintosh .lid-bar:is(.behind, .beside, .under) > .mac-box { opacity: 0; }
 .macintosh .lid-bar > .mac-title { pointer-events: none; }
-.macintosh .lid-drag { position: absolute; inset: 0; }
+.macintosh .lid-drag { position: absolute; inset: 0 28px; } /* (Between the two boxes: a press on one of them would move the window.) */
 .macintosh .mac-z { right: 0; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .mac-z { position: absolute; right: 0; order: 0; }
 

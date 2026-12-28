@@ -50,6 +50,8 @@ for (const [name, engine] of ENGINES) {
         // (Each once: with a bar across the top the address is one of its buttons. Macintosh and NeXTSTEP have two bars: the page is a window by itself.)
         const pressed = [...new Set([...side.querySelectorAll('.top button, .lid :is(.nav, .window-button)'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
+          // (The space's line: what's in it. Ubuntu's leaves room at its end for the window's own buttons, over it with the sidebar on the right.)
+          if (b && el.matches('.space-title')) { const c = getComputedStyle(el); b.left += parseFloat(c.paddingLeft); b.right -= parseFloat(c.paddingRight); }
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
