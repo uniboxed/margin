@@ -75,7 +75,7 @@ m-pip [m-pip-poster]{position:absolute;inset:0;display:none;flex-direction:colum
 m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex}
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 m-pip [m-pip-poster] span{opacity:.7}
-m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 66%,rgba(0,0,0,.45))}
+m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 64%,rgba(0,0,0,.5) 88%,rgba(0,0,0,.55))}
 m-pip:is([m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
 m-pip[m-dragging] [m-pip-controls] button{pointer-events:none}
 m-pip button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:#fff;border-radius:999px;cursor:default;transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .12s}
@@ -107,6 +107,8 @@ m-pip [m-pip-scrub]{flex:1 1 auto;height:16px;display:flex;align-items:center;cu
 m-pip [m-pip-scrub] i{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
 m-pip [m-pip-scrub] i b{display:block;height:100%;width:var(--m-pip-progress,0%);background:#fff;border-radius:2px}
 m-pip [m-pip-mute]{width:26px;height:26px;flex:none}
+/* (No glass on these two, so a plain ground, or a white film swallows them.) */
+m-pip [m-pip-skip]{background:rgba(28,28,30,.5)}
 m-pip[m-size="large"] [m-pip-middle] [m-pip-play]{width:60px;height:60px}
 m-pip[m-size="large"] [m-pip-middle] [m-pip-play] svg{width:28px;height:28px}
 m-pip[m-size="large"] [m-pip-middle] button{width:44px;height:44px}

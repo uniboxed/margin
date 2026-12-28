@@ -175,9 +175,11 @@ export function installScroll(rt: Rt) {
     let n: Element | null = at;
     while (n && n !== el && n instanceof HTMLElement && el.contains(n)) { y += n.offsetTop; n = n.offsetParent; }
     if (n !== el) y -= el.offsetTop;
-    const height = at.offsetHeight, room = Math.min(height, Math.max(0, (el.clientHeight - height) / 2));
-    if (y >= el.scrollTop && y + height <= el.scrollTop + el.clientHeight) return;
-    const to = y < el.scrollTop ? y - room : y + height + room - el.clientHeight;
+    // (Its `scroll-padding`: what the theme has lying over the list's ends, a player say.)
+    const css = rt.win.getComputedStyle(el), above = parseFloat(css.scrollPaddingTop) || 0, below = parseFloat(css.scrollPaddingBottom) || 0;
+    const height = at.offsetHeight, room = Math.min(height, Math.max(0, (el.clientHeight - above - below - height) / 2));
+    if (y >= el.scrollTop + above && y + height <= el.scrollTop + el.clientHeight - below) return;
+    const to = y < el.scrollTop + above ? y - room - above : y + height + room + below - el.clientHeight;
     endFollow();
     following = setTimeout(endFollow, 700);
     el.scrollTo({ top: Math.max(0, to), behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });

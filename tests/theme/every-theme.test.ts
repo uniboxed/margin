@@ -1,6 +1,6 @@
 // What a person must be able to read or press in every theme, whoever draws it (Arcadia's HTML, or a look's own part):
 // a space's name over what's above its button, a muted tab's speaker, a menu's folders and spaces with their icons, a
-// space's card in the Library, the Brief, a notice and the window's buttons.
+// space's card in the Library, the Brief, a notice and the window's buttons, and the row a key brings in front.
 // Drawn as the sheets are (scripts/theme-surfaces.ts), in WebKit alone, over their invented library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { themeDir, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
+import { eventually } from '../support/wait.ts';
 
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
@@ -129,6 +130,20 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               return { ground, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
             });
             assert.ok(brief.ground && brief.contrast >= 4.5, `the Brief's title on its page: ${JSON.stringify(brief)}`);
+
+            // ---- a tab brought in front by a key, far down the list and up again: scrolled clear of what lies over the list ----
+            await surface('window-small').draw(stage);
+            const clear = () => page.evaluate(() => {
+              const root = (window as any).__rt.runtime.view.rootElement().getRootNode() as ShadowRoot;
+              const row = [...root.querySelectorAll<HTMLElement>('.tabs-section :is(.tab, .split-row).active')].find((r) => r.offsetHeight);
+              if (!row) return 'no row';
+              const r = row.getBoundingClientRect(), x = r.left + r.width * 0.4;
+              return [r.top + 3, r.top + r.height / 2, r.bottom - 3].map((y) => root.elementFromPoint(x, y)).map((e) => (row.contains(e) ? 'row' : e?.className ?? 'nothing')).join(', ');
+            });
+            for (const nth of [-1, 1]) {
+              await page.evaluate((n) => { const { mock, host, runtime } = (window as any).__rt; mock.activate(runtime.vm.space.today.at(n).id); host.setState(mock.state); }, nth);
+              await eventually(async () => assert.equal(await clear(), 'row, row, row', nth < 0 ? 'the last tab' : 'the second tab'), { timeout: 3000 });
+            }
 
             // ---- a notice: whole, its words and buttons on top, and never on the window's own three ----
             const notice = { id: 'n', text: 'Safari has a new window open outside Margin.', actions: [{ id: 'show', label: 'Show it here' }, { id: 'leave', label: 'Leave it' }] };
