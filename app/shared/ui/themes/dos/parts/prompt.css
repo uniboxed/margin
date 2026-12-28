@@ -7,3 +7,7 @@
 .prompt-text:empty { display: none; }
 .prompt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; margin-top: 40px; }
 .dos .prompt:has(.danger) { --b-line: #ffffff; --b-paper: #aa0000; color: #ffffff; }
+/* (Yellow is where the keys are: the main button gives it up to the one that has them.) */
+.arcadia.dos .prompt-actions:has(.btn:focus) .btn.primary:not(:focus, :hover) { background: #ffffff; }
+/* (The whole question is red when it deletes; its button is one of the gray ones.) */
+.arcadia.dos .prompt .btn.danger:not(:hover, :focus) { background: #ffffff; color: #000000; }

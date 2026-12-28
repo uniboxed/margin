@@ -18,6 +18,7 @@
             <span class="pv-do">
               <button class="preview-btn br preview-copy" m-action="preview.copyUrl">{{preview.labels.copyUrl}}</button>
               <button class="preview-btn br primary" m-action="preview.expand">{{preview.labels.expand}}</button>
+              <button class="preview-btn sh sh-split" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"></button>
               <button class="preview-btn sh sh-down preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"></button>
             </span>
           </m-else>
@@ -25,7 +26,7 @@
         <button class="preview-btn sh sh-x preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
       </div>
       <m-if test="preview.hasSuggestions">
-        <div class="rule"></div>
+        <div class="hair"></div>
         <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
           <m-for each="preview.suggestions" as="s">
             <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">

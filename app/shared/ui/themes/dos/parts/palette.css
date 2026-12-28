@@ -10,7 +10,7 @@
 }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .palette > .box-name { margin-left: round(down, calc(50% - 41px), 9px); }
-.palette > .rule { margin: 0 -4px; }
+.palette > .hair { margin: 0 -4px; }
 .palette > .search { flex: none; display: flex; align-items: flex-start; height: 20px; padding: 0 9px; overflow: hidden; }
 .palette .cli { flex: 0 1 auto; max-width: 40%; color: #aaaaaa; white-space: nowrap; text-overflow: ellipsis; }
 .palette .site-pill { flex: none; margin: 0 9px; padding: 0 9px; background: #00aaaa; color: #000000; white-space: nowrap; }
@@ -70,7 +70,7 @@
 .keys-line { flex: none; display: flex; gap: 27px; height: 20px; padding: 0 9px; color: #aaaaaa; white-space: nowrap; overflow: hidden; }
 .keys-line b { color: #ffffff; }
 /* Only the line to type in: nothing to choose from yet. */
-.palette:not(:has(.result)) > :is(.heads, .results, .rule:last-of-type) { display: none; }
+.palette:not(:has(.result)) > :is(.heads, .results, .hair:last-of-type) { display: none; }
 /* While it has the keys, no title of the window's is bright. */
 .arcadia.asking :is(.lid-title, .edge-title, .panel .space-title) { background: none; color: var(--d-ink); }
 .arcadia[m-appearance] .palette { color-scheme: dark; }

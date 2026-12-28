@@ -12,7 +12,7 @@
         <span class="typed"><input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results"><i class="cursor" aria-hidden="true"></i></span>
         <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
       </div>
-      <i class="rule" aria-hidden="true"></i>
+      <i class="hair" aria-hidden="true"></i>
       <div class="heads" aria-hidden="true"><span class="h-name">Name</span><span>Kind</span><span>Site</span></div>
       <div class="results" id="margin-results" role="listbox">
         <m-for each="palette.rows" as="r">
@@ -60,10 +60,10 @@
           </a>
         </m-for>
         <m-if test="palette.noMatches">
-          <div class="result empty">No matches</div>
+          <div class="result empty" role="status">No matches</div>
         </m-if>
       </div>
-      <i class="rule" aria-hidden="true"></i>
+      <i class="hair" aria-hidden="true"></i>
       <div class="keys-line" aria-hidden="true"><span><b>↑↓</b> Choose</span><span><b>◄─┘</b> Open</span><span><b>Esc</b> Close</span></div>
     </div>
   </div>

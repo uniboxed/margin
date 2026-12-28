@@ -5,8 +5,9 @@
 .editor .name { flex: 1; }
 .editor > .swatches { margin-top: 20px; }
 .editor > .theme-choice { align-self: flex-start; max-width: calc(100% - 9px); margin-top: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.editor > .rule { margin: 20px -9px 0; }
+.editor > .hair { margin: 20px -9px 0; }
 .editor > .actions { flex-flow: row wrap; gap: 20px 18px; margin-top: 0; }
 .editor > .actions > .btn { padding: 0 9px; }
 .editor > .actions > .spacer { flex: 1 1 0; margin: 0 -18px; }
 .lib-card .editor { --b-line: #000000; }
+.arcadia.dos .editor .btn.delete:not(:hover, :focus) { background: #aa0000; color: #ffffff; }

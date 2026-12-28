@@ -16,7 +16,9 @@
 .favorite-tile:is(:hover, :focus-visible) { --sig: currentColor; background: var(--d-hov); color: var(--d-hov-ink); }
 .favorite-tile:active { --sig: currentColor; background: var(--d-press); color: var(--d-press-ink); }
 .favorite-tile.active { --sig: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
-.favorite-tile > .fav-sound { flex: none; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--sig); font: inherit; text-align: left; }
+.favorite-tile > .fav-sound { flex: none; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--sig); }
+.arcadia.dos .margin-sidebar .fav-sound svg.k-i { width: 16px; height: 16px; margin: 2px 0 0 -3px; }
+.fav-sound:not(.muted) .k-off, .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .favorite-tile > .fav-sound:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); color: var(--d-press-ink); }
 .favorite-tile > .drift-dot { flex: none; color: var(--sig); }
 .favorite-tile.muted > .fav-sound { color: var(--d-dim); }
