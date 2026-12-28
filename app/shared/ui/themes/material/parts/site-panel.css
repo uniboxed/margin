@@ -1,0 +1,38 @@
+/* The site's panel, after Chrome's own page info on a tablet: joined buttons on top, then lists of soft rows. */
+@layer margin-site-panel {
+  :host { width: min(292px, 100vw - 12px); padding: 14px; font-size: 14px; background: var(--sc-high); }
+  :host::before,
+:host::after { --surface: var(--sc-high); }
+  .ui-bar { display: none; }
+  .ui-heading { padding: 14px 4px 8px; font: 600 14px/20px var(--k-font); }
+  section.site-actions { gap: 3px; }
+  .site-actions button { height: 44px; padding: 0; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
+  .site-actions button:first-child { border-radius: 22px 8px 8px 22px; }
+  .site-actions button:last-child { border-radius: 8px 22px 22px 8px; }
+  .site-actions button:disabled { opacity: 1; background: var(--sc-highest); }
+  .site-tiles .ui-button { height: 40px; min-height: 40px; background: var(--sc-highest); color: var(--on-surface); border-radius: 20px; }
+  .site-tiles button.site-pin { height: 44px; border-radius: 14px; }
+  .site-tiles button.site-manage { height: 40px; background: var(--secondary-container); color: var(--on-secondary-container); }
+  .site-tiles [data-tool="pin"] { background: var(--primary); color: var(--on-primary); }
+  /* A list of its own surfaces, the ends rounder, as the sidebar's. */
+  .ui-row { width: 100%; height: 40px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); }
+  strong + .ui-row { border-radius: 18px 18px 6px 6px; }
+  div > div:last-of-type > .ui-row { border-radius: 6px 6px 6px 18px; }
+  div:not(.site-tiles) > div > [data-tool="pin"] { width: 40px; height: 40px; }
+  .ui-row:enabled:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
+  button.site-setting { gap: 12px; height: 56px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); font-size: 14px; font-weight: 600; }
+  strong + button.site-setting { border-radius: 18px 18px 6px 6px; }
+  button.site-setting:has(+ footer) { border-radius: 6px 6px 18px 18px; }
+  .site-setting small { color: var(--on-surface-variant); font-size: 12.5px; }
+  .site-setting svg { width: 36px; height: 36px; padding: 9px; border-radius: 18px; background: var(--primary-container); color: var(--on-primary-container); }
+  .site-setting[aria-pressed="true"] svg { background: var(--primary); color: var(--on-primary); }
+  .site-setting[aria-pressed="false"] svg { opacity: 1; background: var(--sc-highest); color: var(--on-surface-variant); }
+  footer { margin-top: 12px; padding: 0; border: 0; }
+  .site-host { height: 34px; padding: 0 14px 0 11px; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--outline-variant); }
+  footer > button { width: 40px; height: 40px; border-radius: 20px; background: none; }
+  hr { margin: 8px 12px; background: var(--outline-variant); }
+}
+.arcadia.material m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.material m-site-panel button[aria-expanded="true"] { background: color-mix(in srgb, var(--on-surface) 12%, var(--sc-high)); }
+.arcadia.material m-site-panel button:enabled:active { border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.material m-site-panel { transform-origin: 50% 0; animation: material-drop 220ms var(--emph); } }

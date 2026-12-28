@@ -1,0 +1,41 @@
+/* A quick window's bar, as tall as the toolbar it covers: its three boxes, the site in a field, Open in its space, all between
+   the frame's line and the double line. */
+.arcadia.macintosh.quick-bar-root, .macintosh .arcadia.quick-bar-root { --quick-row: 24; --quick-rows: 8; --quick-menu: 40; position: relative; }
+.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 8px; background: linear-gradient(var(--blk) 0 0) 0 calc(100% - 3px) / 100% 1px no-repeat, linear-gradient(var(--blk) 0 0) 0 100% / 100% 1px no-repeat, var(--wht); color: var(--blk); font: 400 16px/20px var(--k-font); }
+.quick-bar-root .quick-lights { flex: none; display: flex; }
+.quick-bar-root button.quick-light { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.quick-bar-root .quick-light > svg { display: block; width: 11px; height: 11px; }
+.quick-bar-root .quick-light > :is(.bp, .bk), .quick-bar-root.blurred .quick-light:not([m-hover]) > .bx, .quick-bar-root .quick-light:active > .bx { display: none; }
+.quick-bar-root .quick-light:active > .bp, .quick-bar-root.blurred .quick-light:not([m-hover], :active) > .bk { display: block; }
+.quick-bar-root .quick-light[m-hover] > .bx { box-shadow: inset 0 0 0 2px var(--blk); }
+.quick-bar-root .quick-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 22px; padding: 0 30px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 400 16px/18px var(--k-font); }
+.quick-bar-root .quick-field[m-hover] { box-shadow: inset 0 0 0 1px var(--blk); }
+.quick-bar-root .quick-field:active { background: var(--blk); color: var(--wht); }
+.quick-bar-root .quick-profile { position: absolute; left: 4px; display: flex; align-items: center; gap: 4px; max-width: 30%; font: 300 12px/14px var(--k-font); }
+.quick-bar-root :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.quick-bar-root .quick-copy { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 26px; height: 20px; border-left: 1px solid currentColor; }
+.quick-bar-root .quick-copy > svg { position: absolute; }
+.quick-bar-root .quick-field:not(.copied) .k-copied, .quick-bar-root .quick-field.copied .addr-link { display: none; }
+.quick-bar-root svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.quick-bar-root .quick-go { flex: none; display: flex; max-width: 45%; border: 1px solid var(--blk); background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
+.quick-bar-root :is(.quick-open, .quick-more) { display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); white-space: nowrap; }
+.quick-bar-root .quick-open { min-width: 0; }
+.quick-bar-root .quick-open b { font-weight: 700; }
+.quick-bar-root .quick-open kbd { flex: none; padding: 0; border: 0; background: none; color: inherit; font: 700 16px/18px var(--k-font); }
+.quick-bar-root .quick-more { flex: none; width: 26px; padding: 0; border-left: 1px solid var(--blk); }
+.quick-bar-root :is(.quick-open, .quick-more)[m-hover] { background: var(--dotted); }
+.quick-bar-root :is(.quick-open, .quick-more):active, .quick-bar-root.menu-open .quick-go .quick-more { background: var(--blk); color: var(--wht); }
+/* The spaces it can open in. */
+.quick-bar-root .quick-bar-menu { position: absolute; top: 4px; right: 8px; box-sizing: border-box; width: 244px; max-height: calc(100% - 8px); margin: 0; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 -1px var(--blk); font: 700 16px/18px var(--k-font); }
+.quick-bar-menu .quick-find { position: relative; flex: none; display: flex; gap: 0; padding: 7px 8px; border-bottom: 1px solid var(--blk); }
+.quick-bar-menu .quick-find > svg { position: absolute; left: 12px; top: 10px; pointer-events: none; }
+.quick-bar-menu .quick-find input { flex: 1; padding-left: 24px; }
+.quick-bar-menu .quick-find .quick-more { width: 24px; height: 22px; border: 1px solid var(--blk); border-left: 0; }
+.quick-bar-menu .quick-find .quick-more svg { transform: scaleY(-1); }
+.quick-bar-menu .quick-list { min-height: 0; overflow: hidden auto; }
+.quick-bar-menu .quick-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 8px; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/24px var(--k-font); text-align: left; }
+.quick-bar-menu .quick-menu-item:is(.chosen, [m-hover]) { background: var(--blk); color: var(--wht); }
+.quick-bar-menu .quick-tile { flex: none; width: 16px; height: 16px; font: 700 14px/16px var(--k-font); }
+.quick-bar-menu .iconless > .quick-tile::after { inset: 5px auto auto 5px; width: 5px; height: 5px; background: #000; }
+.quick-bar-menu .quick-none { margin: 0; padding: 10px 14px; font-weight: 400; }
+@media (max-width: 530px) { .quick-bar-root :is(.quick-open kbd, .quick-profile) { display: none; } }

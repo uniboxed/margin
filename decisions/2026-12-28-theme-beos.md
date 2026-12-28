@@ -1,6 +1,6 @@
 # BeOS, a desktop with windows on it (`feat/theme-beos`, 2026-12-28)
 
-- **The ground is a desktop, not a tint.** It's the space's own hue held between two depths (43 to 53% lightness, 28 to 40% in
+- **The ground is a desktop, not a tint.** It's the space's own hue held between two depths (43 to 52% lightness, 28 to 40% in
   dark), so white names are read on it whatever the color. More of the space's color (the option every theme has) makes it
   stronger at the same depth, never lighter: names would go. `ui/theme-grounds.ts` repeats the sum, and what Margin itself
   writes on such a ground is light in light too.

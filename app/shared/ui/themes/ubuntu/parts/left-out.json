@@ -10,8 +10,7 @@
     "prefers-reduced-motion": "its buttons have no motion to take away"
   },
   "title": {
-    "prefers-reduced-motion": "nothing in it moves",
-    "[m-page-toolbar]": "the same with Margin's toolbar on: the name's row is the list's own header"
+    "prefers-reduced-motion": "nothing in it moves"
   },
   "favorites": {
     "[data-sidebar]": "in the dock wherever the sidebar is",

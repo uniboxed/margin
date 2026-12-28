@@ -1,0 +1,178 @@
+/* The list: a table of planes. Each row has its icon in a cell of the first column and its name in the next, a line under both;
+   the one in front is red beside its icon. */
+.blocks .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
+.blocks .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 40px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.blocks .margin-sidebar .pins { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
+.blocks .margin-sidebar .pins:not(.expanded, .m-drop-end), .blocks .margin-sidebar .pins:not(.has) { display: none; }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { --col: var(--paper); position: relative; flex: none; display: flex; align-items: center; gap: 0; box-sizing: border-box; height: var(--k-row); margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1); border-radius: 0; background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) 100% no-repeat, linear-gradient(var(--col), var(--col)) 0 0 / var(--cell) 100% no-repeat, var(--row, var(--paper)); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none; }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):is(:hover, :focus-visible) { --row: var(--k-hover); }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--k-behind); }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--k-active); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.blocks .margin-sidebar :is(.tab, .pin).asleep:not(.active, :hover) { --row: var(--gray); --col: var(--gray); }
+.blocks .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --col: var(--yellow); }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row).active:focus-visible { outline-color: #ffffff; }
+@media (prefers-contrast: more) {
+  .blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 3px solid var(--k-fg); outline-offset: -3px; }
+}
+/* Several chosen: their icons' cells blue, a blue edge. */
+.blocks .margin-sidebar :is(.tab, .pin)[m-selected] { --row: light-dark(#d6e0f7, #24365f); --col: var(--blue); color: var(--k-fg); outline: 3px solid var(--blue); outline-offset: -3px; }
+@media (prefers-contrast: more) { .blocks .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 3px solid currentColor; } }
+.blocks .margin-sidebar .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .margin-sidebar :is(.tab, .pin, .new-tab-row) > .title { flex: 1; padding: 0 10px 0 11px; }
+
+/* A row's icon: 16 in the middle of its cell, an app's 20. */
+.blocks .margin-sidebar :is(.tab, .pin) > .avatar { flex: none; width: 16px; height: 16px; margin: 0 10px; border-radius: 0; }
+.blocks .margin-sidebar :is(.tab, .pin) > .avatar.app { width: 20px; height: 20px; margin: 0 8px; }
+.blocks .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+.blocks .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: 0 -2px; }
+.blocks .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { background: var(--k-press); color: transparent; }
+.blocks :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .55; }
+.blocks .margin-sidebar :is(.tab, .pin) svg { pointer-events: none; }
+/* What sounds: a yellow cell at the row's end; muted, a gray one. */
+.blocks .margin-sidebar .row-sound { order: 2; position: relative; flex: none; align-self: stretch; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: auto; margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .row-sound.muted { background: var(--gray); color: var(--k-fg); }
+.blocks .margin-sidebar .row-sound:hover { background: #0c0c0e; color: #ffffff; }
+.blocks .margin-sidebar .row-sound svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; }
+.blocks .row-sound:not(.muted) .k-off, .blocks .row-sound.muted .k-i:not(.k-off) { display: none; }
+
+/* Close: a cell at the row's end, under the pointer. */
+.blocks .margin-sidebar .icon { position: absolute; z-index: 1; top: 0; bottom: 0; right: 0; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: auto; padding: 0; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); visibility: hidden; }
+.blocks .margin-sidebar .icon svg.k-i { width: 12px; height: 12px; opacity: 1; }
+.blocks .margin-sidebar .icon:hover { background: var(--red); color: #ffffff; }
+.blocks .margin-sidebar .active > .icon:hover { background: #0c0c0e; color: #ffffff; }
+.blocks .margin-sidebar .icon:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: inherit; }
+.blocks .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 34px; }
+.blocks .margin-sidebar :is(.icon, .row-sound, .clear):focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+
+/* A folder: its cell blue. Open, the blue runs down beside what's in it. */
+.blocks .margin-sidebar .folder { --col: var(--blue); }
+.blocks .margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 0; }
+.blocks .margin-sidebar .folder-toggle > .title { flex: 1; padding: 0 10px 0 11px; }
+.blocks .margin-sidebar .folder.open { --row: var(--blue); color: #ffffff; }
+.blocks .margin-sidebar .folder.open:hover { --row: #1f53c0; }
+.blocks .margin-sidebar .folder-icon { position: relative; flex: none; display: block; width: 16px; height: 16px; margin: 0 10px; color: #ffffff; }
+.blocks .margin-sidebar .folder-icon i { position: static; }
+.arcadia.blocks .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 1; }
+.arcadia.blocks .margin-sidebar .folder.open .fold-back svg.k-i, .arcadia.blocks .margin-sidebar .folder:not(.open) .fold-front svg.k-i { opacity: 0; }
+/* (An icon of its own stands in the cell alone.) */
+.arcadia.blocks .margin-sidebar .folder-icon:has(.folder-mark) svg.k-i { opacity: 0 !important; }
+.blocks .margin-sidebar .folder-mark { position: absolute; inset: -3px; display: grid; place-items: center; color: #ffffff; font-size: 15px; line-height: 22px; }
+.blocks .margin-sidebar .pins :is(.pin.nested, .folder) { border-left: min(calc(var(--depth, 0) * 12px), 30%) solid var(--blue); }
+.blocks .margin-sidebar .pins .pin.nested { background-origin: padding-box; }
+.blocks .margin-sidebar .folder.m-drop-into { --row: var(--yellow); color: #0c0c0e; }
+/* A tab opened from another: the line at its edge gets thicker. */
+.blocks .margin-sidebar .tab.child-tab { border-left: min(calc(var(--tab-depth, 1) * 10px), 30%) solid var(--line); }
+.blocks .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound) { visibility: hidden; }
+.blocks .margin-sidebar .m-renaming { --mark: var(--yellow); --mark-fg: #0c0c0e; text-overflow: clip; }
+.blocks .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -34px; }
+.blocks .margin-sidebar .split-pane-btn > .title.m-renaming { flex: 1; margin-right: 0; }
+
+/* Today: a low field between two lines, its word small; Clear a cell at its end. */
+.blocks .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 30px; padding: 0; border: solid var(--line); border-width: var(--l1) 0 var(--l1); background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) 100% no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 0 / var(--cell) 100% no-repeat, var(--paper); color: var(--k-fg); }
+.blocks .margin-sidebar .pins-section:not(:has(> .pins.has)) + .today-split { border-top: 0; height: 28px; }
+.blocks .margin-sidebar .today-split .rule { display: none; }
+.blocks .bk-today { flex: 1; min-width: 0; align-self: center; padding: 2px 10px 0 calc(var(--cell) + 11px); overflow: hidden; font: 400 12px/14px var(--display); white-space: nowrap; }
+.blocks .margin-sidebar .clear { flex: none; display: flex; align-items: center; gap: 7px; height: auto; margin: 0; padding: 0 10px; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 13px; font-weight: 700; line-height: 18px; visibility: hidden; }
+.blocks .margin-sidebar .clear svg.k-i { width: 12px; height: 12px; opacity: 1; }
+.blocks .margin-sidebar:hover .clear, .blocks.m-dragging .margin-sidebar .clear, .blocks .margin-sidebar .clear:focus-visible { visibility: inherit; }
+.blocks.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.blocks .margin-sidebar .clear:hover { background: var(--red); color: #ffffff; }
+.blocks .margin-sidebar .clear:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: var(--cell); height: 100%; color: var(--k-fg); }
+.blocks .margin-sidebar .new-tab-row .plus svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.blocks .margin-sidebar .new-tab-row.active .plus { color: light-dark(#0c0c0e, #ffffff); }
+
+/* A pin away from its address: its icon is the way back, and its cell is cut by a line. */
+.blocks .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.blocks .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: var(--cell); padding: 0; border: 0; border-radius: 0; background: none; }
+.blocks .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--yellow); outline: none; }
+.blocks .margin-sidebar .pin-slash { position: absolute; left: 0; bottom: 0; width: var(--cell); height: 5px; background: var(--blue); pointer-events: none; }
+.blocks .margin-sidebar .pin-hint { position: absolute; left: calc(var(--cell) + 13px); right: 8px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; line-height: 13px; visibility: hidden; pointer-events: none; }
+.blocks .margin-sidebar .pin-hint .apart, .blocks[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.blocks[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.blocks .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: inherit; }
+.blocks .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .icon { visibility: hidden; }
+.blocks .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { translate: 0 -6px; }
+.blocks .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 0; }
+
+/* Today's tabs. The five newest are a composition of their own, six columns wide: the newest the biggest plane of the window,
+   its icon in a cell in the corner and its name at the foot. A plane's size goes by its place, so going from tab to tab
+   moves nothing. The rest are rows. */
+.blocks .margin-sidebar .tabs { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: var(--k-row); }
+.blocks .margin-sidebar .tabs > * { grid-column: 1 / -1; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) { grid-column: span 3; grid-row: span 2; align-items: flex-end; height: auto; border-width: 0 var(--l1) var(--l1) 0; background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) var(--corner) no-repeat, linear-gradient(var(--line), var(--line)) 0 var(--corner) / calc(var(--cell) + var(--l1)) var(--l1) no-repeat, linear-gradient(var(--col), var(--col)) 0 0 / var(--cell) var(--corner) no-repeat, var(--row, var(--paper)); --corner: 30px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar { position: absolute; left: 0; top: 7px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar.app { top: 5px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0; margin: 0 8px 6px 9px; font-size: 13px; line-height: 14px; white-space: normal; overflow-wrap: break-word; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title.m-renaming { display: block; max-height: 28px; margin-right: 8px; white-space: nowrap; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > :is(.row-sound, .icon) { position: absolute; top: 0; bottom: auto; width: 32px; height: 32px; border-width: 0 0 var(--l1) var(--l1); }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .row-sound { left: var(--cell); border-width: 0 var(--l1) var(--l1); }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .icon { right: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6).child-tab { border-left: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(2) { grid-column: span 4; grid-row: span 4; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title { -webkit-line-clamp: 3; margin: 0 12px 11px; font-size: 22px; line-height: 23px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title.m-renaming { max-height: 23px; }
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) { grid-column: span 2; border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .title { font-size: 13px; }
+/* (No room for a speaker and a cross in one narrow plane: the cross comes over the speaker.) */
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > :is(.row-sound, .icon) { width: 26px; }
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .row-sound { border-right-width: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(5) { grid-column: span 2; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(6) { grid-column: span 4; border-right-width: 0; }
+
+/* A split: its pages in cells side by side in one row. */
+.blocks .split-row { position: relative; flex: none; display: flex; align-items: stretch; gap: var(--l1); box-sizing: border-box; height: var(--k-row); margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1); border-radius: 0; background: var(--line); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
+.blocks .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; height: auto; padding: 0 8px 0 10px; border-radius: 0; background: var(--paper); color: var(--k-fg); container-type: inline-size; outline: none; }
+.blocks .split-pane-btn:first-child { flex-grow: 1.25; }
+.blocks .split-pane-btn:hover { background: var(--k-hover); }
+.blocks .split-pane-btn.asleep { background: var(--gray); }
+.blocks .split-row.active .split-pane-btn { background: var(--k-behind); }
+.blocks .split-row.active .split-pane-btn.active { background: linear-gradient(var(--paper), var(--paper)) 0 0 / var(--cell) 100% no-repeat, var(--red); color: #ffffff; font-weight: 700; }
+.blocks .split-row.active .split-pane-btn.active > .title { padding-left: 2px; }
+.blocks .split-pane-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.blocks .split-pane-btn > .title { flex: 1; min-width: 0; }
+.blocks .margin-sidebar .split-pane-btn > .row-sound { width: 26px; margin: 0 -8px 0 0; }
+.blocks .margin-sidebar .split-pane-btn > .icon { width: 28px; }
+.blocks .split-pane-btn > .apart, .blocks[m-option] .split-pane-btn > .close { display: none; }
+.blocks[m-option] .split-pane-btn > .apart { display: grid; }
+.blocks .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
+.blocks .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+@container (max-width: 64px) {
+  .blocks .split-pane-btn > .title { display: none; }
+  .blocks .split-pane-btn > .avatar { margin-inline: auto; }
+  .blocks .margin-sidebar .split-pane-btn > .icon { left: 0; right: 0; width: auto; border: 0; }
+  .blocks .margin-sidebar .split-pane-btn > .row-sound { width: 22px; }
+  .blocks .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 14px; }
+}
+
+/* Dragged: the plane picked up in its lines; where it goes, a heavy line of blue. */
+.blocks .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { outline: 4px solid var(--line); outline-offset: 0; transition: none; will-change: transform; }
+.blocks .margin-sidebar .m-drag-ghost .icon, .blocks.m-dragging .margin-sidebar :is(.tab, .pin):hover .icon, .blocks.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }
+.blocks.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .m-drop-into, .folder.open) { --row: var(--paper); }
+.blocks.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 0; }
+.blocks .margin-sidebar .m-drop-before.m-drop-before::before, .blocks .margin-sidebar .m-drop-after.m-drop-after::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: -4px; bottom: auto; height: 6px; background: var(--blue); box-shadow: 0 0 0 1px var(--paper); pointer-events: none; }
+.blocks .margin-sidebar .m-drop-after.m-drop-after::after { top: auto; bottom: -4px; }
+.blocks .margin-sidebar .m-drop-beside.m-drop-before::before, .blocks .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -4px; right: auto; width: 6px; height: auto; }
+.blocks .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
+.blocks .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: -3px; height: 6px; background: var(--blue); pointer-events: none; }
+.blocks .margin-sidebar .tabs.m-drop-into { box-shadow: inset 0 0 0 4px var(--blue); }
+.blocks .margin-sidebar .drop-hint { display: none; }
+.blocks.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); box-sizing: border-box; border-bottom: var(--l1) solid var(--line); background: var(--gray); }
+.blocks.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; line-height: calc(var(--k-row) - 2px); text-align: center; color: var(--k-fg); font-size: 14px; font-weight: 700; }
+
+/* The list's knob, and the way back to the tab in front. */
+.blocks .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 6px; pointer-events: none; }
+.blocks .margin-sidebar .tab-scroller::before { content: ""; position: absolute; right: 0; width: 6px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--blue); box-shadow: 0 0 0 1px var(--paper); opacity: 0; }
+.blocks .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
+.blocks .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .blocks .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.blocks .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: 0; box-sizing: border-box; width: calc(var(--cell) + 2px); height: 34px; display: grid; place-items: center; padding: 0; border: solid var(--line); border-width: var(--l1) var(--l1) var(--l1) 0; border-radius: 0; background: var(--red); color: #ffffff; }
+.blocks .scroll-jump.up { top: 0; border-top: 0; }
+.blocks .scroll-jump.down { bottom: 0; border-bottom: 0; }
+.blocks .margin-sidebar .scroll-jump:hover { background: #0c0c0e; }
+.blocks .margin-sidebar .scroll-jump svg.k-i { width: 14px; height: 14px; }
+.blocks .scroll-jump[hidden], .blocks.m-dragging .scroll-jump, .blocks .m-swipe-ghost .scroll-jump { display: none; }
+.blocks[m-starting] .tabs::after { content: ""; grid-column: 1 / -1; grid-row: span 4; background: linear-gradient(var(--line), var(--line)) 66.6% 0 / 2px 100% no-repeat, linear-gradient(var(--line), var(--line)) 100% 50% / 33.3% 2px no-repeat, linear-gradient(var(--line), var(--line)) 0 100% / 100% 2px no-repeat, var(--gray); }

@@ -67,11 +67,11 @@
 }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.beos {
-    --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
-    --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
     /* (More of its color, as chosen for the theme: stronger, never lighter.) */
-    --b-more: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .17) h); --b-more-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
-    --b-to-more: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .53) min(c, .17) h); --b-to-more-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --b-more: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .17) h); --b-more-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --b-to-more: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .17) h); --b-to-more-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
     --k-to-light: color-mix(in srgb, var(--b-to-more) calc(var(--k-tint) * 3), var(--b-to));
     --k-to-dark: color-mix(in srgb, var(--b-to-more-dark) calc(var(--k-tint-dark) * 3), var(--b-to-dark));
     --frame-own: light-dark(color-mix(in srgb, var(--b-more) calc(var(--k-tint) * 3), var(--b-desk)), color-mix(in srgb, var(--b-more-dark) calc(var(--k-tint-dark) * 3), var(--b-desk-dark)));

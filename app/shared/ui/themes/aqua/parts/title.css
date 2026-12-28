@@ -10,7 +10,6 @@
 .arcadia.aqua .margin-sidebar .title-more svg.k-i { width: 14px; height: 14px; }
 .aqua .title-more:is(:hover, :active) { background: rgb(0 0 0 / 12%); }
 .aqua .title-more:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--blue-edge); }
-.aqua .space-title > .m-renaming { --mark: rgb(255 255 255 / 60%); }
 .aqua .margin-sidebar .space-title > .m-renaming[contenteditable] ~ .title-more { visibility: hidden; }
 .arcadia.aqua[m-starting] .space-title > .title { width: 76px; height: 9px; background: rgb(0 0 0 / 14%); }
 @media (prefers-reduced-motion: no-preference) { .aqua .title-chevron .tri { transition: transform 140ms ease-out; } }

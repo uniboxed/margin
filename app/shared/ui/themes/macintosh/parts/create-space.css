@@ -1,0 +1,37 @@
+/* A new space: its box in the list's place, a heading, its sign and name, its pattern, its profile. */
+.macintosh .new-space { order: -1; flex: 1; min-height: 0; padding: 14px 12px 16px; overflow: hidden auto; background: var(--wht); color: var(--blk); }
+.macintosh .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 1px)); }
+.macintosh .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.macintosh .ns-title { margin: -14px -12px 14px; }
+.macintosh .ns-text { margin: 6px 0 0; font: 400 16px/20px var(--k-font); }
+.macintosh .ns-name { display: flex; gap: 8px; margin-top: 16px; }
+.macintosh .ns-label { display: block; font: 700 16px/16px var(--k-font); }
+.macintosh .ns-name + .ns-label { margin-top: 16px; }
+.macintosh .ns-icon-box { position: relative; flex: none; width: 46px; }
+.macintosh .ns-icon-box .ns-plus { position: absolute; left: 7px; top: 3px; width: 16px; height: 16px; pointer-events: none; }
+.macintosh .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.macintosh .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 16px 0 0; border: 0; outline: 0; background: none; color: inherit; font: 700 16px/20px var(--k-font); text-align: center; caret-color: transparent; }
+.macintosh .ns-emoji::selection { background: transparent; }
+.macintosh .ns-emoji:not(:placeholder-shown) { filter: grayscale(1) contrast(9); }
+.macintosh .ns-input { flex: 1; }
+.macintosh .ns-colors { display: grid; grid-template-columns: repeat(auto-fill, 50px); justify-content: space-between; gap: 9px 8px; margin: 10px 2px 0; }
+.macintosh .ns-profile { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.macintosh .ns-chip { flex: 1; min-width: 0; }
+.macintosh .ns-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macintosh .ns-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px 14px; margin: 24px 4px 4px 0; }
+.macintosh .ns-create:not(.ready) { color: transparent; background: var(--dim-word) text, var(--face); }
+.macintosh .ns-create:not(.ready)::after { background: var(--p-gray); }
+
+/* Past the last space: a box out of the window's edge. */
+.macintosh .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.macintosh .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.macintosh .pull-button { position: absolute; top: calc(50% - 16px); right: -33px; width: 32px; height: 32px; display: grid; place-items: center; box-sizing: border-box; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); transform: translateX(calc(-1 * round(min(44px, var(--m-pull, 0px) * 1.65), 1px))); }
+.macintosh .pull-button::before { content: ""; position: absolute; inset: 0; background: var(--p-light); clip-path: inset(round(calc((1 - var(--m-pull-progress, 0)) * 30px), 1px) 0 0); }
+.macintosh .pull-button svg { position: relative; display: block; padding: 2px; background: var(--wht); }
+.macintosh .margin-sidebar[m-pull-armed] .pull-button { background: var(--blk); color: var(--wht); }
+.macintosh .margin-sidebar[m-pull-armed] .pull-button::before { display: none; }
+.macintosh .margin-sidebar[m-pull-armed] .pull-button svg { background: var(--blk); }
+.macintosh .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms steps(5); }
+.arcadia.macintosh[data-side="right"] .pull-button { right: auto; left: -33px; transform: translateX(round(min(44px, var(--m-pull, 0px) * 1.65), 1px)); }
+.arcadia.macintosh[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .macintosh .margin-sidebar[m-pull-leaving] .pull-button { transition: none; } }

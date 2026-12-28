@@ -89,9 +89,14 @@ for (const [name, engine] of ENGINES) {
           const { parts } = await row();
           await page.mouse.click(parts[1].x, parts[1].y, { button: 'right' });
           const press = async (label: string) => {
+            // (Pressed once it stands still: a menu may rise into its place.)
+            let was: unknown = null;
             const item = await eventually(async () => {
               const box = await ev((l) => T.rtBoxText('m-menu button', l), label);
               assert.ok(box, `${label}: ${JSON.stringify((await ev(() => T.rtVmFull()))!.menu)}`);
+              const before = was;
+              was = box;
+              assert.deepEqual(box, before, `${label}: still on its way`);
               return box;
             });
             await page.mouse.click(item.x, item.y);

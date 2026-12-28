@@ -16,7 +16,7 @@
 
 .beos .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
 /* The head: the space's name beside the window's buttons. */
-.beos .margin-sidebar .b-head { position: absolute; z-index: 1; left: 0; right: var(--b-side); top: 0; height: 27px; container-type: inline-size; }
+.beos .margin-sidebar .b-head { position: absolute; z-index: 1; left: 0; right: var(--b-side); top: 0; height: 27px; }
 .arcadia.beos.has-buttons .margin-sidebar .b-head { left: 71px; }
 .arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { right: 8px; }
 .beos .margin-sidebar .top > .b-stub { position: relative; z-index: 2; }

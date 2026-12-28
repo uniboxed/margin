@@ -1,0 +1,24 @@
+/* A closed folder's things: a drawer pulled out beside its row, blue at the head as the folder is. */
+.blocks .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 268px; max-height: min(420px, 100vh - 16px); overflow: hidden; border: var(--l2) solid var(--line); background: var(--paper); color: var(--k-fg); font: 600 14px/18px var(--k-font); transform-origin: 0 50%; -webkit-font-smoothing: antialiased; }
+.blocks m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+.blocks .folder-find { flex: none; display: flex; align-items: stretch; height: 44px; border-bottom: var(--l2) solid var(--line); }
+.blocks .folder-find svg.k-i { flex: none; box-sizing: border-box; width: 48px; height: 100%; padding: 14px 16px; border-right: var(--l1) solid var(--line); background: var(--blue); color: #ffffff; }
+.blocks .folder-find input { flex: 1; min-width: 0; padding: 0 12px; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; caret-color: var(--red-ink); font: inherit; }
+.blocks .folder-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.blocks .folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.blocks .folder-tab { display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px 0 0; border: 0; border-radius: 0; background: linear-gradient(var(--line), var(--line)) 48px 0 / var(--l1) 100% no-repeat, var(--row, var(--paper)); color: inherit; font: inherit; text-align: left; }
+.blocks .folder-tab + .folder-tab { height: 46px; border-top: var(--l1) solid var(--line); }
+.blocks .folder-tab .avatar { flex: none; width: 16px; height: 16px; margin: 0 28px 0 16px; border-radius: 0; }
+.blocks .folder-tab .avatar.app { width: 24px; height: 24px; margin: 0 24px 0 12px; }
+.blocks .folder-tab[m-chosen] { background: linear-gradient(#ffffff, #ffffff) 0 0 / 48px 100% no-repeat, linear-gradient(var(--line), var(--line)) 48px 0 / var(--l1) 100% no-repeat, var(--red); color: #ffffff; }
+.blocks .folder-tab:active { background: linear-gradient(var(--line), var(--line)) 48px 0 / var(--l1) 100% no-repeat, var(--yellow); color: #0c0c0e; }
+.blocks .folder-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.blocks .folder-words { min-width: 0; }
+.blocks .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .folder-words > small { color: var(--k-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.blocks .folder-tab:is([m-chosen], :active) small { color: inherit; }
+.blocks .folder-none { margin: 0; padding: 16px; color: var(--k-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .blocks .folder-card { animation: blocks-grow-x 120ms var(--slide); }
+  .blocks m-folder-card[m-closing] .folder-card { animation: blocks-out 80ms linear both; }
+}

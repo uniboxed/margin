@@ -44,11 +44,11 @@ for (const [name, engine] of ENGINES) {
       const read = () => page.evaluate(async () => {
         await T.rtFrames(2);
         const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
-        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!;
+        const side = document.querySelector('.margin-sidebar')!, top = side.querySelector('.top')!; // (Macintosh has two: the page is a window by itself, with a title bar)
         const drags = T.rtDrags().map(([x, y, w, h]) => ({ left: x, top: y, right: x + w, bottom: y + h }));
         const over = (a: { left: number, top: number, right: number, bottom: number }) => drags.some((d) => Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 && Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1);
-        // (Each once: with a bar across the top the address is one of its buttons.)
-        const pressed = [...new Set([...top.querySelectorAll('button'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
+        // (Each once: with a bar across the top the address is one of its buttons. Macintosh has two bars: the page is a window by itself.)
+        const pressed = [...new Set([...side.querySelectorAll('.top button, .lid .nav'), ...side.querySelectorAll('.address, .space-title')])].flatMap((el) => {
           const b = box(el);
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });

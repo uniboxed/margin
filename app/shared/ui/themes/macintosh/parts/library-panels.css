@@ -1,0 +1,32 @@
+/* Easels, Link Routing and Boosts in the Library: a line to fill in, a double line, a list, its buttons along the foot. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; color: var(--blk); font: 400 16px/20px var(--k-font); }
+  .ui-bar { height: auto; min-height: 0; padding: 6px 10px 5px; border: 0; border-top: 1px solid var(--blk); background: none; }
+  .ui-title { font: 700 16px/20px var(--k-font); text-align: left; }
+  :host > .ui-field { width: auto; margin: 0 8px 7px; }
+  form { gap: 7px 10px; padding: 0 8px 10px; }
+  form .ui-field { flex: 1 1 100%; }
+  form .ui-select { flex: 1; }
+  form .ui-button { margin: 4px 4px 0; }
+  .ui-list { padding: 0; border-top: 3px double var(--blk); }
+  .ui-row { gap: 7px; padding: 5px 8px; border: 0; border-radius: 0; font-weight: 400; }
+  .item { gap: 8px; }
+  .item i { width: 16px; height: 16px; border-radius: 0; background: none; }
+  .item:hover { background: var(--dotted); }
+  .item:is(:active, :focus-visible) { outline: 0; background: var(--blk); color: var(--wht); }
+  section + section { background: var(--dot-h) 0 0 / 100% 1px no-repeat; }
+  strong { font-weight: 700; }
+  .ui-note { margin-top: 0; opacity: 1; font: 300 12px/14px var(--k-font); }
+  label { opacity: 1; }
+  /* A switch is a check box: 12, a × in it, in a square of 20 to press. */
+  .ui-switch { width: 20px; height: 20px; min-height: 0; padding: 4px; border-radius: 0; background: none; }
+  .ui-switch::after, .ui-switch.ui-on::after { box-sizing: border-box; width: 12px; height: 12px; margin: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; }
+  .ui-switch.ui-on::after { background: var(--cross), var(--wht); }
+  .ui-tool { min-width: 22px; height: 20px; padding: 0 5px; border-radius: 0; font: 300 12px/14px var(--k-font); }
+  .ui-foot { gap: 8px 14px; padding: 9px 12px 10px; border-top: 1px solid var(--blk); }
+  .empty { gap: 4px; }
+  .empty svg { width: 32px; height: 32px; margin-bottom: 6px; opacity: 1; }
+  .empty strong { font-size: 16px; }
+  .empty small { font: 400 16px/20px var(--k-font); }
+  output { padding: 2px 10px; opacity: 1; font: 300 12px/14px var(--k-font); }
+}

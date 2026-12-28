@@ -1,0 +1,8 @@
+.prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: color-mix(in srgb, var(--o-bg) 50%, transparent); }
+.prompt { width: min(396px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 18px 18px 16px; overflow: auto; overscroll-behavior: none; border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
+.prompt-title { color: var(--o-ink); font-size: 14px; font-weight: 700; }
+.prompt-text { margin: 6px 0 18px; }
+.prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.prompt-actions:has(button:nth-child(3)) { display: grid; grid-template-columns: 1fr; }
+@media (prefers-reduced-motion: no-preference) { .prompt { animation: omarchy-open 180ms cubic-bezier(0.23, 1, 0.32, 1); } }
+@keyframes omarchy-open { from { opacity: 0; transform: scale(0.96); } }

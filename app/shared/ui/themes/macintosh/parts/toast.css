@@ -1,0 +1,8 @@
+.macintosh .toast-slot { position: fixed; top: calc(var(--card-top) + 10px); right: calc(var(--card-far) + 12px); z-index: 60; pointer-events: none; }
+.macintosh m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 326px); }
+.macintosh .toast-pill { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 28px; max-width: min(420px, 100vw - 32px); padding: 3px 14px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 var(--blk); font: 700 16px/20px var(--k-font); overflow-wrap: anywhere; }
+.macintosh .toast-text { min-width: 0; }
+.macintosh .toast-pill .toast-action { margin: 2px -6px 2px 0; pointer-events: auto; }
+.macintosh .toast-pill .toast-action:hover { text-decoration: underline; }
+.macintosh[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 12px); }
+.macintosh[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 326px); }

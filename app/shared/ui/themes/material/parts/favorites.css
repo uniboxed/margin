@@ -1,0 +1,34 @@
+/* Favorites: a group of joined buttons; the ends rounder, the one in front a whole pill in the accent's container. */
+.material .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: var(--k-tile-gap); margin: 0 0 6px; padding: 0; max-height: 40%; overflow: hidden auto; scrollbar-width: none; }
+.material .margin-sidebar .favorite-tile { position: relative; display: grid; place-items: center; box-sizing: border-box; height: var(--k-tile); border-radius: 12px; background: var(--item); color: var(--on-surface); cursor: default; }
+.material .margin-sidebar .favorite-tile:first-child { border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
+.material .margin-sidebar .favorite-tile:last-child { border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
+.material .margin-sidebar .favorite-tile:hover { background: var(--item-over); }
+.material .margin-sidebar .favorite-tile:active { border-radius: 9px; background: var(--item-press); }
+.material .margin-sidebar .favorite-tile.active { border-radius: 24px; background: var(--primary); color: var(--on-primary); }
+.material .margin-sidebar .favorite-tile.active:hover { background: color-mix(in srgb, var(--on-primary) 9%, var(--primary)); }
+.material .margin-sidebar .favorite-tile:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.material .margin-sidebar .favorite-tile.active:focus-visible { outline-color: var(--on-primary); outline-offset: -5px; }
+.material .favorite-tile .avatar { width: 20px; height: 20px; border-radius: 6px; object-fit: contain; }
+.material .favorite-tile .avatar.app { width: 25px; height: 25px; border-radius: 0; }
+/* (On the accent an icon keeps a light ground of its own.) */
+.material .favorite-tile.active .avatar:not(.app, .letter) { box-sizing: content-box; padding: 4px; border-radius: 10px; background: #ffffff; }
+.material .favorite-tile.open:not(.active)::after { content: ""; position: absolute; bottom: 5px; left: calc(50% - 5px); width: 10px; height: 3px; border-radius: 2px; background: var(--primary); }
+.material .favorite-tile .drift-dot { position: absolute; top: 8px; right: max(6px, calc(50% - 18px)); width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--item); }
+.material .favorite-tile.active .drift-dot { background: var(--on-primary); box-shadow: 0 0 0 2px var(--primary); }
+.material .favorite-tile.muted .avatar { opacity: .6; }
+.material .favorite-tile > .fav-sound { position: absolute; z-index: 1; top: 3px; left: calc(50% + 4px); display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 10px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.material .favorite-tile > .fav-sound::after { content: ""; position: absolute; inset: -3px; }
+.material .favorite-tile > .fav-sound:hover { background: color-mix(in srgb, var(--on-tertiary-container) 12%, var(--tertiary-container)); }
+.material .favorite-tile > .fav-sound:focus-visible { outline: 3px solid var(--ring); outline-offset: 0; }
+.material .favorite-tile > .fav-sound svg.k-i { width: 14px; height: 14px; }
+.material :is(.fav-sound, .row-sound):not(.muted) > .k-off, .material :is(.fav-sound, .row-sound).muted > .k-i:not(.k-off) { display: none; }
+.material .favorites.m-drop-into { border-radius: 24px; box-shadow: 0 0 0 3px var(--ring); }
+.material .favorites-drop { display: none; }
+.material:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.material .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--k-tile); border: 2px dashed var(--outline-variant); border-radius: 23px; background: var(--ground); }
+.material .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--ring); background: var(--primary-container); }
+.arcadia.material.creating .margin-sidebar .favorites { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .material .margin-sidebar .favorite-tile { transition: border-radius 260ms var(--spring); }
+}
