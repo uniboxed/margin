@@ -1,0 +1,20 @@
+/* Settings: a pivot. Its small name in capitals, the headings in one line off the edge (the one chosen comes first, those
+   before it round after the last), and what the chosen one holds under it. */
+.metro .settings-page { --side: clamp(18px, 6%, 64px); display: flex; flex-direction: column; box-sizing: border-box; height: 100%; padding: clamp(14px, 4vh, 36px) 0 0; overflow: hidden; background: var(--k-page); color: var(--fg); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
+.metro .settings-nav { flex: none; }
+.metro .settings-title { margin: 0 var(--side) 6px; font-size: 15px; font-weight: 600; line-height: 1.333; letter-spacing: .02em; text-transform: uppercase; }
+.metro .settings-categories { display: flex; gap: 26px; margin: 0; padding: 0 var(--side) 0 calc(var(--side) - 3px); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; list-style: none; }
+.metro .settings-categories > li { flex: none; }
+.metro .settings-categories > :has(~ li > .selected) { order: 1; }
+.metro .settings-category { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: light-dark(#767676, #8c8c8c); font: inherit; font-size: 46px; font-weight: 300; line-height: 1.348; letter-spacing: -.03em; text-transform: lowercase; white-space: nowrap; cursor: default; }
+.metro .settings-category:hover { color: var(--accent-ink); }
+.metro .settings-category:active { color: var(--fg); }
+.metro .settings-category.selected { color: var(--fg); }
+.metro .settings-category:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
+.metro .settings-pane { flex: 1; min-height: 0; padding: 14px var(--side) 48px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; }
+.metro .settings-pane > * { max-width: 600px; }
+/* (The heading's own word is the pivot's.) */
+.metro .pane-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.metro .pane-help { margin: 0 0 24px; color: var(--muted); font-size: 17px; line-height: 1.353; }
+@media (prefers-contrast: more) { .metro .settings-category { color: var(--muted); } .metro .settings-category.selected { text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 2px; } }
+@media (prefers-reduced-motion: no-preference) { .metro .settings-pane { animation: metro-shown 160ms linear; } }

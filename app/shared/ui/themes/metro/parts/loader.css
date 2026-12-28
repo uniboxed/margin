@@ -1,0 +1,49 @@
+/* Waiting for an app, a pane or Margin itself: a tile in the accent, large words, dots across the top. */
+.metro .opening { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 22px; overflow: hidden; background: var(--k-page); color: var(--fg); font-family: var(--k-font); }
+.metro .opening-mark, .metro > m-startup::before { content: ""; display: grid; place-items: center; width: 112px; height: 112px; border-radius: 0; background: var(--fill); }
+.metro .opening-icon { width: 56px; height: 56px; object-fit: contain; }
+.metro .opening-label { max-width: min(620px, 100% - 48px); overflow-wrap: anywhere; text-align: center; text-wrap: balance; font-size: 28px; font-weight: 300; line-height: 1.357; }
+.arcadia.metro:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.metro:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .dots { display: none; }
+/* Margin's own over it: the way back to a window, a button of the phone's; "… is slow", a word in the bar's color. */
+.metro > m-page-restore { padding-top: 268px; }
+.metro > m-page-restore > [m-restore-action] { min-height: 40px; padding: 4px 20px; border: 2px solid currentColor; border-radius: 0; background: var(--k-page); box-shadow: none; color: var(--fg); font: 400 16px/1.375 var(--k-font); text-transform: lowercase; }
+.metro > m-page-restore > [m-restore-action]:hover { background: color-mix(in srgb, var(--fg) 10%, var(--k-page)); }
+.metro > m-page-restore > [m-restore-action]:active { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro > m-page-restore > [m-restore-action]:focus-visible { box-shadow: none; outline: 2px solid var(--fg); outline-offset: 2px; }
+.metro > m-page-slow { padding-bottom: 0; }
+.metro > m-page-slow > [m-slow-label] { max-width: none; width: 100%; padding: 12px 16px 14px; border-radius: 0; background: var(--chrome); box-shadow: none; color: var(--chrome-ink); font: 400 16px/1.375 var(--k-font); text-align: center; text-transform: lowercase; }
+/* Five dots: quick at the edges, slow in the middle, one after another. */
+.metro .dots { position: absolute; top: 10px; left: 0; right: 0; height: 4px; overflow: hidden; container-type: inline-size; pointer-events: none; }
+.metro .dots > i { position: absolute; left: 0; top: 0; width: 4px; height: 4px; background: var(--accent-ink); opacity: 0; }
+.metro .dots > :nth-child(1) { left: 24px; }
+.metro .dots > :nth-child(2) { left: 18px; animation-delay: 160ms; }
+.metro .dots > :nth-child(3) { left: 12px; animation-delay: 320ms; }
+.metro .dots > :nth-child(4) { left: 6px; animation-delay: 480ms; }
+.metro .dots > :nth-child(5) { animation-delay: 640ms; }
+@media (prefers-reduced-motion: no-preference) { .metro .dots > i { animation-name: metro-dots; animation-duration: 3.2s; animation-iteration-count: infinite; animation-timing-function: linear; animation-fill-mode: backwards; } }
+@media (prefers-reduced-motion: reduce) { .metro .dots > i { opacity: 1; transform: translateX(50cqw); } }
+
+.arcadia.look.metro > m-startup { --load-fg: light-dark(#000, #fff); align-content: center; row-gap: 26px; background: var(--k-page); color: var(--load-fg); font: 400 17px/1.412 var(--k-font); }
+.metro > m-startup > [m-startup-spin] { display: none; }
+.metro > m-startup::before, .metro .opening-mark:not(.with-icon) { width: 72px; height: 72px; background: linear-gradient(#fff, #fff) 38px 38px / 12px 12px no-repeat, linear-gradient(#fff, #fff) 22px 22px / 12px 28px no-repeat, linear-gradient(#fff, #fff) 38px 22px / 12px 12px no-repeat, var(--fill); }
+.metro > m-startup::after { content: ""; position: absolute; top: 10px; left: calc(50% - 16px); width: 4px; height: 4px; background: var(--accent-ink); box-shadow: 8px 0 0 var(--accent-ink), 16px 0 0 var(--accent-ink), 24px 0 0 var(--accent-ink), 32px 0 0 var(--accent-ink); }
+.metro > m-startup [m-startup-action] { min-height: 40px; padding: 4px 20px; border: 2px solid currentColor; border-radius: 0; background: none; color: inherit; font: inherit; text-transform: lowercase; }
+.metro > m-startup [m-startup-action]:hover { background: var(--k-hover); }
+.metro > m-startup [m-startup-action]:active { background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro > m-startup [m-startup-action]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.metro > m-page-picture { background: var(--k-page); }
+.metro > m-page-picture > [m-picture-label] { border-radius: 0; background: var(--fill); color: #fff; font: 400 16px/1.375 var(--k-font); text-transform: lowercase; }
+
+.metro m-pane > m-pane-loader { gap: 18px; background: var(--k-page); color: light-dark(#000, #fff); font: 300 22px/1.364 var(--k-font); }
+.metro m-pane > m-pane-loader::before { content: ""; position: absolute; top: 50%; left: 50%; width: 80px; height: 80px; margin: -64px 0 0 -40px; background: var(--fill); }
+.metro m-pane-loader > img[m-pane-icon] { position: relative; width: 40px; height: 40px; margin: 20px 0; }
+.metro m-pane-loader > m-pane-spinner { position: absolute; top: 10px; left: calc(50% - 16px); width: 4px; height: 4px; border: 0; border-radius: 0; background: var(--accent-ink); box-shadow: 8px 0 0 var(--accent-ink), 16px 0 0 var(--accent-ink), 24px 0 0 var(--accent-ink), 32px 0 0 var(--accent-ink); }
+.metro m-pane-loader:not([m-with-icon]) > m-pane-label { margin-top: 80px; }
+.metro m-pane-loader > m-pane-label { max-width: calc(100% - 32px); opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro m-pane-loader > m-pane-spinner, .metro > m-startup::after { animation: metro-dots-all 2.2s cubic-bezier(.1, .8, .9, .2) infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metro m-pane-loader > m-pane-spinner { animation: none; }
+}

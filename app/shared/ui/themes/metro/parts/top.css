@@ -1,0 +1,27 @@
+/* The status row: small plain glyphs over everything, as the phone's clock and signal. */
+.metro .margin-sidebar .top { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; height: 32px; margin: 6px calc(8px - var(--pad)) 0; overflow: hidden; }
+.metro .margin-sidebar .top .spacer { align-self: stretch; min-width: 0; height: 32px; }
+.metro .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: var(--ink); }
+.metro .margin-sidebar .top .nav::before { display: none; }
+.metro .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
+.metro .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--fill); color: #fff; }
+.metro .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.metro .margin-sidebar .top svg.k-i { width: 18px; height: 18px; opacity: 1; transition: none; }
+/* Reload and Stop in one place. */
+.metro .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
+.metro .margin-sidebar .top .nav:not(.loading) > .nav-stop, .metro .margin-sidebar .top .nav.loading > .nav-reload { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro .margin-sidebar .top .nav-icon { transition: transform 280ms var(--metro-out); }
+  .metro .margin-sidebar .top .nav:active .nav-back { transform: translateX(-3px); }
+  .metro .margin-sidebar .top .nav:active .nav-forward { transform: translateX(3px); }
+  .metro .margin-sidebar .top .nav:active .nav-reload { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metro .margin-sidebar .top .nav-icon { transition: none; transform: none; }
+}
+.metro .window-controls { display: none; }
+.metro[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 1px 0 4px; }
+.metro.creating .margin-sidebar .top .nav { display: none; }
+.metro[data-side="right"] .toggle-icon { scale: -1 1; }
+.metro[data-side="right"] .margin-sidebar .top { padding-right: 32px; }
+.metro[data-side="right"] .margin-sidebar .top .keep-open { position: absolute; right: 0; top: 0; }

@@ -1,0 +1,5 @@
+/* A toast: a band of the accent over the page's top, in from above. */
+.metro .toast-slot { position: fixed; top: var(--card-top); left: var(--card-left); right: var(--card-inset); z-index: 60; overflow: hidden; pointer-events: none; }
+.metro[data-side="right"] .toast-slot { left: var(--card-inset); right: var(--card-left); }
+.metro .toast-pill { display: flex; align-items: center; min-height: 48px; padding: 11px 20px; border-radius: 0; background: var(--fill); color: #fff; font: 400 17px/1.412 var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+@media (prefers-reduced-motion: no-preference) { .metro .toast-pill { animation: metro-fall 300ms var(--metro-out); } }

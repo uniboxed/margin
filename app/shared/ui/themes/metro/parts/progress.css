@@ -1,0 +1,27 @@
+/* A page loading: the dots across its top (.dots, loader.css), over whatever the page's color is. */
+.metro .loader { top: 2px; visibility: hidden; opacity: 0; transition: opacity 200ms linear, visibility 0s linear 200ms; }
+.metro.loading .loader { visibility: visible; opacity: 1; transition: opacity 120ms linear; }
+/* (While the page's place has its own, those.) */
+.metro:is([m-page-state="loading"], [m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .loader { visibility: hidden; }
+.metro .loader > i { box-shadow: 0 0 0 1px var(--k-page); }
+.metro:not(.loading) .loader > i { animation: none; }
+
+.metro .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 0; background: light-dark(#000, #fff); color: light-dark(#fff, #000); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.metro .gesture::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--fill); transform: scaleX(var(--g)); transform-origin: 0 50%; }
+.metro .gesture svg.k-i { width: 26px; height: 26px; }
+.metro .gesture.pull { top: 0; left: calc(50% - 28px); transform: translateY(calc((var(--g) - 1) * 56px)); }
+.metro .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
+.metro .gesture.swipe { top: calc(50% - 28px); }
+.metro .gesture.swipe.back { left: 0; transform: translateX(calc((var(--g) - 1) * 56px)); }
+.metro .gesture.swipe.forward { right: 0; transform: translateX(calc((1 - var(--g)) * 56px)); }
+.metro .gesture.swipe.forward svg.k-i { scale: -1 1; }
+.metro .gesture.armed { background: var(--fill); color: #fff; }
+.metro .gesture.armed::before { background: #fff; }
+.metro .gesture.done { opacity: 0; transition: opacity 200ms linear 160ms, translate 300ms var(--metro-out); }
+.metro .gesture.swipe.back.done { translate: 28px 0; }
+.metro .gesture.swipe.forward.done { translate: -28px 0; }
+.metro .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .metro .gesture { transition: none; translate: none !important; }
+  .metro .loader, .metro.loading .loader { transition: none; }
+}

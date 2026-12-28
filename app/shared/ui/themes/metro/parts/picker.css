@@ -1,0 +1,45 @@
+/* A space's color: the phone's page of accents, on the application bar's color. */
+.metro .pick { box-sizing: border-box; width: min(292px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 10px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--chrome); color: var(--chrome-ink); font: 400 15px/1.333 var(--k-font); -webkit-font-smoothing: antialiased; }
+.metro .pick-title { margin: 0 0 10px; font-size: 28px; font-weight: 300; line-height: 1.357; text-transform: lowercase; }
+.metro .pick-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.metro .pick button { border-radius: 0; color: inherit; }
+.metro .pick :is(.pick-tile, .pick-step) { display: grid; place-items: center; aspect-ratio: 1; padding: 0; }
+.metro .pick-tile { background: var(--swatch); }
+.metro .pick-tile:hover { box-shadow: inset 0 0 0 2px rgb(255 255 255 / 60%); }
+.metro .pick-tile.on { box-shadow: 0 0 0 3px var(--chrome-ink); }
+.metro .pick-step { grid-column: 5; background: var(--box-hover); }
+.metro .pick-step + .pick-step { grid-column: 6; }
+.metro .pick-step:active { background: var(--fill); color: #fff; }
+.metro .pick svg.k-i { width: 20px; height: 20px; }
+.metro .pick button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: 2px; }
+.metro .pick-field { height: 150px; min-height: 0; margin-top: 12px; }
+.metro .pick-field [m-knob] { border-radius: 0; box-shadow: 0 0 0 2px #000; }
+.metro .pick-field [m-picker-empty] { padding: 12px; background: var(--box-hover); }
+.metro .pick-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.metro .pick-words { flex: 1; min-width: 0; }
+.metro .pick-round { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border: 2px solid currentColor; }
+.metro .pick .pick-round { border-radius: 50%; }
+.metro .pick-round:hover { background: var(--box-hover); }
+.metro .pick .pick-round:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+.metro .pick-round:disabled { opacity: .4; pointer-events: none; }
+.metro .pick .pick-round svg.k-i { width: 16px; height: 16px; }
+.metro .pick-box { flex: 0 1 auto; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 12px; overflow: hidden; border: 2px solid currentColor; font-size: 15px; text-transform: lowercase; white-space: nowrap; text-overflow: ellipsis; }
+.metro .pick-box:hover { background: var(--box-hover); }
+.metro .pick .pick-box:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+.metro .pick-set { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin-top: 14px; }
+.metro .pick-label { color: var(--k-surface-muted); }
+.metro .pick-slider { grid-column: 1 / -1; flex: 1; height: 32px; min-width: 0; }
+.metro .pick-slider [m-track] { height: 10px; border-radius: 0; background: var(--box-line); }
+.metro .pick-slider [m-fill] { background: var(--fill); }
+.metro .pick-slider [m-thumb] { width: 12px; height: 26px; border-radius: 0; background: var(--chrome-ink); box-shadow: 0 0 0 2px var(--chrome); }
+.metro .pick-pivot { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 10px; }
+.metro .pick-pivot button { height: 34px; padding: 0; color: var(--k-surface-muted); font-size: 22px; font-weight: 300; text-transform: lowercase; }
+.metro .pick-pivot button:hover { color: var(--chrome-ink); }
+.metro .pick-pivot button.on { color: var(--chrome-ink); font-weight: 400; }
+.metro .pick-picture .pick-box { flex: 1; }
+.metro .pick-picture.dropping { outline: 3px solid var(--fill); outline-offset: 3px; }
+.metro .pick-note { margin: 8px 0 0; font-size: 14px; }
+.metro .pick-end { justify-content: space-between; margin-top: 18px; }
+.metro .pick .pick-done { flex: none; background: var(--fill); border-color: var(--fill); color: #fff; }
+.metro .pick .pick-done:hover { background: color-mix(in srgb, var(--fill) 86%, #000); }
+@media (prefers-reduced-motion: no-preference) { .metro .pick { animation: metro-rise 200ms var(--metro-out); } }

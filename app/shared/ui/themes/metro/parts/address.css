@@ -1,0 +1,34 @@
+/* The address, in the application bar as the phone's browser had it: a square box with a heavy edge. */
+.metro .margin-sidebar .address-bar { position: relative; flex: none; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 10px var(--pad) 0; background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); }
+.metro .margin-sidebar .address-bar:has(m-site-tools) { --tools-width: 28px; }
+.metro .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 56px; }
+.metro .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 84px; }
+.metro .margin-sidebar .address { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 8px; border: 2px solid var(--box-line); border-radius: 0; background: var(--box); color: var(--box-ink); font-size: 15px; font-weight: 400; text-align: left; }
+.metro .margin-sidebar .address:hover { border-color: var(--chrome-ink); }
+.metro .margin-sidebar .address:active { border-color: var(--fill); }
+.metro .margin-sidebar .address:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: 0; }
+.metro .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 20px; }
+.metro .margin-sidebar .address .hint { color: var(--box-muted); text-transform: lowercase; }
+/* What's done with it, at the box's right while the pointer is on it. */
+.metro .margin-sidebar .address-tools { position: absolute; top: 12px; right: calc(var(--pad) + 2px); display: flex; visibility: hidden; background: var(--box); }
+.metro .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.metro .margin-sidebar .address-bar:is(:hover, :focus-within) .address:not(:has(.hint)) { padding-right: var(--cover, 62px); }
+.metro .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 28px; height: 30px; padding: 0; border-radius: 0; color: var(--box-ink); }
+.metro .margin-sidebar .address-tool:hover { background: var(--box-hover); }
+.metro .margin-sidebar .address-tool:active { background: var(--fill); color: #fff; }
+.metro .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--box-ink); outline-offset: -2px; }
+.metro .margin-sidebar .address-tool svg.k-i { width: 18px; height: 18px; opacity: 1; }
+/* (Margin's own for the site: they stay.) */
+.metro .margin-sidebar .address-bar m-site-tools { top: 12px; right: calc(var(--pad) + 2px); height: 30px; transform: none; color: var(--box-ink); }
+.metro .margin-sidebar m-site-tools button { height: 30px; border-radius: 0; }
+.metro .margin-sidebar m-site-tools button svg.k-i { width: 18px; height: 18px; }
+.metro m-site-tools button[aria-expanded=true] { background: var(--fill); color: #fff; }
+.metro m-site-tools [data-tool=controls] svg { opacity: 1; }
+.metro[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 8px); }
+.metro[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address:not(:has(.hint)) { padding-right: calc(var(--tools-width) + 34px); }
+.metro[m-site-tools] .margin-sidebar .address-tools { right: calc(var(--pad) + var(--tools-width) + 4px); }
+.metro[m-site-tools] .address-tool.site { display: none; }
+.metro.creating .margin-sidebar .address-bar { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .metro :is(m-site-tools button, .margin-sidebar .address-tool):enabled:active svg { transform: scale(.9); }
+}

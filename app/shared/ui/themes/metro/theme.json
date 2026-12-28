@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "All type and bright tiles",
   "description": "Windows Phone’s look: big light words in lower case, flat bright tiles and round outlined buttons.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: Apache License 2.0, see icons/LICENSE-MaterialSymbols.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: drawn for Margin, GPL-3.0-or-later, see icons/LICENSE.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Selawik", "file": "fonts/selawik-light.woff2", "weight": "300", "unicodeRange": "U+0000-2025, U+2027-FFFD" },
@@ -14,7 +14,7 @@
     { "family": "Selawik", "file": "fonts/selawik-semibold.woff2", "weight": "600", "unicodeRange": "U+0000-2025, U+2027-FFFD" }
   ],
   "settings": {
-    "sidebarWidth": { "type": "number", "default": 264, "min": 220, "max": 500, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 264, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 220, "sidebarMax": 500, "sidebarDefault": 264 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 264 }
 }

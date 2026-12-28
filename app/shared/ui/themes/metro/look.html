@@ -1,2 +1,2 @@
 <!-- part: space -->
-<span class="look-pivot"><m-for each="spaces" as="p"><button m-class:active="{{p.active}}" m-attr:aria-label="{{p.label}}" m-action="space.switch" m-arg="{{p.id}}">{{p.name}}</button></m-for></span>
+<span class="look-pivot" aria-hidden="true"><m-for each="spaces" as="p"><button tabindex="-1" m-class:active="{{p.active}}" m-attr:aria-label="{{p.label}}" m-action="space.switch" m-arg="{{p.id}}">{{p.name}}</button></m-for></span>
