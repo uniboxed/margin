@@ -62,6 +62,8 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'omarchy.palette': 'its colors in the dark as they were (Tokyo Night): #1a1b26, #7aa2f7 and the others written out',
   'omarchy.daylight': 'its colors in the light as they were (Flexoki): #fffcf0, #205ea6 and the others written out',
   'omarchy.name': 'a space in the bar as .chip with .chip-n, .chip-front, .chip-name and .chip-icon in it',
+  'ubuntu.dock': 'the Dock as .margin-sidebar > .dock, as wide as --u-dock, its icons in .dock-fit',
+  'ubuntu.pattern': 'the wallpaper as --u-wall, its last layer linear-gradient(118deg, …), drawn on .wall',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */
