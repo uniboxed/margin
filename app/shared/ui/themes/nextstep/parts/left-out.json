@@ -29,10 +29,8 @@
     "[m-changed]": "A row or a folder changes in one frame, as everything in this look does"
   },
   "player": {
-    "shows {{mediaDeck[].artwork}}": "The CD Player's well shows light on black, words only; the tab's row and the Dock have its picture",
-    "m-icon=\"{{mediaDeck[].artwork}}\"": "The CD Player's well shows light on black, words only; the tab's row and the Dock have its picture",
-    "shows {{mediaDeck[].icon}}": "The CD Player's well shows light on black, words only; the tab's row and the Dock have its picture",
-    "m-icon=\"{{mediaDeck[].icon}}\"": "The CD Player's well shows light on black, words only; the tab's row and the Dock have its picture",
+    "shows {{mediaDeck[].icon}}": "The CD Player's well shows the cover where there is one; the tab's row and the Dock have the site's picture",
+    "m-icon=\"{{mediaDeck[].icon}}\"": "The CD Player's well shows the cover where there is one; the tab's row and the Dock have the site's picture",
     "shows {{mediaDeck[].color}}": "The CD Player's well shows light on black, words only: no letter on a colour",
     "shows {{mediaDeck[].letter}}": "The CD Player's well shows light on black, words only: no letter on a colour",
     "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves"
