@@ -118,7 +118,7 @@ test('a theme’s look as plain values: its own, light and dark; nothing said of
     '--own-font': '"Google Sans", Roboto, system-ui', '--own-bar': 'linear-gradient(90deg, #000080, #1084d0)', '--own-on-bar': '#ffffff', '--own-hi': '#ffffff', '--own-lo': '#808080',
   })!;
   assert.deepEqual([look.light.paper, look.dark.paper, look.light.ink, look.dark.ink, look.light.key], ['#c0c0c0', '#333336', '#000000', '#ececee', '#000080']);
-  assert.deepEqual([look.r, look.edge, look.light.edge, look.font], [6, 2, '#112233', ['Google Sans', 'Roboto', 'system-ui']]);
+  assert.deepEqual([look.r, look.rim, look.light.rim, look.font], [6, 2, '#112233', ['Google Sans', 'Roboto', 'system-ui']]);
   assert.deepEqual([look.light.bar, look.light.onBar, look.light.hi, look.light.lo], [['#000080', '#1084d0'], '#ffffff', '#ffffff', '#808080']);
   assert.equal(look.light.main, look.light.key, 'the main button: the accent, unless it says one');
   assert.equal(lookOf({ '--own-paper': '#eeeeee', '--own-bar': '#eeeeee' })!.light.bar, undefined, 'a bar the colour of its paper is none');
