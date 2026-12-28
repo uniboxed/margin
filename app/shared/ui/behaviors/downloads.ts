@@ -81,7 +81,8 @@ export function installDownloads(rt: Rt) {
     return svg;
   };
   const slot = () => rt.view.rootElement()?.querySelector<HTMLElement>('.margin-sidebar .downloads-slot') ?? null;
-  const seen = () => !!slot() && rt.vm?.window.sidebar !== 'hidden' && !rt.vm?.library.open;
+  // Whether its card, or the Library's Downloads, is in sight: else a toast says it.
+  const seen = () => (rt.vm?.library.open ? rt.vm.library.section === 'downloads' : !!slot() && rt.vm?.window.sidebar !== 'hidden');
 
   function receive(raw: unknown) {
     const d = raw as { id?: unknown, title?: unknown, state?: unknown, part?: unknown, size?: unknown } | null;
@@ -95,7 +96,7 @@ export function installDownloads(rt: Rt) {
       hidden.delete(next.id);
       wait(next.id);
       if (!seen()) rt.showToast('Download finished');
-    } else if (!had && !seen() && rt.ui.library?.section !== 'downloads') rt.showToast('Downloading…');
+    } else if (!had && !seen()) rt.showToast('Downloading…');
     if (said && (!had || (next.done && !had.done))) said.textContent = next.done ? next.title + ' downloaded' : 'Downloading ' + (next.title || 'a file');
     changed();
   }
