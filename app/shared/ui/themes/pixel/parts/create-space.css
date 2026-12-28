@@ -25,8 +25,10 @@
 .pixel .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .margin-sidebar .ns-chip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 60%; height: 28px; padding: 0 6px; border-radius: 0; color: inherit; font-size: 15px; }
 .pixel .margin-sidebar .ns-chip > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pixel .margin-sidebar .ns-field :is(.ns-go, .ns-chip svg.k-i) { width: 12px; height: 12px; }
-.pixel .margin-sidebar :is(.ns-chip, .ns-theme):hover { background: var(--k-hover); }
+.pixel .margin-sidebar .ns-field .ns-chip svg.k-i { width: 12px; height: 12px; }
+/* The colors, a row of paints. */
+.pixel .margin-sidebar .ns-colors { flex-wrap: wrap; justify-content: center; gap: 2px; height: auto; padding: 6px 0 0; }
+.pixel .margin-sidebar .ns-chip:hover { background: var(--k-hover); }
 .pixel .margin-sidebar .ns-actions { flex: none; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 16px 2px 2px; }
 .pixel .margin-sidebar :is(.ns-create, .ns-cancel) { height: 32px; padding: 0 8px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); font-size: 15px; line-height: 20px; }
 .pixel .margin-sidebar .ns-create { background: var(--slot); box-shadow: none; padding-bottom: 0; color: var(--k-muted); }

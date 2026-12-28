@@ -1,6 +1,10 @@
       <main class="settings-page">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
           <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <div class="px-options">
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
           <ul class="settings-categories">
             <m-for each="settingsTab.categories" as="c">
               <li>
@@ -19,12 +23,11 @@
               </li>
             </m-for>
           </ul>
+          </div>
         </nav>
         <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
           <h2 class="pane-title">{{settingsTab.current.label}}</h2>
-          <div class="px-window">
-            <p class="pane-help">{{settingsTab.current.help}}</p>
-            <m-settings class="settings-slot"></m-settings>
-          </div>
+          <p class="pane-help">{{settingsTab.current.help}}</p>
+          <m-settings class="settings-slot"></m-settings>
         </section>
       </main>

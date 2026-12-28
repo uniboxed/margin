@@ -20,7 +20,6 @@
   },
   "bottom": {
     "[m-list-more]": "The list ends inside its own window's frame, so the map under it needs no edge",
-    "prefers-reduced-motion": "Nothing here moves by itself or in a transition: a pressed key is down one dot, still either way",
     "prefers-color-scheme": "The Library's button has no light fanning out of it in the dark"
   },
   "palette": {

@@ -46,19 +46,26 @@
 .pixel .lib-list { flex: 1; min-height: 0; padding: 0 2px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .pixel .lib-day { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 32px; margin: 0; padding: 6px 6px 0; color: var(--k-muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; }
 .pixel .lib-day::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px); }
-.pixel .lib-row { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 24px; color: inherit; }
+.pixel .lib-row { position: relative; box-sizing: border-box; display: flex; align-items: center; height: 46px; padding-right: 8px; color: inherit; }
+.pixel .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding-left: 24px; color: inherit; }
 .pixel .lib-row::before { content: ""; position: absolute; left: 8px; top: 16px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
-.pixel .lib-row:is(:hover, :focus-visible) { background: var(--k-hover); }
-.pixel .lib-row:is(:hover, :focus-visible)::before { visibility: inherit; }
+.pixel .lib-row:is(:hover, :focus-within) { background: var(--k-hover); }
+.pixel .lib-row:is(:hover, :focus-within)::before { visibility: inherit; }
 .pixel :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
 .pixel :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; }
 .pixel .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pixel :is(.lib-title, .lib-sub) { overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .lib-sub { color: var(--k-muted); }
 .pixel .lib-tools { flex: none; display: none; }
-.pixel .lib-row:hover .lib-tools { display: flex; }
-.pixel .lib-tool { display: grid; place-items: center; width: 24px; height: 24px; }
+.pixel .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; gap: 2px; }
+.pixel .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; color: inherit; }
+.pixel .lib-tool:hover { background: var(--k-press); }
+.pixel .lib-tool:active svg { transform: translateY(2px); }
 .pixel .lib-tool svg.k-i { width: 18px; height: 18px; }
+.pixel .lib-note { margin: 0; padding: 14px 20px 6px; color: var(--k-muted); text-align: center; text-wrap: pretty; }
+.pixel .lib-further { height: 32px; margin-top: 16px; padding: 0 12px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: var(--k-fg); font: inherit; }
+.pixel .lib-further:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-fg)); }
+.pixel .lib-further:active { padding: 3px 12px 0; box-shadow: none; }
 .pixel .lib-empty { margin: auto; padding: 0 20px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--k-muted); }
 .pixel .library .lib-empty .li.k-i { box-sizing: border-box; width: 72px; height: 72px; padding: 12px; background: var(--slot); box-shadow: var(--edge), inset 0 6px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); color: var(--k-fg); }
 .pixel .lib-empty-title { margin: 18px 0 -2px; color: var(--k-fg); font: 400 20px/26px var(--k-font); }
@@ -70,7 +77,9 @@
 .pixel .lib-card { --plate: oklch(from var(--card-color) min(l, .5) min(c, .16) h); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; height: 100%; padding: 0 6px 8px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); color: var(--k-fg); }
 .pixel .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --k-muted: var(--m-fg-2); --k-hover: var(--m-hover); --k-line: color-mix(in srgb, var(--m-fg) 30%, transparent); box-shadow: var(--edge); color: var(--m-fg); }
 .pixel .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 40px; margin-top: -14px; padding: 0 2px 0 4px; }
-.pixel .lc-head .px-plate { margin-bottom: 10px; font-size: 20px; line-height: 24px; }
+.pixel .lc-head .lc-open { margin-bottom: 10px; color: #fff; font-size: 20px; line-height: 24px; cursor: default; }
+.pixel .lc-head .lc-open:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel .lc-head .lc-open:active { box-shadow: var(--edge); }
 .pixel .lc-emoji { flex: none; font-size: 14px; line-height: 20px; }
 .pixel .lib-card.iconless .lc-emoji { display: none; }
 .pixel .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -86,9 +95,23 @@
 .pixel a.lc-row:hover::before { visibility: inherit; }
 .pixel .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .lc-row .folder-icon { position: relative; flex: none; width: 16px; height: 16px; }
-.pixel .lc-row .fold-front svg.k-i { opacity: 0; }
+.pixel .lc-row .fold-front svg.k-i, .pixel .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.pixel .lc-folder.open .fold-front svg.k-i { opacity: 1; }
 .pixel .lc-split { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; }
 .pixel .lc-rule { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px); }
+.pixel .lc-clear { flex: none; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border-radius: 0; background: none; color: var(--k-muted); font: inherit; }
+.pixel .lc-clear svg.k-i { width: 12px; height: 12px; }
+.pixel .lc-clear:hover { background: var(--k-hover); color: inherit; }
+.pixel .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 2px; }
+.pixel .lc-foot > * { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; background: none; color: inherit; }
+.pixel .lc-foot > :hover { background: var(--k-hover); }
+.pixel .lc-foot svg.k-i { width: 18px; height: 18px; }
+.pixel .lib-card .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--k-fg), inset 0 0 0 4px var(--win); }
+/* A space on its way among the others: its window lifted, the rest stepping aside. */
+.pixel.m-drag-space, .pixel.m-drag-space * { cursor: grabbing; }
+.pixel.m-drag-space .lib-card { transition: transform 160ms steps(4); }
+.pixel.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner), var(--lift); }
+@media (prefers-reduced-motion: reduce) { .pixel.m-drag-space .lib-card { transition: none; } }
 /* As narrow as the sidebar, beside an app that can't move: slots alone. */
 .pixel[m-sidebar-fixed] .library { --lib-split: 56px; }
 .pixel[m-sidebar-fixed] .lib-main { top: 48px; }

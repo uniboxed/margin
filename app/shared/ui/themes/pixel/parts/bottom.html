@@ -2,6 +2,8 @@
     <footer class="bar">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
         <!-- icon: library --><svg class="fill-icon archive-icon"></svg>
+        <!-- (Something coming in: how much of it, a meter under the chest.) -->
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
       </button>
       <!-- Every space a place on the path while they fit (m-fit), else stones; its name over the bar after a moment. -->
       <nav class="spaces" aria-label="Spaces" m-fit="items">
