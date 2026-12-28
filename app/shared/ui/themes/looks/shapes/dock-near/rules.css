@@ -1,0 +1,26 @@
+/* A dock at the window's near edge, on either side: a column of the sidebar. (Its width is the sidebar's too: a wider `sidebarMin` in
+   theme.json leaves the list its room.) */
+.shape .beside { flex: 1; min-height: 0; display: flex; }
+.arcadia.shape[data-side="right"] .beside { flex-direction: row-reverse; }
+.shape .dock { position: relative; z-index: 2; flex: none; width: 56px; margin-left: calc(-1 * var(--pad)); padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.arcadia.shape[data-side="right"] .dock { margin: 0 calc(-1 * var(--pad)) 0 0; }
+.shape .list { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shape .margin-sidebar .dock .favorites { flex: 0 1 auto; grid-template-columns: 40px; gap: 6px; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.shape .margin-sidebar .dock .favorite-tile { height: 40px; background: none; box-shadow: none; }
+.shape .margin-sidebar .dock .favorite-tile:hover { background: var(--hover); }
+.shape .margin-sidebar .dock .favorite-tile.active { background: var(--active); }
+.shape .margin-sidebar .dock .bar { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; width: 40px; height: auto; min-height: 0; margin: 0; padding: 0; }
+.shape .margin-sidebar .dock .bar .archive { order: 3; margin-top: auto; }
+.shape .margin-sidebar .dock .spaces { flex: 0 1 auto; flex-direction: column; justify-content: flex-start; width: 40px; height: auto; min-height: 0; }
+.shape .margin-sidebar .dock .chip { flex: 0 1 34px; position: relative; width: 40px; min-width: 0; max-width: none; min-height: 24px; height: auto; margin: 0; }
+.shape .margin-sidebar .dock .spaces[m-crowded] .chip { min-height: 0; }
+.shape .margin-sidebar .dock .spaces .chip.active { flex: 0 0 34px; }
+.shape .margin-sidebar .dock .chip-tip { top: calc(50% - 13.5px); bottom: auto; left: calc(100% + 8px); max-width: 260px; }
+.arcadia.shape[data-side="right"] .margin-sidebar .dock .chip-tip { right: calc(100% + 8px); left: auto; }
+/* (With the dock at the window's left edge, +'s menu has no room to the left of it, so the arrow is at the menu's other end.) */
+.arcadia.shape:not([data-side="right"]) m-menu[m-creation] .tab-menu { transform-origin: 24px calc(100% + 6px); }
+.arcadia.shape:not([data-side="right"]) m-menu[m-creation] .tab-menu::after { right: auto; left: 18px; }
+/* (Under + in the window's upper half: the arrow at its top.) */
+.arcadia.shape m-menu[m-creation][m-below] .tab-menu { transform-origin: calc(100% - 16px) -6px; }
+.arcadia.shape:not([data-side="right"]) m-menu[m-creation][m-below] .tab-menu { transform-origin: 24px -6px; }
+.shape m-menu[m-creation][m-below] .tab-menu::after { top: -6px; bottom: auto; transform: scaleY(-1); }

@@ -63,6 +63,7 @@
   --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px);
   --card-left: calc(var(--width) + var(--card-shift));
   --card-inset: var(--frame-inset);
+  --card-far: var(--card-inset);  /* the edge across from the sidebar (a look may have a column there) */
   --card-top: var(--frame-top);
   --card-radius: var(--frame-radius);
   /* Arc's rows coming and going (Margin's row motion, ui/row-motion.ts ARC_ROWS: Arc's measured curves, a folder's
@@ -193,7 +194,7 @@
 .page, .card-edge, .launcher-slot, .page-loader {
   position: absolute;
   top: var(--card-top);
-  right: var(--card-inset);
+  right: var(--card-far);
   bottom: var(--card-inset);
   left: var(--card-left);
   border-radius: var(--card-radius);
@@ -2014,7 +2015,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .toast-slot {
   position: fixed;
   top: calc(var(--card-top) + 8px);
-  right: calc(var(--card-inset) + 9px);
+  right: calc(var(--card-far) + 9px);
   z-index: 60;
   pointer-events: none;
 }
@@ -2256,7 +2257,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia.library-wide { --lib-wide: 1; }
 .arcadia[m-library-wide-slide] { --lib-wide: var(--m-library-wide-progress, 0); }
 .arcadia[m-sidebar-fixed] { --library-width: var(--width); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-inset) - var(--card-shift)); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia.library-open { --lib-p: 1; }
 .arcadia[m-library-swipe] { --lib-p: var(--m-library-progress, 0); }
 .arcadia:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar {
@@ -2764,8 +2765,8 @@ a.lc-row:hover { background: var(--hover); }
    sliding left past the window's edge (or making room), its rail at the right and the section beside it. The ends of
    the spaces swap with it (ui/behaviors/swipe.ts libEnd): the Library past the last space, so it comes in with the
    fingers; the pull past the first, its light and "+" at the sidebar's left edge. */
-.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
-.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
+.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
+.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
 /* While Library moves, translate the whole fixed-width stack together. Settings and the
    toolbar keep their layout. At rest the ordinary insets give the same measured box. */
 .arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
@@ -2787,11 +2788,11 @@ a.lc-row:hover { background: var(--hover); }
 }
 .arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
   left: var(--width);
-  right: var(--card-inset);
+  right: var(--card-far);
   transform: translateX(var(--card-shift));
 }
 .arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
-  left: var(--card-inset);
+  left: var(--card-far);
   right: var(--width);
   transform: translateX(calc(-1 * var(--card-shift)));
 }
@@ -2809,7 +2810,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { left: auto; right: 12px; }
-.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
+.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 9px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
 .arcadia[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }

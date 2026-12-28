@@ -118,7 +118,7 @@ each control named for VoiceOver.
   hidden or out over the page (`[data-sidebar]`), on the right (`[data-side="right"]`), full screen or in a window
   (`[data-mode]`), a space sliding in (`.m-swipe-ghost`, `[m-space-blend…]`), and `prefers-contrast`,
   `prefers-reduced-motion`, `prefers-reduced-transparency`.
-- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip` or `foot` in
+- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip`, `foot`, `side` or `lid` in
   `packages.ts` they lay parts across the window whoever owns them ("Another shape of window", next).
 - The colour picker has no HTML in Arcadia: own `picker` to have one ("Edit Theme Color drawn by your theme").
 
@@ -139,9 +139,14 @@ node scripts/look-part.ts --shape luna title-bar   # its parts in luna/parts/, i
 | `menu-strip` | `strip: true` | a row of menus across its top, the address at the end |
 | `address-low` | | the sidebar in another order: the spaces at the top, the address at the bottom |
 | `rail` | | the favorites in a rail at the window's edge |
+| `dock` | `side: true` | a dock down the window's edge across from the sidebar, beyond the page |
+| `dock-near` | | the same dock at the window's near edge, beside the list |
+| `panel` | `foot: true` | a panel across the bottom: the favorites, the spaces, what plays, a clock |
+| `lid` | `lid: true` | a strip on the page's own box: Back, Forward, its title, the address, the window's buttons |
+| `boxes` | `lid: true` | the sidebar as separate boxes, the page a box of its own with its title on it |
 
-They go together (`strip` with `foot` is a title bar and a taskbar); `bar` is Arcadia's own top row and address across the top, so
-it's that or `strip`, and `foot` goes with either.
+They go together (`strip` with `foot` is a title bar and a taskbar, with `side` a panel and a dock); `bar` is Arcadia's own top row
+and address across the top, so it's that or `strip` and `lid`, and `foot` and `side` go with either.
 
 **A bar across the bottom**: `foot: true`, and how tall it is. Nothing else is needed: Arcadia's bottom row is laid there. Own
 `bottom` to put more in it; keep the class `bar`, right in the sidebar.
@@ -168,6 +173,45 @@ the right end are one rule. `m-window-controls` says where they go, and Margin.a
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
 ```
 
+**A column down the far edge** (a dock past the page): `side: true`, and a `<div class="side">` right in your `parts/sidebar.html`.
+`--k-side` is its width; it runs between the bars across the top and the bottom.
+
+```html
+<div class="side"><!-- part: favorites --><!-- part: bottom --></div>
+```
+
+At the *near* edge there's no flag: it's the sidebar's own first column (`dock-near`; the window's edge, dock, list, page), and its
+width is part of the sidebar's, so give `layout.sidebarMin` in theme.json that much more. A dock's favorites and spaces are Arcadia's
+parts, laid out in a column: `m-fit` marks a column of spaces `m-crowded` when it's too tall, as it does a row that's too wide.
+
+**A strip on the page's box** (its title bar): `lid: true`, and a `<div class="lid" m-resize-box="inset">` right in `parts/sidebar.html`.
+`--k-lid` is its height; it's as wide as the page and moves with it, and `top` in it is laid out as in a strip.
+
+```html
+<div class="lid" m-resize-box="inset"><span class="docked-only" aria-hidden="true">{{tab.title}}</span><!-- part: address --></div>
+```
+
+Its top corners are rounded, the page's under it not. In a split it's over both pages; a page's own strip is `split`'s (rules only).
+`side` and `lid` need the list in a box of its own (`<div class="list" data-swipe-box>`), or a sliding space would be drawn over
+them; the build says so.
+
+**Boxes with the ground between them**: the sidebar has no ground of its own while it's docked, so wrap its parts in boxes in
+`parts/sidebar.html` and give each one a surface; `gap` on `.margin-sidebar` is what shows between them. `--k-inset` (with `strip`)
+is the ground round the page. `boxes` is one to start from.
+
+**Words that open menus** (a menu bar, or a column of them): any button, with an action Margin has. `docked-only` if it's a bar's.
+
+```html
+<button class="luna-word" aria-haspopup="menu" m-action="menu.open" m-arg="tab">Tab</button>
+```
+
+`menu.open` opens Margin's own menus under the word: `add` (new folder, space, Easel), `space` (the space in front's), `tab` (the
+open tab's, pin's or favorite's). Others open what they name: `library.open`, `settings.open`, `palette.open`, `tab.new`,
+`sidebar.toggle`, `tab.copyUrl`. A row of function keys is the same buttons across the bottom.
+
+**A clock**: `<time m-clock="time"></time>`, empty. `time` (10:24), `date` (Mon 28 Dec), `weekday` (Monday), `weekday-short` (Mon),
+`day` (28), each as the Mac writes it, so leave room for `10:24 AM`. Once a minute, and nothing runs while the window isn't shown.
+
 **The sidebar in another order**: `parts/sidebar.html` with its parts in the order you like, each once.
 
 - Something of the space's own outside `.space-pane` (its name over the favorites) goes in a `<div class="swipes">`, which slides
@@ -180,20 +224,23 @@ the right end are one rule. `m-window-controls` says where they go, and Margin.a
 
 What holds in all of them, and what your rules must leave so:
 
-- These bars are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
-  Hidden, the page has the whole window; out over it, the same parts are rows of the sidebar, so each must look right as one too.
+- The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
+  Hidden, the page has the whole window (none of them stay, a panel or a menu bar neither); out over it, the same parts are rows of the sidebar, so each must look right as one too.
   What only a bar shows (a title, a menu's word) has the class `docked-only`.
 - Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
   the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
-- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`
-  and `--k-foot`. Never move `.page` yourself.
-- The sidebar's button stays in the window's corner on the sidebar's side: it's there with the sidebar hidden too.
+- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
+  `--k-foot`, `--k-side` and `--k-lid`. Never move `.page` yourself.
+- With the Library open the page moves aside, in Margin's own window past the window's edge: the dock goes with it, and the strip
+  on the page is as wide as what still shows, so the window's buttons at its end stay in reach.
+- The sidebar's button stays in the window's corner on the sidebar's side (or on the page's strip): it's there with the sidebar
+  hidden too.
 - With the sidebar on the right the bars are still the whole window's. `--k-x` is the window's left edge from the sidebar's.
 - Leave a place that moves the window (`m-drag-region`, the `spacer` in `top`), with no button on it.
 
 ### What there is to work with
 
-- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot` (above), `title` (the space's name over the
+- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot`, `side`, `lid` (above), `title` (the space's name over the
   favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
   the space's background), `sites` (a tab marked by its site: `sameSite`).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its

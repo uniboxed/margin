@@ -10,11 +10,12 @@
 // in place of Arcadia's). So each has all of Arcadia: the Library, Create a Space, its motion, every setting and every later
 // fix. What a look can have, each a class on its window (looks/base.css, looks/bar.css, looks/across.css):
 // `bar`: Arcadia's top row and the address in a bar across the window; `strip`: a bar of its own there instead, with what
-// it likes in it (its parts/sidebar.html); `foot`: the bottom row across the window's bottom, a taskbar; `title`: the
+// it likes in it (its parts/sidebar.html); `foot`: the bottom row across the window's bottom, a taskbar; `side`: a column of
+// its own down the window's edge across from the sidebar, a dock; `lid`: a strip of its own on the page's box; `title`: the
 // space's name over the favorites; `rows`: favorites as rows with their names, up to six; `names`: spaces' names at the
 // bottom; `cards`: rows on cards of the look's own colour, whatever the space's background; `sites`: its tabs marked by
 // their sites.
-export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
+export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
   material: { cards: true },
