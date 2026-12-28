@@ -1,0 +1,67 @@
+/* The card over the page: a window with a header, on the page dimmed (never dimmed itself: its page's window shows through it
+   once it's in place, .ready). Its header is 52 px, not 46: the title bar of the window under it is as tall. */
+.ubuntu .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: 0 0 var(--m-page-radius, 0px) var(--m-page-radius, 0px); pointer-events: none; --preview-dim: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 55%)); }
+.ubuntu .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.ubuntu .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.ubuntu .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .ubuntu .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.ubuntu .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.ubuntu :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
+.ubuntu .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: ubuntu-preview-fade-in 150ms ease-out both; }
+.ubuntu .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; transform-origin: 50% 40%; background: transparent; box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 3px 14px rgb(0 0 0 / 40%); color: var(--k-fg); font: 473 14px/20px var(--k-font); animation: ubuntu-preview-in 150ms cubic-bezier(.33, 1, .68, 1) both; }
+.ubuntu .preview-backdrop.closing .preview-dim { animation: ubuntu-preview-fade-out 150ms ease-in both; }
+.ubuntu .preview-backdrop.closing .preview-card { animation: ubuntu-preview-out 150ms cubic-bezier(.32, 0, .67, 0) both; }
+
+.ubuntu .preview-bar { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 52px; padding: 0 12px 0 7px; pointer-events: auto; background: var(--u-head); border-bottom: 1px solid var(--u-line); }
+.ubuntu .preview-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--k-fg); cursor: default; }
+.ubuntu .preview-btn:hover { background: var(--k-hover); }
+.ubuntu .preview-btn:is(:active, [aria-expanded="true"]) { background: var(--k-press); }
+.ubuntu :is(.preview-btn, .preview-close):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu .preview-bar svg.k-i { width: 16px; height: 16px; }
+.ubuntu .preview-more svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ubuntu .preview-path { flex: 1; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 34px; margin: 0 6px; padding: 3px 3px 3px 10px; border-radius: 6px; background: var(--k-hover); }
+.ubuntu .preview-path > svg { flex: none; }
+.ubuntu .preview-host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 700; }
+.ubuntu .preview-copy { width: 30px; height: 28px; border-radius: 4px; }
+.ubuntu .preview-close { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: 5px; padding: 0; border: 0; border-radius: 12px; background: var(--k-hover); color: var(--k-fg); cursor: default; }
+.ubuntu .preview-close:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .preview-close:active { background: color-mix(in srgb, var(--k-fg) 34%, transparent); }
+.ubuntu .preview-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.15; }
+@media (max-width: 530px) { .ubuntu .preview-bar { gap: 0; padding-right: 8px; } .ubuntu .preview-path { margin: 0 2px; } .ubuntu .preview-path > svg { display: none; } }
+
+/* Its page, covered while it loads and as it goes. */
+.ubuntu .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.ubuntu .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.ubuntu .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.ubuntu .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
+.ubuntu .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.ubuntu .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.ubuntu .preview-backdrop.quick-tab .preview-page { display: none; }
+.ubuntu .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; border: 2px solid var(--k-active); border-top-color: var(--u-orange); animation: ubuntu-preview-turn .9s linear infinite; }
+
+/* Quick Tab: the header alone, then the places it knows, in the window's list. */
+.ubuntu .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 52px; }
+.ubuntu .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.ubuntu .preview-field { flex: 1; min-width: 0; box-sizing: border-box; height: 34px; margin-left: 5px; padding: 0 11px; border: 0; border-radius: 6px; outline: 0; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--u-strong); font: inherit; }
+.ubuntu .preview-field:focus { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .preview-field::placeholder { color: var(--k-muted); opacity: 1; }
+.ubuntu .quick-options { min-height: 0; padding: 7px 12px 12px; overflow: hidden auto; pointer-events: auto; background: var(--k-page); color: var(--k-fg); }
+.ubuntu .quick-option { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border-radius: 6px; background: none; color: inherit; text-align: left; }
+.ubuntu .quick-option:hover { background: var(--k-hover); }
+.ubuntu .quick-option.chosen { background: var(--k-active); color: var(--u-strong); }
+.ubuntu :is(.quick-option img, .quick-letter) { flex: none; width: 18px; height: 18px; border-radius: 4px; }
+.ubuntu .quick-letter { background: var(--k-active); font: 700 11px/18px var(--k-font); text-align: center; }
+.ubuntu :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ubuntu .quick-name { flex: 0 1 auto; }
+.ubuntu .quick-site { flex: 0 10 auto; color: var(--k-muted); font-size: 13px; }
+.ubuntu .quick-source { flex: none; margin-left: auto; color: var(--k-muted); font-size: 12px; }
+
+@keyframes ubuntu-preview-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes ubuntu-preview-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes ubuntu-preview-fade-in { from { opacity: 0; } }
+@keyframes ubuntu-preview-fade-out { to { opacity: 0; } }
+@keyframes ubuntu-preview-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ubuntu .preview-card { animation-name: ubuntu-preview-fade-in; }
+  .ubuntu .preview-backdrop.closing .preview-card { animation-name: ubuntu-preview-fade-out; }
+  .ubuntu .preview-backdrop.loading .preview-page::after { animation: none; }
+}

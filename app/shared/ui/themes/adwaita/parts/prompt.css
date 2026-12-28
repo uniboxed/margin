@@ -1,0 +1,18 @@
+/* A question: an alert dialog. Its heading and words centered, its answers as wide as each other side by side, the way out first. */
+.adwaita .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: light-dark(rgb(0 0 6 / 24%), rgb(0 0 6 / 50%)); }
+.adwaita .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(372px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 32px 24px 24px; overflow: auto; overscroll-behavior: none; border-radius: 18px; outline: none; background: light-dark(#fafafb, #36363a); box-shadow: 0 0 14px 2px rgb(0 0 6 / 6%), 0 0 5px 2px rgb(0 0 6 / 10%), 0 0 0 1px rgb(0 0 0 / 5%); color: var(--k-surface-fg); font-family: var(--k-font); text-align: center; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.adwaita .prompt-title { font-size: 19px; font-weight: 800; line-height: 25px; text-wrap: balance; }
+.adwaita .prompt-text { margin-top: 10px; font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.adwaita .prompt-text:empty { display: none; }
+.adwaita .prompt-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.adwaita .prompt button { flex: 1 1 120px; box-sizing: border-box; min-height: 44px; padding: 10px 20px; border-radius: 12px; background: var(--k-field); font-size: 14px; font-weight: 700; line-height: 20px; }
+.adwaita .prompt button:hover { background: var(--k-field-hover); }
+.adwaita .prompt button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+.adwaita .prompt button.primary { order: 1; background: var(--fill); color: #ffffff; }
+.adwaita .prompt button.primary:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .prompt button.primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+.adwaita .prompt button.danger { order: 1; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.adwaita .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+.adwaita .prompt button.danger:active { background: color-mix(in srgb, var(--danger) 35%, transparent); }
+.adwaita .prompt button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) { .adwaita .prompt { animation: adwaita-in 200ms var(--out); } .adwaita .prompt-layer { animation: adwaita-fade 200ms var(--out); } }

@@ -1,0 +1,36 @@
+/* While something opens: a status page with a spinner. The app's icon, the words as a title, the spinner under them. */
+.arcadia.adwaita > m-startup { background: var(--load-bg); color: var(--load-fg); font: 700 17px/24px var(--k-font); }
+.arcadia.adwaita > m-startup > [m-startup-spin] { display: none; }
+.arcadia.adwaita > m-startup [m-startup-action] { height: 44px; padding: 0 32px; border: 0; border-radius: 22px; background: var(--fill); color: #ffffff; font: 700 14px/20px var(--k-font); }
+.arcadia.adwaita > m-startup [m-startup-action="skip"] { background: var(--k-field); color: var(--k-surface-fg); }
+.arcadia.adwaita > m-startup [m-startup-action]:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.arcadia.adwaita > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 44px); font: 400 14px/20px var(--k-font); }
+.arcadia.adwaita > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 100px); }
+.arcadia.adwaita > m-startup:has(> [m-startup-stuck])::after { animation: none; opacity: .4; }
+.arcadia.adwaita > m-startup::before { content: none; }
+.arcadia.adwaita[m-starting][m-page-state="empty"] .page-loader::before { content: none; }
+.arcadia.adwaita:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.adwaita > m-page-picture { background: var(--frame); }
+.arcadia.adwaita > m-page-picture > [m-picture-label] { border-radius: 23px; background: #505053; color: #ffffff; font-weight: 700; }
+.adwaita .opening { justify-self: stretch; display: grid; justify-items: center; gap: 12px; font-family: var(--k-font); }
+.adwaita .opening-mark { display: none; }
+.adwaita .opening-mark.with-icon { display: block; }
+.adwaita .opening-icon { display: block; width: 48px; height: 48px; object-fit: contain; }
+.adwaita .opening-label { max-width: min(480px, 100% - 48px); color: var(--load-fg); font-size: 19px; font-weight: 800; line-height: 25px; text-align: center; text-wrap: balance; }
+.adwaita .opening::after, .arcadia.adwaita > m-startup::after, .arcadia.adwaita[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.adwaita m-pane-loader > m-pane-spinner {
+  content: ""; flex: none; box-sizing: border-box; width: 32px; height: 32px; margin-top: 6px; border: 3px solid color-mix(in srgb, currentColor 15%, transparent); border-top-color: currentColor; border-radius: 50%; background: none; color: var(--load-fg); -webkit-mask: none; mask: none; animation: adwaita-spin 1.1s linear infinite;
+}
+.arcadia.adwaita > m-startup::after { grid-area: 1 / 1; }
+.adwaita:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::after { content: none; }
+/* A split's pane: the same, in the pane. */
+.arcadia.adwaita m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" auto "label" auto "spin" auto / minmax(0, auto); place-content: center; justify-items: center; gap: 12px; background: var(--load-bg); color: var(--load-fg); }
+.arcadia.adwaita m-pane > m-pane-loader::before { content: none; }
+.arcadia.adwaita m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 48px; height: 48px; }
+.arcadia.adwaita m-pane-loader > m-pane-spinner { grid-area: spin; }
+.arcadia.adwaita m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 17px; font-weight: 700; line-height: 24px; text-align: center; }
+.arcadia.adwaita m-pane-loader[m-with-icon] > m-pane-label { grid-area: label; }
+@media (prefers-reduced-motion: reduce) { .adwaita .opening::after, .arcadia.adwaita > m-startup::after, .arcadia.adwaita[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.adwaita m-pane-loader > m-pane-spinner { animation: none !important; } }
+.arcadia.adwaita > m-page-restore > [m-restore-detail] { color: var(--k-surface-fg); font: 400 14px/20px var(--k-font); opacity: 1; }
+.arcadia.adwaita m-pane-unopened { background: var(--k-page); color: var(--k-surface-fg); font: 700 17px/24px var(--k-font); }
+.arcadia.adwaita m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia.adwaita m-pane-unopened > m-pane-detail { font: 400 14px/20px var(--k-font); }

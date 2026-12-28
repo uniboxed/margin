@@ -1,0 +1,11 @@
+/* A boxed row at the list's foot; pointed at, its two buttons come out above it. */
+.ubuntu .release-slot { position: relative; z-index: 5; flex: none; height: 36px; margin: 0 8px 8px; }
+.ubuntu .release-card { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); color: var(--k-fg); font-size: 13px; outline: none; }
+.ubuntu .release-title { padding: 0 12px; line-height: 36px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 600; }
+.ubuntu .release-controls { display: none; gap: 6px; padding: 0 8px 8px; }
+.ubuntu .release-card:is(:hover, :focus-visible, :focus-within) { box-shadow: var(--k-shadow); }
+.ubuntu .release-card:is(:hover, :focus-visible, :focus-within) .release-controls { display: grid; }
+.ubuntu .release-controls button { min-height: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; background: var(--k-hover); font-weight: 600; opacity: .55; }
+.ubuntu .release-controls svg.k-i { width: 14px; height: 14px; }
+.ubuntu .release-controls .restart { background: var(--u-go); color: #ffffff; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .release-controls { animation: ubuntu-show 100ms ease-out; } }

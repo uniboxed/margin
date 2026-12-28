@@ -64,7 +64,7 @@ for (const [engineName, engine] of ENGINES) {
                 text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
                 selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('on'),
                 x: x && box && cs ? {
-                  shown: cs.visibility === 'visible' && Number(cs.opacity) > 0.5,
+                  shown: box.width > 0 && cs.visibility === 'visible' && Number(cs.opacity) > 0.5,
                   w: box.width, h: box.height,
                   inRow: box.left >= row.left && box.right <= row.right + 0.5 && box.top >= row.top - 0.5 && box.bottom <= row.bottom + 0.5,
                   color: cs.color, bg: cs.backgroundColor, shadow: cs.boxShadow,

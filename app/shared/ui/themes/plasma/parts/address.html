@@ -1,0 +1,17 @@
+<!-- The address as Dolphin writes a place: its site, then the page's folders, the last one bold. A click edits all of it. -->
+<div class="address-bar">
+  <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+    <m-if test="address.host">
+      <span class="crumbs host">
+        <m-for each="address.crumbs" as="c"><span class="crumb" m-class:last="{{c.last}}"><!-- icon: chevron-right --><svg class="line-icon"></svg><span class="crumb-name">{{c.label}}</span></span></m-for>
+      </span>
+      <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+    </m-if>
+  </button>
+  <m-if test="address.host">
+    <span class="address-tools">
+      <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="line-icon addr-link"></svg><!-- icon: check --><svg class="line-icon copy-check"></svg></button>
+      <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="line-icon addr-boost"></svg></button>
+    </span>
+  </m-if>
+</div>

@@ -40,7 +40,7 @@
 .shadcn .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-surface-muted); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .shadcn .palette .spacer { flex: 1 0 0; }
 .shadcn .palette .badge { flex: none; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--soft); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; }
-.shadcn .palette [aria-selected="true"] :is(.badge, .cap) { background: light-dark(#ffffff, rgb(255 255 255 / 10%)); }
+.shadcn .palette [aria-selected="true"] :is(.badge, .cap) { background: light-dark(#ffffff, rgb(255 255 255 / 10%)); color: light-dark(#666666, #d4d4d4); }
 .shadcn .palette .go-button { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--k-surface-muted); }
 .shadcn .palette .arrow-icon.k-i { width: 16px; height: 16px; }
 .shadcn .palette [aria-selected="true"] .go-button { color: inherit; }

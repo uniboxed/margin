@@ -174,6 +174,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Windows 7 | Light across the glass |
   | Windows XP | Color scheme: Blue, Olive, Silver |
   | Windows 95 | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
+  | BeOS | Colors: Yellow, The space's, Ember. Drawn: Flat, Soft |
 
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.

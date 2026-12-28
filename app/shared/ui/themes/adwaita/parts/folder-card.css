@@ -1,0 +1,20 @@
+/* A shut folder's tabs: a popover with a search entry and two-line rows. */
+.adwaita .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 288px; max-height: min(420px, 100vh - 16px); padding: 6px; overflow: hidden; border-radius: 15px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 14px/20px var(--k-font); transform-origin: 0 50%; animation: adwaita-in 150ms var(--out); }
+.adwaita m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+.adwaita m-folder-card[m-closing] { --m-exit: 1; }
+.adwaita m-folder-card[m-closing] .folder-card { animation: adwaita-out 120ms var(--out) both; }
+.adwaita .folder-find { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; margin-bottom: 6px; padding: 0 9px; border-radius: 9px; background: var(--k-field); }
+.adwaita .folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.adwaita .folder-find svg.k-i { flex: none; width: 16px; height: 16px; opacity: .7; }
+.adwaita .folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.adwaita .folder-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.adwaita .folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.adwaita .folder-tab { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 46px; padding: 0 12px; border-radius: 9px; color: inherit; text-align: left; }
+.adwaita .folder-tab[m-chosen] { background: var(--k-select); }
+.adwaita .folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.adwaita .folder-tab .avatar.app { width: 24px; height: 24px; margin: -4px; border-radius: 0; }
+.adwaita .folder-words { min-width: 0; }
+.adwaita .folder-words > * { display: block; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .folder-words > small { color: var(--k-surface-muted); font-size: 12px; line-height: 16px; }
+.adwaita .folder-none { margin: 0; padding: 24px 12px; font-weight: 700; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .adwaita .folder-card { animation: none !important; } }

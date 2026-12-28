@@ -9,7 +9,8 @@
 .pixel .palette .search-icon.k-i { width: 30px; height: 30px; }
 .pixel .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--k-surface-fg); caret-color: var(--accent); caret-shape: block; font: 20px/28px var(--k-font); outline: none; }
 .pixel .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
-.pixel .palette .site-pill { flex: none; max-width: 40%; padding: 2px 8px 5px; overflow: hidden; background: var(--site); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 24%); color: var(--site-ink, #fff); white-space: nowrap; text-overflow: ellipsis; }
+/* (A plate as the space's: the site's color, dark enough for white words.) */
+.pixel .palette .site-pill { flex: none; max-width: 40%; padding: 2px 8px 5px; overflow: hidden; background: oklch(from var(--site) min(l, .5) min(c, .19) h); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 24%); color: #fff; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; margin-right: 14px; padding: 0 4px 0 6px; border-radius: 0; background: none; color: var(--k-surface-muted); font: inherit; white-space: nowrap; }
 .pixel .palette .site-hint:is(:hover, :focus-visible) { background: var(--k-select); color: var(--k-surface-fg); }
 .pixel .palette .site-hint:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

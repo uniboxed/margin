@@ -1,0 +1,34 @@
+/* Menus: a pale sheet with a gutter for the pictures and two fine lines beside it; the row under the pointer in a pane of
+   light blue glass. The taskbar's "+" opens a jump list: white, in a frame of glass. */
+.aero .tab-menu { box-sizing: border-box; min-width: min(212px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 3px; border-radius: 0; background: linear-gradient(light-dark(#e2e3e3, #16212c), light-dark(#e2e3e3, #16212c)) 30px 0 / 1px 100% no-repeat, linear-gradient(light-dark(#ffffff, #31414f), light-dark(#ffffff, #31414f)) 31px 0 / 1px 100% no-repeat, light-dark(#f1f1f1, #22303d); box-shadow: 0 0 0 1px light-dark(#979797, #070c11), 3px 3px 5px rgb(0 0 0 / 32%); color: light-dark(#101820, #eaf2f9); font: 13px/1.3 var(--k-font); }
+.aero .tab-menu.child { position: absolute; width: max-content; }
+.aero m-menu:not([m-stacked]) .child .menu-item[data-icon="return"], .aero m-menu:not([m-stacked]) .child .menu-item[data-icon="return"] + .menu-separator { display: none; }
+.aero m-menu[m-stacked] { visibility: hidden; }
+.aero m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.aero .menu-slot:focus { outline: none; }
+.arcadia.aero .tab-menu .menu-item { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 25px; padding: 0 8px 0 0; border: 1px solid transparent; border-radius: 3px; outline: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; }
+.aero .tab-menu .menu-item > * { pointer-events: none; }
+.aero .menu-icon { flex: none; display: grid; place-items: center; width: 24px; margin-right: 11px; }
+.arcadia.aero .tab-menu .menu-icon svg { width: 16px; height: 16px; }
+.aero .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.aero .menu-keys { flex: none; margin-left: 22px; color: light-dark(#4d5a68, #a9bacb); }
+.aero .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 9px; margin: 0 1px 0 14px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.aero .menu-item[data-icon="return"] { font-weight: 600; }
+.arcadia.aero .menu-item.danger { color: light-dark(#a3151f, #ffa79f); }
+.aero .menu-item.inert { color: light-dark(#6a6f75, #8b9aa8); }
+.arcadia.aero m-menu .menu-item[aria-expanded="true"]:not([m-hover-away]), .arcadia.aero m-menu:not([m-keyboard]) .menu-item:hover:not(.inert), .arcadia.aero m-menu[m-keyboard] .menu-item:focus { border-color: light-dark(#aecff7, #56809f); background: linear-gradient(light-dark(rgb(255 255 255 / 85%), rgb(150 200 240 / 24%)), light-dark(rgb(196 222 252 / 78%), rgb(90 150 205 / 30%))) light-dark(#eef4fb, #35495b); box-shadow: var(--w-gloss); }
+.arcadia.aero m-menu .menu-item:enabled:active:not(.inert) { border-color: light-dark(#7da2ce, #7fbdee); background: linear-gradient(light-dark(#dcebfd, #274863), light-dark(#c1dcfc, #31597c)); }
+.arcadia.aero m-menu .menu-item.confirming { border-color: light-dark(#d9a8a4, #8a4a46); background: linear-gradient(light-dark(#fff3f1, #472a2b), light-dark(#fbd9d4, #5b3232)); font-weight: 600; }
+.aero .menu-separator { height: 1px; margin: 3px 0 4px 31px; background: light-dark(#e0e0e0, #16212c); box-shadow: 0 1px 0 light-dark(#ffffff, #31414f); }
+
+.aero m-menu[m-creation] .tab-menu { position: relative; overflow: visible; width: 226px; min-width: 0; max-height: none; padding: 6px; border-radius: 7px; background: linear-gradient(var(--w-pane), var(--w-pane)) content-box, var(--w-veil), var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 6px 20px rgb(0 0 0 / 42%); }
+.arcadia.aero m-menu[m-creation] .menu-item { height: 32px; margin: 0; padding: 0 9px 0 5px; }
+.aero m-menu[m-creation] .menu-icon { width: 28px; margin-right: 7px; }
+.arcadia.aero m-menu[m-creation] .menu-icon svg { width: 20px; height: 20px; }
+.aero m-menu[m-creation] .menu-separator { margin: 0; background: light-dark(#cdd9e6, #33475a); box-shadow: none; }
+@media (max-height: 365px) { .aero m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; } }
+
+.aero m-menu .tab-menu { animation: aero-show 90ms ease-out both; }
+.aero m-menu[m-closing] .tab-menu { animation: aero-hide 120ms linear both; }
+@media (prefers-contrast: more) { .aero .menu-keys, .aero .menu-item.inert { color: inherit; } .aero .tab-menu { box-shadow: 0 0 0 1px currentColor; } }
+@media (prefers-reduced-motion: reduce) { .aero m-menu .tab-menu, .aero m-menu[m-closing] .tab-menu { animation: none; } }
