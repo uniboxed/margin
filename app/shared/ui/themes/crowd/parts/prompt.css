@@ -1,11 +1,11 @@
 /* A question, on a sign let down over the window. */
-.prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(10 12 15 / 46%); }
-.arcadia .prompt { color-scheme: dark; box-sizing: border-box; width: min(430px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 24px 22px 20px; overflow: auto; overscroll-behavior: none; border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 6px no-repeat, var(--t-sign); box-shadow: 0 0 0 1px #3a4049, 0 24px 60px rgb(0 0 0 / 42%); color: #ffffff; font: 500 15px/22px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
-.prompt-title { font-size: 22px; font-weight: 600; line-height: 28px; text-wrap: balance; }
-.prompt-text { margin: 8px 0 22px; color: #d3d7dc; }
-.prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:where(.crowd) .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: rgb(10 12 15 / 46%); }
+.arcadia:where(.crowd) .prompt { color-scheme: dark; box-sizing: border-box; width: min(430px, 100vw - 32px); max-height: calc(100vh - 32px); padding: 24px 22px 20px; overflow: auto; overscroll-behavior: none; border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 6px no-repeat, var(--t-sign); box-shadow: 0 0 0 1px #3a4049, 0 24px 60px rgb(0 0 0 / 42%); color: #ffffff; font: 500 15px/22px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
+:where(.crowd) .prompt-title { font-size: 22px; font-weight: 600; line-height: 28px; text-wrap: balance; }
+:where(.crowd) .prompt-text { margin: 8px 0 22px; color: #d3d7dc; }
+:where(.crowd) .prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .arcadia.crowd .prompt-actions .t-b { min-height: 34px; font-size: 15px; }
 .arcadia.crowd .prompt-actions .t-b.primary { order: 1; }
-.prompt-actions:has(button:nth-child(3)) { flex-direction: column; }
-@media (prefers-reduced-motion: no-preference) { .prompt { animation: crowd-lower 160ms cubic-bezier(.2, .8, .3, 1); } }
-@media (prefers-contrast: more) { .prompt-text { color: #ffffff; } }
+:where(.crowd) .prompt-actions:has(button:nth-child(3)) { flex-direction: column; }
+@media (prefers-reduced-motion: no-preference) { :where(.crowd) .prompt { animation: crowd-lower 160ms cubic-bezier(.2, .8, .3, 1); } }
+@media (prefers-contrast: more) { :where(.crowd) .prompt-text { color: #ffffff; } }

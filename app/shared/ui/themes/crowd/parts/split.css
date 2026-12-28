@@ -1,18 +1,18 @@
 /* Two pages at once: an interchange. Their joint is the map's paper with the white capsule of an interchange in it, the handle;
    the one with the keys has the line's color round it. */
 .arcadia.crowd { --m-split-gap: 10px; --pane-shadow: 0 0 0 1px var(--k-line); }
-.arcadia m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
-.arcadia m-pane[m-focused] { box-shadow: 0 0 0 3px var(--accent); }
+.arcadia:where(.crowd) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
+.arcadia:where(.crowd) m-pane[m-focused] { box-shadow: 0 0 0 3px var(--accent); }
 .arcadia.crowd:has(> .page[m-split]) .card-edge { box-shadow: none; }
-.arcadia m-divider { background: var(--frame); }
-.arcadia m-divider::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 21px); box-sizing: border-box; width: 10px; height: 42px; border: 2.5px solid var(--t-ink); border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 1px light-dark(transparent, #ffffff); opacity: 1; }
-.arcadia m-divider[m-axis="column"]::after { left: calc(50% - 21px); top: calc(50% - 5px); width: 42px; height: 10px; }
-.arcadia m-divider:is(:hover, [m-dragging])::after { background: var(--accent); }
-.arcadia m-divider:focus-visible::after { background: var(--t-out); }
-.arcadia m-divider > m-band-title { right: auto; max-width: calc(50% - 46px); box-sizing: border-box; padding: 2px 8px; border-radius: var(--k-r); background: #14171b; color: #ffffff; font: 500 13px/18px var(--k-font); opacity: 1; }
-.arcadia m-pane > m-pane-open { border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 3px #14171b, 0 0 0 4px #ffffff; color: #14171b; opacity: 1; }
-.arcadia m-pane > m-pane-open:is(:hover, [m-hover]) { background: var(--t-out); transform: none; }
-.arcadia m-pane > m-pane-open:active { background: #e0ac00; }
-.arcadia > m-drop-zone { border-radius: 0; background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 0 0 0 5px var(--accent); }
-@media (prefers-reduced-motion: reduce) { .arcadia m-pane > m-pane-open { transition: none; } }
-@media (prefers-contrast: more) { .arcadia m-pane[m-focused] { box-shadow: 0 0 0 4px var(--fg); } }
+.arcadia:where(.crowd) m-divider { background: var(--frame); }
+.arcadia:where(.crowd) m-divider::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 21px); box-sizing: border-box; width: 10px; height: 42px; border: 2.5px solid var(--t-ink); border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 1px light-dark(transparent, #ffffff); opacity: 1; }
+.arcadia:where(.crowd) m-divider[m-axis="column"]::after { left: calc(50% - 21px); top: calc(50% - 5px); width: 42px; height: 10px; }
+.arcadia:where(.crowd) m-divider:is(:hover, [m-dragging])::after { background: var(--accent); }
+.arcadia:where(.crowd) m-divider:focus-visible::after { background: var(--t-out); }
+.arcadia:where(.crowd) m-divider > m-band-title { right: auto; max-width: calc(50% - 46px); box-sizing: border-box; padding: 2px 8px; border-radius: var(--k-r); background: #14171b; color: #ffffff; font: 500 13px/18px var(--k-font); opacity: 1; }
+.arcadia:where(.crowd) m-pane > m-pane-open { border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 3px #14171b, 0 0 0 4px #ffffff; color: #14171b; opacity: 1; }
+.arcadia:where(.crowd) m-pane > m-pane-open:is(:hover, [m-hover]) { background: var(--t-out); transform: none; }
+.arcadia:where(.crowd) m-pane > m-pane-open:active { background: #e0ac00; }
+.arcadia:where(.crowd) > m-drop-zone { border-radius: 0; background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 0 0 0 5px var(--accent); }
+@media (prefers-reduced-motion: reduce) { .arcadia:where(.crowd) m-pane > m-pane-open { transition: none; } }
+@media (prefers-contrast: more) { .arcadia:where(.crowd) m-pane[m-focused] { box-shadow: 0 0 0 4px var(--fg); } }
