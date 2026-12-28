@@ -214,7 +214,7 @@
   .ui-button:enabled:active { background: var(--x-btn-down); box-shadow: none; transform: none; }
   .ui-button:focus-visible { outline: 1px dotted currentColor; outline-offset: -5px; box-shadow: var(--x-btn-on); }
   .ui-button:disabled { border-color: light-dark(#c9c7ba, #4b587f); background: light-dark(#f5f4ea, #2f3957); box-shadow: none; color: light-dark(#716f64, #9aa6ca); opacity: 1; }
-  .ui-danger { color: light-dark(#a8180c, #ffc0b5); }
+  .ui-danger { color: light-dark(#a8180c, #ffd6ce); }
   .ui-tool, .ui-tab { box-sizing: border-box; border: 1px solid transparent; border-radius: 3px; background: none; box-shadow: none; color: var(--x-ink); font-weight: 400; }
   :is(.ui-tool, .ui-tab):enabled:hover { border-color: light-dark(#c4c1ae, #6577ac); background: linear-gradient(light-dark(#fff, #42517f), light-dark(#f1efe3, #34416a)); color: var(--x-ink); }
   :is(.ui-tool, .ui-tab):enabled:active, .ui-tab.ui-on, .ui-tool.ui-on { border-color: light-dark(#98b5e2, #7f9fe8); background: light-dark(#fff, #33426f); color: var(--x-ink); transform: none; }

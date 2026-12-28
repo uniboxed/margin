@@ -27,7 +27,7 @@
 .arcadia.luna .profile-choice:focus-visible { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
 .luna .editor .actions { flex-wrap: wrap; }
 .arcadia.luna .editor .actions button { flex: 1 1 auto; min-width: 58px; padding: 3px 8px; }
-.arcadia.luna .editor .actions .delete:not(:disabled) { color: light-dark(#a8180c, #ffc0b5); }
+.arcadia.luna .editor .actions .delete:not(:disabled) { color: light-dark(#a8180c, #ffd6ce); }
 .arcadia.luna .editor .actions .delete.confirming { font-weight: 700; }
 .luna .lib-card .editor-slot { flex: none; --space-color: var(--card-color); }
 .luna .lib-card .editor { margin: 0; padding: 0; border-bottom: 1px solid var(--x-line); border-radius: 0; box-shadow: none; }
