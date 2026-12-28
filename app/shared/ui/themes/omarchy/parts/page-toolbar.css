@@ -7,7 +7,7 @@
 .arcadia:where(.omarchy) m-page-toolbar button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
 .arcadia:where(.omarchy) m-page-toolbar button:disabled { color: var(--o-muted); opacity: 0.6; }
 [m-page-toolbar=compact]:where(.omarchy) m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 24px; }
-[m-page-toolbar=compact]:where(.omarchy) m-page-toolbar [data-tool=copy] { width: 26px; margin-right: -4px; }
+[m-page-toolbar=compact]:where(.omarchy) m-page-toolbar [data-tool=copy] { width: 26px; margin: 0 -4px 0 -2px; }
 :where(.omarchy) m-page-toolbar .m-tool-stop { position: absolute; }
 :where(.omarchy) m-page-toolbar:not([m-loading]) .m-tool-stop, :where(.omarchy) m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .look:where(.omarchy) m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
