@@ -1,0 +1,17 @@
+/* An editor's status line, 26 high, flush with the tile. */
+.margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
+.arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--o-hair); }
+.arcadia.omarchy .margin-sidebar .bar .archive { position: relative; flex: none; display: flex; align-items: center; gap: 8px; width: auto; padding: 0 8px 0 12px; background: var(--o-press); font-weight: 500; }
+.margin-sidebar .bar .archive .receiving { left: 12px; right: 8px; bottom: 2px; }
+.arcadia:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive .receiving { display: none; }
+.bar-word { overflow: hidden; white-space: nowrap; }
+.bar-end { flex: none; width: 9px; height: 26px; background: var(--o-press); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.arcadia.omarchy .margin-sidebar .bar .archive:hover, .archive:hover + .bar-end { background: var(--o-line); }
+.arcadia.omarchy .margin-sidebar .bar .archive:hover { color: var(--o-bg); }
+.arcadia.omarchy .margin-sidebar .bar .archive:active, .archive:active + .bar-end { background: var(--o-block); }
+.arcadia.omarchy .margin-sidebar .bar .archive:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
+.tab-count { flex: 1; min-width: 0; overflow: hidden; padding-left: 9px; color: var(--o-muted); white-space: nowrap; text-overflow: ellipsis; }
+.tab-count[data-n="1"] .many, .tab-count:not([data-n="1"]) .one { display: none; }
+.arcadia[m-starting] .tab-count { visibility: hidden; }
+.arcadia.omarchy .margin-sidebar .bar .add { width: 36px; }
+.arcadia.creating .margin-sidebar .bar { visibility: hidden; }

@@ -1,0 +1,44 @@
+<!-- player: what plays in another tab or app, a tile of its own under the sidebar's: a monitor's box named "playing", with a
+     band of dots that moves while it plays. It isn't the position: Margin knows no time or length. Several: the rest rise over
+     the first under the pointer. -->
+    <m-if test="media">
+      <div class="mini-player" m-class:paused="{{media.paused}}">
+        <div class="mini-deck">
+          <m-for each="mediaDeck" as="track">
+            <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">
+              <span class="mini-legend" aria-hidden="true"><m-if test="track.playing">playing<m-else>paused</m-else></m-if></span><span class="mini-of" aria-hidden="true"></span>
+              <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss"><!-- icon: close --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
+              <button class="mini-info" title="{{track.title}}" aria-label="Jump to playing media" m-action="media.focus">
+                <m-if test="track.artwork">
+                  <img class="mini-art" alt="" m-icon="{{track.artwork}}">
+                  <m-else>
+                    <m-if test="track.icon">
+                      <img class="mini-art" alt="" m-icon="{{track.icon}}">
+                      <m-else><span class="mini-art letter" aria-hidden="true" m-style:--letter="{{track.color}}">{{track.letter}}</span></m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+                <span class="mini-text"><span class="mini-title">{{track.title}}</span><m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if></span>
+              </button>
+              <div class="mini-controls">
+                <m-if test="track.canPrev">
+                  <button class="mini-btn" aria-label="Previous track" m-action="media.prev"><!-- icon: prev --><svg class="fill-icon" viewBox="0 0 16 16"></svg></button>
+                  <m-else><button class="mini-btn" disabled aria-label="Previous track"><!-- icon: prev --><svg class="fill-icon" viewBox="0 0 16 16"></svg></button></m-else>
+                </m-if>
+                <button class="mini-btn" aria-label="Play or pause" m-action="media.toggle">
+                  <m-if test="track.playing"><!-- icon: pause --><svg class="fill-icon" viewBox="0 0 16 16"></svg>
+                    <m-else><!-- icon: play --><svg class="fill-icon" viewBox="0 0 16 16"></svg></m-else>
+                  </m-if>
+                </button>
+                <m-if test="track.canNext">
+                  <button class="mini-btn" aria-label="Next track" m-action="media.next"><!-- icon: next --><svg class="fill-icon" viewBox="0 0 16 16"></svg></button>
+                  <m-else><button class="mini-btn" disabled aria-label="Next track"><!-- icon: next --><svg class="fill-icon" viewBox="0 0 16 16"></svg></button></m-else>
+                </m-if>
+                <span class="mini-dots" aria-hidden="true"><svg class="dots" viewBox="0 0 384 20" aria-hidden="true"><path class="d1" d="M1 20v-4M5 20v-8M9 20v-8M13 20v-8M17 20v-8M21 20v-8M25 20v-4M29 20v-4M33 20v-4M37 20v-8M41 20v-8M45 20v-4M49 20v-4M53 20v-4M57 20v-4M61 20v-8M65 20v-4M69 20v-8M73 20v-4M77 20v-8M81 20v-8M85 20v-8M89 20v-8M93 20v-4M97 20v-4M101 20v-4M105 20v-8M109 20v-8M113 20v-8M117 20v-8M121 20v-8M125 20v-4M129 20v-8M133 20v-4M137 20v-4M141 20v-8M145 20v-4M149 20v-8M153 20v-8M157 20v-4M161 20v-4M165 20v-4M169 20v-8M173 20v-8M177 20v-8M181 20v-8M185 20v-8M189 20v-8M193 20v-4M197 20v-8M201 20v-8M205 20v-8M209 20v-8M213 20v-8M217 20v-4M221 20v-4M225 20v-4M229 20v-8M233 20v-8M237 20v-4M241 20v-4M245 20v-4M249 20v-4M253 20v-8M257 20v-4M261 20v-8M265 20v-4M269 20v-8M273 20v-8M277 20v-8M281 20v-8M285 20v-4M289 20v-4M293 20v-4M297 20v-8M301 20v-8M305 20v-8M309 20v-8M313 20v-8M317 20v-4M321 20v-8M325 20v-4M329 20v-4M333 20v-8M337 20v-4M341 20v-8M345 20v-8M349 20v-4M353 20v-4M357 20v-4M361 20v-8M365 20v-8M369 20v-8M373 20v-8M377 20v-8M381 20v-8"></path><path class="d2" d="M13 12v-8M17 12v-8M21 12v-4M41 12v-4M61 12v-4M81 12v-8M85 12v-8M105 12v-8M109 12v-8M117 12v-4M121 12v-4M173 12v-8M177 12v-4M181 12v-4M185 12v-8M189 12v-4M205 12v-8M209 12v-8M213 12v-4M233 12v-4M253 12v-4M273 12v-8M277 12v-8M297 12v-8M301 12v-8M309 12v-4M313 12v-4M365 12v-8M369 12v-4M373 12v-4M377 12v-8M381 12v-4"></path><path class="d3" d="M17 4v-4M81 4v-4M85 4v-4M105 4v-4M209 4v-4M273 4v-4M277 4v-4M297 4v-4"></path></svg></span>
+                <button class="mini-btn mini-volume" data-help="{{track.sound}}" aria-label="{{track.sound}}" m-class:muted="{{track.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="fill-icon" viewBox="0 0 16 16"></svg></button>
+              </div>
+            </div>
+          </m-for>
+        </div>
+      </div>
+    </m-if>
