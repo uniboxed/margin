@@ -675,7 +675,8 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         p = await ev(() => T.rtPanes());
         for (const [i, dv] of p.dividers.entries()) {
-          assert.ok(!dv.band && dv.height < 20 && !dv.label, `the gap above pane ${i + 1}, no band: ${dv.height} ${dv.label}`);
+          // (MS-DOS's is one frame's last line and the next one's first, with its name in it: 15 and 20.)
+          assert.ok(!dv.band && dv.height < ((id as string) === 'dos' ? 36 : 20) && !dv.label, `the gap above pane ${i + 1}, no band: ${dv.height} ${dv.label}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the gap between them');
         }
         assert.ok(near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with the gap between them: ${JSON.stringify(p.layout)}`);
