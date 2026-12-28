@@ -26,7 +26,7 @@
 .beos .preview-backdrop:not(.ready) .preview-page { background: var(--b-page); pointer-events: auto; }
 .beos .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--b-page)); }
 .beos .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
-.beos .preview-card > .b-pole { display: none; position: absolute; left: 5px; right: 5px; top: 57px; height: 5px; box-shadow: inset 0 1px 0 var(--b-l4); }
+.beos .preview-card > .b-pole { display: none; position: absolute; left: 5px; right: 5px; top: 57px; height: 5px; border-width: 1px 0 0; }
 .beos .preview-backdrop.loading:not(.quick-tab, .morphing) .preview-card > .b-pole { display: block; }
 .arcadia.beos:has(.preview-backdrop:not(.closing)) .b-tabs {
   --b-tab: var(--b-idle); --b-tab-hi: var(--b-idle-hi); --b-tab-lo: var(--b-idle-lo); --b-tab-ink: var(--b-idle-ink);

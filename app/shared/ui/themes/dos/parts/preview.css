@@ -1,0 +1,57 @@
+/* The page behind goes dim, as the letters under a pop-up did; the card is a panel of its own on the space's paper, its
+   frame's lines 9 pt at the sides and 15 under its page. It's there at once and gone at once. */
+.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --preview-dim: rgb(0 0 0 / 50%); font: 400 16px/20px var(--k-font); }
+.preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.arcadia .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: default; pointer-events: none; }
+.arcadia .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim,
+.arcadia .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.arcadia .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.preview-dim, .preview-card { position: absolute; left: round(down, clamp(0px, 11%, calc(50% - 219px)), 9px); right: round(down, clamp(0px, 11%, calc(50% - 219px)), 9px); top: round(down, clamp(0px, 8%, calc(50% - 196px)), 20px); bottom: round(down, clamp(0px, 11%, calc(50% - 196px)), 20px); }
+.preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
+.preview-card {
+  display: flex; flex-direction: column; box-sizing: border-box; padding: 0 9px 15px; pointer-events: none; box-shadow: var(--drop-shadow); color: var(--d-ink);
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px calc(100% - 12px), linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px calc(100% - 16px),
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px calc(100% - 12px), linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px calc(100% - 16px),
+    linear-gradient(var(--d-line), var(--d-line)) 2px calc(100% - 5px) / calc(100% - 4px) 1px, linear-gradient(var(--d-line), var(--d-line)) 5px calc(100% - 7px) / calc(100% - 10px) 1px,
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 13px 1px,
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 13px 1px,
+    linear-gradient(var(--d-ground), var(--d-ground)) 0 0 / 9px 100%, linear-gradient(var(--d-ground), var(--d-ground)) 100% 0 / 9px 100%, linear-gradient(var(--d-ground), var(--d-ground)) 0 100% / 100% 15px;
+  background-repeat: no-repeat;
+}
+.preview-backdrop.closing:not(.morphing) { visibility: hidden; }
+.preview-bar { position: relative; flex: none; box-sizing: border-box; height: 20px; margin: 0; padding: 0 9px; display: flex; pointer-events: auto; background: var(--d-ground); }
+/* (Where the page keeps its own title bar over the card: three rows of paper to cover it, the buttons with words in them.) */
+.preview-backdrop:not(.bare, .quick-tab) .preview-bar { height: 60px; }
+.preview-backdrop:not(.bare, .quick-tab) .pv-do { position: absolute; left: 9px; top: 20px; }
+.preview-host { flex: 0 1 auto; min-width: 0; height: 20px; padding: 0 9px; overflow: hidden; background: var(--d-cur); color: var(--d-cur-ink); white-space: nowrap; text-overflow: ellipsis; }
+.pv-do { flex: none; display: flex; }
+.preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+/* On its way out of the link and back: the whole page dimmed, its window not there yet. */
+.preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+.preview-backdrop:not(.ready) .preview-page { background: conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #0000aa 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; pointer-events: auto; }
+.preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, #aaaaaa); }
+.preview-backdrop.quick-tab .preview-page { display: none; }
+.preview-backdrop.loading .preview-page::before, .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 126px); top: calc(50% - 8px); width: 252px; height: 16px; box-shadow: 0 0 0 20px #aaaaaa; background: conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; }
+.preview-backdrop.loading .preview-page::after { width: 54px; box-shadow: none; background: #0000aa; animation: dos-run 2.2s steps(22) infinite alternate; }
+.preview-backdrop.morphing .preview-page::before, .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .preview-backdrop.loading .preview-page::after { animation: none; } }
+
+/* Quick Tab: the command box, small; what it finds has the box's own bar. */
+.arcadia .preview-backdrop.quick-tab .preview-card { --on-bar: #000000; --b-line: #aaaaaa; --b-paper: #000000; color-scheme: dark; left: round(down, max(9px, 50% - 243px), 1px); right: auto; width: min(486px, round(down, 100% - 18px, 9px)); bottom: auto; max-height: 75%; padding: 0 9px 20px; background: var(--black-box); color: #aaaaaa; pointer-events: auto; }
+.preview-backdrop.quick-tab .preview-dim { display: none; }
+.preview-backdrop.quick-tab .preview-bar { display: block; height: auto; padding: 0; background: none; }
+.preview-backdrop.quick-tab .preview-bar > .box-name:empty { visibility: hidden; }
+.preview-backdrop.quick-tab .typed { margin: 0 36px 0 18px; }
+.preview-backdrop.quick-tab .typed::before { content: ""; position: absolute; left: -9px; top: 0; width: 9px; height: 20px; background: #aaaaaa; clip-path: polygon(evenodd, 0 3px, 1px 3px, 1px 4px, 0 4px, 0 3px, 0 4px, 2px 4px, 2px 5px, 0 5px, 0 4px, 0 3px, 0 12px, 2px 12px, 2px 13px, 0 13px, 0 12px, 0 3px, 0 5px, 3px 5px, 3px 6px, 0 6px, 0 5px, 0 3px, 0 11px, 3px 11px, 3px 12px, 0 12px, 0 11px, 0 3px, 0 6px, 4px 6px, 4px 7px, 0 7px, 0 6px, 0 3px, 0 10px, 4px 10px, 4px 11px, 0 11px, 0 10px, 0 3px, 0 7px, 5px 7px, 5px 8px, 0 8px, 0 7px, 0 3px, 0 9px, 5px 9px, 5px 10px, 0 10px, 0 9px, 0 3px, 0 8px, 7px 8px, 7px 9px, 0 9px, 0 8px, 0 3px); }
+.arcadia .preview-backdrop.quick-tab .preview-close { --d-line: #aaaaaa; --d-sign: #55ff55; position: absolute; right: 9px; top: 0; background: #000000; }
+.preview-backdrop.quick-tab .hair { margin: 0 -4px; }
+.quick-options { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.arcadia .quick-option { display: grid; grid-template-columns: 26px minmax(0, 3fr) minmax(0, 2fr) auto; width: 100%; height: 20px; margin: 0; padding: 0 9px 0 10px; border: 0; border-radius: 0; background: none; color: #ffffff; font: inherit; text-align: left; white-space: nowrap; }
+.quick-option > * { min-width: 0; height: 20px; overflow: hidden; text-overflow: ellipsis; }
+.quick-option > .quick-icon { width: 16px; height: 16px; margin-top: 2px; }
+.quick-option > .quick-letter { width: 16px; height: 16px; margin-top: 2px; background: #555555; color: #ffffff; line-height: 16px; text-align: center; }
+.quick-option > :is(.quick-site, .quick-source) { padding-left: 9px; color: #aaaaaa; }
+.arcadia .quick-option:is(:hover, :focus-visible) { outline: 0; background: #00aaaa; color: #000000; }
+.arcadia .quick-option.chosen { background: var(--accent); color: var(--on-bar); }
+.quick-option:is(:hover, .chosen) > :is(.quick-site, .quick-source) { color: inherit; }

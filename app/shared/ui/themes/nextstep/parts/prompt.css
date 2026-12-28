@@ -1,0 +1,17 @@
+/* The attention panel, in the upper part of the window, never its middle. The page behind isn't dimmed. */
+.nextstep .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: flex; justify-content: center; align-items: flex-start; padding: max(16px, 22vh) 16px 16px; background: transparent; }
+.nextstep .prompt {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(372px, 100vw - 32px); max-height: calc(78vh - 16px); padding: 23px 0 12px; overflow: auto; border: 1px solid #000000; border-radius: 0;
+  background: var(--n-face); color: var(--n-fg); font: 13px/18px var(--n-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased;
+}
+.nextstep .prompt-title { display: flex; align-items: center; min-height: 48px; margin: 9px 0 0; padding: 0 16px 9px 74px; background: var(--p-sheet) 14px 0 / 48px no-repeat; font-size: 18px; line-height: 22px; }
+.nextstep .prompt-text { padding: 13px 16px 20px; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) no-repeat; text-align: center; text-wrap: balance; }
+.nextstep .prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 0 8px; }
+.nextstep .prompt-actions:has(button:nth-child(3)) { flex-direction: column; }
+.nextstep .prompt button { min-width: 88px; min-height: 24px; padding: 1px 14px 3px 12px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); outline: none; }
+.nextstep .prompt button:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; --n-so: #555555; --n-sl: #ffffff; }
+.nextstep .prompt button:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+.nextstep .prompt button:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+/* The answer Return gives, and one that can't be undone (it has no ⏎). */
+.nextstep .prompt button.primary { order: 1; }
+.nextstep .prompt button.danger { text-align: center; }

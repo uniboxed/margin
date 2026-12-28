@@ -1,0 +1,20 @@
+<!-- The address: a sunken white field; a press opens the command bar. A small raised key at its end is always there (the
+     site's own things), and Copy URL comes beside it under the pointer. -->
+<div class="address-bar">
+  <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+    <m-if test="address.host">
+      <span class="host">{{address.host}}</span>
+      <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+    </m-if>
+  </button>
+  <m-if test="address.host">
+    <span class="address-tools">
+      <button class="address-tool nx-copy" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+        <!-- icon: link --><svg class="line-icon"></svg><!-- icon: check --><svg class="line-icon copy-check"></svg>
+      </button>
+      <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+        <svg class="nx-site" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 4.5h12M1 9.5h12"/><path class="knob" d="M8 2.5h3v4H8zM3 7.5h3v4H3z"/></svg>
+      </button>
+    </span>
+  </m-if>
+</div>

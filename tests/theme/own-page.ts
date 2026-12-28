@@ -163,7 +163,7 @@ export const readOwn = (view: OwnView, box: Awaited<ReturnType<typeof openOwn>>)
   const poor = new Set<string>();
   // (Every ground under it, its own and what it lies in: a picture is judged by the colour it's given beside it, a ground that
   // goes from one colour to another by the first, where a title is. One laid over most of it by its ::before counts as its own:
-  // Mac OS X's drawer, whose ends are short of the window's.)
+  // Mac OS X's drawer, whose ends are short of the window's. A line of a frame, a few px of a gradient, is no ground.)
   const laid = (e: Element) => {
     const b = getComputedStyle(e, '::before'), most = (part: string, whole: number) => whole > 0 && parseFloat(part) >= whole * 0.75;
     return b.content !== 'none' && b.position === 'absolute' && Number(b.opacity) > 0.95 && most(b.width, e.clientWidth) && most(b.height, e.clientHeight) ? [b.backgroundColor] : [];
@@ -171,7 +171,7 @@ export const readOwn = (view: OwnView, box: Awaited<ReturnType<typeof openOwn>>)
   const judge = (at: Element, says: string, color: string, clear = 1) => {
     const grounds: string[] = [];
     let alpha = clear, picture = false;
-    for (let e: Element | null = at; e; e = up(e)) { const c = getComputedStyle(e); const from = /^linear-gradient\((?:[\w.]+deg|to [a-z ]+)?,?\s*((?:rgba?|color|oklch|oklab)\([^()]*\))/.exec(c.backgroundImage)?.[1]; grounds.unshift(c.backgroundColor, ...(from ? [from] : []), ...laid(e)); alpha *= Number(c.opacity); picture ||= c.backgroundImage.includes('url('); }
+    for (let e: Element | null = at; e; e = up(e)) { const c = getComputedStyle(e), line = /(^|\s)[0-4](\.\d+)?px/.test(c.backgroundSize.split(',')[0]); const from = !line && /^linear-gradient\((?:[\w.]+deg|to [a-z ]+)?,?\s*((?:rgba?|color|oklch|oklab)\([^()]*\))/.exec(c.backgroundImage)?.[1]; grounds.unshift(c.backgroundColor, ...(from ? [from] : []), ...laid(e)); alpha *= Number(c.opacity); picture ||= c.backgroundImage.includes('url('); }
     if (picture || alpha < 0.05) return;
     const paper = over(grounds), ink = over([...grounds, color]).map((v, i) => paper[i] + (v - paper[i]) * alpha);
     const [a, b] = [lum(ink), lum(paper)], ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

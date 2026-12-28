@@ -1,0 +1,63 @@
+/* The foot: the Library, the spaces and New on one capsule, the space in front on a lens. */
+.liquid-glass .margin-sidebar .bar { position: relative; flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; height: 42px; margin: 0 0 18px; padding: 0 4px; background: none; box-shadow: none; border: 0; }
+.arcadia.liquid-glass .margin-sidebar > .bar { z-index: 5; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
+.liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--glass-edge); }
+.liquid-glass .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 17px; background: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .margin-sidebar .bar .bar-button::before { content: none; }
+.liquid-glass .margin-sidebar .bar .bar-button:hover { background: var(--k-hover); }
+.liquid-glass .margin-sidebar .bar .bar-button:is(:active, [aria-expanded="true"]) { background: var(--k-press); }
+.liquid-glass .margin-sidebar .bar .bar-button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass .margin-sidebar .bar .bar-button svg.k-i { width: 19px; height: 19px; opacity: .8; }
+.arcadia.liquid-glass .margin-sidebar .bar .bar-button:hover svg.k-i { opacity: 1; }
+/* A download on its way: a line filling at the Library's foot. */
+.liquid-glass .receiving { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--k-line); }
+.liquid-glass .receiving::before { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--received, 0)); }
+.liquid-glass .receiving.unsure::before { transform: none; }
+.liquid-glass .spaces { display: flex; align-items: center; justify-content: center; gap: 0; min-width: 0; height: 34px; }
+.liquid-glass .margin-sidebar .chip { --dot: color-mix(in srgb, var(--k-fg) 52%, transparent); position: static; flex: 1 1 34px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 24px; max-width: 36px; height: 34px; padding: 0; background: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 34px; }
+.liquid-glass .chip-face::before { content: ""; position: absolute; inset: 2px max(0px, calc((100% - 30px) / 2)); border-radius: 15px; }
+.liquid-glass .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
+.liquid-glass .chip:not(.active):active .chip-face::before { background: var(--k-press); }
+.liquid-glass .chip.active .chip-face::before { background: var(--k-active); box-shadow: var(--k-active-shadow); }
+.liquid-glass .chip:focus-visible .chip-face::before { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .chip.m-drop-into .chip-face::before { background: color-mix(in srgb, var(--chip-color, var(--accent)) 30%, transparent); box-shadow: inset 0 0 0 2px var(--chip-color, var(--accent)); }
+.liquid-glass .chip-face::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 4px; background: var(--dot); opacity: 0; transform: scale(.4); }
+.liquid-glass .chip-icon { position: relative; display: block; font-size: 15px; line-height: 20px; }
+.liquid-glass .chip:not(.active, :hover) .chip-icon { opacity: .72; }
+/* (With no icon, a drop of its own colour.) */
+.liquid-glass .chip.iconless { --dot: var(--chip-color, var(--k-fg)); }
+.liquid-glass .chip.iconless .chip-icon { display: none; }
+.liquid-glass .chip.iconless .chip-face::after { opacity: 1; transform: none; }
+.liquid-glass .chip.making { --dot: var(--space-shown); pointer-events: none; }
+/* Too many for their icons: the one in front whole, the rest dots, each its icon under the pointer. */
+.liquid-glass .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
+.liquid-glass .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 30px; }
+.liquid-glass .spaces[m-crowded] .chip.iconless { --dot: color-mix(in srgb, var(--chip-color, var(--k-fg)) 62%, var(--k-fg)); }
+.liquid-glass .spaces[m-crowded] .chip-face::after { left: calc(50% - 2.500px); top: calc(50% - 2.500px); width: 5px; height: 5px; }
+.liquid-glass .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { opacity: 0; transform: scale(.3); }
+.liquid-glass .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 1; transform: none; }
+.arcadia.liquid-glass[m-starting] .spaces::before { content: ""; width: 96px; height: 14px; border-radius: 7px; background: var(--k-hover); }
+/* Its name over it. */
+.liquid-glass .chip-tip { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 13px; border-radius: 15px; background: var(--k-surface); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
+.liquid-glass .chip-tip:not(:has(.tip-keys)) { padding-right: 13px; }
+.liquid-glass .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.liquid-glass .tip-profile { flex: none; color: var(--k-surface-muted); font-weight: 450; }
+.liquid-glass .tip-keys { flex: none; display: flex; gap: 2px; }
+.liquid-glass .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; background: var(--k-select); color: var(--k-surface-muted); font: 550 11px/14px var(--k-font); }
+.liquid-glass .chip:is([m-hover-hint], :focus-visible) .chip-tip { visibility: visible; opacity: 1; }
+.liquid-glass .chip:active .chip-tip { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .margin-sidebar .bar .bar-button, .liquid-glass .chip-face::before { transition: background-color 140ms ease-out; }
+  .arcadia.liquid-glass .margin-sidebar .bar .bar-button svg.k-i { transition: transform 320ms var(--spring), opacity 140ms ease-out; }
+  .arcadia.liquid-glass .margin-sidebar .bar .bar-button:hover .archive-icon { transform: none; }
+  .arcadia.liquid-glass .margin-sidebar .bar .bar-button:active svg.k-i { transform: scale(.86); }
+  .arcadia.liquid-glass .margin-sidebar .bar .add[aria-expanded="true"] svg.k-i { transform: rotate(45deg); }
+  .liquid-glass :is(.chip-icon, .chip-face::after) { transition: transform 260ms var(--spring), opacity 160ms ease-out; }
+  .liquid-glass .chip-tip { transition: opacity 120ms ease-out; }
+  .liquid-glass .chip[m-hover-hint] .chip-tip { transition: opacity 120ms ease-out 470ms, visibility 0s linear 470ms; }
+  .liquid-glass .receiving::before { transition: transform 450ms linear; }
+  .liquid-glass .receiving.unsure::before { animation: glass-breathe 1.1s ease-in-out infinite alternate; }
+}
+@keyframes glass-breathe { from { opacity: .35; } to { opacity: 1; } }

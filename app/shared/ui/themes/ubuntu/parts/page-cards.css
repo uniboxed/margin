@@ -1,9 +1,9 @@
-/* What stands in a page's place: on the dark ground of the loader, so its words and buttons are light. */
+/* What stands in a page's place: on the loader's ground, as light or dark as that is. */
 @layer margin-page-cards {
-  .ui-button { min-height: 34px; padding: 5px 16px; border: 0; border-radius: 6px; background: rgb(247 247 247 / 14%); color: #ffffff; box-shadow: none; font: 600 14px/20px var(--k-font); opacity: 1; }
-  .ui-button:hover { background: rgb(247 247 247 / 24%); }
-  .ui-button:active { background: rgb(247 247 247 / 34%); }
+  .ui-button { min-height: 34px; padding: 5px 16px; border: 0; border-radius: 6px; background: light-dark(rgb(0 0 0 / 9%), rgb(247 247 247 / 14%)); color: light-dark(#1f1f1f, #ffffff); box-shadow: none; font: 600 14px/20px var(--k-font); opacity: 1; }
+  .ui-button:hover { background: light-dark(rgb(0 0 0 / 15%), rgb(247 247 247 / 24%)); }
+  .ui-button:active { background: light-dark(rgb(0 0 0 / 22%), rgb(247 247 247 / 34%)); }
   .ui-button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; box-shadow: none; }
-  [m-restore-detail] { color: rgb(247 247 247 / 80%); font: 473 14px/20px var(--k-font); opacity: 1; }
+  [m-restore-detail] { color: light-dark(rgb(61 61 61 / 88%), rgb(247 247 247 / 80%)); font: 473 14px/20px var(--k-font); opacity: 1; }
   [m-slow-label] { padding: 6px 16px; border-radius: 16px; background: rgb(0 0 0 / 90%); color: #f2f2f2; box-shadow: none; font: 473 14px/20px var(--k-font); }
 }

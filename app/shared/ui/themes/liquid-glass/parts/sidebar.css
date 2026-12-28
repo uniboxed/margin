@@ -1,0 +1,47 @@
+/* The panel's own column. What stands at its two ends (buttons, address, favorites; player, spaces) floats over the list,
+   which goes on under them for --under and fades. */
+.liquid-glass .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); background: none; color: var(--fg); -webkit-font-smoothing: antialiased; }
+.liquid-glass[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.liquid-glass .margin-sidebar > :is(.top, .address-bar, .favorites, .favorites-drop, .mini-player, .release-slot, .downloads-slot, .bar) { position: relative; z-index: 2; }
+.liquid-glass .margin-sidebar .space-pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: calc(-1 * var(--under)) 0; }
+.liquid-glass .downloads-slot { flex: none; --download-r: 14px; }
+/* (A slide between spaces, cut to the panel.) */
+.liquid-glass .margin-sidebar.m-swiping { overflow: clip; }
+.arcadia.liquid-glass:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { clip-path: inset(var(--panel-in) round var(--panel-r)); }
+.liquid-glass .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.liquid-glass .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.liquid-glass.creating .margin-sidebar .space-pane { display: none; }
+
+/* Out over the page: the panel is the sidebar, on the ground (nothing of the page is Margin's to bend). */
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  --pad: 10px; top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); background: var(--ground);
+  box-shadow: var(--panel-edge), var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
+}
+.arcadia.liquid-glass[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.liquid-glass[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.liquid-glass[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
+.arcadia.liquid-glass.m-resizing .margin-sidebar { transition: none; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; opacity: var(--k-ground); pointer-events: none;
+  background: radial-gradient(120% 46% at 8% 2%, color-mix(in srgb, var(--glow-a) 46%, transparent) 0, transparent 74%), radial-gradient(125% 44% at 14% 100%, color-mix(in srgb, var(--glow-c) 40%, transparent) 0, transparent 74%);
+}
+/* …over a space's own background, the same sheet over it as docked (above the background Margin draws in it, under the rows). */
+.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  --part: calc(100% * var(--m-space-blend, 0)); content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(color-mix(in srgb, var(--panel-fill) var(--part), transparent) 0 100%), var(--ground); pointer-events: none;
+}
+.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar::after { --part: calc(100% * (1 - var(--m-space-blend, 0))); }
+/* Under the Library: it gives way as that comes in. */
+.arcadia.liquid-glass:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px)); }
+.arcadia.liquid-glass[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }
+.arcadia.liquid-glass[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+.arcadia.liquid-glass.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+/* Its edge, to make it wider: a short grip in the gap to the page. */
+.liquid-glass .resizer { position: absolute; z-index: 3; top: 0; right: -2px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.liquid-glass[data-side="right"] .resizer { right: auto; left: -2px; }
+.liquid-glass .resizer::after { content: ""; position: absolute; left: 4px; top: calc(50% - 28px); width: 4px; height: 56px; border-radius: 2px; background: var(--k-fg); opacity: 0; }
+.liquid-glass .resizer:is(:hover, .m-resizing)::after { opacity: .34; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.liquid-glass:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .resizer::after { transition: opacity 120ms ease-out; } }
+@media (prefers-reduced-motion: reduce) { .liquid-glass .margin-sidebar { transition: none !important; } }

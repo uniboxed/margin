@@ -41,7 +41,7 @@
   .platinum .preview-backdrop.loading .preview-page::after { animation: none; }
 }
 /* No bar of the window's own to cover: the card may be as tall as the page. */
-.platinum .preview-backdrop.bare:not(.quick-tab) > :is(.preview-dim, .preview-card) { top: calc(12px - var(--m-bar-height, 0px)); bottom: 14px; }
+.platinum .preview-backdrop.bare:not(.quick-tab) > .preview-card, .platinum .preview-backdrop.bare:not(.quick-tab, .morphing) > .preview-dim { top: calc(12px - var(--m-bar-height, 0px)); bottom: 14px; }
 /* Quick Tab's finds, a list under its field. */
 .platinum .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
 .platinum .quick-options { overflow-y: auto; pointer-events: auto; background: var(--o-list); }

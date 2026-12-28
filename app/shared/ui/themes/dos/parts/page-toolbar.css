@@ -1,0 +1,32 @@
+/* Margin's toolbar over the page: one more line of its frame, its signs in brackets, the address on the command line's black. */
+m-page-toolbar { --m-toolbar-background: var(--d-ground); --m-toolbar-color: var(--d-ink); }
+.arcadia m-page-toolbar { border: 0; border-radius: 0; box-shadow: inset 0 -1px var(--d-line); font: 400 16px/20px var(--k-font); }
+.arcadia.dos m-page-toolbar button { width: 34px; height: 20px; gap: 0; padding: 0; border-radius: 0; background: none; color: var(--d-sign); font: inherit; }
+.arcadia.dos m-page-toolbar button:not(.m-tool-url)::before { content: ""; flex: none; width: 9px; height: 20px; background: var(--d-line); clip-path: var(--s-open); }
+.arcadia.dos m-page-toolbar button:not(.m-tool-url)::after { content: ""; flex: none; width: 9px; height: 20px; background: var(--d-line); clip-path: var(--s-shut); }
+.arcadia m-page-toolbar button svg, .arcadia m-page-toolbar button svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.arcadia.dos m-page-toolbar button[data-tool=reload] { position: relative; }
+.arcadia.dos m-page-toolbar .m-tool-stop { position: absolute; left: 9px; }
+.arcadia m-page-toolbar:not([m-loading]) .m-tool-stop,
+.arcadia m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.arcadia.dos m-page-toolbar button:is(:enabled:hover, :focus-visible, [aria-expanded=true], [aria-busy=true]) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia.dos m-page-toolbar button:enabled:active { background: var(--d-press); color: var(--d-press-ink); }
+.arcadia.dos m-page-toolbar button:is(:enabled:hover, :focus-visible, [aria-expanded=true], [aria-busy=true], :enabled:active)::before,
+.arcadia.dos m-page-toolbar button:is(:enabled:hover, :focus-visible, [aria-expanded=true], [aria-busy=true], :enabled:active)::after { background: currentColor; }
+.arcadia.dos m-page-toolbar button[m-nowhere] { opacity: 1; color: var(--d-off); }
+/* The address: white on black, as the command line. */
+.arcadia.dos m-page-toolbar .m-tool-url, .arcadia.dos [m-page-toolbar=compact] m-page-toolbar .m-tool-url { width: auto; height: 20px; padding: 0 9px; background: var(--d-dos); box-shadow: none; color: var(--d-dos-ink); font: inherit; }
+/* Copied: a check in the link's place. */
+.arcadia.dos m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.arcadia.dos m-page-toolbar button[data-tool="copy"]:not([m-copied]) svg.k-i > g:nth-child(2), .arcadia.dos m-page-toolbar button[data-tool="copy"][m-copied] svg.k-i > g:nth-child(1) { opacity: 0; }
+.arcadia.dos m-page-toolbar button[data-tool="copy"][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; }
+/* Developer Mode's: the black screen, its address the whole of it. */
+.arcadia m-page-toolbar[m-developer] { --m-toolbar-background: var(--d-dos); --m-toolbar-color: var(--d-dos-ink); gap: 0; padding: 0 9px 0 0; background-image: none; }
+.arcadia.dos m-page-toolbar[m-developer] button { --d-line: var(--d-dos-dim); --d-sign: light-dark(#008200, #55ff55); }
+.arcadia.dos m-page-toolbar[m-developer] .m-tool-url { gap: 9px; padding: 0 18px; }
+.arcadia.dos m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 9px; }
+/* Margin's bar over a browser's own window (Windows): the same line, the page's title bright. */
+.arcadia m-chrome-bar { gap: 9px; padding: 0 9px; border-radius: 0; background: var(--d-ground); box-shadow: inset 0 -1px var(--d-line); color: var(--d-ink); font: 400 16px/20px var(--k-font); }
+.arcadia m-chrome-title { padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); font-weight: 400; }
+.arcadia m-chrome-host { padding: 0; border-radius: 0; background: none; color: var(--d-dim); font: inherit; opacity: 1; }
+.arcadia[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }

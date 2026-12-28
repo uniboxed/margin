@@ -1,11 +1,35 @@
 /* The site's panel, after Chrome's own page info on a tablet: joined buttons on top, then lists of soft rows. */
+.arcadia.material m-site-panel { --tool-bg: var(--sc-high); --tool-fg: var(--on-surface); box-sizing: border-box; overscroll-behavior: none; border-radius: 24px; background: var(--sc-high); color: var(--on-surface); box-shadow: var(--elev-3); }
+.arcadia.material m-site-panel button[hidden], .arcadia.material .site-card .site-origin[hidden] { display: none; }
+.arcadia.material m-site-panel [data-tool="extensions"]::after { content: ""; width: 7px; height: 7px; margin-left: auto; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .7; }
+.arcadia.material .site-card strong { flex: none; display: block; opacity: 1; }
+.arcadia.material .site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.material .site-card .site-actions { grid-auto-flow: column; }
+.arcadia.material .site-card .site-actions + .site-actions { margin-top: 6px; }
+.arcadia.material .site-card :is(section, footer) button { justify-content: center; box-sizing: border-box; }
+.arcadia.material .site-card .site-actions svg { width: 21px; height: 21px; }
+.arcadia.material .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.arcadia.material .site-card .site-manage { grid-column: 1 / -1; }
+.arcadia.material .site-tiles > div { position: relative; }
+.arcadia.material .site-card .site-pin { color: var(--on-surface-variant); font-size: 15px; font-weight: 600; }
+.arcadia.material .site-card .site-pin m-ext-icon { width: 22px; height: 22px; }
+.arcadia.material .site-card .site-tiles button[data-tool="pin"] { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sc-high); }
+.arcadia.material .site-tiles [data-tool="pin"] svg { width: 13px; height: 13px; }
+.arcadia.material .site-setting > * { pointer-events: none; }
+.arcadia.material .site-setting small { padding: 0; opacity: 1; font-weight: 450; line-height: 17px; }
+.arcadia.material .site-setting svg { flex: none; box-sizing: border-box; }
+.arcadia.material .site-card .site-setting[aria-pressed]::after { content: none; }
+.arcadia.material .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.arcadia.material .site-card .site-host { display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-width: 0; font-size: 13px; font-weight: 600; }
+.arcadia.material .site-host svg { flex: none; width: 15px; height: 15px; }
+.arcadia.material .site-card .site-origin { padding: 10px 4px 2px; color: var(--on-surface-variant); font-size: 13px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+.arcadia.material m-site-panel[m-pointed]::after { content: ""; position: absolute; left: clamp(20px, var(--tip) - 9px, 100% - 38px); top: -8px; width: 18px; height: 9px; background: var(--sc-high); clip-path: polygon(50% 0, 100% 100%, 0 100%); pointer-events: none; }
 @layer margin-site-panel {
-  :host { width: min(292px, 100vw - 12px); padding: 14px; font-size: 14px; background: var(--sc-high); }
-  :host::before,
-:host::after { --surface: var(--sc-high); }
+  :host { width: min(256px, 100vw - 12px); padding: 8px; font-size: 14px; background: var(--sc-high); }
+  :host.site-card { width: min(300px, 100vw - 12px); padding: 14px; }
   .ui-bar { display: none; }
   .ui-heading { padding: 14px 4px 8px; font: 600 14px/20px var(--k-font); }
-  section.site-actions { gap: 3px; }
+  section.site-actions { gap: 3px; margin: 0; }
   .site-actions button { height: 44px; padding: 0; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
   .site-actions button:first-child { border-radius: 22px 8px 8px 22px; }
   .site-actions button:last-child { border-radius: 8px 22px 22px 8px; }
@@ -15,12 +39,12 @@
   .site-tiles button.site-manage { height: 40px; background: var(--secondary-container); color: var(--on-secondary-container); }
   .site-tiles [data-tool="pin"] { background: var(--primary); color: var(--on-primary); }
   /* A list of its own surfaces, the ends rounder, as the sidebar's. */
-  .ui-row { width: 100%; height: 40px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); }
+  .ui-row { width: 100%; height: 40px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--panel-item); }
   strong + .ui-row { border-radius: 18px 18px 6px 6px; }
   div > div:last-of-type > .ui-row { border-radius: 6px 6px 6px 18px; }
   div:not(.site-tiles) > div > [data-tool="pin"] { width: 40px; height: 40px; }
-  .ui-row:enabled:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
-  button.site-setting { gap: 12px; height: 56px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); font-size: 14px; font-weight: 600; }
+  .ui-row:enabled:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--panel-item)); }
+  button.site-setting { gap: 12px; height: 56px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--panel-item); font-size: 14px; font-weight: 600; }
   strong + button.site-setting { border-radius: 18px 18px 6px 6px; }
   button.site-setting:has(+ footer) { border-radius: 6px 6px 18px 18px; }
   .site-setting small { color: var(--on-surface-variant); font-size: 12.5px; }

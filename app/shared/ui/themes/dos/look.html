@@ -1,0 +1,8 @@
+<!-- MS-DOS's own small pieces for the places every look on Arcadia's window has (looks/parts.html). -->
+<!-- part: controls -->
+<!-- (Set into the frame's line, as signs in brackets.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button sg" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><i>[</i><b>■</b><i>]</i></button>
+  <button class="window-button sg" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><i>[</i><b>↓</b><i>]</i></button>
+  <button class="window-button sg" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><i>[</i><b class="grow">↑</b><b class="shrink">↕</b><i>]</i></button>
+</m-window-controls>

@@ -8,7 +8,7 @@
 .material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 16px; color: inherit; opacity: 1; visibility: visible; }
 .material .margin-sidebar .space-title > .title-chevron { width: 26px; height: 26px; border-radius: 13px; }
 .material .margin-sidebar .space-title > .title-more { margin-left: auto; }
-.material .margin-sidebar .space-title svg.k-i { width: 20px; height: 20px; pointer-events: none; }
+.arcadia.material .margin-sidebar .space-title :is(.title-more, .title-chevron) svg.k-i { width: 20px; height: 20px; pointer-events: none; }
 .material .margin-sidebar .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .material .margin-sidebar .space-title > button:hover { background: var(--state); }
 .material .margin-sidebar .space-title > button:active { border-radius: 9px; background: var(--state-press); }

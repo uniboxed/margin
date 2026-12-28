@@ -1,0 +1,38 @@
+/* Favorites: one tray of glass, as the Dock is, the pictures large on it; the one in front on a lens, a dot under each that
+   is open. */
+.liquid-glass .favorites {
+  --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 2px) / var(--fav-cols, 3) - .1px); --fewer: calc((100% - (var(--fav-few, 3) - 1) * 2px) / var(--fav-few, 3) - .1px);
+  position: relative; flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 46px - 2px - 100%) * 999)), 1fr)); gap: 2px;
+  max-height: 238px; padding: 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 19px; background: var(--glass); box-shadow: var(--glass-edge);
+}
+.liquid-glass .favorite-tile { position: relative; display: grid; place-items: center; min-width: 0; height: var(--k-tile); border-radius: 15px; background: none; box-shadow: none; color: var(--k-fg); outline: 0; }
+.liquid-glass .favorite-tile > .avatar { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; }
+.liquid-glass .favorite-tile > .avatar.app { width: 30px; height: 30px; border-radius: 0; }
+.liquid-glass .favorite-tile > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 24%), transparent), var(--letter-ground); color: #ffffff; font: 650 13px/1 var(--k-font); }
+.liquid-glass .favorite-tile:hover { background: var(--k-hover); }
+.liquid-glass .favorite-tile:active { background: var(--k-press); }
+.liquid-glass .favorite-tile.active, .liquid-glass .favorite-tile.active:hover { background: var(--k-active); box-shadow: var(--k-active-shadow); }
+.liquid-glass .favorite-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .favorite-tile.open::after { content: ""; position: absolute; left: calc(50% - 2px); bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: var(--k-fg); opacity: .5; }
+.liquid-glass .favorite-tile.active::after { opacity: .8; }
+.liquid-glass .favorite-tile.muted > .avatar { opacity: .55; }
+.liquid-glass .favorite-tile > .drift-dot { position: absolute; left: calc(50% + 9px); top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 1.500px light-dark(#ffffff, #33343b); }
+/* Playing: a small speaker at its picture's corner; a press mutes it. */
+.liquid-glass .favorite-tile > .fav-sound { position: absolute; left: calc(50% - 25px); top: 1px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 11px; background: none; color: var(--k-fg); outline: 0; }
+.arcadia.liquid-glass .margin-sidebar .fav-sound svg.k-i { width: 13px; height: 13px; }
+.liquid-glass .fav-sound:not(.muted) .k-off, .liquid-glass .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.liquid-glass .favorite-tile > .fav-sound:is(:hover, :focus-visible) { background: var(--k-field-hover); box-shadow: 0 0 0 .5px var(--k-line); }
+.liquid-glass .favorite-tile > .fav-sound:active { background: var(--k-press); }
+.liquid-glass .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent), var(--glass-edge); }
+/* None yet: while a tab is dragged, a tray to drop it in, over the list's top. */
+.liquid-glass .favorites-drop { display: none; }
+.arcadia.liquid-glass:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.liquid-glass .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: 19px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-line), var(--glass-edge); }
+.liquid-glass .favorites-drop.m-drop-into .favorites-drop-zone { background: color-mix(in srgb, var(--accent) 16%, var(--k-surface)); box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass.creating .margin-sidebar .favorites { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass .favorite-tile { transition: background-color 140ms ease-out; }
+  .liquid-glass .favorite-tile > .avatar { transition: transform 320ms var(--spring), opacity 140ms ease-out; }
+  .arcadia.liquid-glass:not(.m-dragging) .favorite-tile:hover > .avatar { transform: scale(1.12); }
+  .liquid-glass .favorite-tile:active > .avatar { transform: scale(.94); }
+}

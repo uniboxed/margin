@@ -41,7 +41,7 @@ fields next to each other are the same size, and the line of the page's strip ne
 | Red `#e0201b` | what's in front, chosen, on; and what can't be undone |
 | Blue `#1746a8` | what opens or does something: the main button, a folder, a command |
 | Yellow `#ffd20a` | what sounds, waits, asks or is pressed; searches |
-| The space's color | the plane beside the space's name, and Create a Space. Nowhere else, so any color fits |
+| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits |
 
 White is read on red and blue, black on yellow (4.5 : 1 or more). Red and blue as *words* are darker on white (`#b3120e`,
 `#1746a8`) and lighter on the dark paper (`#ff8f88`, `#8fb0ff`).

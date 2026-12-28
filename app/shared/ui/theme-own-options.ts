@@ -6,7 +6,9 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight'
+  | 'workspace' | 'display' // (NeXTSTEP's)
+  | 'lines' | 'keys'; // (MS-DOS's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -111,6 +113,30 @@ const DAYS = [
   ['white', 'White', 'ffffff000000636363f5f5f5ebebebe0e0e0c7c7c7d1d1d19494946e6e6e0100006f6e6e2a2a2a2b2a2a3a3a3a4a4a4a2e2e2e3e3e3e1a1a1af2f3e1eff0dee7e8d6d4d6c4c8c9b7757664d4d4ccbabab2a0a09785867dcdcdc5000000'],
 ] as const;
 
+// ---- NeXTSTEP's ----------------------------------------------------------------------------------------------------------
+
+/** The four grays of the first of its screens, for each color the theme writes (its words stay read: second ones take the first's). */
+const GRAYS = Object.fromEntries(([
+  ['#000000', '#1d1d2a #121224 #22244b #22223a #23233a #1a1a26 #111122 #064881 #6b4d28 #7a0000 #333333 #444444'],
+  ['#555555', '#3b3b4c #2e2e3e #26263a #62627a #33333f #333344 #334444 #443355 #444455 #55556a #7a7a96 #8a6636'],
+  ['#aaaaaa', '#77778a #8c8ca0 #8c8c8c #5c5c78 #575767 #aaaab7 #888896 #a4a4bc #b08c5c #00cc33'],
+  ['#ffffff', '#c4c4d2 #d4d4d4 #d6d6e2 #dcdce8 #e4e4e4 #f0d9b0 #d9bb8a #cda874 #7db8f0 #ffb0b0 #00ff33'],
+] as const).flatMap(([gray, of]) => of.split(' ').map((c) => [c, gray])));
+/** A color of a picture as gray as it looks, its lights and darks a little further apart. */
+const asGray = (hex: string) => { const c = hexToRgb(hex)!, v = Math.min(1, Math.max(0, (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b - 0.5) * 1.25 + 0.5)); return rgbToHex({ r: v, g: v, b: v }); };
+/** Everything it draws in those four: its colors, its pictures (kept in the sheet, as SVG), the sites' icons. Pages keep theirs. */
+const megaPixel = (css: string) => `${css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, v: string) => (v.includes('data:') ? all : `${name}:${paintText(v, (c) => GRAYS[c] ?? c)}`))
+  .replace(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/g, (_, svg: string) => `data:image/svg+xml;base64,${btoa(paintText(atob(svg), asGray))}`)}
+.arcadia.nextstep{--n-ground-light:#555555;--n-ground-dark:#000000;--k-to-light:#555555;--k-to-dark:#000000;--frame-own:light-dark(#555555,#000000)}.nextstep :is(img,.avatar.letter){filter:grayscale(1) contrast(1.25)}`;
+/** Its workspace in one color, whatever the space's. */
+const workspace = (light: string, dark: string) => (css: string) => `${css}.arcadia.nextstep{--n-ground-light:${light};--n-ground-dark:${dark};--n-to-light:${light};--n-to-dark:${dark}}`;
+/** Its Dock not beside the page: the page has the column's room. */
+const docked = '.arcadia.nextstep:not([data-sidebar="hidden"],[data-sidebar="peek"],[m-sidebar-fixed])';
+const noColumn = `${docked}{--k-side:0px;--card-far:1px}`;
+const inSidebar = `${noColumn}${docked} .margin-sidebar>.side{position:static;order:1;display:block;width:auto;flex:none;transform:none!important;translate:none!important}${docked} .margin-sidebar>.nx-viewer{order:2}
+${docked} .margin-sidebar>.side>.docked-only{display:none}${docked} .favorites{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));max-height:128px}
+${docked}:is(.library-open,[m-library-swipe]) .margin-sidebar>.side{opacity:max(0,calc(1 - var(--lib-p)/.55))!important}${docked}.library-open:not([m-library-swipe]) .margin-sidebar>.side{visibility:hidden!important}`;
+
 const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   arcadia: [front('White', '--active')],
   pixel: [
@@ -161,8 +187,13 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('icons', 'Their icons', (css) => `${css}.omarchy .margin-sidebar .chip:not(.iconless) :is(.chip-n,.chip-front){display:none}.omarchy .margin-sidebar .chip:not(.iconless) .chip-icon{display:block;font-size:13px}.omarchy .margin-sidebar .chip.active:not(.iconless){box-shadow:inset 0 -2px var(--o-fg)}`)] },
   ],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250], [0.035, 255])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27], [0.06, 45])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195], [0.055, 75])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150], [0.055, 170])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5], [0.05, 335]))] }],
+  nextstep: [
+    { id: 'workspace', name: 'Workspace', help: 'What lies behind the windows.', choices: [own(null, 'From the space'), own('slate', 'Slate', workspace('#555577', '#23233a')), own('gray', 'Gray', workspace('#555555', '#262626'))] },
+    { id: 'display', name: 'Display', help: 'MegaPixel: four grays, as on the first of its screens.', choices: [own(null, 'Color'), own('grays', 'MegaPixel', megaPixel)] },
+    { id: 'dock', name: 'Dock', choices: [own(null, 'Beside the page'), own('sidebar', 'In the sidebar', (css) => css + inSidebar), own('none', 'Hidden', (css) => `${css}${noColumn}.arcadia.nextstep .margin-sidebar>.side{display:none!important}`)] },
+  ],
   macintosh: [
-    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#0a1420', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#20261a', '#ffffff': '#b4bfa0' }, '.72', '.79) .045 121')] },
+    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#02060a', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#040603', '#ffffff': '#d6e0c4' }, '.86', '.89) .039 123')] },
     { id: 'pattern', name: 'Desktop pattern', help: 'Between the windows, and in an empty space.', choices: [own(null, 'Each space its own'), ...['Gray', 'Light', 'Dark', 'Dots', 'Rain', 'Brick', 'Scale', 'Tile'].map((name) => own(name.toLowerCase(), name, (css) => `${css}.arcadia.macintosh.macintosh.macintosh,.macintosh :is(.mac-desk,.launcher-ground)[data-pattern][data-pattern]{--desk:var(--p-${name === 'Gray' ? 'desk' : name.toLowerCase()})}`))] },
     { id: 'sites', name: 'Icons', help: 'Of sites and apps, and the signs of spaces.', choices: [own(null, 'Black and white'), own('color', 'In their colors', (css) => `${css}.macintosh :is(.avatar:not(.letter),.mac-sign,.opening-icon,m-pane-loader>img,.menu-icon svg){filter:none!important;mix-blend-mode:normal!important}.macintosh .mac-sign{background:none;color:inherit}.macintosh .mac-sign::after{content:none}`)] },
   ],
@@ -199,11 +230,32 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
+  dos: [
+    { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
+      mono('green', 'Mono green', '#55ff55', '#00aa00', '#005500'), mono('amber', 'Mono amber', '#ffb000', '#b87800', '#5c3c00'), mono('white', 'Mono white', '#ffffff', '#aaaaaa', '#555555')] },
+    { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
+    { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
+  ],
 };
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`
   + `.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"],[data-sidebar="peek"]) .margin-sidebar>.dock{left:auto;right:10px}${DOCKED} .dock-fit{flex:0 1 auto}${DOCKED} .dock-fits{height:auto}`;
+/** A text screen's rows, this many px high. */
+function lines(px: number) {
+  return (css: string) => decl(css, ['--k-row', '--row-h'], () => `${px}px`);
+}
+/** Turbo Pascal's screen: white lines, yellow letters, a gray bar, a green pointer, red keys on gray. In light mode the paper stays white. */
+function turbo(css: string) {
+  const to = { ink: '#000000,#ffff55', line: '#0000aa,#ffffff', head: '#0000aa,#55ffff', strong: '#0000aa,#ffffff', dim: '#555555,#aaaaaa', off: '#aaaaaa,#5555ff', sign: '#008200,#55ff55', cur: '#aaaaaa,#aaaaaa', 'cur-ink': '#0000aa,#0000aa', hov: '#00aa00,#00aa00', 'hov-ink': '#000000,#000000', many: '#aa0000,#55ffff' };
+  return `${css}.arcadia.dos:not([m-background]),.arcadia.dos:not([m-background]) [data-paper]:not([m-grounded]){--d-paper:light-dark(#ffffff,#0000aa)!important;${Object.entries(to).map(([k, v]) => `--d-${k}:light-dark(${v})!important;`).join('')}--d-key-bg:#aaaaaa;--d-key-ink:#840000}`;
+}
+/** A screen of one ink, dark whatever the Mac is: bright for letters and the bar, `mid` for lines, papers and the pointer. */
+function mono(value: string, name: string, bright: string, mid: string, low: string): Choice {
+  const to = (all: string, hexes: string[]) => Object.fromEntries(hexes.map((h) => [h, all]));
+  return { value, name, paint: swap({ ...to(bright, ['#55ffff', '#55fffe', '#ffffff', '#fffffe', '#ffff55', '#55ff55']), ...to(mid, ['#aaaaaa', '#00aaaa', '#00aa00', '#5555ff']), ...to(low, ['#555555', '#2a2a2a', '#004444']), ...to('#000000', ['#0000aa', '#aa0000', '#aa00aa', '#aa5500', '#840000']) }),
+    css: (css) => css.replace(/light-dark\(\s*(#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/gi, '$2') };
+}
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
   return (css: string) => css.replace(/(\.arcadia\.fluent \.margin-sidebar::before\{[^}]*?background:)([^;}]*)/, (_, head, v: string) => head + (times ? v.replace(/(\d+)%(?=,\s*transparent\)|\))/g, (all, n) => (Number(n) < 20 ? `${Number(n) * times}%` : all)) : 'none'));
