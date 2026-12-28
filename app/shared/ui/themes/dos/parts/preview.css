@@ -38,7 +38,7 @@
 @media (prefers-reduced-motion: reduce) { .preview-backdrop.loading .preview-page::after { animation: none; } }
 
 /* Quick Tab: the command box, small; what it finds has the box's own bar. */
-.arcadia .preview-backdrop.quick-tab .preview-card { --b-line: #aaaaaa; --b-paper: #000000; color-scheme: dark; left: round(down, max(9px, 50% - 243px), 1px); right: auto; width: min(486px, round(down, 100% - 18px, 9px)); bottom: auto; max-height: 75%; padding: 0 9px 20px; background: var(--black-box); color: #aaaaaa; pointer-events: auto; }
+.arcadia .preview-backdrop.quick-tab .preview-card { --on-bar: #000000; --b-line: #aaaaaa; --b-paper: #000000; color-scheme: dark; left: round(down, max(9px, 50% - 243px), 1px); right: auto; width: min(486px, round(down, 100% - 18px, 9px)); bottom: auto; max-height: 75%; padding: 0 9px 20px; background: var(--black-box); color: #aaaaaa; pointer-events: auto; }
 .preview-backdrop.quick-tab .preview-dim { display: none; }
 .preview-backdrop.quick-tab .preview-bar { display: block; height: auto; padding: 0; background: none; }
 .preview-backdrop.quick-tab .preview-bar > .box-name:empty { visibility: hidden; }
@@ -53,5 +53,5 @@
 .quick-option > .quick-letter { width: 16px; height: 16px; margin-top: 2px; background: #555555; color: #ffffff; line-height: 16px; text-align: center; }
 .quick-option > :is(.quick-site, .quick-source) { padding-left: 9px; color: #aaaaaa; }
 .arcadia .quick-option:is(:hover, :focus-visible) { outline: 0; background: #00aaaa; color: #000000; }
-.arcadia .quick-option.chosen { background: #55ffff; color: #000000; }
+.arcadia .quick-option.chosen { background: var(--accent); color: var(--on-bar); }
 .quick-option:is(:hover, .chosen) > :is(.quick-site, .quick-source) { color: inherit; }

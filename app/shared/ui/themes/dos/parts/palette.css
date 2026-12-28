@@ -20,7 +20,7 @@
 .arcadia .palette .site-hint:hover { color: #ffffff; }
 
 /* The list, as DIR has it: 27 columns of name, ten of kind, the rest its site and what Enter does. */
-.palette > .heads, .palette .result { display: grid; grid-template-columns: 26px minmax(0, 27fr) 90px minmax(0, 32fr) auto auto; padding: 0 9px 0 10px; height: 20px; white-space: nowrap; }
+.palette > .heads, .palette .result { display: grid; grid-template-columns: 26px minmax(0, 27fr) 90px minmax(0, 37fr); padding: 0 9px 0 10px; height: 20px; white-space: nowrap; }
 .palette > .heads { flex: none; }
 .palette .h-name { grid-column: 2; }
 .palette > .results { flex: 0 1 auto; min-height: calc(min(8, var(--m-results-floor, 0)) * 20px); overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; }
@@ -32,15 +32,16 @@
 .palette .result > .kind { color: #aaaaaa; }
 .kind > i { display: none; }
 [data-kind="tab"] .k-tab, [data-kind="pin"] .k-pin, [data-kind="app"] .k-app, [data-kind="archive"] .k-archive, [data-kind="history"] .k-history, [data-kind="url"] .k-site, .result:is(.look, [data-kind="search"], [data-kind="suggestion"]) .k-look, [data-kind="go"]:not(.look) .k-site { display: inline; }
-.palette .result > .detail { color: #aaaaaa; }
-.palette .result > .badge { margin-left: 18px; color: #aaaaaa; }
-.palette .result:is([data-kind="history"], [data-kind="app"], .look) > .badge { display: none; }
+.palette .rest { display: flex; }
+.palette .rest > .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #aaaaaa; }
+.palette .rest > .badge { flex: none; margin-left: 18px; color: #aaaaaa; }
+.palette .result:is([data-kind="history"], [data-kind="app"], .look) .badge { display: none; }
 .arcadia .palette .row-x { width: 27px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; visibility: hidden; }
-.palette .result:is(:hover, [aria-selected="true"]) > .row-x { visibility: visible; }
+.palette .result:is(:hover, [aria-selected="true"]) .row-x { visibility: visible; }
 .palette .result:hover { background: #00aaaa; color: #000000; }
-.palette .result[aria-selected="true"] { background: #55ffff; color: #000000; }
-.arcadia .palette .result:is(:hover, [aria-selected="true"]) > :not(.letter) { color: inherit; }
-.arcadia .palette .result > .row-x:is(:hover, :focus-visible) { outline: 0; background: #000000; color: #ffffff; }
+.palette .result[aria-selected="true"] { background: var(--accent); color: var(--on-bar); }
+.arcadia .palette .result:is(:hover, [aria-selected="true"]) :not(.letter) { color: inherit; }
+.arcadia .palette .result .row-x:is(:hover, :focus-visible) { outline: 0; background: #000000; color: #ffffff; }
 /* A heading of a run from one place, and nothing found. */
 .palette .result-section { height: 20px; padding: 0 9px 0 36px; color: #ffff55; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .palette .result.empty { padding-left: 36px; display: block; background: none; color: #aaaaaa; }

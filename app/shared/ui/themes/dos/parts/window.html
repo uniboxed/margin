@@ -20,7 +20,7 @@
 
   <!-- A split: each page's name and number in its own frame's line, Back, Forward and Reload in that of the one in use. -->
   <m-if test="split">
-    <div class="heads" m-resize-box="inset" role="group" aria-label="Split View" m-class:stacked="{{split.isVertical}}">
+    <div class="pane-heads" m-resize-box="inset" role="group" aria-label="Split View" m-class:stacked="{{split.isVertical}}">
       <m-for each="split.panes" as="p">
         <div class="head" m-class:active="{{p.active}}" m-style:--share="{{p.ratio}}">
           <div class="head-line">

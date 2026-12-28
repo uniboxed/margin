@@ -50,9 +50,11 @@
               </m-if>
               <span class="title">{{r.title}}</span>
               <span class="kind" aria-hidden="true"><i class="k-tab">&lt;TAB&gt;</i><i class="k-pin">&lt;PIN&gt;</i><i class="k-app">&lt;APP&gt;</i><i class="k-archive">&lt;ARCHIVE&gt;</i><i class="k-history">&lt;HISTORY&gt;</i><i class="k-look">&lt;SEARCH&gt;</i><i class="k-site">&lt;SITE&gt;</i></span>
-              <span class="detail">{{r.subtitle}}</span>
-              <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
-              <m-if test="r.deletable"><button class="row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}">[x]</button></m-if>
+              <span class="rest">
+                <span class="detail">{{r.subtitle}}</span>
+                <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
+                <m-if test="r.deletable"><button class="row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}">[x]</button></m-if>
+              </span>
               </m-else>
             </m-if>
           </a>

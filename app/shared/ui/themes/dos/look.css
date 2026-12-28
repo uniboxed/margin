@@ -245,7 +245,8 @@
 /* Two kinds: black where you type (the command box, a folder's card), gray where you choose (menus, dialogs). Each is a
    whole number of cells with its frame drawn in its outermost ones: a double line (`--b-x` in from the side), or a single
    one round a menu. Its shadow falls two columns right and one row down. */
-.dos .tbox { --b-line: #aaaaaa; --b-paper: #000000; --d-line: #aaaaaa; --d-sign: #55ff55; --d-off: #555555; --d-hov: #00aaaa; --d-hov-ink: #000000; --d-press: #ffffff; --d-press-ink: #000000; color-scheme: dark; color: #aaaaaa; }
+.dos .tbox { --b-line: #aaaaaa; --b-paper: #000000; --d-line: #aaaaaa; --d-sign: #55ff55; --d-off: #555555; --d-hov: #00aaaa; --d-hov-ink: #000000; --d-press: #ffffff; --d-press-ink: #000000; --on-bar: #000000; color-scheme: dark; color: #aaaaaa; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .dos .tbox { --on-bar: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); } }
 .dos .gbox { --b-line: #000000; --b-paper: var(--g-paper); --b-x: 9px; --d-line: #000000; --d-sign: #000000; --d-off: var(--g-off); --d-hov: var(--g-cur); --d-hov-ink: #000000; --d-press: #000000; --d-press-ink: #ffffff; color: var(--g-ink); }
 .dos :is(.tbox, .gbox) {
   position: relative; box-sizing: border-box; border: 0; border-radius: 0; box-shadow: var(--drop-shadow); font: 400 16px/20px var(--k-font); text-align: left;
@@ -264,8 +265,8 @@
 /* A single line through a pop-up, joined to its frame at both sides. */
 .dos .rule { flex: none; height: 20px; margin: 0 calc(-1 * var(--rule-out, 2px)); background: linear-gradient(var(--b-line), var(--b-line)) 0 9px / 100% 1px no-repeat; }
 /* A pop-up's name stands in its frame's first line, on a bar of its own. */
-.dos .box-name { flex: none; display: block; width: max-content; max-width: calc(100% - 36px); height: 20px; margin: 0 auto; padding: 0 9px; background: #55ffff; color: #000000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.dos .gbox > .box-name { background: var(--g-strip); }
+.dos .box-name { flex: none; display: block; width: max-content; max-width: calc(100% - 36px); height: 20px; margin: 0 auto; padding: 0 9px; background: var(--accent); color: var(--on-bar); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dos .gbox > .box-name { background: var(--g-strip); color: #000000; }
 /* A list's bar in a black box, and the words over it. */
 .dos .tbox .heads { color: #ffff55; }
 /* Where you type: the VGA's underline cursor. (An engine that can't draw it at the letters has its own thin one there; before

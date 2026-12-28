@@ -2,7 +2,7 @@
    at the sides, 15 under it), its title in the row over it (.lid, or .edge-line with the sidebar hidden). */
 .arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--width) + var(--card-shift) + 9px); --card-far: 9px; }
 .arcadia.dos.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 20px; --card-inset: 15px; --card-far: 9px; }
-.page, .card-edge, .heads, .launcher-slot, .page-loader { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); border-radius: 0; }
+.page, .card-edge, .pane-heads, .launcher-slot, .page-loader { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); border-radius: 0; }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 .page[m-resize-clipped]::before { content: ""; position: absolute; inset: var(--m-resize-inset); box-shadow: inherit; pointer-events: none; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
@@ -48,11 +48,11 @@
 @media print { .page, .card-edge { box-shadow: none !important; } }
 
 /* Where the page goes with the Library, and the sidebar at the right: Arcadia's, 9 pt from the sidebar. */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
-.arcadia[data-side="right"] :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
-.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
-.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
+.arcadia[data-side="right"] :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
+.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
 .arcadia[m-library-clipped] .page::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 100%); }
 .arcadia[m-library-clipped][data-side="right"] .page::before { clip-path: inset(0 100% 0 -100vw); }
-.arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { left: calc(var(--width) + 9px); right: var(--card-far); transform: translateX(var(--card-shift)); }
-.arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .heads, .launcher-slot, .page-loader) { left: var(--card-far); right: calc(var(--width) + 9px); transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { left: calc(var(--width) + 9px); right: var(--card-far); transform: translateX(var(--card-shift)); }
+.arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader) { left: var(--card-far); right: calc(var(--width) + 9px); transform: translateX(calc(-1 * var(--card-shift))); }

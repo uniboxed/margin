@@ -13,7 +13,7 @@
 .launcher .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .launcher .when { flex: none; margin-left: 18px; color: #aaaaaa; }
 .arcadia .launcher :is(.tile, .archive-row):hover { background: #00aaaa; color: #000000; }
-.arcadia .launcher :is(.tile, .archive-row):focus-visible { background: #55ffff; color: #000000; }
+.arcadia .launcher :is(.tile, .archive-row):focus-visible { background: var(--accent); color: var(--on-bar); }
 .arcadia .launcher :is(.tile, .archive-row):active { background: #ffffff; color: #000000; }
 .launcher .archive-row:is(:hover, :focus-visible, :active) > .when { color: inherit; }
 .arcadia .launcher .archive-more { height: 20px; margin: 20px 9px 0; padding: 0; border: 0; background: none; color: #ffffff; font: inherit; }

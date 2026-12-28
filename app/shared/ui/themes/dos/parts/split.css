@@ -27,15 +27,15 @@
 .arcadia m-divider { background: var(--d-ground); }
 .arcadia m-divider:is(:hover, :focus-visible, [m-dragging]) { background: var(--d-hov); }
 .arcadia m-divider[m-dragging] { background: var(--d-press); }
-.arcadia[m-split-resizing] .heads { visibility: hidden; }
+.arcadia[m-split-resizing] .pane-heads { visibility: hidden; }
 
 /* The names, laid out as the panes are. */
-.heads { display: flex; gap: 18px; counter-reset: pane; pointer-events: none; }
-.heads.stacked { flex-direction: column; gap: 35px; }
+.pane-heads { display: flex; gap: 18px; counter-reset: pane; pointer-events: none; }
+.pane-heads.stacked { flex-direction: column; gap: 35px; }
 .head { position: relative; flex: var(--share, 1) 1 0; min-width: 0; min-height: 0; }
 .head-line { position: absolute; top: -20px; left: 9px; right: 9px; height: 20px; display: flex; color: var(--d-line); }
-.head:last-child > .head-line, .heads.stacked .head:first-child > .head-line { right: 36px; }
-.heads.stacked .head:last-child > .head-line { right: 9px; }
+.head:last-child > .head-line, .pane-heads.stacked .head:first-child > .head-line { right: 36px; }
+.pane-heads.stacked .head:last-child > .head-line { right: 9px; }
 .head-side { flex: 1 1 0; min-width: 0; display: flex; }
 .head.active .head-side:first-child { min-width: 90px; }
 .head-side:last-child { justify-content: flex-end; min-width: 36px; }
@@ -50,10 +50,10 @@
 .head-no::before { content: counter(pane); }
 /* Rows in columns: the panes keep their frames, one name in the window's first line. */
 .arcadia:has(> .page > m-split-group) .head:not(.active) > .head-line { display: none; }
-.arcadia:has(> .page > m-split-group) .heads .head { position: static; }
-.arcadia:has(> .page > m-split-group) .heads .head-no { display: none; }
+.arcadia:has(> .page > m-split-group) .pane-heads .head { position: static; }
+.arcadia:has(> .page > m-split-group) .pane-heads .head-no { display: none; }
 /* A band over a pane (Safari's own toolbar rests in it): its name there is Margin's. */
-.arcadia:has(> .page > m-divider[m-band]) .heads .head:not(:first-child) > .head-line { display: none; }
+.arcadia:has(> .page > m-divider[m-band]) .pane-heads .head:not(:first-child) > .head-line { display: none; }
 .arcadia m-band-title { box-sizing: border-box; height: 20px; padding: 0 9px; background: var(--d-ground); color: var(--d-ink); font: 400 16px/20px var(--k-font); opacity: 1; }
 
 /* A pane narrower than its app: its arrow, a block at the edge it's cut at. */

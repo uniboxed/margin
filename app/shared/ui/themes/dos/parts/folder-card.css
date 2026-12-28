@@ -12,7 +12,7 @@
 .folder-words > span { margin-right: 9px; }
 .folder-words > small { font: inherit; color: #aaaaaa; }
 .arcadia .folder-tab:hover { background: #00aaaa; color: #000000; }
-.arcadia .folder-tab:is([m-chosen], :focus-visible) { background: #55ffff; color: #000000; }
+.arcadia .folder-tab:is([m-chosen], :focus-visible) { background: var(--accent); color: var(--on-bar); }
 .folder-tab:is([m-chosen], :hover, :focus-visible) small { color: inherit; }
 .folder-none { margin: 0; padding: 0 9px 0 36px; color: #aaaaaa; }
 m-folder-card[m-closing] .folder-card { visibility: hidden; }
