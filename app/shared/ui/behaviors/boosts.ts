@@ -2,30 +2,30 @@ import { curated, look, lookName, readLook, shareLook, type Look } from '../../.
 import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { menuGlyphs } from '../compact-glyphs.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
-import { panelRoot } from '../panel-root.ts';
+import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
-dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px;--well:color-mix(in srgb,var(--ink) 7%,transparent)}
+dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px;--m-well:color-mix(in srgb,var(--m-ink) 7%,transparent)}
 dialog[data-theme=arcadia].editor.right{justify-items:end}
 .editor[data-theme=arcadia] main{outline:none;width:min(184px,100%);border-radius:13px;background:light-dark(#fcfcfe,#242429);
  box-shadow:0 0 0 .5px #0003,0 7px 19px #0002,0 2px 5px #0001;overscroll-behavior:contain;scrollbar-width:none}
 .editor[data-theme=arcadia] header{position:sticky;top:0;z-index:2;flex-wrap:nowrap;gap:2px;padding:4px 6px;height:40px;flex:none;
- background:light-dark(#f5f5f8,#2c2c32);border-bottom:var(--edge)}
+ background:light-dark(#f5f5f8,#2c2c32);border-bottom:var(--m-edge)}
 .editor[data-theme=arcadia] button,.editor[data-theme=arcadia] select{cursor:default;font-size:13px;min-height:29px;padding:5px 7px}
-.editor[data-theme=arcadia] header button{width:28px;padding:0;color:color-mix(in srgb,var(--ink) 42%,transparent)}
-.editor[data-theme=arcadia] header .browse{flex:1;color:var(--ink);font-weight:580}
+.editor[data-theme=arcadia] header button{width:28px;padding:0;color:color-mix(in srgb,var(--m-ink) 42%,transparent)}
+.editor[data-theme=arcadia] header .browse{flex:1;color:var(--m-ink);font-weight:580}
 .browse svg{width:12px;opacity:.55}
 .editor[data-theme=arcadia] header .dismiss svg{border-radius:50%;padding:1px;background:currentColor;width:16px;height:16px}
-.editor[data-theme=arcadia] header .dismiss path{stroke:var(--paper);stroke-width:3}
+.editor[data-theme=arcadia] header .dismiss path{stroke:var(--m-paper);stroke-width:3}
 .editor[data-theme=arcadia] section{padding:14px 17px;gap:12px;font-size:12px;grid-template-columns:minmax(0,1fr)}
 .editor[data-theme=arcadia] article{position:relative;display:grid;place-items:center;aspect-ratio:1;height:auto;min-height:0;isolation:isolate;
  border:7px solid transparent;border-radius:19px;padding:8px;box-shadow:0 2px 9px #0002;
- background:radial-gradient(var(--line) .6px,transparent .9px) 0 0/4px 4px padding-box,
- linear-gradient(var(--surface),var(--paper)) padding-box,linear-gradient(155deg,#434371,#bd88b2 46%,#ffd39a) border-box}
+ background:radial-gradient(var(--m-line) .6px,transparent .9px) 0 0/4px 4px padding-box,
+ linear-gradient(var(--m-surface),var(--m-paper)) padding-box,linear-gradient(155deg,#434371,#bd88b2 46%,#ffd39a) border-box}
 .editor[data-theme=arcadia] article i{position:absolute;top:39%;right:6%;width:36px;height:36px;border-radius:50%;transform:translateY(-50%);
  background:linear-gradient(#f6947a,#efad92);border:3px solid white;box-shadow:0 1px 6px #0003}
 .editor[data-theme=arcadia] article i::after{content:'';position:absolute;top:30px;right:14px;width:20px;height:20px;border:2px solid white;
@@ -36,29 +36,29 @@ dialog[data-theme=arcadia].editor.right{justify-items:end}
 .editor[data-theme=arcadia] .tray{display:flex;gap:9px}
 .editor[data-theme=arcadia] .tray>*{flex:1;display:grid;place-items:center;min-width:0}
 .editor[data-theme=arcadia] .well{display:flex;align-items:center;position:relative;height:38px;border-radius:9px;justify-content:space-between;
- background:var(--well);padding:0 12px;font-size:14px;font-weight:580;color:inherit}
+ background:var(--m-well);padding:0 12px;font-size:14px;font-weight:580;color:inherit}
 .editor[data-theme=arcadia] .tray .well{justify-content:center;padding:0}
-.editor[data-theme=arcadia] .well:not(:disabled):hover,.editor[data-theme=arcadia] .well.on{background:var(--line)}
+.editor[data-theme=arcadia] .well:not(:disabled):hover,.editor[data-theme=arcadia] .well.on{background:var(--m-line)}
 .editor[data-theme=arcadia] .well svg{width:18px;height:18px}
 .editor[data-theme=arcadia] .well select{position:absolute;inset:0;opacity:0;width:100%;height:100%;max-width:none;min-width:0;padding:0}
-.editor[data-theme=arcadia] label:has(:focus-visible){outline:2px solid var(--key);outline-offset:1px}
-.editor[data-theme=arcadia] .samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:8px 4px;background:var(--surface);
+.editor[data-theme=arcadia] label:has(:focus-visible){outline:2px solid var(--m-key);outline-offset:1px}
+.editor[data-theme=arcadia] .samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:8px 4px;background:var(--m-surface);
  border-radius:10px;box-shadow:0 2px 10px #11112817,0 1px 3px #1111280d}
-.editor[data-theme=arcadia] .samples button{padding:0;font-size:13px;min-height:26px;color:color-mix(in srgb,var(--ink) 56%,transparent);border-radius:6px}
-.editor[data-theme=arcadia] .samples button:is(:hover,[aria-pressed=true]){background:var(--well);color:var(--ink)}
+.editor[data-theme=arcadia] .samples button{padding:0;font-size:13px;min-height:26px;color:color-mix(in srgb,var(--m-ink) 72%,transparent);border-radius:6px}
+.editor[data-theme=arcadia] .samples button:is(:hover,[aria-pressed=true]){background:var(--m-well);color:var(--m-ink)}
 .editor[data-theme=arcadia] .samples button[aria-pressed=true]{font-weight:650}
 .editor[data-theme=arcadia] .tones{grid-template-columns:repeat(7,minmax(0,1fr));padding:2px;background:none;box-shadow:none}
 .editor[data-theme=arcadia] .tones i{width:14px;height:14px}
-.editor[data-theme=arcadia] .tones button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--line)}
+.editor[data-theme=arcadia] .tones button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--m-line)}
 .editor[data-theme=arcadia] .field{gap:3px;display:grid;min-width:0}
 .editor[data-theme=arcadia] .field select{font-size:12px;border:0;background:transparent;max-width:100%;min-height:20px;padding:0;text-overflow:ellipsis}
 .editor[data-theme=arcadia] .field:not(:focus-within) select{opacity:.8}
 .editor[data-theme=arcadia] .field select:hover{opacity:1}
-.editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--paper);justify-content:center;flex-wrap:wrap;padding:7px;gap:4px}
+.editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--m-paper);justify-content:center;flex-wrap:wrap;padding:7px;gap:4px}
 .editor[data-theme=arcadia] footer button:first-child{margin:0;color:light-dark(#ba2432,#ffa6ad)}
 .editor[data-theme=arcadia] footer .primary{flex:1}
-.editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px;flex:none}
-.editor[data-theme=arcadia] input[type=checkbox]:checked{background:var(--key)}
+.editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--m-line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px;flex:none}
+.editor[data-theme=arcadia] input[type=checkbox]:checked{background:var(--m-key)}
 .editor[data-theme=arcadia] input[type=checkbox]::after{content:'';display:block;border-radius:50%;width:14px;height:14px;background:white;box-shadow:0 1px 2px #0003}
 .editor[data-theme=arcadia] input[type=checkbox]:checked::after{transform:translateX(12px)}
 .editor[data-theme=arcadia] [role=alert]:empty{display:none}
@@ -73,7 +73,7 @@ dialog[data-theme=arcadia].editor.right{justify-items:end}
 }
 dialog[data-theme=arcadia].editor .gallery-title,
 dialog[data-theme=arcadia]:not(.editor) .dismiss{display:none}
-.editor[data-theme=arcadia] article.plain{background-image:radial-gradient(var(--line) .6px,transparent .9px),linear-gradient(var(--surface),var(--paper)),linear-gradient(153deg,#242426,#777 32%,#eee 65%,#777)}
+.editor[data-theme=arcadia] article.plain{background-image:radial-gradient(var(--m-line) .6px,transparent .9px),linear-gradient(var(--m-surface),var(--m-paper)),linear-gradient(153deg,#242426,#777 32%,#eee 65%,#777)}
 .editor[data-theme=arcadia] .well:disabled{opacity:.61}
 .editor[data-theme=arcadia] .well:disabled:active{transform:none}
 .editor[data-theme=arcadia] .tones{margin-block:-8px}
@@ -82,29 +82,29 @@ main{width:min(496px,100%);min-width:0;max-height:100%;height:auto;overflow:auto
 header{padding:16px 20px;justify-content:space-between;font-size:17px;letter-spacing:-.02em}
 section{flex:none;padding:16px 20px;display:grid;gap:13px}
 label{display:flex;align-items:center;justify-content:space-between;gap:12px}
-select{max-width:70%;min-width:110px;color:inherit;font:inherit;padding:6px;background:var(--surface);border-radius:calc(var(--r)*.6);border:var(--edge)}
-input[type=checkbox]{appearance:auto;accent-color:var(--key);width:17px;height:17px}
-article{display:flex;align-items:center;gap:14px;min-height:94px;padding:16px;border-radius:var(--r);background:var(--surface);box-shadow:var(--lift);overflow-wrap:anywhere}
+select{max-width:70%;min-width:110px;color:inherit;font:inherit;padding:6px;background:var(--m-surface);border-radius:calc(var(--m-r)*.6);border:var(--m-edge)}
+input[type=checkbox]{appearance:auto;accent-color:var(--m-key);width:17px;height:17px}
+article{display:flex;align-items:center;gap:14px;min-height:94px;padding:16px;border-radius:var(--m-r);background:var(--m-surface);box-shadow:var(--m-lift);overflow-wrap:anywhere}
 i{flex:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff6b5,#f59278 32%,#b078d7 60%,#5383c4)}
 small{font-size:12px;opacity:.76}
-footer{justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+footer{justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--m-line)}
 footer button:first-child{margin-right:auto}
 [hidden]{display:none!important}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px}
-.gallery button{min-width:0;display:grid;text-align:left;justify-content:stretch;align-content:start;gap:3px;background:var(--surface);box-shadow:var(--lift);border:var(--edge);border-radius:var(--r);padding:10px;white-space:normal}
-.gallery button:hover{outline:2px solid var(--key)}
-.gallery strong{font-size:20px;line-height:40px;border-radius:calc(var(--r)*.72);padding:0 10px;background:linear-gradient(120deg,#b4baff,#f4c5e8 54%,#ffdaae);color:#202332}
+.gallery button{min-width:0;display:grid;text-align:left;justify-content:stretch;align-content:start;gap:3px;background:var(--m-surface);box-shadow:var(--m-lift);border:var(--m-edge);border-radius:var(--m-r);padding:10px;white-space:normal}
+.gallery button:hover{outline:2px solid var(--m-key)}
+.gallery strong{font-size:20px;line-height:40px;border-radius:calc(var(--m-r)*.72);padding:0 10px;background:linear-gradient(120deg,#b4baff,#f4c5e8 54%,#ffdaae);color:#202332}
 .gallery b{margin-top:5px}
 .gallery small{opacity:.72}
 aside{padding:12px 18px;display:grid;gap:10px}
-aside input{width:100%;border:var(--edge);background:var(--surface);user-select:text;-webkit-user-select:text}
+aside input{width:100%;border:var(--m-edge);background:var(--m-surface);user-select:text;-webkit-user-select:text}
 aside nav{display:flex;gap:6px;flex-wrap:wrap}
 header button{font-size:13px}
 header strong{margin-right:auto}
 `;
 
 export function installBoosts(rt: Rt) {
-  const { doc, container } = rt;
+  const { doc } = rt;
   let close: (() => void) | null = null;
   const saved = () => boosts(rt.host.getState()?.settings?.siteBoosts);
   function open(showGallery = false, editing = '') {
@@ -121,12 +121,12 @@ export function installBoosts(rt: Rt) {
     const compact = arcadiaBuilt(rt.themeInfo.id);
     const host = el('div');
     host.setAttribute('data-boosts', '');
-    const shadow = panelRoot(host, rt);
+    const shadow = panelRoot(host, rt, 'boosts', style);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
     panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
     dialog.classList.toggle('right', rt.vm?.window.side !== 'right');
-    dialog.style.setProperty('--tint', rt.vm?.space.color || '#bac7fd');
+    dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#bac7fd');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
     const main = el('main'), header = el('header'), body = el('section'), footer = el('footer');
@@ -138,7 +138,7 @@ export function installBoosts(rt: Rt) {
     footer.append(remove, cancel, save);
     main.append(header, body, footer);
     dialog.append(main);
-    shadow.append(el('style', style), dialog);
+    shadow.append(dialog);
     const field = <T extends HTMLElement>(label: string, control: T) => {
       const row = el('label', label);
       control.setAttribute('aria-label', label);
@@ -500,7 +500,7 @@ export function installBoosts(rt: Rt) {
     dialog.onkeydown = e => e.stopPropagation();
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
     dialog.onclick = e => { if (e.target === dialog) dismiss(); };
-    (container.nodeType === 9 ? doc.body : container).appendChild(host);
+    placePanel(host, rt);
     dialog.showModal();
     if (compact && sites.value) {
       main.tabIndex = -1;

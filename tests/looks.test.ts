@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ARCADIA_LOOKS, PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
+import { ownBlocks } from '../app/shared/ui/own-surfaces.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
@@ -48,7 +49,8 @@ test('a look is put together whole: its parts and icons all placed, its classes 
     // (But for how its Library's icons move, 60 KB of it: those are Arcadia's alone.)
     assert.doesNotMatch(html + source, /[."\s]ai-[a-z]/, `${id}: nothing of Arcadia's own icons`);
     // Its own rules are its own: each under its class, so nothing of one look reaches another.
-    for (const [, selector] of text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+    // (What it says of what Margin draws itself is in blocks of its own: tests/own-surfaces.test.ts.)
+    for (const [, selector] of ownBlocks(text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '')).page.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
       if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
       assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}: ${selector.trim()}`);
     }

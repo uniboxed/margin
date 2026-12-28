@@ -13,6 +13,7 @@ import { tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
 import { commandGlyphs, menuGlyphs, toolGlyphs } from '../app/shared/ui/compact-glyphs.ts';
 import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
 import { markName } from '../app/shared/ui/look-marks.ts';
+import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
 import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const root = new URL('../', import.meta.url);
@@ -295,7 +296,11 @@ export const withoutLibraryIcons = (css: string) => css
 // Its style sheet as written, before it's minified.
 export function builtinThemeSource(id: string) {
   if (!isLook(id)) return themeText(`${id}/theme.css`);
-  return [withoutLibraryIcons(themeText('arcadia/theme.css')), ...['looks/base.css', 'looks/icons.css', ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(themeText)].join('\n');
+  const css = [withoutLibraryIcons(themeText('arcadia/theme.css')), ...['looks/base.css', 'looks/icons.css', ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(themeText)].join('\n');
+  // (A block for a surface Margin doesn't draw, or a part it doesn't have, would match nothing and say nothing.)
+  const wrong = ownMistakes(css);
+  if (wrong.length) throw new Error(`${id}: ${wrong.join('; ')}`);
+  return css;
 }
 // A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and
 // arcadia.js), minified: its comments and the whitespace between tokens taken out, so a theme keeps room under the

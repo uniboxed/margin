@@ -91,6 +91,9 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
 - **The bar** is Arcadia's top row and address laid over the window while the sidebar is docked. Hidden, out over the page,
   or with Margin's toolbar over the page on, there is none and they're back in the sidebar. The sidebar's button is at the
   window's corner in all of them. A title bar is `--k-caption`, a taskbar `--k-foot`.
+- **What Margin draws itself** (Edit Theme Color, the site panel, the store, the quit question …): its `--own-*` tokens, then
+  `@layer margin-<name>` blocks in its look.css, and `own-<name>` arrangements in its look.html's `own` part
+  ("What Margin draws itself", below).
 - **Its icons are its own:** `icons.svg` has one `<g id="name">` a line, the same names in every look. The build puts them
   where Arcadia's template says `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar
   (`ui/look-marks.ts`). Never Arcadia's, another look's, or a system's own symbols.
@@ -1136,6 +1139,109 @@ Lay out any of these, in any order (leave out what you don't want):
   person's setting says. Nothing for your theme to do.
 
 The example has its own (cells, blocks and a stepper); the built-ins use Margin's.
+
+## What Margin draws itself
+
+Your template draws the window. Some things over it Margin makes and works itself: panels whose fields, lists and file names
+no theme may read, what stands in a page's place, windows of the app's own. A theme says how they look, never what they do.
+The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds this section to it.
+
+| Name | What it is | How a theme reaches it |
+| --- | --- | --- |
+| `page-toolbar` | the bar over the page (each split pane's too) and the buttons it leaves in your address | block |
+| `site-panel` | site controls, and the extensions list | block, arrangement |
+| `tooltips` | the words under a control pointed at | block |
+| `page-cards` | what stands in the page's place: Margin starting, a window to bring back, a slow browser, a pane that didn't open | block |
+| `picker` | Edit Theme Color, unless you draw it (`background-picker`, above) | block, arrangement |
+| `library-panels` | Easels, Link Routing and Boosts in the Library | block, arrangement |
+| `activity` | Media and Downloads | block |
+| `easels` | an Easel, and their gallery | block |
+| `boosts` | the Boost editor and gallery | block |
+| `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |
+| `try-bar` | the bar while a theme is tried | block |
+| `pip` | picture in picture | tokens |
+| `quit` | the question at ⌘Q | tokens |
+| `setup` | the set-up window (Margin opened with Option held) | tokens |
+| `chat` | Ask, beside the page | tokens |
+
+What's in your page beside your own elements needs no block: write it in your sheet as anything else. A drop's place
+(`m-drop-zone`), the picture under the pointer in a drag (`.m-drag-ghost`, its number `[m-drag-count]`), the sidebar's edge
+while it's pulled, `m-pane-open`. The caret, what's selected, scroll bars, lists and check boxes are in the `controls` block.
+
+**Tokens** come first: on your root (`.arcadia.<id>` in a look), light and dark in one place. Every panel, and every window of
+the app's own, is drawn from them. One left out is Margin's.
+
+| Token | What it is |
+| --- | --- |
+| `--own-paper` | its ground: say this one, or the windows outside the page keep Margin's look |
+| `--own-ink` | its words |
+| `--own-line` | lines between things |
+| `--own-surface` | fields, cards: what lies on the ground |
+| `--own-key`, `--own-on-key` | the accent (what's chosen, what has the keys), and words on it |
+| `--own-lift` | a card's shadow |
+| `--own-r` | its corners |
+| `--own-edge` | the line round it, a `border` |
+| `--own-font` | its type, a `font-family` |
+| `--own-button`, `--own-on-button` | a button's ground and words |
+| `--own-main`, `--own-on-main` | the main button's |
+| `--own-button-r`, `--own-button-edge` | a button's corners, and the line round it (a `border`; none: `0`) |
+| `--own-bar`, `--own-on-bar` | a title bar's ground (a gradient is fine) and words |
+| `--own-hi`, `--own-lo` | for edges that stand up, their light and dark side: the app's own windows draw them (in the page, your shadows do) |
+
+**A block** is for what tokens don't say, in your sheet:
+
+```css
+@layer margin-panels {              /* every surface that has parts */
+  .ui-button { box-shadow: var(--up); }
+  .ui-button:active { box-shadow: var(--down); }
+  .ui-tab.ui-on { background: var(--dither); }
+}
+@layer margin-picker {              /* one surface */
+  :host { gap: 7px; }               /* the surface itself */
+  .ui-foot { padding-top: 10px; }   /* one of its parts */
+  .swatches button { height: 22px; }  /* its own classes, for what only it has */
+}
+```
+
+- `:host` is the surface; `.ui-…` a part by what it is, the same word in each. `.ui-on`: chosen, pressed or checked.
+  `.ui-window` the surface's own box, `.ui-bar` its top, `.ui-title` its name, `.ui-close` what closes it, `.ui-heading` a
+  group's name, `.ui-button` a button with words, `.ui-main` the one that does what the surface is for, `.ui-danger` one that
+  takes something away, `.ui-tool` an icon alone, `.ui-link` a button that reads as a link, `.ui-tabs` and `.ui-tab` a few to
+  choose one of, `.ui-field` where words are typed, `.ui-select` a list to choose from, `.ui-check` a check box, `.ui-switch` a
+  switch, `.ui-range` a slider, `.ui-list` what scrolls or lies sunken, `.ui-row` a line in it, `.ui-card` a raised card in it,
+  `.ui-note` small words, `.ui-foot` where the last buttons are. A part a surface hasn't got matches nothing in `panels`; in
+  that surface's own block the build says so.
+- `panels` is every surface with parts, `controls` the browser's own controls, on the page and in every panel, by their
+  elements: `select`, `option`, `input[type="checkbox"]`, `input[type="range"]`, `::selection`, `caret-color`,
+  `::-webkit-scrollbar`. An open list stays the system's (`appearance: base-select` would draw it in the page, under a hosted
+  window).
+- Your word wins whatever its weight, so write the plainest selector. What must hold (a part that's hidden, where a panel is,
+  the room the try bar takes) can't be undone.
+- Your own variables reach all of them. Margin's own in there begin with `--m-` (`--m-paper`, `--m-ink`, …, each already your
+  `--own-…` or Margin's): read them if you like, and don't set them. A color swatch's own color is `--m-c`.
+- A block costs nothing until its panel opens; it's taken out of the page's sheet as the theme loads.
+- `site-panel` and `picker` get a title bar with a close button, hidden unless you show it (`.ui-bar { display: flex }`).
+
+**An arrangement** is for a layout of your own: `<template m-part="own-<name>">`, an `<m-piece of="…">` where each piece goes
+and your own boxes round them. A piece you leave out still shows, after the rest; words you write there are removed.
+
+| Surface | Its pieces |
+| --- | --- |
+| `site-panel` | `title`, `actions`, `navigation`, `extensions`, `settings`, `foot`, `more` |
+| `picker` | `title`, `field`, `presets`, `picture`, `slider`, `dial`, `foot` |
+| `library-panels` | `title`, `form`, `search`, `list`, `status`, `foot` |
+| `theme-store` | `title`, `back`, `space`, `find`, `modes`, `done`, `groups`, `sort`, `body` |
+
+**The windows outside the page** (`pip`, `quit`, `setup`, `chat`) can't read a sheet. The page reads your tokens once a look
+(`ui/own-tokens.ts`), light and dark, as plain colors and points, and the app draws with those (`OwnLook.swift`; on Windows
+`quit-prompt.html`). A color too near what it's on is moved until words stand 4.5:1.
+
+**An imported theme** may say the tokens, and no more: Margin reads them the same way, moves what can't be read, and lends
+them to its panels (not its type). Its blocks and arrangements are ignored. The bar over a theme being previewed, before it's
+yours, is Margin's alone in every theme (`ui/theme-preview.ts`).
+
+**Check it:** `tests/theme/own-surfaces.test.ts` opens every surface in every built-in: nothing missing, nothing unreadable.
+Gray and Material are the two done in full; start from the nearer one.
 
 ## Motion
 

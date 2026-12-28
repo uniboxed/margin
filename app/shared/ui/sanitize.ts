@@ -350,6 +350,8 @@ const MARGIN_ELEMENTS = new Set([
   'm-quick-bar',
   // Edit Theme Color in a theme's own picker (M2.9 step 5b): its slot, and Margin's controls Margin fills and works.
   PICKER_SLOT, PICKER_FIELD, PICKER_SLIDER, PICKER_DIAL,
+  // Where a part of one of Margin's own surfaces goes (ui/own-layout.ts), in an `own-` part only.
+  'm-piece',
 ]);
 // Dropped with everything inside them. (Raw-text elements never get this far.)
 const DROP = new Set([
@@ -401,6 +403,7 @@ const ELEMENT_ATTRS: Record<string, string[]> = {
   progress: ['value', 'max'],
   meter: ['value', 'min', 'max', 'low', 'high', 'optimum'],
   template: ['m-part'],
+  'm-piece': ['of'],
 };
 
 // Attributes a binding may set (`{{}}` in the value, or `m-attr:`).
@@ -438,7 +441,10 @@ const INPUT_ELEMENT = (value: string) => (value === 'setting-list' ? 'textarea' 
 // `prompt` in <m-prompt>, `settings` in <m-settings>, `page-loader` in
 // <m-page-loader> (the page card while an item opens: Margin.app's window), `background-picker` in <m-picker>
 // (Edit Theme Color: ui/picker/part.ts).
-const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', 'folder-card', PICKER_PART]);
+// How a built-in arranges one of Margin's own surfaces (ui/own-layout.ts): `own-<name>`, an `<m-piece of>` where each
+// part of it goes.
+export const OWN_PARTS = Object.freeze(['site-panel', 'picker', 'library-panels', 'theme-store'].map((name) => `own-${name}`));
+const PARTS = new Set([...OWN_PARTS, 'palette-row', 'notice', 'menu-item', 'window-controls', 'menu', 'space-editor', 'palette', 'launcher', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', 'folder-card', PICKER_PART]);
 
 // Margin's own words (PLAN.md §4: "a theme can still draw misleading text"):
 // the parts that show Margin's menus, notices, prompts and confirmations
@@ -448,7 +454,7 @@ const PARTS = new Set(['palette-row', 'notice', 'menu-item', 'window-controls', 
 // the theme wrote there is removed and reported, and so is a static value of
 // an attribute that shows or speaks text. Icons (svg shapes), images and
 // decoration stay. ui/render.ts applies the same rule again as it compiles.
-export const GUARDED_PARTS = Object.freeze(['menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
+export const GUARDED_PARTS = Object.freeze([...OWN_PARTS, 'menu', 'menu-item', 'notice', 'space-editor', 'prompt', 'settings', 'page-loader', 'toast', 'preview', 'quick-bar', PICKER_PART]);
 // The elements a part is put in.
 const SLOT_ELEMENTS = new Set(['m-palette', 'm-notice', 'm-menu', 'm-folder-card', 'm-editor', 'm-launcher', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
 export const GUARDED_SLOTS = Object.freeze(['m-menu', 'm-notice', 'm-editor', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
@@ -594,6 +600,7 @@ function cleanNode(node: ParsedNode, ctx: Ctx): CleanNode | CleanNode[] | null {
     sub.forDepth = ctx.forDepth + 1;
     if (sub.forDepth > LIMITS.forDepth) { ctx.errors.push(`template: <m-for> nested deeper than ${LIMITS.forDepth}`); return null; }
   }
+  if (lname === 'm-piece' && !ctx.part?.startsWith('own-')) { report(ctx.removed, 'element', 'm-piece', 'only in an "own-" part', at); return null; }
   if (lname === 'm-else' && !ctx.inIf) { report(ctx.removed, 'element', 'm-else', 'outside <m-if>', at); return null; }
   sub.inIf = lname === 'm-if';
   // Where the preview card's window goes (docs/PEEK-SPLIT.md §2): the `preview` part's own element, one, outside any list, with
@@ -1048,7 +1055,7 @@ const FUNCTIONS = new Set([
   'rect', 'xywh', 'format', 'local', 'tech', 'counter', 'counters', 'view', 'scroll', 'anchor', 'anchor-size',
   // selectors and at-rule preludes
   'is', 'not', 'has', 'where', 'nth-child', 'nth-last-child', 'nth-of-type', 'nth-last-of-type', 'host', 'host-context',
-  'slotted', 'part', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
+  'slotted', 'part', 'picker', 'lang', 'dir', 'state', 'selector', 'style', 'font-format', 'font-tech', 'supports', 'layer',
 ]);
 // Properties that write text on the page: a theme's stylesheet writes none
 // (only `""`, an empty box to decorate), so the words in Margin's menus,

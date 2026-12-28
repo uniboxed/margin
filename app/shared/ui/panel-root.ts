@@ -1,22 +1,47 @@
 import { HINT_STYLE } from './render.ts';
 import type { Rt } from './runtime.ts';
+import { marginStyle, type OwnName } from './own-surfaces.ts';
+import { groundScheme, ownVars, readOwnLook } from './own-tokens.ts';
+import { OWN_TOKENS } from './easel-style.ts';
+import { PACKAGE_THEMES } from './themes/packages.ts';
 
 // These panels keep their DOM private from the theme. The app's pointer bridge
 // still needs to hit-test their controls while the browser owns keyboard focus.
 const panels = new WeakMap<Element, ShadowRoot>();
 
-export function panelRoot(host: HTMLElement, rt: Rt) {
+/** A closed root for one of Margin's own panels (ui/own-surfaces.ts): `css` Margin's style for it, and over it what a
+ *  built-in theme says of it. */
+export function panelRoot(host: HTMLElement, rt: Rt, name: OwnName, css: string) {
   const root = host.attachShadow({ mode: 'closed' });
   panels.set(host, root);
   rt.behaviors.hover.panel(root);
-  if (rt.view.options.controlHints) {
-    const style = host.ownerDocument.createElement('style');
-    style.textContent = HINT_STYLE;
-    root.append(style);
-  }
+  const style = host.ownerDocument.createElement('style');
+  const lent = PACKAGE_THEMES.includes(rt.themeInfo.id) ? '' : lend(host, rt);
+  style.textContent = marginStyle((rt.view.options.controlHints ? HINT_STYLE : '') + css + lent);
+  root.append(style);
+  const own = rt.theme?.own?.sheet(name);
+  if (own) root.adoptedStyleSheets = [own];
   return root;
+}
+
+/** An imported theme's colours and corners for a panel, each checked (own-tokens.ts) and put on the panel's own element,
+ *  where nothing the theme's sheet says comes over them: one it doesn't say is Margin's. What more its style needs. */
+function lend(host: HTMLElement, rt: Rt): string {
+  const root = rt.view.rootElement(), look = root && readOwnLook(root, rt.themeInfo.id, { plain: true }), vars = look ? ownVars(look) : {};
+  for (const name of [...Object.keys(OWN_TOKENS), '--m-danger']) host.style.setProperty(name, vars[name] ?? 'initial', 'important');
+  const scheme = look && groundScheme(look);
+  return scheme ? `dialog,.panel,.store,.try{color-scheme:${scheme}!important}` : '';
 }
 
 export function panelAt(host: Element) {
   return panels.get(host);
+}
+
+/** A panel's host put over the page. In a built-in theme it's in the theme's root, so that the theme's own variables
+ *  reach it; an imported theme's rules are kept further off. */
+export function placePanel(host: HTMLElement, rt: Rt) {
+  const { container, doc, view } = rt;
+  const root = PACKAGE_THEMES.includes(rt.themeInfo.id) ? view.rootElement() : null;
+  if (root) root.append(host);
+  else (container.nodeType === 9 ? doc.body : container).appendChild(host);
 }

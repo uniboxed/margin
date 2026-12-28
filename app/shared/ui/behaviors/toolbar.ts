@@ -20,6 +20,7 @@ import { drawGlyph, toolGlyphs } from '../compact-glyphs.ts';
 import { drawMark } from '../look-marks.ts';
 import { markCopied } from '../copied-mark.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
+import { arranged, ownBar } from '../own-layout.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 import { localAddressOf } from '../view-model.ts';
 import { appOfItem } from '../../../../extension/shared/apps.ts';
@@ -536,16 +537,22 @@ export function installToolbar(rt: Rt) {
       anchor = where;
       where.setAttribute('aria-expanded', 'true');
       popup.setAttribute('role', 'dialog');
-      popup.setAttribute('aria-label', extensions ? 'Extensions' : 'Site controls');
+      const title = extensions ? 'Extensions' : 'Site controls';
+      popup.setAttribute('aria-label', title);
+      // Its parts by what they're for: one after another, or as the theme arranges them (ui/own-layout.ts).
+      const own = (next ? next.theme : rt.theme)?.own;
+      const head = ownBar(own, 'site-panel', doc, title, iconOnly('close'), () => { close(); where.focus(); });
+      const parts: Record<'title' | 'actions' | 'navigation' | 'extensions' | 'settings' | 'foot' | 'more', HTMLElement[]> = { title: head ? [head] : [], actions: [], navigation: [], extensions: [], settings: [], foot: [], more: [] };
+      let into = parts.actions;
       function heading(label: string, link?: string, run?: () => void) {
         const h = doc.createElement('strong');
         h.textContent = label;
         if (link && run) h.append(button(link + ' ' + label, null, run, link));
-        popup.append(h);
+        into.push(h);
       }
       function row(label: string, icon: ToolIcon, run: (el: HTMLButtonElement) => void) {
         const b = button(label, icon, run, label);
-        popup.append(b);
+        into.push(b);
         return b;
       }
       // Keep commands available when a narrow toolbar hides its shortcuts.
@@ -561,17 +568,18 @@ export function installToolbar(rt: Rt) {
           cameraHere ? button('Copy screenshot', 'camera', camera) : button('Copy URL', 'copy', copy),
           placeholder('Capture Text', 'scan'),
         );
-        popup.append(actions);
+        into.push(actions);
         if (dev) {
           const nav = doc.createElement('section');
           nav.className = 'site-actions';
           nav.append(...navigation());
-          popup.append(nav);
+          parts.navigation.push(nav);
         }
 
         // Saved, profile-scoped pins appear immediately. Only the management
         // view asks the browser to enumerate its toolbar.
         const manager = () => { close(); tools(where, true); };
+        into = parts.extensions;
         heading('Extensions', 'Manage', manager);
         const tiles = doc.createElement('section');
         tiles.className = 'site-tiles';
@@ -587,7 +595,8 @@ export function installToolbar(rt: Rt) {
         const manage = button('Extensions…', 'add', manager, pins.length ? '' : 'Manage Extensions');
         if (!pins.length) manage.className = 'site-manage';
         tiles.append(manage);
-        popup.append(tiles);
+        into.push(tiles);
+        into = parts.settings;
         heading('Settings', 'More', () => void perform('permissions'));
         function setting(label: string, icon: ToolIcon, title: string, detail: string, run: () => void) {
           const b = button(label, icon, run, title);
@@ -596,7 +605,7 @@ export function installToolbar(rt: Rt) {
           line.textContent = detail;
           b.querySelector('span')!.append(line);
           b.setAttribute('aria-description', detail);
-          popup.append(b);
+          into.push(b);
           return b;
         }
         setting('Site permissions in ' + its, 'permissions', 'Notifications', 'Manage in ' + its, () => void perform('permissions'));
@@ -637,18 +646,18 @@ export function installToolbar(rt: Rt) {
         origin.dir = 'ltr';
         origin.textContent = url.origin;
         origin.hidden = true;
-        popup.append(footer, origin);
+        parts.foot.push(footer, origin);
+        const additional = into = parts.more;
         if (cameraHere) row('Copy URL', 'copy', copy);
         row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
         row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
         row('Manage Extensions…', 'add', manager);
         row('Site Permissions…', 'permissions', () => void perform('permissions'));
         if (!dev) row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
-        const additional = [...popup.querySelectorAll<HTMLButtonElement>('footer ~ button')];
         for (const item of additional) item.hidden = true;
       } else if (!extensions) {
         heading(url.host);
-        const more = () => popup.append(doc.createElement('hr'));
+        const more = () => into.push(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
         row('Site permissions in ' + its, 'permissions', () => void perform('permissions'));
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(developer));
@@ -667,10 +676,11 @@ export function installToolbar(rt: Rt) {
           row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
         }
       } else {
+        into = parts.extensions;
         heading(its + ' extensions');
         row(tabbed ? `${its} Settings…` : `Manage in ${its}…`, 'extensions', () => void perform('settings'));
         const list = doc.createElement('div');
-        popup.append(list);
+        into.push(list);
         function show(items: Pin[] | null, bare = false) {
           list.replaceChildren();
           const all = [...pins, ...(items ?? []).filter((p) => !pins.some((x) => x.id === p.id))];
@@ -703,6 +713,7 @@ export function installToolbar(rt: Rt) {
           rt.panelChanged();
         });
       }
+      popup.append(...arranged(own, 'site-panel', doc, parts));
       root.append(popup);
       paintHistory();
       function place() {
@@ -728,7 +739,7 @@ export function installToolbar(rt: Rt) {
         popup.toggleAttribute('m-pointed', compact && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
       }
       place();
-      popup.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
+      popup.querySelector<HTMLButtonElement>('button:enabled:not(.own-bar>*)')?.focus({ preventScroll: true });
       rt.panelChanged();
     };
 

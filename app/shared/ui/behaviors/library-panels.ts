@@ -8,33 +8,35 @@ import { boosts } from '../../../../extension/shared/boosts.ts';
 import { installActivity } from './activity.ts';
 import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
+import { arranged } from '../own-layout.ts';
 
 const style = `
 :host{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 9px;gap:9px;
-  color:var(--fg);font:400 14px/1.35 -apple-system,system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;
-  --wash:color-mix(in srgb,currentColor 8%,transparent);--edge:color-mix(in srgb,currentColor 15%,transparent)}
+  color:var(--fg);font:400 14px/1.35 var(--own-font,-apple-system,system-ui,sans-serif);overflow:auto;overscroll-behavior:contain;
+  --m-wash:color-mix(in srgb,currentColor 8%,transparent);--m-edge:color-mix(in srgb,currentColor 15%,transparent)}
 *{box-sizing:border-box;min-width:0}
 header,footer,form,section{display:flex;align-items:center;gap:6px}
 header{padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justify-content:space-between}
-footer{border-top:1px solid var(--edge);padding-top:8px;flex-wrap:wrap}
+footer{border-top:1px solid var(--m-edge);padding-top:8px;flex-wrap:wrap}
 input,button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
-input,select{background:var(--wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
-input::placeholder{color:currentColor;opacity:.62}
-select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--wash);font:inherit}
+input,select{background:var(--m-wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
+input::placeholder{color:light-dark(color-mix(in srgb,currentColor 74%,transparent),color-mix(in srgb,currentColor 94%,transparent));opacity:1}
+select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
 option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
-button:hover{background:var(--wash)}button:active{background:var(--edge)}
+button:hover{background:var(--m-wash)}button:active{background:var(--m-edge)}
 button:disabled{opacity:.55}:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
-footer button,form button{background:var(--wash);flex:1;font-size:13px;font-weight:580;white-space:nowrap}
-footer button:hover,form button:hover{background:var(--edge)}
-small,output{font-size:12px;opacity:.78;line-height:1.4;display:block}
+footer button,form button{background:var(--own-button,var(--m-wash));color:var(--own-on-button,inherit);border:var(--own-button-edge,none);border-radius:var(--own-button-r,9px);flex:1;font-size:13px;font-weight:580;white-space:nowrap}
+footer button:hover,form button:hover{background:var(--m-edge)}
+small,output{font-size:12px;opacity:.86;line-height:1.4;display:block}
 output:empty{display:none}
-form{flex-wrap:wrap}form select{flex:1.5}form button{color:var(--on-accent);background:var(--accent)}
-form button:hover{background:color-mix(in srgb,var(--accent) 88%,black)}
+form{flex-wrap:wrap}form select{flex:1.5}form button{--m-go:color-mix(in srgb,var(--accent) 90%,black);color:var(--own-on-main,white);background:var(--own-main,var(--m-go))}
+@supports (color:oklch(from red l c h)){form button{--m-go:oklch(from color-mix(in srgb,var(--accent) 90%,black) min(l,.56) c h)}}
+form button:hover{background:color-mix(in srgb,var(--own-main,var(--m-go)) 88%,black)}
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
-section{padding:9px 5px;border-bottom:1px solid var(--wash);gap:4px}
+section{padding:9px 5px;border-bottom:1px solid var(--m-wash);gap:4px}
 section button{font-size:12px;padding:5px}
-button[role=switch]{width:29px;border-radius:16px;background:var(--edge);padding:2px}
+button[role=switch]{width:29px;border-radius:16px;background:var(--m-edge);padding:2px}
 button[role=switch]:after{content:'';display:block;width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003}
 button[aria-checked=true]{background:var(--accent,Highlight)}
 button[aria-checked=true]:after{margin-left:auto}
@@ -42,13 +44,13 @@ span{flex:1;display:block;overflow:hidden;text-overflow:ellipsis;white-space:now
 strong{font-weight:570}
 .item{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:10px 9px}
 .item small,section small{margin-top:2px;overflow:hidden;text-overflow:ellipsis}
-.item i{display:grid;place-items:center;font-style:normal;width:32px;height:33px;border-radius:8px;background:var(--wash)}
+.item i{display:grid;place-items:center;font-style:normal;width:32px;height:33px;border-radius:8px;background:var(--m-wash)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:100%;padding:20px;text-align:center;text-wrap:balance}
 .empty svg{width:42px;height:42px;margin-bottom:8px;opacity:.72}
 .empty strong{font-size:17px;letter-spacing:-.3px}
 .empty small{font-size:13px}
-[hidden]{display:none}
+[hidden]{display:none!important}
 `;
 
 const symbols = {
@@ -104,7 +106,7 @@ export function installLibraryPanels(rt: Rt) {
       return;
     }
     if (section !== 'easels' && section !== 'routing' && section !== 'boosts') return;
-    const root = panelRoot(node, rt);
+    const root = panelRoot(node, rt, 'library-panels', style);
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
       const child = doc.createElement(tag);
       child.textContent = text;
@@ -128,12 +130,14 @@ export function installLibraryPanels(rt: Rt) {
       return svg;
     };
     const label = vm.library.sections.find(s => s.id === section)!.label;
-    const heading = el('header', label), search = el('input'), list = el('main'), footer = el('footer'), status = el('output');
+    const heading = el('header'), search = el('input'), list = el('main'), footer = el('footer'), status = el('output');
+    heading.append(el('span', label));
     search.type = 'search';
     search.placeholder = 'Search ' + label + '…';
     search.setAttribute('aria-label', 'Search ' + label);
     status.setAttribute('aria-live', 'polite');
-    root.append(el('style', style), heading, search, list, status, footer);
+    const form = section === 'routing' ? el('form') : null;
+    root.append(...arranged(rt.theme?.own, 'library-panels', doc, { title: heading, form, search, list, status, foot: footer }));
     root.addEventListener('keydown', event => {
       const e = event as KeyboardEvent;
       e.stopPropagation();
@@ -203,7 +207,7 @@ export function installLibraryPanels(rt: Rt) {
         filter();
       };
     } else {
-      const form = el('form'), pattern = el('input'), destination = el('select');
+      const pattern = el('input'), destination = el('select');
       pattern.placeholder = 'example.com or *.example.com';
       pattern.setAttribute('aria-label', 'Link pattern');
       pattern.maxLength = 200;
@@ -211,10 +215,9 @@ export function installLibraryPanels(rt: Rt) {
       pattern.spellcheck = false;
       destination.setAttribute('aria-label', 'Destination space');
       const submit = el('button', 'Add rule');
-      form.append(pattern, destination, submit);
-      search.before(form);
+      form!.append(pattern, destination, submit);
       footer.append(el('small', 'Links open in the first matching space. Rules apply from top to bottom.'));
-      form.onsubmit = async e => {
+      form!.onsubmit = async e => {
         e.preventDefault();
         const normalized = normalizePattern(pattern.value);
         if (!normalized) { status.textContent = 'Enter a domain, wildcard or domain with a path.'; return; }

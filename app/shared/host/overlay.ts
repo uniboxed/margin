@@ -260,6 +260,7 @@ function hoverAt(x: unknown, y: unknown, refresh = false) {
   const panel = hostAtPoint && panelAt(hostAtPoint);
   if (panel && !preparedPanels.has(panel)) {
     for (const sheet of panel.styleSheets) prepareControlRules(sheet.cssRules);
+    prepareSheets(panel.adoptedStyleSheets, false); // (the theme's word on it, shared by the panels of its kind)
     panel.addEventListener('scroll', queueScroll, { capture: true, passive: true });
     preparedPanels.add(panel);
   }
