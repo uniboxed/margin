@@ -132,8 +132,8 @@ final class Downloads {
         source.resume()
         if options.progress {
             subscription = Progress.addSubscriber(forFileURL: folder) { [weak self] progress in
-                Task { @MainActor in self?.coming.append(progress) }
-                return { Task { @MainActor in self?.coming.removeAll { $0 === progress } } }
+                Task { @MainActor [weak self] in self?.coming.append(progress) }
+                return { [weak self] in Task { @MainActor [weak self] in self?.coming.removeAll { $0 === progress } } }
             }
         }
         look()
