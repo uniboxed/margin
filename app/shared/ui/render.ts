@@ -519,7 +519,14 @@ type IfPlan = Extract<BindingPlan, { kind: 'if' }>;
 type SlotPlan = Extract<BindingPlan, { kind: 'slot' }>;
 export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean };
 // What compiling carries: `guard` inside Margin's own words (GUARDED).
-type CompileCtx = { controlHints?: boolean, doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void };
+type CompileCtx = { controlHints?: boolean, doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void,
+  /** The names of rows being compiled, each its row's button for a screen reader, with what says the row is the one open. */
+  names?: Map<Element, string | null> };
+
+// What a row opens. A theme draws a row as a link with no address, which a screen reader takes for loose text: here it's
+// made a button by its name, and the one open said, in every theme. A row with buttons of its own (×, the speaker) is an
+// item holding them, its name the button that opens it (a button's own parts aren't read out).
+const ROW_ACTIONS = new Set(['tab.activate', 'pin.open', 'favorite.open', 'split.focus', 'archive.restore']);
 
 function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>): Plan {
   const frag = ctx.doc.createDocumentFragment();
@@ -580,6 +587,16 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
       if (name === 'template') continue; // a part: compiled once (View), shown in its slot
       const copy = el.namespaceURI === SVG_NS ? ctx.doc.createElementNS(SVG_NS, el.localName) : ctx.doc.createElement(name);
       const own: Own[] = [];
+      let role: string | null = null, current: string | null = null; // (set after its attributes, over the theme's)
+      if (ctx.names?.has(el)) { role = 'button'; current = ctx.names.get(el) ?? null; }
+      if (ROW_ACTIONS.has(el.getAttribute('m-action') ?? '') && name !== 'button') {
+        const title = el.querySelector('button') && el.querySelector('[m-rename]'), open = el.getAttribute('m-class:active');
+        if (title) {
+          (ctx.names ??= new Map()).set(title, open);
+          role = el.getAttribute('role') ? 'group' : 'listitem';
+        } else [role, current] = ['button', open];
+      }
+      if (current && !el.hasAttribute('m-attr:aria-current')) { const p = splitPath(current.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'attr', name: 'aria-current', p }); }
       const guarded = ctx.guard || (el.namespaceURI !== SVG_NS && GUARDED_SLOT.has(name));
       for (const attr of [...el.attributes]) {
         let a = attr.name;
@@ -643,6 +660,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         if (parts) { for (const p of parts) if (typeof p !== 'string') usePath(p); own.push({ kind: 'interp', name: a, parts }); continue; }
         copy.setAttribute(a, value);
       }
+      if (role) copy.setAttribute('role', role);
       if (name === 'm-page') own.push({ kind: 'page' });
       if (own.length) bindings.push({ kind: 'element', path, own });
       parent.appendChild(copy);
