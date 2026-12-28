@@ -232,6 +232,9 @@
 .nextstep .nx-field::selection { background: var(--n-mark); color: var(--n-fg); }
 .nextstep .nx-field:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
 /* A group: its title in the frame, the frame etched. */
+/* Copied: a check in the link's place, there and gone in one frame. */
+.arcadia.nextstep :is([m-copied], .copied) :is(svg.k-i:not(.k-copied, :only-of-type), svg.k-i.k-i > g:first-child:not(:only-child)) { animation: none; opacity: 0; }
+.arcadia.nextstep :is([m-copied], .copied) :is(svg.k-i.k-copied, svg.k-i.k-i > g:nth-child(2)) { animation: none; opacity: 1; }
 .nextstep .nx-box { position: relative; box-sizing: border-box; border: 1px solid var(--n-lo); box-shadow: 1px 1px 0 var(--n-hi), inset 1px 1px 0 var(--n-hi); }
 .nextstep .nx-box > .nx-legend { position: absolute; left: 50%; top: -10px; max-width: calc(100% - 24px); margin: 0; padding: 0 8px; overflow: hidden; background: var(--n-face); font: 13px/20px var(--n-font); white-space: nowrap; text-overflow: ellipsis; transform: translateX(-50%); }
 /* An etched line. */

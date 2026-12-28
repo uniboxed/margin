@@ -19,7 +19,6 @@
 .nextstep .quick-profile { flex: 0 1 auto; margin-left: auto; color: var(--n-hint); font-size: 12px; }
 .nextstep .quick-copy { position: absolute; right: 3px; top: 3px; bottom: 2px; width: 22px; background: var(--n-face); box-shadow: var(--n-cell); }
 .arcadia.nextstep .quick-copy svg.k-i { position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; }
-.arcadia.nextstep .quick-copy .k-copied { opacity: 0; }
 .arcadia.nextstep .nx-qrow .nx-key { flex: none; display: flex; align-items: center; gap: 9px; width: auto; height: auto; min-width: 0; min-height: 0; max-width: 45%; padding: 0 10px 1px; }
 .nextstep .nx-qrow .nx-key[m-hover] { background: var(--n-hot); color: #000000; }
 .arcadia.nextstep .nx-qrow .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 13px/20px var(--n-keys); opacity: 1; }

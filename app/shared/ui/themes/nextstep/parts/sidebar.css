@@ -147,7 +147,7 @@
 .nextstep .margin-sidebar .lid .nx-full { right: 22px; }
 .nextstep .margin-sidebar .lid .window-controls:has(:hover, :active) .window-button:not(:active) { background: var(--n-grain-hover); }
 .nextstep .margin-sidebar .lid:not([data-front]) .window-button:not(:hover) { background: var(--n-bar2); color: var(--n-fg); box-shadow: var(--n-bar-gray); }
-.nextstep .window-controls[data-full="true"] .grow, .nextstep .window-controls:not([data-full="true"]) .shrink { display: none; }
+.nextstep .window-controls[data-full] .grow, .nextstep .window-controls:not([data-full]) .shrink { display: none; }
 .nextstep .margin-sidebar .lid .spacer { position: absolute; z-index: 1; inset: 0 42px 0 22px; height: auto; }
 .nextstep .nx-name { position: absolute; inset: 1px 44px auto; display: flex; justify-content: center; height: 21px; overflow: hidden; font-weight: 700; line-height: 21px; white-space: nowrap; pointer-events: none; }
 .nextstep .nx-page { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
