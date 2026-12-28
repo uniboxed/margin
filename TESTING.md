@@ -554,7 +554,9 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
      relaunch: the ratios kept.
   5. **Sidebar drag.** Drag the sidebar's edge: every pane follows, the sidebar stops where the panes wouldn't fit.
   6. **Stacked.** Right-click a pane's row in the capsule → **Stacked**: the panes one above the other; **Side by Side**
-     back. **Swap Panes**: the first two change places (in a split of two, each window keeps its tab: no page reloads).
+     back. **Swap Panes**: the two change places (each window keeps its tab: no page reloads). With three panes or more that's
+     **Move Left**, **Right**, **Up** and **Down** instead, for the pane whose menu it is, only the ways there is a pane; and the
+     layout the split is in has a checkmark. The same from a pane's own toolbar (its Split View Options).
   7. **Leaving and coming back.** Pick an item outside the split in the sidebar: it alone, the panes' windows gone from
      sight (not in Mission Control, not on the Desktop). Click a pane in the capsule: the whole split again, that pane
      focused, no new Safari window (`made for hosting` not said again).
@@ -566,7 +568,8 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
      of them separate, that one shown. ⌥ held over a part: its × becomes the one that takes it out, the rest shown.
      Drag the row by a part: it goes between other tabs, or onto another space's icon, as one.
   10. **⌃⇧=.** With a tab in front and another used before: ⌃⇧= splits them (the one used last added). In a space with
-     only one item: the palette opens; the tab picked there is added beside the one in front.
+     only one item: the palette opens, its field saying "Open in Split View…"; a site, a search or a tab taken there comes in
+     beside the one in front, never alone first. An app the space doesn't have opens, then is put beside it.
   11. **No room.** In a small window (or with 3 panes), add a pane that can't fit: a toast "Not enough room for another
      pane", nothing changes.
   12. **All 5 themes**, light and dark: the gap, the grip (hover, drag), the focused ring, the capsule row.

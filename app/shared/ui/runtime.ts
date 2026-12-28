@@ -202,7 +202,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   log?: (entry: { name: string, arg: any, reason: string }) => void,
   onSwitchSlow?: (slow: boolean) => void,
   onSwitchFailed?: () => void,
-  onPalette?: (what: 'run' | 'close', request?: any) => void,
+  onPalette?: (what: 'run' | 'close', request?: any, split?: boolean) => void,
   onSwitching?: (tabId: number | string | null) => void,
   onSwitchRun?: (run: import('../../../extension/shared/switching.ts').SwitchRun) => void,
   /** How the host opens the palette for its own key and what the UI opens as that key does (Margin.app's overlay: timed
@@ -1772,6 +1772,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
     let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os) : 'plain';
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
+    // (The bar opened for a split's new pane: ⏎ and a click take it there.)
+    if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
     if (way === 'split' && !splitsWithFront()) way = 'plain';
     const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
     // (A new space: the theme chosen for new ones in the theme store, if there is one.)
@@ -1799,13 +1801,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // search row has no key: nothing learned.)
       const picked = items.find((i) => i.id === arg);
       if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
-      const wasNewTab = ui.palette.newTab;
+      const wasNewTab = ui.palette.newTab, split = !!ui.palette.split;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
       const shows = request.kind === 'send' && SHOWS_ANOTHER_TAB.has(request.type) && !opens;
       setUi({ palette: CLOSED_PALETTE, newTabPending: wasNewTab && shows, ...(opens ? { opening: openingFor(request.payload) } : {}) });
       if (wasNewTab && shows) holdNewTab();
       behaviors.palette?.closed(opens);
-      onPalette?.('run', request);
+      onPalette?.('run', request, split);
       if (request.kind === 'local' && request.name === 'palette.command' && request.arg?.[0]?.name === 'selection.run') {
         const group = behaviors.selection.current();
         const step = request.arg[0].arg;
@@ -1934,7 +1936,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({
           // Blank palettes start on the first row. A typed or prefilled
           // address must still honor results that require an explicit choice.
-          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address },
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address, ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
           menu: null, newTabPending: false,
         });
         return true;
@@ -2436,7 +2438,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       else switching.start(tabId, request);
     },
     /** The palette, opened by the host (its key, ⌘T's hand-off, ⌘L address): `newTab`, to choose a new tab. */
-    openPalette: ({ newTab = false, query = '', selectAll = false }: { newTab?: boolean, query?: string, selectAll?: boolean } = {}) => local('palette.open', { newTab, query, selectAll }, null),
+    openPalette: ({ newTab = false, query = '', selectAll = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, split?: boolean } = {}) => local('palette.open', { newTab, query, selectAll, split }, null),
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     get selectingTabs() { return !!behaviors.selection.current(); },

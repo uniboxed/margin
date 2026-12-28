@@ -472,7 +472,7 @@ function historyItems(state: State, ctx: { windowId: number | null, inNewTab: bo
 }
 
 // What a tab's row says on its right in its own space (Arc's), its space's name in another.
-const SWITCH_TO_TAB = 'Switch to Tab';
+export const SWITCH_TO_TAB = 'Switch to Tab';
 // A page's address as Arc's rows show it: no scheme, no www., no trailing slash ("youtube.com/watch?v=…").
 function humanUrl(url: string | undefined) {
   if (!url || !/^https?:/i.test(url)) return '';
