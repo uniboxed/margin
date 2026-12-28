@@ -33,11 +33,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Windows Phone's and Windows 95's rows have no fill: Windows Phone's words change colour, Windows 95's name is underlined.)
+          // (Windows 95's rows have no fill: the name is underlined.)
           const fill = () => row.evaluate((el, words) => {
             const name = words && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
-          }, ['metro', 'gray'].includes(id));
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;
+          }, (id as string) === 'gray');
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);
             const durations = s.transitionDuration.split(',').map(parseFloat);
@@ -114,7 +114,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
             return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
-          const box = bar.getBoundingClientRect();
+          // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
+          const box = (getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
           const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
           return {
             labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)

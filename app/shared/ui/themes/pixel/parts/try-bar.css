@@ -1,0 +1,6 @@
+/* A theme tried: a line at the foot of the window, its two answers as keys. */
+@layer margin-try-bar {
+  .ui-window { gap: 8px; padding: 8px 8px 8px 16px; font: 400 15px/20px var(--k-font); }
+  .ui-title { font: 400 15px/20px var(--k-font); color: var(--k-surface-fg); }
+  .ui-button { height: 28px; padding: 0 10px 3px; font: 400 15px/20px var(--k-font); }
+}

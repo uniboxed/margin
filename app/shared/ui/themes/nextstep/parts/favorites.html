@@ -10,7 +10,7 @@
         </m-if>
         <span class="nx-dots" aria-hidden="true"></span>
         <span class="nx-cap" aria-hidden="true" m-rename="favorite">{{fav.title}}</span>
-        <m-if test="fav.audible"><button class="fav-sound" data-help="Mute Tab" aria-label="Playing audio" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound --><svg class="line-icon audible-icon"></svg></button></m-if>
+        <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon"></svg></button></m-if>
         <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
       </a>
     </m-for>

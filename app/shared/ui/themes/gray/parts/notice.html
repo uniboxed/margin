@@ -1,0 +1,15 @@
+  <!-- A notice: a small window at the page's lower corner, over the taskbar's end, with its buttons. -->
+  <template m-part="notice">
+    <div class="notice g-win" role="status">
+      <div class="g-cap"><span class="g-name" aria-hidden="true">Margin</span><button class="notice-close g-x" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button></div>
+      <div class="notice-body">
+        <svg class="g-art g-info" viewBox="0 0 32 32" aria-hidden="true"><path fill="#808080" d="M17 4C9 4 4 8 4 14c0 4 3 7 7 8.500V30l7-7.300C25.500 22.500 31 19 31 14S25 4 17 4z"></path><path fill="#ffffff" stroke="#000000" d="M15.500 1.500c-8 0-14 4.500-14 10.500 0 4.200 3 7.600 7.500 9.300v7.200l7-6.500c7.500-.3 13-4.300 13-10s-5.500-10.500-13.500-10.500z"></path><path fill="#0000c0" d="M13.700 4.600h3.200v2.800h-3.200zM12.300 9h4.600v7.200h1.500v2.200h-6.200v-2.200h1.600v-5h-1.500z"></path></svg>
+        <span class="text">{{notice.text}}</span>
+      </div>
+      <m-if test="notice.hasActions"><div class="notice-actions g-foot">
+        <m-for each="notice.actions" as="a">
+          <button class="g-btn" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="notice.run" m-arg="{{a.id}}">{{a.label}}</button>
+        </m-for>
+      </div></m-if>
+    </div>
+  </template>

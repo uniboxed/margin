@@ -1,0 +1,27 @@
+      <!-- A pivot: the page's small name, its headings in one line running off the edge, the one chosen first. -->
+      <main class="settings-page" m-class:searching="{{settingsTab.searching}}">
+        <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <div class="settings-top">
+            <h1 class="settings-title">{{settingsTab.title}}</h1>
+            <m-if test="settingsTab.canSearch">
+              <label class="settings-search"><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"><!-- icon: search --><svg class="line-icon"></svg></label>
+            </m-if>
+          </div>
+          <ul class="settings-categories">
+            <m-for each="settingsTab.categories" as="c">
+              <li>
+                <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+                  <span class="category-label">{{c.label}}</span>
+                </button>
+              </li>
+            </m-for>
+          </ul>
+        </nav>
+        <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+          <header class="pane-head">
+            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <p class="pane-help">{{settingsTab.current.help}}</p>
+          </header>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </main>

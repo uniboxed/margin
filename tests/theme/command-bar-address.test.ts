@@ -168,6 +168,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.keyboard.press('Escape');
         await closed();
       });
+      await t.test('a pointer lying on the list takes no row from the keys, back in the window too; one that moves does', async () => {
+        await page.evaluate(() => { const w = window as any; w.__rt.runtime.openPalette(); });
+        const rows = page.locator('.palette .result');
+        await rows.nth(2).waitFor();
+        const box = (await rows.nth(2).boundingBox())!, x = Math.round(box.x) + 40, y = Math.round(box.y + box.height / 2);
+        await page.mouse.move(x - 5, y);
+        await page.mouse.move(x, y);
+        await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.selected === 2);
+        await page.keyboard.press('ArrowUp');
+        // (The window's keys gone and back: the pointer lies where it was, and WebKit says so.)
+        const still = () => page.evaluate(([x, y]) => {
+          window.dispatchEvent(new Event('blur'));
+          const at = document.elementFromPoint(x, y)!;
+          for (const type of ['pointerover', 'pointermove']) at.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, pointerType: 'mouse' }));
+        }, [x, y] as const);
+        await still();
+        assert.equal((await ui()).selected, 1, 'the keys\' row stays');
+        await page.mouse.move(x + 6, y);
+        await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.selected === 2);
+        await page.keyboard.press('Escape');
+        await closed();
+        await page.mouse.move(600, 740);
+      });
       await t.test('the hint with nothing typed: Actions; a click on it does as Tab, the keys staying in the field', async () => {
         await page.evaluate(() => T.rtDispatch('palette.open'));
         const hint = page.locator('.site-hint');

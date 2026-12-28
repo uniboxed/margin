@@ -528,10 +528,21 @@ function hue(text: string) {
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) % 360;
   return h;
 }
+// How light that color may be for its white letter to read on it (4.5:1): a yellow or a green is darker than a blue.
+function letterLight(h: number) {
+  const channel = (n: number, l: number) => {
+    const k = (n + h / 30) % 12, v = l - 0.55 * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  let l = 48;
+  while (l > 20 && 1.05 / (0.05 + 0.2126 * channel(0, l / 100) + 0.7152 * channel(8, l / 100) + 0.0722 * channel(4, l / 100)) < 4.5) l--;
+  return l;
+}
 // (Each label's worked out once, shared/per-text.ts: the same object, frozen, for the same label.)
 const letterAvatar = perText((label: string): { letter: string, color: string } => {
   const text = label || '?';
-  return { letter: text.charAt(0).toUpperCase(), color: `hsl(${hue(text)} 55% 48%)` };
+  const h = hue(text);
+  return { letter: text.charAt(0).toUpperCase(), color: `hsl(${h} 55% ${letterLight(h)}%)` };
 });
 
 

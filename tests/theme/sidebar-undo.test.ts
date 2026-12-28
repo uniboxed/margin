@@ -14,6 +14,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import { elapse, eventually } from '../support/wait.ts';
 
 declare const T: Harness;
@@ -48,7 +49,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       await t.test('a change is said with an Undo that takes it back', async () => {
         await mount();
         await said('Closed 15 Tabs', 1);
-        await eventually(async () => assert.deepEqual(await toast(), { text: 'Closed 15 Tabs', button: 'Undo', reached: true, own: id !== 'arcadia' }), soon);
+        await eventually(async () => assert.deepEqual(await toast(), { text: 'Closed 15 Tabs', button: 'Undo', reached: true, own: !arcadiaBuilt(id) }), soon);
         const box = (await ev(() => T.rtRect('m-toast:not([hidden]) button')))!;
         await page.mouse.click(box.x, box.y);
         await eventually(async () => assert.deepEqual(await asked('undo'), [{ windowId: 1, id: 1 }]), soon);

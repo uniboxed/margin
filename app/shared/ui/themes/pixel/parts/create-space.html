@@ -1,0 +1,37 @@
+
+    <!-- Create a Space: a window of its own in the list's place, a flag in the color the space will get. Nothing is made until
+         Create Space; a swipe toward the space before takes it away (data-swipe-pane). -->
+    <m-if test="newSpace">
+      <section class="new-space" data-swipe-pane aria-label="Create a Space">
+        <h2 class="ns-title">Create a Space</h2>
+        <svg class="ns-art" viewBox="0 0 32 20" aria-hidden="true"><path class="px-ink" d="M14 1h2v15h-2z"></path><path class="px-flag" d="M16 2h10v2h-2v2h-2v2h2v2h2v1H16z"></path><path class="px-shade" d="M16 9h10v2H16z"></path><path class="px-hill" d="M10 14h12v1h4v1h3v2h3v2H0v-2h3v-2h3v-1h4z"></path><path class="px-ink" d="M10 13h4v1h-4zM16 13h6v1h-6zM6 14h4v1H6zM22 14h4v1h-4zM3 15h3v1H3zM26 15h3v1h-3zM0 17h3v1H0zM29 17h3v1h-3zM2 16h1v1H2zM29 16h1v1h-1z"></path></svg>
+        <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+        <div class="ns-field ns-name">
+          <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus"></svg></span>
+          <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
+        </div>
+        <m-if test="newSpace.hasProfiles">
+          <div class="ns-field ns-row">
+            <!-- icon: profile --><svg class="line-icon"></svg>
+            <span class="ns-label">Profile</span>
+            <button class="ns-chip" title="The browser profile this space's tabs open in" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span>{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon"></svg></button>
+          </div>
+        </m-if>
+        <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">
+          <m-for each="newSpace.colors" as="c">
+            <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
+        <div class="ns-actions">
+          <button class="ns-create" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+          <button class="ns-cancel" m-action="newSpace.cancel">Cancel</button>
+        </div>
+      </section>
+    </m-if>
+
+    <!-- The pull past the last space: a flag comes out of the edge with the fingers, and goes up once letting go makes a space. -->
+    <div class="pull-new" aria-hidden="true">
+      <span class="pull-glow"></span>
+      <span class="pull-button"><!-- icon: plus --><svg class="line-icon"></svg></span>
+    </div>
+

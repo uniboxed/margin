@@ -51,6 +51,26 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             assert.notDeepEqual(one('Mute Tab'), one('Unmute Tab'), 'a muted one is another shape');
             assert.deepEqual([...new Set(speakers.filter((s) => !s.row).map((s) => s.name))].sort(), ['Mute Tab', 'Unmute Tab'], 'the player\'s cards');
 
+            // ---- what a screen reader is told: every row a button by its name (its own buttons beside it), the open one said ----
+            const said = await page.evaluate(() => {
+              const { view } = (window as any).__rt.runtime;
+              return ['tab.activate', 'pin.open', 'favorite.open', 'split.focus'].flatMap((action) => (view.actionElements(action) as HTMLElement[]).filter((e) => e.getClientRects().length).map((e) => {
+                const b = e.matches('[role=button]') ? e : e.querySelector('[role=button]');
+                return { action, name: (b?.getAttribute('aria-label') || b?.textContent || '').trim(), hides: b === e && !!e.querySelector('button') && action !== 'favorite.open', open: b?.getAttribute('aria-current') === 'true' };
+              }));
+            });
+            for (const action of ['tab.activate', 'pin.open', 'favorite.open', 'split.focus']) assert.ok(said.some((r) => r.action === action), `${action} drawn`);
+            assert.deepEqual(said.filter((r) => !r.name || r.hides), [], 'each a button by its name, none hiding its × from a screen reader');
+            assert.equal(said.filter((r) => r.open).length, 1, `one said to be open: ${JSON.stringify(said.filter((r) => r.open))}`);
+            // (The command bar: the keys stay in its field, which names the row chosen.)
+            await surface('palette-results').draw(stage);
+            const chosen = () => page.locator('[m-input=palette]').first().evaluate((e) => { const id = e.getAttribute('aria-activedescendant'), row = id ? (e.getRootNode() as ShadowRoot).getElementById(id) : null; return row?.getAttribute('aria-selected') === 'true' ? id : null; });
+            const first = await chosen();
+            await page.keyboard.press('ArrowDown');
+            await stage.still(1);
+            const next = await chosen();
+            assert.ok(first && next && first !== next, `the chosen row named, and the next one: ${first}, ${next}`);
+
             // ---- a menu's folders and spaces ----
             const items = () => page.locator('m-menu .menu-item').evaluateAll((all) => all.map((e) => {
               const icon = e.querySelector('.menu-icon svg'), said = e.cloneNode(true) as Element;
@@ -62,7 +82,9 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const folders = await items();
             assert.ok(!folders.some((i) => i.words.includes('📁') || i.emoji === '📁'));
             const plain = named(folders, 'Trip');
-            assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === named(folders, 'Pin to Folder').shape, 'the theme\'s own folder');
+            // (Windows Phone's menus are words alone, but for lists of what has an icon of its own.)
+            const asked = id === 'metro' ? plain : named(folders, 'Pin to Folder');
+            assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === asked.shape, 'the theme\'s own folder');
             assert.equal(named(folders, 'Dinner').emoji, '🍲', 'the icon it was given');
             await surface('menu-tab-spaces').draw(stage);
             const spaces = await items();

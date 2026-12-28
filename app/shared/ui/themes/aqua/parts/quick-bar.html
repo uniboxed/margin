@@ -1,0 +1,35 @@
+  <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts): a title bar's stripes and lights,
+       the address in its square field, and Open in its space, a button with a pop-up's end for the other spaces. -->
+  <template m-part="quick-bar">
+    <div class="arcadia aqua quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}" m-style:--space-color="{{quickBar.color}}">
+      <div class="quick-bar" m-ground="space">
+        <span class="quick-lights">
+          <button class="gem gem-red quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.6 4.6 9.4 9.4M9.4 4.6 4.6 9.4"></path></svg></button>
+          <button class="gem gem-yellow quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.9 7H10.1"></path></svg></button>
+          <button class="gem gem-green quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.9 7H10.1M7 3.9V10.1"></path></svg></button>
+        </span>
+        <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
+          <m-if test="quickBar.profile"><span class="quick-profile"><!-- icon: profile --><svg></svg><span>{{quickBar.profile}}</span></span></m-if>
+          <span class="quick-host">{{quickBar.where}}</span>
+          <span class="quick-copy" aria-hidden="true"><!-- icon: link --><svg></svg><!-- icon: check --><svg class="copy-check"></svg></span>
+        </button>
+        <span class="quick-go">
+          <button class="quick-open" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} <b>{{quickBar.spaceName}}</b></span> <kbd>{{quickBar.key}}</kbd></button>
+          <m-if test="quickBar.hasSpaces"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"></button></m-if>
+        </span>
+      </div>
+      <m-if test="quickBar.menuOpen">
+        <div class="quick-bar-menu" role="menu">
+          <div class="quick-find"><!-- icon: search --><svg></svg><input type="text" m-input="quick-space" m-attr:placeholder="{{quickBar.labels.search}}" m-attr:aria-label="{{quickBar.labels.search}}" spellcheck="false" autocomplete="off"><button class="quick-shut" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><svg class="quick-up" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 11H13L8 4.5Z"></path></svg></button></div>
+          <m-if test="quickBar.hasChoices">
+            <div class="quick-list">
+              <m-for each="quickBar.choices" as="sp">
+                <button class="quick-menu-item" role="menuitem" m-class:chosen="{{sp.chosen}}" m-class:iconless="{{sp.iconless}}" m-style:--row-color="{{sp.color}}" m-action="quickBar.openIn" m-arg="{{sp.id}}"><span class="quick-tile" aria-hidden="true">{{sp.emoji}}</span><span class="quick-label">{{sp.name}}</span></button>
+              </m-for>
+            </div>
+            <m-else><p class="quick-none">{{quickBar.labels.none}}</p></m-else>
+          </m-if>
+        </div>
+      </m-if>
+    </div>
+  </template>
