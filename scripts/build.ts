@@ -288,10 +288,14 @@ function withIcons(id: string, html: string) {
     return `<svg class="${`${own} k-i${i ? ' k-off' : ''}`.trim()}" viewBox="${box}" aria-hidden="true">${icon(name).inner}</svg>`;
   }).join('')).replace('<!-- marks -->', () => `<svg class="look-marks" viewBox="${box}">${marks}</svg>`);
 }
+// Arcadia's sheet without how its Library's own icons move (60 KB of it): a look draws other ones, with no part by those names.
+export const withoutLibraryIcons = (css: string) => css
+  .replace(/@keyframes ai-[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  .replace(/([^{}/]*\.ai\b[^{}/]*)\{[^{}]*\}/g, (rule, selectors: string) => (selectors.split(',').every((one) => /\.ai\b/.test(one)) ? '' : rule));
 // Its style sheet as written, before it's minified.
 export function builtinThemeSource(id: string) {
   if (!isLook(id)) return themeText(`${id}/theme.css`);
-  return ['arcadia/theme.css', 'looks/base.css', 'looks/icons.css', ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(themeText).join('\n');
+  return [withoutLibraryIcons(themeText('arcadia/theme.css')), ...['looks/base.css', 'looks/icons.css', ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(themeText)].join('\n');
 }
 // A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and
 // arcadia.js), minified: its comments and the whitespace between tokens taken out, so a theme keeps room under the
@@ -305,9 +309,23 @@ export function builtinThemeCss(id: string) {
 // syntax minifying: it merges and rewrites rules, more change than the room needs), and
 // non-ASCII characters kept as they are (the sanitizer refuses escapes outside strings). Its tokens are the source's
 // (tests/theme-minify.test.ts checks every built-in theme's, the sanitizer's output token for token), and it keeps what
-// the browser would drop as it is (a stray `}`, which takes the next rule with it, stays in).
+// the browser would drop as it is (a stray `}`, which takes the next rule with it, stays in). A custom property's value it
+// leaves as written: `tight` takes out the spaces there too, and the 0 before a point (0.4, .4: the same number).
 export function minifyThemeCss(css: string) {
-  return transformSync(css, { loader: 'css', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext', logLevel: 'silent' }).code;
+  return tight(transformSync(css, { loader: 'css', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext', logLevel: 'silent' }).code);
+}
+function tight(css: string) {
+  const tokens = tokenizeCss(css);
+  let out = '', from = 0;
+  const cut = (start: number, end: number) => { out += css.slice(from, start); from = end; };
+  tokens.forEach((t, i) => {
+    const before = tokens[i - 1]?.t, after = tokens[i + 1]?.t;
+    if (t.t === 'ws') { if (before === ',' || after === ',' || (before === ':' && after !== ';' && after !== '}')) cut(t.s, t.e); return; }
+    if (t.t !== 'num' && t.t !== 'dim' && t.t !== 'pct') return;
+    const zero = /^[+-]?0(?=\.\d)/.exec(css.slice(t.s, t.e));
+    if (zero) cut(t.s + zero[0].length - 1, t.s + zero[0].length);
+  });
+  return out + css.slice(from);
 }
 // Whether `minified` is `source` with only comments, a block's last `;`, the whitespace no token needs (beside `,` `:`
 // `;` `{` `}`, around a combinator, before `!`, a media query's `and`/`or` after a `)`, an at-rule's name before its

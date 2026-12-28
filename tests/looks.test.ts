@@ -43,7 +43,10 @@ test('a look is put together whole: its parts and icons all placed, its classes 
     assert.ok(html.includes(`class="arcadia ${['look', ...flags, id].join(' ')}`), `${id}: its classes on its root`);
     const css = sanitizeCss(builtinThemeCss(id), { files: [] });
     assert.deepEqual(css.errors, [], `${id}: its sheet accepted`);
-    assert.ok(builtinThemeSource(id).startsWith(text('arcadia/theme.css')), `${id}: Arcadia's rules first`);
+    const arcadia = text('arcadia/theme.css'), source = builtinThemeSource(id);
+    assert.ok(source.startsWith(arcadia.slice(0, arcadia.indexOf('\n.li .ai '))), `${id}: Arcadia's rules first`);
+    // (But for how its Library's icons move, 60 KB of it: those are Arcadia's alone.)
+    assert.doesNotMatch(html + source, /[."\s]ai-[a-z]/, `${id}: nothing of Arcadia's own icons`);
     // Its own rules are its own: each under its class, so nothing of one look reaches another.
     for (const [, selector] of text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
       if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;

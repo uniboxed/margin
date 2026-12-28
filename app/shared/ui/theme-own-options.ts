@@ -39,8 +39,8 @@ const greys = (c1: number, h1: number): Paint => (l, c) => (c < 0.012 && l > 0.0
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
 const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
-  (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c, ([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)
-    .replace(/min\(c, ([\d.]+)\) calc\(h \+ 60\)/g, (_, most) => `min(c, ${+(Number(most) * Math.min(container, 1.8)).toFixed(3)}) calc(h + ${60 + turn})`));
+  (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c,\s*([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)
+    .replace(/min\(c,\s*([\d.]+)\) calc\(h \+ 60\)/g, (_, most) => `min(c, ${+(Number(most) * Math.min(container, 1.8)).toFixed(3)}) calc(h + ${60 + turn})`));
 
 // ---- patterns ------------------------------------------------------------------------------------------------------------
 
