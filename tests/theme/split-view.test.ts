@@ -642,8 +642,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.band && dv.height >= 52 && dv.height <= 60, `the band above pane ${i + 1}: ${dv.height}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
-          // (Windows Phone's grip is at the band's end, 36 wide. Macintosh's is a line across it, the name a title bar under that.)
-          const below = (id as string) === 'macintosh', grip = (id as string) === 'metro' ? dv.left + dv.width - 50 : below ? dv.left + dv.width : dv.x - 20;
+          // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 44 with its name ending before it. Macintosh's is a line across it, the name a title bar under that.)
+          const below = (id as string) === 'macintosh', grip = (id as string) === 'metro' ? dv.left + dv.width - 50 : (id as string) === 'dots' ? dv.left + dv.width - 60 : below ? dv.left + dv.width : dv.x - 20;
           if (below) assert.ok(dv.labelBox!.top > dv.y + 1, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.y])}`);
           assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= grip, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);
           assert.ok(dv.labelColor && dv.labelColor !== dv.background, `its name readable: ${dv.labelColor} on ${dv.background}`);

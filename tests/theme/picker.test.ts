@@ -416,6 +416,7 @@ for (const [engineName, engine] of ENGINES) {
         aqua: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         beos: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         'my-theme': { variant: 'cells', sliders: [] },
+        dots: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },

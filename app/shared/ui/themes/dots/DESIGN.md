@@ -34,8 +34,8 @@ row's end; dropped on, turned round; can't be used, 45 %.
 
 ## Motion
 
-Lights, not movement: a wave runs out through the rings of dots while something opens, a red light runs along the page's top
-edge while it loads, the meter's columns go up and down while something plays. A menu or a card comes in 140 to 200 ms from 94 %
+Lights, not movement: a wave runs out through the rings of dots while something opens, a lit dot runs along five while Margin
+itself starts, a red light runs along the page's top edge while it loads, the meter's columns go up and down while something plays. A menu or a card comes in 140 to 200 ms from 94 %
 of its size and goes in 90. A switch's dot takes 180. With Reduce Motion nothing runs and nothing grows: what's under way is a
 row of lit dots.
 
@@ -46,7 +46,7 @@ row of lit dots.
 | Sidebar's head, Library's head | a two-line character display: the status small above, what matters large below |
 | Favorites, the site's panel | the round keys of a pocket instrument |
 | Pins and today's tabs | a widget each, a plain list in it |
-| Player | a level meter: sixteen columns of dots |
+| Player | a level meter: sixteen columns of dots; more than one, the next one's edge shows over it, and open they are one tall widget |
 | Command bar, Quick Tab | a till's or a synthesizer's display you type on, its answers under it |
 | New Tab | a station clock made of lamps, dark lamps and all |
 | Window's buttons | three indicator lamps that come apart into their signs |

@@ -28,6 +28,8 @@
 .dots .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; margin: 0 1px; }
 .dots .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: 0 -1px; }
 .dots .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { border-radius: 50%; }
+/* (Loading, and no icon yet: a little field of dots in its place, no letter.) */
+.dots .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 16px; margin: 0 1px; border-radius: 0; background: radial-gradient(circle, var(--k-muted) 1.1px, transparent 1.5px) 0 0 / 4px 4px; color: transparent; }
 
 /* Loading: three dots at the row's end, one after another. */
 .dots .margin-sidebar :is(.tab, .pin).busy:not(.m-drag-ghost)::after { content: ""; position: absolute; top: calc(50% - 2px); right: 13px; width: 4px; height: 4px; border-radius: 50%; background: var(--k-fg); box-shadow: -7px 0 0 color-mix(in srgb, var(--k-fg) 60%, transparent), -14px 0 0 color-mix(in srgb, var(--k-fg) 30%, transparent); pointer-events: none; }
