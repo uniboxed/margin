@@ -299,8 +299,7 @@
 
 /* A button: a white block a row high, its shadow half a row down and a cell over; pressed it moves onto its shadow. The one
    Enter presses is yellow; what can't be taken back is red. */
-.arcadia.dos .btn { flex: none; box-sizing: border-box; height: 20px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); white-space: nowrap; }
-.arcadia.dos :is(.new-space, .library) .btn { background: var(--d-btn); }
+.arcadia.dos .btn { flex: none; box-sizing: border-box; height: 20px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: var(--on-paper, #ffffff); box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); white-space: nowrap; }
 .arcadia.dos .btn.btn.primary { background: #ffff55; }
 .arcadia.dos .btn.btn:hover { background: #55ffff; }
 .arcadia.dos .btn.btn:focus-visible, .arcadia.dos .btn.btn:focus { outline: 0; background: #ffff55; }

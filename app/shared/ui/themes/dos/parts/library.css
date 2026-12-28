@@ -2,6 +2,7 @@
    the sidebar's did. (A window as wide as the sidebar: one panel over the other.) */
 .arcadia.dos:not([m-sidebar-fixed]) { --library-width: max(417px, var(--width), 100vw - 56px); }
 .library {
+  --on-paper: var(--d-btn);
   position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); display: flex; overflow: hidden; background: var(--d-ground); color: var(--d-ink); font: 400 16px/20px var(--k-font);
   --m-swipe-feel: dia; transform: translateX(round(calc((var(--lib-p) - 1) * 100%), 9px));
 }

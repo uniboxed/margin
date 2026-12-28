@@ -26,6 +26,7 @@ const PLAYERS: Record<string, number[]> = {
   aqua: [40, 40],
   pixel: [36, 72],
   aero: [84, 83],
+  dos: [60, 40],
   fluent: [56, 96, 1],
 };
 
