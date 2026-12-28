@@ -20,6 +20,7 @@ import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
+import { readOwnLook, type OwnLook } from './own-tokens.ts';
 import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { LookMarks } from './look-marks.ts';
@@ -2472,6 +2473,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * is told is around the page's corners (host-app.ts cornerFill's `ground`). Null while the theme's own ground shows.
      */
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
+    /** What the windows outside the page are drawn in (ui/own-tokens.ts): the theme's own word on what Margin draws, in the
+     *  space shown; null: it says nothing. An imported theme's: its colours and corners. */
+    ownLook(): OwnLook | null {
+      const root = destroyed ? null : view.rootElement();
+      return root && readOwnLook(root, themeInfo.id, { plain: !theme.own });
+    },
+    /** What that look hangs on: read again as this changes. */
+    ownLookKey: () => JSON.stringify([themeInfo.id, view.rootElement()?.getAttribute('m-appearance') ?? null, vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.id] ?? null]),
     /**
      * The ground above the window (`above` points of it, and the window's first `below`, none where the page card starts
      * sooner): ui/top-ground.ts. The ground of the space shown, the one's sliding in over it as far as it's come.

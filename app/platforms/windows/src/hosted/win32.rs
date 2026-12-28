@@ -609,6 +609,9 @@ struct Runner {
     env: OnceCell<Rc<WebViewEnv>>,
     quit_prompt: RefCell<Option<QuitPrompt>>,
     quit_choice: Cell<Option<QuitChoice>>,
+    /// The theme's look for it, as Margin's page last said it (`ownLook`: ui/own-tokens.ts, which checks it again there);
+    /// null: none.
+    own_look: RefCell<Value>,
     /// The hosting engine (made with Margin's window), its pump and look asked for (coalesced), the person's move-size
     /// loops heard since its last look, the window in front last heard, the processes' exits, and the shown window's
     /// caption buttons (read off the UI thread, for the window they're of).
@@ -2388,7 +2391,10 @@ impl Runner {
             page.on_op(move |op| {
                 let Some(r) = weak.upgrade() else { return };
                 match op.op.as_str() {
-                    "hello" => op.reply.ok(Value::String(json!({ "note": note }).to_string())),
+                    "hello" => {
+                        let look = r.own_look.borrow().clone();
+                        op.reply.ok(Value::String(json!({ "note": note, "look": look }).to_string()));
+                    }
                     // (Its card's height: the window made to fit it, still centred.)
                     "size" => {
                         let height = op.body.get("height").and_then(Value::as_f64).unwrap_or(0.0);
@@ -2566,6 +2572,10 @@ impl Runner {
             // (The old theme's picture while a switch draws another: Margin.app's on the Mac, ThemeCover.swift. None
             // here: the page pictures it with a view transition, Chromium's.)
             "cover" => reply.ok(Value::Bool(false)),
+            "ownLook" => {
+                drop(reply);
+                *self.own_look.borrow_mut() = body.get("look").cloned().unwrap_or(Value::Null);
+            }
             _ => {
                 // (Its body's JSON as the page sent it: its hello's `saidText`, a layout's `layoutText`.)
                 let bytes = match body.get("json").and_then(Value::as_str) {
@@ -2954,6 +2964,7 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         env: OnceCell::new(),
         quit_prompt: RefCell::new(None),
         quit_choice: Cell::new(None),
+        own_look: RefCell::new(Value::Null),
         engine: OnceCell::new(),
         pump_queued: Cell::new(false),
         look_queued: Cell::new(false),

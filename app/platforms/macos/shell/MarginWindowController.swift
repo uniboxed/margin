@@ -4208,8 +4208,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     private var libraryPresentation = LibraryPresentation()
+    // Its theme's word on what Margin draws outside its page (OwnLook.swift): nil with none.
+    private(set) var look: OwnLook?
 
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "ownLook" {
+            look = OwnLook(body["look"])
+            owner?.looked(self)
+            return
+        }
         if op == "topGround" {
             // (With the page's own frame: shown at once it was a frame or two ahead of it.)
             let look = DesktopLook.Band.Look(body)
@@ -4443,9 +4450,19 @@ final class MarginWindows {
     // Picture in picture's floating panel (PipPanel.swift): the core's pushes for it from any window go there.
     private(set) lazy var pip: PipPanelController = {
         let p = PipPanelController(pages: pages, harness: options.harness)
+        pipMade = true
         p.homeScreen = { [weak self] in (self?.front ?? self?.controllers.first)?.window.screen }
+        p.look = (front ?? controllers.first)?.look
         return p
     }()
+    private var pipMade = false
+    /// A window's page said what its theme draws Margin's own windows in: kept for the set-up window, and picture in
+    /// picture's now.
+    func looked(_ controller: MarginWindowController) {
+        guard controller === front ?? controllers.first else { return }
+        if !options.harness { OwnLook.keep(controller.look) }
+        if pipMade { pip.look = controller.look }
+    }
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }

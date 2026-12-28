@@ -4,6 +4,7 @@
 // and Margin's own words only), and three choices, as Arc's: Always quit, Cancel (Escape), Quit (Enter). The app's
 // side says `left` when the prompt loses the keys or the front; the page never does. OS-neutral.
 import { pickBridge, type Post } from './overlay-bridge.ts';
+import { lookFrom, ownVars, type OwnLook } from './own-tokens.ts';
 
 export const QUESTION = 'Are you sure you want to quit Margin?';
 
@@ -38,6 +39,14 @@ function button(label: string, badge: string | null, className: string, onPick: 
   }
   b.addEventListener('click', onPick);
   return b;
+}
+
+/// The page in the theme's look (ui/own-tokens.ts, the app's `hello`): its colours, corners, edges and type.
+function dress(look: OwnLook) {
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(ownVars(look))) root.style.setProperty(name, value);
+  root.style.colorScheme = look.mode ?? 'light dark';
+  root.dataset.own = look.light.hi ? 'raised' : '';
 }
 
 /// The prompt drawn in the page's card with its note (text, never markup), each choice told once.
@@ -85,6 +94,8 @@ async function start() {
   const hello = await post({ op: 'hello' }).catch(() => null);
   const text = typeof hello === 'string' ? JSON.parse(hello) : hello;
   const note = typeof text?.note === 'string' ? text.note : '';
+  const look = lookFrom(text?.look);
+  if (look) dress(look);
   draw(post, note);
 }
 
