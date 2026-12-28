@@ -361,6 +361,28 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.click(row.x, row.y, { button: 'right' });
         await page.keyboard.press('Escape');
         assert.equal((await ui()).menu, null);
+        // Letters go to an item by its name, as in the Mac's menus: the same one again to the next, round to the first.
+        await page.mouse.click(row.x, row.y, { button: 'right' });
+        const drawn = async () => (await ev(() => T.rtFocus()))!.text.trim();
+        const names = (await vm()).menu!.filter(Boolean), withC = names.filter((l) => l.startsWith('C'));
+        assert.ok(withC.length > 0);
+        for (const name of [...withC, withC[0]]) {
+          await page.keyboard.press('c');
+          assert.ok((await drawn()).startsWith(name), `${await drawn()}, not ${name}`);
+        }
+        // (Begun anew once a while has passed; two letters are one name's.)
+        await elapse(850, 'the letters typed before are forgotten');
+        await page.keyboard.type('ad');
+        assert.ok((await drawn()).startsWith('Add to Favorites'), await drawn());
+        await page.keyboard.press('Escape');
+        // Opened by the keys and closed by Escape: the button has them again.
+        await ev(() => T.rtFocusOn('[aria-label="New folder, space or Easel"]'));
+        const plusText = await ev(() => T.rtFocus());
+        await page.keyboard.press('Enter');
+        assert.ok((await ui()).menu, 'open');
+        await page.keyboard.press('Escape');
+        assert.equal((await ui()).menu, null);
+        assert.deepEqual(await ev(() => T.rtFocus()), plusText, 'the button has the keys again');
         // A space's menu: deleting asks first.
         const count = (await sent()).length;
         const chip = await rect('.chip', 1);
@@ -375,7 +397,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');
-        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'Site Boosts…', 'New Quick Tab']);
+        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'Site Boosts…', 'New Quick Tab', '', 'Settings…']);
         const plus = await rect('[aria-label="New folder, space or Easel"]');
         assert.ok((await rect('m-menu')).bottom <= plus.top, 'above the button');
         const nf = (await ev(() => T.rtBoxText('.menu-item', 'New Folder')))!;

@@ -20,7 +20,7 @@ type RenameKind = 'folder' | 'space' | 'tab' | 'pin' | 'favorite';
 
 export function installRename(rt: Rt) {
   const { view, doc, container } = rt;
-  let editing: { kind: RenameKind, id: string | number, el: HTMLElement, saved: Node[], hidden: string | null, was: string, hadCustom: boolean, ending: boolean } | null = null;
+  let editing: { kind: RenameKind, id: string | number, el: HTMLElement, saved: Node[], hidden: string | null, role: string | null, was: string, hadCustom: boolean, ending: boolean } | null = null;
   let wanted: { kind: RenameKind, id: string | number, until: number } | null = null; // one to edit once it's drawn (a folder just made)
   let leaving: ReturnType<typeof setTimeout> | null = null; // the window's keys gone, the name still its field
 
@@ -70,8 +70,8 @@ export function installRename(rt: Rt) {
     if (!el) { wanted = { kind, id, until: Date.now() + 3000 }; return true; }
     wanted = null;
     rt.behaviors.menus?.close();
-    const saved = [...el.childNodes], hidden = el.getAttribute('aria-hidden');
-    editing = { kind, id, el, saved, hidden, was: info.name, hadCustom: info.hadCustom, ending: false };
+    const saved = [...el.childNodes], hidden = el.getAttribute('aria-hidden'), role = el.getAttribute('role');
+    editing = { kind, id, el, saved, hidden, role, was: info.name, hadCustom: info.hadCustom, ending: false };
     el.replaceChildren(doc.createTextNode(info.name));
     try { el.contentEditable = 'plaintext-only'; } catch { el.contentEditable = 'true'; }
     if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
@@ -101,7 +101,7 @@ export function installRename(rt: Rt) {
     e.el.removeEventListener('paste', onPaste);
     const typed = e.el.textContent ?? '';
     e.el.removeAttribute('contenteditable');
-    e.el.removeAttribute('role');
+    if (e.role != null) e.el.setAttribute('role', e.role); else e.el.removeAttribute('role');
     e.el.removeAttribute('aria-label');
     e.el.removeAttribute('spellcheck');
     if (e.hidden != null) e.el.setAttribute('aria-hidden', e.hidden);
