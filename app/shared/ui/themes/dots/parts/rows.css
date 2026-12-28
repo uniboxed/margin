@@ -129,7 +129,7 @@
 .dots.m-dragging .margin-sidebar .split-row .split-pane-btn { background: none; }
 .dots.m-dragging .margin-sidebar .icon, .dots .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
 .dots.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
-.arcadia.dots .margin-sidebar .m-drop-before::before, .arcadia.dots .margin-sidebar .m-drop-after::after, .arcadia.dots .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 8px; width: auto; height: 5px; border-radius: 0; background: radial-gradient(circle, var(--red) 2px, transparent 2.5px) 0 50% / 7px 5px repeat-x; box-shadow: none; opacity: 1; transform: none; animation: none; pointer-events: none; }
+.arcadia.dots .margin-sidebar .m-drop-before::before, .arcadia.dots .margin-sidebar .m-drop-after::after, .arcadia.dots .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 8px; width: auto; height: 5px; border-radius: 0; background: radial-gradient(circle, var(--lit) 2px, transparent 2.5px) 0 50% / 7px 5px repeat-x; box-shadow: none; opacity: 1; transform: none; animation: none; pointer-events: none; }
 .arcadia.dots .margin-sidebar .m-drop-before::before { top: -2.5px; bottom: auto; }
 .arcadia.dots .margin-sidebar .m-drop-after::after { top: auto; bottom: -2.5px; }
 .arcadia.dots .margin-sidebar .pins.m-drop-end::after { top: auto; bottom: 2px; }

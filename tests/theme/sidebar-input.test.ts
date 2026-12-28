@@ -33,10 +33,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Windows 95's rows have no fill: the name is underlined. Macintosh's have a dotted line inside: black means chosen. NeXTSTEP's come up, a raised edge round them: white means chosen.)
+          // (Windows 95's rows have no fill: the name is underlined. Macintosh's have a dotted line inside: black means chosen. NeXTSTEP's come up, a raised edge round them: white means chosen. Transit Map's is its name's plate.)
           const fill = () => row.evaluate((el, id) => {
             const name = id === 'gray' && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el)[id === 'macintosh' ? 'backgroundImage' : id === 'nextstep' ? 'boxShadow' : 'backgroundColor'];
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(id === 'crowd' ? el.querySelector('.plate')! : el)[id === 'macintosh' ? 'backgroundImage' : id === 'nextstep' ? 'boxShadow' : 'backgroundColor'];
           }, id as string);
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);

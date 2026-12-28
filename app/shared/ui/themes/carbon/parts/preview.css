@@ -9,8 +9,8 @@
 .arcadia:where(.carbon) .preview-card { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; color: var(--c-text); box-shadow: var(--c-lift); pointer-events: none; animation: carbon-preview 150ms var(--c-in) both; }
 .arcadia:where(.carbon) .preview-backdrop.closing .preview-card { animation: carbon-gone 110ms var(--c-out) both; }
 /* Its header: the window's own, one more time. */
-.arcadia:where(.carbon) .preview-bar { color-scheme: dark; flex: none; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 48px; padding: 0; border: 0; background: #161616; color: #f4f4f4; pointer-events: auto; }
-.arcadia:where(.carbon) .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: #f4f4f4; font: 400 14px/18px var(--k-font); }
+.arcadia:where(.carbon) .preview-bar { color-scheme: dark; flex: none; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 52px; padding: 0; border: 0; background: #161616; color: #f4f4f4; pointer-events: auto; }
+.arcadia:where(.carbon) .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 52px; padding: 0; border: 0; border-radius: 0; background: none; color: #f4f4f4; font: 400 14px/18px var(--k-font); }
 .arcadia:where(.carbon) .preview-btn:hover { background: #333333; }
 .arcadia:where(.carbon) .preview-btn:active { background: #525252; }
 .arcadia:where(.carbon) .preview-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
@@ -20,7 +20,7 @@
 .arcadia:where(.carbon) .preview-btn.primary:active, .arcadia:where(.carbon) .preview-btn.primary + .preview-more:active { background: var(--c-fillp); }
 .arcadia:where(.carbon) .preview-btn.primary + .preview-more { width: 40px; background: var(--c-fill); box-shadow: inset 1px 0 0 rgb(255 255 255 / 40%); color: #ffffff; }
 .arcadia:where(.carbon) .preview-host { flex: 1 1 0; align-self: center; min-width: 0; padding: 0 16px; overflow: hidden; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
-.arcadia:where(.carbon) .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 0; outline: none; background: #262626; color: #f4f4f4; font: 400 16px/22px var(--k-font); }
+.arcadia:where(.carbon) .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 52px; padding: 0 16px; border: 0; border-radius: 0; outline: none; background: #262626; color: #f4f4f4; font: 400 16px/22px var(--k-font); }
 .arcadia:where(.carbon) .preview-field::placeholder { color: #c6c6c6; opacity: 1; }
 .arcadia:where(.carbon) .preview-field:focus { box-shadow: inset 0 0 0 2px #ffffff; }
 .arcadia:where(.carbon) .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
@@ -30,7 +30,7 @@
 .arcadia:where(.carbon) .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 /* Quick Tab: its field alone, and what it finds under it as a table. */
 .arcadia:where(.carbon) .preview-backdrop.quick-tab .preview-page { display: none; }
-.arcadia:where(.carbon) .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 48px; }
+.arcadia:where(.carbon) .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 52px; }
 .arcadia:where(.carbon) .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--c-layer); }
 .arcadia:where(.carbon) .quick-options { margin: 0; overflow-y: auto; scrollbar-width: none; border-radius: 0; background: var(--c-layer); pointer-events: auto; }
 .arcadia:where(.carbon) .quick-option { position: relative; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text); font: inherit; text-align: left; }

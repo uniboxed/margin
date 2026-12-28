@@ -17,7 +17,7 @@
 .dots .palette .search::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--line); pointer-events: none; }
 .dots .palette .search > :is(svg.k-i, .field-icon) { flex: none; width: 27px; height: 27px; }
 .dots .palette .field-icon { box-sizing: border-box; padding: 2px; border-radius: 8px; background: light-dark(#f7f7f8, #000); }
-.dots .palette .query { flex: 1; min-width: 0; height: 33px; padding: 0; border: 0; background: none; color: var(--k-fg); caret-color: var(--red); font: 30px/33px var(--matrix); outline: none; }
+.dots .palette .query { flex: 1; min-width: 0; height: 33px; padding: 0; border: 0; background: none; color: var(--k-fg); caret-color: var(--lit); font: 30px/33px var(--matrix); outline: none; }
 .dots .palette .query::placeholder { color: var(--dim); opacity: 1; }
 .dots .palette .query::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
 @media (max-width: 560px) { .dots .palette .query { font-size: 20px; } }
@@ -59,7 +59,7 @@
 /* Where it goes: the red button, on the picked one alone. */
 .dots .palette .go-button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: none; color: inherit; visibility: hidden; }
 .dots .palette [aria-selected="true"] .go-button, .dots .palette .result:hover .row-x { visibility: visible; }
-.dots .palette span.go-button { background: var(--red); color: #fff; }
+.dots .palette span.go-button { background: var(--lit); color: var(--on-lit); }
 .dots .palette .go-button svg.k-i.k-i { width: 18px; height: 18px; }
 .dots .palette .row-x { margin-right: -6px; }
 .dots .palette .row-x:hover { background: color-mix(in srgb, currentColor 18%, transparent); }

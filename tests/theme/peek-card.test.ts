@@ -98,14 +98,15 @@ for (const [name, engine] of ENGINES) {
         const [round, edge, seen] = await ev((c) => ['border-bottom-left-radius', 'border-bottom-width', 'overflow-x'].map((n) => T.rtComputed(c, n)), card);
         const flush = near(r.y + r.height + parseFloat(edge!), cardBox.bottom, 1.5) && seen !== 'visible';
         if (flush) assert.ok(near(r.radius, parseFloat(round!) - parseFloat(edge!), 0.6), `as round as its card: ${JSON.stringify({ r, round, edge })}`);
-        assert.ok(barBox.bottom <= r.y + 1 && barBox.height >= 40 && barBox.height <= 60, `the bar above the card's page: ${JSON.stringify({ barBox, r })}`);
+        assert.ok(barBox.bottom <= r.y + 1 && barBox.height >= 40 && barBox.height <= ((id as string) === 'beos' ? 82 : 60), `the bar above the card's page: ${JSON.stringify({ barBox, r })}`);
         // The card window's own full-screen toolbar window rests just above its page (Safari's, 52 pt; on the real screen
         // 2026-11-21 it showed through the dim above a 44 pt bar): the bar covers those 52 pt across the page's width,
         // opaque, so nothing of it is seen (nor hovered: the bar takes the pointer).
         assert.ok(barBox.top <= r.y - 52 + 1 && barBox.bottom >= r.y - 1 && barBox.left <= r.x + 1 && barBox.right >= r.x + r.width - 1,
           `the bar covers the 52 pt above the card's page: ${JSON.stringify({ barBox, r })}`);
-        // (The bar's own fill, else the card's under it: Margin's default card is filled, its bar clear.)
-        const ownFill = (await ev((s) => T.rtComputed(s, 'background-color'), bar))!;
+        // (The bar's own fill, else the card's under it: Margin's default card is filled, its bar clear. BeOS's is its tools' line, as high as that; its tab over it stands free.)
+        const ownFill = (await ev((s) => T.rtComputed(s, 'background-color'), (id as string) === 'beos' ? '.preview-bar .b-line' : bar))!;
+        if ((id as string) === 'beos') assert.ok((await ev(() => T.rtRect('.preview-bar .b-line')))!.top <= r.y - 52 + 1, 'its line of tools over all of the 52');
         const barFill = ownFill === 'rgba(0, 0, 0, 0)' ? (await ev((s) => T.rtComputed(s, 'background-color'), card))! : ownFill;
         // (rgb(r, g, b), rgba(r, g, b, a) or color(space r g b / a): no alpha, or 1.)
         const alpha = /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(barFill)?.[1] ?? /\/\s*([\d.]+)\)$/.exec(barFill)?.[1];
@@ -128,7 +129,7 @@ for (const [name, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) }).catch(() => {});
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'clear: the card\'s window shows through');
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'pointer-events')), 'none', 'never the theme\'s: a click there is the page\'s');
-        assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), bar), 'auto', 'the bar takes the pointer');
+        assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), (id as string) === 'beos' ? '.preview-bar .b-line' : bar), 'auto', 'the bar takes the pointer');
         // The page area around the card: dimmed (main shows through, darker), the dim never taking the pointer now.
         if (id !== 'default') {
           const dim = await ev(() => T.rtComputed('.preview-dim', 'box-shadow'));
@@ -483,9 +484,9 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtFrames(2));
 
           // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's,
-          // Mac OS 9's, Ubuntu's, MS-DOS's and NeXTSTEP's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
+          // Mac OS 9's, Ubuntu's, MS-DOS's, NeXTSTEP's and Transit Map's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
           const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
-          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos', 'nextstep'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
+          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos', 'nextstep', 'crowd'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
           assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
           if (!bar) {
             assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);

@@ -35,7 +35,7 @@
   :host.site-card .site-pin m-ext-icon { width: 26px; height: 26px; font: 20px/26px var(--matrix); }
   :host.site-card .site-tiles button[data-tool=pin] { position: absolute; right: -3px; top: -4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 12px; background: var(--turned); box-shadow: 0 0 0 2px var(--card); color: var(--on-turned); }
   :host.site-card .site-tiles [data-tool=pin] svg.k-i { width: 13.5px; height: 13.5px; }
-  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: var(--red); color: #fff; }
+  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: var(--lit); color: var(--on-lit); }
   /* A setting of the site's: its sign in a circle, black while it's on. */
   :host.site-card button.site-setting { gap: 12px; width: 100%; height: 46px; margin: 0; padding: 0 10px 0 4px; border-radius: 23px; background: none; box-shadow: none; font-size: 14px; font-weight: 550; line-height: 18px; }
   .site-setting > * { pointer-events: none; }

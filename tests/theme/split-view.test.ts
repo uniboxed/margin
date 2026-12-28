@@ -142,10 +142,10 @@ for (const [name, engine] of ENGINES) {
           // outside it but the card's shadow every pane has.
           // (A look that owns the split may draw it around the pane, in the gap: as wide. Omarchy's tiles all have a border:
           // the others' is another color, as said above.)
-          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px [23]px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px [23]px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
           else {
             // (KDE Plasma's is a task's in front: a line of 3 px along its top. Mondrian's red is 3 px all round.)
-            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : (id as string) === 'blocks' ? / 0px 0px 0px 3px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : (id as string) === 'blocks' ? / 0px 0px 0px 3px/ : /2(\.5)?px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
             assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
           }
         }
@@ -153,13 +153,15 @@ for (const [name, engine] of ENGINES) {
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
         // window in the theme's ground, the outer ones left to the page card's.
         assert.ok(p.panes.every((x) => x.z === '1') && p.dividers[0].gripZ === '2', `panes above the gap, the grip above them: ${p.panes.map((x) => x.z)} ${p.dividers[0].gripZ}`);
-        assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4, `an unfocused pane's own edge: ${p.panes[1].ring}`);
+        // (IBM Carbon's are the cells of a grid, edge to edge: the thin divider is the line between them.)
+        assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4 || (id as string) === 'carbon', `an unfocused pane's own edge: ${p.panes[1].ring}`);
         if (p.pageRadius > 0) {
           assert.ok(p.panes.every((x) => x.radii.every((r) => near(r, p.pageRadius, 0.5))), `the card's corners on each pane: ${JSON.stringify(p.panes.map((x) => x.radii))}, the card's ${p.pageRadius}`);
           assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(x.mask.shadow)), `its corners masked in the theme's ground: ${JSON.stringify(p.panes.map((x) => x.mask))}`);
         }
         // (Each half's edge on a whole CSS pixel: tests/theme/pane-mask-seam.test.ts.)
-        assert.deepEqual(p.panes.map((x) => x.mask.clip), ['inset(0px 0px 0px round(up, 50%, 1px))', 'inset(0px round(up, 50%, 1px) 0px 0px)'], 'only the inner corners masked (the outer ones are the page card\'s)');
+        // (One UI's pages are square under the window's bar: every corner of a pane is masked.)
+        assert.deepEqual(p.panes.map((x) => x.mask.clip), (id as string) === 'one-ui' ? ['inset(0px)', 'inset(0px)'] : ['inset(0px 0px 0px round(up, 50%, 1px))', 'inset(0px round(up, 50%, 1px) 0px 0px)'], 'only the inner corners masked (the outer ones are the page card\'s)');
         assert.ok(p.dividers[0].grip && !/^rgba\(0, 0, 0, 0\)\|none$/.test(p.dividers[0].grip), `a grip drawn: ${p.dividers[0].grip}`);
         assert.equal(p.layoutSplit, 'spv-1', 'the layout sent says the split');
         assert.deepEqual(p.layout?.map((x) => x.id), tabs.slice(0, 2).map(String), 'and each pane by its item');
@@ -652,8 +654,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
           // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 48 there with its name ending before it, KDE Plasma's and Mac OS 9's too; Mac OS X's is a title bar with none. Macintosh's is a line across it, the name a title bar under that, as NeXTSTEP's under its dimple.)
-          // (Ubuntu's is in the gap of 10 px over the pane's own header, its name the width of that.)
-          const below = ['macintosh', 'nextstep'].includes(id), gap = (id as string) === 'ubuntu', atEnd = ({ metro: 50, dots: 64, plasma: 48, platinum: 52, aqua: 14 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
+          // (Ubuntu's is in the gap of 10 px over the pane's own header, its name the width of that; IBM Carbon's a line along the band's top.)
+          const below = ['macintosh', 'nextstep'].includes(id), gap = ['ubuntu', 'carbon'].includes(id), atEnd = ({ metro: 50, dots: 64, plasma: 48, platinum: 52, aqua: 14 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
           if (gap) assert.ok(dv.labelBox!.top >= dv.top + 10, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.top])}`);
           if (below) assert.ok(dv.labelBox!.top > dv.y + 1, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.y])}`);
           assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= grip, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);

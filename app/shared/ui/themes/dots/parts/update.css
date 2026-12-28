@@ -2,7 +2,7 @@
 .dots .release-slot { position: relative; z-index: 5; flex: none; height: 44px; margin: 0 0 8px; }
 .dots .release-card { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 22px; background: var(--card); color: var(--k-fg); box-shadow: var(--line); outline: none; }
 .dots .release-title { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dots .release-title::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+.dots .release-title::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--lit); }
 .dots .release-controls { display: none; padding: 2px 10px 10px; }
 .dots .release-card:is(:hover, :focus-within) .release-controls { display: grid; gap: 6px; }
 .dots .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 34px; border-radius: 17px; box-shadow: var(--line); color: var(--k-muted); font-size: 13px; font-weight: 500; }

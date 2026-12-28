@@ -1,9 +1,10 @@
 /* Split View: Carbon's grid with a gutter of 1: panes edge to edge, a thin line between them, the one with the keys ringed. */
 .arcadia.carbon { --pane-shadow: none; }
-.arcadia.carbon m-pane { --m-pane-ground: var(--c-bg); border-radius: 0; box-shadow: none; }
+.arcadia.carbon m-pane { --m-pane-ground: var(--c-bg); border-radius: 0; box-shadow: var(--pane-shadow); }
 .arcadia.carbon m-divider { background: var(--c-sel); }
 .arcadia.carbon m-divider::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; border-radius: 0; background: var(--c-line); opacity: 0; }
 .arcadia.carbon m-divider[m-axis="column"]::after { left: 0; top: calc(50% - 1px); width: 100%; height: 2px; }
+.arcadia.carbon m-divider[m-band]::after { top: 0; } /* (over the name of the pane below, not through it) */
 .arcadia.carbon m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; }
 .arcadia.carbon m-divider:focus-visible { outline: none; }
 .arcadia.carbon m-divider:is(:focus-visible, [m-dragging]) { background: var(--c-press); }

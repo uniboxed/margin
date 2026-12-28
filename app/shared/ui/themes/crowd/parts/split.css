@@ -2,7 +2,7 @@
    the one with the keys has the line's color round it. */
 .arcadia.crowd { --m-split-gap: 10px; --pane-shadow: 0 0 0 1px var(--k-line); }
 .arcadia:where(.crowd) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
-.arcadia:where(.crowd) m-pane[m-focused] { box-shadow: 0 0 0 3px var(--accent); }
+.arcadia:where(.crowd) m-pane[m-focused] { box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px var(--t-edge); }
 .arcadia.crowd:has(> .page[m-split]) .card-edge { box-shadow: none; }
 .arcadia:where(.crowd) m-divider { background: var(--frame); }
 .arcadia:where(.crowd) m-divider::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 21px); box-sizing: border-box; width: 10px; height: 42px; border: 2.5px solid var(--t-ink); border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 1px light-dark(transparent, #ffffff); opacity: 1; }

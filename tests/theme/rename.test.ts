@@ -72,7 +72,7 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
       const settled = async () => { await page.evaluate(() => T.rtFrames(2)); await page.waitForFunction(() => T.rtRowsStill()); await page.evaluate(() => T.rtFrames(1)); };
       // (The caret, the list's scroll knob and the × and ••• that go while a name's edited are left out of the pictures.)
       const picture = (left: boolean) => page.screenshot({ clip: { x: left ? 0 : 980, y: 0, width: 300, height: 900 }, caret: 'hide', animations: 'disabled',
-        style: '[data-seen] ~ *, [data-seen] ~ * * { visibility: hidden !important; } .tab-scroller::before { display: none !important; }' });
+        style: '[data-seen] ~ *, [data-seen] ~ * *, .title-more, .title-chevron { visibility: hidden !important; } .tab-scroller::before { display: none !important; }' });
       /** One name: at rest, under the pointer, edited, and left again. */
       const check = async (what: string, kind: Kind, left: boolean, within = '') => {
         await page.mouse.move(700, 700);

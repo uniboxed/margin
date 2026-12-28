@@ -15,7 +15,7 @@
 .dots .margin-sidebar .ns-emoji::selection { background: none; }
 .dots .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { background: var(--k-page); box-shadow: var(--line); }
 .dots .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
-.dots .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 0; border-radius: 21px; outline: 0; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); caret-color: var(--red); font: 550 15px/20px var(--k-font); }
+.dots .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 0; border-radius: 21px; outline: 0; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); caret-color: var(--lit); font: 550 15px/20px var(--k-font); }
 .dots .margin-sidebar .ns-input::placeholder { color: var(--k-muted); opacity: 1; font-weight: 450; }
 .dots .margin-sidebar .ns-input:focus { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
 .dots .margin-sidebar .ns-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 0; padding: 2px 0; }
@@ -40,7 +40,7 @@
 .dots .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
 .dots .pull-button { position: absolute; top: calc(50% - 28px); right: -56px; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 28px; background: var(--turned); color: var(--on-turned); transform: translateX(calc(-1 * min(66px, var(--m-pull, 0px) * 1.8))); }
 .dots .margin-sidebar .pull-button svg.k-i { width: 27px; height: 27px; opacity: 1; }
-.dots .margin-sidebar[m-pull-armed] .pull-button { background: var(--red); color: #fff; }
+.dots .margin-sidebar[m-pull-armed] .pull-button { background: var(--lit); color: var(--on-lit); }
 .dots .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms cubic-bezier(.4, 0, 1, 1); }
 .dots[data-side="right"] .pull-button { right: auto; left: -56px; transform: translateX(min(66px, var(--m-pull, 0px) * 1.8)); }
 @media (prefers-contrast: more) { .dots .ns-display { background-image: none; } }

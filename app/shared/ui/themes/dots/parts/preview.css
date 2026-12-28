@@ -38,7 +38,7 @@
 /* Quick Tab: the command bar's display. */
 .dots .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; border-radius: 28px; background: var(--card); box-shadow: var(--line), var(--k-shadow); }
 .dots .preview-backdrop.quick-tab .preview-bar { height: 75px; margin: 8px; padding: 0 12px 0 21px; border: 0; border-radius: 20px; background: var(--field-of-dots) 0 0 / 3px 3px light-dark(#f7f7f8, #000); box-shadow: var(--line); }
-.dots .preview-field { flex: 1 1 0; min-width: 0; height: 33px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; caret-color: var(--red); font: 30px/33px var(--matrix); }
+.dots .preview-field { flex: 1 1 0; min-width: 0; height: 33px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; caret-color: var(--lit); font: 30px/33px var(--matrix); }
 .dots .preview-field::placeholder { color: var(--k-muted); opacity: 1; }
 .dots .preview-field:focus-visible { outline: none; }
 .dots .quick-tab .preview-btn { background: var(--card); box-shadow: var(--line); }

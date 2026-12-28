@@ -4,7 +4,7 @@
 .dots .folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; margin-bottom: 6px; padding: 0 12px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
 .dots .folder-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
 .dots .folder-find svg.k-i { flex: none; width: 18px; height: 18px; }
-.dots .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--red); font: inherit; }
+.dots .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--lit); font: inherit; }
 .dots .folder-find input::placeholder { color: var(--k-muted); opacity: 1; }
 .dots .folder-tabs { min-height: 0; border-radius: 19px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .dots .folder-tab { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 14px 0 13px; border-radius: 23px; color: inherit; text-align: left; }

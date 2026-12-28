@@ -181,7 +181,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       });
 
       await t.test('m-empty="never" on the theme\'s root: nothing of it is empty, its double-click opens nothing', async () => {
-        const html = pkg.html.replace(/^(\s*<[a-z][a-z0-9-]*)/i, '$1 m-empty="never"');
+        const html = pkg.html.replace(/^((?:\s*<!--[\s\S]*?-->)*\s*<[a-z][a-z0-9-]*)/i, '$1 m-empty="never"');
         assert.notEqual(html, pkg.html, 'the root marked');
         await mount({ ...pkg, html });
         assert.equal(await ev(() => T.rtEmptySpot()), null, 'no empty point');

@@ -72,7 +72,8 @@ const drawn = (page: Page): Promise<Drawn> => page.evaluate(() => {
     all: all('*').map((e) => { const r = box(e); return [e.localName, n(r.left), n(r.top), n(r.width), n(r.height), says(getComputedStyle(e)), says(getComputedStyle(e, '::before')), says(getComputedStyle(e, '::after'))].join(); }).join('\n'),
     rows: rows.map((e) => ({ top: box(e).top, height: n(box(e).height), radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) })),
     titles: rows.map((e) => e.querySelector<HTMLElement>('.title') ?? e).map((e) => { const c = getComputedStyle(e); return { size: parseFloat(c.fontSize), face: c.fontFamily, cut: (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.2) - box(e).height }; }),
-    tiles: all('.favorite-tile, .fav').map((e) => n(box(e).height)).filter((h) => h > 20),
+    // (One UI's are apps on a taskbar as high as ever: wider, with a bigger icon.)
+    tiles: all('.favorite-tile, .fav').map((e) => n(e.closest('.one-ui') ? box(e).width : box(e).height)).filter((h) => h > 20),
     page: { left: n(p.left), right: n(innerWidth - p.right), top: n(p.top), bottom: n(innerHeight - p.bottom) },
     ground: [root, ...root.querySelectorAll<HTMLElement>('.frame, .margin-sidebar, .ground')].map((e) => getComputedStyle(e).backgroundColor).join(),
   };
@@ -87,9 +88,9 @@ const showing = (page: Page, what: 'palette' | 'prompt' | null) => page.evaluate
 }, what);
 
 /** Every line of words on screen, with how far its color is from what's painted behind it (WCAG's ratio). */
-async function contrasts(page: Page): Promise<Record<string, number>> {
+async function contrasts(page: Page, what: 'palette' | 'prompt' | null): Promise<Record<string, number>> {
   const shot = (await page.screenshot({ type: 'png' })).toString('base64');
-  return page.evaluate(async (data) => {
+  return page.evaluate(async ([data, over]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const canvas = document.createElement('canvas');
     canvas.width = img.width; canvas.height = img.height;
@@ -108,6 +109,7 @@ async function contrasts(page: Page): Promise<Record<string, number>> {
       if (w < 8 || h < 8 || e.closest('[disabled],[aria-disabled=true]')) continue;
       const seen = (at: number) => { const top = document.elementFromPoint(at, y + h / 2), in_ = top?.shadowRoot?.elementFromPoint(at, y + h / 2) ?? top; return !in_ || e.contains(in_) || in_.contains(e); };
       if (![x + 2, x + w / 2, x + w - 2].every(seen)) continue; // (behind what's on top)
+      if (over && !e.closest(over)) continue; // (beside it, under its dim)
       // The color painted most there is what the words are on (near ones as one: over a soft light no two are the same, and
       // the words' own would be the most).
       const px = g.getImageData(x, y, w, h).data, count = new Map<number, number[]>();
@@ -123,7 +125,7 @@ async function contrasts(page: Page): Promise<Record<string, number>> {
       out[`${e.className || e.localName} “${words[0].nodeValue!.trim().slice(0, 24)}”`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     }
     return out;
-  }, shot);
+  }, [shot, what && `.${what}`] as const);
 }
 
 for (const [name, engine] of enginesInScope(ENGINES)) {
@@ -164,7 +166,8 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           const ok = (is: unknown, says: string) => note(is, `${says}. “${o.name}” finds ${findsFor(id, o.id)}`);
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
           if (o.id === 'thinner') await many(true);
-          if (o.id === 'gap') ok(Math.abs(own.page.right - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
+          // (Omarchy's tiles have a border of 2 round them, the room outside it.)
+          if (o.id === 'gap') ok(Math.abs(own.page.right - (String(id) === 'omarchy' ? 2 : 0) - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
           // (A palette for the dark, Omarchy's, is seen in the dark; Mac OS 9's highlight, the color of what's chosen in a list, in the command bar's.)
           const night = /when it’s dark$/.test(o.name);
           if (night) await page.emulateMedia({ colorScheme: 'dark' });
@@ -235,13 +238,13 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           for (const color of ['#ffd23f', '#1b2a6b']) {
             await give(page, id, {}, color);
             const before: Record<string, Record<string, number>> = {};
-            for (const what of ['palette', 'prompt', null] as const) { await showing(page, what); before[String(what)] = await contrasts(page); }
+            for (const what of ['palette', 'prompt', null] as const) { await showing(page, what); before[String(what)] = await contrasts(page, what); }
             const ours = mine.filter((o) => COLORED.includes(o.id)).flatMap((o) => o.choices!.filter((c) => c.value !== null).map((c) => ({ [o.id]: c.value }) as Values));
             for (const values of [{ tint: 'most' }, { accent: '#fdcb6e' }, { accent: '#6c5ce7', tint: 'more' }, ...ours, ...(last.palette ? [{ ...last, tint: 'most' as const }] : [])] as Values[]) {
               await give(page, id, values, color);
               for (const what of values.accent || (values.palette && !values.tint) ? ['palette', 'prompt', null] as const : [null]) {
                 await showing(page, what);
-                const it = await contrasts(page);
+                const it = await contrasts(page, what);
                 for (const [words, ratio] of Object.entries(it)) {
                   const was = before[String(what)][words] ?? 4.5;
                   if (ratio < Math.min(4.5, was - 0.35)) wrong.push(`${mode}, a space of ${color}, ${JSON.stringify(values)}, ${what ?? 'the window'}: ${words} ${ratio.toFixed(2)}, ${was.toFixed(2)} before`);

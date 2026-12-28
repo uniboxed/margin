@@ -7,6 +7,6 @@
   .ui-note { color: var(--k-muted); font-size: 12px; line-height: 16px; }
   /* the dots are the bar's own cut-out, so its light, stretched as far as the file is, keeps them round */
   .bar { height: 4px; border-radius: 0; background: light-dark(#c4c4ca, #48484f); mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / 6px 4px; width: round(down, 100%, 6px); }
-  .bar i { border-radius: 0; background: var(--red); }
+  .bar i { border-radius: 0; background: var(--lit); }
   .ui-tool { width: 26px; height: 28px; border-radius: 14px; }
 }

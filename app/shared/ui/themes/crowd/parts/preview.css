@@ -13,7 +13,7 @@
 :where(.crowd) .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
 :where(.crowd) .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 
-:where(.crowd) .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; padding: 0 4px 4px 8px; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); color: #ffffff; pointer-events: auto; container: floating / inline-size; }
+:where(.crowd) .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 8px 4px 10px; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); color: #ffffff; pointer-events: auto; container: floating / inline-size; }
 :where(.crowd) .preview-host { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 4px; font: 600 17px/24px var(--k-font); }
 :where(.crowd) .preview-host .to { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 :where(.crowd) .preview-host span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

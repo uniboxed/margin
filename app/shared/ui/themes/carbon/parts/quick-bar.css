@@ -19,7 +19,7 @@ m-quick-bar .carbon .quick-bar { padding: 0; }
 .arcadia:where(.carbon) :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia:where(.carbon) .quick-copy { position: absolute; right: 16px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; color: #c6c6c6; }
 .arcadia:where(.carbon) .quick-copy > svg { position: absolute; }
-.arcadia.carbon .quick-copy .k-copied { opacity: 0; }
+.arcadia.carbon .quick-field:not(.copied) .quick-copy svg.k-copied { opacity: 0; }
 .arcadia:where(.carbon) .quick-go { flex: none; display: flex; align-items: stretch; max-width: 48%; height: auto; overflow: hidden; border-radius: 0; background: var(--c-fill); color: #ffffff; }
 .arcadia:where(.carbon) .quick-go button { flex: none; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; }
 .arcadia:where(.carbon) .quick-go button[m-hover] { background: var(--c-fillh); }

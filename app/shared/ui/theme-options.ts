@@ -70,7 +70,7 @@ const FLAT = new Set(['material', 'carbon', 'luna', 'metro']);
 const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'carbon', 'aqua', 'fluent',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
-const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',
+const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'dots', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos']);
@@ -248,6 +248,8 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       if (id === 'luna') on(['--k-active'], () => strong);
       // (Its one accent, as a border, as words and under them: dark enough on its light, light enough on its dark.)
       if (id === 'omarchy') on(['--o-accent', '--o-ink', '--o-block'], () => accentOn(own));
+      // (What's lit in Dot Matrix, with a word on it here and there.)
+      if (id === 'dots') { on(['--lit'], () => accentOn(own)); on(['--on-lit'], () => 'light-dark(#ffffff,#0b0b0c)'); }
     } else {
       on(['--accent'], () => own ?? 'var(--space-shown)');
       on(['--on-accent'], (v) => (own ? onto(own) : v));

@@ -9,8 +9,7 @@
 .aero :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aero .quick-copy { position: absolute; right: 7px; display: grid; place-items: center; width: 16px; height: 16px; color: light-dark(#2a5487, #a9d1f7); }
 .aero .quick-copy > svg { grid-area: 1 / 1; width: 15px; height: 15px; }
-.aero .quick-copy .copy-check, .aero .quick-field.copied .copy-link { visibility: hidden; }
-.aero .quick-field.copied .copy-check { visibility: visible; }
+.aero .quick-field:not(.copied) .k-copied, .aero .quick-field.copied .copy-link { visibility: hidden; }
 .quick-bar-root.aero .quick-field:active .quick-copy { translate: 0 1px; }
 .aero .quick-go { flex: none; display: flex; align-items: stretch; max-width: 45%; height: min(27px, 100% - 6px); overflow: hidden; box-sizing: border-box; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); }
 .quick-bar-root.aero .quick-go button { flex: none; display: flex; align-items: center; height: 100%; padding: 0; color: inherit; font: 13px/1.2 var(--k-font); }

@@ -53,7 +53,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
                 return ['.opening-label', 'm-page-restore > [m-restore-detail]'].map((sel) => {
                   const el = document.querySelector(sel);
                   if (!el?.textContent) return null;
-                  const ground = under(el.getBoundingClientRect());
+                  // (Its own box is its ground where it has one, as MS-DOS's.)
+                  const own = rgba(getComputedStyle(el).backgroundColor), ground = own[3] > 250 ? own : under(el.getBoundingClientRect());
                   let a = 1;
                   for (let n: Element | null = el; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
                   const color = rgba(getComputedStyle(el).color);

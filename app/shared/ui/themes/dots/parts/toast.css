@@ -6,6 +6,6 @@
 .dots .toast-pill .toast-text:last-child { padding-right: 13px; }
 .dots .toast-pill .toast-action { flex: none; min-height: 32px; padding: 4px 16px; border-radius: 16px; background: var(--on-turned); color: var(--turned); font: inherit; font-weight: 650; cursor: default; pointer-events: auto; }
 .dots .toast-pill .toast-action:hover { background: color-mix(in srgb, var(--on-turned) 84%, var(--turned)); }
-.dots .toast-pill .toast-action:active { background: var(--red); color: #fff; }
+.dots .toast-pill .toast-action:active { background: var(--lit); color: var(--on-lit); }
 .dots .toast-pill .toast-action:focus-visible { outline: 2px solid var(--on-turned); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .dots .toast-pill { animation: dots-rise 220ms var(--d-out); } }

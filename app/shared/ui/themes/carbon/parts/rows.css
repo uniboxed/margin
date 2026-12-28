@@ -16,7 +16,7 @@
 :where(.carbon) .margin-sidebar .pins-head .title-chevron:focus-visible { outline: none; }
 :where(.carbon) .margin-sidebar .pins-head .title-chevron:focus-visible::after { box-shadow: inset 0 0 0 2px var(--c-focus); }
 
-:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder) { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; height: var(--k-row); padding: 0 16px; border-radius: 0; background: var(--row, transparent); box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text2); font: 400 14px/18px var(--k-font); outline: none; transition: background-color 70ms var(--c-std); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder) { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; height: var(--k-row); padding: 0 16px; border-radius: 0; background: var(--row, transparent); box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text2); font: 400 14px/18px var(--k-font); outline: none; }
 :where(.carbon) .margin-sidebar .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin) > .title { flex: 1; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin, .folder):hover { --row: var(--c-hover); color: var(--c-text); }

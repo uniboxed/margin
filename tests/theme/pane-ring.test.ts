@@ -92,7 +92,7 @@ for (const [name, engine] of ENGINES) {
               const color = /(rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)|oklch\([^)]*\)|lab\([^)]*\)|lch\([^)]*\)|#[0-9a-f]{3,8})/i.exec(part)?.[1] ?? null;
               const lengths = [...part.replace(color ?? '', '').matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1]));
               return { color: color ? rgba(color) : null, spread: Math.max(lengths[3] ?? 0, ...lengths.slice(0, 2).map(Math.abs)) };
-            }).filter((r) => r.color && r.spread > 0);
+            }).filter((r) => r.color?.[3] && r.spread > 0); // (one clear in this mode isn't drawn)
             return {
               shadow,
               rings,

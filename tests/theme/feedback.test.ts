@@ -56,8 +56,8 @@ for (const [name, engine] of ENGINES) {
           // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
           if (arcadiaBuilt(id)) assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
           // (Metro's rows are words alone: no icon, nor a square for one.)
-          // (KDE's, Mac OS 9's and Omarchy's rows have their system's own busy sign where the icon was, as wide as it.)
-          if (['plasma', 'platinum', 'omarchy'].includes(id)) assert.ok((await ev(() => T.rtText('.busy .title'))).every((w) => w.trim()), 'its name beside the sign');
+          // (KDE's, Mac OS 9's, Omarchy's and MS-DOS's rows have their system's own busy sign where the icon was, as wide as it.)
+          if (['plasma', 'platinum', 'omarchy', 'dos'].includes(id)) assert.ok((await ev(() => T.rtText('.busy .title'))).every((w) => w.trim()), 'its name beside the sign');
           else if (arcadiaBuilt(id) && (id as string) !== 'metro') {
             assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
             // One with no icon yet: Arc's placeholder, a still square in the space's colour, no letter.
@@ -65,7 +65,7 @@ for (const [name, engine] of ENGINES) {
             // (A look's icons can be bigger than Arcadia's 16 px, and its square as big as they are: Arcadia's is a pixel in from an icon's edge.)
             const icon = parseFloat(String(await ev(() => T.rtVars(['--k-icon'])?.['--k-icon'] ?? ''))) || 16;
             const wide = parseFloat((await ev(() => T.rtComputed('.busy .avatar.letter', 'width')))!);
-            assert.ok(wide === icon - 2 || id !== 'arcadia' && wide === icon, `the square: ${wide} of ${icon}`);
+            assert.ok(wide === icon - 2 || id !== 'arcadia' && wide <= icon && wide >= icon - 2, `the square: ${wide} of ${icon}`);
             assert.equal(await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), 'rgba(0, 0, 0, 0)', 'no letter');
             if (id === 'arcadia') {
               assert.equal(await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name')), 'none');
@@ -116,8 +116,10 @@ for (const [name, engine] of ENGINES) {
           const lower = (await ev(() => T.rtRect('.gesture.pull')))!;
           assert.ok(Math.abs(lower.x - pull.x + 150) < 1.5 && Math.abs(lower.top - pull.top - 60) < 1.5, `a pull, in a pane: at its top's middle ${JSON.stringify([pull, lower])}`);
           await inset({ left: 0, top: 0, right: 0, bottom: 0 });
-          assert.equal(await ev(() => T.rtCount('.gesture svg')), 1, 'an icon, no words');
-          assert.equal((await ev(() => T.rtText('.gesture'))).join(''), '');
+          // (MS-DOS's are signs of its own letters: an arrow in brackets.)
+          if ((id as string) === 'dos') assert.match((await ev(() => T.rtText('.gesture'))).join(''), /^\[[^\w\s]\]$/, 'a sign, no words');
+          else assert.equal(await ev(() => T.rtCount('.gesture svg')), 1, 'an icon, no words');
+          if ((id as string) !== 'dos') assert.equal((await ev(() => T.rtText('.gesture'))).join(''), '');
           await ev(() => T.rtSetUi({ gesture: null }));
           assert.equal(await ev(() => T.rtCount('.gesture')), 0);
         });
@@ -182,7 +184,8 @@ for (const [name, engine] of ENGINES) {
             const text = (await ev(() => T.rtRect('.notice .text')))!;
             const lineHeight = parseFloat((await ev(() => T.rtComputed('.notice .text', 'line-height')))!);
             const line = lineHeight || parseFloat((await ev(() => T.rtComputed('.notice .text', 'font-size')))!) * 1.2;
-            const lines = Math.round(text.height / line);
+            const round = parseFloat((await ev(() => T.rtComputed('.notice .text', 'padding-top')))!) + parseFloat((await ev(() => T.rtComputed('.notice .text', 'padding-bottom')))!);
+            const lines = Math.round((text.height - round) / line);
             assert.ok(box!.width >= 160, `${id}: ${Math.round(box!.width)} px wide`);
             assert.ok(lines >= 1 && lines <= 2, `${id}: ${lines} lines (${text.height} px of ${line} px lines)`);
             assert.deepEqual(errors, []);

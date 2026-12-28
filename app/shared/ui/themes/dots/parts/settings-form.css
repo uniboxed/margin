@@ -30,7 +30,7 @@
 .dots .settings-form select:not(.toggle) { -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis; background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px), radial-gradient(circle, currentColor 1px, transparent 1.4px); background-size: 3px 3px; background-position: right 26px top 15px, right 23px top 18px, right 20px top 21px, right 17px top 18px, right 14px top 15px; background-repeat: no-repeat; }
 .dots .settings-form input.number { width: 104px; }
 .dots .settings-form input.shortcut { width: 200px; cursor: default; }
-.dots .settings-form input.shortcut.recording { background-color: var(--red); box-shadow: none; color: #fff; }
+.dots .settings-form input.shortcut.recording { background-color: var(--lit); box-shadow: none; color: var(--on-lit); }
 .dots .settings-form input.shortcut.recording::placeholder { color: #fff; }
 .dots .settings-form input.color { width: 72px; padding: 6px; cursor: default; }
 .dots .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }

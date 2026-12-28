@@ -66,10 +66,13 @@ for (const [name, engine] of ENGINES) {
           assert.ok(l!.every((x, i) => near(x.rect[0], s.panes[i].left, 1) && near(x.rect[1], s.panes[i].top, 1) && near(x.rect[3], s.panes[i].height, 1)), `the boxes sent: ${JSON.stringify(l)}`);
         });
         // The masks: a's right half (its inner corners), b's and c's all but their page-card corner.
-        assert.equal(pa.clip, 'inset(0px 0px 0px round(up, 50%, 1px))');
-        assert.match(pb.clip, /^polygon\(/);
-        assert.match(pc.clip, /^polygon\(/);
-        assert.notEqual(pb.clip, pc.clip);
+        assert.equal(pa.clip, String(id) === 'one-ui' ? 'inset(0px)' : 'inset(0px 0px 0px round(up, 50%, 1px))'); // (One UI's pages are square under the window's bar: every corner of a pane is masked)
+        if (String(id) === 'one-ui') assert.deepEqual([pb.clip, pc.clip], ['inset(0px)', 'inset(0px)']);
+        else {
+          assert.match(pb.clip, /^polygon\(/);
+          assert.match(pc.clip, /^polygon\(/);
+          assert.notEqual(pb.clip, pc.clip);
+        }
 
         // The column's divider dragged down: that node's ratios saved, by its path.
         await ev(() => T.rtSentClear());
@@ -94,7 +97,7 @@ for (const [name, engine] of ENGINES) {
         // opens to fit its app along the column, c just shorter (nothing folded); a as it was.
         const before = await ev(() => T.rtPaneArrows());
         const hb = before.find((x) => x.id === b)!.height, hc = before.find((x) => x.id === c)!.height;
-        const need = Math.round(hb + 40);
+        const need = Math.round(hb + (String(id) === 'one-ui' ? 24 : 40)); // (One UI's window bar and taskbar leave the column less)
         // (c's least small enough that b has the room it asks for, over a look's bar at the foot too.)
         await ev(({ b, c, need }) => T.rtPaneMin({ [b]: [300, need], [c]: [300, 180] }), { b, c, need });
         const arrow = await eventually(async () => {

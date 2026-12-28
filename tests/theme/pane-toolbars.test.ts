@@ -64,7 +64,8 @@ for (const [name, engine] of ENGINES) {
           const mine = list.find((c) => c.focused);
           // (MS-DOS has neither: a frame of lines round each pane, double round the focused one.)
           const double = String(id) === 'dos' && (await ev(() => T.rtPanes())).panes.every((p) => p.lines === (p.focused ? 8 : 4));
-          assert.ok(mine && (double || mine.card!.shadow !== 'none'), `${what}: the focused pane's card has its theme's ring or shadow: ${JSON.stringify(mine)}`);
+          // (IBM Carbon's: a line of the accent along its top, over the page.)
+          assert.ok(mine && (double || String(id) === 'carbon' || mine.card!.shadow !== 'none'), `${what}: the focused pane's card has its theme's ring or shadow: ${JSON.stringify(mine)}`);
         };
 
         // The gap between the panes goes on up between their bars, in its own ground (it was open there: a pale strip).

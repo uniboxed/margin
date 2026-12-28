@@ -7,15 +7,16 @@
 .beos .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
 .beos .preview-card { position: absolute; left: round(down, clamp(0px, 6%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 6%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 5%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); display: flex; flex-direction: column; padding: 0 5px 5px; overflow: hidden; pointer-events: none; color: var(--b-ink); font: 13px/18px var(--k-font); }
 .beos .preview-card::before { content: ""; position: absolute; inset: 24px 0 0; box-shadow: var(--b-frame); pointer-events: none; }
+/* (Its tools' line covers all of a browser's own bar, which can lie above the page there: 52.) */
 .beos .preview-bar { flex: none; padding-top: 29px; }
 .beos .preview-bar > .b-tab { max-width: calc(100% - 40px); pointer-events: auto; }
-.beos .b-line { display: flex; align-items: center; gap: 4px; height: 33px; padding: 0 7px 1px 6px; background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); pointer-events: auto; }
-.beos .preview-btn { flex: none; display: grid; place-items: center; width: 27px; height: 26px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); outline: none; }
-.arcadia.beos .preview-btn svg.k-i { width: 20px; height: 20px; }
+.beos .b-line { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 52px; padding: 0 11px 1px 10px; background: var(--b-panel); box-shadow: inset 1px 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l2), inset 0 -2px 0 var(--b-l1); pointer-events: auto; }
+.beos .preview-btn { flex: none; display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); outline: none; }
+.arcadia.beos .preview-btn svg.k-i { width: 24px; height: 24px; }
 .beos .preview-btn:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
 .beos .preview-btn:active { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
 .beos .preview-btn:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
-.beos .preview-host { flex: 1; min-width: 40px; height: 22px; padding: 0 7px; overflow: hidden; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 13px/21px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.beos .preview-host { flex: 1; min-width: 40px; height: 26px; padding: 0 8px; overflow: hidden; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 14px/25px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 /* Two buttons with one edge between them: what's done, and a triangle for the rest. */
 .beos .b-joined { flex: none; display: flex; margin-left: 4px; }
 .beos .b-joined > .b-btn:first-child { padding: 0 12px; }
@@ -26,7 +27,7 @@
 .beos .preview-backdrop:not(.ready) .preview-page { background: var(--b-page); pointer-events: auto; }
 .beos .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--b-page)); }
 .beos .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
-.beos .preview-card > .b-pole { display: none; position: absolute; left: 5px; right: 5px; top: 57px; height: 5px; border-width: 1px 0 0; }
+.beos .preview-card > .b-pole { display: none; position: absolute; left: 5px; right: 5px; top: 76px; height: 5px; border-width: 1px 0 0; }
 .beos .preview-backdrop.loading:not(.quick-tab, .morphing) .preview-card > .b-pole { display: block; }
 .arcadia.beos:has(.preview-backdrop:not(.closing)) .b-tabs {
   --b-tab: var(--b-idle); --b-tab-hi: var(--b-idle-hi); --b-tab-lo: var(--b-idle-lo); --b-tab-ink: var(--b-idle-ink);

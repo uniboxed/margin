@@ -41,6 +41,7 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'adwaita.button': 'its New Tab button as .look-new in .top',
   'dots.dot': 'the dot as background: #d71921',
   'dots.letters': 'dotted letters in var(--matrix)',
+  'dots.accent': 'what is lit as var(--lit), a word on it as var(--on-lit)',
   'dos.accent': 'the command box\'s bar as var(--accent)',
   'dos.lines': 'a row\'s height as var(--k-row)',
   'dos.keys': 'the row of keys as .keys in .bar, the two rows as --k-foot',

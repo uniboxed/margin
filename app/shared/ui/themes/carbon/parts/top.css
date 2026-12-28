@@ -1,6 +1,6 @@
 /* A cell of the header: 48 square, its sign 16, a layer lighter under the pointer, a layer more when pressed. */
 :where(.carbon) .margin-sidebar .top { display: contents; }
-.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) { position: relative; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 48px; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 1; transition: background-color 110ms var(--c-std); }
+.arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) { position: relative; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 48px; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 1; transition: none; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button)::before { content: none; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) svg.k-i { grid-area: 1 / 1; width: 20px; height: 20px; opacity: 1; transform: none; transition: none; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button):hover { background: #333333; }

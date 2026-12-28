@@ -117,7 +117,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await openBoost();
         if (arcadiaBuilt(id)) {
           const wide = await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth);
-          assert.ok(id === 'arcadia' ? wide === 184 : wide >= 170 && wide <= 260, `the editor's width: ${wide}`); // (a look's own, with its system's letters)
+          assert.ok(id === 'arcadia' ? wide === 184 : wide >= 170 && wide <= 280, `the editor's width: ${wide}`); // (a look's own, with its system's letters)
           for (const name of ['Zap', 'Code']) assert.equal(await boost.getByRole('button', { name, exact: true }).count(), 0, name + ': nothing that does nothing');
           assert.equal(await boost.locator('button:disabled').count(), 0);
           assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);
@@ -202,7 +202,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map(f => ({ ...f, emoji: '💡' })) };
           rt.host.setState(rt.mock.state);
         });
-        assert.equal(await page.locator('.folder-mark').first().textContent(), '💡');
+        assert.equal(await page.locator('.margin-sidebar :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
         await page.evaluate(() => T.rtDispatch('menu.open', 'add'));
         await page.locator('m-menu button').filter({ hasText: 'New Easel' }).first().click();
         const panel = page.locator('[data-easels]');

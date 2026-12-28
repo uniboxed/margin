@@ -62,11 +62,12 @@ for (const [engineName, engine] of ENGINES) {
               iconBox: !!box && box.getBoundingClientRect().width >= 16,
               text: (el.querySelector('.cmd-title')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
               capsules: [...el.querySelectorAll('.cmd-chip-name')].map((c) => c.textContent!.trim()),
-              caps: [...el.querySelectorAll('.cap')].map((c) => c.textContent!.trim()),
-              // (Macintosh has no gray: its words are cut out of a pattern, every other point. NeXTSTEP's are another gray, and its picture is fainter.)
+              // (A key each on a cap; or their signs in a row, as MS-DOS writes them.)
+              caps: el.querySelector('.cap') ? [...el.querySelectorAll('.cap')].map((c) => c.textContent!.trim()) : [...el.querySelector('.keycaps')?.textContent?.trim() ?? ''],
+              // (Macintosh has no gray: its words are cut out of a pattern, every other point; so is MS-DOS's picture. NeXTSTEP's are another gray, and its picture is fainter.)
               faded: Number(getComputedStyle(el.querySelector('.cmd-title') ?? el).opacity) < 0.8 || Number(getComputedStyle(el).opacity) < 0.8
                 || getComputedStyle(el.querySelector('.cmd-words') ?? el).webkitTextFillColor === 'rgba(0, 0, 0, 0)'
-                || Number(getComputedStyle(box ?? el).opacity) < 0.8,
+                || Number(getComputedStyle(box ?? el).opacity) < 0.8 || !!box && getComputedStyle(box).webkitMaskImage !== 'none',
               selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('on'),
             };
           }));

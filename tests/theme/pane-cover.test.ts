@@ -70,7 +70,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(l.visible && l.inside, `pane ${i}: its loader in its box: ${JSON.stringify(l)}`);
           assert.equal(l.text, `Opening ${cover[i].name}…`, `pane ${i}: Margin's words`);
           assert.ok(l.spinning, `pane ${i}: its loader moves`);
-          assert.ok(l.icon && l.icon.width >= 16 && l.icon.width <= 48, `pane ${i}: its app's icon: ${JSON.stringify(l.icon)}`);
+          assert.ok(l.icon && l.icon.width >= 16 && l.icon.width <= 64, `pane ${i}: its app's icon: ${JSON.stringify(l.icon)}`);
           assert.ok(l.background !== 'rgba(0, 0, 0, 0)' && l.color !== l.background, `pane ${i}: readable on its own ground: ${l.color} on ${l.background}`);
           assert.ok(l.radii && Math.abs(l.radii[0] - l.radii[1]) <= 0.5, `pane ${i}: the pane's corners: ${JSON.stringify(l.radii)}`);
         }

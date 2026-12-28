@@ -8,7 +8,7 @@
 .one-ui :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 7%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 7%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 6%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 6%, calc(50% - 186px)), 1px); border-radius: 26px; }
 .one-ui .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: one-ui-fade 160ms linear both; }
 .one-ui .preview-backdrop.closing .preview-dim { animation: one-ui-gone 140ms linear both; }
-.one-ui .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 14px 50px rgb(10 12 24 / 34%); pointer-events: none; animation: one-ui-window 260ms var(--out) both; }
+.one-ui .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 14px 50px rgb(10 12 24 / 34%); pointer-events: none; animation: one-ui-window 200ms var(--out) both; }
 .one-ui .preview-backdrop.closing .preview-card { animation: one-ui-gone 140ms linear both; }
 .one-ui .preview-bar { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 54px; padding: 6px 10px 0; background: var(--k-surface); box-shadow: inset 0 -1px var(--k-surface-line); pointer-events: auto; }
 .one-ui .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border-radius: 18px; color: inherit; font: 700 14px/20px var(--k-font); }

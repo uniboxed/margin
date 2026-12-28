@@ -384,7 +384,7 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
             const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
             // (Painted one over the other, as they are, then read back: whatever way the colour is written.)
             const over = (list: string[]) => { paint.clearRect(0, 0, 1, 1); for (const c of list) { paint.fillStyle = c; paint.fillRect(0, 0, 1, 1); } return [...paint.getImageData(0, 0, 1, 1).data]; };
-            const grounds = (el: Element | null): string[] => { const all: string[] = []; for (let e = el; e; e = e.parentElement) all.unshift(getComputedStyle(e).backgroundColor); return all; };
+            const grounds = (el: Element | null): string[] => { const all: string[] = []; for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e), sign = /^linear-gradient\((rgba?\([^)]+\)) 0/.exec(c.backgroundImage); if (sign) all.unshift(sign[1]); all.unshift(c.backgroundColor); } return all; }; // (a sheet of one color drawn as a picture, Transit Map's sign, is a ground too)
             const lum = (p: number[]) => { const [r, g, b] = p.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
             const out: string[] = [];
             for (const s of ['h1', '.cap b', '.cap .line', '.groups button', '.groups button[aria-pressed=true]', '.seg button[aria-pressed=true]', '.find input', '.back p', '.back .b', '.back .b.go', '.foot p', '.foot .b', '.used.now']) {
@@ -457,10 +457,12 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
       assert.match((await bar.getByRole('status').textContent())!, /^Trying Material in /);
       // Down to its page's end: nothing of it under the bar, and there still when the theme's put back.
       const body = store(page).locator('.body');
-      await body.evaluate((b) => { b.scrollTop = b.scrollHeight; });
+      await eventually(async () => { // (its room for the bar comes with the bar)
+        await body.evaluate((b) => { b.scrollTop = b.scrollHeight; });
+        const [last, over] = [await store(page).getByText('Use it for new spaces').boundingBox(), await bar.boundingBox()];
+        assert.ok(last!.y + last!.height < over!.y, `the last line ends at ${last!.y + last!.height}, the bar starts at ${over!.y}`);
+      });
       const down = await body.evaluate((b) => b.scrollTop);
-      const [last, over] = [await store(page).getByText('Use it for new spaces').boundingBox(), await bar.boundingBox()];
-      assert.ok(last!.y + last!.height < over!.y, `the last line ends at ${last!.y + last!.height}, the bar starts at ${over!.y}`);
       await bar.getByRole('button', { name: 'Put Back' }).click();
       assert.deepEqual((await asked()).at(-1), { spaceId: state.spaces![0].id, theme: home.id }, 'the theme it had of its own');
       Object.assign(state.spaces![0], { theme: home.id });

@@ -491,8 +491,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ sidebarSide: 'right' }));
         await frames(page);
         const right = await toggle.boundingBox();
-        // (One on the page's box has it at that box's end, beside the sidebar; Mondrian's window buttons, three planes, stand between.)
-        assert.ok(right && right.x > (ubuntu || String(id) === 'blocks' ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
+        // (One on the page's box has it at that box's end, beside the sidebar; Mondrian's window buttons, three planes, and One UI's, a capsule of three, stand between.)
+        assert.ok(right && right.x > (String(id) === 'one-ui' ? 840 : ubuntu || String(id) === 'blocks' ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
@@ -539,7 +539,8 @@ for (const [name, engine] of ENGINES) {
               hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
-          if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), `the address stays in the middle of the bar: ${seam.centerOffset} off`);
+          // (BeOS's is a field to type in, its words from its start, the buttons after it.)
+          if (arcadiaBuilt(id) && String(id) !== 'beos') assert.ok(near(seam.centerOffset, 0), `the address stays in the middle of the bar: ${seam.centerOffset} off`);
           // (A strip or a title bar goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
           // (GNOME's page goes to the window's edges beside the sidebar, and stands 8 px in with it away.)
           const top = String(id) === 'adwaita' || ARCADIA_LOOKS[id]?.strip || ARCADIA_LOOKS[id]?.lid ? (await layout()).top : topOfPage;
@@ -593,8 +594,8 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; KDE Plasma's and Ubuntu's page fills the window.)
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || String(id) === 'plasma' ? gap : gap || 8;
+        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; KDE Plasma's, Ubuntu's, Transit Map's and IBM Carbon's page fills the window.)
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || ['plasma', 'crowd', 'carbon'].includes(String(id)) ? gap : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

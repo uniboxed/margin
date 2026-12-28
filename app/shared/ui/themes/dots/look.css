@@ -54,6 +54,9 @@
   --unlit: light-dark(#ececef, #26262a);
   --red: #d71921;
   --red-ink: light-dark(#c2131b, #ff6066);
+  /* What's on, and what stands on it: the red, unless another accent is chosen (what can't be undone stays red). */
+  --lit: var(--red);
+  --on-lit: #ffffff;
   --field-of-dots: radial-gradient(circle, var(--unlit) 38%, transparent 46%);
   /* Turned round: what's chosen, and the main button. */
   --turned: light-dark(#0b0b0c, #f2f2f3);
@@ -100,7 +103,7 @@
 }
 @layer margin-controls {
   ::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
-  input, textarea { caret-color: var(--red); }
+  input, textarea { caret-color: var(--lit); }
   select { appearance: none; min-height: 36px; padding: 0 36px 0 14px; border: 0; border-radius: 18px; background: var(--arrow), var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: 500 14px/20px var(--k-font); }
   select:hover { background: var(--arrow), var(--k-active); }
   select:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--k-fg); }

@@ -12,7 +12,7 @@
   .ui-tab { min-height: 32px; }
   nav { border: 0; }
   .bar { height: 4px; border-radius: 0; background: radial-gradient(circle, light-dark(#c4c4ca, #48484f) 1.5px, transparent 1.9px) 0 0 / 6px 4px; }
-  .bar i { border-radius: 0; background: radial-gradient(circle, var(--red) 1.5px, transparent 1.9px) 0 0 / 6px 4px; }
+  .bar i { border-radius: 0; background: radial-gradient(circle, var(--lit) 1.5px, transparent 1.9px) 0 0 / 6px 4px; }
   .grid { gap: 6px; }
   .grid > button { border-radius: 18px; background: var(--k-page); }
   .grid > button > i { right: 6px; bottom: 6px; border-radius: 10px; background: var(--turned); color: var(--on-turned); font: 550 12px/16px var(--k-font); }

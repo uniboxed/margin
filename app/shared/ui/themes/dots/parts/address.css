@@ -10,7 +10,7 @@
 .dots .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 20px; }
 .dots .margin-sidebar .address .hint { color: var(--k-muted); font-weight: 450; }
 .dots .dots-lamp { flex: none; width: 6px; height: 6px; border-radius: 50%; background: light-dark(#a9a9af, #64646b); }
-.dots.loading .dots-lamp { background: var(--red); }
+.dots.loading .dots-lamp { background: var(--lit); }
 @media (prefers-reduced-motion: no-preference) { .dots.loading .dots-lamp { animation: dots-blink 900ms ease-in-out infinite; } }
 /* What's done with it, at the pill's end while the pointer is on it. */
 .dots .margin-sidebar .address-tools { position: absolute; top: 4px; right: 5px; display: flex; visibility: hidden; }
