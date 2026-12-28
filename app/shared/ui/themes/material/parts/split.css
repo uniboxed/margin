@@ -9,7 +9,7 @@
 .arcadia.material m-divider:is(:focus-visible, [m-dragging])::after { background: var(--primary); transform: scale(1.5, 1.1); }
 .arcadia.material m-divider[m-axis="column"]:is(:focus-visible, [m-dragging])::after { transform: scale(1.1, 1.5); }
 .arcadia.material m-divider:focus-visible { outline: none; }
-/* (With a toolbar of its own, a pane's ring goes round both: Margin draws the pane's box-shadow there.) */
+/* (Over the page, its toolbar too: Margin draws the ::after up over it. The same ring on the card both lie on.) */
 .arcadia.material m-pane[m-tools][m-focused] { box-shadow: inset 0 0 0 3px var(--primary); }
-.arcadia.material m-pane:not([m-tools])[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--primary); pointer-events: none; }
+.arcadia.material m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--primary); pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .arcadia.material m-divider::after { transition: transform 200ms var(--spring); } }
