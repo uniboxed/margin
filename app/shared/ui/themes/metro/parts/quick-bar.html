@@ -5,11 +5,6 @@
   <template m-part="quick-bar">
     <div class="arcadia quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}" m-style:--space-color="{{quickBar.color}}">
       <div class="quick-bar" m-ground="space">
-        <span class="quick-lights">
-          <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"></button>
-          <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"></button>
-          <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"></button>
-        </span>
         <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
           <m-if test="quickBar.profile"><span class="quick-profile"><!-- icon: profile --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2.5v2M9.5 2.5v2M2.5 8.5c1 2 2.6 3 4.5 3s3.5-1 4.5-3"></path></svg><span>{{quickBar.profile}}</span></span></m-if>
           <span class="quick-host">{{quickBar.where}}</span>
@@ -18,6 +13,12 @@
         <span class="quick-go">
           <button class="quick-open" m-action="quickBar.open"><span>{{quickBar.labels.openIn}} <b>{{quickBar.spaceName}}</b></span> <kbd>{{quickBar.key}}</kbd></button>
           <m-if test="quickBar.hasSpaces"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></m-if>
+        </span>
+        <!-- (The window's buttons, as the window's own: metro/look.html.) -->
+        <span class="quick-lights">
+          <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 9.5H10.5"/></svg></button>
+          <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5H10.5V10.5H1.5Z"/></svg></button>
+          <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5 10.5 10.5M10.5 1.5 1.5 10.5"/></svg></button>
         </span>
       </div>
       <m-if test="quickBar.menuOpen">

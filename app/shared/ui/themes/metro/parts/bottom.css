@@ -33,11 +33,11 @@
 .metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
 /* More than fit: small tiles in two rows, the one in front a medium one among them. (Nothing moves under the pointer, so
    what's pointed at is what's pressed; the band over the bar says its name.) */
-.metro .margin-sidebar .spaces[m-crowded] { display: grid; grid: repeat(2, 18px) / auto-flow minmax(9px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .margin-sidebar .spaces[m-crowded] { display: grid; height: 40px; grid: repeat(2, 20px) / auto-flow minmax(9px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 /* (More than fit even so: they run on past the edges, the one in front kept in sight.) */
 .metro .margin-sidebar .spaces[m-crowded]:not(:hover) { scroll-snap-type: x mandatory; }
-.metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; max-width: none; height: 18px; }
-.metro .margin-sidebar .spaces[m-crowded] .chip.active { grid-area: span 2 / span 2; height: 36px; scroll-snap-align: center; }
+.metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; max-width: none; height: 20px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip.active { grid-area: span 2 / span 2; height: 40px; scroll-snap-align: center; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::before { left: 0; top: 0; width: 100%; height: 100%; margin: 0; }

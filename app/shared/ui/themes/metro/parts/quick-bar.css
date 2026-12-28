@@ -1,7 +1,13 @@
 /* The bar over a quick window: the application bar's color, a box with the address, one button in the space's color. */
 .metro.quick-bar-root { --quick-row: 46; --quick-rows: 8; --quick-menu: 20; position: relative; font-family: var(--k-font); }
-.metro.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 11px; background: var(--chrome); color: var(--chrome-ink); }
-.metro.quick-bar-root .quick-lights { margin-right: 6px; }
+.metro.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; background: var(--chrome); color: var(--chrome-ink); }
+.metro.quick-bar-root .quick-lights { gap: 0; margin: 0; }
+.metro.quick-bar-root .quick-light { display: grid; place-items: center; width: 28px; height: 32px; border: 0; border-radius: 0; background: none; color: inherit; }
+.metro.quick-bar-root .quick-light svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: butt; stroke-linejoin: miter; }
+.metro.quick-bar-root.blurred .quick-light:not([m-hover]) { background: none; opacity: .5; }
+.metro.quick-bar-root .quick-light[m-hover] { background: var(--box-hover); }
+.metro.quick-bar-root .quick-close[m-hover] { background: #d01200; color: #fff; }
+.metro.quick-bar-root .quick-light:active { background: var(--fill); color: #fff; }
 .metro.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(34px, 100% - 6px); padding: 0; border-radius: 0; }
 .metro.quick-bar-root .quick-field { position: relative; justify-content: flex-start; padding: 0 34px 0 10px; border: 2px solid var(--box-line); background: var(--box); color: var(--box-ink); font-size: 15px; line-height: 1.333; }
 .metro.quick-bar-root .quick-field[m-hover] { border-color: var(--chrome-ink); }
@@ -29,7 +35,7 @@
 .metro.quick-bar-root button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: -2px; }
 .metro.quick-bar-root .quick-go button:focus-visible { outline-color: #fff; }
 
-.metro .quick-bar-menu { position: absolute; top: 4px; right: 8px; width: 252px; max-height: calc(100% - 8px); margin: 0; padding: 0 0 10px; overflow: hidden; border-radius: 0; box-shadow: none; background: light-dark(#000, #fff); color: light-dark(#fff, #000); }
+.metro .quick-bar-menu { position: absolute; top: 4px; right: 100px; width: 252px; max-height: calc(100% - 8px); margin: 0; padding: 0 0 10px; overflow: hidden; border-radius: 0; box-shadow: none; background: light-dark(#000, #fff); color: light-dark(#fff, #000); }
 .metro .quick-find { flex: none; display: flex; align-items: center; height: 38px; margin: 8px 8px 6px; padding: 0 0 0 8px; border: 2px solid var(--box-line); background: #fff; color: #000; }
 .metro .quick-find > svg.k-i { width: 18px; height: 18px; margin-right: 8px; }
 .metro .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 15px; }
