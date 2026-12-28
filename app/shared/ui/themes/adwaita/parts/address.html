@@ -3,7 +3,7 @@
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <m-if test="address.host">
-          <span class="adw-title">{{tab.title}}</span><span class="host">{{address.host}}</span>
+          <span class="adw-title">{{tab.title}}</span><m-if test="tab.isApp"><m-else><span class="host">{{address.host}}</span></m-else></m-if>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>
         </m-if>
       </button>

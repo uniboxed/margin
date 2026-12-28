@@ -25,5 +25,11 @@
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title-more { order: -1; }
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title::before { content: none; }
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title .title { margin-left: 4px; }
+/* (Where there's little room, its arrow takes some only while it's wanted.) */
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { container-type: inline-size; }
+@container (max-width: 150px) {
+  .adwaita .margin-sidebar .space-title:not(:hover) .title-chevron:not(:focus-visible, [aria-expanded="false"]) { width: 0; margin: 0; overflow: hidden; }
+}
+.adwaita .margin-sidebar .space-title .title.m-renaming { text-overflow: clip; }
 .arcadia.adwaita[m-starting] .space-title .title { width: 76px; height: 12px; border-radius: 6px; background: var(--press); color: transparent; }
 .arcadia.adwaita[m-starting] .space-title :is(.title-chevron, .title-more) { visibility: hidden; }
