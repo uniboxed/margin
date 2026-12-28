@@ -1,11 +1,11 @@
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
     <!-- The menu bar across the window: the window's buttons where the first menu's sign was, then the menus Margin can fill
          (a page's, only with a page). -->
-    <div class="strip">
+    <div class="strip" m-attr:data-menu="{{menu.kind}}">
       <!-- part: top -->
-      <button class="strip-menu docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="add">File</button>
-      <m-if test="tab"><button class="strip-menu docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="tab">Edit</button></m-if>
-      <button class="strip-menu docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="space">Space</button>
+      <button class="strip-menu of-add docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="add">File</button>
+      <m-if test="tab"><button class="strip-menu of-tab docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="tab">Edit</button></m-if>
+      <button class="strip-menu of-space docked-only" aria-haspopup="menu" m-action="menu.open" m-arg="space">Space</button>
     </div>
 
     <!-- The tabs' window: its title, a line of facts, the favorites, the list, the player, the bar of spaces. What slides with

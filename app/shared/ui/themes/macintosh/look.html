@@ -4,3 +4,5 @@
 <!-- part: ground -->
 <!-- The desktop the windows stand on, in the space's own pattern. -->
 <div class="mac-desk" m-attr:data-pattern="{{space.color}}" aria-hidden="true"></div>
+<!-- (Nothing open: no page's window either, the desktop is whole.) -->
+<m-if test="launcher"><m-if test="tab"><m-else><i class="mac-bare" hidden></i></m-else></m-if></m-if>

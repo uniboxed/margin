@@ -8,8 +8,7 @@
 .macintosh .editor .emoji::placeholder { color: inherit; opacity: 1; }
 .macintosh .editor .emoji::selection { background: transparent; }
 .macintosh .editor .name { flex: 1; }
-.macintosh .editor .ed-label { display: block; margin: 12px 0 9px; font: 700 16px/16px var(--k-font); }
-.macintosh .editor .swatches { display: grid; grid-template-columns: repeat(auto-fill, 46px); justify-content: space-between; gap: 9px 6px; margin: 0 3px; }
+.macintosh .editor .swatches { display: grid; grid-template-columns: repeat(auto-fill, 46px); justify-content: space-between; gap: 9px 6px; margin: 14px 3px 0; }
 .macintosh .editor .swatches .mac-tile { width: 46px; }
 .macintosh .editor .ed-rule { height: 1px; margin: 14px 0; background: var(--dot-h); }
 .macintosh .editor .theme-choice { display: flex; width: 100%; margin: 0 0 12px; }

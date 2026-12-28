@@ -9,7 +9,7 @@
               <m-if test="g.isFolder">
                 <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
                   <span class="folder-toggle">
-                    <span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="0 0 16 16" aria-hidden="true"></svg><m-if test="g.emoji"><span class="folder-mark" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></i></span>
+                    <span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="0 0 16 16" aria-hidden="true"></svg><m-if test="g.emoji"><span class="folder-mark mac-sign" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></i></span>
                     <span class="title" m-rename="folder">{{g.name}}</span>
                   </span>
                 </a>

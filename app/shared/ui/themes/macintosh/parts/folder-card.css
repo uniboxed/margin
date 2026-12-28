@@ -1,8 +1,8 @@
 /* A folder's own window: stripes, a line of facts over a double line, a field, lines of name and site. */
 .macintosh .folder-card { counter-reset: inside; box-sizing: border-box; display: flex; flex-direction: column; width: 262px; max-height: min(412px, 100vh - 16px); overflow: hidden; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: none; font: 400 16px/20px var(--k-font); }
-.macintosh .folder-card > .folder-tabs { counter-reset: none; }
 .macintosh .folder-facts { order: 1; flex: none; display: flex; justify-content: space-between; height: 20px; box-sizing: border-box; padding: 2px 8px 0; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 calc(100% - 1px) / 100% 1px no-repeat; font: 300 12px/14px var(--k-font); white-space: nowrap; }
-.macintosh .folder-facts > .n-in { display: none; }
+.macintosh .folder-facts > .n-in::after { content: counter(inside); }
+.macintosh .folder-tab { counter-increment: inside; }
 .macintosh .folder-find { order: 2; position: relative; flex: none; display: flex; padding: 7px 8px; }
 .macintosh .folder-find > svg.k-i { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; pointer-events: none; }
 .macintosh .folder-find > input { flex: 1; padding-left: 24px; }

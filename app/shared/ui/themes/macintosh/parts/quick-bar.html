@@ -24,7 +24,7 @@
           <m-if test="quickBar.hasChoices">
             <div class="quick-list mac-scroll">
               <m-for each="quickBar.choices" as="sp">
-                <button class="quick-menu-item" role="menuitem" m-class:chosen="{{sp.chosen}}" m-class:iconless="{{sp.iconless}}" m-action="quickBar.openIn" m-arg="{{sp.id}}"><span class="quick-tile" aria-hidden="true">{{sp.emoji}}</span><span class="quick-label">{{sp.name}}</span></button>
+                <button class="quick-menu-item" role="menuitem" m-class:chosen="{{sp.chosen}}" m-class:iconless="{{sp.iconless}}" m-action="quickBar.openIn" m-arg="{{sp.id}}"><span class="quick-tile mac-sign" aria-hidden="true">{{sp.emoji}}</span><span class="quick-label">{{sp.name}}</span></button>
               </m-for>
             </div>
             <m-else><p class="quick-none">{{quickBar.labels.none}}</p></m-else>

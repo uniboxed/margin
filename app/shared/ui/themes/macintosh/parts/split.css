@@ -1,6 +1,6 @@
 /* Two pages: two windows side by side, 6 px of desktop between them, the shadow of the one with the keys twice as thick. */
 .macintosh m-pane { --m-pane-ground: var(--wht); border-radius: 0; box-shadow: var(--win); }
-.macintosh m-divider { background: transparent; }
+.macintosh m-divider { background: var(--desk, var(--p-desk)); }
 .macintosh m-divider::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; background: var(--blk); opacity: 0; }
 .macintosh m-divider[m-axis="column"]::after { left: 0; top: calc(50% - 1px); width: 100%; height: 2px; }
 .macintosh m-divider:is(:hover, :focus-visible, [m-dragging])::after { opacity: 1; }

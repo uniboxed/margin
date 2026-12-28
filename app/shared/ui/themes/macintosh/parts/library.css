@@ -2,6 +2,8 @@
 .macintosh .library { position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); display: flex; flex-direction: column; box-sizing: border-box; padding: 6px 2px 7px 6px; background: none; color: var(--blk); font: 400 16px/20px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); }
 .arcadia.macintosh:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+/* (The page's window goes on under it: its edge there.) */
+.arcadia.macintosh.library-wide .library::after { content: ""; position: absolute; right: 0; top: 6px; bottom: 7px; width: 1px; background: var(--blk); }
 .macintosh .library > .window-controls { display: var(--library-buttons, none); }
 .macintosh :is(.lib-head, .lib-main) { box-sizing: border-box; width: calc(var(--library-width) - 8px); border: 1px solid var(--blk); background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
 .macintosh .lib-head { position: relative; flex: none; border-bottom: 0; }
@@ -73,7 +75,7 @@
 .macintosh .lc-open:is(:hover, :focus-visible) .lc-name { box-shadow: inset 0 -1px 0 currentColor; }
 .macintosh .lc-open:active { background: var(--blk); color: var(--wht); }
 .macintosh .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.macintosh .lc-emoji { flex: none; font: 700 14px/16px var(--k-font); filter: grayscale(1) contrast(9); }
+.macintosh .lc-emoji { flex: none; min-width: 16px; font: 700 14px/16px var(--k-font); }
 .macintosh .lib-card.iconless .lc-emoji { display: none; }
 .macintosh .lc-facts { flex: none; display: flex; height: 25px; box-sizing: border-box; border-bottom: 3px double var(--blk); background: var(--wht); }
 .macintosh .lc-profile { flex: 1; min-width: 0; padding: 4px 8px 0; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
@@ -85,7 +87,8 @@
 .macintosh .lc-row > .avatar { flex: none; width: 16px; height: 16px; }
 .macintosh .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .macintosh .lc-folder > .lc-title { font-weight: 700; }
-.arcadia.macintosh .lc-folder .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.arcadia.macintosh .lc-folder .folder-icon i { position: static; display: block; height: auto; transform: none; }
+.arcadia.macintosh .lc-folder .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 1; }
 .macintosh .lc-folder:not(.open) .fold-front > svg, .macintosh .lc-folder.open .fold-back > svg { visibility: hidden; }
 .macintosh a.lc-row:hover { background: var(--dotted); }
 .macintosh a.lc-row:is(:active, :focus-visible) { background: var(--blk); color: var(--wht); }

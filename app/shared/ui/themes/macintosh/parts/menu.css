@@ -31,6 +31,8 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 /* The one from +: over the bar of spaces, the cell under it black. */
 .macintosh m-menu[m-creation] .tab-menu { position: relative; width: auto; min-width: 164px; max-height: none; animation: none; }
 .macintosh m-menu[m-creation] .tab-menu::after { display: none; }
+/* (From the menu bar: under its word.) */
+.macintosh m-menu[m-creation][m-below] { left: 73px; top: 19px; }
 @media (max-height: 365px) { .macintosh m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; } }
 /* Chosen, its line blinks once and the menu is gone. */
 .macintosh m-menu[m-closing] .tab-menu { animation: mac-gone 100ms steps(1) both; }

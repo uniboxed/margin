@@ -22,8 +22,9 @@
 .arcadia.macintosh > m-startup::before, .arcadia.macintosh m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 132px; height: 14px; border: 1px solid var(--blk); background: var(--p-light); }
 .arcadia.macintosh > m-startup::after { content: ""; grid-area: 1 / 1; width: 26px; height: 12px; margin-right: 104px; background: var(--blk); animation: mac-track 1s steps(4) infinite; }
 @keyframes mac-track { to { transform: translateX(104px); } }
-.arcadia.macintosh > m-startup [m-startup-action] { min-width: 59px; height: 20px; padding: 0 12px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); font: 700 16px/18px var(--k-font); }
-.arcadia.macintosh > m-startup [m-startup-action]:active { background: var(--blk); color: var(--wht); }
+.arcadia.macintosh > m-startup [m-startup-action] { position: relative; isolation: isolate; min-width: 59px; height: 20px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); color: var(--blk); box-shadow: none; font: 700 16px/16px var(--k-font); }
+.arcadia.macintosh > m-startup [m-startup-action]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blk); clip-path: var(--s-2o); }
+.arcadia.macintosh > m-startup [m-startup-action]:active { background: var(--face-on); color: var(--wht); }
 .arcadia.macintosh m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "icon" auto "mark" 14px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; }
 .arcadia.macintosh m-pane > m-pane-loader::before { grid-area: mark; }
 .arcadia.macintosh m-pane-loader > img[m-pane-icon] { grid-area: icon; filter: grayscale(1) contrast(100); }

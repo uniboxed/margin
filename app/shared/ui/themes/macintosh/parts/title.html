@@ -1,6 +1,6 @@
         <!-- The space's name in the window's title bar: its name typed where it stands, a triangle to fold its pins, its menu at the right. -->
         <div class="space-title mac-bar" m-class:iconless="{{space.iconless}}">
           <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><!-- icon: chevron-down --><svg class="title-chevron-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
-          <span class="mac-title"><span class="emoji" aria-hidden="true">{{space.emoji}}</span><span class="title" m-rename="space">{{space.name}}</span></span>
+          <span class="mac-title"><span class="emoji mac-sign" aria-hidden="true">{{space.emoji}}</span><span class="title" m-rename="space">{{space.name}}</span></span>
           <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><!-- icon: more --><svg class="title-more-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
         </div>

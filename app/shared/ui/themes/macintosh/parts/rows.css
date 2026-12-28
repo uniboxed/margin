@@ -52,7 +52,7 @@
 .macintosh .folder-icon { position: relative; flex: none; display: block; width: 16px; height: 16px; }
 .arcadia.macintosh .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; opacity: 1; }
 .macintosh .folder:not(.open) .fold-front > svg, .macintosh .folder.open .fold-back > svg { visibility: hidden; }
-.macintosh .folder-mark { position: absolute; left: 0; top: 4px; width: 16px; font-size: 9px; font-style: normal; line-height: 10px; text-align: center; filter: grayscale(1) contrast(100); }
+.macintosh .folder-mark { position: absolute; left: 0; top: 4px; width: 16px; font-size: 9px; font-style: normal; line-height: 10px; }
 .macintosh .folder.m-drop-into { background: var(--blk); color: var(--wht); }
 
 /* The dotted line between what's kept and today's; Clear stands on it while the pointer is in the window. */
@@ -84,8 +84,7 @@
 .macintosh .split-pane-btn:hover { background: var(--dotted), var(--wht); }
 .macintosh .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 1px currentColor; }
 .macintosh .split-pane-btn:active { box-shadow: inset 0 0 0 2px var(--blk); }
-.macintosh .split-row.active { box-shadow: inset 0 0 0 1px var(--blk); }
-.macintosh .split-row.active .split-pane-btn:not(.active) { background: none; }
+.macintosh .split-row.active .split-pane-btn:not(.active) { box-shadow: inset 0 0 0 1px var(--blk); }
 .macintosh .split-row.active .split-pane-btn.active { background: var(--blk); color: var(--wht); }
 .macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .macintosh .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
@@ -126,6 +125,7 @@
 
 /* Dragged: only the dotted outlines of its picture and its name go along; a line of two shows the place. */
 .macintosh .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: none; box-shadow: none; opacity: 1; will-change: transform; }
+.macintosh .m-drag-ghost .avatar:not(.letter) { mix-blend-mode: normal; filter: grayscale(1) contrast(100); }
 .macintosh .m-drag-ghost :is(.icon, .row-sound, .pin-slash) { visibility: hidden; }
 .macintosh .m-drag-ghost .title { flex: 0 1 auto; padding: 1px 4px; background: var(--dotted-i), var(--wht); color: var(--blk); }
 .macintosh.m-dragging .margin-sidebar :is(.tab, .pin, .folder):hover:not(.active, [m-selected], .m-drag-ghost) { background: var(--wht); }

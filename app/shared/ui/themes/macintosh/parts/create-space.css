@@ -1,8 +1,8 @@
 /* A new space: its box in the list's place, a heading, its sign and name, its pattern, its profile. */
-.macintosh .new-space { order: -1; flex: 1; min-height: 0; margin-top: 4px; padding: 14px 12px 16px; border-top: 1px solid var(--blk); overflow: hidden auto; background: var(--wht); color: var(--blk); }
+.macintosh .new-space { order: -1; flex: 1; min-height: 0; padding: 14px 12px 16px; overflow: hidden auto; background: var(--wht); color: var(--blk); }
 .macintosh .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 1px)); }
 .macintosh .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
-.macintosh .ns-title { margin: 0; font: 700 16px/16px var(--k-font); }
+.macintosh .ns-title { margin: -14px -12px 14px; }
 .macintosh .ns-text { margin: 6px 0 0; font: 400 16px/20px var(--k-font); }
 .macintosh .ns-name { display: flex; gap: 8px; margin-top: 16px; }
 .macintosh .ns-label { display: block; font: 700 16px/16px var(--k-font); }

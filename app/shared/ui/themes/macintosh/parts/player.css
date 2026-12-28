@@ -1,6 +1,8 @@
 /* What's playing: a desk accessory, black at its head with its corners off, its keys on the light pattern. It lies over the
    list's foot, beside the scroll bar; another one behind it shows its top edge. */
 .macintosh .mini-player { position: relative; z-index: 4; flex: none; height: 56px; margin: -61px 20px 5px 4px; }
+/* (What the list has behind it ends above it.) */
+.macintosh .mini-player::after { content: ""; position: absolute; z-index: -1; inset: -7px -4px -5px; background: var(--dot-h) 0 0 / 100% 1px no-repeat, var(--wht); }
 .macintosh .mini-deck { position: absolute; left: 0; bottom: 0; width: min(264px, 100%); max-height: min(279px, 80vh); display: flex; flex-direction: column-reverse; gap: 3px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; container-type: inline-size; }
 .macintosh .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; left: 4px; bottom: 56px; width: min(256px, 100% - 8px); height: 3px; background: linear-gradient(var(--blk) 2px, var(--wht) 0); clip-path: polygon(5px 0, calc(100% - 5px) 0, calc(100% - 5px) 1px, calc(100% - 3px) 1px, calc(100% - 3px) 3px, 3px 3px, 3px 1px, 5px 1px); }
 .macintosh .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { visibility: hidden; position: absolute; }

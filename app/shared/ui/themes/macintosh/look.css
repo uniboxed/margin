@@ -126,15 +126,24 @@
 .macintosh[data-side="right"] .mac-desk { --l: calc(var(--card-far) - var(--k-slid, 0px)); --r: calc(100% - var(--card-left)); }
 .macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-desk { --t: var(--card-top); }
 .macintosh:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-desk { display: none; }
-.macintosh [data-pattern="#0984e3"] { --desk: var(--p-light); }
-.macintosh [data-pattern="#00b894"] { --desk: var(--p-dark); }
-.macintosh [data-pattern="#fdcb6e"] { --desk: var(--p-dots); }
-.macintosh [data-pattern="#e17055"] { --desk: var(--p-rain); }
-.macintosh [data-pattern="#d63031"] { --desk: var(--p-brick); }
-.macintosh [data-pattern="#e84393"] { --desk: var(--p-scale); }
-.macintosh [data-pattern="#636e72"] { --desk: var(--p-tile); }
+.macintosh [data-pattern="#6c5ce7"] { --desk: var(--p-gray); }
+.macintosh .mac-desk[data-pattern="#6c5ce7"], .macintosh .launcher-ground[data-pattern="#6c5ce7"] { --desk: var(--p-desk); }
+.macintosh:has(> .mac-desk[data-pattern="#0984e3"]), .macintosh [data-pattern="#0984e3"] { --desk: var(--p-light); }
+.macintosh:has(> .mac-desk[data-pattern="#00b894"]), .macintosh [data-pattern="#00b894"] { --desk: var(--p-dark); }
+.macintosh:has(> .mac-desk[data-pattern="#fdcb6e"]), .macintosh [data-pattern="#fdcb6e"] { --desk: var(--p-dots); }
+.macintosh:has(> .mac-desk[data-pattern="#e17055"]), .macintosh [data-pattern="#e17055"] { --desk: var(--p-rain); }
+.macintosh:has(> .mac-desk[data-pattern="#d63031"]), .macintosh [data-pattern="#d63031"] { --desk: var(--p-brick); }
+.macintosh:has(> .mac-desk[data-pattern="#e84393"]), .macintosh [data-pattern="#e84393"] { --desk: var(--p-scale); }
+.macintosh:has(> .mac-desk[data-pattern="#636e72"]), .macintosh [data-pattern="#636e72"] { --desk: var(--p-tile); }
 /* The page's window: its frame and the shadow of one point. */
 .macintosh .card-edge { box-shadow: var(--win); }
+/* Nothing open: the bare desktop. The box that puts the sidebar away stands at the end of the menu bar meanwhile. */
+.macintosh .mac-bare ~ .card-edge { box-shadow: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar > .lid { background: none; box-shadow: none; clip-path: none; pointer-events: none; }
+.macintosh .mac-bare ~ .margin-sidebar > .lid > :not(.lid-bar) { display: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar { border: 0; background: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar > :not(.mac-z) { visibility: hidden; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid .mac-z { top: -26px; pointer-events: auto; }
 .macintosh .page[m-resize-clipped]::after { box-shadow: var(--win); }
 
 /* A push button: 20 high, 59 wide at least; turned over while it's pressed. `.mb-go`: what the Return key does. */
@@ -172,6 +181,11 @@
 .macintosh .avatar { box-sizing: border-box; padding: 0; border: 1px solid #000; border-radius: 0; background: #fff; object-fit: contain; clip-path: var(--s-1); filter: var(--bit); mix-blend-mode: difference; }
 .macintosh .avatar.app { padding: 0; border: 0; }
 .macintosh .avatar.letter { display: grid; place-items: center; padding: 0; border-color: currentColor; background: none; color: inherit; font: 700 16px/14px var(--k-font); filter: none; mix-blend-mode: normal; }
+
+/* A space's or a folder's own sign, often a picture in color: gray in four steps of a pattern two points wide, then black
+   or white as a site's. */
+.macintosh .mac-sign { position: relative; display: block; overflow: hidden; background: #fff; color: #000; font-style: normal; text-align: center; filter: var(--bit); mix-blend-mode: difference; }
+.macintosh .mac-sign::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgba(0, 0, 0, .2) 25%, rgba(255, 255, 255, .2) 0 50%, rgba(0, 0, 0, .43) 0 75%, rgba(255, 255, 255, .43) 0) 0 0 / 2px 2px; }
 
 /* A scroll bar: 16 wide, hollow arrows at its ends; the pattern and a white box only when there's more to see. */
 .macintosh .mac-scroll::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }

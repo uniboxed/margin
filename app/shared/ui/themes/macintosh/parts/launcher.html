@@ -12,7 +12,8 @@
     <m-if test="settingsTab">
       <!-- part: settings -->
     <m-else>
-    <main class="launcher mac-scroll" m-attr:data-pattern="{{space.color}}">
+    <div class="launcher-ground" m-attr:data-pattern="{{space.color}}" aria-hidden="true"></div>
+    <main class="launcher mac-scroll">
       <m-if test="launcher.hasPins">
         <section class="pins-tiles" aria-label="Pinned">
           <ul class="pin-tiles">
