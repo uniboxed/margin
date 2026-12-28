@@ -2,6 +2,7 @@
    sidebar as its drawer; the spaces stand in the Dock. Its parts are in parts/; here are its tokens, in both modes, and
    what several parts share. The space's colour is the desktop's; the gel is blue, or graphite. */
 .arcadia.aqua {
+  --m-own-top: 1;
   --space-default: #3f7fd6;
   --k-font: "Go", "Lucida Grande", "Lucida Sans Unicode", system-ui, sans-serif;
   --k-tint: 72%;

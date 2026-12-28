@@ -924,7 +924,8 @@ final class HostEngine {
         }
         // (A page always from the top: its title bar is under Margin's toolbar there, in view anywhere else.)
         let to = CGRect(origin: lies(h, got.size, want), size: got.size)
-        if !near(got, to) {
+        // (To the point, not nearly: as a theme comes in its page eases to its place in steps of less than one, and the last left it beside its middle.)
+        if !near(got, to, 0.4) {
             _ = await put(h, to, size: false)
             _ = await settled(h, to)
         }

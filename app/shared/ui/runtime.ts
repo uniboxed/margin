@@ -439,6 +439,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
   let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
   let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
+  let ownTop: { id: string, is: boolean } | null = null; // (whether the theme has something of its own along the window's top: `topGround`)
   const lit = !!themeGround(themeInfo.id, null, 'light')?.faded; // this theme's ground has lights, as wide as what's beside the page
   // (An imported theme may fade its ground: read as the fade begins it's the old colour, so again as it ends.)
   if (!knowsGround(themeInfo.id)) {
@@ -2722,8 +2723,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (destroyed) return 'same'; // (another theme's runtime, being made, asks this one: gone, it has no ground)
       const { now, nowPicture, next, nextPicture, top } = background.looks(above, below);
       const space = (vm?.space ?? null) as GroundSpace | null;
-      const under = top === null ? below : Math.max(0, Math.min(below, Math.floor(top)));
       const right = sides.right > sides.left, docked = vm?.window?.sidebar !== 'hidden' && vm?.window?.sidebar !== 'peek';
+      // (Something of the theme's own along the window's top, its root's `--m-own-top: 1`: a title bar, a panel. Nothing of the ground over it.)
+      const root = view.rootElement();
+      if (root && (ownTop?.id !== themeInfo.id || (!next && !blending))) ownTop = { id: themeInfo.id, is: win.getComputedStyle(root).getPropertyValue('--m-own-top').trim() === '1' };
+      const under = ownTop?.is && vm?.window?.sidebar !== 'hidden' ? 0 : top === null ? below : Math.max(0, Math.min(below, Math.floor(top)));
       const lights = docked ? { width: Math.max(sides.left, sides.right), right } : null;
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)

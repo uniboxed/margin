@@ -3,6 +3,7 @@
    DESIGN.md. Here are its colours and what several parts share; each part's own rules are in parts/. Colours are the
    system's own fills (black or white at a few percent), so they lie on any space's colour. */
 .arcadia.fluent {
+  --m-own-top: 1;
   --space-default: #0067c0;
   --k-font: Selawik, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --k-tint: 8%;

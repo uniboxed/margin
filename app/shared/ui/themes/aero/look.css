@@ -113,6 +113,7 @@
 .arcadia.aero[m-page-toolbar] { --w-cap: 31px; }
 /* What Margin draws itself, here and in windows of its own (parts/panels.css and the others say the rest). */
 .arcadia.aero {
+  --m-own-top: 1;
   --own-paper: var(--w-pane);
   --own-ink: var(--k-fg);
   --own-line: var(--k-line);

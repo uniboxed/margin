@@ -3,6 +3,7 @@
    Its parts are in parts/; here are its tokens, light and dark, and the few rules for what it doesn't own. Fills are the
    ink's own at libadwaita's strengths (hover 7%, chosen 10%, pressed 16%), so they fit any ground. */
 .arcadia.adwaita {
+  --m-own-top: 1;
   --space-default: #3584e4;
   --k-font: Inter, "Adwaita Sans", Cantarell, system-ui, sans-serif;
   --k-tint: 1.5%;

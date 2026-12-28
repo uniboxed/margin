@@ -1,6 +1,6 @@
 // What a person must be able to read or press in every theme, whoever draws it (Arcadia's HTML, or a look's own part):
 // a space's name over what's above its button, a muted tab's speaker, a menu's folders and spaces with their icons, a
-// space's card in the Library, the Brief, a notice and the window's buttons, and the row a key brings in front.
+// space's card in the Library, the Brief, a notice and the window's buttons, the row a key brings in front, and the window's top.
 // Drawn as the sheets are (scripts/theme-surfaces.ts), in WebKit alone, over their invented library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { themeDir, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
+import { decodePng } from './page-card.ts';
 import { eventually } from '../support/wait.ts';
 
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
@@ -130,6 +131,20 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               return { ground, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
             });
             assert.ok(brief.ground && brief.contrast >= 4.5, `the Brief's title on its page: ${JSON.stringify(brief)}`);
+
+            // ---- the ground Margin.app paints over the window's first points: what the theme draws there, or nothing (its `--m-own-top`) ----
+            await surface('window').draw(stage);
+            await stage.still();
+            const ground = await page.evaluate(() => (window as any).__rt.runtime.topGround(34, 8, null)) as { cols: number, rows: number, colors: number[], below: number };
+            if (ground.below > 0) {
+              const { width } = page.viewportSize()!;
+              const strip = decodePng(await page.screenshot({ clip: { x: 0, y: 3, width, height: 1 } })), dots = await page.evaluate(() => devicePixelRatio);
+              const off = Array.from({ length: ground.cols }, (_, i) => {
+                const want = ground.colors.slice(3 * ((ground.rows - 1) * ground.cols + i)), got = strip(Math.floor((i + 0.5) * width * dots / ground.cols), 0);
+                return Math.max(...[0, 1, 2].map((c) => Math.abs(want[c] - got[c])));
+              });
+              assert.ok(Math.max(...off) <= 16, `the ground over the window's first ${ground.below} points isn't what's drawn there: ${off}`);
+            }
 
             // ---- a tab brought in front by a key, far down the list and up again: scrolled clear of what lies over the list ----
             await surface('window-small').draw(stage);

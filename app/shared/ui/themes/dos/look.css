@@ -1,6 +1,7 @@
 /* MS-DOS's look on Arcadia's window (looks/base.css): one text screen of 9 by 20 pt cells, sixteen flat colors, one size
    of letters. Everything starts and ends on a cell. (The facts and the measures: DESIGN.md.) */
 .arcadia.dos {
+  --m-own-top: 1;
   --space-default: #0000aa;
   --k-font: "Text Mode", ui-monospace, Menlo, monospace;
 

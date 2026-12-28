@@ -3,6 +3,7 @@
    the two values, the eight patterns, stepped corners, a push button, a window, a scroll bar. */
 
 .arcadia.macintosh {
+  --m-own-top: 1;
   --space-default: #000000;
   /* Ink and paper; at night they change places. */
   --blk: light-dark(#000000, #ffffff);

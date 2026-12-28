@@ -543,6 +543,9 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // Ask only for standard title controls on a visible window. Relative coordinates follow the
     // hosted window while it moves. No edits to another process's controls or style mask.
     // Nil: the app didn't answer (busy), which says nothing of its buttons; empty: it answered and has none.
+    // One thing is read after another, so a window moved meanwhile (another theme's page area came in as it opened) had its
+    // first button right and the others off by the way it went, their covers beside them (2026-12-28): read again then, and
+    // nil for one still on the move after that.
     func titleButtons(pid: pid_t, window: Int) async -> [CGRect]? {
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
@@ -560,18 +563,23 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                           AXValueGetValue(v as! AXValue, .cgPoint, &point) else { return nil }
                     return point
                 }
-                guard let element = self.element(pid, window), let origin = position(element) else { return c.resume(returning: nil) }
+                guard let element = self.element(pid, window), var origin = position(element) else { return c.resume(returning: nil) }
                 let keys = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
-                let listed = keys.compactMap { key -> CGRect? in
-                    guard let button = value(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
-                    let control = button as! AXUIElement
-                    AXUIElementSetMessagingTimeout(control, Self.answers)
-                    var size = CGSize.zero
-                    guard let point = position(control), let v = value(control, kAXSizeAttribute),
-                          CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
-                    return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
+                for _ in 0..<3 {
+                    let listed = keys.compactMap { key -> CGRect? in
+                        guard let button = value(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
+                        let control = button as! AXUIElement
+                        AXUIElementSetMessagingTimeout(control, Self.answers)
+                        var size = CGSize.zero
+                        guard let point = position(control), let v = value(control, kAXSizeAttribute),
+                              CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
+                        return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
+                    }
+                    guard let now = position(element), !silent else { break }
+                    if now == origin { return c.resume(returning: listed) }
+                    origin = now
                 }
-                c.resume(returning: silent ? nil : listed)
+                c.resume(returning: nil)
             }
         }
     }

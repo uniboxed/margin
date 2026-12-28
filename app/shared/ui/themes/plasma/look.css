@@ -2,6 +2,7 @@
    places at its left, the page), and under it a strip of wallpaper, worked out from the space's color, with the panel floating
    on it. Flat grays, lines of 1 px, corners of 5; one blue, for what's chosen, in front or under the pointer (DESIGN.md). */
 .arcadia.plasma {
+  --m-own-top: 1;
   --space-default: #3daee9;
   --k-font: "Noto Sans", system-ui, sans-serif;
   --k-size: 13px;

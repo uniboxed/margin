@@ -2,6 +2,7 @@
    with a short tab over a part of its top edge. Yellow is what's in front; everything else is gray (DESIGN.md). The colors
    and the pieces every part is made of: the frame's five lines, the tab, its boxes, the button, the field, the group. */
 .arcadia.beos {
+  --m-own-top: 1;
   --space-default: #4d85c0;
   --k-font: Nacelle, Helvetica, Arial, sans-serif;
   /* The desktop: the space's color, as deep as white names can be read on. (`--k-tint`: a stronger one, as deep.) */

@@ -2,6 +2,7 @@
    (DESIGN.md). --u-*: its own names. What's always dark (the panel, the dock, the overview, a folder's card, the apps) has
    tokens of its own, never the window's. */
 .arcadia.ubuntu {
+  --m-own-top: 1;
   --space-default: #e95420;
   --k-font: "Ubuntu Sans", Ubuntu, system-ui, sans-serif;
   --k-size: 14px;

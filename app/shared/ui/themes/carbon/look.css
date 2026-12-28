@@ -2,6 +2,7 @@
    parts are its own (parts/); here are its colors and sizes. --c-*: the theme's own; --k-*: what the looks and Settings read
    (the row, the tile, the front row, the font); --own-*: the panels Margin draws itself. */
 .arcadia.carbon {
+  --m-own-top: 1;
   --space-default: #0f62fe;
   --k-font: "IBM Plex Sans", system-ui, sans-serif;
   --c-mono: "IBM Plex Mono", ui-monospace, monospace;

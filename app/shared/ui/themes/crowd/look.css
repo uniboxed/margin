@@ -3,6 +3,7 @@
    them. The space's color is its line's. DESIGN.md says what each part is modelled on. What's a sign takes `color-scheme:
    dark`, so every light-dark() below turns to its night side on it. */
 .arcadia.crowd {
+  --m-own-top: 1;
   --space-default: #0b61c4;
   --k-font: Barlow, "DIN Alternate", system-ui, sans-serif;
   --k-tint: 5%;
