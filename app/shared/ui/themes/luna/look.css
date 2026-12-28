@@ -63,7 +63,6 @@
   --k-drag-x: 76px;
   --k-drag-w: calc(100vw - 76px);
 }
-.arcadia.luna[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.luna[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 90px); }
 .arcadia.luna .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(light-dark(#7ba2e7, #39456e), light-dark(#6375d6, #262d4b)); pointer-events: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar::before { inset: 76px 0 38px; }
@@ -74,10 +73,9 @@
   background: linear-gradient(light-dark(#fff, #3a3b42), light-dark(#fff, #3a3b42)) no-repeat 0 32px / 100% 1px, linear-gradient(light-dark(#0997ff, #3c5690), light-dark(#0053ee, #22396f) 9%, light-dark(#0050ee, #21386d) 24%, light-dark(#06f, #2b478a) 60%, light-dark(#0057f3, #243d78) 88%, light-dark(#003dd7, #182b57)) no-repeat 0 0 / 100% 32px;
   box-shadow: 0 1px 0 var(--k-line);
 }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
-.luna .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 12px; color: #fff; font: 700 14.5px/31px var(--caption-font); text-shadow: 1px 1px 1px #0f1089; }
-.arcadia.luna[data-mode="windowed"] .look-caption { padding-left: 80px; }
-.luna .margin-sidebar .top .nav { width: 30px; height: 30px; border-radius: 50%; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; color: #fff; }
+.luna .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 80px; color: #fff; font: 700 14.5px/31px var(--caption-font); text-shadow: 1px 1px 1px #0f1089; }
+.luna .margin-sidebar .top .nav { width: 30px; height: auto; aspect-ratio: 1; border-radius: 50%; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) { border: 1px solid #fff; background: radial-gradient(circle at 35% 25%, #b6e8a5, #46b035 55%, #2c8a20); box-shadow: 0 0 0 1px #2c7a24; color: #fff; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) svg { opacity: 1; scale: 0.86; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):hover { filter: brightness(1.1); }
@@ -111,24 +109,26 @@
 .luna .margin-sidebar .mini-player { --k-player: inset 0 0 0 1px light-dark(#0c59b9, #16294a); margin-bottom: 9px; }
 .luna .margin-sidebar .mini-card { background: linear-gradient(light-dark(#18b5f2, #2b4f86), light-dark(#139beb, #23416f)); color: #fff; }
 /* The taskbar. */
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar {
   --fg: #fff; --ink: #fff; --hover: rgb(255 255 255 / 18%);
   grid-template-columns: 138px 36px minmax(0, 1fr) 36px; column-gap: 6px; padding: 0 8px 0 0; color: #fff;
   background: linear-gradient(light-dark(#3168d5, #3b5288), light-dark(#4993e6, #50699f) 4%, light-dark(#2562d6, #2a4277) 12%, light-dark(#245edb, #283f73) 80%, light-dark(#1941a5, #17274b)); box-shadow: none;
 }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar .look-new {
+/* (Its New Tab is there with Margin's toolbar over the page too: no row for it then either.) */
+.arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .new-tab-row:not(.active) { display: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .look-new {
   display: flex; justify-content: flex-start; gap: 8px; height: 38px; padding: 0 0 1px 14px; border-radius: 0 12px 12px 0; color: #fff; font: italic 700 18px/1 var(--caption-font); text-shadow: 1px 1px 2px rgb(0 0 0 / 60%); text-transform: lowercase;
   background: linear-gradient(#5eac56, #3c873c 12%, #3f9a3c 45%, #3a8f38 80%, #2a6b2a); box-shadow: inset 0 3px 5px rgb(255 255 255 / 35%), 2px 0 4px rgb(0 0 0 / 40%);
 }
 .arcadia.luna .margin-sidebar .bar .look-new:hover { filter: brightness(1.08); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) { justify-content: flex-start; gap: 4px; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 0 1 170px; height: 29px; margin: 0; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 13px; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0; border-radius: 3px; background: linear-gradient(light-dark(#5e9ff7, #5a74ad), light-dark(#3c81f3, #44609c) 20%, light-dark(#3a7df0, #425d97) 80%, light-dark(#3370e0, #385086)); box-shadow: inset 1px 1px 1px rgb(255 255 255 / 35%); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) { justify-content: flex-start; gap: 4px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip { flex: 0 1 170px; height: 29px; margin: 0; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 13px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0; border-radius: 3px; background: linear-gradient(light-dark(#5e9ff7, #5a74ad), light-dark(#3c81f3, #44609c) 20%, light-dark(#3a7df0, #425d97) 80%, light-dark(#3370e0, #385086)); box-shadow: inset 1px 1px 1px rgb(255 255 255 / 35%); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%); }
 /* (With no taskbar, the space in front still is its pressed button.) */
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active { color: #fff; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { border-radius: 3px; background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 45%); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip.active { color: #fff; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { border-radius: 3px; background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 45%); }
 
 /* Its icons in colour, where they lie on a plain ground: the menus, the command bar's answers, Settings. */
 .arcadia.luna :is(.menu-icon, .category-icon) .k-gold { color: light-dark(#d48a06, #f3bf45); }

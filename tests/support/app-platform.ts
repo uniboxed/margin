@@ -3,7 +3,7 @@
 import { FEATURES, type Feature } from '../../app/shared/ui/platform.ts';
 
 export const MAC_FEATURES: readonly Feature[] = FEATURES.filter((f) => f !== 'openAtSignIn');
-export const WINDOWS_FEATURES: readonly Feature[] = ['defaultBrowser', 'openAtSignIn'];
+export const WINDOWS_FEATURES: readonly Feature[] = ['defaultBrowser', 'openAtSignIn', 'windowLook'];
 export const PAGE_BROWSERS = [
   { id: 'safari', name: 'Safari', engine: 'webkit', tabbed: true },
   { id: 'chrome', name: 'Chrome', engine: 'chromium', tabbed: false },

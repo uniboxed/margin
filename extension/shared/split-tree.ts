@@ -147,3 +147,59 @@ export function turned(k: SplitKid): SplitKid {
 export function pathOf(v: unknown): number[] | null {
   return Array.isArray(v) && v.length <= MAX_SPLIT_PANES && v.every((i) => typeof i === 'number' && Number.isInteger(i) && i >= 0) ? v as number[] : null;
 }
+
+type PaneBox = { left: number, top: number, width: number, height: number };
+/**
+ * The pane beside pane `from` toward `dir` (docs/FLEX-SPLIT.md step 4; the panes' boxes, page pixels): of those past its
+ * edge that way whose span across it overlaps its own, the nearest, then the one overlapping most, then the first. -1:
+ * none.
+ */
+export function paneToward(boxes: PaneBox[], from: number, dir: SplitSide): number {
+  const b = boxes[from];
+  if (!b) return -1;
+  const across = dir === 'left' || dir === 'right';
+  let best = -1, bestGap = Infinity, bestOverlap = 0;
+  boxes.forEach((c, i) => {
+    if (i === from) return;
+    const gap = dir === 'right' ? c.left - (b.left + b.width) : dir === 'left' ? b.left - (c.left + c.width)
+      : dir === 'bottom' ? c.top - (b.top + b.height) : b.top - (c.top + c.height);
+    if (gap < -1) return;
+    const overlap = across ? Math.min(b.top + b.height, c.top + c.height) - Math.max(b.top, c.top)
+      : Math.min(b.left + b.width, c.left + c.width) - Math.max(b.left, c.left);
+    if (overlap <= 0) return;
+    if (gap < bestGap - 0.5 || (Math.abs(gap - bestGap) <= 0.5 && overlap > bestOverlap)) { best = i; bestGap = gap; bestOverlap = overlap; }
+  });
+  return best;
+}
+
+/** A split's panes as they lie, in a square of 1000 by 1000 (their ratios, no gaps): which is beside which. By their order. */
+export function panesLie(tree: SplitNode): PaneBox[] {
+  const out: PaneBox[] = [];
+  const walk = (k: SplitKid, b: PaneBox) => {
+    if (!isNode(k)) { out.push(b); return; }
+    const across = k.axis === 'horizontal';
+    const ratios = normalizeRatios(k.ratios, k.kids.length);
+    let at = across ? b.left : b.top;
+    k.kids.forEach((kid, i) => {
+      const size = (across ? b.width : b.height) * ratios[i];
+      walk(kid, across ? { ...b, left: at, width: size } : { ...b, top: at, height: size });
+      at += size;
+    });
+  };
+  walk(tree, { left: 0, top: 0, width: 1000, height: 1000 });
+  return out;
+}
+
+/** The layout a split of three panes or more is in (docs/FLEX-SPLIT.md step 4, the core's `preset_tree`), whatever its panes'
+ *  sizes; null: none of them. `main`: that pane first, the rest in a column beside it. */
+export function layoutOf(tree: SplitNode): 'columns' | 'rows' | 'grid' | { main: string } | null {
+  const { axis, kids } = tree;
+  if (!kids.some(isNode)) return axis === 'horizontal' ? 'columns' : 'rows';
+  if (axis === 'horizontal') {
+    const [first, rest] = kids;
+    return kids.length === 2 && typeof first === 'string' && isNode(rest) && !rest.kids.some(isNode) ? { main: first } : null;
+  }
+  const n = leavesOf(tree).length, wide = Math.ceil(Math.sqrt(n));
+  const row = (k: SplitKid) => (isNode(k) ? (k.kids.some(isNode) ? 0 : k.kids.length) : 1);
+  return kids.every((k, i) => row(k) === Math.min(wide, n - i * wide)) ? 'grid' : null;
+}

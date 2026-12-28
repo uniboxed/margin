@@ -1,0 +1,74 @@
+/* The window's other shapes (packages.ts): a bar across its bottom (`foot`: a taskbar, a dock, an app bar) and one of the
+   look's own across its top (`strip`: a title bar, a row of menus). What's in them is the sidebar's, laid across the window
+   while the sidebar is docked; hidden or out over the page there's no such bar, and its parts are rows of the sidebar again.
+   Margin's toolbar over the page takes only the address and Back, Forward, Reload away: both bars stay.
+   - `foot`: the `bottom` part (its .bar), --k-foot tall. Alone, with `bar`, or with `strip`.
+   - `strip`: a <div class="strip"> the look puts in its parts/sidebar.html, with any parts in it, --k-strip tall.
+   What belongs to a bar alone (a title, a menu's word) has the class docked-only. Whole examples: looks/shapes/. */
+.arcadia:is(.look-strip, .look-foot) {
+  --k-top: 0px;
+  --k-foot: 0px;
+  --k-x: 0px;                      /* the window's left edge, from the sidebar's */
+}
+.arcadia.look-strip {
+  --k-strip: 40px;
+  --k-top: var(--k-strip);
+  --k-page-top: 0px;               /* between the strip and the page */
+  --k-inset: var(--frame-inset);   /* between the page and the window's other edges */
+}
+.arcadia.look-bar.look-foot { --k-top: calc(var(--k-caption) + var(--k-bar)); }
+.arcadia.look-bar.look-foot[m-page-toolbar] { --k-top: 0px; }
+.arcadia.look-foot { --k-foot: 44px; }
+.arcadia:is(.look-strip, .look-foot)[data-side="right"] { --k-x: calc(var(--width) - 100vw); }
+
+/* The page between them. */
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: calc(var(--k-strip) + var(--k-page-top)); --card-inset: var(--k-inset); }
+.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { bottom: calc(var(--card-inset) + var(--k-foot)); }
+
+/* The sidebar between them, and the two bars. */
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: calc(var(--k-strip) + 8px); }
+.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-bottom: var(--k-foot); }
+.arcadia.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar {
+  position: absolute; z-index: 2; left: var(--k-x); bottom: 0; width: 100vw; height: var(--k-foot); margin: 0;
+}
+/* (A space's name comes up over its own button here, not at the bar's left: the bar is as long as the window.) */
+.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { position: relative; }
+.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-tip { left: 0; bottom: calc(100% + 4px); width: max-content; max-width: 260px; }
+.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
+.strip { display: contents; }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
+  position: absolute; z-index: 2; left: var(--k-x); top: 0; width: 100vw; height: var(--k-strip); display: flex; align-items: center; gap: 2px; padding: 0 8px;
+}
+/* (Its top row's parts are the strip's own: each can be put anywhere in it with `order`, the window's buttons at its other
+   end too; not cut by a row that's no longer there, or Margin would take its place to move the window away. The sidebar's
+   button stays in the window's corner on the sidebar's side, where it is with the sidebar hidden.) */
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip > .top { display: contents; overflow: visible; }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .keep-open { position: relative; right: auto; }
+.arcadia.look-strip[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .keep-open { order: 8; }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spacer { order: 0; height: auto; }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip > .address-bar { margin: 0; }
+.arcadia:is(.look-strip, .look-foot):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .docked-only { display: none; }
+
+/* What lies at the window's top or runs its height, between them too. */
+.arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { top: var(--k-top); height: calc(100% - var(--k-top) - var(--k-foot)); }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -5px; }
+.arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { top: calc(var(--k-strip) + 12px); }
+
+/* Spaces sliding: Margin clips what slides to the sidebar's box; here the bars too, across the window. */
+.arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping {
+  overflow: visible !important;
+  clip-path: polygon(0 0, 100vw 0, 100vw var(--k-top), 100% var(--k-top), 100% calc(100% - var(--k-foot)), 100vw calc(100% - var(--k-foot)), 100vw 100%, 0 100%);
+}
+.arcadia:is(.look-strip, .look-foot)[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping {
+  clip-path: polygon(100% 0, calc(100% - 100vw) 0, calc(100% - 100vw) var(--k-top), 0 var(--k-top), 0 calc(100% - var(--k-foot)), calc(100% - 100vw) calc(100% - var(--k-foot)), calc(100% - 100vw) 100%, 100% 100%);
+}
+
+/* The Library comes in between the bars, which stay (the window's buttons in a strip with it): only the sidebar's own rows go. */
+.arcadia.look-strip { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
+.arcadia:is(.look-strip, .look-foot):not([data-sidebar="hidden"], [data-sidebar="peek"]) .library { top: var(--k-top); bottom: var(--k-foot); }
+.arcadia.look:is(.look-strip, .look-foot):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
+.arcadia.look:is(.look-strip, .look-foot):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
+.arcadia.look:is(.look-strip, .look-foot).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { visibility: hidden; }
+.arcadia.look.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip,
+.arcadia.look.look-foot:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar,
+.arcadia.look.look-foot.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.top, .address-bar) { opacity: 1; visibility: visible; }

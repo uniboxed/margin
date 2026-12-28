@@ -195,8 +195,8 @@ extension ShortcutSet {
 }
 
 // A hosted app's own key Margin takes while that app is in front (AppShortcuts.setAppKeyGuard), in the core's order,
-// and what it does there (Shell.runAppKey): in the window Margin hosts, what Margin's own menu would (⌘W its Close Tab)
-// or nothing; in another window of the app's (a meeting, a draft, Safari's Settings), ⌘W closes it and ⌘M minimizes it.
+// and what it does there (Shell.runAppKey): in the window Margin hosts, what Margin's own menu would (⌘W its Close Tab,
+// ⌘M its Minimize) or nothing; in another window of the app's (a meeting, a draft, Safari's Settings), ⌘W closes it and ⌘M minimizes it.
 enum AppKey: Int, CaseIterable {
     case closeTab, closeWindow, closeOthers, minimize, hide, hideOthers, fullScreen
 

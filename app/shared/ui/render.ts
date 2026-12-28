@@ -31,6 +31,7 @@
 import { GUARDED_PARTS, GUARDED_SLOTS, TEXT_ATTRS, checkCssValue, checkIconUrl, guardText, parseInterpolation } from './sanitize.ts';
 import type { CleanNode } from './sanitize.ts';
 import { cssIn, type Scheme } from './scheme-css.ts';
+import { WINDOW_BUTTONS_CSS, plainWindowButtons } from './window-buttons.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -105,7 +106,7 @@ m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
-:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:active{background:color-mix(in srgb,currentColor 18%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:active,[aria-busy=true]){background:color-mix(in srgb,currentColor 18%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) m-ext-icon{flex:none;display:grid;place-items:center;width:16px;height:16px;background:center/contain no-repeat;mask:center/contain no-repeat;font-weight:600;pointer-events:none}
@@ -142,7 +143,7 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
 }
-@container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar [data-tool="reload"]{display:none}}
+@container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar :is([data-tool="reload"],[data-tool="extensions"]){display:none}}
 @container (max-width:308px){
   [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
   [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0}
@@ -231,6 +232,7 @@ m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-bo
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
 m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker,m-folder-card{display:block}
+${WINDOW_BUTTONS_CSS}
 m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(22px,6vw,72px) clamp(16px,5vw,64px);overflow-wrap:anywhere}
 m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
 m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
@@ -256,6 +258,7 @@ m-preview[m-default][m-quick-tab] :is([m-preview-host],[m-preview-button="previe
 m-preview[m-default][m-quick-tab] m-preview-page{display:none}
 m-preview[m-default] m-preview-page{flex:1 1 auto;min-height:0;background:transparent;transition:background-color .1s ease-out}
 m-preview[m-default]:is([m-loading],[m-closing]) m-preview-page{background:Canvas;transition:none}
+m-preview[m-default][m-closing]:not([m-loading]) m-preview-page{background:var(--m-peek-color,Canvas)}
 m-preview[m-default][m-morphing]::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.32);animation:m-preview-fade-in .15s ease-out both}
 m-preview[m-default][m-morphing][m-closing]::before{animation:m-preview-fade-out .15s ease-in both}
 m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,0,0,.3)}
@@ -394,6 +397,8 @@ const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-preview': { part: 'preview', test: ['preview'] },
   // Margin's own bar over a quick window (ui/quick-bar.ts, in Margin.app's panel over its Safari window).
   'm-quick-bar': { part: 'quick-bar', test: ['quickBar'] },
+  // The window's buttons, in Margin's own window (Margin's plain ones where the theme draws none: ui/window-buttons.ts).
+  'm-window-controls': { part: 'window-controls', test: ['window', 'buttons'] },
   // Edit Theme Color drawn by the theme (M2.9 step 5b: ui/picker/part.ts; without the part, Margin's own panel).
   'm-picker': { part: 'background-picker', test: ['picker'] },
 };
@@ -629,6 +634,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         // Its part (or what's inside it) goes in while the test holds.
         usePath(slot.test);
         const inside = [...el.childNodes].filter((c) => c.nodeType === 1 || /\S/.test(c.nodeValue ?? ''));
+        if (!inside.length && name === 'm-window-controls') inside.push(plainWindowButtons(ctx.doc));
         const fallback = inside.length ? compileBlock(inside, GUARDED_SLOT.has(name) ? { ...ctx, guard: true } : ctx, locals) : null;
         if (fallback) for (const h of fallback.heads) heads.add(h);
         bindings.push({ kind: 'slot', path, slot: name, part: slot.part, test: slot.test, fallback });
