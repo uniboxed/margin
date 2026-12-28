@@ -48,7 +48,6 @@ const CORNERS = { square: 0, less: 0.5, more: 1.6 } as const;
 // (Bigger type is titles, which are the theme's own size.)
 const TITLE = 24;
 const MOST_CORNER = 32;
-const TINTS = ['none', 'more', 'most'] as const;
 const SHADOWS = {
   none: 'none',
   soft: '0 0 0 .5px rgb(0 0 0/.1),0 2px 12px rgb(0 0 0/.18)',
