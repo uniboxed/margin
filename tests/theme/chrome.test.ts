@@ -317,7 +317,7 @@ for (const [name, engine] of ENGINES) {
         await page.addScriptTag({ content: script });
         await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(dir), id] as const);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, hosted: true, container: 'document',
-          platform: { browser: 'safari', os: 'mac', app: true }, replies: { pageTool: [{ id: 'org.test.extension', name: 'Reader' }] },
+          platform: { browser: 'safari', os: 'mac', app: true, features: { pip: true } }, replies: { pageTool: [{ id: 'org.test.extension', name: 'Reader' }] },
           settings: { sidebarSide: 'left', sidebarPinnedOpen: true },
           prepare(mock) {
             mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here';
@@ -362,16 +362,13 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await dev.getAttribute('aria-pressed'), 'false');
           assert.equal(await panel.locator('.site-actions button').count(), 4);
           assert.equal(await panel.locator('footer span').textContent(), 'HTTP · localhost:3000');
-          for (const label of ['Share', 'Capture Text', 'Automatic Picture-In-Picture']) {
-            const placeholder = panel.getByRole('button', { name: label, exact: true });
-            assert.equal(await placeholder.isDisabled(), true);
-            assert.equal(await placeholder.getAttribute('aria-description'), 'Unavailable');
-          }
-          const manage = panel.locator('strong button').first();
-          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '0');
-          await panel.locator('.site-tiles').hover();
-          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '1');
-          assert.equal(await manage.textContent(), 'Manage');
+          assert.equal(await panel.locator('button:disabled').count(), 0, 'nothing drawn that does nothing');
+          const pip = panel.getByRole('button', { name: 'Auto Picture in Picture', exact: true });
+          assert.equal(await pip.locator('small').innerText(), 'On for all sites', 'as it is with nothing chosen');
+          assert.equal(await pip.getAttribute('aria-pressed'), 'true');
+          // (One way to each thing: the site's settings, the extensions.)
+          assert.deepEqual(await panel.locator('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')).filter((l) => /setting|permission|extension/i.test(l!))),
+            ['Manage Extensions', 'Site Settings in Safari']);
           const camera = panel.locator('[data-tool=camera]');
           const hint = page.locator('m-tool-hint');
           await camera.hover();
@@ -394,8 +391,15 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
             'the label and badge show state without a second switch');
         }
-        await click('Developer Mode');
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
+        if (arcadiaBuilt(id)) for (const [now, want, said] of [[true, false, 'Off for all sites'], [false, true, 'On for all sites']] as const) {
+          await click('Auto Picture in Picture');
+          assert.deepEqual(await patch(), { autoPip: want }, `off and on again: from ${now}`);
+          await page.evaluate((p) => T.rtSettings(p), await patch());
+          await page.locator('m-site-tools [data-tool=controls]').click();
+          assert.equal(await panel.locator('[data-tool=pip] small').innerText(), said);
+        }
+        await click('Developer Mode');
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
         await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
         await frames(page);
@@ -407,11 +411,9 @@ for (const [name, engine] of ENGINES) {
         if (!ARCADIA_LOOKS[id]?.bar) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
         if (arcadiaBuilt(id)) {
-          assert.deepEqual(await bar.locator('button:disabled:visible').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))),
-            ['Network Inspector', 'Inspect Element']);
+          assert.equal(await bar.locator('button:disabled').count(), 0, 'nothing in it that does nothing');
           await page.setViewportSize({ width: 640, height: 800 });
           await frames(page);
-          assert.equal(await bar.locator('button:disabled:visible').count(), 0);
           assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth));
           assert.ok(await bar.locator('.m-tool-url').isVisible());
           await bar.locator('[data-tool=controls]').click();
@@ -495,7 +497,7 @@ for (const [name, engine] of ENGINES) {
         await page.keyboard.press('Escape');
         await page.locator('[data-boosts]').waitFor({ state: 'detached' });
         await bar.locator('[data-tool=controls]').click();
-        await click('Site permissions in Safari');
+        await click('Site Settings in Safari');
         assert.equal((await last()).action, 'permissions');
         // An app has the same page inset without any of the last site's commands.
         const checkLocal = async (title: string, content?: string) => {

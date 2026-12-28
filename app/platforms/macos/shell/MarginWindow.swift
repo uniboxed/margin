@@ -10,8 +10,8 @@
 // - MarginPanel: what's drawn and what takes the mouse and, when a field of Margin's wants them, the keys: the web
 //   view, the ground with the hole (WindowGroundView), the catch fill (PassThrough.swift). A non-activating panel, so a press
 //   in Margin's UI never makes Margin the active app and the hosted app keeps its active look (as Spotlight's panel does).
-//   A press in a theme's drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons go
-//   where the theme draws `<m-window-controls>` (the panel lets the pointer through to them while windowed).
+//   A press in a theme's drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons are
+//   the theme's own (`<m-window-controls>`), macOS's out of sight under them.
 // - MarginWindowGeometry: the arithmetic, on its own (tests/margin-window-tests.swift).
 // - MarginMenu: Margin's menu bar in this mode (its menu items, no global hot keys).
 //
@@ -95,20 +95,21 @@ final class MarginWindow: NSWindow {
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
 
-    // AppKit can draw the title bar separately during its full-screen slide, even with the base at
-    // alpha zero. It can also replace the buttons. Restore only the ones we actually hid.
-    private var launchButtons: [NSButton] = []
-    func hideLaunchButtons() {
+    // macOS's own three buttons, out of sight: the theme draws the window's. AppKit can draw the title bar separately
+    // during its full-screen slide, even with the base at alpha zero. It can also replace the buttons. Restore only the
+    // ones we actually hid.
+    private var hiddenButtons: [NSButton] = []
+    func hideButtons() {
         for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             guard let button = standardWindowButton(type), !button.isHidden else { continue }
-            if !launchButtons.contains(where: { $0 === button }) { launchButtons.append(button) }
+            if !hiddenButtons.contains(where: { $0 === button }) { hiddenButtons.append(button) }
             button.isHidden = true
         }
     }
 
-    func restoreLaunchButtons() {
-        for button in launchButtons { button.isHidden = false }
-        launchButtons.removeAll()
+    func restoreButtons() {
+        for button in hiddenButtons { button.isHidden = false }
+        hiddenButtons.removeAll()
     }
 
     override func toggleFullScreen(_ sender: Any?) {
@@ -248,16 +249,6 @@ enum MarginWindowGeometry {
         return margin_page_rect(layout.insets, layout.width, layout.height, content.raw, &out) ? CGRect(out) : nil
     }
 
-    // The window's three buttons (close, minimize, zoom) inside the theme's <m-window-controls> box (top left,
-    // in the content): their own size and spacing, the group centred in the box, from its left when it's narrower.
-    static func buttonOrigins(controls: CGRect, button: CGSize, step: CGFloat, count: Int = 3) -> [CGPoint] {
-        guard count > 0, controls.width > 0, controls.height > 0 else { return [] }
-        let group = step * CGFloat(count - 1) + button.width
-        let x = controls.minX + max(0, (controls.width - group) / 2)
-        let y = controls.midY - button.height / 2
-        return (0..<count).map { CGPoint(x: (x + step * CGFloat($0)).rounded(), y: y.rounded()) }
-    }
-
     static func inDragRegion(_ p: CGPoint, _ regions: [CGRect]) -> Bool { regions.contains { $0.contains(p) } }
 
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen
@@ -273,7 +264,7 @@ enum MarginWindowGeometry {
 
 enum MarginMenuAction: String, CaseIterable {
     case intelligence = "intelligence"
-    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", toggleSidebar = "toggle-sidebar"
+    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar"
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
@@ -282,6 +273,7 @@ enum MarginWindowEffect: Equatable {
     case source(String) // asked of the window's source (MarginWindowSource.perform), for the window
     case newWindow
     case closeWindow // the window closed as its close button closes it (MarginWindowController `closeByPerson`)
+    case minimize // put away as its minimize button does (MarginWindowController `minimize`)
 }
 
 extension MarginMenuAction {
@@ -293,6 +285,7 @@ extension MarginMenuAction {
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
         case .closeWindow: return .closeWindow
+        case .minimize: return .minimize
         }
     }
 }
@@ -380,7 +373,8 @@ enum MarginMenu {
                           own("Ask Smart Intelligence…", .intelligence, "i", [.command, .control])]
                  + (fullScreenItem ? [.separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])] : []))
         let window = menu("Window", [
-            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            // (Margin's own: AppKit's never enabled with Margin over the display, whose window can't go into the Dock.)
+            own("Minimize", .minimize, "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
             .separator(),
             item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),

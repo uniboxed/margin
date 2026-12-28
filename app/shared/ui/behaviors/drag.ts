@@ -201,7 +201,11 @@ export function installDrag(rt: Rt) {
       const own = view.behaviorAt(under, 'm-drag', 'favorite')?.el;
       const tile = own && tiles.includes(own) ? own : null;
       const box = tile?.getBoundingClientRect();
-      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: box ? (x - box.left) / (box.width || 1) : 0, el: favs.el, rowEl: tile };
+      // (How far along the tile: across, or down where a theme has them in one column, a rail or rows.)
+      const [first, second] = tiles.map((r) => r.getBoundingClientRect());
+      const down = !!second && second.top >= first.bottom - 1 && Math.abs(second.left - first.left) < 1;
+      const along = !box ? 0 : down ? (y - box.top) / (box.height || 1) : (x - box.left) / (box.width || 1);
+      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: along, el: favs.el, rowEl: tile };
     }
     const tabs = view.behaviorAt(under, 'm-drop', 'tabs')?.el ?? below(under, y);
     if (tabs) {

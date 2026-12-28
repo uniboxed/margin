@@ -164,9 +164,9 @@ overlay path stays until the hosted path is used daily, then goes (step 9).
   transparent background (`WS_EX_NOREDIRECTIONBITMAP`, as the overlays), loading `dist/app/overlay.html` with the
   hello's `host: 'app-window'`. The page is the Mac's page: the same `extension/ui` and `app/shared/host/overlay.ts`;
   the bridge is WebView2's (`ui/overlay-bridge.ts`).
-- **The theme's buttons and drag regions** (`chrome` op, `chromeRects`): `WM_NCHITTEST` answers `HTCAPTION` over a drag
-  region, `HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE` over the theme's buttons (Windows 11's snap layouts show on
-  `HTMAXBUTTON`), the resize edges' `HT*` within 8 px (scaled) of an edge, `HTCLIENT` elsewhere. Pure function of the
+- **The theme's drag regions** (`chrome` op, `chromeRects`): `WM_NCHITTEST` answers `HTCAPTION` over a drag region (the
+  window's buttons are the theme's own since 2026-12-28, pressed in the page: `perform`'s `window.close`, `window.minimize`,
+  `window.fullscreen`; a page that still says their box has it taken in thirds as before), the resize edges' `HT*` within 8 px (scaled) of an edge, `HTCLIENT` elsewhere. Pure function of the
   rects and the point (`chrome_hit`, unit-tested).
 - **Windowed, maximized, full screen:** windowed and maximized are Windows' own (the maximized client area within the
   monitor's work area: `WM_GETMINMAXINFO`'s, and the 8 px overhang removed in `WM_NCCALCSIZE`); full screen is a
