@@ -5,6 +5,14 @@
   .editor .ui-window { width: min(216px, 100%); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); }
   .editor .ui-bar { height: 34px; padding: 0 2px 6px 0; border: 0; background: var(--o-bg); align-items: center; }
   .ui-bar { font-size: 13px; letter-spacing: 0; }
+  .editor .ui-bar .reset { order: 1; margin-left: auto; }
+  .editor .ui-bar .dismiss { order: 2; }
+  .gallery-title { align-self: flex-start; margin: -4px auto 0 -4px; padding: 3px 12px; background: var(--o-block); color: var(--o-bg); line-height: 20px; }
+  aside { padding: 8px 14px 12px; }
+  aside nav { padding: 0; border: 0; background: none; box-shadow: none; }
+  .ui-window > .ui-foot { position: sticky; z-index: 1; bottom: 0; background: var(--o-bg); }
+  .ui-select { appearance: none; width: 100%; max-width: none; height: 28px; padding: 0 26px 0 9px; background: var(--o-pick), var(--o-fill); }
+  .ui-select:hover { background: var(--o-pick), var(--o-hover); }
   .editor .ui-bar .browse { flex: 0 1 auto; justify-content: flex-start; width: auto; height: 28px; min-height: 28px; margin-right: auto; padding: 0 8px 0 12px; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
   .editor .ui-bar button { width: 28px; height: 28px; color: var(--o-fg); }
   .editor .ui-bar .browse:hover { box-shadow: inset 0 0 0 1px var(--o-bg); background: var(--o-block); }
@@ -19,7 +27,7 @@
   .editor .samples button { min-height: 28px; border-radius: 0; color: var(--o-fg); }
   .editor .samples button:hover { background: var(--o-hover); }
   .editor .samples .ui-tab.ui-on { background: var(--o-hover); box-shadow: inset 0 0 0 1px var(--o-fg); color: var(--o-ink); }
-  .editor .tones { padding: 0; border: 0; }
+  .editor .tones { margin-block: 0; padding: 0; border: 0; }
   .editor .tones i { border-radius: 0; }
   .editor .tray { gap: 6px; }
   .editor .well { height: 30px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); font-size: 13px; font-weight: 400; }
@@ -38,6 +46,6 @@
   article i { border-radius: 0; background: linear-gradient(90deg, var(--o-yellow) 50%, var(--o-magenta) 0); }
   .gallery .ui-card { gap: 2px; padding: 8px; border: 1px solid var(--o-line); background: var(--o-bg); box-shadow: none; }
   .gallery .ui-card:hover { outline: 2px solid var(--o-accent); outline-offset: -1px; background: var(--o-hover); }
-  .gallery strong { border-radius: 0; background: linear-gradient(90deg, var(--o-yellow) 34%, var(--o-magenta) 0 67%, var(--o-cyan) 0); color: var(--o-bg); font-size: 18px; }
+  .gallery strong { border-radius: 0; background: linear-gradient(90deg, var(--o-yellow) 34%, var(--o-magenta) 0 67%, var(--o-cyan) 0); color: var(--o-bg); font-size: 15px; }
   .gallery b { font-weight: 500; }
 }

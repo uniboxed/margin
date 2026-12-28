@@ -1,6 +1,6 @@
 /* An editor's window: the page's tile, its name as a block in the head, files at the left, a status line under both. */
 .settings-page { box-sizing: border-box; display: grid; grid-template: 32px minmax(0, 1fr) 26px / 200px minmax(0, 1fr); height: 100%; background: var(--o-bg); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
-.arcadia.omarchy.newtab .launcher-slot:has(> .settings-page, > .brief-page) { overflow: visible; box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
+.arcadia.omarchy.newtab .launcher-slot:has(> .settings-page, > .brief-page, > [data-theme-store]) { overflow: visible; box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
 .settings-head { grid-column: 1 / -1; display: flex; align-items: flex-start; }
 .settings-title { display: flex; align-items: center; gap: 8px; height: 26px; margin: 0; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; }
 .arcadia.omarchy .settings-page svg.k-i { flex: none; width: 16px; height: 16px; }

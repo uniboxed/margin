@@ -17,7 +17,6 @@
 .arcadia > m-startup::after { grid-area: 1 / 1; margin: -13px 0 0 -5px; }
 .arcadia > m-startup [m-startup-action] { min-height: 30px; padding: 0 14px; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-fill); color: var(--o-fg); font: 400 13px/20px var(--k-font); }
 .arcadia > m-startup [m-startup-action]:hover { background: var(--o-hover); }
-.arcadia > m-startup [m-startup-action]:first-child { border-color: var(--o-accent); background: var(--o-accent); color: var(--o-bg); font-weight: 700; }
 .arcadia > m-startup [m-startup-action]:active { background: var(--o-press); }
 .arcadia > m-startup [m-startup-action]:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
 /* A web item's picture over its window (Margin's): faded into the frame, the words on a small tile. */

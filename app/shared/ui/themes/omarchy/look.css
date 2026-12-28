@@ -37,6 +37,8 @@
   --o-l4: light-dark(#bdacc7, #151825);
   --o-idle: #595959aa;              /* a tile's border while it isn't in front */
   --o-edge: 0 0 2px #1a1a1a80;
+  /* A list to choose from: its chevron, two strokes as the icons'. */
+  --o-pick: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 14px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%) calc(100% - 9px) 52% / 6px 6px no-repeat;
   /* A terminal's spinner: two by four dots (a dot of the ground goes round over them: @keyframes omarchy-spin). */
   --o-dot: linear-gradient(var(--o-ink) 0 0);
   --o-dots: var(--o-dot) 4px 0 / 3px 3px no-repeat, var(--o-dot) 9px 0 / 3px 3px no-repeat, var(--o-dot) 4px 4px / 3px 3px no-repeat, var(--o-dot) 9px 4px / 3px 3px no-repeat, var(--o-dot) 4px 8px / 3px 3px no-repeat, var(--o-dot) 9px 8px / 3px 3px no-repeat, var(--o-dot) 4px 12px / 3px 3px no-repeat, var(--o-dot) 9px 12px / 3px 3px no-repeat;
@@ -139,7 +141,7 @@
 
 /* The wallpaper: our own evening sky over four ridges, in the palette's colors, a little of the space's in it. It's as large
    as the window and lies still; its box is the page's, which it leaves clear, so it's seen between the tiles. */
-.wall { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); pointer-events: none; opacity: var(--k-ground); clip-path: polygon(evenodd, -100vw -100vh, 200vw -100vh, 200vw 200vh, -100vw 200vh, -100vw -100vh, 0 0, 100% 0, 100% 100%, 0 100%, 0 0); }
+.wall { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); pointer-events: none; opacity: var(--k-ground); clip-path: polygon(evenodd, -100vw -100vh, 200vw -100vh, 200vw 200vh, -100vw 200vh, -100vw -100vh, calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px)), calc(100% + var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(100% + var(--o-clear, 0px)), calc(-1 * var(--o-clear, 0px)) calc(-1 * var(--o-clear, 0px))); }
 .arcadia[data-side="right"] .wall { left: var(--card-far); right: var(--card-left); }
 .wall-in { position: absolute; top: calc(-1 * var(--card-top)); right: calc(-1 * var(--card-far)); width: 100vw; height: 100vh; background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-w5) 81%); }
 .arcadia[data-side="right"] .wall-in { right: auto; left: calc(-1 * var(--card-far)); }
