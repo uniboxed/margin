@@ -106,6 +106,8 @@
   /* Margin's own panels (ui/own-surfaces.ts). */
   --own-paper: var(--o-bg); --own-ink: var(--o-fg); --own-surface: var(--o-fill); --own-line: var(--o-line);
   --own-key: var(--o-accent); --own-r: 0px; --own-font: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --own-on-key: var(--o-bg); --own-edge: 1px solid var(--o-line); --own-lift: var(--o-edge); --own-main: var(--o-block); --own-on-main: var(--o-bg);
+  --own-button: var(--o-fill); --own-on-button: var(--o-fg); --own-button-r: 0px; --own-button-edge: 1px solid var(--o-line);
 
   font: 13px/20px var(--k-font);
   font-variant-ligatures: none;
