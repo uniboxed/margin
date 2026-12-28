@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeDir, themeForPage } from './package.ts';
+import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import { eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
@@ -23,7 +23,7 @@ const script = harnessScript();
 const W = 1280, H = 800;
 const ONE = process.env.MARGIN_TEST_LOOK;
 if (ONE && !Object.hasOwn(ARCADIA_LOOKS, ONE)) throw new Error(`MARGIN_TEST_LOOK: ${ONE} isn't a look (${Object.keys(ARCADIA_LOOKS).join(', ')})`);
-const LOOKS = Object.entries(ARCADIA_LOOKS).filter(([id]) => !ONE || id === ONE);
+const LOOKS = ONE ? Object.entries(ARCADIA_LOOKS).filter(([id]) => id === ONE) : process.env.MARGIN_TEST_THEMES ? themesInScope(Object.entries(ARCADIA_LOOKS)) : Object.entries(ARCADIA_LOOKS);
 
 for (const [name, engine] of ENGINES) {
   test(`the looks on Arcadia's window in ${name}`, { skip: absent(engine) }, async (t) => {
