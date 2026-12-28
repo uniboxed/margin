@@ -1487,12 +1487,19 @@ const withRuntime = Object.assign(T, {
     });
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, height: r.height, classes: [...row.classList], parts: controls.filter((c) => c.action === 'split.focus'), controls: controls.filter((c) => c.action !== 'split.focus') };
   },
-  // Another space than the one shown: its id, and where its button in the bottom bar is.
+  // Another space than the one shown: its id, and where its button is (in the bottom bar, or its name beside the title,
+  // which the sidebar's edge may cut off: a place on it that shows, the middle first).
   rtOtherChip() {
     const spaceId = rt.runtime!.vm!.spaces.find((s) => !s.active)!.id;
-    const el = [...rt.target.querySelectorAll('[m-drop], a, button')].find((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
-    const b = el?.getBoundingClientRect();
-    return b ? { id: spaceId, x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
+    const all = [...rt.target.querySelectorAll('[m-drop], a, button')].filter((e) => { const a = rt.runtime!.view.actionOf(e); return a?.name === 'space.switch' && a.arg === spaceId; });
+    for (const el of all) {
+      const b = el.getBoundingClientRect();
+      for (const along of [1 / 2, 1 / 4, 1 / 8, 1 / 16]) {
+        const x = b.left + b.width * along, y = b.top + b.height / 2;
+        if (el.contains(rt.target.elementFromPoint(x, y))) return { id: spaceId, x, y };
+      }
+    }
+    return null;
   },
   // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
   // as `split:<id>`, by where each is on the screen.

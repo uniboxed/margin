@@ -48,16 +48,18 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
-          assert.equal(await page.locator('.mini-title').isVisible(), false);
+          // (Metro's player is a tile, its title always there, no taller under the pointer.)
+          const tile = (id as string) === 'metro';
+          assert.equal(await page.locator('.mini-title').isVisible(), tile);
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height];
           }));
           const compact = await controls();
           assert.equal(compact.length, 5);
-          assert.equal((await page.locator('.mini-player').boundingBox())!.height, 33);
+          assert.equal((await page.locator('.mini-player').boundingBox())!.height, tile ? 64 : 33);
           await page.locator('.mini-player').hover();
-          assert.equal((await page.locator('.mini-card').boundingBox())!.height, 66);
+          assert.equal((await page.locator('.mini-card').boundingBox())!.height, tile ? 64 : 66);
           assert.deepEqual(await controls(), compact, 'expanding the title leaves every control under the pointer');
         }
         assert.equal(await ev(() => T.rtVisible('.mini-title')), true);
