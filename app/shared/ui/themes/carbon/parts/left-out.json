@@ -1,0 +1,55 @@
+{
+  "sidebar": {
+    "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)",
+    "[m-page-toolbar]": "The header stays across the window's top with the page's toolbar under it: nothing in the sidebar moves"
+  },
+  "top": {
+    "[m-library-swipe]": "The header lies over the Library and stays as it is while it comes in"
+  },
+  "title": {
+    "shows {{space.emoji}}": "The header has the space's name, as a product's in Carbon's shell; its sign is on its tab right under it",
+    "shows {{space.pinsExpanded}}": "The pins fold at their own heading in the table (rows.html)",
+    "prefers-reduced-motion": "Nothing in it moves",
+    ".iconless": "No sign in the header, so none to do without",
+    "[data-sidebar]": "A row of the header, the same docked and out over the page (sidebar.css gives it its place)",
+    "[m-page-toolbar]": "A row of the header, the same with the page's toolbar"
+  },
+  "favorites": {
+    "[data-sidebar]": "Tiles on the sidebar's own ground, the same docked, hidden and out over the page",
+    "[m-page-toolbar]": "Tiles on the sidebar's own ground, the same with the page's toolbar"
+  },
+  "rows": {
+    "[m-changed]": "A table's rows change at once"
+  },
+  "player": {
+    "prefers-reduced-motion": "Nothing in it moves"
+  },
+  "bottom": {
+    "class=\"chip-tip\"": "The spaces are tabs under the header (sidebar.html), and so are their names",
+    "[m-starting]": "The three buttons are the same while Margin starts",
+    ".m-drop-into": "The spaces are in sidebar.html: sidebar.css has it",
+    "[m-list-more]": "The buttons are solid from edge to edge: a list that goes on is cut by them",
+    "[m-crowded]": "The spaces are in sidebar.html: sidebar.css has it",
+    "[m-hover-hint]": "The spaces are in sidebar.html: sidebar.css has it",
+    "prefers-color-scheme": "The colors are written for light and dark at once, with light-dark()"
+  },
+  "library": {
+    "[aria-checked]": "Its colors to choose from are the space editor's (create-space.css)",
+    "[m-background]": "A page of its own on the page's gray, over any background",
+    "[m-changed]": "The bar at the chosen place is there at once"
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a gray with the accent as a bar at its start, never a fill in the space's or the site's color",
+    ".folder": "A space and a folder are the same tag, told apart by the folder's sign",
+    "[data-side]": "In the window's middle, whichever side the sidebar is on"
+  },
+  "folder-card": {
+    "[m-left]": "It comes in from nowhere but its own place, on either side"
+  },
+  "loader": {
+    ".with-icon": "The ring is one size, with the site's sign in it or without"
+  },
+  "toast": {
+    "[data-side]": "In the middle of the page's part of the window: look.css gives it the sidebar's side (--side-l, --side-r)"
+  }
+}
