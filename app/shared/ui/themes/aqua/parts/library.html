@@ -8,6 +8,7 @@
         <button class="gem gem-yellow" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.9 7H10.1"/></svg></button>
         <button class="gem gem-green" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="grow" d="M3.9 7H10.1M7 3.9V10.1"/><path class="shrink" d="M3.9 7H10.1"/></svg></button>
       </m-window-controls>
+      <span class="lib-window-name" aria-hidden="true">Spaces</span>
       <nav class="lib-rail" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
           <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
