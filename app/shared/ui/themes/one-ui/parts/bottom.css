@@ -12,7 +12,7 @@
 
 /* The spaces: signs side by side, the one in front with its name on a pill of its color. */
 .one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 42px; overflow: hidden; border-radius: 21px; }
-.one-ui .margin-sidebar .chip { position: relative; flex: 0 6 38px; display: grid; min-width: 28px; height: 42px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
+.one-ui .margin-sidebar .chip { position: relative; flex: 0 9999 38px; display: grid; min-width: 28px; height: 42px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
 .one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; border-radius: 21px; pointer-events: none; }
 .one-ui .margin-sidebar .chip-face::before, .one-ui .margin-sidebar .chip-face::after { content: none; }
 .one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; font-size: 16px; line-height: 20px; filter: none; }
@@ -24,13 +24,13 @@
 .one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 42px; font-weight: 700; }
 .one-ui .margin-sidebar .chip.active .chip-face { padding: 0 13px 0 11px; background: var(--wash); color: var(--key); }
 .one-ui .margin-sidebar .chip.active .u-name { display: block; }
-/* (A name only where at least "Home" fits whole beside the others.) */
+/* (A name only where at least "Home" fits whole beside the others, which close up first.) */
 .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .u-name { display: none; }
 @container u-bar (max-width: 268px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(4)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: 38px; } .one-ui .margin-sidebar .chip.active .chip-face { gap: 5px; padding: 0 9px 0 8px; } }
-@container u-bar (max-width: 222px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 228px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 194px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(2)) .chip.active .u-name { display: none; } }
-@container u-bar (max-width: 160px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 170px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
 .one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .one-ui .margin-sidebar .chip.iconless:not(.active) .chip-face::after, .one-ui .margin-sidebar .chip.making .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 .one-ui .margin-sidebar .chip.making { pointer-events: none; }
