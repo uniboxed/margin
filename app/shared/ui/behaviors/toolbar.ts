@@ -489,10 +489,11 @@ export function installToolbar(rt: Rt) {
       if (toolbarPins.length > 500 || toolbarPins.some((s) => s.length > 500)) return rt.showToast('This extension can’t be pinned.');
       save({ toolbarPins });
     };
-    // (`at`: Share's, whose menu hangs from that button.)
+    const asks = (action: string, id = '') => `${tabId} ${action} ${id}`;
+    // (Something else under way: after it. `at`: Share's, whose menu hangs from that button.)
     function native(action: string, id?: string, at?: HTMLElement | null): Promise<unknown> {
-      const key = action + (id ? ' ' + id : '');
-      if (pending) return pending.key === key ? pending.done : Promise.resolve('busy');
+      const key = asks(action, id);
+      if (pending) return pending.key === key ? pending.done : pending.done.then(() => native(action, id, at));
       if (token !== generation || host.pageState !== 'shown') return Promise.resolve(false);
       const box = at?.getBoundingClientRect(), k = rt.scale?.() || 1;
       const done = Promise.resolve(rt.send('pageTool', { action, tabId, url: currentUrl, ...(id ? { id } : {}),
@@ -503,7 +504,7 @@ export function installToolbar(rt: Rt) {
     }
     async function perform(action: string, el?: HTMLElement | null, id?: string) {
       // The same press again, its answer still to come: that one does it.
-      if (pending?.key === action + (id ? ' ' + id : '')) return;
+      if (pending?.key === asks(action, id)) return;
       // (Seen as pressed till then. A button of the panel, which closes: the one the panel hangs from.)
       const button = el && !panel?.contains(el) ? el : anchor;
       button?.setAttribute('aria-busy', 'true');

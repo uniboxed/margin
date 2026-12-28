@@ -193,7 +193,7 @@ for (const [name, engine] of ENGINES) {
         const host = (window as any).__rt.host, send = host.send.bind(host);
         (window as any).asked = [];
         host.send = (type: string, payload: any) => type !== 'pageTool' ? send(type, payload)
-          : new Promise((done) => (window as any).asked.push({ action: payload.action + (payload.id ? ' ' + payload.id : ''), at: payload.at, title: payload.title, done }));
+          : new Promise((done) => (window as any).asked.push({ action: payload.action + (payload.id ? ' ' + payload.id : ''), tab: payload.tabId, at: payload.at, title: payload.title, done }));
       });
       await page.evaluate(() => T.rtSettings({ toolbarPins: [JSON.stringify({ id: 'org.a', name: 'Passwords', profile: '' })] }));
       const asked = () => page.evaluate(() => (window as any).asked.map((a: any) => a.action));
@@ -245,6 +245,19 @@ for (const [name, engine] of ENGINES) {
         await answer(i, value);
         await page.getByText(said, { exact: true }).waitFor();
       }
+      // The list still being read as another tab comes in front: that one's own is asked for, after it, and never the other's shown.
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      await page.evaluate(() => T.rtApply('activate', 1001));
+      await bar.locator('[data-tool=controls]').click();
+      await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
+      assert.equal((await asked()).length, 10);
+      await answer(9, [{ id: 'org.other', name: 'The other tab’s' }]);
+      await page.waitForFunction(() => (window as any).asked.length === 11);
+      assert.deepEqual(await page.evaluate(() => (window as any).asked.slice(9).map((a: any) => [a.action, a.tab])), [['extensions', 1000], ['extensions', 1001]]);
+      await answer(10, [{ id: 'org.this', name: 'This tab’s' }]);
+      await panel.getByRole('button', { name: 'This tab’s', exact: true }).waitFor();
+      assert.equal(await panel.getByRole('button', { name: 'The other tab’s', exact: true }).count(), 0);
     } finally { await browser.close(); }
   });
 
