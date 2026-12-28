@@ -79,6 +79,7 @@
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { min-width: 28px; padding: 0 2px; }
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .find { display: none; }
 }
+@container (max-width: 180px) { .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { min-width: 25px; padding: 0 1px; } }
 .arcadia.plasma.creating .margin-sidebar .top .nav { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .arcadia.plasma .margin-sidebar .tool::before, .plasma .plasma-buttons .window-button::before { transition: none; }

@@ -14,7 +14,8 @@
   transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms;
 }
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: inherit; box-shadow: none; }
-.arcadia.plasma[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); transform: translateX(calc(100% + 40px)); }
+.arcadia.plasma[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.plasma[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 40px)); }
 .arcadia.plasma[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
 .arcadia.plasma.m-resizing .margin-sidebar { transition: none; }
 
@@ -24,7 +25,8 @@
 .plasma .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .plasma .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: plasma-settle var(--m-swipe-settle, 0s) forwards; }
 @keyframes plasma-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
-/* A light space beside a dark one: the one coming in brings its own gray. */
+/* A light space beside a dark one: each on its own gray, never on one half way between them. */
+.arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar::before { background: var(--frame-own); }
 .arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: 0 0 0 var(--pad) var(--win); color: var(--k-fg); }
 .arcadia.plasma.creating .margin-sidebar .space-pane { display: none; }
 .plasma .downloads-slot { flex: none; --download-r: 5px; }
@@ -39,4 +41,4 @@
 
 /* With the Library open the list stays where it is: Kickoff is a popup over it (library.css). */
 .arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: 1; visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none !important; } }
