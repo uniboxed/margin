@@ -26,7 +26,7 @@
 .crowd .favorite-tile:is(.m-drop-before)::before, .crowd .favorite-tile.m-drop-after::after { content: ""; position: absolute; z-index: 3; inset: auto; top: -2px; bottom: -2px; left: -7px; width: 4px; height: auto; border-radius: 2px; background: light-dark(#14171b, #ffffff); }
 .crowd .favorite-tile.m-drop-after::after { left: auto; right: -7px; }
 .crowd .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
-.favorites-drop { display: none; }
-:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.favorites-drop-zone { position: absolute; left: 4px; right: 8px; top: 6px; height: var(--k-tile); box-sizing: border-box; border: 2px dashed var(--muted); border-radius: 16px; background: var(--ground); }
-.favorites-drop.m-drop-into .favorites-drop-zone { border: 3px solid var(--accent); }
+:where(.crowd) .favorites-drop { display: none; }
+:is(.m-drag-tab, .m-drag-pin):where(.crowd) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+:where(.crowd) .favorites-drop-zone { position: absolute; left: 4px; right: 8px; top: 6px; height: var(--k-tile); box-sizing: border-box; border: 2px dashed var(--muted); border-radius: 16px; background: var(--ground); }
+:where(.crowd) .favorites-drop.m-drop-into .favorites-drop-zone { border: 3px solid var(--accent); }
