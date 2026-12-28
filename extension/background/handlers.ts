@@ -652,7 +652,7 @@ export const handlers = {
   async pageColor({ color }: { color?: string }, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
-    return hostedTabs.pageColor(tab.id as number, color);
+    return hostedTabs.pageColor(tab.id as number, color, tab);
   },
   async toolbarTint({ color, url, spot, pictured }: { color?: string | null, url?: string, spot?: [number, number], pictured?: boolean }, sender: BrowserMessageSender) {
     const tab = sender.tab;

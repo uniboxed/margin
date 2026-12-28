@@ -58,6 +58,8 @@ pub enum Heard {
     Ask { name: String, arg: Object },
     /// Its close asked by the page (the command bar's Close Window), as its close button asks it.
     Close,
+    /// Its minimize asked by the page (a theme's button).
+    Minimize,
     /// Its own full screen toggled by the page (a theme's button).
     FullScreen,
     /// A line for the log.
@@ -220,6 +222,7 @@ impl<S: Surface> MarginWindow<S> {
                 Heard::Done
             }
             Said::Ask { name, .. } if name == "window.close" => Heard::Close,
+            Said::Ask { name, .. } if name == "window.minimize" => Heard::Minimize,
             Said::FullScreen => Heard::FullScreen,
             Said::Ask { name, mut arg } => {
                 arg.entry("windowId").or_insert(Value::from(self.id));
@@ -287,6 +290,11 @@ impl<S: Surface> MarginWindow<S> {
             *self.theme_sent.borrow_mut() = Some(theme.to_owned());
             self.surface.push(&push::envelope("theme", "theme", theme));
         }
+    }
+
+    /// Its list of windows again: whether it's the one in front changed (its buttons' look: the theme's).
+    pub fn say_windows(&self) {
+        self.tell(&push::envelope("windows", "list", &self.windows_json()));
     }
 
     /// A message for its page, once it has asked for its hello (before, its hello says it).
@@ -853,8 +861,9 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        // (Its own window's close and full screen: carried out here, never asked of the library.)
+        // (Its own window's close, minimize and full screen: carried out here, never asked of the library.)
         assert_eq!(said(&w, "perform", json!({ "name": "window.close" })), Heard::Close);
+        assert_eq!(said(&w, "perform", json!({ "name": "window.minimize" })), Heard::Minimize);
         assert_eq!(said(&w, "perform", json!({ "name": "window.fullscreen" })), Heard::FullScreen);
         assert_eq!(
             said(&w, "log", json!({ "level": "warn", "text": "x" })),
@@ -882,6 +891,11 @@ mod tests {
                 r#"{"type":"state","state":{"spaces":[]},"windows":[{"windowId":1,"id":1,"state":"normal","focused":true}]}"#
                     .to_string(),
             ]
+        );
+        w.say_windows();
+        assert_eq!(
+            w.surface.pushed.borrow().last().map(String::as_str),
+            Some(r#"{"type":"windows","list":[{"windowId":1,"id":1,"state":"normal","focused":true}]}"#)
         );
     }
 

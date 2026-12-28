@@ -176,6 +176,14 @@ for (const [name, engine] of ENGINES) {
         assert.match(closed.animation, /preview-out$/);
         assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
+        // Over a page that said its colour, that colour covers it (a dark page isn't a light sheet as it goes); another
+        // site's word, or the last card's, never does.
+        for (const [words, want] of [[[['https://docs.example.org/other', '#101214']], 'rgb(16, 18, 20)'], [[], closed.cover], [[['https://news.example.org/', '#101214'], ['https://docs.example.org/', 'red']], closed.cover]] as const) {
+          await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
+          await ev((words) => { for (const [url, color] of words) (window as any).__rt.runtime.card.color(url, color); }, words as unknown as [string, string][]);
+          assert.equal((await pressToDismiss('preview.close')).cover, want, JSON.stringify(words));
+          await gone('closed: gone');
+        }
         // The app closing it (its null): the same, nothing asked of the app.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         const asked = (await ev(() => T.rtPerformedFull())).length;

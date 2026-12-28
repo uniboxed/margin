@@ -24,6 +24,55 @@ const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
 
 const layoutHas = (s: { layout: { id: string }[] | null, layoutSplit: string | null }, split: string) => s.layoutSplit === split && (s.layout?.length ?? 0) > 1;
 
+// ⌃⇧= with nothing else in the space to split with (app/shared/host/overlay.ts addSplitPane).
+for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEMES)) {
+  test(`${id}: the command bar opened for a split's new pane says so, and what's taken there is one at once, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(dir), id] as const);
+      await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', container: 'document', appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac', app: true } }));
+      const field = page.locator('[m-input=palette], .query').first();
+      const open = (split: boolean) => page.evaluate((split) => { (window as any).__rt.runtime.openPalette({ newTab: true, split }); }, split);
+      const taken = () => page.evaluate(() => T.rtSent().filter(([k]) => ['newTab', 'search', 'addToSplit', 'activateTab'].includes(k)).at(-1));
+      const run = async (text: string) => {
+        await field.fill(text);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.selected === 'go');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open);
+        return taken();
+      };
+      await open(false);
+      const usual = await field.getAttribute('placeholder');
+      assert.notEqual(usual, 'Open in Split View…');
+      await page.keyboard.press('Escape');
+      await open(true);
+      assert.equal(await field.getAttribute('placeholder'), 'Open in Split View…');
+      const badges = await page.evaluate(() => (window as any).__rt.runtime.vm.palette.rows.map((r: { badge: string }) => r.badge));
+      assert.ok(badges.includes('Open in Split View') && !badges.includes('Switch to Tab'), `a tab's row says what it does there: ${badges}`);
+      assert.deepEqual(await run('example.org'), ['newTab', { windowId: 1, url: 'https://example.org', split: true }]);
+      await open(true);
+      assert.deepEqual(await run('cats and dogs'), ['search', { windowId: 1, query: 'cats and dogs', split: true }]);
+      // (The next time it's opened as ever: its own words, a tab of its own.)
+      await open(false);
+      assert.equal(await field.getAttribute('placeholder'), usual);
+      assert.deepEqual(await run('example.org'), ['newTab', { windowId: 1, url: 'https://example.org' }]);
+      // Nothing in front that can be split: an ordinary new tab, and it says nothing else.
+      await page.evaluate(() => {
+        const rt = (window as any).__rt, tabs = { ...rt.mock.state.tabs };
+        for (const id in tabs) if (tabs[id].active) tabs[id] = { ...tabs[id], url: 'margin://settings' };
+        rt.mock.state = { ...rt.mock.state, tabs };
+        rt.host.setState(rt.mock.state);
+      });
+      await open(true);
+      assert.equal(await field.getAttribute('placeholder'), usual);
+    } finally { await browser.close(); }
+  });
+}
+
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
     test(`${id}: split view's panes and dividers in ${name}`, { skip: absent(engine) }, async () => {

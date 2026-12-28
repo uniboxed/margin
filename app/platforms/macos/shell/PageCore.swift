@@ -170,7 +170,7 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
-    // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it has the keys).
+    // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it's the one in front).
     static func windowsList(window: Int, fullScreen: Bool, focused: Bool) -> String {
         var len = 0
         guard let p = margin_page_windows_list(Int64(window), fullScreen, focused, &len) else { return "[]" }
@@ -191,8 +191,8 @@ final class PageCore {
     }
 
     // (`takesIn`: an app the person has open is taken in where Margin's window is, its card's words Open in Margin; else it's
-    // shown on its own Desktop.)
-    func hello(windowId: Int, singleSpace: Bool, takesIn: Bool = false, texts: [String?]) -> String {
+    // shown on its own Desktop. `windowLook`: it can be a window too, not always over the display.)
+    func hello(windowId: Int, singleSpace: Bool, takesIn: Bool = false, windowLook: Bool = false, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
         for t in texts {
@@ -210,7 +210,8 @@ final class PageCore {
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
                                      hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
                                      outside_activates: !singleSpace && !takesIn && HostDestination.hostsAppsHere,
-                                     pane_tiles: singleSpace, covers_title: HostDestination.hostsAppsHere && AppColorFill.available)
+                                     pane_tiles: singleSpace, covers_title: HostDestination.hostsAppsHere && AppColorFill.available,
+                                     window_look: windowLook)
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }

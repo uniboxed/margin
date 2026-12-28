@@ -4,6 +4,7 @@ ones it draws, their paths joined and rounded.
 
 https://github.com/ionic-team/ionicons
 
-Drawn for Margin instead: sidebar, layout, split, detach, pip, plus, minus.
+Drawn for Margin instead: sidebar, layout, split, detach, pip, plus, minus,
+columns, rows, main, stacked.
 
 Licence (MIT): LICENSE-Ionicons.txt

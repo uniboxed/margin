@@ -600,6 +600,10 @@ extension Shell {
                 let w = int(r["window"]).flatMap { n in self.marginWindows?.controllers.first { $0.id == n } }
                 w?.closeByPerson()
                 done = w.map { "Margin's window \($0.id) closed" } ?? "no Margin window: nothing"
+            case "minimize":
+                let w = int(r["window"]).flatMap { n in self.marginWindows?.controllers.first { $0.id == n } }
+                w?.minimize()
+                done = w.map { "Margin's window \($0.id) put away" } ?? "no Margin window: nothing"
             case "closeOther":
                 let n = int(r["number"]) ?? 0
                 done = await host.closeOther(pid: pid, window: n) ? "its window \(n) closed (its close button)" : "its window \(n) has no close button Accessibility can press: nothing"

@@ -559,9 +559,9 @@ func preparedBrowserTests(_ library: Library) {
     // The person's own Safari, running with their windows.
     func theirSafari(_ r: HostedRig, _ policy: HostPolicy = .regular) -> pid_t { r.w.start("com.apple.Safari", policy: policy, windows: 2) }
     do {
-        // The person's own Safari, running with their windows (margin-core session/restart.rs, 2026-11-26): nothing made
-        // ready in it, which would host it as it is before they're asked whether Margin restarts it (asked at the first
-        // show they want); never restarted or quit by the launch, its windows untouched.
+        // The person's own Safari, running with their windows (margin-core session/outside.rs, 2026-11-26): nothing made
+        // ready in it, which would host it as it is before they've been told (its first page's card says it's open outside
+        // Margin); never quit by the launch, its windows untouched.
         let r = rig()
         let pid = theirSafari(r)
         let theirs = r.w.apps[pid]?.windows ?? []

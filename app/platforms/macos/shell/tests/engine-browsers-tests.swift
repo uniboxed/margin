@@ -43,6 +43,7 @@ func engineBrowsersTests() {
     smallWindows()
     chromiumPages()
     chromiumToolbar()
+    chromiumFindField()
     splitLeft()
     marginQuits()
     foundHere()
@@ -1274,6 +1275,32 @@ private func splitLeft() {
         r.waits(0.5)
         check("\(what): held still until it's in front", token != nil && w.freezes == were && first == [its.window("maps")] && !w.frozen, "\(first) \(its.window("maps")) \(r.order)")
         its.shows("\(what): ...and there", "maps")
+    }
+}
+
+// A browser's find field hangs from the top of its page, half of it past that: seen through Margin's toolbar just there, for as
+// long as it's up. What's within the page, or at its foot (the line with a link's address), is nothing to Margin.
+private func chromiumFindField() {
+    for browser in ["chrome", "edge", "brave"] {
+        let r = HostRig(), its = Chromium(r, browser), w = r.world
+        its.open("mail")
+        r.waits(1)
+        let page = r.placement.page, n = its.window("mail")
+        let cases: [(what: String, frame: CGRect, seen: Bool)] = [
+            ("its find field", CGRect(x: page.maxX - 400, y: page.minY - 20, width: 380, height: 42), true),
+            ("a question of its own", CGRect(x: page.minX + 20, y: page.minY - 24, width: 330, height: 160), true),
+            ("a small one within the page", CGRect(x: page.maxX - 400, y: page.minY + 10, width: 380, height: 42), false),
+            ("the line with a link's address", CGRect(x: page.minX, y: page.maxY - 24, width: 300, height: 26), false),
+        ]
+        for c in cases {
+            let a = w.attach(.other, to: n, c.frame)
+            r.waits(2)
+            check("\(browser): \(c.what): \(c.seen ? "seen through Margin where it is" : "nothing seen through Margin")", r.margin.through == (c.seen ? [c.frame] : []) && r.margin.letIn == nil, "\(r.margin.through)")
+            its.shows("\(browser): \(c.what): its page as before", "mail")
+            w.closeWindow(a)
+            r.waits(0.1)
+            check("\(browser): \(c.what): gone: Margin whole again at once", r.margin.through.isEmpty, "\(r.margin.through)")
+        }
     }
 }
 

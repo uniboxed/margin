@@ -135,6 +135,9 @@
 .look m-page-toolbar button { border-radius: var(--k-r-field); }
 
 /* Its parts (looks/parts.html), shown by the look that wants them. */
+/* The window's buttons as every look has them until it draws its own (a `controls` part in its look.html): Arcadia's
+   place and signs, in the ink of what they're on. */
+.arcadia.look .window-controls { --dot: color-mix(in srgb, currentColor 40%, transparent); --sign: currentColor; }
 .look-caption, .look-new, .look-head, .look-name, .look-count, .look-drag { display: none; }
 .look-caption, .look-name, .look-word { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .arcadia.look .look-new { flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; }

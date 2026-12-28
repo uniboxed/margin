@@ -1833,6 +1833,8 @@ pub struct MarginHelloFacts {
     pub pane_tiles: bool,
     /// Whether a page's own title bar can be drawn over (margin-core features.rs `BareCards`).
     pub covers_title: bool,
+    /// Whether Margin's window can be a window too (margin-core features.rs `WindowLook`).
+    pub window_look: bool,
 }
 
 /// The page's hello: its JSON text (freed with `margin_buffer_free`); null for a null page or facts.
@@ -1852,7 +1854,7 @@ pub unsafe extern "C" fn margin_page_hello(
     if out_len.is_null() {
         return std::ptr::null_mut();
     }
-    let features = crate::features::with(f.covers_title);
+    let features = crate::features::with(f.covers_title, f.window_look);
     let facts = margin_core::page::hello::HelloFacts {
         window_id: f.window_id,
         os: margin_core::shortcuts::Os::MacOs,

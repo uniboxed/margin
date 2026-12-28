@@ -110,5 +110,4 @@ export const PAGE_CSS = `
 .sample-page li i{height:16px;border-radius:4px;background:var(--c)}.sample-page li b{font-variant-numeric:tabular-nums}
 .sample-page.dark{--a:#24272d;--b:#343840;--c:#666d79;background:#17191d;color:#e7e8ea}.sample-page.dark nav{border-color:#2c2f36;color:#9297a3}.sample-page.dark nav b{color:#e7e8ea}
 .sample-page.dark .by{color:#9297a3}
-.sample-lights{position:fixed;left:20px;top:20px;display:flex;gap:8px;z-index:2147483000}.sample-lights i{width:12px;height:12px;border-radius:50%;background:#b8bbc2}
 `;

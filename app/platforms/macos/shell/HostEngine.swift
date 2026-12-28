@@ -3551,7 +3551,9 @@ final class HostEngine {
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }
         missing(seen.filter { h in !h.isPage && !list.contains { $0.number == h.window } })
-        letThrough(left == now ? [] : past)
+        let tops = left == now ? [] : overTop(list, seen).filter { w in !past.contains { $0.number == w.number } }
+        for w in tops where (popovers[w.number] ?? nil) == nil { popovers[w.number] = NSEdgeInsets() } // (all of its window: nothing's asked of its browser)
+        letThrough(left == now ? [] : past + tops)
         letInFront(left == now ? nil : extra)
         if loose { restack?() }
         if let stray { strayed(stray) }
@@ -3569,6 +3571,19 @@ final class HostEngine {
             let before = mends.tries
             mend()
             if mends.tries != before { note("windows \(sunk.sorted()) under Margin's own: in front again") }
+        }
+    }
+    // What a browser hangs from the top of its page's window by itself, its find field (⌘F, too small to count as a window) or a
+    // question of its own: half of it lies past the page, where Margin's toolbar was drawn over it. (With its own toolbar there
+    // for a moment, what hangs from that is `whileOpen`'s.)
+    private func overTop(_ list: [ServerWindow], _ shown: [Host]) -> [ServerWindow] {
+        guard lent == nil, case let its = shown.filter({ $0.isPage && !$0.isSafari }), !its.isEmpty else { return [] }
+        return list.filter { w in
+            w.layer == 0 && w.alpha > 0 && w.bounds.width >= 160 && w.bounds.height >= 24 && its.contains { h in
+                let page = h.rect ?? placement.page
+                return h.pid == w.pid && h.window != w.number && w.bounds.minY < page.minY - 1 && w.bounds.maxY > page.minY + 4
+                    && w.bounds.minX > page.minX - 12 && w.bounds.maxX < page.maxX + 12 && sys.associatedWindows(w.number)?.contains(h.window) == true
+            }
         }
     }
     // A window shown that its app took off the screen and didn't close (a chooser as its project comes, a chat's at Close): nothing
