@@ -1,0 +1,19 @@
+.beos .settings-page { display: flex; gap: 14px; height: 100%; padding: 14px 0 0 14px; background: var(--b-panel); color: var(--b-ink); font: 13px/18px var(--k-font); }
+.beos .settings-nav { flex: none; display: flex; flex-direction: column; gap: 9px; width: clamp(140px, 27%, 176px); padding-bottom: 14px; }
+.beos .settings-search { flex: none; position: relative; display: block; }
+.beos .settings-search input { width: 100%; height: 24px; padding-left: 26px; }
+.beos .settings-search input::placeholder { color: var(--b-doc-dim); opacity: 1; }
+.arcadia.beos .settings-search svg { position: absolute; left: 5px; top: 3px; width: 18px; height: 18px; pointer-events: none; }
+.beos .settings-categories { flex: 1; min-height: 0; margin: 0; padding: 2px; overflow: hidden auto; list-style: none; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); scrollbar-width: none; }
+.beos .settings-category { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 8px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; outline: none; }
+.beos .settings-category:hover { background: light-dark(#e8e8e8, #2c2c2c); }
+.beos .settings-category.selected { background: var(--b-list); font-weight: 700; }
+.beos .settings-category:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .category-icon { flex: none; display: grid; width: 18px; height: 18px; }
+.arcadia.beos .category-icon svg.k-i { width: 18px; height: 18px; }
+.beos .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.beos .settings-pane { flex: 1; min-width: 0; padding: 0 14px 24px 0; overflow-y: auto; overscroll-behavior: none; container-type: inline-size; }
+.beos .settings-pane > * { max-width: 620px; }
+.beos .pane-help { margin: 3px 0 0; color: var(--b-dim); font-size: 12px; line-height: 16px; }
+.beos .pane-help:empty { display: none; }
+@media (max-width: 620px) { .beos .settings-nav { width: 34px; } .beos .settings-search { display: none; } .beos .settings-category { padding: 0 6px; } .beos .category-label { display: none; } }

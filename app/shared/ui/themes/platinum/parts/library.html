@@ -1,0 +1,104 @@
+  <!-- The Library: a window of its own beside the page's: its sections as a column of bevel buttons, the list of the one that's
+       chosen by its columns, the days as open triangles; Spaces as windows on the desktop. -->
+  <m-if test="library.shown">
+    <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- (The window's own three stay on the list's bar over it: none here.) -->
+      <m-window-controls class="window-controls lib-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="pt-box" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"></button>
+        <button class="pt-box" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"></button>
+        <button class="pt-box" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"></button>
+      </m-window-controls>
+      <div class="lib-win pt-win" m-attr:data-front="{{window.focused}}">
+        <div class="pt-bar"><button class="lib-back pt-box" data-help="Back" aria-label="Back" m-action="library.close"></button><m-drag-region class="pt-rib"></m-drag-region><span class="pt-name" aria-hidden="true"><!-- icon: library --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>{{library.label}}</span></span><m-drag-region class="pt-rib lib-far"></m-drag-region></div>
+        <div class="lib-body pt-body">
+          <nav class="lib-rail" aria-label="Library sections">
+            <m-for each="library.sections" as="sec">
+              <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
+                <span class="pt-bev" aria-hidden="true"><m-if test="sec.media"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi bw" d="M4.5 3.5h19v16h-19z"></path><path fill="#99ccee" d="M7 6h14v11H7z"></path><path fill="#339966" d="M7 17l5-6 4 4 2-2 3 4z"></path><circle fill="#ffcc33" cx="17.5" cy="8.5" r="1.8"></circle></svg></m-if><m-if test="sec.downloads"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi bm" d="M10.5 2.5h7v7h4l-7.5 7-7.5-7h4z"></path><path class="bi bf" d="M3.5 14.5h4v4h13v-4h4v7h-21z"></path></svg></m-if><m-if test="sec.easels"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path fill="none" stroke="#cc8800" stroke-width="2" d="M8 22l5-19h2l5 19"></path><path class="bi bw" d="M5.5 4.5h17v12h-17z"></path><path fill="none" stroke="#cc3333" stroke-width="1.5" d="M8 13c3-7 4-7 5-2s3 1 7-4"></path></svg></m-if><m-if test="sec.routing"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><circle class="bi bl" cx="5.5" cy="18.5" r="3"></circle><path class="bi bm" d="M7 16h3v-9h9v-4l7 5.5-7 5.5v-4h-6v6h6v3H8"></path></svg></m-if><m-if test="sec.spaces"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi bl" d="M8.5 3.5h7l2 2h6v11h-15z"></path><path class="bi bm" d="M4.5 8.5h7l2 2h6v11h-15z"></path></svg></m-if><m-if test="sec.boosts"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi by" d="M16.5 1.5l-10 12h6l-3 9 11-13h-6.5z"></path></svg></m-if><m-if test="sec.archive"><svg class="pt-big" viewBox="0 0 28 24" aria-hidden="true"><path class="bi bl" d="M3.5 3.5h21v5h-21z"></path><path class="bi bm" d="M5.5 8.5h17v13h-17z"></path><path class="bi bw" d="M10.5 12.5h7v3h-7z"></path></svg></m-if></span>
+                <span class="lib-label">{{sec.label}}</span>
+              </button>
+            </m-for>
+          </nav>
+          <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
+            <m-if test="library.search">
+              <div class="lib-top pt-strip">
+                <label class="lib-search"><span class="pt-word" aria-hidden="true">Find:</span><input class="pt-field" type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+                <m-if test="library.filter"><button class="lib-filter pt-btn" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>Filter</span></button></m-if>
+              </div>
+            </m-if>
+            <m-if test="library.filtering">
+              <div class="lib-ranges pt-strip">
+                <m-for each="library.ranges" as="range">
+                  <button class="lib-range" m-class:active="{{range.active}}" m-attr:aria-pressed="{{range.active}}" m-action="library.filter" m-arg="{{range.id}}">{{range.label}}</button>
+                </m-for>
+              </div>
+            </m-if>
+            <m-if test="library.hasGroups">
+              <div class="lib-head" aria-hidden="true"><span class="pt-th">Name</span><span class="pt-th">Site</span><i class="pt-th"></i></div>
+              <div class="lib-list pt-scroll" role="list">
+                <m-for each="library.items" as="r" window>
+                  <m-if test="r.day">
+                    <h3 class="lib-day"><svg class="pt-tri open" viewBox="0 -.5 11 11" aria-hidden="true"><path class="p-h" stroke-width="1" d="M10 4h1M9 5h1M8 6h1M7 7h1M6 8h1"></path><path class="t-l" stroke-width="1" d="M1 3h8M2 4h1M3 5h1M4 6h1"></path><path class="t-m" stroke-width="1" d="M3 4h5M4 5h3M5 6h1"></path><path class="t-d" stroke-width="1" d="M9 3h1M8 4h1M7 5h1M6 6h1M5 7h1"></path><path class="t-k" stroke-width="1" d="M0 2h11M0 3h1m9 0h1M1 4h1M9 4h1M2 5h1M8 5h1M3 6h1M7 6h1M4 7h1M6 7h1M5 8h1"></path></svg>{{r.label}}</h3>
+                    <m-else>
+                      <div class="lib-row" role="listitem">
+                        <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
+                          <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                          <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span>
+                        </a>
+                        <span class="lib-tools"><button class="lib-tool pt-bev" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><!-- icon: restore --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button><button class="lib-tool pt-bev" data-help="Delete" aria-label="Delete" m-action="archive.remove" m-arg="{{r.id}}"><!-- icon: trash --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button></span>
+                      </div>
+                    </m-else>
+                  </m-if>
+                </m-for>
+              </div>
+              <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
+              <m-else>
+                <m-if test="library.empty">
+                  <div class="lib-empty" m-attr:data-icon="{{library.section}}">
+                    <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if>
+                    <p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"> <span class="lib-x" aria-hidden="true"></span> {{library.empty.after}}</m-if></p>
+                    <m-if test="library.empty.search"><button class="lib-further pt-btn" m-action="library.searchHistory">Search History</button></m-if></div>
+                </m-if>
+              </m-else>
+            </m-if>
+            <m-if test="library.wide">
+              <div class="lib-spaces" role="list" aria-label="Spaces">
+                <m-for each="library.spaces" as="sp">
+                  <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
+                    <div class="lc-win pt-win">
+                      <header class="lc-head pt-bar" m-drag="space">
+                        <span class="pt-rib"></span>
+                        <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="pt-space" aria-hidden="true"><svg class="pt-px" viewBox="0 -.5 16 16" aria-hidden="true"><path class="p-h" stroke-width="1" d="M15 5h1M15 6h1M15 7h1M15 8h1M15 9h1m-1 1h1m-1 1h1m-2 1h2M3 13h12"></path><path class="sf-l" stroke-width="1" d="M2 3h5M2 4h1M7 4h7M2 5h11M2 6h1M2 7h1M2 8h1M2 9h1M2 10h1"></path><path class="sf-m" stroke-width="1" d="M3 4h4M3 6h10M3 7h10M3 8h10M3 9h10M3 10h10"></path><path class="sf-d" stroke-width="1" d="M13 5h1M13 6h1M13 7h1M13 8h1M13 9h1m-1 1h1M2 11h12"></path><path class="sf-n" stroke-width="1" d="M2 2h5M1 3h1M7 3h7M1 4h1M14 4h1M1 5h1M14 5h1M1 6h1M14 6h1M1 7h1M14 7h1M1 8h1M14 8h1M1 9h1M14 9h1M1 10h1m12 0h1M1 11h1m12 0h1M2 12h12"></path></svg><span class="lc-emoji">{{sp.emoji}}</span></span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
+                        <span class="pt-rib"></span>
+                      </header>
+                      <div class="lc-body pt-body">
+                        <div class="lc-strip pt-strip"><m-if test="sp.hasProfile"><span class="lc-profile">{{sp.profile}}</span></m-if><button class="lc-edit pt-btn" data-help="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}">Edit</button></div>
+                        <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
+                        <div class="lc-list pt-scroll">
+                          <m-for each="sp.pinned" as="r">
+                            <m-if test="r.isFolder">
+                              <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></i><i class="fold-front"><!-- icon: folder-open --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></i></span><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
+                              <m-else>
+                                <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
+                              </m-else>
+                            </m-if>
+                          </m-for>
+                          <m-if test="sp.hasToday">
+                            <div class="lc-split pt-th pt-sorted"><span>Today</span><button class="lc-clear" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}">Clear</button></div>
+                            <m-for each="sp.today" as="t">
+                              <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
+                            </m-for>
+                          </m-if>
+                        </div>
+                        <footer class="lc-foot pt-strip"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"></span><button class="lc-more pt-bev" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><svg class="pt-sub down" viewBox="0 -.5 8 4" aria-hidden="true"><path d="M0 0h8M1 1h6M2 2h4M3 3h2"></path></svg></button></footer>
+                      </div>
+                    </div>
+                  </section>
+                </m-for>
+              </div>
+            </m-if>
+          </section>
+        </div>
+      </div>
+    </aside>
+  </m-if>

@@ -1,0 +1,43 @@
+/* The site's controls: a tool palette, bevel buttons in rows, check boxes with a line below, where it's from at the foot. */
+@layer margin-site-panel {
+  :host { box-sizing: border-box; width: min(230px, 100vw - 12px); padding: 1px 2px 2px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 1px solid #000000; border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up), var(--o-drop); color: var(--o-ink); font: 12px/16px var(--k-font); animation: none; }
+  :host::before, :host::after { content: none; }
+  :host > :not(header) { background: var(--o-face); border: solid #000000; border-width: 0 1px; padding-inline: 12px; }
+  .ui-bar { height: 12px; min-height: 12px; padding: 0 1px; border-bottom: 1px solid #000000; background: var(--o-dots), var(--o-frame); }
+  .ui-bar .ui-title { display: none; }
+  .ui-bar .ui-close { width: 9px; height: 9px; box-shadow: 0 0 0 1px var(--o-frame); }
+  .ui-heading { padding-top: 10px; padding-bottom: 5px; font: 12px/16px var(--o-bold); }
+  .site-actions { display: flex; padding-top: 10px; }
+  .site-actions + .site-actions { padding-top: 0; margin-top: -1px; }
+  .site-tiles { display: flex; flex-wrap: wrap; }
+  .site-actions .ui-button, .site-tiles .site-pin, .site-tiles > .ui-button { box-sizing: border-box; display: grid; place-items: center; place-content: center; width: 50px; height: 34px; margin: 0 0 0 -1px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up2); color: var(--o-ink); }
+  .site-actions .ui-button:first-child, .site-tiles > :first-child .site-pin { margin-left: 0; }
+  .site-actions .ui-button { flex: 1; }
+  .site-actions .ui-button:hover, .site-tiles .ui-button:hover { background: var(--o-hover); }
+  .site-actions .ui-button:is(:active, [aria-expanded="true"]), .site-tiles .ui-button:active { background: var(--o-on); box-shadow: var(--o-in); }
+  .site-actions svg, .site-tiles > .ui-button svg { width: 16px; height: 16px; }
+  .site-tiles > div { position: relative; }
+  .site-tiles .site-pin { font: 14px/16px var(--o-bold); }
+  .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
+  .site-tiles [data-tool="pin"] { position: absolute; right: 2px; bottom: 2px; display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: none; }
+  .site-tiles [data-tool="pin"] svg { width: 12px; height: 12px; }
+  .ui-row { color: var(--o-ink); font: 12px/16px var(--o-bold); }
+  .ui-row:enabled:hover { background: var(--o-hover); }
+  .ui-row:enabled:focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+  button.site-setting { position: relative; box-sizing: border-box; display: flex; align-items: flex-start; gap: 0; width: 100%; height: auto; min-height: 36px; margin: 0; padding: 4px 12px 4px 29px; border-radius: 0; text-align: left; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting svg { display: none; }
+  .site-setting small { padding: 0; opacity: 1; color: var(--o-sub); font: 12px/14px var(--k-font); }
+  .site-setting[aria-pressed]::before { content: ""; position: absolute; left: 12px; top: 6px; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid #000000; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
+  .site-setting[aria-pressed="true"]::before { background: var(--o-tick), var(--o-face); }
+  .site-setting:not([aria-pressed])::before { content: ""; position: absolute; left: 14px; top: 7px; width: 6px; height: 11px; background: var(--o-ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .site-setting[aria-pressed]::after { content: none; }
+  .ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding-top: 9px; padding-bottom: 9px; background: linear-gradient(var(--o-shade) 1px, var(--o-hi) 1px 2px, var(--o-face) 2px); font: 12px/16px var(--o-bold); }
+  .site-host { display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: 12px/16px var(--o-bold); }
+  .site-host svg { width: 16px; height: 16px; }
+  footer > button { display: grid; place-items: center; place-content: center; width: 40px; height: 22px; padding: 0; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); border-radius: 0; background: var(--o-frame); box-shadow: var(--o-up); }
+  footer > button:hover { background: var(--o-hover); }
+  .site-origin { padding-top: 6px; padding-bottom: 6px; white-space: normal; overflow-wrap: anywhere; }
+  [hidden] { display: none; }
+  hr { height: 2px; margin: 0; padding: 0; background: var(--o-groove); }
+}

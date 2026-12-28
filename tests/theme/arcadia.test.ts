@@ -2074,7 +2074,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         await page.mouse.click(add.x, add.y);
         await page.waitForFunction(() => document.querySelectorAll('.tab-menu .menu-label').length > 0, null, { timeout: 2000 * SLOW }).catch(() => {});
-        assert.deepEqual(await ev(() => [...document.querySelectorAll('.tab-menu .menu-label')].map((l) => l.textContent)), ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Tab']);
+        assert.deepEqual(await ev(() => [...document.querySelectorAll('.tab-menu .menu-label')].map((l) => l.textContent)), ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Tab', 'Settings…']);
         await page.keyboard.press('Escape');
       });
 

@@ -1,31 +1,237 @@
-/* Ubuntu's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Ubuntu's look on Arcadia's window (looks/base.css): a desktop with a black panel, a dock, a wallpaper and one window on it
+   (DESIGN.md). --u-*: its own names. What's always dark (the panel, the dock, the overview, a folder's card, the apps) has
+   tokens of its own, never the window's. */
 .arcadia.ubuntu {
   --space-default: #e95420;
-  --k-font: system-ui, sans-serif;
+  --k-font: "Ubuntu Sans", Ubuntu, system-ui, sans-serif;
+  --k-size: 14px;
+  --k-weight: 473;
+  --k-active-weight: 700;
   --k-tint: 0%;
-  --k-base-light: #fafafa;
+  --k-base-light: #ebebeb;
   --k-base-dark: #2c2c2c;
   --k-own: 0%;
-  --k-accent: light-dark(#d33e00, #fe6837);
-  --k-fg: light-dark(#3d3d3d, #ffffff);
-  --k-muted: light-dark(#5f5f5f, #c4c4c4);
-  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
-  --k-active: light-dark(#e4e4e4, #454545);
-  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
-  --k-line: light-dark(#cccccc, #454545);
-  --k-field: light-dark(#ffffff, #383838);
-  --k-field-hover: light-dark(#ffffff, #383838);
-  --k-surface: light-dark(#ffffff, #383838);
-  --k-surface-fg: light-dark(#3d3d3d, #ffffff);
-  --k-surface-muted: light-dark(#5f5f5f, #c4c4c4);
-  --k-select: light-dark(#e4e4e4, #454545);
-  --k-select-fg: var(--k-surface-fg);
+  /* The accent, three ways, all from the one color (as Yaru works them out: the same color, darker or lighter until it's read):
+     the dots, rings and folders; behind white words; as words. The main button is green beside the orange, else the accent. */
+  --k-accent: #e95420;
+  --u-orange: var(--accent);
+  --u-accent-bg: oklch(from var(--accent) min(l, .5876 - .024 * clamp(0, min(h - 50, 215 - h), 1)) c h);
+  --u-accent-fg: light-dark(oklch(from var(--accent) min(l - .01, .5785 - .024 * clamp(0, min(h - 50, 215 - h), 1)) c h), oklch(from var(--accent) max(l, .6995) c h));
+  --u-go: oklch(from var(--accent) calc(.5343 + (min(l, .5876) - .5343) * clamp(0, max(h - 48, 28 - h), 1)) calc(.1665 + (c - .1665) * clamp(0, max(h - 48, 28 - h), 1)) calc(144.2551 + (h - 144.2551) * clamp(0, max(h - 48, 28 - h), 1)));
+  --k-fg: light-dark(#3d3d3d, #f7f7f7);
+  --k-muted: light-dark(#5d5d5d, #b4b4b4);
+  --k-hover: light-dark(rgb(61 61 61 / 10%), rgb(247 247 247 / 9%));
+  --k-press: light-dark(rgb(61 61 61 / 22%), rgb(247 247 247 / 24%));
+  --k-active: light-dark(rgb(61 61 61 / 15%), rgb(247 247 247 / 16%));
+  --k-active-fg: light-dark(#1d1d1d, #ffffff);
+  --k-behind: light-dark(rgb(61 61 61 / 7%), rgb(247 247 247 / 8%));
+  --k-line: light-dark(#cccccc, #121212);
+  --k-field: light-dark(#ffffff, #272727);
+  --k-field-hover: light-dark(#ffffff, #272727);
+  --k-surface: light-dark(#fafafa, #1d1d1d);
+  --k-surface-fg: light-dark(#3d3d3d, #f7f7f7);
+  --k-surface-muted: light-dark(#5d5d5d, #b4b4b4);
+  --k-surface-line: light-dark(#cccccc, #3a3a3a);
+  --k-select: light-dark(rgb(61 61 61 / 10%), rgb(247 247 247 / 9%));
+  --k-select-fg: light-dark(#1d1d1d, #ffffff);
   --k-page: light-dark(#fafafa, #2c2c2c);
   --k-page-card: light-dark(#ffffff, #383838);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
-  --k-r: 8px;
-  --k-r-field: 8px;
-  --k-r-card: 8px;
-  --own-paper: light-dark(#fafafa, #2c2c2c); --own-ink: light-dark(#3d3d3d, #ffffff); --own-surface: light-dark(#ffffff, #383838); --own-line: light-dark(#cccccc, #454545);
-  --own-key: light-dark(#d33e00, #fe6837); --own-r: 8px; --own-font: system-ui, sans-serif;
+  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 9%)), 0 3px 6px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 35%)), 0 8px 22px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 40%));
+  --k-row: 34px;
+  --k-gap: 2px;
+  --k-row-pad: 8px;
+  --k-icon: 18px;
+  --k-icon-gap: 10px;
+  --k-tile: 60px;
+  --k-r: 6px;
+  --k-r-field: 6px;
+  --k-r-card: 12px;
+  --k-mark: 16px;
+  --k-mark-s: 16px;
+  --drop: var(--u-orange);
+  /* The window's own colours. */
+  --u-side: light-dark(#ebebeb, #2c2c2c);
+  --u-head: light-dark(#fafafa, #252525);
+  --u-strong: light-dark(#1d1d1d, #ffffff);
+  --u-line: light-dark(#cccccc, #121212);
+  --u-rule: light-dark(#cccccc, #454545);
+  --u-card: light-dark(#ffffff, #383838);
+  --u-card-line: light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 30%));
+  --u-danger: light-dark(#c10926, #ff7070);
+  --u-trough: light-dark(#cccccc, #4a4a4a);
+  /* What's black by day too. */
+  --u-black: #131313;
+  --u-white: #f2f2f2;
+  --u-sys: #222222;
+  --u-sys-card: #373737;
+  --u-sys-field: #3a3a3a;
+  --u-sys-on: rgb(242 242 242 / 17%);
+  --u-sys-muted: #b9b9b9;
+  /* (Its orange a hair off the accent's: it stays when that is another.) */
+  --u-wall:
+    conic-gradient(from 0deg at 60% 58%, rgb(255 255 255 / 5%) 23.8deg, rgb(255 255 255 / 0%) 24deg 60.6deg, rgb(255 255 255 / 7%) 60.8deg 155.4deg, rgb(0 0 0 / 10%) 155.6deg 238deg, rgb(0 0 0 / 0%) 238.2deg 338.8deg, rgb(255 255 255 / 5%) 339deg),
+    linear-gradient(114deg, rgb(0 0 0 / 14%) 35.9%, rgb(0 0 0 / 0%) 36%),
+    linear-gradient(118deg, #2c001e 0%, #5e2750 26%, #77216f 48%, #b13a45 72%, #e95421 100%);
+  /* Its shape: the panel, the dock, the wallpaper round the window, the window's header. */
+  --k-strip: 32px;
+  --k-lid: 46px;
+  --frame-inset: 10px;
+  --frame-radius: 12px;
+  --k-page-top: var(--frame-inset);
+  --k-inset: var(--frame-inset);
+  --u-gap: var(--frame-inset);
+  --u-dock: calc(var(--k-tile) + 8px);
+  --u-app: round(down, var(--k-tile) * .82, 4px);
+  /* What Margin draws itself (parts/panels.css and its neighbours). */
+  --own-paper: light-dark(#fafafa, #2c2c2c);
+  --own-ink: var(--k-fg);
+  --own-line: light-dark(#cccccc, #454545);
+  --own-surface: var(--u-card);
+  --own-key: var(--u-accent-fg);
+  --own-on-key: light-dark(#ffffff, #1d1d1d);
+  --own-lift: 0 0 0 1px var(--u-card-line);
+  --own-r: 12px;
+  --own-edge: 1px solid light-dark(#d5d5d5, #454545);
+  --own-font: var(--k-font);
+  --own-button: light-dark(#e7e7e7, #404040);
+  --own-on-button: var(--u-strong);
+  --own-main: var(--u-go);
+  --own-on-main: #ffffff;
+  --own-button-r: 6px;
+  --own-button-edge: 0;
+  --own-bar: var(--u-head);
+  --own-on-bar: var(--u-strong);
+  --pad: 0px;
+  --float-inset: 0px;
+  --float-radius: 0px;
+  line-height: 20px;
+}
+/* (Written another way round than Arcadia's: the list and the page are one window, so more room round it stays outside.) */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--card-shift) + var(--width)); }
+/* As large as it goes: no wallpaper to see, no corners. */
+.arcadia.ubuntu[data-mode="fullscreen"] { --frame-inset: 0px; --frame-radius: 0px; }
+@media (max-width: 899px) { .arcadia.ubuntu { --frame-inset: 0px; --frame-radius: 0px; --k-tile: 52px; } }
+
+/* ---- The desktop ------------------------------------------------------------------------------------------------------ */
+
+/* The wallpaper: one still picture, drawn in the pieces that show round the window (nothing under the page, which is another
+   window's), each piece the same picture cut where it lies. */
+.ubuntu .wall { position: absolute; inset: 0; container-type: size; opacity: var(--k-ground); pointer-events: none; overflow: clip; }
+.ubuntu .wall > i {
+  position: absolute;
+  background-image: var(--u-wall);
+  background-size: 100cqw 100cqh;
+}
+.ubuntu .wall-near { left: 0; top: 0; bottom: 0; width: var(--card-left); background-position: 0 0; }
+.ubuntu .wall-top { left: 0; right: 0; top: 0; height: var(--card-top); background-position: 0 0; }
+.ubuntu .wall-far { right: 0; top: 0; bottom: 0; width: var(--card-far); background-position: 100% 0; }
+.ubuntu .wall-low { left: 0; right: 0; bottom: 0; height: var(--card-inset); background-position: 0 100%; }
+/* (The page's round corners: outside the curve, the wallpaper.) */
+.ubuntu .wall-corner { width: var(--card-radius); height: var(--card-radius); }
+.ubuntu .wall-corner.one { left: var(--card-left); top: var(--card-top); background-position: calc(-1 * var(--card-left)) calc(-1 * var(--card-top)); mask-image: radial-gradient(circle at 100% 100%, transparent calc(var(--card-radius) - .5px), #000 calc(var(--card-radius) + .5px)); }
+.ubuntu .wall-corner.two { right: var(--card-far); top: var(--card-top); background-position: right calc(-1 * var(--card-far)) top calc(-1 * var(--card-top)); mask-image: radial-gradient(circle at 0 100%, transparent calc(var(--card-radius) - .5px), #000 calc(var(--card-radius) + .5px)); }
+.ubuntu .wall-corner.three { right: var(--card-far); bottom: var(--card-inset); background-position: right calc(-1 * var(--card-far)) bottom calc(-1 * var(--card-inset)); mask-image: radial-gradient(circle at 0 0, transparent calc(var(--card-radius) - .5px), #000 calc(var(--card-radius) + .5px)); }
+.ubuntu .wall-corner.four { left: var(--card-left); bottom: var(--card-inset); background-position: left calc(-1 * var(--card-left)) bottom calc(-1 * var(--card-inset)); mask-image: radial-gradient(circle at 100% 0, transparent calc(var(--card-radius) - .5px), #000 calc(var(--card-radius) + .5px)); }
+.arcadia.ubuntu[data-side="right"] .wall-near { left: auto; right: 0; background-position: 100% 0; }
+.arcadia.ubuntu[data-side="right"] .wall-far { right: auto; left: 0; background-position: 0 0; }
+.arcadia.ubuntu[data-side="right"] .wall-corner.three { right: var(--card-left); background-position: right calc(-1 * var(--card-left)) bottom calc(-1 * var(--card-inset)); }
+.arcadia.ubuntu[data-side="right"] .wall-corner.four { left: var(--card-far); background-position: left calc(-1 * var(--card-far)) bottom calc(-1 * var(--card-inset)); }
+.arcadia.ubuntu[data-side="right"] .wall-corner.two { right: var(--card-left); background-position: right calc(-1 * var(--card-left)) top calc(-1 * var(--card-top)); }
+.arcadia.ubuntu[data-side="right"] .wall-corner.one { left: var(--card-far); background-position: left calc(-1 * var(--card-far)) top calc(-1 * var(--card-top)); }
+/* (Docked, the window's other three corners are the list's and the header's.) */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [data-side="right"]) .wall-corner.one,
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .wall-corner.two,
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [data-side="right"]) .wall-corner.four,
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .wall-corner.three,
+.arcadia.ubuntu:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
+/* (The page moved past the window's edge by the Library: its edge there with it.) */
+.arcadia.ubuntu[m-page-slides]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.three) { translate: var(--card-shift); }
+.arcadia.ubuntu[m-page-slides][data-side="right"]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.four) { translate: calc(-1 * var(--card-shift)); }
+
+/* The window: the list's pane and the header's ground, under what's in them (here, so a space sliding in fades their light into
+   its own); the page's place is theirs too. */
+.ubuntu :is(.win-list, .win-head) { position: absolute; pointer-events: none; }
+.ubuntu .win-list { left: calc(var(--u-dock) + var(--u-gap)); width: calc(var(--width) - var(--u-dock) - var(--u-gap)); top: var(--card-top); bottom: var(--card-inset); background: var(--u-side-shown, var(--u-side)); border-right: 1px solid var(--u-line-shown, var(--u-line)); border-radius: var(--frame-radius) 0 0 var(--frame-radius); }
+.ubuntu .win-head { left: var(--card-left); right: calc(var(--card-far) - var(--k-slid)); top: var(--card-top); height: var(--k-lid); background: var(--u-head-shown, var(--u-head)); border-bottom: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) 0 0; }
+.arcadia.ubuntu[data-side="right"] .win-list { left: auto; right: calc(var(--u-dock) + var(--u-gap)); border-right: 0; border-left: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
+.arcadia.ubuntu[data-side="right"] .win-head { left: calc(var(--card-far) - var(--k-slid)); right: var(--card-left); border-radius: var(--frame-radius) 0 0; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.win-list, .win-head), .arcadia.ubuntu[m-sidebar-fixed] .win-head { display: none; }
+.arcadia.ubuntu[m-space-blend-appearance] {
+  --u-side-shown: color-mix(in srgb, var(--u-side), var(--u-side-next) calc(var(--m-space-blend, 0) * 100%));
+  --u-head-shown: color-mix(in srgb, var(--u-head), var(--u-head-next) calc(var(--m-space-blend, 0) * 100%));
+  --u-line-shown: color-mix(in srgb, var(--u-line), var(--u-line-next) calc(var(--m-space-blend, 0) * 100%));
+}
+.arcadia.ubuntu[m-space-blend-appearance="light"] { --u-side-next: #ebebeb; --u-head-next: #fafafa; --u-line-next: #cccccc; }
+.arcadia.ubuntu[m-space-blend-appearance="dark"] { --u-side-next: #2c2c2c; --u-head-next: #252525; --u-line-next: #121212; }
+
+/* The page's box: its outer lower corner the window's, the others inside it. The window's line and shadow go round all of it. */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 var(--card-radius) 0; }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 0 var(--card-radius); }
+.arcadia.ubuntu .card-edge { box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 10px rgb(0 0 0 / 40%); }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge { clip-path: none; visibility: hidden; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge::before {
+  content: ""; visibility: visible; position: absolute; inset: calc(-1 * var(--k-lid)) 0 0 calc(var(--u-dock) + var(--u-gap) - var(--card-left)); border-radius: var(--frame-radius); box-shadow: inherit;
+}
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge::before { inset: calc(-1 * var(--k-lid)) calc(var(--u-dock) + var(--u-gap) - var(--card-left)) 0 0; }
+.arcadia.ubuntu[data-mode="fullscreen"] .card-edge { display: none; }
+@media (max-width: 899px) { .arcadia.ubuntu .card-edge { display: none; } }
+
+/* The browser's own controls, on the page and in every panel of Margin's. */
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--u-orange) 30%, transparent); }
+  input, textarea { caret-color: var(--u-strong); }
+  select { appearance: none; height: 34px; padding: 0 30px 0 10px; border: 0; border-radius: 6px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 14px center / 4px 4px no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 10px center / 4px 4px no-repeat, var(--own-button); color: var(--u-strong); }
+  option { background: #ffffff; color: #3d3d3d; }
+  input[type="checkbox"] { appearance: none; flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 0; border-radius: 5px; background: var(--k-field); box-shadow: inset 0 0 0 2px light-dark(#b4b4b4, #6a6a6a); }
+  input[type="checkbox"]:checked { background: var(--u-accent-bg); box-shadow: none; }
+  input[type="checkbox"]::after { content: ""; box-sizing: border-box; width: 6px; height: 11px; margin-top: -3px; border: solid transparent; border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(42deg); }
+  input[type="checkbox"]:checked::after { border-color: #ffffff; transform: rotate(42deg); }
+  input[type="range"] { appearance: none; height: 24px; overflow: hidden; background: none; border-radius: 0; }
+  /* (Its line: the knob's border image, to both sides, in the accent as far as it has gone.) */
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 0; border-image: linear-gradient(90deg, var(--u-accent-bg) 50%, var(--u-trough) 0) 0 1 / calc(50% - 2px) 100vw / 0 100vw; border-radius: 10px; background: #fcfcfc; box-shadow: 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 2px rgb(0 0 0 / 15%); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--k-fg) 40%, transparent) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 1px; }
+}
+
+/* Every panel of Margin's: a window of the desktop with its header, boxed things, flat buttons. */
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 12px; background: var(--k-page); color: var(--k-fg); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 3px 14px rgb(0 0 0 / 40%); }
+  .ui-bar { align-items: center; min-height: 46px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--u-line); background: var(--u-head); color: var(--u-strong); }
+  .ui-title { flex: 1; min-width: 0; color: var(--u-strong); font: 700 14px/20px var(--k-font); letter-spacing: 0; }
+  .ui-close { flex: none; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 12px; background: var(--k-hover); color: var(--k-fg); }
+  .ui-close:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  .ui-close:active { background: color-mix(in srgb, var(--k-fg) 34%, transparent); }
+  .ui-heading { color: var(--k-muted); font-size: 13px; font-weight: 700; opacity: 1; }
+  .ui-button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--own-button); color: var(--u-strong); font-weight: 600; box-shadow: none; transition: none; }
+  .ui-button:enabled:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .ui-button:enabled:active { background: color-mix(in srgb, var(--k-fg) 22%, var(--own-button)); transform: none; }
+  .ui-main { background: var(--u-go); color: #ffffff; }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--u-go) 88%, #ffffff); color: #ffffff; }
+  .ui-main:enabled:active { background: color-mix(in srgb, var(--u-go) 80%, #000000); }
+  .ui-danger { background: none; color: var(--u-danger); }
+  .ui-danger:enabled:hover { background: color-mix(in srgb, var(--u-danger) 14%, transparent); color: var(--u-danger); }
+  .ui-tool { border-radius: 6px; background: none; color: var(--k-fg); }
+  .ui-tool:enabled:hover { background: var(--k-hover); }
+  .ui-tool:enabled:active { background: var(--k-press); transform: none; }
+  .ui-link { color: var(--u-accent-fg); text-decoration: underline; text-underline-offset: 2px; }
+  /* A joined switch. */
+  .ui-tabs { gap: 0; padding: 0; border-radius: 6px; background: var(--own-button); box-shadow: none; }
+  .ui-tab { border-radius: 6px; background: none; color: var(--k-fg); font-weight: 600; box-shadow: none; }
+  .ui-tab:enabled:hover { background: var(--k-hover); }
+  .ui-tab.ui-on { background: light-dark(#c9c9c9, #5c5c5c); color: var(--u-strong); box-shadow: none; }
+  .ui-field { min-height: 34px; padding: 0 9px; border: 0; border-radius: 6px; outline: none; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--u-strong); }
+  .ui-field:hover { background: var(--k-field); }
+  .ui-field:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--u-orange); }
+  .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+  .ui-main:focus-visible { outline-offset: 2px; }
+  .ui-row { border-radius: 6px; }
+  .ui-card { border: 0; border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); color: var(--k-fg); }
+  .ui-note { color: var(--k-muted); opacity: 1; }
+  .ui-foot { border-color: var(--u-rule); }
+  .ui-switch { flex: none; box-sizing: border-box; width: 46px; height: 26px; padding: 3px; border-radius: 13px; background: var(--u-trough); box-shadow: none; }
+  .ui-switch::after { width: 20px; height: 20px; border-radius: 10px; background: #fcfcfc; box-shadow: 0 2px 2px rgb(0 0 0 / 10%); }
+  .ui-switch.ui-on { background: var(--u-accent-bg); }
 }

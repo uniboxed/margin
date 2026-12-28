@@ -1,0 +1,5 @@
+/* The Boost editor and gallery: a sheet under a header bar, the gallery's own buttons with nothing behind them. */
+@layer margin-boosts {
+  .ui-bar { background: var(--sheet-bar); }
+  aside nav { padding: 0; background: none; box-shadow: none; }
+}

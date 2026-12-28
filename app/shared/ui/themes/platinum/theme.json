@@ -5,11 +5,15 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Windows with ribbed title bars on a desktop, 1999",
-  "description": "Your tabs and the page as two windows on a desktop, with ribbed title bars, bevels and a control strip.",
-  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "description": "A small desktop: your tabs a list window, the page a window of its own, both with ribbed title bars. Spaces are tabs at the bottom edge beside a control strip.",
+  "licence": "Fonts: CC0 1.0, see fonts/LICENSE-Platinum.txt. Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
+  "fonts": [
+    { "family": "Platinum System", "file": "fonts/platinum-system.woff2" },
+    { "family": "Platinum Views", "file": "fonts/platinum-views.woff2" }
+  ],
   "settings": {
-    "sidebarWidth": { "type": "number", "default": 276, "min": 200, "max": 500, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 308, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 500, "sidebarDefault": 276 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 308 }
 }

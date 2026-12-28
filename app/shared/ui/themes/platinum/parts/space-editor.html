@@ -1,0 +1,27 @@
+  <!-- Finder's Get Info: the folder in a well with its sign, the name in a field, the colors, and below a groove what's to be done. -->
+  <template m-part="space-editor">
+    <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
+      <div class="row">
+        <span class="ed-well"><span class="pt-space" aria-hidden="true"><svg class="pt-px" viewBox="0 -.5 16 16" aria-hidden="true"><path class="p-h" stroke-width="1" d="M15 5h1M15 6h1M15 7h1M15 8h1M15 9h1m-1 1h1m-1 1h1m-2 1h2M3 13h12"></path><path class="sf-l" stroke-width="1" d="M2 3h5M2 4h1M7 4h7M2 5h11M2 6h1M2 7h1M2 8h1M2 9h1M2 10h1"></path><path class="sf-m" stroke-width="1" d="M3 4h4M3 6h10M3 7h10M3 8h10M3 9h10M3 10h10"></path><path class="sf-d" stroke-width="1" d="M13 5h1M13 6h1M13 7h1M13 8h1M13 9h1m-1 1h1M2 11h12"></path><path class="sf-n" stroke-width="1" d="M2 2h5M1 3h1M7 3h7M1 4h1M14 4h1M1 5h1M14 5h1M1 6h1M14 6h1M1 7h1M14 7h1M1 8h1M14 8h1M1 9h1M14 9h1M1 10h1m12 0h1M1 11h1m12 0h1M2 12h12"></path></svg></span><input class="emoji" type="text" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false"></span>
+        <input class="name pt-field" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+        <m-for each="editor.colors" as="c">
+          <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+        </m-for>
+      </div>
+      <m-if test="editor.hasProfiles">
+        <button class="theme-choice pt-pop" aria-haspopup="menu" m-action="menu.open" m-arg="profile"><span>{{editor.profileLabel}}</span></button>
+      </m-if>
+      <m-if test="editor.hasThemes">
+        <button class="theme-choice pt-btn" m-action="themes.open" m-arg="{{editor.id}}"><span>{{editor.themeLabel}}</span></button>
+      </m-if>
+      <div class="pt-line"></div>
+      <div class="row actions">
+        <button class="delete pt-btn" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+        <span class="spacer"></span>
+        <button class="pt-btn" m-action="editor.cancel">{{editor.labels.cancel}}</button>
+        <button class="primary pt-btn pt-def" m-action="editor.save">{{editor.labels.save}}</button>
+      </div>
+    </div>
+  </template>

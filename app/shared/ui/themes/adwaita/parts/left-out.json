@@ -1,0 +1,23 @@
+{
+  "sidebar": {
+    "[m-page-toolbar]": "The pane is the same with Margin's toolbar over the page: only its header bar and title change (parts/top.css, parts/title.css)."
+  },
+  "favorites": {
+    ".open": "A favorite that's open looks as the others, as a place in GNOME's sidebar does; the one in front is grey.",
+    "[data-sidebar]": "Their rows have the same place under the header bar wherever the sidebar is.",
+    "[m-page-toolbar]": "Their rows have the same place under the header bar with the page's toolbar too."
+  },
+  "player": {
+    "prefers-reduced-motion": "Nothing in the small player moves."
+  },
+  "bottom": {
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
+  },
+  "library": {
+    "[aria-checked]": "Its colors to choose from are the space editor's (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a tint of the accent on the sheet's own ground, so its words keep their ink.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  }
+}

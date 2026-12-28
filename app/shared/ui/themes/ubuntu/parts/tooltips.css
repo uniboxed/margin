@@ -1,0 +1,12 @@
+/* A name: a black pill of 32 px; the dock's stand beside their icon, everything else's under it. */
+.arcadia.ubuntu m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 32px;
+  padding: 5px 14px; border-radius: 16px; background: rgb(0 0 0 / 90%); color: var(--u-white); box-shadow: none; font: 473 14px/20px var(--k-font); text-align: center; overflow-wrap: anywhere;
+}
+.arcadia.ubuntu m-tool-hint kbd { margin-left: 10px; color: #b4b4b4; font: inherit; white-space: nowrap; }
+.arcadia.ubuntu m-tool-hint:is([m-kind="dock"], [m-kind="dock-end"]) { left: calc(var(--u-dock) + 10px) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: flex-start; }
+.arcadia.ubuntu[data-side="right"] m-tool-hint:is([m-kind="dock"], [m-kind="dock-end"]) { left: auto !important; right: calc(var(--u-dock) + 10px); }
+.arcadia.ubuntu m-tool-hint[m-kind="dock"] { translate: 0 calc(var(--k-tile) / -2 - 22px); }
+.arcadia.ubuntu m-tool-hint[m-kind="dock-end"] { translate: 0 52px; }
+.arcadia.ubuntu m-tool-hint[m-kind="row"] { min-height: 28px; padding: 3px 12px; border-radius: 14px; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.ubuntu m-tool-hint { animation: ubuntu-show 100ms ease-out; } }

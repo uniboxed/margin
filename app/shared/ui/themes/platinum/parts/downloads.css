@@ -1,0 +1,18 @@
+/* What's coming in: Finder's copying box, small, over the bottom edge. */
+@layer margin-downloads {
+  :host { color: var(--o-ink); font: 12px/16px var(--k-font); }
+  ul { gap: 5px; padding: 0; }
+  .ui-card { border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: var(--o-up), var(--o-drop); animation: none; }
+  .ui-card:hover { background: var(--o-hover); }
+  button { border-radius: 0; }
+  .open { grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; padding: 7px 9px 8px; }
+  .open svg { width: 16px; height: 16px; opacity: 1; }
+  .ui-title { font: 12px/16px var(--o-bold); }
+  .ui-note { font: 12px/14px var(--k-font); }
+  .bar { box-sizing: border-box; height: 12px; margin-top: 5px; border: 1px solid #000000; border-radius: 0; background: var(--o-trk); box-shadow: inset 1px 1px var(--o-shade); }
+  .bar i { border-radius: 0; background: var(--o-bar); }
+  .tools { right: 6px; gap: 0; }
+  .ui-tool { width: 24px; height: 22px; }
+  .ui-tool + .ui-tool { margin-left: -1px; }
+  .ui-tool svg { width: 12px; height: 12px; }
+}

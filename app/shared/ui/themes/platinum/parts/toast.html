@@ -1,0 +1,4 @@
+  <!-- Mac OS 9's notice: a small pale-yellow palette at the page's corner that doesn't take the keys and goes by itself. -->
+  <template m-part="toast">
+    <div class="toast-pill pt-pal" role="status" aria-live="polite"><div class="pt-pal-bar"></div><div class="pt-pal-body"><!-- icon: check --><svg class="toast-mark" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action pt-btn" m-action="toast.run">{{toast.action}}</button></m-if></div></div>
+  </template>

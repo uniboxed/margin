@@ -1,0 +1,33 @@
+/* The taskbar's pinned apps. */
+.fluent .margin-sidebar .favorites { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; color: var(--fg); }
+.fluent .favorite-tile { position: relative; flex: 0 1 var(--k-tile); display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); min-width: 24px; height: var(--k-tile); padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--fg); text-decoration: none; cursor: default; }
+.fluent .favorite-tile :is(.avatar, .avatar.app) { width: 24px; height: 24px; border-radius: 4px; object-fit: contain; transition: transform var(--w-fast) var(--w-in); }
+.fluent .favorite-tile .avatar.app { width: 28px; height: 28px; border-radius: 0; }
+.fluent .favorite-tile .avatar.letter { font-size: 13px; }
+.fluent .favorite-tile:hover { background: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%)); }
+.fluent .favorite-tile.active { background: light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 10%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 6%)); }
+.fluent .favorite-tile:active .avatar { transform: scale(.84); }
+.fluent .favorite-tile:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+/* Its mark: a short gray one for an app that's open, the accent's for the one in front. */
+.fluent .favorite-tile::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: light-dark(#868686, #9f9f9f); opacity: 0; transform: scaleX(.375); transition: transform var(--w-fast) var(--w-in); }
+.fluent .favorite-tile.open::after { opacity: 1; }
+.fluent .favorite-tile.active::after { opacity: 1; background: var(--accent); transform: none; }
+/* Away from its address: a badge, as an app that has something to say. */
+.fluent .favorite-tile .drift-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px light-dark(#f7f8fa, #26282c); }
+.fluent .favorite-tile > .fav-sound { all: unset; position: absolute; left: 1px; bottom: 3px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--w-flyout); box-shadow: 0 0 0 1px var(--w-stroke-flyout); color: var(--w-ink); }
+.arcadia.fluent .margin-sidebar .fav-sound svg.k-i { width: 12px; height: 12px; }
+.fluent .fav-sound:not(.muted) .k-off, .fluent .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.fluent .favorite-tile > .fav-sound:hover { background: var(--w-control-hover); }
+.fluent .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--w-focus); }
+.fluent .favorite-tile.muted .avatar { opacity: .6; }
+.fluent .margin-sidebar .favorites.m-drop-into { outline: 2px solid var(--accent); outline-offset: 0; border-radius: 4px; }
+.fluent .favorites-drop { display: none; }
+.fluent:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: absolute; left: calc(100% + 4px); flex: none; width: 128px; height: 40px; } /* (beside the start button, which stays) */
+.fluent .favorites-drop-zone { position: absolute; inset: 1px; box-sizing: border-box; border: 1px dashed var(--muted); border-radius: 4px; background: var(--k-field); }
+.fluent .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--accent); background: var(--k-field-hover); }
+.arcadia.fluent.creating .margin-sidebar .favorites { opacity: .45; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fluent .favorite-tile :is(.avatar, .avatar.app), .fluent .favorite-tile::after { transition: none; } .fluent .favorite-tile:active .avatar { transform: none; } }
+/* Out over the page: as many rows as they need. */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites-drop { position: relative; left: auto; flex: 1 1 0; width: auto; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { flex-wrap: wrap; gap: 2px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .favorite-tile { flex: none; width: 34px; }

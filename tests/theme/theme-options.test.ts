@@ -186,7 +186,9 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
               const told = await page.evaluate(() => { const l = T.rtLayouts().at(-1); return l ? { left: l.left, right: l.right, top: l.top, bottom: l.bottom } : null; });
               ok(told && (['left', 'right', 'top', 'bottom'] as const).every((k) => Math.abs(told[k]! - it.page[k]) <= 2), `${at}: the app was told ${JSON.stringify(told)}, the page is ${JSON.stringify(it.page)} from the edges`);
             }
-            if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
+            // (Over a look's bar along the window's bottom, Windows 7's taskbar.)
+            const foot = o.id === 'gap' ? parseFloat(await page.evaluate(() => T.rtVars(['--k-foot'])?.['--k-foot'] ?? '')) || 0 : 0;
+            if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - foot - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
           }
           if (o.id === 'thinner') await many(false);
