@@ -136,7 +136,8 @@ for (const [name, engine] of ENGINES) {
           // (A look that owns the split may draw it around the pane, in the gap: as wide.)
           if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && !/ 0px 0px 0px 2px/.test(p.panes[1].ring), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
           else {
-            assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            // (KDE Plasma's is a task's in front: a line of 3 px along its top.)
+            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
             assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
           }
         }
