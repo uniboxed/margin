@@ -18,7 +18,7 @@
 export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean, lozenge?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
-  material: { cards: true },
+  material: { strip: true, cards: true },
   pixel: { cards: true },
   blocks: { bar: true, cards: true },
   crowd: { sites: true },

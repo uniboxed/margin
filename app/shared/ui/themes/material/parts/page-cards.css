@@ -1,0 +1,10 @@
+/* What stands in the page's place: Material's filled button for what helps, a text button for the rest. */
+@layer margin-page-cards {
+  .ui-button { height: 40px; min-height: 40px; padding: 0 22px; border: 0; border-radius: 20px; background: var(--primary); color: var(--on-primary); box-shadow: none; font: 600 14px/20px var(--k-font); }
+  .ui-button:enabled:hover { background: color-mix(in srgb, var(--on-primary) 9%, var(--primary)); }
+  .ui-button:enabled:active { border-radius: 12px; }
+  .ui-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  [m-startup-action="skip"] { background: none; color: var(--primary); }
+  [m-startup-action="skip"]:enabled:hover { background: var(--k-hover); }
+  .ui-note { color: var(--on-surface-variant); font: 450 14px/20px var(--k-font); opacity: 1; }
+}
