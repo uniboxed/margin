@@ -46,8 +46,9 @@ const dots = (color: string, size: number, pattern: Chosen['pattern']) => (patte
 
 /** The text and fills on a ground (as a space's background's: dark text on light, light on dark, in the ground's hue). */
 function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> {
-  const [, c, h] = oklchOf(ground);
-  const dark = appearance === 'dark';
+  const [l, c, h] = oklchOf(ground);
+  // (A desktop in the space's own color is deep in light too: light words on it.)
+  const dark = appearance === 'dark' || l < 0.58;
   const fg = dark ? oklch(0.96, Math.min(c, 0.02), h) : oklch(0.26, Math.min(c, 0.05), h);
   const fg2 = dark ? oklch(0.8, Math.min(c, 0.04), h) : oklch(0.45, Math.min(c, 0.06), h);
   const accent = dark ? oklch(0.78, Math.max(Math.min(c, 0.16), 0.08), h) : oklch(0.52, Math.max(Math.min(c, 0.2), 0.1), h);
@@ -112,14 +113,13 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
   nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
-  // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-desk-dark), or Ember's brown.
+  // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-more, and theirs in dark), or Ember's brown.
   beos: {
     space: '#4d85c0',
     draw: (s, a, { tint: t, palette }) => {
-      const dark = a === 'dark', [l] = oklchOf(s);
-      const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36')
-        : dark ? fromOklch(s, { L: Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)), maxC: 0.07 }) : fromOklch(s, { L: Math.min(0.55, Math.max(0.43, 0.19 + l * 0.5)), maxC: 0.1 });
-      return { ground: mix(heldColor(s, t, dark), tintShare(0, t), desk), under: null };
+      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.53, Math.max(0.43, 0.19 + l * 0.5));
+      const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36') : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
+      return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
     },
   },
   dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
