@@ -4,9 +4,9 @@
   "name": "Windows 7",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Shiny glass over a bright desktop",
-  "description": "Glass in your space’s color, shiny buttons and soft blue selections.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: MIT, see icons/LICENSE-FluentIcons.txt",
+  "tagline": "Clear glass over a bright desktop",
+  "description": "Glass in your space’s color, a taskbar with a round button, and Explorer’s panes in between.",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: drawn for Margin, see icons/LICENSE-Margin.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Selawik", "file": "fonts/selawik-regular.woff2", "weight": "400", "unicodeRange": "U+0000-2025, U+2027-FFFD" },
