@@ -1,0 +1,29 @@
+/* The space's name on the display, seven dots high, and how many tabs it has. (Its size and room are found by the option "Space's name".) */
+.dots .margin-sidebar .space-title { position: relative; display: flex; align-items: center; height: var(--k-title-room); padding: 27px 12px 0; color: var(--k-fg); font: 30px/33px var(--matrix); white-space: nowrap; }
+.dots .margin-sidebar .space-title > .emoji { display: none; }
+.dots .margin-sidebar .space-title > .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; }
+.dots .margin-sidebar .dots-count { flex: none; margin: 0 -3px 0 9px; color: var(--k-muted); }
+/* What it can do, in the count's place. */
+.dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { position: absolute; top: 28px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 14px; background: var(--card); color: var(--k-fg); visibility: hidden; }
+.dots .margin-sidebar .title-chevron { right: 38px; }
+.dots .margin-sidebar .title-more { right: 8px; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > :is(.title-chevron, .title-more) { visibility: visible; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .dots-count { visibility: hidden; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .title:not(.m-renaming) { margin-right: 28px; }
+.dots .margin-sidebar .space-title > button:hover { background: var(--k-active); }
+.dots .margin-sidebar .space-title > button:active { background: var(--turned); color: var(--on-turned); }
+.dots .margin-sidebar .space-title > button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.dots .margin-sidebar .title-chevron svg.k-i, .dots .margin-sidebar .space-title .title-more svg.k-i { width: 18px; height: 18px; opacity: 1; }
+.dots .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
+/* Pins folded away: the arrow stays, to say so. */
+.dots .margin-sidebar .title-chevron[aria-expanded="false"] { visibility: visible; right: 8px; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .title-chevron[aria-expanded="false"] { right: 38px; }
+.dots .margin-sidebar .space-title:has(> .title-chevron[aria-expanded="false"]) > .dots-count { display: none; }
+.dots .margin-sidebar .space-title:has(> .title-chevron[aria-expanded="false"]) > .title:not(.m-renaming) { margin-right: 28px; }
+.dots .margin-sidebar .space-title > .m-renaming[contenteditable][contenteditable] ~ :is(.dots-count, button) { display: none; }
+.dots .margin-sidebar .space-title.m-drop-into { background: var(--k-active); }
+.dots[m-starting] .space-title > .title { color: transparent; background: none; }
+.dots[m-starting] .dots-count { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .margin-sidebar .title-chevron svg.k-i { transition: transform 160ms var(--d-out); }
+}
