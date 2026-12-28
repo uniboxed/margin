@@ -26,6 +26,10 @@
 .gray .margin-sidebar .top .reload { margin-left: 3px; }
 .gray .margin-sidebar .top .keep-open { grid-area: 1 / 4 / 2 / 5; z-index: 1; justify-self: end; width: 20px; height: 18px; margin-right: 66px; }
 .gray .margin-sidebar .top .keep-open:focus-visible { outline-offset: -3px; }
+/* At the left it takes the icon's place in the title bar: the corner it has in the toolbar, so a second press meets it. */
+.gray:not([data-side="right"]) .margin-sidebar .top .keep-open { grid-column: 1; justify-self: start; margin: 0 0 0 3px; }
+.gray:not([data-side="right"]) .side-caption { padding: 0 70px 0 28px; }
+.gray:not([data-side="right"]) .margin-sidebar .top > .spacer { inset: 0 66px auto 26px; }
 .arcadia.gray .margin-sidebar .top svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .arcadia.gray .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.gray .margin-sidebar .top .nav.loading > .nav-reload { display: none; }
 .arcadia.gray[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }

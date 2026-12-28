@@ -29,6 +29,9 @@
 .gray .launcher .settings:not(.open) .settings-summary { padding: 0; }
 .gray .launcher .settings.open .settings-slot { display: block; padding: 0 10px 10px; }
 .gray .brief-sheet .sheet-scroll { padding: 12px; }
+/* (Margin's own rules for the Brief's page, not for a caption.) */
+.gray .g-cap.brief-page { overflow: visible; }
+.gray .g-cap.brief-page > * { max-width: none; margin-inline: 0; letter-spacing: normal; }
 /* No room for both: the icons in rows over the windows. */
 @media (max-width: 860px) {
   .gray .launcher { flex-direction: column; align-items: stretch; gap: 8px; }

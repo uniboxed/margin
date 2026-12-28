@@ -31,17 +31,28 @@ The model is Windows 95 as it shipped in August 1995, drawn anew: no artwork, ic
 |---|---|
 | top, address | a window's caption with the page's icon and title, its three buttons at the right end (the last two points apart), gray while another app is in front; Explorer's toolbar with its Address field; out over the page the sidebar is a window of its own |
 | favorites, title, rows | Explorer's tree: three branches, dotted lines, boxes with + and −, a scroll bar when it's needed |
-| bottom | the taskbar: a button that opens a menu upward, a button for each space, a sunken field at the end |
+| bottom | the taskbar: a button that opens a menu upward, a button for each space, the tray at the end with the clock; while files come in, blocks along the Library's button |
 | palette | Run, over Find's list with its columns |
 | menu, tooltips | the system's own; access letters underlined, a black arrow for a list; + opens the taskbar button's menu, large icons beside a band with the name |
-| prompt, notice | a message box over the screen dithered as Shut Down had it; a small box with the bubble |
+| prompt, notice | a message box over the screen dithered as Shut Down had it; a small window with the bubble at the page's lower corner |
 | toast, update | a yellow tip; a button that opens to a window |
-| settings, settings-form | a property sheet on the desktop, with Display Properties' monitor, group boxes, check boxes, spin boxes |
+| settings, settings-form | a property sheet on the desktop, with Display Properties' monitor, group boxes with their names in the line, check boxes before their words, spin boxes; its search at the foot, across from Close |
 | launcher | the desktop with its icons, Run and a list open on it |
 | loader, progress | the Copying box, a sheet flying out of a folder, blocks along a bar; an hourglass at the start |
-| library | a folder window: large icons at the left, a list at the right; Spaces as windows on the desktop |
+| library, library-panels, activity | Explorer's two panes, each with its name over it: large icons at the left, a list at the right; Spaces as windows on the desktop, moved by their captions |
 | player | CD Player: green letters on black, raised buttons |
 | space-editor, create-space | a small properties box in the tree; a wizard's page |
 | picker | the Color box: basic colors, the matrix, trackbars, option buttons |
 | preview, quick-bar, split | child windows with captions |
-| site-panel, page-toolbar | a small window with a toolbar; Explorer's toolbar |
+| site-panel, page-toolbar | a small window with a caption, a toolbar and etched headings; Explorer's toolbar |
+| downloads, page-cards | the Copying box, small, its blocks always as wide; its words on the desktop white |
+| easels, boosts | a paint program's window, its tools a raised box; a box of tools with its caption |
+| theme-store, try-bar | a property sheet's tabs over a white list of pictures; a small raised box |
+| icon-picker | Character Map: a field, a white grid, a row of buttons |
+
+## What it says to surfaces outside its page
+
+The `--own-*` tokens in `look.css`: the face, the edges' light and dark sides, the navy caption, square corners. The question at
+⌘Q, picture in picture and Ask are drawn from them by Margin. `margin-controls` and `margin-panels` give every panel the same
+buttons, fields, lists, scroll bars and check boxes; the icons' colors are there too, as no other sheet reaches a panel, and
+as `fill` in `icons.svg`, for those drawn as images (the command bar's).
