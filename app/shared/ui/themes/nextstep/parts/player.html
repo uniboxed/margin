@@ -8,6 +8,7 @@
         <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">
           <button class="mini-dismiss nx-wb" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
           <button class="mini-info" title="{{track.title}}" aria-label="Jump to playing media" m-action="media.focus">
+            <m-if test="track.artwork"><img class="mini-art" alt="" m-icon="{{track.artwork}}"></m-if>
             <span class="mini-title">{{track.title}}</span>
             <m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if>
           </button>
