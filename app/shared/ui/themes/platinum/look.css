@@ -298,7 +298,7 @@
   select:hover { background: var(--o-updown), var(--o-hover); }
   select:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
   input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0; border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
-  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]::after { content: ""; position: absolute; inset: -6px; border: 0; background: none; transform: none; }
   input[type="checkbox"]:checked { background: var(--o-tick), var(--o-face); }
   input[type="range"] { appearance: none; height: 20px; border: 0; background: var(--o-line-1) 0 7px / 100% 1px no-repeat, var(--o-line-1) 0 12px / 100% 1px no-repeat, linear-gradient(var(--o-a2), var(--o-a2)) 0 8px / 100% 4px no-repeat; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 11px; height: 16px; border: 1px solid #000000; border-radius: 0; background: repeating-linear-gradient(90deg, var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 5px 7px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }

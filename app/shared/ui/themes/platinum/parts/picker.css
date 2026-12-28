@@ -10,7 +10,8 @@
   .pm button { width: 28px; height: 24px; margin-left: -1px; border-radius: 0; }
   .presets { gap: 6px; }
   .presets .nav { width: 20px; height: 20px; border-radius: 0; }
-  .swatches button { box-sizing: border-box; width: 19px; height: 17px; border: 1px solid #000000; border-radius: 0; box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); }
+  .swatches button { position: relative; box-sizing: border-box; width: 19px; height: 17px; border: 1px solid #000000; border-radius: 0; box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); }
+  .swatches button::after { content: ""; position: absolute; inset: -4px; }
   .swatches button[aria-checked="true"] { outline: 2px solid var(--o-ring); outline-offset: 1px; box-shadow: none; }
   .slider { height: 32px; border: 1px solid #000000; border-radius: 0; background: var(--o-well); box-shadow: var(--o-sunk); }
   .slider path { stroke-linecap: butt; stroke-width: 2; }

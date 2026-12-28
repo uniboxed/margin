@@ -45,7 +45,7 @@
 .platinum .title { white-space: nowrap; }
 .platinum :is(.tab, .pin, .folder-toggle, .split-pane-btn) > .title { flex: 0 1 auto; min-width: 0; padding-top: 1px; overflow: hidden; text-overflow: ellipsis; }
 .platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > :is(.avatar, .avatar.app) { margin: 0; flex: none; width: var(--k-icon, 16px); height: var(--k-icon, 16px); border-radius: 0; }
-.platinum .avatar.letter { display: grid; place-items: center; background: var(--letter, var(--o-a3)); color: #ffffff; font: 12px/16px var(--o-bold); }
+.platinum .avatar.letter { display: grid; place-items: center; background: color-mix(in srgb, var(--letter, var(--o-a3)) 70%, #000000); color: #ffffff; font: 12px/16px var(--o-bold); }
 /* Under the pointer: the accent's pale tone, with a box to close it by. Pressed: that and the chip at once. */
 .platinum :is(.tab, .pin, .folder):hover { background: var(--o-hover); }
 /* In front: the icon darkened and the name alone on its chip, as wide as the name. */

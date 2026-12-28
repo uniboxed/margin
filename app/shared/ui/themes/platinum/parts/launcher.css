@@ -42,6 +42,6 @@
 @media (max-width: 860px) { .platinum .pins-tiles { display: none; } .platinum .launcher { padding-right: 30px; } }
 /* The Brief: one window, as wide as is read well. */
 .platinum .brief-page { padding: 14px 18px; overflow: auto; background: var(--o-pane); scrollbar-width: none; }
-.platinum .brief-page header > span { color: var(--o-sub); }
+.platinum .brief-page header > span { color: var(--o-sub); opacity: 1; letter-spacing: 0; text-transform: none; }
 .platinum .brief-page h1 { margin: 0 0 10px; font: 24px/32px var(--o-bold); }
 .arcadia.platinum.newtab:has(.brief-page) .card-edge { box-shadow: 0 0 0 1px var(--o-line), 1px 1px 0 1px var(--o-hi), -1px 0 0 1px var(--o-lo2), 0 0 0 4px var(--o-frame), 1px 1px 0 4px var(--o-lo2), -1px 0 0 4px var(--o-hi), 0 0 0 6px var(--o-line); clip-path: none; }

@@ -25,6 +25,7 @@
 .arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .top .nav { display: none; }
 /* With Margin's toolbar over the page there's no strip: the sidebar's button is on the page's bar, beside its box. */
 .arcadia.platinum[m-page-toolbar] .top .keep-open { top: 3px; left: calc(100% - var(--strip) + 15px + var(--card-shift)); width: 20px; height: 16px; background: var(--o-frame); }
+.arcadia.platinum[m-page-toolbar] .top .keep-open::after { content: ""; position: absolute; inset: -2px -3px; }
 .arcadia.platinum[m-page-toolbar] .top .toggle-icon { width: 12px; height: 12px; }
 /* Out over the page, or as narrow as the sidebar: on the strip in the list's window. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { --strip: 0px; right: 0; height: 60px; }
