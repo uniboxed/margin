@@ -1,8 +1,8 @@
 /* Tiles beside each other: a gap of wallpaper between them, a quiet border round each, the accent's round the one with the
-   keys. The whole gap moves them: a 2 pt line in it under the pointer. (No picture can lie under the pages: the gap has the
+   keys. The whole gap moves them: a short 2 pt line in it, all of it under the pointer. (No picture can lie under the pages: the gap has the
    evening sky, and the ridges as bands at their height in the window.) */
-.arcadia.omarchy { --m-split-gap: calc(var(--frame-inset) + 4px); --pane-shadow: 0 0 0 2px var(--o-idle), var(--o-edge); }
-.arcadia:where(.omarchy) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
+.arcadia.omarchy { --m-split-gap: calc(var(--frame-inset) + 4px); --pane-shadow: 0 0 0 2px var(--o-idle), 0 0 0 2px var(--o-bg), var(--o-edge); --o-gap: color-mix(in srgb, var(--frame) 78%, var(--o-bg)); }
+.arcadia:where(.omarchy) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--o-gap); --folder-tint: var(--space-shown); }
 .arcadia:where(.omarchy) m-pane[m-focused] { box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); }
 .arcadia.omarchy:has(> .page[m-split]) .card-edge { box-shadow: none; }
 /* (The wallpaper leaves the panes' outer borders clear too; the gap goes on between them there.) */
@@ -12,11 +12,13 @@
 .arcadia:where(.omarchy):not([m-background])[m-page-toolbar] m-divider[m-axis="row"] { box-shadow: 0 2px var(--o-r4); }
 .arcadia:where(.omarchy):not([m-background])[m-page-toolbar] m-divider[m-axis="row"]::before { box-shadow: 0 -2px var(--o-w1); }
 .arcadia:where(.omarchy):not([m-background]) m-divider[m-axis="column"] { box-shadow: -2px 0 var(--o-w3), 2px 0 var(--o-w3); }
-.arcadia:where(.omarchy) m-divider { background: var(--frame); }
-.arcadia:where(.omarchy):not([m-background]) m-divider { background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-r1) 0 73%, var(--o-r2) 0 82%, var(--o-r3) 0 93%, var(--o-r4) 0) fixed var(--frame); }
-.arcadia:where(.omarchy) m-divider::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: transparent; }
-.arcadia:where(.omarchy) m-divider[m-axis="column"]::after { inset: calc(50% - 1px) 0; }
-.arcadia:where(.omarchy) m-divider:is(:hover, [m-dragging])::after { background: var(--o-accent); }
+/* (A little of the tiles' ground in it: the accent's border is seen beside it in the dark too.) */
+.arcadia:where(.omarchy) m-divider { background: var(--o-gap); }
+.arcadia:where(.omarchy):not([m-background]) m-divider { background: linear-gradient(var(--o-w1), var(--o-w2) 30%, var(--o-w3) 51%, var(--o-w4) 67%, var(--o-r1) 0 73%, var(--o-r2) 0 82%, var(--o-r3) 0 93%, var(--o-r4) 0) fixed var(--o-gap); }
+.arcadia:where(.omarchy) m-divider::after { content: ""; position: absolute; inset: calc(50% - 12px) calc(50% - 1px); background: var(--o-fg); opacity: 0.45; }
+.arcadia:where(.omarchy) m-divider[m-axis="column"]::after { inset: calc(50% - 1px) calc(50% - 12px); }
+.arcadia:where(.omarchy) m-divider:is(:hover, :focus-visible, [m-dragging])::after { inset: 0 calc(50% - 1px); background: var(--o-accent); opacity: 1; }
+.arcadia:where(.omarchy) m-divider[m-axis="column"]:is(:hover, :focus-visible, [m-dragging])::after { inset: calc(50% - 1px) 0; }
 .arcadia:where(.omarchy) m-divider:focus-visible::after { background: var(--o-fg); }
 .arcadia:where(.omarchy) m-divider > m-band-title { right: auto; max-width: calc(50% - 46px); box-sizing: border-box; padding: 2px 8px; background: var(--o-bg); color: var(--o-fg); font: 400 12px/16px var(--k-font); opacity: 1; }
 .arcadia:where(.omarchy) m-pane > m-pane-open { border-radius: 0; background: var(--o-bg); box-shadow: inset 0 0 0 1px var(--o-line); color: var(--o-fg); opacity: 1; }

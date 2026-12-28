@@ -78,6 +78,7 @@
 
 /* Being named: the name marked as a terminal marks what's chosen. */
 :where(.omarchy) .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn):has(> .m-renaming, > .folder-toggle > .m-renaming) { --row: var(--o-hover); }
+:where(.omarchy) .margin-sidebar :is(.tab, .pin).active:has(> .m-renaming) { --row: var(--o-cur); }
 :where(.omarchy) .margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: var(--o-accent); --mark-fg: var(--o-bg); caret-color: var(--o-fg); text-overflow: clip; }
 :where(.omarchy) .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-count) { visibility: hidden; }
 
@@ -158,7 +159,7 @@
 :where(.omarchy) .margin-sidebar .scroll-jump:active { background: var(--o-press); }
 :where(.omarchy) .scroll-jump.up { top: 4px; }
 :where(.omarchy) .scroll-jump.down { bottom: 4px; }
-:where(.omarchy) .margin-sidebar .scroll-jump[hidden], :where(.omarchy) .m-dragging .scroll-jump, :where(.omarchy) .m-swipe-ghost .scroll-jump { display: none; }
+:where(.omarchy) .margin-sidebar .scroll-jump[hidden], .m-dragging:where(.omarchy) .scroll-jump, :where(.omarchy) .m-swipe-ghost .scroll-jump { display: none; }
 :where(.omarchy) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
 :where(.omarchy) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--o-line); opacity: 0; transition: opacity 160ms var(--ease); }
 :where(.omarchy) .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 60ms; }
