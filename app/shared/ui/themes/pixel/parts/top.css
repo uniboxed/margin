@@ -19,7 +19,9 @@
 .pixel:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
 .pixel .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: calc(var(--pad) - 4px); }
 .pixel:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
-.pixel[data-side="right"] .library > .window-controls { left: auto; right: 34px; }
+.pixel[data-side="right"] .library > .window-controls { left: auto; right: 60px; }
+/* (The window is moved by the Library's own corner then, library.css: the row's place for it lies under the Library.) */
+.pixel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { align-self: center; height: 0; }
 .pixel .margin-sidebar .top .spacer { align-self: stretch; height: 28px; }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button) { position: relative; flex: 0 1 28px; min-width: 20px; display: grid; place-items: center; height: 28px; padding: 0; border-radius: 0; background: none; color: var(--fg); }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button)::before { content: none; }

@@ -4,6 +4,7 @@
     <aside class="library" aria-label="Library" m-swipe="spaces">
       <!-- (Where the sidebar has them, not moving as the Library comes over it.) -->
       <!-- look: controls -->
+      <m-drag-region class="px-drag"></m-drag-region>
       <nav class="lib-rail" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
           <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">

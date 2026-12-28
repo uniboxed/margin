@@ -4,6 +4,9 @@
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .pixel[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
 .pixel .lib-rail { position: absolute; left: 12px; top: 48px; bottom: 56px; width: 110px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(2px, 1vh, 10px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Beside the window's buttons, over the rail: a drag there moves the window. */
+.pixel .px-drag { position: absolute; left: 78px; top: 0; width: 46px; height: 44px; }
+.pixel[data-side="right"] .px-drag { left: auto; right: 0; width: 56px; }
 .pixel .lib-section { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 110px; height: clamp(50px, calc(12vh - 8px), 76px); padding: 0; border-radius: 0; background: none; color: var(--fg); }
 .pixel .library .lib-section .li.k-i { width: 36px; height: 36px; }
 .pixel .lib-label { font-size: 15px; line-height: 18px; white-space: nowrap; }
