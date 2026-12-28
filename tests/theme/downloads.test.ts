@@ -93,7 +93,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 
       await t.test('the sidebar away: a toast, with no name', async () => {
         await page.mouse.move(800, 300); // (off the sidebar: it stays out while it's pointed at)
-        await page.evaluate(() => { T.rtSettings({ sidebarPinnedOpen: false }); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' }); });
+        await page.evaluate(() => { Object.assign((window as any).__rt.host, { pageOutside: false, sidebarDocked: false }); T.rtSettings({ sidebarPinnedOpen: false }); });
         await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'hidden');
         await say({ id: 'e', title: 'Secret.pdf', state: 'running', size: 1 });
         assert.equal(await page.evaluate(() => (window as any).__rt.runtime.vm.toast?.text), 'Downloading…');
