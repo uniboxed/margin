@@ -24,7 +24,7 @@
 .arcadia.adwaita .site-tiles [data-tool=pin] svg { width: 10px; height: 10px; }
 .arcadia.adwaita .site-card button.site-setting { gap: 12px; height: 50px; margin: 0; padding: 0 12px; border-radius: 0; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); color: inherit; line-height: 18px; box-shadow: inset 0 -1px light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%)); }
 .arcadia.adwaita .site-card button.site-setting:first-of-type { border-radius: 12px 12px 0 0; }
-.arcadia.adwaita .site-card button.site-setting:last-of-type { border-radius: 0 0 12px 12px; box-shadow: none; }
+.arcadia.adwaita .site-card button.site-setting:not(:has(~ .site-setting:not([hidden]))) { border-radius: 0 0 12px 12px; box-shadow: none; }
 .arcadia.adwaita .site-setting > * { pointer-events: none; }
 .arcadia.adwaita .site-setting small { padding: 0; opacity: 1; color: var(--k-surface-muted); font-size: 12px; line-height: 16px; }
 .arcadia.adwaita .site-setting svg { box-sizing: border-box; width: 16px; height: 16px; padding: 0; background: none; color: inherit; }
@@ -43,3 +43,11 @@
 .arcadia.adwaita m-site-panel button:enabled:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .arcadia.adwaita m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--link); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.adwaita m-site-panel { animation: adwaita-in 150ms var(--out); } }
+/* (Said once more in its block, which is over the sheet: a pin that's in is the accent's.) */
+@layer margin-site-panel {
+  .ui-tool[data-tool="pin"] { border-radius: 50%; background: none; }
+  .ui-tool[data-tool="pin"].ui-on { background: none; color: var(--link); }
+  .site-tiles [data-tool="pin"] { background: light-dark(#e0e0e3, #55555a); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
+  .site-actions .ui-button, .site-tiles .ui-button { height: 40px; padding: 0; }
+}

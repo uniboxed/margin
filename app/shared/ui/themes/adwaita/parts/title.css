@@ -2,7 +2,7 @@
    it's lifted there from the list and slides with it. Out over the page it's a heading over the list. */
 .adwaita .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; height: 34px; padding: 0 0 0 10px; color: var(--fg); font-size: 14px; font-weight: 700; }
 .adwaita .margin-sidebar .space-title .emoji, .adwaita .margin-sidebar .space-title.iconless .emoji { display: none; }
-.adwaita .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .space-title .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; }
 .adwaita .margin-sidebar .space-title .title-more { margin-left: auto; }
 .adwaita .margin-sidebar .space-title .title-chevron { order: 1; width: 24px; height: 24px; margin-left: 2px; border-radius: 50%; opacity: 0; }
@@ -13,6 +13,7 @@
 .adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more):active { background: var(--press); }
 .adwaita .margin-sidebar .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .margin-sidebar .space-title svg { pointer-events: none; }
+.adwaita .margin-sidebar .adw-menu { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @media (prefers-reduced-motion: no-preference) { .adwaita .margin-sidebar .title-chevron svg { transition: transform 200ms var(--out); } .adwaita .margin-sidebar .space-title .title-chevron { transition: opacity 150ms var(--out); } }
 
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { position: absolute; z-index: 3; left: 35px; right: 1px; top: calc(-1 * (var(--fav-h) + 41px)); padding: 0; pointer-events: none; }

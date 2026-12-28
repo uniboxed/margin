@@ -40,3 +40,6 @@
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address .hint { font-weight: 700; }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-tools { top: 6px; right: 0; opacity: 1; visibility: visible; }
 .arcadia.adwaita[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .address-bar .address-tools { right: calc(var(--tools-width) + 4px); }
+/* (In a browser's own window there are no window buttons: Reload and New Tab are the bar's end.) */
+.adwaita .margin-sidebar:has(> .top > .window-controls:empty) { --tail: 94px; --controls: 0px; --k-address: calc(100vw - var(--width) - 175px); }
+.arcadia.adwaita[data-side="right"] .margin-sidebar:has(> .top > .window-controls:empty) { --tail: 88px; --controls-r: 0px; --k-address: calc(100vw - var(--width) - 169px); }

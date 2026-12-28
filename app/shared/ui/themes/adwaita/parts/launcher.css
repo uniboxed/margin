@@ -11,7 +11,7 @@
 .adwaita .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 12px; }
 .adwaita .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 12px; outline: none; }
 .adwaita .launcher .tile .avatar { box-sizing: border-box; width: 100%; height: 74px; padding: 21px 0; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); object-fit: contain; }
-.adwaita .launcher .tile img.avatar.app { padding: 15px 0; }
+.adwaita .launcher .tile img.avatar.app { width: 100%; height: 74px; margin: 0; padding: 17px 0; border-radius: 12px; }
 .adwaita .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; color: var(--letter, var(--link)); font-size: 26px; font-weight: 800; }
 .adwaita .launcher .tile:hover .avatar { background: light-dark(#f5f5f6, #414146); }
 .adwaita .launcher .tile:active .avatar { background: light-dark(#e9e9eb, #4b4b50); }

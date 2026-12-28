@@ -17,7 +17,7 @@
 .adwaita .mini-btn:disabled { opacity: .3; pointer-events: none; }
 .adwaita .mini-btn:not(.muted) .k-off, .adwaita .mini-btn.muted .k-i:not(.k-off) { display: none; }
 .adwaita .mini-dismiss { position: absolute; z-index: 1; top: 8px; right: 8px; width: 24px; height: 24px; background: var(--k-field); }
-.adwaita .mini-dismiss svg.k-i { width: 11px; height: 11px; }
+.arcadia.adwaita .margin-sidebar .mini-dismiss svg.k-i { width: 11px; height: 11px; }
 .adwaita .mini-dismiss:hover { background: var(--k-field-hover); }
 .adwaita .mini-card :is(.mini-info, .mini-btn):hover { background: var(--k-hover); }
 .adwaita .mini-card button:active { background: var(--k-press); }

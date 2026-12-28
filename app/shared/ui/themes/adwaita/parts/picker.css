@@ -42,7 +42,7 @@
 .adwaita .adw-picker .ap-btn.suggested { flex: 1; background: var(--fill); color: #ffffff; }
 .adwaita .adw-picker .ap-btn.suggested:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
 .adwaita .adw-picker footer { display: flex; gap: 12px; }
-.adwaita .adw-picker footer .ap-btn { flex: 1 1 0; }
+.adwaita .adw-picker footer .ap-btn { flex: 1 1 0; padding: 0 4px; }
 .adwaita .adw-picker m-picker-slider { flex: 1 1 60px; min-width: 60px; height: 24px; color: var(--fill); }
 .adwaita .ap-row .ap-name:has(+ m-picker-slider) { flex: 0 0 92px; }
 .adwaita .adw-picker m-picker-slider [m-track] { height: 6px; border-radius: 3px; background: light-dark(rgb(0 0 6 / 15%), rgb(255 255 255 / 16%)); }

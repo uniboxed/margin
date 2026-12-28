@@ -96,6 +96,8 @@
   --own-bar: light-dark(#ffffff, #2e2e32);
   --own-on-bar: light-dark(#333338, #ffffff);
 }
+/* (With Margin's toolbar over the page, that's its header bar: flush too.) */
+.arcadia.adwaita[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 0px; --card-inset: 0px; --card-far: 0px; }
 .arcadia.adwaita[data-side="right"] { --side-l: 0px; --side-r: var(--width); --tail: 88px; --k-last: var(--width); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.adwaita {
@@ -148,7 +150,7 @@
   .ui-field, .ui-select { min-height: 34px; border: 0; border-radius: 9px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: none; }
   .ui-field:hover, .ui-select:hover { background: var(--k-field-hover); }
   .ui-field:focus, .ui-field:focus-within { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
-  .ui-card { border: 0; border-radius: 12px; background: var(--k-page-card); color: var(--k-surface-fg); box-shadow: var(--card-shadow); }
+  .ui-card { border: 0; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
   .ui-note { color: var(--k-surface-muted); font-size: 12px; opacity: 1; }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-link:focus-visible, .ui-row:focus-visible, .ui-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 }
@@ -157,4 +159,34 @@
   input[type="checkbox"] { accent-color: var(--fill); }
   input[type="range"] { accent-color: var(--fill); }
   ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+@layer margin-try-bar {
+  .ui-window { padding: 6px 6px 6px 18px; border: 0; border-radius: 23px; background: #505053; color: #ffffff; box-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%); }
+  .ui-title { color: #ffffff; font-weight: 700; }
+  .ui-button { border-radius: 17px; background: rgb(255 255 255 / 10%); color: #ffffff; }
+  .ui-button:hover { background: rgb(255 255 255 / 15%); }
+  .ui-main { background: var(--fill); color: #ffffff; }
+}
+@layer margin-page-cards {
+  .ui-button { min-height: 44px; padding-inline: 32px; border-radius: 22px; }
+}
+/* (Its places with no track under them: the one shown is grey, as a flat toggle's.) */
+@layer margin-activity {
+  .ui-title { font-size: 14px; font-weight: 700; }
+  .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
+  .ui-main { max-width: 100%; height: auto; padding: 7px 12px; white-space: normal; }
+}
+@layer margin-library-panels {
+  .ui-title { flex: 1; font-size: 14px; font-weight: 700; text-align: center; }
+  .ui-row { border-radius: 9px; }
+}
+@layer margin-theme-store {
+  .groups .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
+  .groups .ui-tab { border-radius: 9px; }
+}
+@layer margin-easels {
+  .ui-bar { background: var(--header); }
+}
+@layer margin-boosts {
+  .ui-bar { background: var(--header); }
 }
