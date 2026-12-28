@@ -56,7 +56,7 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, omarchy: 10 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6 };
 const MOST_GAP = 28;
@@ -64,7 +64,7 @@ const MOST_GAP = 28;
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'omarchy']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
@@ -74,7 +74,7 @@ const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks',
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** No space's color in the ground these start with. */
-const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
+const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 
 /** The key an option is kept under. */
 export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
@@ -92,7 +92,7 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
     if (scheme) add('scheme', 'Light or dark', 'choice', { choices: pick('Automatic', ['light', 'Light'], ['dark', 'Dark'])([]), help: 'A space with a light or dark of its own keeps it.' });
     for (const o of ownOptions(id)) {
       add(o.id, o.name, o.kind ?? 'choice', { ...(o.help && { help: o.help }), choices: o.choices.map(({ value, name }) => {
-        const paint = value === null ? null : painted(id, { palette: value });
+        const paint = value === null ? null : painted(id, { [o.id]: value });
         return { value, name, ...(o.sample && { colors: o.sample.map((c) => paint?.(c) ?? c) }) };
       }) });
     }
@@ -242,6 +242,8 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       const strong = own ? under(own, 0.5) : 'color-mix(in srgb, var(--space-color) 78%, #000)';
       if (id === 'blocks') on(['--blue'], () => strong);
       if (id === 'luna') on(['--k-active'], () => strong);
+      // (Its one accent, as a border, as words and under them: dark enough on its light, light enough on its dark.)
+      if (id === 'omarchy') on(['--o-accent', '--o-ink', '--o-block'], () => accentOn(own));
     } else {
       on(['--accent'], () => own ?? 'var(--space-shown)');
       on(['--on-accent'], (v) => (own ? onto(own) : v));
@@ -272,6 +274,13 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     }
   }
   return out;
+}
+
+/** An accent to be read on a light and on a dark ground: `own`, else the space's color. */
+function accentOn(own: string | null): string {
+  if (!own) return 'light-dark(oklch(from var(--space-color) min(l,.48) min(c,.15) h),oklch(from var(--space-color) max(l,.76) min(c,.14) h))';
+  const [l, c, h] = oklchOf(hexToRgb(own)!);
+  return `light-dark(${rgbToHex(oklch(Math.min(l, 0.48), c, h))},${rgbToHex(oklch(Math.max(l, 0.76), Math.min(c, 0.14), h))})`;
 }
 
 /** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. */
