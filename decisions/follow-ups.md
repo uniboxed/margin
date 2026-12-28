@@ -69,7 +69,8 @@ Things to revisit. Remove an item once it's done.
   ⌘-click still show that browser's own window for about 0.2 s, and in Brave bring its last windows back
   (decisions/2026-12-27-a-pages-new-tab-in-chromium.md). Any other new tab no longer does.
 - **The browser's own window at ⌘,**: seen for about 50 ms before its settings are in Margin's small one (Brave, 2026-12-27; Chrome's way is the same).
-- **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
+- **The browser's find bar (⌘F) half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27): seen through Margin's toolbar since
+  2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
 - **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
