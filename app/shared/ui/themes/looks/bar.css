@@ -1,8 +1,8 @@
 /* A bar across the window over the page (De Stijl, Fluent, Adwaita, Carbon, shadcn, Aqua, Aero, Luna, Chicago): Arcadia's own
    top row and address, laid out over the window while the sidebar is docked. Hidden, out over the page, or with
    Margin's toolbar over the page on, there's no bar: both are back in the sidebar, as in Arcadia, and the page takes
-   the room. A look says how tall it is (--k-bar), with a title bar over it (--k-caption) and a taskbar at the bottom
-   (--k-foot) if it has them, and where the address starts and ends. */
+   the room. A look says how tall it is (--k-bar), with a title bar over it (--k-caption) if it has one, and where the
+   address starts and ends. A bar across the window's bottom beside it (--k-foot): looks/across.css. */
 .arcadia.look-bar {
   --k-bar: 48px;
   --k-caption: 0px;
@@ -109,10 +109,3 @@
 .arcadia.look.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
 .arcadia.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot) { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
 .arcadia.look-bar.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot, .resizer) { visibility: hidden; }
-
-/* The taskbar (Luna, Chicago): Arcadia's bottom row across the window, under the page too. */
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) :is(.page, .card-edge, .launcher-slot, .page-loader) { bottom: calc(var(--card-inset) + var(--k-foot)); }
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-bottom: var(--k-foot); }
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {
-  position: absolute; z-index: 2; left: var(--k-x); bottom: 0; width: 100vw; height: var(--k-foot); margin: 0; opacity: 1; visibility: visible;
-}
