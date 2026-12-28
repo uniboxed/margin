@@ -1,5 +1,5 @@
 /* A small tile with the text's border: the name, and its key in muted type. */
-.arcadia m-tool-hint { position: fixed; z-index: 2147483632; display: flex; align-items: center; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 32px; padding: 4px 10px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); color: var(--o-fg); font: 400 12px/18px var(--k-font); overflow-wrap: anywhere; pointer-events: none; }
+.arcadia m-tool-hint { position: fixed; z-index: 2147483632; display: flex; align-items: center; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 32px; padding: 4px 10px; border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 12px/18px var(--k-font); overflow-wrap: anywhere; pointer-events: none; }
 .arcadia m-tool-hint kbd { margin-left: 14px; opacity: 1; color: var(--o-muted); font: inherit; white-space: nowrap; }
 .arcadia m-tool-hint kbd + kbd { margin-left: 0; }
 .arcadia m-tool-hint[m-kind="row"] { min-height: 28px; padding: 2px 10px; }
