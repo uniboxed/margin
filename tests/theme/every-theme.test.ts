@@ -107,7 +107,10 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               ['with the page\'s toolbar', { pageToolbar: true }, [1280, 800], null],
               ['with the Library', {}, [1280, 800], () => stage.run('library.open')],
               ['the sidebar out over the page', over, [1280, 800], async () => { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }],
-              ['a window as wide as the sidebar', {}, [268, 700], () => stage.host({ pageOutside: true, sidebarDocked: true })],
+              ['a window as wide as the sidebar', {}, [268, 700], async () => {
+                await stage.host({ pageOutside: true, sidebarDocked: true });
+                await page.locator('.notice').evaluate((e) => e.closest('.arcadia')!.setAttribute('m-sidebar-fixed', '')); // (as the app marks it: host/overlay.ts followOutside)
+              }],
             ] as const) {
               await stage.mount({ settings, size: [...size], ui: { notice } });
               await act?.();
