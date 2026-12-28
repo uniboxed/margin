@@ -552,10 +552,10 @@ func preparedBrowserTests(_ library: Library) {
         r.w.after(30) { halfway = r.w.front }
         r.run { _ = library.perform("newTab", ["windowId": 1, "url": "https://prompt.example/"]) }
         let pid = r.w.pid(FakeHostWorld.safari)
-        check("a Safari that asks something as it starts, never answered: in front with it, no window asked of its copy, a hint in the requesting window",
+        check("a Safari that asks something as it starts, never answered: in front with it, no window asked of its copy, its card in the requesting window with why",
               halfway == pid && r.session.safariWindows.isEmpty && r.engine.hosts.isEmpty && r.w.clock > 60 &&
-              r.window.pushed.contains { $0.contains("Safari needs an answer") } && !r.links.types().contains { ["newWindow", "hostShow", "closeWindow"].contains($0) },
-              "\(r.w.seen) \(r.links.types()) \(r.session.done.suffix(4)) \(r.window.pushed.suffix(2))")
+              r.window.failed != nil && r.window.failedWhy == "question" && r.window.pushed.allSatisfy { !$0.contains("hostNote") } && !r.links.types().contains { ["newWindow", "hostShow", "closeWindow"].contains($0) },
+              "\(r.w.seen) \(r.links.types()) \(r.session.done.suffix(4)) \(String(describing: r.window.failedWhy)) \(r.window.pushed.suffix(2))")
         hostRun { await r.engine.quitAll() }
         check("...left running with its question as Margin quits", r.w.processRuns(pid: pid) && r.w.questions[pid] != nil && r.w.front == pid, "\(r.w.seen)")
         for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
