@@ -3,6 +3,8 @@
   .ui-bar { min-height: 46px; flex-wrap: nowrap; padding: 0 9px; }
   .ui-bar, .editor .ui-foot { background: var(--sheet); }
   dialog:not(.editor) .ui-foot { position: sticky; bottom: 0; padding: 9px 16px 10px; background: var(--sheet); }
+  .editor .ui-close svg { width: 14px; height: 14px; padding: 0; background: none; }
+  .editor .ui-close path { stroke: currentColor; stroke-width: 2.2; }
   .editor .well { border-radius: 14px; }
   .editor .tray { gap: 8px; }
   .editor .samples { border-radius: 14px; }
