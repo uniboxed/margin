@@ -61,6 +61,8 @@ export type UiState = {
      *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
   toast?: { id: string, text: string } | null,
+  /** What's being downloaded, for the Library button's mark (behaviors/downloads.ts): how much of it, 0 to 1 (null: not known). */
+  downloads?: { part: number | null } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
@@ -445,6 +447,8 @@ export type ViewModel = {
   notice: NoticeView | null,
   prompt: PromptView | null,
   toast: ToastView | null,
+  /** Something is being downloaded, and how much of it has come (0 to 1; 0 while that isn't known, `unsure`): no names. */
+  downloading: { part: number, unsure: boolean } | null,
   media: MediaView | null, mediaDeck: MediaView[], updateAvailable: boolean,
   preview: PreviewView | null,
   split: ActiveSplitView | null,
@@ -677,6 +681,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const notice = ui.notice ? noticeView(ui.notice) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
   const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140) } : null;
+  const downloading = ui.downloads ? { part: ui.downloads.part ?? 0, unsure: ui.downloads.part == null } : null;
   const gesture = ui.gesture ? gestureView(ui.gesture) : null;
   // (Margin's own words: the name is the app's or the item's, as Margin.app says it.)
   const loadingName = ui.pageOpening ? String(ui.pageOpening.name ?? '').slice(0, 120) : '';
@@ -706,7 +711,7 @@ function fresh(input: ViewModelInput): ViewModel {
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
-      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
     };
   }
@@ -1210,6 +1215,7 @@ function fresh(input: ViewModelInput): ViewModel {
     notice,
     prompt,
     toast,
+    downloading,
     media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true,
     preview,
     split,

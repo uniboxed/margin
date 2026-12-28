@@ -93,6 +93,8 @@ const notices = createAppNotices({
     // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
     // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
     if (kind === 'link-routed' && action === 'here') void host?.send('linkHere', {});
+    // The person's downloads shown from now on (Downloads.swift; macOS asks for the folder itself).
+    if (kind === 'downloads' && action === 'show') void host?.send('downloads', { allow: true });
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
 });
@@ -1786,6 +1788,10 @@ function onMessage(msg: any) {
         if (target) runtime?.dispatch(target.name, target.arg, 'behavior');
       }
       return;
+    // A download of the person's as the app sees it (Downloads.swift): coming in, done, or cancelled.
+    case 'download':
+      runtime?.download(msg.item);
+      return;
     case 'toast':
       if (typeof msg.text === 'string' && msg.text) runtime?.showToast(msg.text);
       return;
@@ -1858,6 +1864,7 @@ function onMessage(msg: any) {
       // browser: margin-core session/links.rs.)
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });
       // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
+      if (msg.kind === 'downloads') notices.say(msg.kind);
       if (msg.kind === 'default-browser') notices.say(msg.kind, { os: (host?.platform as any)?.os });
       return;
     case 'push':

@@ -96,6 +96,15 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
+  // Margin.app (Downloads.swift): the first download link pressed in a page, with no downloads folder shown in the Library
+  // yet. Said once.
+  downloads: {
+    text: 'See your downloads in Margin? It shows each one as it comes in, and your Downloads folder in the Library.',
+    actions: [{ id: 'show', label: 'Show My Downloads', primary: true }, { id: 'later', label: 'Not Now' }],
+    ms: 15000,
+    tab: false,
+    local: true,
+  },
   // Margin's question, asked once (margin-core session/links.rs): whether it should be the default browser, so links
   // from other apps reach it. Every answer goes back (Not now too, its time out: `expires`): it's never asked again.
   // `{how}`: how the OS has the person confirm it (app/shared/host/overlay.ts fills it by the OS).

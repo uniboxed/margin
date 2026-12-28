@@ -81,7 +81,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               if (payload.choose) file = true;
               if (payload.forget) file = false;
               if (payload.reveal) { (window as any).revealed = payload.reveal; return { ok: true }; }
-              return file ? { folder: 'Files', rows: [{ id: 'opaque', title: 'Photo.jpg', kind: 'image', at: Date.now() }] } : {};
+              if (payload.open) { (window as any).opened = payload.open; return { ok: true }; }
+              return file ? { allowed: true, folder: 'Files', rows: [{ id: 'opaque', title: 'Photo.jpg', kind: 'image', at: Date.now() }] } : { allowed: false, rows: [] };
             }
             if (type === 'easel.picture') {
               const canvas = document.createElement('canvas');
@@ -116,10 +117,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await openBoost();
         if (arcadiaBuilt(id)) {
           assert.equal(await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth), 184);
-          for (const name of ['Case', 'Zap', 'Code']) {
-            const button = boost.getByRole('button', { name, exact: true });
-            assert.ok(await button.isDisabled());
-          }
+          for (const name of ['Zap', 'Code']) assert.equal(await boost.getByRole('button', { name, exact: true }).count(), 0, name + ': nothing that does nothing');
+          assert.equal(await boost.locator('button:disabled').count(), 0);
           assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);
           const on = boost.getByRole('button', { name: 'Disable Boost' });
           await on.click();
@@ -141,9 +140,26 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await boost.getByLabel('Color').selectOption('Warm');
         await boost.getByLabel('Typeface').selectOption('Serif');
         await boost.getByLabel('Reduce motion').check();
-        await boost.getByText('Save Boost', { exact: true }).click();
+        await boost.getByLabel('Case').selectOption('UPPERCASE');
+        // Saved as it's made: a click on the page only closes it.
+        const kept = () => page.evaluate(() => ((window as any).__rt.mock.state.settings.siteBoosts ?? []).map((s: string) => JSON.parse(s)));
+        await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('UPPERCASE'));
+        const [rule] = await kept();
+        assert.deepEqual([rule.tone, rule.font, rule.still, rule.case], ['Warm', 'Serif', true, 'UPPERCASE']);
+        await page.mouse.click(3, 3);
         await boost.waitFor({ state: 'detached' });
         await openBoost();
+        // Revert: as it was when the editor opened, there only once something changed.
+        assert.equal(await boost.getByRole('button', { name: 'Revert' }).isVisible(), false);
+        await boost.getByLabel('Color').selectOption('Cool');
+        await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
+        for (const b of ['Remove', 'Revert', 'Done']) {
+          const button = boost.getByRole('button', { name: b, exact: true });
+          assert.ok(await button.evaluate(el => el.scrollWidth <= el.clientWidth), b + ': its whole word');
+        }
+        await boost.getByRole('button', { name: 'Revert' }).click();
+        await page.waitForFunction(() => !String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
+        assert.deepEqual(await kept(), [rule]);
         assert.equal(await boost.getByLabel('Color').inputValue(), 'Warm');
         assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Serif');
         assert.ok(await boost.getByLabel('Reduce motion').isChecked());
@@ -168,11 +184,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const activity = page.locator('[data-activity]');
         await activity.getByRole('button', { name: 'Clip.mov, video' }).waitFor();
         await activity.getByText('Downloads', { exact: true }).click();
-        await activity.getByText('Download requested ·', { exact: false }).waitFor();
-        await activity.getByText('Choose folder…').click();
+        await activity.getByText('Choose Another Folder…').click();
         await activity.getByText('Photo.jpg').click();
-        assert.equal(await page.evaluate(() => (window as any).revealed), 'opaque');
-        await activity.getByText('Disconnect').click();
+        await activity.getByText('Photo.jpg').click({ modifiers: ['Meta'] });
+        assert.deepEqual(await page.evaluate(() => [(window as any).opened, (window as any).revealed]), ['opaque', 'opaque']);
+        await activity.getByText('Pages You Downloaded From').click();
+        await activity.getByText('Download requested ·', { exact: false }).waitFor();
+        await activity.getByText('Files', { exact: true }).click();
+        await activity.getByText('Stop Showing').click();
         await activity.getByText('Photo.jpg').waitFor({state:'detached'});
         await activity.getByText('Done').click();
         await page.locator('.folder[aria-expanded], .folder-head[aria-expanded]').first().click({ button: 'right' });
@@ -209,6 +228,22 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await page.mouse.move(310, 430, { steps: 4 });
           await page.mouse.up();
         }
+        assert.equal(await panel.locator('.stroke').count(), 4);
+        // A drawing goes with its own X or, clicked, with ⌫; a right-click takes nothing away.
+        await click('Oval'); // (its pen put down)
+        const last = panel.locator('.ink').last();
+        const line = (await last.locator('path.stroke').boundingBox())!;
+        await page.mouse.click(line.x + line.width / 2, line.y + 2, { button: 'right' });
+        assert.equal(await panel.locator('.stroke').count(), 4);
+        await page.mouse.click(line.x + line.width / 2, line.y + 2);
+        await page.keyboard.press('Backspace');
+        assert.equal(await panel.locator('.stroke').count(), 3);
+        await click('Undo');
+        const back = panel.locator('.ink').last();
+        await page.mouse.click(line.x + line.width / 2, line.y + 2);
+        await back.getByRole('button', { name: 'Remove drawing' }).click();
+        assert.equal(await panel.locator('.stroke').count(), 3);
+        await click('Undo');
         assert.equal(await panel.locator('.stroke').count(), 4);
         await click('Image');
         await panel.getByAltText('Easel image').waitFor();

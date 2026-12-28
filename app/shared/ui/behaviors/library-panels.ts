@@ -65,9 +65,11 @@ export function installLibraryPanels(rt: Rt) {
   let host: HTMLElement | undefined, current = '', version = '';
   let styles: readonly string[] | undefined;
   let update: (() => void) | undefined;
+  let searchField: HTMLInputElement | null = null;
   function destroy() {
     activity.destroy();
     host?.remove();
+    searchField = null;
     host = update = undefined;
     current = version = '';
     styles = undefined;
@@ -100,7 +102,7 @@ export function installLibraryPanels(rt: Rt) {
     host = node;
     slot.append(node);
     if (section === 'downloads' || section === 'media') {
-      activity.open(section === 'downloads', node);
+      searchField = activity.dock(section === 'downloads', node);
       return;
     }
     if (section !== 'easels' && section !== 'routing' && section !== 'boosts') return;
@@ -133,6 +135,7 @@ export function installLibraryPanels(rt: Rt) {
     search.placeholder = 'Search ' + label + '…';
     search.setAttribute('aria-label', 'Search ' + label);
     status.setAttribute('aria-live', 'polite');
+    searchField = search;
     root.append(el('style', style), heading, search, list, status, footer);
     root.addEventListener('keydown', event => {
       const e = event as KeyboardEvent;
@@ -264,5 +267,8 @@ export function installLibraryPanels(rt: Rt) {
     }
     update();
   }
-  return { afterRender, destroy, refresh: () => update?.() };
+  return { afterRender, destroy, refresh: () => update?.(),
+    /** The section's own search field, for the Library to focus as it opens (none: the section has none, or isn't drawn). */
+    field: (): HTMLInputElement | null => (host?.isConnected ? searchField : null),
+  };
 }

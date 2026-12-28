@@ -930,6 +930,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .margin-sidebar .bar .archive { justify-self: start; }
 .margin-sidebar .bar .add { justify-self: end; }
+/* Something being downloaded: a line under the Library's box, as long as how much of it has come. */
+.receiving { position: absolute; left: 7px; right: 7px; bottom: 2px; height: 2.5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 22%, transparent); }
+.receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.receiving.unsure::before { transform: none; animation: receiving 1.1s ease-in-out infinite alternate; }
+@keyframes receiving { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .receiving::before { transition: none; animation: none; } }
+.downloads-slot { flex: none; }
 /* Arc's (measured 2026-11-27): its Library button (below) at the left, a 14 pt "+" (2 pt strokes) at the right, both dark. */
 .margin-sidebar .bar .plus-icon { width: 13.937px; height: 13.937px; stroke-width: 1.969; }
 .margin-sidebar .bar :is(.archive-icon, .plus-icon) { opacity: 0.75; }

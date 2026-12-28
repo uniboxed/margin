@@ -65,6 +65,7 @@ import { easelLink, markdownLink } from './easel-art.ts';
 import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
+import { installDownloads } from './behaviors/downloads.ts';
 import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
 import { installSwipe } from './behaviors/swipe.ts';
@@ -2304,6 +2305,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
+    downloads: installDownloads(rt),
     activity: installActivity(rt),
     libraryPanels: installLibraryPanels(rt),
     boosts: installBoosts(rt),
@@ -2439,6 +2441,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     openPalette: ({ newTab = false, query = '', selectAll = false }: { newTab?: boolean, query?: string, selectAll?: boolean } = {}) => local('palette.open', { newTab, query, selectAll }, null),
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
+    /** A download as the app says it (host/overlay.ts `download`). */
+    download: (item: unknown) => { if (!destroyed) behaviors.downloads.receive(item); },
     get selectingTabs() { return !!behaviors.selection.current(); },
     /** The palette's key's choice (a new tab or not: `openPaletteAsKey`'s), for the host's own key. */
     paletteKeyOptions,

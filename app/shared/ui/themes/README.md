@@ -824,6 +824,9 @@ else is ignored and logged.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
   then closes the Library); a row restores its tab with `archive.restore`.
+- Downloads: put an empty `<div class="downloads-slot">` in your `.margin-sidebar` and Margin draws its cards there, in your
+  `--fg`, `--muted`, `--field`, `--hover` and `--accent`; without one, a toast. `downloading` is null, or `part` (0 to 1) and
+  `unsure` (not known yet), for a mark on your Library button. You never get a file's name.
 - Arc's Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
   name, icon, colour and profile, and shown), `newSpace.theme` (made, then Edit Theme Color for it), `menu.open` with
   `profile` (its profiles' menu); its fields are `<input m-input="new-space-name">` and

@@ -288,6 +288,12 @@ extension Shell {
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
+        // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
+        windows.downloads.inFront = { [weak self] in
+            guard let self, let front = apps.frontPid else { return false }
+            return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
+        }
+        if !o.harness { windows.downloads.start() }
         // (Picture in picture's buttons: the core's, as a window's page's `pip.*` are: margin-core session/pip.rs.)
         windows.pip.perform = { [weak self] name, arg in _ = self?.hosted?.uiRequest(name, arg) }
         // (The quick windows' bars, QuickBar.swift: the theme and the profiles' names their page draws with, their

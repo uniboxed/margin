@@ -341,3 +341,4 @@
 .look .library :is(.lib-search, .lib-filter, .lib-range, .lib-row) { border-radius: var(--k-r-field); }
 .look .lib-section::before { border-radius: var(--k-r-card); clip-path: inset(0 round var(--k-r-card)); }
 .look .lib-card { border-radius: var(--k-r-card); }
+.look .downloads-slot { --download-r: var(--k-r-field); }

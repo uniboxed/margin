@@ -910,6 +910,30 @@ fn a_hosted_items_row_follows_its_pages_title_unless_the_person_renamed_it() {
     assert_eq!(field("t-e", "title"), Some(json!("E's page")));
 }
 
+/// A download link pressed in a hosted page is said to the window the page is in (the platform's downloads: it's from
+/// Margin, and the first one offers to show them), history kept or not; never one of the person's own window.
+#[test]
+fn a_download_link_pressed_in_a_hosted_page_is_said() {
+    let (s, world, lib) = session();
+    let web = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+    lib.put("spaces", "sp", json!({ "name": "Home", "emoji": "", "color": "", "order": 0 }));
+    item(&lib, "t-a", json!({ "url": "https://a.example/", "title": "A", "spaceId": "sp", "target": web }));
+    set(
+        &s,
+        json!({ "open": { "put": [["t-a", "safari:s-default", "s-default"]] }, "hostingWindow": { "put": [[1]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["t-a", 501]] } }),
+    );
+    *world.settings.borrow_mut() = json!({ "keepHistory": false });
+    let press = |window: i64, kind: &str| {
+        let m = json!({ "type": "visit", "itemId": "t-a", "tabId": 501, "url": "https://a.example/", "activity": kind, "load": false });
+        message(&s, "s-default", Some(window), m);
+        named(&acts(&world), "push")
+    };
+    assert_eq!(press(55, "download"), Vec::<Value>::new(), "the person's own window");
+    assert_eq!(press(90, "audio"), Vec::<Value>::new());
+    assert_eq!(press(90, "download"), [json!(["push", 1, r#"{"type":"downloadAsked"}"#])]);
+}
+
 /// Margin's history (library/history.rs, visits.rs): a copy's `visit` push recorded only for an item open in Margin
 /// of that copy's profile (its tag, else its tab), in a window Margin hosts for it, a web item, at an address that's
 /// recorded, with "Keep history" on; its title filled in; the page's search, ✕ and clear are the library object's,
