@@ -49,7 +49,7 @@
   .ui-title { font: 700 14px/20px var(--k-font); }
   .ui-heading { font: 400 14px/18px var(--display); }
   .ui-tool, .ui-row, .ui-button { border: 0; }
-  .site-setting, .site-card .ui-row:is([data-tool=inspector], [data-tool=console]) { border-top: 2px solid var(--line); }
+  .site-setting, .ui-row:is([data-tool=inspector], [data-tool=console]) { border-top: 2px solid var(--line); }
   .ui-row.ui-on { background: var(--paper); color: var(--k-fg); }
   .ui-tool[data-tool=pin] { color: inherit; }
   .site-tiles .ui-tool[data-tool=pin] { background: var(--blue); color: #ffffff; }
