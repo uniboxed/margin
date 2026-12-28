@@ -89,11 +89,12 @@ test('⌘D: the toast comes after the request, and says what came back', async (
   await Promise.resolve();
   resolve(undefined);
   await un2;
-  assert.equal(toasts.at(-1), 'Unpinned Tab');
+  assert.equal(toasts.length, 2, 'the library says it, with its Undo (ui/behaviors/undo.ts)');
+  assert.equal(order.at(-1), 'tab.unpin:p-in');
   // An action the runtime refused: nothing.
   const refused = { dispatch: () => false, showToast: (t: string) => toasts.push(t) };
   assert.equal(await togglePin(buildViewModel({ state: s, ui: { windowId: 1, tabId: 3 } }), refused), 'none');
-  assert.equal(toasts.length, 3);
+  assert.equal(toasts.length, 2);
 });
 
 test('⌘1–9: favorites, then the pins as the sidebar shows them (folders included), then today', () => {

@@ -265,6 +265,7 @@
 .look :is(.notice, .prompt) button:hover:not(.primary, .danger) { color: var(--k-select-fg); }
 .arcadia.look m-site-panel { border-radius: var(--k-r-card); }
 .look .toast-pill { border-radius: var(--k-r-card); }
+.look .toast-pill .toast-action { border-radius: min(var(--k-r-field), 13px); }
 .look :is(.mini-player, .mini-deck, .mini-card, .mini-player:has(.mini-card + .mini-card)::before) { border-radius: var(--k-r-card); }
 .look .mini-deck { clip-path: inset(0 round var(--k-r-card)); }
 .look .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 33px) 0 0 round var(--k-r-card)); }

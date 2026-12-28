@@ -72,6 +72,7 @@ import { installPress } from './behaviors/press.ts';
 import { installTabSelection } from './behaviors/tab-selection.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
+import { installUndo } from './behaviors/undo.ts';
 import { installFit } from './behaviors/fit.ts';
 import { emptySpot } from './empty.ts';
 import { installBackgroundPicker } from './behaviors/background-picker.ts';
@@ -82,6 +83,9 @@ import { spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
+
+/** `run`: what its button does. */
+export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
 const TOAST_MS = 1800;
@@ -156,8 +160,11 @@ export type Rt = {
   resizePage(on: boolean): void,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
-  /** A short note at the top of the window (the `toast` part, or Margin's own). */
-  showToast(text: string, ms?: number): void,
+  /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms`; `action`: its one button, gone
+   *  with it once pressed. Its id. */
+  showToast(text: string, options?: number | ToastOptions): string | null,
+  /** That toast gone, if it's still the one shown. */
+  hideToast(id: string | null): void,
   /** The palette as the host's palette key opens it (`paletteKeyOptions`), unless it's open: true, opened. `by`: what
    *  opened it, for the host's log (behaviors/empty.ts: a double-click on the sidebar). */
   openPaletteAsKey(by: string): boolean,
@@ -1206,21 +1213,38 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let defaultToast: HTMLElement | null = null;
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
-  function showToast(text: string, ms: number = TOAST_MS) {
+  let toastAction: (() => void) | null = null;
+  function showToast(text: string, options: number | ToastOptions = {}): string | null {
+    const { ms = TOAST_MS, action = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
-    if (!clean || destroyed) return;
+    if (!clean || destroyed) return null;
     clearTimeout(toastTimer);
     const id = `toast-${++toastSeq}`;
-    setUi({ toast: { id, text: clean } });
-    toastTimer = setTimeout(() => {
+    toastAction = action?.run ?? null;
+    setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
+    const leave = () => {
       toastTimer = null;
-      if (!destroyed && ui.toast?.id === id) setUi({ toast: null });
-    }, Math.max(300, ms));
+      // (Its button under the pointer or focused: it waits.)
+      if (action && ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(leave, 600);
+      else hideToast(id);
+    };
+    toastTimer = setTimeout(leave, Math.max(300, ms));
+    return id;
+  }
+  function hideToast(id: string | null) {
+    if (destroyed || !id || ui.toast?.id !== id) return;
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    toastAction = null;
+    setUi({ toast: null });
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
     if (!root) return;
-    const own = view.parts.has('toast') && !!root.querySelector('m-toast:not([m-default])');
+    // (A theme's own with no place for the button, one made before it: Margin's, which has one, over it.)
+    const drawn = view.parts.has('toast') ? root.querySelector('m-toast:not([m-default])') : null;
+    const own = !!drawn && (!vm?.toast?.hasAction || [...drawn.querySelectorAll('button, a')].some((el) => view.actionAt(el)?.name === 'toast.run'));
+    drawn?.toggleAttribute('hidden', !own);
     if (own || !vm?.toast) {
       if (defaultToast) { defaultToast.remove(); defaultToast = null; }
       return;
@@ -1231,7 +1255,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       defaultToast.setAttribute('role', 'status');
       defaultToast.setAttribute('aria-live', 'polite');
     }
-    if (defaultToast.textContent !== vm.toast.text) defaultToast.textContent = vm.toast.text;
+    if (defaultToast.firstChild?.textContent !== vm.toast.text || (defaultToast.childElementCount > 0) !== vm.toast.hasAction) {
+      defaultToast.textContent = vm.toast.text;
+      if (vm.toast.hasAction) {
+        const button = doc.createElement('button');
+        button.setAttribute('type', 'button');
+        button.textContent = vm.toast.action;
+        button.addEventListener('click', () => { local('toast.run', undefined, null); });
+        defaultToast.append(button);
+      }
+    }
     if (defaultToast.parentNode !== root) root.appendChild(defaultToast);
   }
   function copyText(text: string, label: string) {
@@ -1778,7 +1811,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const fresh = request.kind === 'send' && request.type === 'createSpace' ? newSpaceTheme(state?.settings, host.platform?.features) : null;
     if (fresh && request.kind === 'send') request.payload.theme = fresh;
     // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
-    if (name === 'palette.run' && way === 'split' && request.kind === 'send') {
+    if (((name === 'palette.run' && way === 'split') || name === 'split.addPin' || name === 'split.addFavorite') && request.kind === 'send') {
       const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
@@ -2116,6 +2149,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'prompt.close': setUi({ prompt: null }); return true;
+      case 'toast.run': {
+        const run = toastAction;
+        hideToast(ui.toast?.id ?? null);
+        run?.();
+        return !!run;
+      }
       // A history row's ✕ (shared/search.ts historyItems `forget`: its address): the host forgets the page; the
       // palette stays open, the selection where it was (the next row in its place).
       case 'palette.forget': {
@@ -2230,7 +2269,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get ui() { return ui; },
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
-    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey,
+    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey,
     windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
@@ -2312,6 +2351,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     scroll: installScroll(rt),
     swipe: installSwipe(rt),
     empty: installEmpty(rt),
+    undo: installUndo(rt),
     fit: installFit(rt),
     settings: installSettings(rt),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),

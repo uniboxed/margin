@@ -58,8 +58,8 @@ export async function togglePin(vm: Vm, runner: Runner, failed: () => boolean = 
   if (res === false) return 'none';
   const value = await res;
   if (failed()) return 'none';
-  if (what.kind === 'unpin') runner.showToast('Unpinned Tab');
-  else runner.showToast(typeof value === 'string' && value ? 'Pinned Tab' : 'Already Pinned');
+  // (Unpinned: the library's own word, with its Undo: ui/behaviors/undo.ts.)
+  if (what.kind === 'pin') runner.showToast(typeof value === 'string' && value ? 'Pinned Tab' : 'Already Pinned');
   return what.kind;
 }
 

@@ -119,6 +119,7 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('space.new', undefined), send('createSpace', { windowId: W }));
   assert.deepEqual(req('space.edit', 'side'), { kind: 'local', name: 'space.edit', arg: 'side' });
   assert.deepEqual(req('today.clear', undefined), send('clearToday', { windowId: W }), 'the canvas designs\' Clear');
+  assert.deepEqual(req('undo', undefined), send('undo', { windowId: W }));
   // The host first (the page's own history in pages); the background's handler for a host that has none (the app).
   assert.deepEqual(req('nav.back'), { kind: 'host', name: 'nav.back', fallback: { type: 'goBack', payload: { windowId: W } } });
   assert.deepEqual(req('nav.forward'), { kind: 'host', name: 'nav.forward', fallback: { type: 'goForward', payload: { windowId: W } } });
@@ -250,7 +251,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');
@@ -264,6 +265,9 @@ test('the mapping: the behaviors\' and menus\' actions become the requests today
   assert.deepEqual(req('tab.move', { tab: 14, nextTo: 12, side: 'after' }), send('moveTab', { tabId: 14, nextTo: 12, side: 'after', nextToHint: hint }), 'with the address and place of the tab it goes next to');
   assert.deepEqual(req('tab.pinAt', { tab: 14, folder: 'f1', before: 'pb' }), send('pinTab', { tabId: 14, folderId: 'f1', beforeId: 'pb' }));
   assert.deepEqual(req('pin.move', { pin: 'pa', folder: null, before: 'pd' }), send('movePin', { pinId: 'pa', folderId: null, beforeId: 'pd' }));
+  assert.deepEqual(req('pin.moveToSpace', { pin: 'pa', space: 'work' }), send('moveToSpace', { pinId: 'pa', spaceId: 'work' }));
+  assert.deepEqual(req('folder.moveToSpace', { folder: 'f1', space: 'work' }), send('moveToSpace', { folderId: 'f1', spaceId: 'work' }));
+  assert.deepEqual(req('pin.toTabs', 'pa'), send('unpin', { pinId: 'pa', keep: true }), 'one that isn\'t open is a tab all the same');
   assert.deepEqual(req('folder.move', { folder: 'f2', before: null }), send('moveFolder', { folderId: 'f2', beforeId: null }));
   assert.deepEqual(req('folder.newWithTab', 14), send('createFolder', { windowId: W, tabId: 14 }));
   assert.deepEqual(req('folder.newWithPin', 'pa'), send('createFolder', { windowId: W, pinIds: ['pa'] }));

@@ -60,7 +60,8 @@ export type UiState = {
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
      *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
-  toast?: { id: string, text: string } | null,
+  /** `action`: its one button's label (Undo), none without. */
+  toast?: { id: string, text: string, action?: string } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
@@ -334,7 +335,8 @@ export type EditorView = {
 export type NoticeAction = { id: string, label: string, primary: boolean, danger: boolean };
 export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean };
 export type PromptView = NoticeView & { title: string };
-export type ToastView = { id: string, text: string };
+/** `action`: its one button's label (`toast.run` presses it), '' with none. */
+export type ToastView = { id: string, text: string, action: string, hasAction: boolean };
 export type MediaView = {
   id: string, source: 'tab' | 'app', tabId: number | string | null,
   title: string, subtitle: string, artwork: string | null, icon: string | null,
@@ -676,7 +678,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
   const notice = ui.notice ? noticeView(ui.notice) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
-  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140) } : null;
+  const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140), action: String(ui.toast.action ?? '').slice(0, 24), hasAction: !!ui.toast.action } : null;
   const gesture = ui.gesture ? gestureView(ui.gesture) : null;
   // (Margin's own words: the name is the app's or the item's, as Margin.app says it.)
   const loadingName = ui.pageOpening ? String(ui.pageOpening.name ?? '').slice(0, 120) : '';

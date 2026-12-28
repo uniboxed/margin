@@ -899,6 +899,19 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .pins > .m-drop-before:first-child::before { top: -2px; } /* the list's top edge would clip it */
 .margin-sidebar .m-drop-after::after { bottom: -6px; }
 .margin-sidebar .pins.m-drop-end::after { bottom: -6px; }
+/* (Between two tiles side by side, the line stands in the gap.) */
+.arcadia .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia .margin-sidebar .m-drop-beside.m-drop-after::after {
+  top: 2px;
+  bottom: 2px;
+  left: -8px;
+  right: auto;
+  width: 8px;
+  height: auto;
+  background:
+    radial-gradient(circle at 50% 4px, transparent 2px, var(--space-color) 2.4px, var(--space-color) 3.6px, transparent 4px) no-repeat 0 0 / 8px 8px,
+    linear-gradient(var(--space-color), var(--space-color)) no-repeat 50% 7.5px / 2px calc(100% - 7.5px);
+}
+.arcadia .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -8px; }
 .margin-sidebar .folder.m-drop-into { background: var(--field-hover); box-shadow: inset 0 0 0 2px var(--drop); }
 .margin-sidebar .tabs.m-drop-into { border-radius: 10px; box-shadow: 0 0 0 2px var(--drop); }
 .margin-sidebar .chip.m-drop-into { outline: 2px dashed var(--chip-color); }
@@ -2034,6 +2047,26 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
+.toast-text { min-width: 0; }
+/* Its button (Undo): the only part of a toast that takes the pointer. */
+.toast-pill .toast-action {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  min-height: 26px;
+  margin: -3px -4px -3px 12px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
+  pointer-events: auto;
+}
+.toast-pill .toast-action:hover { background: rgba(255, 255, 255, 0.28); }
+.toast-pill .toast-action:active { background: rgba(255, 255, 255, 0.38); }
+.toast-pill .toast-action:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @supports (color: oklch(from red l c h)) {
   .toast-pill { background: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4)), oklch(from var(--space-color) min(l, 0.55) c h / 0.8); }
 }

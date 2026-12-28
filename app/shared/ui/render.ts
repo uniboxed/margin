@@ -292,7 +292,11 @@ m-picker-dial [m-face],m-picker-dial [m-shade]{position:absolute;inset:20%;borde
 m-picker-dial [m-face]{background:var(--m-face,none);background-color:#9a9aa0}
 m-picker-dial [m-pointer]{position:absolute;left:50%;top:-4px;width:4px;height:10px;translate:-50% 0;border-radius:2px;background:#fff}
 m-picker-dial [m-dial-label]{position:absolute;left:50%;top:100%;translate:-50% 0;white-space:nowrap;font-size:11px}
-m-toast[m-default]{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[m-default]{position:fixed;display:flex;gap:10px;align-items:center;left:50%;top:18px;transform:translateX(-50%);z-index:2147483640;padding:7px 14px;border-radius:999px;background:rgba(28,28,32,.9);color:#f5f5f7;font:500 12.5px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.12);pointer-events:none;white-space:nowrap;max-width:min(80vw,360px);overflow:hidden;text-overflow:ellipsis;animation:m-toast-in .14s ease-out}
+m-toast[hidden]{display:none!important}
+m-toast[m-default] button{all:unset;pointer-events:auto;margin:-3px -8px -3px 0;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:600;cursor:default}
+m-toast[m-default] button:hover{background:rgba(255,255,255,.26)}
+m-toast[m-default] button:focus-visible{outline:2px solid #fff}
 @keyframes m-toast-in{from{opacity:0;transform:translate(-50%,-6px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (prefers-reduced-motion:reduce){m-toast[m-default]{animation:none}}
 m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:Canvas;color:CanvasText;font:13px/1.3 system-ui,sans-serif;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s linear,visibility 0s linear .12s}

@@ -6,10 +6,11 @@
 // DRAG_START_PX, the row stays where it is (class `m-dragging`, the theme's
 // root `m-dragging` and `m-drag-<kind>`) and a copy of it (`m-drag-ghost`)
 // follows the pointer; where it would go is marked with `m-drop-before`,
-// `m-drop-after` (a row), `m-drop-into` (a folder, a chip, the tabs for a pin
+// `m-drop-after` (a row; a favorite's tile too, with `m-drop-beside` where
+// they stand side by side), `m-drop-into` (a folder, a chip, the tabs for a pin
 // to unpin) or `m-drop-end` (the pinned area's end). The rules are today's
 // (ui/behaviors/drop-rules.ts); a drop runs the checked action for it, which
-// sends moveTab, movePin, moveFolder, moveTabToSpace, pinTab or unpin. Let
+// sends moveTab, movePin, moveFolder, moveTabToSpace, moveToSpace, pinTab, pinFavorite or unpin. Let
 // go, the copy waits for the list's new order and glides into the row's new
 // place (`m-landing` on it until it's there); nowhere to go, Escape, or the
 // page left, it glides back. Near the list's top or bottom edge, the list
@@ -23,14 +24,15 @@
 // button is held: Margin.app's pass-through changes nothing then.) There a tab's row pressed doesn't switch before it
 // drags (behaviors/press.ts: its switch waits; a drag begun drops it).
 import type { Rt } from '../runtime.ts';
-import { dropAction, dropTarget } from './drop-rules.ts';
+import { dropAction, dropTarget, type Target } from './drop-rules.ts';
+import { favoriteRefusal, pinRefusal } from '../room.ts';
 
 export const DRAG_START_PX = 4;
 const GLIDE_MS = 300;
 const FADE_MS = 180;
 const LAND_WAIT_MS = 1200; // the new order not here by then: back where it was
 const EDGE_PX = 36; // the list scrolls with the pointer this close to its edge
-const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end'];
+const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end', 'm-drop-beside'];
 
 export function installDrag(rt: Rt) {
   const { view, doc, container, win } = rt;
@@ -67,11 +69,12 @@ export function installDrag(rt: Rt) {
   const paneOf = (el: Element | null): number | string | undefined => (el && kindOf(el as HTMLElement) === 'split' ? view.subjectOf(el)?.panes?.[0]?.tabId : undefined);
   const order = () => view.marked('m-drag').map((el) => `${kindOf(el)}:${view.subjectOf(el)?.id}`).join(' ');
   // Only one insertion target. Leave a stationary line alone while the ghost moves.
-  function mark(el?: Element | null, cls?: string) {
+  // (`beside`: tiles side by side, so the line stands between them: `m-drop-beside`.)
+  function mark(el?: Element | null, cls?: string, beside = false) {
     if (el && marked === el && cls && el.classList.contains(cls)) return;
     marked?.classList.remove(...MARKS);
     marked = el ?? null;
-    if (marked && cls) marked.classList.add(cls);
+    if (marked && cls) marked.classList.add(cls, ...(beside ? ['m-drop-beside'] : []));
   }
 
   // The press behavior switches the tab on down. Before it runs, retire the
@@ -201,7 +204,11 @@ export function installDrag(rt: Rt) {
       const own = view.behaviorAt(under, 'm-drag', 'favorite')?.el;
       const tile = own && tiles.includes(own) ? own : null;
       const box = tile?.getBoundingClientRect();
-      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: box ? (x - box.left) / (box.width || 1) : 0, el: favs.el, rowEl: tile };
+      // (How far across the tile; in a look that lists them one under another, how far down.)
+      const wide = tiles[0]?.getBoundingClientRect().width ?? 0;
+      const listed = tiles.length > 1 && wide > favs.el.getBoundingClientRect().width * 0.6;
+      const along = !box ? 0 : listed ? (y - box.top) / (box.height || 1) : (x - box.left) / (box.width || 1);
+      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: along, el: favs.el, rowEl: tile, last: tiles.at(-1) ?? null, beside: !listed };
     }
     const tabs = view.behaviorAt(under, 'm-drop', 'tabs')?.el ?? below(under, y);
     if (tabs) {
@@ -259,6 +266,20 @@ export function installDrag(rt: Rt) {
     return place ? { zone: 'page', drop: place.drop, place } : null;
   }
 
+  // Why the core wouldn't take it there (null: it would): the favorites full, or its page among them, or pinned there.
+  function refusal(d: { kind: string, id: any, selection?: unknown }, where: Target | null): string | null {
+    const state = rt.viewState();
+    const w = (where as any);
+    if (!w || !state || d.selection) return null;
+    const list = d.kind === 'pin' ? state.pins : d.kind === 'favorite' ? state.favorites : null;
+    const url = list ? list.find((p) => p.id === d.id)?.url : (state.keptTabs?.[d.id] ?? state.tabs?.[d.id])?.url;
+    if (!url) return null;
+    if (w.favoriteAdd) return favoriteRefusal(state, rt.vm?.space?.id, url);
+    if (w.space && d.kind === 'pin') return pinRefusal(state, w.space, url);
+    if (d.kind === 'favorite' && !w.unfavorite && !('favoriteBefore' in w)) return pinRefusal(state, rt.vm?.space?.id, url);
+    return null;
+  }
+
   function move(x: number, y: number) {
     const d = dragging;
     if (!d) return;
@@ -269,6 +290,9 @@ export function installDrag(rt: Rt) {
     const over = side ?? (d.selection ? null : pageAt(x, y, d));
     let where = dropTarget(d, (over as any), rt.vm?.space);
     if (d.selection && where && !rt.behaviors.selection.canDrop(d.selection, where)) where = null;
+    // (Not taken there: no mark, and letting go says why.)
+    d.refused = refusal(d, where);
+    if (d.refused) where = null;
     d.over = over;
     d.where = where;
     // (A drop target only over something: dropTarget says none over nothing.)
@@ -276,8 +300,14 @@ export function installDrag(rt: Rt) {
     // (On the page: its mark is the split behavior's, the list's none.)
     rt.behaviors.split?.markDrop?.(w?.page ? (over as any).place : null);
     if (w?.page) { mark(); return; }
-    if (w?.space || w?.unpin || w?.unfavorite || w?.favoriteAdd) mark(side!.el, 'm-drop-into');
-    else if ('favoriteBefore' in (w ?? {})) mark(side!.rowEl ?? side!.el, 'm-drop-into');
+    if (w?.space || w?.unpin || w?.unfavorite) mark(side!.el, 'm-drop-into');
+    else if (w?.favoriteAdd || 'favoriteBefore' in (w ?? {})) {
+      // (Among the tiles: a line beside the one pointed at; past them, after the last. None yet: the whole place.)
+      const { rowEl: tile, last, x: along, beside } = side as { rowEl: Element | null, last?: Element | null, x: number, beside?: boolean };
+      if (tile) mark(tile, along < 0.5 ? 'm-drop-before' : 'm-drop-after', beside);
+      else if (last) mark(last, 'm-drop-after', beside);
+      else mark(side!.el, 'm-drop-into');
+    }
     else if (w?.into) mark(folderEl(w.into) ?? side!.el, 'm-drop-into');
     else if (w?.tab != null) mark(side!.rowEl, w.side === 'before' ? 'm-drop-before' : 'm-drop-after');
     else if (w?.row) {
@@ -361,6 +391,7 @@ export function installDrag(rt: Rt) {
     droppedAt = Date.now();
     const where = (d.where as any);
     note(where ? 'sidebar drag: dropped on a target' : 'sidebar drag: returned in place');
+    if (!where && d.refused) rt.showToast(d.refused);
     if (!where) return glideBack(d.ghost, d.kind, d.id);
     const { name, arg } = dropAction({ kind: d.kind, id: d.id, tab: d.tab }, where);
     if (d.selection) {
@@ -389,27 +420,38 @@ export function installDrag(rt: Rt) {
       if (!kept) { handing = null; rt.behaviors.split?.markDrop?.(null); fadeOut(ghost); }
       return;
     }
-    if (where.unpin) {
-      const tabId = pins.find((p) => p.id === d.id)?.tabId ?? null;
-      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
-      if (tabId == null) return fadeOut(d.ghost); // not open: gone
-      find = () => rowEl('tab', tabId);
+    // The row or tile that wasn't there before the drop.
+    const fresh = (kind: string) => {
+      const ids = () => view.marked('m-drag', kind).filter((el) => !el.classList.contains('m-drag-ghost'));
+      const known = new Set(ids().map((el) => view.subjectOf(el)?.id));
+      return () => ids().find((el) => !known.has(view.subjectOf(el)?.id)) ?? null;
+    };
+    // Into a closed folder it isn't shown in (not the tab in front): in, out of sight.
+    const shut = !!where.into && !!space?.folders.find((f) => f.id === where.into && !f.open);
+    if (where.unpin || where.unfavorite) {
+      // (Its open page's row, else the row of a tab that isn't open.)
+      const tabId = (where.unpin ? pins : rt.vm?.favorites.items ?? []).find((p) => p.id === d.id)?.tabId ?? null;
+      find = tabId == null ? fresh('tab') : () => rowEl('tab', tabId);
       same = false;
+      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
+    } else if (where.favoriteAdd) {
+      find = fresh('favorite');
+      same = false;
+      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
     } else if (where.tab != null) {
       const request = rt.dispatch(name, arg, 'behavior');
       if (!request) return glideBack(d.ghost, d.kind, d.id);
       // Not moved (the browser can't, or keeps that tab apart): back at once.
       void Promise.resolve(request).then((moved) => { if (moved !== true && landing?.ghost === d.ghost) giveUp(); });
-    } else if (d.kind === 'tab') {
-      // The new pin's row: the one that wasn't there before.
-      const known = new Set(view.marked('m-drag', 'pin').map((el) => view.subjectOf(el)?.id));
-      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
-      find = () => view.marked('m-drag', 'pin').find((el) => !known.has(view.subjectOf(el)?.id)) ?? null;
+    } else if (d.kind === 'tab' || (d.kind === 'favorite' && !('favoriteBefore' in where))) {
+      // The new pin's row.
+      const inFront = (d.kind === 'tab' ? space?.today ?? [] : rt.vm?.favorites.items ?? []).find((t) => t.id === d.id)?.active;
+      find = fresh('pin');
       same = false;
+      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
+      if (shut && !inFront) return fadeOut(d.ghost);
     } else {
       if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
-      // Into a closed folder it isn't shown in (not the tab in front): in, out of sight.
-      const shut = where.into && space?.pinned.find((p) => p.isFolder && p.id === where.into && !p.open);
       if (shut && d.kind === 'pin' && !pins.find((p) => p.id === d.id)?.active) return fadeOut(d.ghost);
     }
     landing = { ghost: d.ghost, find, same, from, order: order(), kind: d.kind, id: d.id, timer: rt.later(() => giveUp(), LAND_WAIT_MS) };
