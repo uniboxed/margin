@@ -16,7 +16,8 @@ test('each built-in theme has the ones that work in it, each with its own value 
   for (const id of PACKAGE_THEMES) {
     const list = themeOptions(id, { scheme: true }), ids = list.map((o) => o.id);
     assert.equal(new Set(ids).size, ids.length, id);
-    for (const need of ['scheme', 'accent', 'tint', 'font', 'text'] as const) assert.ok(ids.includes(need), `${id}: ${need}`);
+    // (MS-DOS is in cells, in one size of letters, and a space's color is one of eight papers: no more or less of either.)
+    for (const need of ['scheme', 'accent', 'tint', 'font', 'text'] as const) assert.equal(ids.includes(need), id !== 'dos' || !['tint', 'text'].includes(need), `${id}: ${need}`);
     for (const o of list) {
       assert.equal(o.key, optionKey(o.id));
       assert.match(o.key, /^margin[A-Z][a-z]+$/, 'a name of Margin\'s: never a theme\'s own setting');
@@ -105,7 +106,8 @@ test('a color scheme: every way a color is written, painted; words on it as easy
     const p = painted(id, { palette: x.value! })!;
     for (const a of themeGround(id, null, 'light') ? ['light', 'dark'] as const : []) {
       const before = themeGround(id, '#2a9d8f', a)!, after = themeGround(id, '#2a9d8f', a, { palette: x.value! })!;
-      assert.ok(Math.abs(oklchOf(hexToRgb(before.color)!)[0] - oklchOf(hexToRgb(after.color)!)[0]) < 0.12, `${id} ${x.value} ${a}: as light or dark as it was`);
+      const by = oklchOf(hexToRgb(after.color)!)[0] - oklchOf(hexToRgb(before.color)!)[0];
+      assert.ok(Math.abs(by) < 0.12 || (id === 'dos' && a === 'dark' && by < 0), `${id} ${x.value} ${a}: as light or dark as it was`); // (MS-DOS's screens of one ink are black in the dark, not blue.)
       assert.match(p(before.color), /^#[0-9a-f]{6}$/);
     }
   }
