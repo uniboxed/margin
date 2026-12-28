@@ -1,1 +1,51 @@
+/* A quick window's sign: black, the band of the space's line at its foot. */
+.arcadia.quick-bar-root { --quick-row: 32; --quick-rows: 8; --quick-menu: 62; color-scheme: dark; position: relative; background: none; color: #ffffff; font: 500 14px/20px var(--k-font); }
+.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 8px 3px 6px; background: linear-gradient(var(--space-color), var(--space-color)) 0 100% / 100% 4px no-repeat, var(--t-sign); box-shadow: none; color: #ffffff; container: quick / inline-size; }
+.quick-bar-root.blurred .quick-bar { color: #b4bac3; }
+.quick-bar-root button { box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; box-shadow: none; color: inherit; font: inherit; cursor: default; outline: none; }
+.quick-bar-root button[m-hover] { background: var(--t-sign-2); }
+.quick-bar-root button:active { background: #4b535e; }
+.quick-bar-root button:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+.arcadia.quick-bar-root svg.k-i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 0; }
+.quick-bar-root .quick-field { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; height: min(30px, 100% - 8px); padding: 0 8px; text-align: left; font: 600 16px/22px var(--k-font); }
+.quick-field .to { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.quick-profile { flex: none; display: flex; align-items: center; gap: 6px; max-width: 40%; height: 24px; padding: 0 9px 0 7px; border-radius: 12px; background: var(--t-sign-2); font-size: 13px; font-weight: 500; }
+:is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.quick-copy { flex: none; position: relative; width: 16px; height: 16px; color: #b4bac3; }
+.quick-copy > svg { position: absolute; inset: 0; }
+.quick-copy .k-copied { opacity: 0; color: #ffffff; }
+.copied .quick-copy svg:not(.k-copied) { opacity: 0; }
+.copied .quick-copy .k-copied { opacity: 1; }
+.quick-go { flex: none; display: flex; gap: 1px; max-width: 56%; height: min(28px, 100% - 6px); color: #14171b; }
+.quick-go button { height: 100%; background: #ffffff; }
+.quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px; font-weight: 600; }
+.quick-go .quick-open:not(:last-child) { border-radius: var(--k-r-field) 0 0 var(--k-r-field); }
+.quick-go .quick-open + .quick-more { border-radius: 0 var(--k-r-field) var(--k-r-field) 0; }
+.quick-go button[m-hover] { background: #e3e5e1; }
+.quick-go button:active { background: #c9ccc7; }
+.quick-bar-root .quick-open b { font-weight: 700; }
+.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: #565c65; font: 600 13px/20px var(--k-font); opacity: 1; }
+.quick-bar-root .quick-more { flex: none; display: grid; place-items: center; width: 28px; }
+.quick-bar-root .quick-lights { flex: none; display: flex; gap: 4px; margin: 0; }
+.quick-bar-root .quick-lights button.quick-light { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px currentColor; color: #ffffff; }
+.quick-light svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.quick-bar-root.blurred .quick-light:not([m-hover]) { color: #7d848e; }
+.quick-bar-root .quick-lights .quick-light[m-hover] { background: #ffffff; color: #14171b; }
+.quick-bar-root .quick-lights .quick-light:active { background: #c9ccc7; color: #14171b; }
+.quick-bar-root .quick-lights .quick-close[m-hover] { background: var(--t-red); box-shadow: none; color: #ffffff; }
 
+/* The spaces: a sign under the button, typed in, a line's badge to each. */
+.arcadia .quick-bar-menu { position: absolute; top: calc(var(--qb-height, 47px) - 4px); right: 96px; box-sizing: border-box; display: flex; flex-direction: column; width: 260px; max-height: calc(100% - var(--qb-height, 47px)); margin: 0; padding: 6px; gap: 0; overflow: hidden; border: 0; border-radius: var(--k-r-card); background: var(--t-sign); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: #ffffff; }
+.quick-find { flex: none; display: flex; align-items: center; gap: 11px; height: 34px; padding-left: 9px; margin-bottom: 4px; border-radius: var(--k-r-field); background: var(--t-sign-2); }
+.quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--t-out); font: inherit; }
+.quick-find input::placeholder { color: #b4bac3; opacity: 1; }
+.quick-find .quick-more { height: 28px; }
+.quick-find .quick-more svg { scale: 1 -1; }
+.quick-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.quick-list .quick-menu-item { display: flex; align-items: center; gap: 11px; width: 100%; height: 32px; padding: 0 9px 0 6px; font-size: 15px; text-align: left; }
+.quick-bar-root .quick-menu-item.chosen { background: #ffffff; color: #14171b; }
+.quick-tile { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--row-color, #ffffff) 30%, #ffffff); font: 13px/22px system-ui, sans-serif; }
+.iconless > .quick-tile { background: var(--row-color, #ffffff); }
+.iconless > .quick-tile::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ffffff; }
+.quick-none { margin: 0; padding: 6px 10px; color: #b4bac3; }
+@container quick (max-width: 520px) { .quick-open kbd, .quick-profile { display: none; } }

@@ -1,4 +1,4 @@
-  <!-- Margin's prompts and confirmations (e.g. "install Margin.app"). -->
+<!-- prompt: a question on a sign let down over the window: the question large, its answers at the right, the main one last. -->
   <template m-part="prompt">
     <div class="prompt-layer">
       <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
@@ -6,7 +6,7 @@
         <div class="prompt-text">{{prompt.text}}</div>
         <div class="prompt-actions">
           <m-for each="prompt.actions" as="a">
-            <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+            <button class="t-b" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
           </m-for>
         </div>
       </div>

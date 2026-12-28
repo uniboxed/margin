@@ -1,1 +1,56 @@
-
+/* The site's card: the sign at a station's door: black, its services as white pictogram plates. */
+@layer margin-site-panel {
+  :host { --tool-bg: #14171b; --tool-fg: #ffffff; color-scheme: dark; box-sizing: border-box; width: min(290px, 100vw - 12px); padding: 12px 6px 6px; border: 0; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 5px no-repeat, var(--t-sign); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: #ffffff; font: 500 15px/20px var(--k-font); overscroll-behavior: none; scrollbar-width: none; }
+  :host.site-card { width: min(330px, 100vw - 12px); padding: 16px 14px 12px; }
+  :host::before, :host::after { content: none; }
+  :host button { height: 32px; border-radius: var(--k-r-field); font-weight: 500; outline: none; }
+  :host button[hidden] { display: none; }
+  :host svg.k-i { width: 17px; height: 17px; }
+  :host button:enabled:is(:hover, [aria-expanded=true]) { background: var(--t-sign-2); }
+  :host button:enabled:active { background: #4b535e; }
+  :host button:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+  :host button:disabled { opacity: 0.42; }
+  :host strong { flex: none; padding: 0 10px; color: #ffffff; font-size: 17px; font-weight: 600; line-height: 30px; opacity: 1; }
+  :host > hr { flex: none; height: 1px; margin: 6px 10px; border: 0; background: #3a4049; }
+  :host > button { flex: none; gap: 12px; padding: 0 10px; }
+  :host small { color: #b4bac3; font-size: 13px; line-height: 18px; opacity: 1; }
+  :host [data-tool=extensions]::after { content: none; }
+  :host .site-group { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; margin-top: 10px; padding-top: 8px; border-top: 2px solid #3a4049; }
+  :host .site-group:not(:has(> *)) { display: none; }
+  :host .site-group > strong { padding: 0; font-size: 14px; line-height: 20px; }
+  :host .site-group > :is(button, div) { flex: none; }
+  :host .site-group > div { display: block; }
+  :host .site-group > div > div { display: flex; align-items: center; }
+  :host .site-group > div > div > button:first-child { flex: 1; justify-content: flex-start; gap: 12px; padding: 0 8px; }
+  :host .site-group > button { justify-content: flex-start; gap: 12px; padding: 0 8px; }
+  :host .site-group small { padding: 6px 0; white-space: normal; }
+  :host section { flex: none; display: grid; gap: 6px; grid-auto-columns: minmax(0, 1fr); }
+  :host .site-actions { grid-auto-flow: column; }
+  :host .site-actions + .site-actions { margin-top: 6px; }
+  :host section button { width: auto; height: 38px; justify-content: center; padding: 0; background: #ffffff; color: #14171b; }
+  :host section button:enabled:is(:hover, [aria-expanded=true]) { background: #d9dcd6; }
+  :host section button:enabled:active { background: #b7bbb4; }
+  :host section button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  :host section svg.k-i { width: 20px; height: 20px; }
+  :host .site-tiles { grid-template-columns: repeat(auto-fill, 44px); margin-top: 8px; }
+  :host .site-tiles > div { position: relative; }
+  :host .site-tiles > div > button { width: 100%; }
+  :host .site-manage { grid-column: 1 / -1; }
+  :host .site-pin m-ext-icon { width: 20px; height: 20px; }
+  :host .site-tiles button[data-tool=pin] { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #14171b; box-shadow: 0 0 0 2px #ffffff; color: #ffffff; opacity: 0; }
+  :host .site-tiles div:is(:hover, :focus-within) > button[data-tool=pin] { opacity: 1; }
+  :host .site-tiles [data-tool=pin] svg.k-i { width: 13px; height: 13px; }
+  /* A setting: its pictogram, its name, what it says; one to turn on, a round switch after that. */
+  :host button.site-setting { position: relative; justify-content: flex-start; gap: 12px; height: auto; min-height: 36px; padding: 5px 8px; margin: 0 -8px; color: #ffffff; }
+  :host .site-setting > * { pointer-events: none; }
+  :host .site-setting > span { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; text-align: left; }
+  :host .site-group .site-setting small { flex: none; max-width: 100%; overflow: hidden; padding: 0; white-space: nowrap; text-overflow: ellipsis; }
+  :host .site-setting[aria-pressed]::after { content: ""; flex: none; box-sizing: border-box; width: 34px; height: 18px; border: 2px solid #b4bac3; border-radius: 9px; background: radial-gradient(circle, #b4bac3 4.5px, transparent 5px) 0 50% / 14px 14px no-repeat; }
+  :host .site-setting[aria-pressed=true]::after { border-color: #ffffff; background: radial-gradient(circle, #14171b 4.5px, transparent 5px) 100% 50% / 14px 14px no-repeat, #ffffff; }
+  :host footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 2px solid #3a4049; }
+  :host .site-host { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+  :host footer button { width: 34px; height: 30px; background: var(--t-sign-2); }
+  :host .site-origin { padding: 6px 0; overflow-wrap: anywhere; white-space: normal; }
+  :host .site-origin[hidden] { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .arcadia m-site-panel { animation: crowd-shown 80ms linear; } }
