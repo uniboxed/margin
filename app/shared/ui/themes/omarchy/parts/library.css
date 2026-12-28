@@ -112,7 +112,9 @@
 :is(.lc-edit, .lc-more):active { background: var(--o-press); }
 :is(.lc-edit, .lc-more, .lc-clear):focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
 .lc-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
-.lc-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 24px, 40%)); outline: none; }
+.lc-row { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 24px, 40%)); outline: none; }
+/* (In a folder: a line down from each folder it's in, as an editor's guides.) */
+.lc-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: 16px; width: calc(min(var(--depth, 0) * 24px, 40%) - 8px); background: repeating-linear-gradient(90deg, var(--o-line) 0 1px, transparent 1px 24px); }
 a.lc-row:hover { background: var(--o-hover); }
 a.lc-row:active { background: var(--o-press); }
 a.lc-row:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
