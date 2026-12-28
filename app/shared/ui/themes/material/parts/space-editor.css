@@ -38,7 +38,7 @@
 .material .lib-card .editor-slot:not(:empty) { flex: none; display: block; }
 .material .lib-card .editor { margin: 0 8px 8px; background: var(--sc); }
 @layer margin-picker {
-  .swatches button { box-shadow: none; }
+  .swatches button { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 18%, transparent); }
   .swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--sc-high), 0 0 0 5px var(--primary); }
 }
 @layer margin-boosts {

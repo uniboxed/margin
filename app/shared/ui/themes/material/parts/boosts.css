@@ -2,7 +2,7 @@
 @layer margin-boosts {
   .ui-bar { min-height: 56px; border-bottom: 0; background: none; }
   .ui-title { padding-left: 4px; font-size: 20px; font-weight: 500; letter-spacing: 0; }
-  nav { background: none; }
+  nav { padding: 0; background: none; box-shadow: none; }
   .editor .ui-bar { height: 52px; min-height: 52px; padding: 0 6px; background: var(--sc-high); }
   .editor .ui-title { font-size: 14px; font-weight: 600; }
   .editor .ui-window { border-radius: 24px; }
