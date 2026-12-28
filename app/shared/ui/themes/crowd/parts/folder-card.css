@@ -1,0 +1,22 @@
+/* A closed folder's card: the branch's own strip of map: its stops one under the other on the space's line. */
+.folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 316px; max-height: min(420px, 100vh - 16px); overflow: hidden; border-radius: var(--k-r-card); background: light-dark(#ffffff, #1e2228); color: light-dark(#14171b, #f1f2ef); box-shadow: 0 0 0 1px light-dark(#b9bdb8, #3a4049), var(--k-shadow); font: 500 14px/20px var(--k-font); animation: crowd-shown 80ms linear; }
+m-folder-card[m-closing] .folder-card { animation: crowd-gone 80ms linear both; }
+.folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); color: #ffffff; padding-bottom: 4px; }
+.arcadia.crowd .folder-find svg.k-i { flex: none; width: 16px; height: 16px; }
+.folder-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 15px/20px var(--k-font); }
+.folder-find input::placeholder { color: #b4bac3; font-weight: 500; opacity: 1; }
+.folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia .folder-tab { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 12px 0 36px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; outline: none; }
+.folder-tab::before { content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 6px; background: var(--accent); }
+.folder-tab::after { content: ""; position: absolute; left: 13px; top: 50%; box-sizing: border-box; width: 12px; height: 12px; margin-top: -6px; border: 2.5px solid #14171b; border-radius: 50%; background: #ffffff; }
+.folder-tab .avatar { flex: none; width: 16px; height: 16px; }
+.folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.folder-words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 18px; }
+.folder-words > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.folder-words > span { font-weight: 600; }
+.folder-tab small { color: light-dark(#565c65, #aab0b9); font-size: 13px; line-height: 16px; }
+.arcadia .folder-tab:is([m-chosen], :focus-visible) { background: linear-gradient(light-dark(#14171b, #f4f5f2), light-dark(#14171b, #f4f5f2)) 32px 0 / 100% 100% no-repeat; color: light-dark(#ffffff, #14171b); }
+.folder-tab:is([m-chosen], :focus-visible) small { color: inherit; }
+.arcadia .folder-tab:active { background-image: linear-gradient(light-dark(#3b424b, #c9ccc7), light-dark(#3b424b, #c9ccc7)); }
+.folder-none { margin: 0; padding: 12px 14px; color: light-dark(#565c65, #aab0b9); }
+@media (prefers-reduced-motion: reduce) { .folder-card { animation: none !important; } }

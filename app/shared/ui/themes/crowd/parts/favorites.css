@@ -1,0 +1,32 @@
+/* The favorites: interchanges. White discs with a thick ring on the space's line; the first of each row stands on the line
+   that runs down the map, and `rail` is the stretch from the one before. */
+.crowd .favorites { position: relative; isolation: isolate; flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), var(--k-tile)); justify-content: start; gap: 8px clamp(5px, calc((100% - 4 * var(--k-tile)) / 3), 30px); margin: 0; padding: 12px 8px 12px calc(var(--t-x) - var(--k-tile) / 2); clip-path: inset(0 0 0 0); }
+.crowd .favorites::before { content: ""; position: absolute; z-index: -1; left: calc(var(--t-x) - var(--t-w) / 2); top: 0; bottom: 0; width: var(--t-w); background: var(--accent); box-shadow: inset 1px 0 var(--t-edge), inset -1px 0 var(--t-edge); }
+.crowd .favorite-tile { position: relative; display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); height: var(--k-tile); border-radius: 50%; color: #14171b; outline: none; }
+/* (The disc: a layer of its own, so a drop's line and the sound's sign can stand over its ring.) */
+.crowd .favorite-tile .rail { position: absolute; z-index: -2; top: calc(50% - var(--t-w) / 2); right: 50%; width: calc(var(--k-tile) + 34px); height: var(--t-w); background: var(--accent); box-shadow: inset 0 1px var(--t-edge), inset 0 -1px var(--t-edge); }
+.crowd .favorite-tile .rail::after { content: ""; position: absolute; left: 100%; top: calc(50% - var(--k-tile) / 2); width: var(--k-tile); height: var(--k-tile); margin-left: calc(var(--k-tile) / -2); box-sizing: border-box; border: 3px solid light-dark(#8a9099, #7b828c); border-radius: 50%; background: var(--t-stop); }
+.crowd .favorite-tile.open .rail::after { border-color: light-dark(#14171b, #ffffff); }
+.crowd .favorite-tile:hover .rail::after { background: #e3e6e1; }
+.crowd .favorite-tile:active .rail::after { background: #c9ccc7; }
+.crowd .favorite-tile.active .rail::after { border: 4px solid #14171b; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px light-dark(#14171b, var(--accent)); }
+.crowd .favorite-tile:focus-visible .rail::after { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--t-focus); }
+.crowd .favorite-tile .avatar { width: 16px; height: 16px; }
+.crowd .favorite-tile .avatar.app { width: 22px; height: 22px; }
+.crowd .favorite-tile.asleep .avatar { opacity: 0.5; }
+.crowd .favorite-tile .drift-dot { position: absolute; right: -1px; top: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--t-out); box-shadow: 0 0 0 1.5px #14171b; }
+.crowd .favorite-tile .fav-sound { position: absolute; right: -7px; bottom: -5px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #14171b; color: #ffffff; box-shadow: 0 0 0 1.5px #ffffff; }
+.crowd .favorite-tile .fav-sound svg { width: 13px; height: 13px; opacity: 1; }
+.crowd .favorite-tile .fav-sound:hover { background: #ffffff; color: #14171b; box-shadow: 0 0 0 1.5px #14171b; }
+.crowd .favorite-tile .fav-sound:focus-visible { outline: 2px solid var(--t-focus); outline-offset: 2px; }
+.crowd .fav-sound:not(.muted) .k-off, .crowd .fav-sound.muted .k-i:not(.k-off) { display: none; }
+
+/* Dragged, and where one goes: a new stop's black bar on the line. */
+.crowd .favorite-tile.m-drag-ghost .rail { background: none; }
+.crowd .favorite-tile:is(.m-drop-before)::before, .crowd .favorite-tile.m-drop-after::after { content: ""; position: absolute; z-index: 3; inset: auto; top: -2px; bottom: -2px; left: -7px; width: 4px; height: auto; border-radius: 2px; background: light-dark(#14171b, #ffffff); }
+.crowd .favorite-tile.m-drop-after::after { left: auto; right: -7px; }
+.crowd .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
+.favorites-drop { display: none; }
+:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.favorites-drop-zone { position: absolute; left: 4px; right: 8px; top: 6px; height: var(--k-tile); box-sizing: border-box; border: 2px dashed var(--muted); border-radius: 16px; background: var(--ground); }
+.favorites-drop.m-drop-into .favorites-drop-zone { border: 3px solid var(--accent); }

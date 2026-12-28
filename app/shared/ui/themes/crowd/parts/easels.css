@@ -1,0 +1,64 @@
+/* An Easel: a map's sheet, its grid printed, pinned under a sign; the tools are the pictograms of a second sign at its foot. */
+@layer margin-easels {
+  :host { --own-paper: var(--k-page); --own-ink: var(--k-fg); --own-line: var(--k-line); --own-surface: var(--k-field); --own-key: var(--t-focus); --own-button: light-dark(#e0e2dd, #2a2f36); --own-on-button: var(--k-fg); --own-main: light-dark(#14171b, #ffffff); --own-on-main: light-dark(#ffffff, #14171b); --own-edge: 1px solid var(--k-line); --s-hover: #3b424b; color-scheme: inherit; }
+  dialog { padding: clamp(6px, 2vw, 28px); background: rgb(20 23 27 / 42%); font: 500 14px/20px var(--k-font); }
+  .ui-window { background: var(--k-page); }
+  .ui-bar { color-scheme: dark; flex-wrap: nowrap; gap: 6px; min-height: 50px; padding: 9px 8px 4px 12px; background: linear-gradient(var(--t-sign) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; color: #ffffff; }
+  .ui-bar > svg { width: 18px; height: 18px; }
+  .ui-bar > .ui-title { color: #ffffff; }
+  .ui-bar .ui-field { background: none; color: #ffffff; font: 600 19px/26px var(--k-font); caret-color: var(--t-out); }
+  .ui-bar .ui-field[type="search"] { background: var(--t-sign-2); font: 500 15px/20px var(--k-font); }
+  .ui-bar .ui-field::placeholder { color: #b4bac3; }
+  .ui-bar .ui-field:hover { background: var(--t-sign-2); }
+  .ui-bar .ui-field:focus { background: var(--t-sign-2); box-shadow: 0 0 0 2px #ffffff; }
+  .ui-bar output { color: #b4bac3; opacity: 1; }
+  .ui-bar .ui-button { min-height: 32px; padding: 0 11px; background: var(--t-sign-2); color: #ffffff; }
+  .ui-bar .ui-button:hover { background: var(--s-hover); }
+  .ui-bar .ui-button:active { background: #4b535e; }
+  .ui-bar .ui-main { background: #ffffff; color: #14171b; }
+  .ui-bar .ui-main:hover { background: #e3e5e1; }
+  .ui-bar .ui-main:active { background: #c9ccc7; }
+  .ui-bar .ui-button:focus-visible { outline: 2px solid var(--t-out); }
+  .ui-select { appearance: none; padding: 0 26px 0 10px; background: linear-gradient(45deg, transparent 50%, currentColor 0) calc(100% - 15px) 50% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 0) calc(100% - 10px) 50% / 5px 5px no-repeat, var(--t-sign-2); color: #ffffff; }
+  .ui-select:hover { background-color: var(--s-hover); }
+  .more summary { border-radius: 4px; background: var(--t-sign-2); }
+  .more summary:hover, .more[open] summary { background: #ffffff; color: #14171b; }
+  .more > div { gap: 2px; padding: 9px 6px 6px; border: 0; border-radius: 6px; background: linear-gradient(var(--t-sign) 0 0) 0 5px no-repeat, linear-gradient(var(--accent) 0 0) 0 0 / 100% 5px no-repeat; box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); }
+  .more .ui-button { background: none; font-weight: 500; }
+  .more .ui-button:hover { background: #ffffff; color: #14171b; }
+  .more .ui-danger { color: #ff9d99; }
+  .more .ui-danger:is(:hover, :active) { background: var(--t-red); color: #ffffff; }
+  .sharing { padding: 10px 14px; border-bottom: 1px solid var(--k-line); background: var(--k-field); font-size: 14px; }
+  .sharing .ui-field { box-shadow: inset 0 0 0 1px var(--k-muted); }
+  .sharing .ui-field:focus { box-shadow: 0 0 0 2px var(--t-focus); }
+  section { --m-grid: light-dark(#e0e2dd, #22272e); background-image: linear-gradient(var(--m-grid) 1px, transparent 1px), linear-gradient(90deg, var(--m-grid) 1px, transparent 1px); }
+  figure { border-radius: 2px; box-shadow: 0 0 0 5px light-dark(#ffffff, #2a2f36), 0 0 0 6px var(--k-line); }
+  article { padding: 0; border: 0; border-radius: 4px; box-shadow: 0 0 0 1px var(--k-muted); overflow: hidden; }
+  article .row { height: 28px; padding: 0 2px 0 10px; font: 600 13px/18px var(--k-font); }
+  article .row .ui-tool { min-height: 24px; }
+  article textarea { padding: 8px 10px; border-radius: 0; font: 500 15px/21px var(--k-font); }
+  /* (A note: its color is the line it stands on, its words on a plate.) */
+  article:not(.link) { background-image: linear-gradient(var(--k-field) 0 0); background-position: 0 28px; background-size: 100% 100%; background-repeat: no-repeat; }
+  article:not(.link) textarea { color: var(--k-fg); }
+  article.link { border-top: 0; background: var(--k-field); color: var(--k-fg); }
+  article.link .row { background: var(--t-sign); color: #ffffff; }
+  article.link > button { margin: 0 8px 8px; border-radius: 3px; background: light-dark(#e6e8e4, #2f353d); font-weight: 600; }
+  .ink > button { border-radius: 50%; background: var(--k-field); box-shadow: 0 0 0 2px var(--k-fg); }
+  .empty { inset: auto; top: 50%; left: 50%; box-sizing: border-box; width: max-content; max-width: 100%; padding: 14px 20px; transform: translate(-50%, -50%); background: var(--k-page); color: var(--k-muted); font: 500 15px/21px var(--k-font); }
+  .empty svg { box-sizing: border-box; width: 44px; height: 44px; padding: 9px; border-radius: 4px; background: light-dark(#14171b, #ffffff); color: light-dark(#ffffff, #14171b); opacity: 1; }
+  .empty strong { color: var(--k-fg); font: 600 22px/28px var(--k-font); letter-spacing: 0; }
+  footer { bottom: 16px; }
+  .ui-foot { padding: 5px; border: 0; border-radius: 6px; background: var(--t-sign); box-shadow: 0 0 0 1px #3a4049, var(--k-shadow); color: #ffffff; backdrop-filter: none; }
+  .ui-foot .ui-tool { min-height: 32px; padding: 0 10px; color: #ffffff; font: 500 14px/20px var(--k-font); }
+  .ui-foot .ui-tool:hover { background: var(--s-hover); color: #ffffff; }
+  .ui-foot .ui-tool.ui-on, .ui-foot .ui-tool.ui-on:hover { background: #ffffff; color: #14171b; }
+  .ui-foot .ui-tool:focus-visible { outline-color: var(--t-out); }
+  .ui-tool svg { width: 17px; height: 17px; }
+  .swatch { width: 20px; height: 20px; min-height: 20px; border: 0; border-radius: 50%; }
+  .swatch[aria-pressed="true"] { outline: 2px solid #ffffff; outline-offset: 2px; }
+  .grid { gap: 16px; padding: 18px; }
+  .grid .ui-card { min-height: 132px; padding: 14px; border: 0; border-radius: 4px; background: linear-gradient(var(--k-field) 0 0) 0 0 / 100% calc(100% - 5px) no-repeat, linear-gradient(var(--accent) 0 0) 0 100% / 100% 5px no-repeat; box-shadow: 0 0 0 1px var(--k-line); font-weight: 500; }
+  .grid .ui-card:hover { box-shadow: 0 0 0 2px var(--k-fg); }
+  .grid svg { width: 26px; height: 26px; color: var(--k-fg); }
+  .grid strong { font: 600 17px/22px var(--k-font); }
+}
