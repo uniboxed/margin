@@ -29,6 +29,11 @@
 .arcadia:where(.dos) m-divider { background: var(--d-ground); }
 .arcadia:where(.dos) m-divider:is(:hover, :focus-visible, [m-dragging]) { background: var(--d-hov); }
 .arcadia:where(.dos) m-divider[m-dragging] { background: var(--d-press); }
+/* (Where to take hold of it: a block in the middle, between the two frames' lines.) */
+.arcadia:where(.dos) m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: round(down, 50% - 20px, 20px); width: 4px; height: 40px; background: var(--d-line); }
+.arcadia:where(.dos) m-divider[m-axis="column"]::after { left: round(down, 50% - 18px, 9px); top: 9px; width: 36px; height: 4px; }
+.arcadia:where(.dos) m-divider:is(:hover, :focus-visible)::after { background: var(--d-hov-ink); }
+.arcadia:where(.dos) m-divider[m-dragging]::after { background: var(--d-press-ink); }
 .arcadia:where(.dos)[m-split-resizing] .pane-heads { visibility: hidden; }
 
 /* The names, laid out as the panes are. */

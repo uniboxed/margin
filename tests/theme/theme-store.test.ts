@@ -199,19 +199,21 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           // Each says what's chosen: the theme's own, to begin with. Nothing to reset yet.
           assert.ok((await part.locator('.seg').evaluateAll((els) => els.map((e) => e.querySelectorAll('[aria-pressed=true]').length))).every((n) => n === 1));
           assert.equal(await part.getByRole('button', { name: 'Reset Options' }).isVisible(), false);
-          const size = () => page.evaluate(() => { const el = (window as any).__rt.runtime.view.rootElement().querySelector('.tab .title, .tab'); return parseFloat(getComputedStyle(el).fontSize); });
+          // (A text screen has one size of letters: the lines on it are fewer, each row higher.)
+          const sized = all.includes('text') ? { id: 'text', name: 'Larger', patch: { marginText: 'larger' }, of: 'fontSize' } : { id: 'lines', name: '25', patch: { marginLines: '25' }, of: 'height' };
+          const size = () => page.evaluate((of) => { const root = (window as any).__rt.runtime.view.rootElement(), el = root.querySelector(of === 'height' ? '.tab' : '.tab .title, .tab'); return parseFloat((getComputedStyle(el) as any)[of]); }, sized.of);
           const own = await size();
-          await option('text').getByRole('button', { name: 'Larger' }).click();
-          assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginText: 'larger' } });
-          await save(page, { themes: { [id]: { marginText: 'larger' } } });
-          assert.equal(await option('text').getByRole('button', { name: 'Larger' }).getAttribute('aria-pressed'), 'true');
+          await option(sized.id).getByRole('button', { name: sized.name }).click();
+          assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: sized.patch });
+          await save(page, { themes: { [id]: sized.patch } });
+          assert.equal(await option(sized.id).getByRole('button', { name: sized.name }).getAttribute('aria-pressed'), 'true');
           assert.ok((await size()) > own, 'its window is drawn with it, the page still open');
           // An accent, and one from the system's own picker; the page takes it too.
           await option('accent').getByRole('button', { name: 'Green' }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#00b894' } }));
           await option('accent').locator('input[type=color]').fill('#aa3366');
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#aa3366' } }));
-          await save(page, { themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
+          await save(page, { themes: { [id]: { ...sized.patch, marginAccent: '#aa3366' } } });
           assert.ok(await store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--m-key').startsWith('light-dark(')));
           // One of its own: a color scheme takes Margin's page along, till it's put back.
           const mine = ownOptions(id)[0], other = mine.choices.find((c) => c.value !== null)!, paper = () => store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--m-paper'));
@@ -229,13 +231,13 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await page.keyboard.press('ArrowRight');
           const [last] = (await sent(page, 'updateSettings')).slice(-1) as { patch: { sharedSidebarWidth: number } }[];
           assert.ok(last.patch.sharedSidebarWidth > 0, JSON.stringify(last));
-          await save(page, { sharedSidebarWidth: last.patch.sharedSidebarWidth, themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
+          await save(page, { sharedSidebarWidth: last.patch.sharedSidebarWidth, themes: { [id]: { ...sized.patch, marginAccent: '#aa3366' } } });
           await option('width').getByRole('button', { name: 'Reset Sidebar width' }).click();
           assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sharedSidebarWidth: null } });
           await option('side').getByRole('button', { name: 'Right' }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [id]: 'right' } } }));
           // All of them put back: every one this theme has, and its side.
-          await save(page, { sidebarSides: { [id]: 'right', [pick]: 'left' }, themes: { [id]: { marginText: 'larger', sidebarWidth: 240 } } });
+          await save(page, { sidebarSides: { [id]: 'right', [pick]: 'left' }, themes: { [id]: { ...sized.patch, sidebarWidth: 240 } } });
           await part.getByRole('button', { name: 'Reset Options' }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: resetPatch(id) }));
           await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [pick]: 'left' } } }));

@@ -9,7 +9,7 @@
 :where(.dos) .start ul { margin: 0; padding: 0; list-style: none; }
 :where(.dos) .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(216px, 100%), 1fr)); margin-bottom: 20px !important; }
 .arcadia:where(.dos) .launcher :is(.tile, .archive-row) { display: flex; height: 20px; padding: 0 9px 0 10px; color: #ffffff; text-decoration: none; white-space: nowrap; outline: 0; cursor: default; }
-:where(.dos) .launcher :is(.tile, .archive-row) > .avatar.avatar.avatar { margin: 2px 10px 0 0; }
+:where(.dos) .launcher :is(.tile, .archive-row) > .avatar.avatar.avatar { margin: calc(2px - var(--over, 0px)) calc(10px - var(--over, 0px)) calc(0px - var(--over, 0px)) calc(0px - var(--over, 0px)); }
 :where(.dos) .launcher .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .launcher .when { flex: none; margin-left: 18px; color: #aaaaaa; }
 .arcadia:where(.dos) .launcher :is(.tile, .archive-row):hover { background: #00aaaa; color: #000000; }

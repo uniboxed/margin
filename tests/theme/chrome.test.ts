@@ -364,8 +364,8 @@ for (const [name, engine] of ENGINES) {
         // (GNOME's page goes to the window's edges.)
         const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
-        // (Macintosh's window under it keeps its title too.)
-        const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
+        // (Macintosh's window under it keeps its title too, MS-DOS's frame its first line.)
+        const underStrip = () => page.evaluate(() => (document.querySelector(':is(.macintosh, .dos) .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
         const corners = await page.evaluate(() => T.rtRadii()!);
         // (The page's bottom corners with the toolbar on: a look with a bar has them as with none.)
         const below = () => (ARCADIA_LOOKS[id]?.bar ? Array(2).fill(Math.max(...corners)) : corners.slice(2));

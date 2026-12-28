@@ -57,7 +57,11 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
                   let a = 1;
                   for (let n: Element | null = el; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
                   const color = rgba(getComputedStyle(el).color);
-                  const [x, y] = [light(over(color, a * color[3] / 255, ground)), light(ground.slice(0, 3))];
+                  // (On a box of its own where it has one, as MS-DOS's gray dialog: the nearest solid ground under it in the card.)
+                  let box: Element | null = el;
+                  while (box && !box.matches('m-page-loader, m-page-restore') && rgba(getComputedStyle(box).backgroundColor)[3] < 250) box = box.parentElement;
+                  const under = box && !box.matches('m-page-loader, m-page-restore') ? rgba(getComputedStyle(box).backgroundColor) : ground;
+                  const [x, y] = [light(over(color, a * color[3] / 255, under)), light(under.slice(0, 3))];
                   return { sel, text: el.textContent, ground: ground[3], ratio: (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) };
                 }).filter((r) => r && (r.ratio < 4.5 || r.ground < 250));
               }, [state, why] as const);

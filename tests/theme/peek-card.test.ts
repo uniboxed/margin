@@ -143,10 +143,12 @@ for (const [name, engine] of ENGINES) {
 
         // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way as its system opens a window,
         // Windows 11's in 167 ms (only a card on its way out has to be done in 150: it's gone then).
+        // (MS-DOS's is there at once, and gone at once: a text screen draws its boxes whole.)
+        const atOnce = String(id) === 'dos';
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
-        assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
+        assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : atOnce ? /^none$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
         const lasts = parseFloat(String(anim[1]));
-        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.2, `its open lasts ${anim[1]}`);
+        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : atOnce || lasts > 0 && lasts <= 0.2, `its open lasts ${anim[1]}`);
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
@@ -188,7 +190,7 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtFrames(2));
         const closed = await pressToDismiss('preview.close');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        assert.match(closed.animation, ['arcadia', 'default'].includes(id) ? /preview-out$/ : /^(?!none)[\w-]+$/, 'the card goes in a motion of its own');
+        assert.match(closed.animation, ['arcadia', 'default'].includes(id) ? /preview-out$/ : atOnce ? /^none$/ : /^(?!none)[\w-]+$/, 'the card goes in a motion of its own');
         assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
         // Over a page that said its colour, that colour covers it (a dark page isn't a light sheet as it goes); another
@@ -481,15 +483,17 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtFrames(2));
 
           // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's,
-          // Mac OS 9's and Ubuntu's are floating windows: their bar stands over the page there too, with the three buttons in it.)
+          // Mac OS 9's, Ubuntu's and MS-DOS's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
           const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
-          const bar = ['omarchy', 'platinum', 'ubuntu'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
+          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
           assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
           if (!bar) {
             assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
             assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
           }
-          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top + bar, card.width, card.height - bar]);
+          // (MS-DOS's has its frame round it: a column of its screen at each side, the last line under it.)
+          const [side, foot] = String(id) === 'dos' ? [9, 15] : [0, 0];
+          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left + side, card.top + bar, card.width - 2 * side, card.height - bar - foot]);
           // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
           assert.equal(r.above, bar || (toolbar ? Math.min(24, card.top) : 0));
           assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
