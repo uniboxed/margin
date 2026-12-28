@@ -39,6 +39,7 @@
     "[m-changed]": "The bar at the chosen place is there at once"
   },
   "palette": {
+    ".dark-ink": "The chosen row is a gray with the accent as a bar at its start, and the site's tag is as deep as white words need",
     ".folder": "A space and a folder are the same tag, told apart by the folder's sign",
     "[data-side]": "In the window's middle, whichever side the sidebar is on"
   },

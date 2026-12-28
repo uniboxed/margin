@@ -67,6 +67,7 @@
 /* The second column: each one's site, in Plex Mono, where the sidebar is wide enough for two. */
 .margin-sidebar :is(.cell-site, .head-site) { display: none; flex: 0 0 38%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .cell-site { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
+:is(.tab, .pin).active > .cell-site { color: var(--c-text); }
 @container table (min-width: 340px) {
   .margin-sidebar :is(.cell-site, .head-site) { display: block; position: absolute; left: 60%; right: 72px; }
   .margin-sidebar :is(.tab, .pin):not(.drifted), .margin-sidebar :is(.tab, .pin):not(.drifted):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(40% + 12px); }
@@ -91,7 +92,7 @@
 
 /* Being named: the cell as a text field, a line under it. */
 .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn):has(> .m-renaming, > .folder-toggle > .m-renaming) { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: var(--c-fill); --mark-fg: #ffffff; caret-color: var(--c-text); outline: none; text-overflow: clip; }
+.margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: rgb(from var(--c-fill) r g b / 99%); --mark-fg: #ffffff; caret-color: var(--c-text); outline: none; text-overflow: clip; }
 .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-count) { visibility: hidden; }
 
 /* A pin away from its address: a slash between its icon and its name, the icon the way back. Its hint takes the name's place. */
@@ -113,8 +114,9 @@
 .margin-sidebar .clear:active { background: var(--c-press); }
 
 /* A split: a row of two cells or more, a line between them, the bar at the one in front. */
-.arcadia .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: var(--c-edge); box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
+.arcadia .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
 .arcadia .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px 0 12px; border-radius: 0; background: var(--c-layer); color: var(--c-text2); container-type: inline-size; outline: none; }
+.arcadia .split-pane-btn + .split-pane-btn { box-shadow: -1px 0 0 var(--c-edge); }
 .arcadia .split-pane-btn:hover { background: var(--c-hover); color: var(--c-text); }
 .arcadia .split-pane-btn:active { background: var(--c-press); }
 .arcadia .split-row.active .split-pane-btn { color: var(--c-text); }

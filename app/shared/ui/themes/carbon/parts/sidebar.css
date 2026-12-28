@@ -79,6 +79,8 @@
 .arcadia.carbon[m-background] .margin-sidebar :is(.strip, .mini-player) { --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
 .arcadia.carbon[m-background] .margin-sidebar .mini-player { --c-layer: #262626; --c-hover: #333333; --c-press: #525252; color-scheme: dark; }
 .arcadia.carbon[m-background] .margin-sidebar .favorites { background: none; }
+.arcadia.carbon[m-background] .margin-sidebar .clear:not(:hover, :active) { background: none; }
+.arcadia.carbon[m-background] .margin-sidebar .editor .delete:not(:hover, .confirming) { color: var(--c-text); }
 .arcadia.carbon[m-background] .margin-sidebar .favorite-tile { box-shadow: 0 0 0 1px var(--c-rule); }
 /* (One space's background comes in as another goes: what lies on it clears as far as it has come.) */
 .arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar { --tile: transparent; }

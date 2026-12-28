@@ -9,6 +9,6 @@
 .margin-sidebar .space-title .title-more:active { background: #525252; }
 /* (A narrow sidebar: the space's name alone.) */
 @container name (max-width: 176px) { .margin-sidebar .space-title .head-prefix { display: none; } }
-.margin-sidebar .space-title .title.m-renaming[contenteditable][contenteditable] { --mark: var(--c-fill); --mark-fg: #ffffff; caret-color: #ffffff; outline: none; overflow: hidden; text-overflow: clip; }
+.margin-sidebar .space-title .title.m-renaming[contenteditable][contenteditable] { --mark: rgb(from var(--c-fill) r g b / 99%); --mark-fg: #ffffff; caret-color: #ffffff; outline: none; overflow: hidden; text-overflow: clip; }
 .margin-sidebar .title.m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
 .arcadia[m-starting] .margin-sidebar .space-title .title { width: 64px; height: 8px; background: #393939; }
