@@ -9,7 +9,7 @@
 .blocks .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* The page's strip: cells on the line's own black, which shows between them and under them. */
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { align-items: stretch; gap: var(--l1); padding: 0 0 var(--l3); background: var(--line); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { align-items: stretch; gap: var(--l1); padding: 0 0 var(--l3); background: linear-gradient(var(--line), var(--line)) 0 100% / 100% var(--l3) no-repeat; }
 .blocks .bk-page { display: none; }
 .arcadia.blocks[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .bk-page { order: 1; flex: 0 1 auto; display: block; min-width: 0; padding: 0 16px; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: calc(var(--k-lid) - var(--l3)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 /* (The window's planes are in it, and it stays while the Library is open: the Library needs none of its own.) */

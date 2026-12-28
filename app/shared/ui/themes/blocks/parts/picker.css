@@ -1,6 +1,6 @@
 /* Edit Theme Color: the field of colors is the large plane, the rest cells between lines. */
 .blocks .picker-slot:focus { outline: none; }
-.blocks .bk-paint { box-sizing: border-box; display: flex; flex-direction: column; width: 312px; max-height: calc(100vh - 16px); overflow: hidden auto; scrollbar-width: none; border: var(--l2) solid var(--line); background: var(--paper); color: var(--k-fg); font: 600 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.blocks .bk-paint { box-sizing: border-box; display: flex; flex-direction: column; width: 312px; max-height: calc(100vh - 16px); overflow: hidden auto; scrollbar-width: none; border: var(--l2) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); font: 600 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
 .blocks .bk-paint > * { flex: none; box-sizing: border-box; }
 .blocks .bk-paint > * + * { border-top: var(--l1) solid var(--line); }
 .blocks .bk-paint.dropping { outline: var(--l3) solid var(--blue); outline-offset: -10px; }

@@ -18,7 +18,7 @@
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions button:enabled:hover { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%)); }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: var(--blue); color: #ffffff; }
-.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#a80f22, #ffb4af); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#a80f22, #ffc9c5); }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming:enabled:hover { flex-basis: 100%; background: #c4162a; color: #ffffff; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .delete:disabled { color: var(--k-muted); opacity: .6; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { opacity: .74; }

@@ -43,7 +43,7 @@
 }
 /* The Brief: its name on a red plane, the space's beside it. */
 .blocks .brief-page { box-sizing: border-box; min-height: 100%; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
-.blocks .brief-page header { position: relative; display: grid; grid-template: "mark name" auto "mark space" auto / 96px minmax(0, 1fr); margin: 0; border-bottom: var(--l3) solid var(--line); }
+.blocks .brief-page header { position: relative; display: grid; grid-template: "mark name" auto "mark space" auto / 96px minmax(0, 1fr); margin: 0 auto; border-bottom: var(--l3) solid var(--line); }
 .blocks .brief-page .bk-head { grid-area: mark; border-right: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 58% / 100% var(--l2) no-repeat, linear-gradient(var(--red), var(--red)) 0 0 / 100% 58% no-repeat, var(--yellow); }
 .blocks .brief-page header h1 { grid-area: name; margin: 0; padding: 30px 24px 0; color: var(--k-fg); font: 400 36px/38px var(--display); letter-spacing: 0; }
 .blocks .brief-page header span { grid-area: space; padding: 4px 24px 20px; color: var(--k-muted); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; text-transform: none; }

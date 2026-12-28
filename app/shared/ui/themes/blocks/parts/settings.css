@@ -2,7 +2,7 @@
    two beside each other; the chosen one is red. Its options stand in the wide field at the right, under a heading as large as a
    wall's. */
 .blocks .settings-page { box-sizing: border-box; display: grid; grid-template-columns: clamp(200px, 28%, 264px) minmax(0, 1fr); height: 100%; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
-.blocks .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-right: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 50% 0 / var(--l2) 100% no-repeat, linear-gradient(90deg, var(--blue) 50%, var(--gray) 50%); }
+.blocks .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-right: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 50% 0 / var(--l2) 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 calc(100% - 96px) / 50% var(--l3) no-repeat, linear-gradient(var(--blue), var(--blue)) 0 100% / 50% 96px no-repeat, linear-gradient(var(--gray), var(--gray)) 100% 0 / 50% 100% no-repeat, var(--paper); }
 .blocks .settings-title { flex: none; margin: 0; padding: 24px 18px 14px; background: var(--paper); font: 400 22px/28px var(--display); }
 .blocks .settings-search { flex: none; display: flex; align-items: stretch; height: 42px; border: solid var(--line); border-width: var(--l1) 0 0; border-radius: 0; background: var(--paper); cursor: text; }
 .blocks .settings-search svg.k-i { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 13px 14px 11px 18px; }
@@ -11,7 +11,7 @@
 .blocks .settings-search:focus-within { outline: 3px solid var(--focus); outline-offset: -3px; }
 .blocks .settings-categories { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--l2); margin: 0; padding: var(--l3) 0; list-style: none; background: var(--line); }
 .blocks .settings-categories > :first-child { grid-column: 1 / -1; }
-.blocks .settings-category { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; height: 92px; padding: 0 0 9px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/18px var(--k-font); text-align: left; cursor: default; }
+.blocks .settings-category { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; box-sizing: border-box; width: 100%; height: 92px; padding: 0 0 8px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/18px var(--k-font); text-align: left; cursor: default; }
 .blocks .settings-category:hover { background: var(--k-hover); }
 .blocks .settings-category:active { background: var(--yellow); color: #0c0c0e; }
 .blocks .settings-category.selected { background: var(--red); color: #ffffff; }
@@ -22,7 +22,7 @@
 .blocks li:nth-child(4n+2) > .settings-category:not(.selected) .category-icon { background: var(--blue); color: #ffffff; }
 .blocks .settings-category.selected .category-icon { background: #ffffff; color: #0c0c0e; }
 .blocks .category-icon svg.k-i { width: 18px; height: 18px; }
-.blocks .category-label { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blocks .category-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0 10px 0 12px; overflow: hidden; line-height: 17px; overflow-wrap: anywhere; }
 .blocks .settings-pane { min-width: 0; overflow-y: auto; overscroll-behavior: none; }
 .blocks .pane-head { display: grid; grid-template: "name mark" auto "help mark" minmax(24px, auto) / minmax(0, 1fr) clamp(56px, 18%, 150px); border-bottom: var(--l3) solid var(--line); }
 .blocks .pane-head .bk-head { grid-area: mark; border-left: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 44px / 100% var(--l2) no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 0 / 100% 44px no-repeat, var(--paper); }
@@ -38,7 +38,7 @@
   .blocks .settings-categories > :first-child { grid-column: auto; }
   .blocks .settings-category { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; height: 40px; padding: 0; }
   .blocks .category-icon { width: 36px; height: 100%; border-bottom: 0; }
-  .blocks .category-label { padding: 0 8px; }
+  .blocks .category-label { display: block; padding: 0 8px; white-space: nowrap; text-overflow: ellipsis; }
   .blocks .pane-title { padding: 18px 16px 0; font-size: 28px; line-height: 30px; }
   .blocks .pane-help { padding: 4px 16px 14px; }
 }

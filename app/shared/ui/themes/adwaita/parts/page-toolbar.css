@@ -4,6 +4,7 @@
 .arcadia.adwaita m-page-toolbar button svg { width: 16px; height: 16px; }
 .adwaita m-page-toolbar .m-tool-url { width: auto; padding: 0 12px; background: none; font-size: 14px; font-weight: 700; }
 .adwaita[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 26px; }
+.adwaita[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { margin-left: -10px; } /* (30 wide where Margin makes room for 20: the site stays in the middle.) */
 .adwaita m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
 .adwaita m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.adwaita m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.adwaita m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }

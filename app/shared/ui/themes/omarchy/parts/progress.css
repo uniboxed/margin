@@ -2,29 +2,29 @@
 .arcadia.omarchy .loader { position: absolute; top: -2px; left: 0; right: 0; width: auto; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; }
 /* (Every look with a bar across the top has it in the gap over the page, 5 up.) */
 .arcadia.look.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -2px; }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia:where(.omarchy):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
 .arcadia.omarchy.loading .loader { opacity: 1; visibility: visible; }
-.loader-bar { position: absolute; inset: 0 auto 0 0; width: 25%; background: var(--o-fg); transform: translateX(-100%); }
-.arcadia.loading .loader-bar { animation: omarchy-load 1.2s linear infinite; }
+:where(.omarchy) .loader-bar { position: absolute; inset: 0 auto 0 0; width: 25%; background: var(--o-fg); transform: translateX(-100%); }
+.arcadia:where(.omarchy).loading .loader-bar { animation: omarchy-load 1.2s linear infinite; }
 @keyframes omarchy-load { to { transform: translateX(400%); } }
-@media (prefers-reduced-motion: reduce) { .loader-bar { width: 100%; transform: none; } .arcadia.loading .loader-bar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .loader-bar { width: 100%; transform: none; } .arcadia:where(.omarchy).loading .loader-bar { animation: none; } }
 
 /* The trackpad's badges: a square tile that comes in from the edge with the fingers, a line filling along its foot; it takes
    the accent once letting go would do it. */
-.gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); box-shadow: var(--o-edge); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
-.gesture::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--o-accent); transform-origin: 0 0; transform: scaleX(var(--g)); }
-.gesture svg.k-i { width: 18px; height: 18px; }
-.gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 44px)); }
-.gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
-.gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
-.gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 48px), -50%); }
-.gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 48px), -50%); }
-.gesture.swipe.forward svg.k-i { scale: -1 1; }
-.gesture.armed { border-color: var(--o-accent); background: var(--o-block); color: var(--o-bg); }
-.gesture.armed::before { opacity: 0; }
-.gesture.done { opacity: 0; transition: opacity 140ms linear 160ms, translate 300ms var(--ease); }
-.gesture.pull.done svg.k-i { animation: arcadia-spin 520ms linear infinite; }
-.gesture.swipe.back.done { translate: 28px 0; }
-.gesture.swipe.forward.done { translate: -28px 0; }
-.gesture.leaving { transition: opacity 140ms linear; }
-@media (prefers-reduced-motion: reduce) { .gesture, .gesture svg.k-i { animation: none !important; transition: none; translate: none; } }
+:where(.omarchy) .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); box-shadow: var(--o-edge); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+:where(.omarchy) .gesture::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--o-accent); transform-origin: 0 0; transform: scaleX(var(--g)); }
+:where(.omarchy) .gesture svg.k-i { width: 18px; height: 18px; }
+:where(.omarchy) .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 44px)); }
+:where(.omarchy) .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 300deg)); }
+:where(.omarchy) .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+:where(.omarchy) .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 48px), -50%); }
+:where(.omarchy) .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 48px), -50%); }
+:where(.omarchy) .gesture.swipe.forward svg.k-i { scale: -1 1; }
+:where(.omarchy) .gesture.armed { border-color: var(--o-accent); background: var(--o-block); color: var(--o-bg); }
+:where(.omarchy) .gesture.armed::before { opacity: 0; }
+:where(.omarchy) .gesture.done { opacity: 0; transition: opacity 140ms linear 160ms, translate 300ms var(--ease); }
+:where(.omarchy) .gesture.pull.done svg.k-i { animation: arcadia-spin 520ms linear infinite; }
+:where(.omarchy) .gesture.swipe.back.done { translate: 28px 0; }
+:where(.omarchy) .gesture.swipe.forward.done { translate: -28px 0; }
+:where(.omarchy) .gesture.leaving { transition: opacity 140ms linear; }
+@media (prefers-reduced-motion: reduce) { :where(.omarchy) .gesture, :where(.omarchy) .gesture svg.k-i { animation: none !important; transition: none; translate: none; } }

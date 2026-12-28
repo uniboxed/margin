@@ -1,0 +1,9 @@
+/* The icons a space or a folder can have: the phone's emoji sheet: a round search, large signs, the groups along its foot. */
+@layer margin-icon-picker {
+  .ui-window { border-radius: 30px; }
+  h3.ui-heading, h3 { color: var(--k-surface-muted); font: 700 13px/18px var(--k-font); letter-spacing: 0; }
+  .icon { border-radius: 14px; }
+  .list:not([data-keys]) .icon:hover { background: var(--k-select); }
+  .icon.on, .icon[aria-selected="true"] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--key); }
+  .ui-foot { border-top-color: var(--k-surface-line); }
+}

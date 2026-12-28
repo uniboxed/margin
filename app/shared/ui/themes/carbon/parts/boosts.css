@@ -1,0 +1,61 @@
+/* A site's look changed: a panel with Carbon's header, fields and tiles, a button set along its foot. */
+@layer margin-boosts {
+  dialog { background: rgb(22 22 22 / 50%); }
+  .ui-window { background: var(--c-bg); }
+  .ui-bar { font-size: 14px; letter-spacing: 0; }
+  .editor { background: none; }
+  .editor .ui-window { width: min(272px, 100%); border-radius: 0; background: var(--c-bg); box-shadow: 0 0 0 1px var(--c-rule), var(--c-lift); }
+  .editor .ui-bar { align-items: stretch; gap: 0; height: 48px; padding: 0; border: 0; background: #161616; color: #f4f4f4; }
+  .editor .ui-bar .browse { flex: 1; justify-content: flex-start; width: auto; height: 48px; min-height: 48px; margin: 0; padding: 0 16px; border-radius: 0; background: none; color: #f4f4f4; font-weight: 600; }
+  .editor .ui-bar .reset { order: 1; }
+  .editor .ui-bar .dismiss { order: 2; }
+  .editor .ui-bar button { width: 48px; height: 48px; border-radius: 0; background: none; color: #f4f4f4; }
+  .editor .ui-bar button:hover { background: #333333; }
+  .editor .ui-bar button:active { background: #525252; }
+  .editor .ui-bar button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+  .editor .ui-bar .dismiss svg { width: 16px; height: 16px; padding: 0; border-radius: 0; background: none; }
+  .editor .ui-bar .dismiss path { stroke: currentColor; stroke-width: 1.4; }
+  .gallery-title { font: 300 28px/36px var(--k-font); }
+  .editor section { gap: 16px; padding: 16px; font-size: 14px; scrollbar-width: none; }
+  aside { padding: 16px; }
+  aside nav { gap: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  aside nav button { flex: 1; justify-content: flex-start; min-height: 40px; padding: 0 16px; border: 1px solid var(--c-text); border-radius: 0; background: none; box-shadow: none; color: var(--c-text2); font-weight: 400; }
+  aside nav button + button { border-left: 0; }
+  aside nav button:hover { background: var(--c-hover); color: var(--c-text); }
+  aside nav button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); }
+  .ui-select { width: 100%; max-width: none; height: 40px; }
+  /* What it does to a page, tried on two squares and a dot grid. */
+  .editor article { aspect-ratio: 16 / 9; border: 1px solid var(--c-rule); border-radius: 0; background: radial-gradient(var(--c-edge) 1px, transparent 1.25px) 0 0 / 16px 16px, var(--c-layer); box-shadow: none; }
+  .editor article i { border: 0; border-radius: 0; background: var(--c-fill); box-shadow: none; }
+  .editor article i::after { border: 0; border-radius: 0; background: var(--c-yellow); box-shadow: none; }
+  .editor .samples { gap: 0; padding: 0; border: 0; border-radius: 0; background: var(--c-sel); box-shadow: none; }
+  .editor .samples button { min-height: 40px; border-radius: 0; color: var(--c-text2); }
+  .editor .samples button:hover { background: var(--c-selh); }
+  .editor .samples .ui-tab.ui-on { background: var(--c-layer); box-shadow: inset 0 2px 0 var(--c-line); color: var(--c-text); }
+  .editor .tones { border: 0; }
+  .editor .tones i { border-radius: 0; }
+  .editor .tray { gap: 8px; }
+  .editor .well { justify-content: flex-start; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: none; color: var(--c-text); font-size: 14px; font-weight: 400; }
+  .editor .well:hover { background: var(--c-hover); }
+  .editor .well.on { background: var(--c-sel); box-shadow: inset 0 0 0 1px var(--c-text); }
+  .editor .well svg { width: 16px; height: 16px; }
+  .editor .field, .editor .field select { width: 100%; max-width: none; opacity: 1; }
+  .editor .tools { flex-wrap: nowrap; gap: 1px; }
+  .editor .tools button { flex: 1; min-height: 40px; padding: 0 8px; justify-content: flex-start; border-radius: 0; background: var(--c-layer); color: var(--c-text); font-size: 14px; }
+  .editor .tools button:hover { background: var(--c-hover); }
+  .editor .tools button:active { background: var(--c-press); }
+  .editor .ui-foot { gap: 0; padding: 0; border: 0; background: none; }
+  .editor .ui-foot button { flex: 1; justify-content: flex-start; min-height: 48px; padding: 0 16px; border-radius: 0; font-size: 14px; text-align: left; }
+  /* The header and the button set stay, what is between them scrolls. */
+  .ui-window { display: flex; flex-direction: column; overflow: hidden; }
+  .ui-window > :is(.ui-bar, .ui-foot) { position: static; flex: none; }
+  .ui-window > :is(section, aside) { grid-auto-rows: max-content; align-content: start; flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
+  .editor small { font-size: 12px; line-height: 16px; }
+  article { border: 0; border-radius: 0; background: var(--c-layer); box-shadow: none; }
+  article i { border-radius: 0; background: linear-gradient(90deg, var(--c-fill) 50%, var(--c-yellow) 0); }
+  .gallery .ui-card { gap: 4px; padding: 16px; border: 0; background: var(--c-layer); box-shadow: none; }
+  .gallery .ui-card:hover { background: var(--c-hover); }
+  .gallery .ui-card:active { background: var(--c-press); }
+  .gallery strong { border-radius: 0; background: var(--c-tag); color: var(--c-tagfg); font: 300 20px/28px var(--k-font); }
+  .gallery b { font-weight: 600; }
+}

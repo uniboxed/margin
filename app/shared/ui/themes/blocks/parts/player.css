@@ -6,6 +6,8 @@
 .blocks .mini-player svg { pointer-events: none; }
 .blocks .mini-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; height: auto; padding: 0; border-radius: 0; color: inherit; font-size: 14px; font-weight: 700; line-height: 18px; text-align: left; }
 .blocks .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: solid var(--line); border-width: 0 var(--l1) 0 0; border-radius: 0; background: var(--paper); object-fit: cover; }
+/* (No cover: the site's own icon, in the middle of its cell.) */
+.blocks .mini-art.bk-sitting { padding: 8px 7px; object-fit: contain; }
 .blocks .mini-art.letter { background: var(--letter, var(--blue)); color: #ffffff; font-size: 15px; line-height: 40px; }
 .blocks .bk-song { flex: 1; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .blocks .mini-text { position: absolute; left: 12px; right: 44px; top: 5px; height: 36px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
@@ -26,7 +28,12 @@
 .blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 44px) 0 0); overflow: clip; }
 .blocks .mini-player:not(:hover, :has(:focus-visible)) .mini-card:first-child { background: linear-gradient(var(--line), var(--line)) 0 44px / 100% var(--l2) no-repeat, var(--song, var(--yellow)); }
 .blocks .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; pointer-events: none; }
-@container (max-width: 236px) { .blocks .bk-song { display: none; } }
+/* (A narrow sidebar: slimmer keys, and none that can't be pressed, so the name keeps a place.) */
+@container (max-width: 236px) {
+  .blocks .mini-btn { width: 26px; }
+  .blocks .mini-btn:disabled { display: none; }
+  .blocks .bk-song { padding: 0 6px; }
+}
 .blocks .mini-player:is(:hover, :has(:focus-visible)) .bk-song { visibility: hidden; }
 /* (Paused, it's asleep: gray, as a tab that is.) */
 .blocks .mini-card.paused { --song: var(--gray); color: var(--k-fg); }

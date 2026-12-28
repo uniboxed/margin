@@ -121,7 +121,10 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtFrames(2));
         assert.equal((await ev(() => T.rtPeekVm()))!.ready, true);
         // (Its cover clears in a short crossfade once the window's there: 100 ms, declared; then clear.)
-        assert.match(String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration'))), /^0\.1s/);
+        // (Macintosh's and MS-DOS's go in one frame: nothing of theirs is drawn part of the way.)
+        // (Arcadia's 100 ms; another theme's as its system closes a window, or at once: never longer than the closing card stays, 150 ms.)
+        const fade = String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration')));
+        assert.ok(id === 'arcadia' ? /^0\.1s/.test(fade) : parseFloat(fade) <= 0.15, `the cover's fade: ${fade}`);
         await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) }).catch(() => {});
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'clear: the card\'s window shows through');
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'pointer-events')), 'none', 'never the theme\'s: a click there is the page\'s');
@@ -138,12 +141,12 @@ for (const [name, engine] of ENGINES) {
         const sizeAgain = (await ev(() => T.rtPeekPage()))!;
         assert.deepEqual([sizeAgain.x, sizeAgain.y, sizeAgain.width, sizeAgain.height], [r.x, r.y, r.width, r.height], 'the same place, ready or not');
 
-        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way may be shorter, never longer
-        // (a card on its way out is gone after 150 ms).
+        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way as its system opens a window,
+        // Windows 11's in 167 ms (only a card on its way out has to be done in 150: it's gone then).
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
         assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
         const lasts = parseFloat(String(anim[1]));
-        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.15, `${anim[1]}`);
+        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.2, `its open lasts ${anim[1]}`);
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
@@ -477,10 +480,10 @@ for (const [name, engine] of ENGINES) {
           await ev(({ u, f }) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: f }), { u: URL_, f: from });
           await ev(() => T.rtFrames(2));
 
-          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's and
-          // Mac OS 9's are floating windows: their bar stands over the page there too, with the three buttons in it.)
+          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's,
+          // Mac OS 9's and Ubuntu's are floating windows: their bar stands over the page there too, with the three buttons in it.)
           const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
-          const bar = ['omarchy', 'platinum'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
+          const bar = ['omarchy', 'platinum', 'ubuntu'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
           assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
           if (!bar) {
             assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
@@ -492,7 +495,7 @@ for (const [name, engine] of ENGINES) {
           assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
           if (id === 'arcadia') assert.ok(r.radius >= 6, `its corners: ${r.radius}`); // (a look has its own, square ones too)
           assert.match(String(await clip()), /^path\(/, 'the page cut under it');
-          const its = (action: 'close' | 'expand') => page.locator(bar ? { close: '.preview-close', expand: '.preview-btn.primary' }[action] : '.preview-round').nth(bar || action === 'close' ? 0 : 1);
+          const its = (action: 'close' | 'expand') => page.locator(bar ? { close: '.preview-close', expand: String(id) === 'ubuntu' ? '.preview-open' : '.preview-btn.primary' }[action] : '.preview-round').nth(bar || action === 'close' ? 0 : 1);
           // Its buttons beside it, each by its name.
           if (bar) assert.ok(await page.locator('.preview-bar [aria-label="Open in Split View"]').isVisible(), 'and its split, in the bar');
           else {

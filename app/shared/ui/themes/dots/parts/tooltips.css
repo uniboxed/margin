@@ -1,0 +1,5 @@
+/* A name for what's pointed at: a small black pill; a row's whole title a larger one. */
+.dots m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 28px; padding: 4px 12px; border-radius: 14px; background: var(--turned); color: var(--on-turned); font: 550 13px/18px var(--k-font); text-align: center; overflow-wrap: anywhere; }
+.dots m-tool-hint kbd { margin-left: 8px; opacity: 1; color: light-dark(#b9b9bf, #55555b); font: inherit; white-space: nowrap; }
+.dots m-tool-hint[m-kind="row"] { min-height: 34px; padding: 7px 15px; border-radius: 17px; font-size: 14px; line-height: 20px; }
+@media (prefers-reduced-motion: no-preference) { .dots m-tool-hint { animation: dots-shown 90ms linear; } }

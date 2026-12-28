@@ -44,7 +44,9 @@
 .platinum .tab.child-tab { --in: min(var(--tab-depth, 1) * 20px, 40%); }
 .platinum .title { white-space: nowrap; }
 .platinum :is(.tab, .pin, .folder-toggle, .split-pane-btn) > .title { flex: 0 1 auto; min-width: 0; padding-top: 1px; overflow: hidden; text-overflow: ellipsis; }
-.platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > :is(.avatar, .avatar.app) { margin: 0; flex: none; width: var(--k-icon, 16px); height: var(--k-icon, 16px); border-radius: 0; }
+.platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { margin: 0; flex: none; width: var(--k-icon, 16px); height: var(--k-icon, 16px); border-radius: 0; }
+/* (An app's has air round it: bigger, so it looks as big.) */
+.platinum .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon, 16px) + 4px); height: calc(var(--k-icon, 16px) + 4px); margin: -2px; }
 .platinum .avatar.letter { display: grid; place-items: center; background: var(--letter, color-mix(in srgb, var(--o-a3) 70%, #000000)); color: #ffffff; font: 12px/16px var(--o-bold); }
 /* Under the pointer: the accent's pale tone, with a box to close it by. Pressed: that and the chip at once. */
 .platinum :is(.tab, .pin, .folder):hover { background: var(--o-hover); }
@@ -70,8 +72,8 @@
   .arcadia.platinum :is(.tab, .pin, .split-row).active { outline: 1px solid var(--o-line); outline-offset: -1px; }
   .platinum :is(.tab, .pin)[m-selected] { box-shadow: inset 0 0 0 2px var(--o-ink); }
 }
-/* A name being changed: Finder's black box round it, white, the words marked. Nothing moves. */
-.platinum .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title.m-renaming { position: relative; z-index: 1; background: var(--o-well); color: var(--o-ink); box-shadow: 0 0 0 2px var(--o-well), 0 0 0 3px var(--o-line); text-overflow: clip; }
+/* A name being changed stays where it was, only its words marked: a step darker than the row under the pointer. */
+.platinum .folder .m-renaming::selection { background: light-dark(color-mix(in srgb, var(--o-hl) 78%, #000000), var(--o-hl)); }
 .platinum .margin-sidebar .title.m-renaming ~ .icon { visibility: hidden; }
 
 /* A folder: its triangle in the gutter, its own lavender drawing, open or shut; a sign of its own on the front. */

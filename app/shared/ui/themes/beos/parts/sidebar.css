@@ -1,11 +1,12 @@
-/* The sidebar's slot reaches to the page: the Deskbar, 8 points of desktop, and the page window's frame of 5. */
+/* The sidebar's slot reaches to the page: the Deskbar, 8 points of desktop, and the page window's frame of 5 (its ground ends
+   at the Deskbar: in a split that frame is drawn by the pane, under it). */
 .beos .margin-sidebar {
   position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--b-side) 0 0;
-  background: var(--ground); color: var(--b-ink); font: 13px/18px var(--k-font); -webkit-font-smoothing: antialiased;
+  background: var(--ground); background-clip: content-box; color: var(--b-ink); font: 13px/18px var(--k-font); -webkit-font-smoothing: antialiased;
 }
 .arcadia.beos[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 /* Out over the page: a strip of the desktop with the Deskbar on it, where it always is. */
-.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; width: calc(var(--width) - 5px); padding-right: 8px; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; width: calc(var(--width) - 5px); padding-right: 8px; background-clip: border-box; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
 .arcadia.beos[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transition: transform 120ms linear, visibility 0s linear 120ms; }

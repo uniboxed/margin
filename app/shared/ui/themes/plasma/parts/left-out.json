@@ -68,8 +68,5 @@
   },
   "split": {
     "prefers-reduced-motion": "the line between two pages turns blue at once, nothing moves"
-  },
-  "quick-bar": {
-    "m-ground=\"space\"": "the quick window's bar is a toolbar in the header's gray, whatever the space's background"
   }
 }

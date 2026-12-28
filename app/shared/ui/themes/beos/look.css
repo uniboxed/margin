@@ -40,10 +40,11 @@
   --b-grip: radial-gradient(circle at 1px 1px, var(--b-l3) 1px, transparent 1.2px) 0 0 / 4px 4px;
 
   /* A cross, what's on; the triangle at a pop-up's end. */
-  --b-cross: linear-gradient(45deg, transparent 43%, var(--k-accent) 43% 57%, transparent 57%) center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 43%, var(--k-accent) 43% 57%, transparent 57%) center / 8px 8px no-repeat;
+  --b-mark: var(--accent);
+  --b-cross: linear-gradient(45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat;
 
   --k-own: 0%;
-  --k-accent: light-dark(#1b528c, #8fbdf2);
+  --k-accent: light-dark(#314e8d, #95bbf5);
   --k-fg: var(--b-ink); --k-muted: var(--b-dim); --k-line: var(--b-l1);
   --k-hover: var(--b-face); --k-press: var(--b-l2);
   --k-active: var(--b-tab); --k-active-fg: var(--b-tab-ink); --k-active-shadow: var(--b-front);
@@ -57,7 +58,7 @@
   --k-size: 13px; --k-weight: 400; --k-active-weight: 700; --k-mark: 18px; --k-mark-s: 14px; --k-icon: 16px;
 
   --own-paper: var(--b-panel); --own-ink: var(--b-ink); --own-surface: var(--b-doc); --own-line: var(--b-l1); --own-lift: var(--b-frame);
-  --own-key: var(--k-accent); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid var(--b-l3); --own-font: var(--k-font);
+  --own-key: var(--b-mark); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid var(--b-l3); --own-font: var(--k-font);
   --own-button: var(--b-face); --own-on-button: var(--b-ink); --own-main: var(--b-face); --own-on-main: var(--b-ink); --own-button-r: 1px; --own-button-edge: 0 solid;
   --own-bar: #ffcb00; --own-on-bar: #000000; --own-hi: var(--b-shine); --own-lo: var(--b-l3);
   --drop: var(--b-focus);
@@ -67,6 +68,9 @@
 }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.beos {
+    /* The accent chosen: a mark deep enough on light panels and light enough on dark ones, and what has the keys in more of it. */
+    --b-mark: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .76) c h));
+    --b-focus: light-dark(oklch(from var(--accent) min(l, .45) calc(c * 2.6) h), oklch(from var(--accent) clamp(.7, calc(l - .065), .82) calc(c * 1.6) h));
     --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
     --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
     /* (More of its color, as chosen for the theme: stronger, never lighter.) */

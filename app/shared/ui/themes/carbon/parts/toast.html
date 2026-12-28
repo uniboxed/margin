@@ -1,0 +1,4 @@
+<!-- toast: the same bar at the page's foot, one line high, green at its start: done. -->
+  <template m-part="toast">
+    <div class="toast-pill" role="status" aria-live="polite"><!-- icon: check --><svg class="line-icon toast-sign" viewBox="0 0 16 16"></svg><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+  </template>

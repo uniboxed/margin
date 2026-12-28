@@ -1,10 +1,6 @@
-Icons, from Material Symbols (0.51.0), its rounded, filled style, fetched once
-on 2026-12-26 (npm package @material-symbols/svg-400). Margin never fetches
-them at run time: icons.svg holds the ones it draws, their paths joined and
-rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 24 by 24: lines 1.9
+wide with round ends, a soft fill of the same ink inside what has an inside.
+They are in the manner of the friendly, thick signs a phone's own apps have,
+and take the ink of what they're on. None is Samsung's.
 
-https://github.com/google/material-design-icons
-
-Drawn for Margin instead: columns, rows, main, stacked.
-
-Licence (Apache License 2.0): LICENSE-MaterialSymbols.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

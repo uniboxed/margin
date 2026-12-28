@@ -1,0 +1,47 @@
+/* A new space: a display with its two lines in dots, a widget to fill in, the red button once it has a name. */
+.dots .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 2px; color: var(--k-fg); overflow: hidden auto; scrollbar-width: none; }
+.dots .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.dots .margin-sidebar.m-settling .new-space { animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.dots .ns-display { flex: none; box-sizing: border-box; height: 105px; padding: 18px 12px 0; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); box-shadow: var(--line); }
+.dots .margin-sidebar .ns-title { width: 9ch; margin: 0; font: 30px/36px var(--matrix); }
+.dots .ns-card { flex: none; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px 10px 10px; border-radius: 26px; background: var(--card); box-shadow: var(--line); }
+.dots .margin-sidebar .ns-text { margin: 0; padding: 0 6px; color: var(--k-muted); font-size: 14px; line-height: 19px; }
+.dots .margin-sidebar .ns-name { display: flex; align-items: center; gap: 6px; }
+.dots .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 21px; background: var(--turned); color: var(--on-turned); }
+.dots .margin-sidebar .ns-icon-box:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .margin-sidebar .ns-icon-box:focus-within { outline: var(--focus); outline-offset: 1px; }
+.dots .margin-sidebar .ns-icon-box .ns-plus { width: 18px; height: 18px; opacity: 1; pointer-events: none; }
+.dots .margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 21px; outline: 0; background: none; text-align: center; font-size: 19px; color: inherit; cursor: default; caret-color: transparent; }
+.dots .margin-sidebar .ns-emoji::selection { background: none; }
+.dots .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { background: var(--k-page); box-shadow: var(--line); }
+.dots .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.dots .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 0; border-radius: 21px; outline: 0; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); caret-color: var(--red); font: 550 15px/20px var(--k-font); }
+.dots .margin-sidebar .ns-input::placeholder { color: var(--k-muted); opacity: 1; font-weight: 450; }
+.dots .margin-sidebar .ns-input:focus { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots .margin-sidebar .ns-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 0; padding: 2px 0; }
+.dots .margin-sidebar .ns-profile { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font-size: 14px; font-weight: 500; text-align: left; }
+.dots .margin-sidebar .ns-profile:hover { background: var(--k-active); }
+.dots .margin-sidebar .ns-profile:active { background: var(--turned); color: var(--on-turned); }
+.dots .margin-sidebar .ns-profile svg.k-i { flex: none; width: 18px; height: 18px; opacity: 1; }
+.dots .margin-sidebar .ns-label { flex: 1; }
+.dots .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); }
+.dots .margin-sidebar .ns-profile:active .ns-chip-name { color: inherit; }
+.dots .margin-sidebar .ns-actions { flex: none; display: grid; gap: 6px; margin-top: auto; padding: 16px 0 10px; }
+.dots .margin-sidebar :is(.ns-create, .ns-cancel) { height: 44px; padding: 0; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); font-size: 15px; font-weight: 600; }
+.dots .margin-sidebar .ns-create:not(.ready) { color: var(--k-muted); }
+.dots .margin-sidebar .ns-create.ready { background: var(--turned); box-shadow: none; color: var(--on-turned); }
+.dots .margin-sidebar .ns-cancel:hover { background: var(--k-field-hover); }
+.dots .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .margin-sidebar :is(.ns-create.ready, .ns-cancel):active { background: var(--k-active); color: var(--k-fg); }
+.dots .margin-sidebar :is(.ns-create, .ns-cancel, .ns-profile):focus-visible { outline: var(--focus); outline-offset: -4px; }
+.dots .margin-sidebar .ns-create.ready:focus-visible { outline-color: var(--on-turned); }
+
+.dots .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.dots .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.dots .pull-button { position: absolute; top: calc(50% - 28px); right: -56px; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 28px; background: var(--turned); color: var(--on-turned); transform: translateX(calc(-1 * min(66px, var(--m-pull, 0px) * 1.8))); }
+.dots .margin-sidebar .pull-button svg.k-i { width: 27px; height: 27px; opacity: 1; }
+.dots .margin-sidebar[m-pull-armed] .pull-button { background: var(--red); color: #fff; }
+.dots .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms cubic-bezier(.4, 0, 1, 1); }
+.dots[data-side="right"] .pull-button { right: auto; left: -56px; transform: translateX(min(66px, var(--m-pull, 0px) * 1.8)); }
+@media (prefers-contrast: more) { .dots .ns-display { background-image: none; } }
+@media (prefers-reduced-motion: reduce) { .dots .pull-new * { transition: none !important; } }

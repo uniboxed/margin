@@ -337,7 +337,8 @@ for (const [name, engine] of ENGINES) {
         const left = await toggle.boundingBox();
         // (Ubuntu's window stands 10 px under its panel, this button in the header over its page. With the toolbar on that
         // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
-        const ubuntu = String(id) === 'ubuntu', gap = ubuntu ? 10 : 0;
+        // (Omarchy's page is a tile: its border of 2 px over it, and 10 px round that where there's no strip.)
+        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? 10 : tiled ? 2 : 0;
         const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
         // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
         assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
@@ -360,7 +361,8 @@ for (const [name, engine] of ENGINES) {
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
         // (One with a strip on the page's box: its page under what's left of that.)
-        const plainTop = async () => (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
+        // (GNOME's page goes to the window's edges.)
+        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
         // (Macintosh's window under it keeps its title too.)
         const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
@@ -404,7 +406,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.equal(await dev.locator('small').innerText(), 'Off');
-          assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
+          // (Or a switch in the badge's place, as GNOME's rows have one: then the icon has no ground, and never dims.)
+          const plainIcon = await dev.locator('svg').evaluate(el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.opacity === '1'; });
+          if (!plainIcon) assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
             'the label and badge show state without a second switch');
         }
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
@@ -584,7 +588,7 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : gap || 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

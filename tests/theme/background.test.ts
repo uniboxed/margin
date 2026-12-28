@@ -128,7 +128,15 @@ for (const [engineName, engine] of ENGINES) {
               // (Then it shows round the windows: at the window's rim, or between them.)
               if (solid) {
                 const out = grid(1, 1, W - 1, H - 1, 4).filter(([x, y]) => x < l.left || x > W - l.right || y < l.top || y > H - l.bottom);
-                assert.ok(await shows(out) > 0.02, `the background seen round its windows: ${await shows(out)} of what isn't the page`);
+                // (Or through glass, as Ubuntu's dock: each channel moved the same part of the way from what was there to it.)
+                const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), out);
+                const tinted = out.filter(([x, y], i) => {
+                  const to = (grounds[i]?.match(/\d+/g) ?? []).map(Number), was = before(x, y), now = px(x, y);
+                  const part = to.slice(0, 3).map((c, j) => (now[j] - was[j]) / (c - was[j]));
+                  return part.length === 3 && Math.min(...part) > 0.2 && Math.max(...part) - Math.min(...part) < 0.05;
+                }).length / out.length;
+                const seen = Math.max(await shows(out), tinted);
+                assert.ok(seen > 0.02, `the background seen round its windows: ${seen} of what isn't the page`);
                 return;
               }
             }
@@ -247,7 +255,10 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
             const after = await shot();
             const diff: unknown[] = [];
-            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!close(after(x, y), before(x, y), 0)) diff.push([x, y]);
+            // (A look's own clock, NeXTSTEP's and Windows XP's, has gone on meanwhile.)
+            const clocks = await ev(() => [...document.querySelectorAll('time')].map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
+            const clock = (x: number, y: number) => clocks.some(([l, t, r, b]) => x >= l - 3 && x <= r + 3 && y >= t - 3 && y <= b + 3);
+            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!clock(x, y) && !close(after(x, y), before(x, y), 0)) diff.push([x, y]);
             assert.deepEqual(diff.slice(0, 5), [], 'as before any background');
           });
 
