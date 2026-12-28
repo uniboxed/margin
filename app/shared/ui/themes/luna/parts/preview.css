@@ -8,9 +8,9 @@
 /* (On whole pixels, as its window is.) */
 .luna :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(4px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(4px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(4px, 7%, calc(50% - 192px)), 1px); bottom: round(down, clamp(4px, 7%, calc(50% - 192px)), 1px); border-radius: 8px 8px 0 0; }
 .luna .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); animation: luna-in 120ms linear both; }
-.luna .preview-card { display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 0 0 3px var(--x-rim), 0 0 0 4px var(--x-rim-dark), 5px 8px 20px 2px rgb(0 0 0 / 45%); color: var(--x-ink); font: 13px/1.3 var(--k-font); transform-origin: 50% 40%; animation: luna-window 130ms cubic-bezier(.2, .8, .2, 1) both; }
+.luna .preview-card { display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 0 0 3px var(--x-rim), 0 0 0 4px var(--x-rim-dark), 5px 8px 20px 2px rgb(0 0 0 / 45%); color: var(--x-ink); font: 13px/1.3 var(--k-font); transform-origin: 50% 40%; animation: luna-preview-in 150ms cubic-bezier(.2, .8, .2, 1) both; }
 .luna .closing .preview-dim { animation: luna-out 120ms linear both; }
-.luna .closing .preview-card { animation: luna-window-out 120ms cubic-bezier(.4, 0, 1, 1) both; }
+.luna .closing .preview-card { animation: luna-preview-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
 .luna .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { left: max(4px, 50% - 250px); right: max(4px, 50% - 250px); bottom: auto; }
 .luna .preview-backdrop.quick-tab .preview-dim { height: 60px; }
 .luna .preview-backdrop.quick-tab .preview-card { max-height: 75%; }
@@ -18,17 +18,17 @@
 .luna .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 
 .luna .preview-bar { flex: none; pointer-events: auto; background: var(--x-face); }
-.luna .preview-caption { display: flex; align-items: center; gap: 5px; height: 29px; padding: 0 3px 0 7px; background: var(--x-caption); color: #fff; font: 700 13px/1 var(--caption-font); text-shadow: var(--x-etch); }
+.luna .preview-caption { display: flex; align-items: center; gap: 5px; height: 27px; padding: 0 2px 0 7px; background: var(--x-caption); color: #fff; font: 700 13px/1 var(--caption-font); text-shadow: var(--x-etch); }
 .luna .preview-caption > svg { flex: none; width: 17px; height: 17px; }
 .luna .preview-title { flex: 1; min-width: 0; padding: 4px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.luna .preview-strip { display: flex; align-items: center; gap: 5px; box-sizing: border-box; min-height: 36px; padding: 5px 7px; border-bottom: 1px solid var(--x-line); }
+.luna .preview-strip { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 33px; padding: 4px 7px; border-bottom: 1px solid var(--x-line); }
 .luna .preview-btn { flex: none; position: relative; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; padding: 0; color: #fff; }
 .luna .preview-btn.glass { border: 1px solid #fff; border-radius: 4px; background: var(--x-blue); }
 .luna .preview-btn.preview-close { background: var(--x-red); }
-.luna .preview-btn.round { width: 26px; height: 26px; border: 1px solid light-dark(#2b7a20, #8fd684); border-radius: 50%; background: var(--x-green); box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%); }
+.luna .preview-btn.round { width: 24px; height: 24px; border: 1px solid light-dark(#2b7a20, #8fd684); border-radius: 50%; background: var(--x-green); box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%); }
 .luna .preview-btn:is(.glass, .round):hover { filter: brightness(1.18); }
 .luna .preview-btn:is(.glass, .round):active { filter: brightness(.8); }
-.luna .preview-btn.flat { width: 26px; height: 26px; border: 1px solid transparent; border-radius: 3px; color: var(--x-ink); }
+.luna .preview-btn.flat { width: 24px; height: 24px; border: 1px solid transparent; border-radius: 3px; color: var(--x-ink); }
 .luna .preview-btn.flat:hover { border-color: light-dark(#c4c1ae, #6577ac); background: linear-gradient(light-dark(#fff, #42517f), light-dark(#f1efe3, #34416a)); }
 .luna .preview-btn.flat:active { background: light-dark(#dedbc9, #1f2742); }
 .luna .preview-btn:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
@@ -37,9 +37,9 @@
 .luna .preview-field:focus { border-color: light-dark(#316ac5, #9dbcff); }
 .luna .preview-field::placeholder { color: var(--x-dim); }
 .luna .preview-host { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.luna .preview-tools { position: absolute; left: calc(100% - var(--beside) + 12px); top: calc(12px - var(--m-bar-height, 0px)); display: grid; gap: 6px; animation: luna-in 120ms linear both; }
-.luna .preview-tools .preview-btn { width: 30px; height: 30px; pointer-events: auto; box-shadow: 0 0 0 1px var(--x-rim-dark), 1px 2px 4px 1px rgb(0 0 0 / 40%); }
-.luna .preview-tools svg { width: 19px; height: 19px; }
+.luna .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(12px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: luna-in 120ms linear both; }
+.luna .preview-tools .preview-btn { width: 34px; height: 34px; pointer-events: auto; box-shadow: 0 0 0 1px var(--x-rim-dark), 1px 2px 4px 1px rgb(0 0 0 / 40%); }
+.luna .preview-tools svg { width: 20px; height: 20px; }
 .luna .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
 
 .luna .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
@@ -58,12 +58,14 @@
 .luna :is(.quick-site, .quick-source) { font-size: 11px; color: var(--x-dim); }
 .luna .quick-option:is(:hover, .chosen) :is(.quick-site, .quick-source) { color: #e0eaff; }
 .luna .quick-source { flex: none; margin-left: auto; }
-@keyframes luna-window { from { opacity: 0; transform: scale(.97); } }
-@keyframes luna-window-out { to { opacity: 0; transform: scale(.97); } }
+@keyframes luna-preview-in { from { opacity: 0; transform: scale(.97); } }
+@keyframes luna-preview-out { to { opacity: 0; transform: scale(.97); } }
+@keyframes luna-preview-fade-in { from { opacity: 0; } }
+@keyframes luna-preview-fade-out { to { opacity: 0; } }
 @keyframes luna-blocks { from { background-position: -48px 3px, 0 0; } to { background-position: 140px 3px, 0 0; } }
-@media (max-width: 530px) { .luna .preview-strip { gap: 3px; padding: 5px; } }
+@media (max-width: 530px) { .luna .preview-strip { gap: 3px; padding: 4px 5px; } }
 @media (prefers-reduced-motion: reduce) {
-  .luna .preview-card { animation-name: luna-in; }
-  .luna .closing .preview-card { animation-name: luna-out; }
+  .luna .preview-card { animation-name: luna-preview-fade-in; }
+  .luna .closing .preview-card { animation-name: luna-preview-fade-out; }
   .luna .preview-backdrop.loading .preview-page::after { animation: none; }
 }
