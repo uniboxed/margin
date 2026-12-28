@@ -3,7 +3,8 @@
   :host { gap: 9px; padding: 0 8px 8px; border-radius: 0; }
   .ui-bar { margin: 0 -8px; }
   .field { border: 1px solid #000000; border-radius: 0; background-color: var(--o-well); box-shadow: var(--o-sunk); }
-  .field > button, .field span button { border-radius: 0; }
+  .wheel { box-sizing: border-box; height: 20px; padding: 1px 9px 0; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
+  .wheel:hover { background: var(--o-hover); }
   .appearance, .pm { gap: 0; }
   .appearance button { width: 32px; height: 26px; margin-left: -1px; border-radius: 0; }
   .pm button { width: 28px; height: 24px; margin-left: -1px; border-radius: 0; }

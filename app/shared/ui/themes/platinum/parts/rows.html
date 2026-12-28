@@ -30,7 +30,7 @@
                         </m-if>
                         <m-if test="g.sound"><button class="row-sound" data-help="{{g.sound}}" aria-label="{{g.sound}}" m-class:muted="{{g.muted}}" m-action="tab.mute" m-arg="{{g.tabId}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button></m-if>
                         <m-if test="g.open">
-                          <button class="icon close" data-help="Close and keep pinned" aria-label="Close tab (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}"></button>
+                          <button class="icon close" data-help="Close and keep pinned" aria-label="Close {{g.title}} (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}"></button>
                         </m-if>
                       </a>
                     </m-else>
@@ -60,7 +60,7 @@
                           </m-if>
                           <span class="title" m-rename="tab">{{pane.title}}</span>
                           <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button></m-if>
-                          <button class="icon close" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{pane.tabId}}"></button>
+                          <button class="icon close" data-help="Close tab" aria-label="Close {{pane.title}}" m-action="tab.close" m-arg="{{pane.tabId}}"></button>
                           <button class="icon apart" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}"><!-- icon: detach --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button>
                         </a>
                       </m-for>
@@ -73,7 +73,7 @@
                     </m-if>
                     <span class="title" m-rename="tab">{{t.title}}</span>
                     <m-if test="t.sound"><button class="row-sound" data-help="{{t.sound}}" aria-label="{{t.sound}}" m-class:muted="{{t.muted}}" m-action="tab.mute" m-arg="{{t.id}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 -.5 16 16" aria-hidden="true"></svg></button></m-if>
-                    <button class="icon close" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{t.id}}"></button>
+                    <button class="icon close" data-help="Close tab" aria-label="Close {{t.title}}" m-action="tab.close" m-arg="{{t.id}}"></button>
                   </a>
                   </m-else>
                   </m-if>
