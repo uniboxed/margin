@@ -48,6 +48,7 @@ mod minimized;
 mod navigate;
 mod outside;
 mod page_area;
+mod page_closed;
 mod page_settings;
 pub mod pip;
 mod presses;
@@ -131,12 +132,12 @@ pub trait Ports {
     fn profiles(&self, browser: &str) -> Vec<String> {
         if browsers::tabbed(browser) { self.safari_profiles() } else { Vec::new() }
     }
-    /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
     /// The one of them a page that names no profile opens in: the platform keeps which it was, so it's the same one each time
     /// (the Mac's `BrowserCopyKept`). None: none linked, or the one kept is waited for.
     fn first_profile(&self, browser: &str) -> Option<String> {
         self.profiles(browser).into_iter().min()
     }
+    /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
     fn link_epoch(&self, profile: &str) -> Option<String>;
     /// How long a profile's copy has been slow (`Link::slow`: the age, in seconds, of its oldest request it hasn't
     /// acked: alive but not reading), None: not slow, or not linked. Feedback only: nothing is decided by it.
@@ -1098,6 +1099,8 @@ pub(crate) struct Core {
     page_colors: RefCell<quiet_loader::Colors>,
     /// What pages said of themselves before their tabs were known as their items' (route.rs `tab_known`).
     early_words: RefCell<Vec<route::EarlyWord>>,
+    /// The items of pages a site made itself (a PDF, tab_opened.rs): gone with their tab, never opened again.
+    made_pages: RefCell<BTreeSet<String>>,
     quiet_loader_in: RefCell<std::collections::BTreeSet<i64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
@@ -1177,6 +1180,7 @@ impl Session {
             pane_check_due: Cell::new(false),
             page_colors: RefCell::default(),
             early_words: RefCell::default(),
+            made_pages: RefCell::default(),
             quiet_loader_in: RefCell::default(),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
@@ -1585,6 +1589,7 @@ impl Core {
                     self.quit_at.set(Some(self.ports.now()));
                 }
                 self.archive_quitting();
+                self.made_pages_gone(|_| true);
                 self.exec.notify();
             }
         }

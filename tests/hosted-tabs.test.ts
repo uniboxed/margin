@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTabHistories } from '../extension/background/tab-history.ts';
-import { CARD_ITEM, createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
+import { BLANK_MS, CARD_ITEM, createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
 import { switchLogTo } from '../extension/background/switch-log.ts';
-import { elapse } from './support/wait.ts';
+import { elapse, until } from './support/wait.ts';
 
 const NEW_TAB = 'safari-web-extension://abc/newtab/newtab.html';
 type T = { id: number, windowId: number, url: string, active: boolean };
@@ -1089,6 +1089,105 @@ test('navigationTarget: a new tab from a hosted item\'s page said to the app wit
   assert.deepEqual(f.calls, [], 'nothing reloaded, nothing made');
   assert.equal(await h.adopt({ tabId: 100, itemId: 't-cccc' }), false, 'another item\'s tab');
   assert.equal(await h.adopt({ tabId: 404, itemId: 't-dddd' }), false, 'gone');
+});
+
+// `window.open('')`, its address set a moment later (a payment's, an export's, "Open in…"): Chromium reports it once, at
+// about:blank, and its address comes as the tab's own change (a small extension in headless Chromium, 2026-12-28).
+test('a page\'s new tab that opens blank is said with its address once it has one, as its page asked for it', async () => {
+  const world = async () => {
+    const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+    const pushed: Record<string, unknown>[] = [], made: unknown[] = [];
+    const h = createHostedTabs(() => withMove(f), async (d) => d, (_, msg) => pushed.push(msg));
+    await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+    const windows = { async get(id: number) { return { id, type: id === 72 ? 'normal' : 'popup', left: 10, top: 20, width: 900, height: 700 }; }, async create(p: Record<string, unknown>) { made.push(p.tabId); return { id: 90 }; } };
+    f.tabs.set(300, { id: 300, windowId: 70, url: 'about:blank', active: true });
+    pushed.length = 0;
+    return { f, h, windows, pushed, made };
+  };
+  const blank = { sourceTabId: 100, tabId: 300, url: 'about:blank' };
+  for (const active of [true, false]) {
+    const { h, windows, pushed, made } = await world();
+    h.opensTab(100, active);
+    assert.equal(await h.navigationTarget(blank, windows), false);
+    assert.deepEqual([pushed, made], [[], []], 'nothing said, no window made round it, till it has one');
+    assert.equal(await h.targetAddress(300, 'about:blank', windows), false);
+    assert.equal(await h.targetAddress(300, 'https://pay.example/1', windows), true);
+    assert.deepEqual(pushed, [{ type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'https://pay.example/1', active, windowType: 'normal', there: true }]);
+    await until(() => made.length === 1);
+    assert.equal(await h.targetAddress(300, 'https://pay.example/2', windows), false, 'once');
+  }
+  // Its address there while the browser is still asked about it: said once, with it.
+  const race = await world();
+  race.h.opensTab(100, true);
+  const first = race.h.navigationTarget(blank, race.windows);
+  await race.h.targetAddress(300, 'https://pay.example/1', race.windows);
+  assert.equal(await first, false);
+  assert.deepEqual(race.pushed.map((m) => m.url), ['https://pay.example/1']);
+  // A window of a size the page asked for (a sign-in's): the app's at once, blank or not.
+  const sized = await world();
+  assert.equal(await sized.h.navigationTarget(blank, sized.windows), true);
+  assert.equal(sized.pushed[0].windowType, 'popup');
+  // One closed before it had any: nothing, ever.
+  const closed = await world();
+  closed.h.opensTab(100, true);
+  await closed.h.navigationTarget(blank, closed.windows);
+  closed.h.forgetTarget(300);
+  assert.equal(await closed.h.targetAddress(300, 'https://pay.example/1', closed.windows), false);
+  assert.deepEqual(closed.pushed, []);
+});
+
+test('a page a site made itself (a PDF, a print view) is a window of its opener\'s own; in Safari a tab with its name', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const pushed: Record<string, unknown>[] = [], made: unknown[] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (_, msg) => pushed.push(msg));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  const bounds = { left: 10, top: 20, width: 900, height: 700 };
+  const windows = { async get(id: number) { return { id, type: 'popup', ...bounds }; }, async create(p: unknown) { made.push(p); return { id: 90 }; } };
+  f.tabs.set(300, { id: 300, windowId: 70, url: 'blob:https://a.example/1', active: true, title: 'Invoice' } as never);
+  h.opensTab(100, true);
+  assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 300, url: 'blob:https://a.example/1' }, windows), true);
+  assert.deepEqual(pushed.at(-1), { type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'blob:https://a.example/1', active: true, windowType: 'popup', bounds, title: 'Invoice' });
+  // Blank still after a second: written into by its page.
+  f.tabs.set(301, { id: 301, windowId: 71, url: 'about:blank', active: true, title: 'Print' } as never);
+  h.opensTab(100, true);
+  assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 301, url: 'about:blank' }, windows), false);
+  const said = pushed.length;
+  t.mock.timers.tick(BLANK_MS - 1);
+  assert.equal(pushed.length, said);
+  t.mock.timers.tick(1);
+  for (let i = 0; i < 20 && pushed.length === said; i++) await Promise.resolve();
+  assert.deepEqual([pushed.at(-1)!.windowType, pushed.at(-1)!.title, pushed.length], ['popup', 'Print', said + 1]);
+  assert.deepEqual(made, [], 'left in the window it has');
+  // Safari: a tab in the window all its pages share, said with its name; then its name as it changes, never an address.
+  f.tabs.set(302, { id: 302, windowId: 9, url: 'blob:https://a.example/2', active: true, title: 'Bill' } as never);
+  const shared = { async get(id: number) { return { id, type: 'normal' }; } };
+  assert.equal(await h.createdTarget({ id: 302, windowId: 9, url: 'blob:https://a.example/2', active: true }, shared), true);
+  assert.deepEqual([pushed.at(-1)!.windowType, pushed.at(-1)!.title], ['normal', 'Bill']);
+  assert.equal(await h.adopt({ tabId: 302, itemId: 't-pdf', sharedWindow: true }), true);
+  h.tabUpdated(302, { title: 'Bill 7' }, { ...f.tabs.get(302)!, title: 'Bill 7' });
+  assert.deepEqual(pushed.at(-1), { type: 'visit', itemId: 't-pdf', tabId: 302, url: '', title: 'Bill 7', load: false });
+});
+
+test('tabGone: an item\'s tab closed by its page is said to the app once; its own closes, a quit and a moved tab aren\'t', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const pushed: [number, Record<string, unknown>][] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (w, msg) => pushed.push([w, msg]));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }); // (tab 101)
+  pushed.length = 0;
+  const gone = (id: number, isWindowClosing = false) => h.tabGone(id, { windowId: 9, isWindowClosing });
+  assert.equal(await gone(101), false, 'there still: only moved');
+  f.tabs.delete(101);
+  assert.equal(await gone(101, true), false, 'its window goes with it');
+  assert.equal(await gone(777), false, 'the person\'s own');
+  assert.equal(await gone(101), true);
+  assert.equal(await gone(101), false, 'once');
+  assert.deepEqual(pushed, [[9, { type: 'hostTabClosed', itemId: 't-bbbb', tabId: 101 }]]);
+  // Closed by the app: its tag goes first.
+  await h.close({ itemId: 't-aaaa' });
+  assert.equal(await gone(100), false);
+  assert.equal(pushed.length, 1);
 });
 
 // A quick page has loaded before it's the item's: that's said once it's in its window, shown or not (one opened behind).

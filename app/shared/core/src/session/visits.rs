@@ -90,9 +90,17 @@ impl Core {
             return;
         }
         let url = json::string(msg.get("url")).unwrap_or("");
+        if self.made_pages.borrow().contains(&item) && url.is_empty() {
+            let title = json::string(msg.get("title")).unwrap_or("");
+            if !title.is_empty() {
+                self.perform("updateItem", object(json!({ "tabId": item, "title": title })));
+            }
+            return;
+        }
         if crate::library::history::address(url).is_none() {
             return;
         }
+        self.made_pages.borrow_mut().remove(&item); // (gone on to a page at an address: one like any other)
         if let Some(kind) = json::string(msg.get("activity")) {
             if self.ports.settings().get("keepHistory").and_then(Value::as_bool) != Some(false) {
                 self.perform(HISTORY_VISIT, object(json!({"item":item,"url":url,"activity":kind})));

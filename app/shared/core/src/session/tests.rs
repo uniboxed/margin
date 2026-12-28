@@ -998,6 +998,8 @@ mod archive_tests;
 mod browser_copy_tests;
 #[path = "card_tests.rs"]
 mod card_tests;
+#[path = "page_closed_tests.rs"]
+mod page_closed_tests;
 #[path = "pip_tests.rs"]
 mod pip_tests;
 #[path = "routing_tests.rs"]

@@ -112,6 +112,10 @@ impl Core {
         if json::string(msg.get("type")) == Some("hostTabOpened") {
             return self.tab_opened(browser, profile, msg);
         }
+        // (Safari's: an item's tab closed, not by Margin: page_closed.rs.)
+        if json::string(msg.get("type")) == Some("hostTabClosed") {
+            return self.tab_closed(browser, profile, window, msg);
+        }
         // (Any browser's: a page loaded in a tab Margin hosts, for Margin's history: visits.rs.)
         if json::string(msg.get("type")) == Some("visit") {
             return self.visit(browser, profile, window, msg);
@@ -146,13 +150,13 @@ impl Core {
                     Some("cardPage") => self.card_page(profile, window, msg),
                     Some("cardKey") => self.card_key(profile, window, json::string(msg.get("key")).unwrap_or("")),
                     Some("pageHistory") => self.copy_push(profile, window, msg),
+                    // (What loads and what plays, as a Safari page's: a window for each page here.)
+                    Some("loading") => self.copy_loading(browser, profile, window, &loading_tabs(msg)),
+                    Some("media") => self.copy_media(browser, profile, window, msg),
                     _ => {}
                 }
             }
             return;
-                    // (What loads and what plays, as a Safari page's: a window for each page here.)
-                    Some("loading") => self.copy_loading(browser, profile, window, &loading_tabs(msg)),
-                    Some("media") => self.copy_media(browser, profile, window, msg),
         }
         let Some(kind) = json::string(msg.get("type")) else { return };
         match kind {
@@ -272,10 +276,6 @@ impl Core {
         if shared {
             self.pip_videos(profile, window, videos);
         }
-        let ids = self.ports.window_ids();
-        let showing: Vec<i64> = match about.and_then(|i| self.space_of_item(i)) {
-            Some(space) => {
-                ids.into_iter().filter(|w| self.space_of_window(*w).as_deref() == Some(space.as_str())).collect()
         let key = (profile.to_string(), window);
         {
             let mut s = self.state.borrow_mut();
@@ -326,6 +326,10 @@ impl Core {
     /// window, else the one in front. A standing push (`media`) is taken back from the window that had it when another
     /// gets it (its empty one).
     fn to_page(&self, kind: &str, about: Option<&str>, page: Object) {
+        let ids = self.ports.window_ids();
+        let showing: Vec<i64> = match about.and_then(|i| self.space_of_item(i)) {
+            Some(space) => {
+                ids.into_iter().filter(|w| self.space_of_window(*w).as_deref() == Some(space.as_str())).collect()
             }
             None => Vec::new(),
         };
