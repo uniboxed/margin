@@ -8,7 +8,8 @@ Margin; neither system's logo, icons, pictures, sounds or fonts are in it.
 
 **Yellow is what's in front; everything else is gray.** One row, one window's tab and Margin's own three boxes are yellow. When
 Find, Settings, the Library or a preview comes up, it has the yellow tab and the page's turns gray. With another app in front
-nothing is yellow. The accent never takes that place: it's the cross in a check box, a radio's dot, a slider's fill.
+nothing is yellow. The accent never takes that place: it's the cross in a check box, a radio's dot, a slider's fill,
+and the line round what has the keys (a stronger blue made from it, so an accent of the person's own colors both).
 
 ## Type
 
