@@ -27,7 +27,7 @@
 /* A drive's whole name, over it, after a moment: one yellow row. */
 .arcadia.dos .margin-sidebar .chip-tip {
   position: absolute; z-index: 6; left: 9px; bottom: 40px; display: flex; gap: 18px; width: auto; max-width: calc(100% - 18px); height: 20px; padding: 0 9px; border-radius: 0;
-  background: #ffff55; box-shadow: var(--drop-shadow); color: #000000; white-space: nowrap; visibility: hidden; pointer-events: none;
+  background: #ffff55; color: #000000; white-space: nowrap; visibility: hidden; pointer-events: none;
 }
 .arcadia.dos .margin-sidebar .chip { position: static; }
 .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

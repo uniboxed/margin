@@ -11,16 +11,24 @@
   section { display: block; margin: 0; }
   section > button, section > div, .ui-row { display: flex; justify-content: flex-start; align-items: stretch; gap: 0; box-sizing: border-box; width: 100%; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: var(--g-box); box-shadow: none; color: #000000; font: inherit; line-height: 20px; text-align: left; }
   section > div { padding: 0; }
+  /* What it does with the page has pictures alone (their names are said, and shown over them): signs in a row, in brackets as
+     every sign is. The extensions the same, each with its box to tick before it. */
+  .site-actions { display: flex; }
+  .site-actions > button { flex: 1 1 0; justify-content: center; }
   .site-actions + .site-actions { margin: 0; }
-  .site-actions > button, .site-tiles > button { padding: 0 18px; }
-  :is(.site-actions, .site-tiles) svg, .ui-row svg { display: none; }
-  /* (An action has only its picture there: its name is said in its place.) */
-  .site-actions > button::after, .site-tiles .site-pin::after, .site-tiles > button::after { content: attr(aria-label); }
-  .site-tiles > button > span { display: none; }
-  .site-tiles > button::before { content: ""; flex: none; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-plus); }
-  .site-tiles .site-pin { order: 1; flex: 1; justify-content: flex-start; min-width: 0; height: 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; }
-  .site-pin m-ext-icon { width: 16px; height: 16px; margin: 2px 11px 0 0; }
-  button[data-tool=pin] { position: static; flex: none; display: block; width: 45px; height: 20px; padding: 0 9px; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; text-align: left; }
+  .site-tiles { display: flex; flex-wrap: wrap; padding: 0 9px; background: var(--g-box); }
+  .site-tiles > button, .site-tiles > div { width: auto; background: none; }
+  .site-tiles > div { margin-right: 18px; }
+  .site-tiles > button { padding: 0; }
+  .site-actions > button::before, .site-actions > button::after, .site-pin::before, .site-pin::after, .site-tiles > button::before, .site-tiles > button::after { content: ""; flex: none; width: 9px; height: 20px; background: currentColor; clip-path: var(--s-open); }
+  .site-actions > button::after, .site-pin::after, .site-tiles > button::after { clip-path: var(--s-shut); }
+  .site-actions svg, .site-tiles > button > svg { flex: none; width: 16px; height: 16px; margin: 2px 1px; }
+  .site-tiles > .site-manage { gap: 0; width: 100%; }
+  .site-manage > span { order: 1; padding-left: 9px; }
+  .ui-row > svg { display: none; }
+  .site-tiles .site-pin { order: 1; display: flex; gap: 0; width: auto; min-width: 0; height: 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; }
+  :is(.site-pin, .ui-row) :is(m-ext-icon, img, i) { flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 2px 1px; border-radius: 0; font: inherit; line-height: 16px; text-align: center; }
+  button[data-tool=pin] { position: static; flex: none; display: block; width: 27px; height: 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #000000; font: inherit; text-align: left; }
   button[data-tool=pin] svg { display: none; }
   button[data-tool=pin]::before { content: ""; display: block; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-off); }
   button[data-tool=pin][aria-pressed=true]::before { clip-path: var(--s-on); }
@@ -30,7 +38,9 @@
   :host > .ui-row[aria-pressed=true]:not(.site-setting)::after { content: ""; flex: none; width: 9px; height: 20px; margin-left: auto; background: currentColor; clip-path: var(--s-tick); }
   :host > div > div { display: flex; height: 20px; background: var(--g-box); }
   :host > div > div > button:first-child { flex: 1; width: auto; background: none; }
-  :host > div > div > button[data-tool=pin] { order: -1; }
+  :host > div > div > button[data-tool=pin] { order: -1; width: 45px; padding: 0 9px; }
+  :host > div > div > button:first-child { padding: 0 9px 0 0; }
+  :host > div > div > button:first-child > :first-child { margin: 2px 11px 0 0; }
   :host > div > div > button:disabled { opacity: 1; color: #004444; }
   :host > div > small { display: block; margin: 20px 0 0; padding: 0; white-space: normal; opacity: 1; }
   :is(.site-actions, .site-tiles) button:enabled:is(:hover, :focus-visible), .ui-row:enabled:is(:hover, :focus-visible), button[data-tool=pin]:enabled:is(:hover, :focus-visible) { outline: 0; background: var(--g-cur); color: #000000; }

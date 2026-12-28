@@ -7,7 +7,8 @@
   /* The window's shape: the row of menus, the page's title row in its frame, the command line and the keys. */
   --k-strip: 20px;
   --k-lid: 20px;
-  --k-foot: 40px;
+  --k-keys: 20px;
+  --k-foot: calc(20px + var(--k-keys));
   --k-page-top: 0px;
   --k-inset: 15px;
   --frame-inset: 9px;
@@ -433,7 +434,8 @@
   [m-dot][m-on] { background: #0000aa; opacity: 1; }
   [m-pointer] { background: #000000; box-shadow: none; }
   [m-dial-label] { bottom: -24px; color: var(--p-ink); font: inherit; }
-  .ui-foot { margin: 0 -11px; padding: 30px 11px 0; background-position: 0 9px; }
+  .ui-foot { gap: 18px; margin: 0 -11px; padding: 30px 11px 0; background-position: 0 9px; }
+  .ui-foot .ui-button { flex: none; margin: 0; padding: 0 9px; white-space: nowrap; }
 }
 /* The icons: a dialog, black behind them, so that every one can be seen. */
 @layer margin-icon-picker {
@@ -572,6 +574,14 @@
   .dismiss svg { padding: 0; background: none; }
   .dismiss path { stroke: currentColor; }
   .samples { gap: 0; padding: 0; background: none; box-shadow: none; }
+  label, small { font: 400 16px/20px var(--k-font); }
+  .field { gap: 6px; }
+  label:not(.well, .field) { gap: 6px; white-space: nowrap; }
+  label:not(.well) > select { flex: 1; max-width: none; }
+  .tray { gap: 18px; margin-bottom: 8px; padding-right: 9px; }
+  .tray > .ui-button { margin: 0; padding: 0; }
+  .field:not(:focus-within) select { opacity: 1; }
+  .ui-foot { padding: 20px 17px; }
 }
 /* The theme store: Settings' gray, its groups a row of words, each theme's picture with its name under it. */
 @layer margin-theme-store {
@@ -580,6 +590,7 @@
   .top { gap: 20px; padding: 20px 27px 0; }
   .top.under { border-color: #000000; }
   .bar { gap: 10px 18px; }
+  .bar .ui-button { margin: 0 9px 0 0; }
   .ui-title { padding: 0 9px; background: var(--g-strip); }
   .head h1, .one h2, .foot h2, h2, h3 { color: #000000; font: 400 16px/20px var(--k-font); letter-spacing: 0; }
   .pick, .pick:hover { height: 20px; background: none; }

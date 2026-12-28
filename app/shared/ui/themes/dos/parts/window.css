@@ -3,6 +3,8 @@
 .arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--width) + var(--card-shift) + 9px); --card-far: 9px; }
 .arcadia.dos.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 20px; --card-inset: 15px; --card-far: 9px; }
 .page, .card-edge, .pane-heads, .launcher-slot, .page-loader { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); border-radius: 0; }
+/* (A split's names are at their panes' top edge, under the title row as the page is: looks/across.css moves only its own.) */
+.arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .pane-heads { top: calc(var(--card-top) + var(--k-lid)); }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 .page[m-resize-clipped]::before { content: ""; position: absolute; inset: var(--m-resize-inset); box-shadow: inherit; pointer-events: none; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }

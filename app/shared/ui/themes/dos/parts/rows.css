@@ -132,7 +132,7 @@ button.sect-name:active { background: var(--d-press); color: var(--d-press-ink);
 .split-pane-btn > .icon { margin-left: 0; }
 .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close, .arcadia[m-option] .split-pane-btn:is(:hover, :focus-visible) > .apart { display: block; }
 .arcadia[m-option] .split-pane-btn:is(:hover, :focus-visible) > .close { display: none; }
-@container (max-width: 72px) {
+@container (max-width: 62px) {
   .split-pane-btn > .title { display: none; }
   .split-pane-btn:is(:hover, :focus-visible) > :is(.avatar, .row-sound) { display: none; }
 }

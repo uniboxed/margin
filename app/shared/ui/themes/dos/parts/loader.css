@@ -10,7 +10,8 @@
 .opening::after { width: 54px; background: #0000aa; animation: dos-run 2.2s steps(22) infinite alternate; }
 @keyframes dos-run { to { transform: translateX(198px); } }
 /* It's somewhere else (its window minimized, on another desktop, out of Margin): the same box, nothing running. */
-.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { min-height: 100px; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { width: min(432px, 100% - 36px); min-height: 100px; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { white-space: normal; overflow-wrap: anywhere; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::before, .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::after { content: none; }
 
 /* Margin's own start, over the whole window: the track and the block alone. */
@@ -18,7 +19,13 @@
 .arcadia[m-starting][m-page-state="empty"] .page-loader::before, .arcadia[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; width: 252px; height: 16px; box-shadow: 0 0 0 20px #aaaaaa; background: conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; }
 .arcadia > m-startup::after, .arcadia[m-starting][m-page-state="empty"] .page-loader::after { width: 54px; margin-right: 198px; box-shadow: none; background: #0000aa; animation: dos-run 2.2s steps(22) infinite alternate; }
 .arcadia > m-startup > [m-startup-spin] { display: none; }
-.arcadia > m-startup [m-startup-action] { height: 20px; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: inherit; }
+/* It couldn't: a dialog in the bar's place, what it says and its buttons. */
+.arcadia > m-startup:has(> [m-startup-stuck])::before, .arcadia > m-startup:has(> [m-startup-stuck])::after { content: none; }
+.arcadia > m-startup > [m-startup-stuck] { box-sizing: border-box; top: 50%; gap: 20px; padding: 40px 36px 50px; background: var(--gray-box); box-shadow: var(--drop-shadow); transform: translate(-50%, -50%); }
+.arcadia > m-startup > [m-startup-stuck] [m-startup-actions] { gap: 20px 18px; }
+.arcadia > m-startup > [m-startup-keys] { top: calc(50% + 48px); width: max-content; max-width: calc(100% - 36px); padding: 0 9px; background: #aaaaaa; }
+.arcadia > m-startup:has(> [m-startup-keys], > [m-startup-stuck]) > [m-startup-stuck] { top: 50%; }
+.arcadia > m-startup [m-startup-action] { height: 20px; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: inherit; }
 .arcadia > m-startup [m-startup-action]:is(:hover, :focus-visible) { outline: 0; background: #ffff55; }
 
 /* A web app's picture over the page's place (Margin's), its words on a bar. */

@@ -21,6 +21,8 @@
 .arcadia.dos.in-split .card-edge::after, .arcadia.dos.in-split .edge-line, .arcadia.dos.in-split .lid-title, .arcadia.dos.in-split .lid .ln { display: none; }
 .arcadia.dos.dos.in-split .margin-sidebar > .lid { background: none; }
 .arcadia.dos.in-split:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .lid-side:first-child { visibility: hidden; }
+.arcadia.dos.in-split .margin-sidebar > .lid { justify-content: flex-end; }
+.arcadia.dos.in-split .margin-sidebar > .lid > .lid-side:last-child { flex: none; }
 .arcadia.dos.in-split .lid-menu { background-color: var(--d-ground); }
 
 /* Pulled: the gap under it in the pointer's color, the names back once it's let go. */
@@ -34,7 +36,7 @@
 .pane-heads.stacked { flex-direction: column; gap: 35px; }
 .head { position: relative; flex: var(--share, 1) 1 0; min-width: 0; min-height: 0; }
 .head-line { position: absolute; top: -20px; left: 9px; right: 9px; height: 20px; display: flex; color: var(--d-line); }
-.head:last-child > .head-line, .pane-heads.stacked .head:first-child > .head-line { right: 36px; }
+.head:last-child > .head-line, .pane-heads.stacked .head:first-child > .head-line { right: 45px; }
 .pane-heads.stacked .head:last-child > .head-line { right: 9px; }
 .head-side { flex: 1 1 0; min-width: 0; display: flex; }
 .head.active .head-side:first-child { min-width: 90px; }
@@ -48,7 +50,9 @@
 .head-title:empty { visibility: hidden; }
 .head-no { flex: none; padding: 0 9px; background: var(--d-ground); counter-increment: pane; }
 .head-no::before { content: counter(pane); }
-/* Rows in columns: the panes keep their frames, one name in the window's first line. */
+/* Rows in columns: the panes keep their frames, one name in the window's first line, after its buttons (in the middle it
+   would lie across two frames). */
+.arcadia:has(> .page > m-split-group) .pane-heads .head.active .head-side:first-child { flex: 0 0 99px; }
 .arcadia:has(> .page > m-split-group) .head:not(.active) > .head-line { display: none; }
 .arcadia:has(> .page > m-split-group) .pane-heads .head { position: static; }
 .arcadia:has(> .page > m-split-group) .pane-heads .head-no { display: none; }

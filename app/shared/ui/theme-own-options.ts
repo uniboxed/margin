@@ -105,7 +105,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
       mono('green', 'Mono green', '#55ff55', '#00aa00', '#005500'), mono('amber', 'Mono amber', '#ffb000', '#b87800', '#5c3c00'), mono('white', 'Mono white', '#ffffff', '#aaaaaa', '#555555')] },
     { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
-    { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-foot'], () => '20px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
+    { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
   ],
 };
 /** A text screen's rows, this many px high. */
