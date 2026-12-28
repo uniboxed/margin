@@ -15,8 +15,8 @@
 .blocks .tab-menu .menu-icon { flex: none; align-self: stretch; display: grid; place-items: center; width: 34px; border-right: var(--l1) solid var(--line); }
 .blocks .tab-menu .menu-icon:empty { display: none; }
 .blocks .tab-menu .menu-icon svg { width: 16px; height: 16px; }
-/* (More beside it: two blocks, the second further on.) */
-.blocks .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 8px; height: 12px; margin-left: 14px; background: linear-gradient(currentColor, currentColor) 0 0 / 4px 4px no-repeat, linear-gradient(currentColor, currentColor) 4px 4px / 4px 4px no-repeat, linear-gradient(currentColor, currentColor) 0 8px / 4px 4px no-repeat; }
+/* (More beside it: the wedge of three planes, as every arrow's head here.) */
+.blocks .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 12px; margin-left: 14px; background: linear-gradient(currentColor, currentColor) 0px 0px / 2px 12px no-repeat, linear-gradient(currentColor, currentColor) 2px 2px / 2px 8px no-repeat, linear-gradient(currentColor, currentColor) 4px 4px / 2px 4px no-repeat; }
 .blocks .tab-menu .menu-keys { flex: none; margin-left: 18px; color: var(--k-muted); }
 .blocks .tab-menu .menu-item.danger { color: var(--red-ink); }
 .blocks .tab-menu .menu-item.inert { color: var(--k-muted); background: var(--gray); }

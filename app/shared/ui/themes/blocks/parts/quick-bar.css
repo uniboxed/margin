@@ -42,7 +42,7 @@
 .blocks .quick-list .quick-menu-item:last-child { border-bottom: 0; }
 .blocks .quick-list .quick-menu-item.chosen { background: var(--red); color: #ffffff; }
 /* (Its color: a plane in the row's first cell, its icon on it.) */
-.blocks .quick-tile { flex: none; display: grid; place-items: center; align-self: stretch; box-sizing: content-box; width: 40px; border-right: var(--l1) solid var(--line); background: linear-gradient(var(--row-color, #888888), var(--row-color, #888888)) 0 0 / 8px 100% no-repeat, #ffffff; color: #0c0c0e; font-size: 14px; }
+.blocks .quick-tile { flex: none; display: grid; place-items: center; align-self: stretch; box-sizing: content-box; width: 40px; border-right: var(--l1) solid var(--line); background: linear-gradient(var(--row-color, #888888), var(--row-color, #888888)) 0 0 / 8px 100% no-repeat, var(--paper); color: var(--k-fg); font-size: 14px; }
 .blocks .iconless > .quick-tile { background: var(--row-color, #888888); }
 .blocks .quick-none { margin: 0; padding: 14px; color: var(--k-muted); }
 @media (max-width: 560px) { .blocks :is(.quick-open kbd, .quick-profile) { display: none; } }
