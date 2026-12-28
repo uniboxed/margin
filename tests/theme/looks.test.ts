@@ -73,13 +73,17 @@ for (const [name, engine] of ENGINES) {
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
         // (Beside the window's buttons, or under them where the look has a title bar.)
         const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
-        assert.ok(corner >= 0 && corner <= (side === 'left' && mode === 'windowed' ? 87 : 20) && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify(now.toggle)}`);
+        const lead = await page.evaluate((side) => {
+          const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
+          return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
+        }, side);
+        assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
       }
 
       // The bar gone: the sidebar hidden (the page to the window's edges), then Margin's toolbar over the page.
-      if (look.bar) {
+      if (look.bar || look.strip || look.foot) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
@@ -91,9 +95,9 @@ for (const [name, engine] of ENGINES) {
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read();
+        const barred = await read(), strip = await page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().height ?? 0);
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
-        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
       assert.deepEqual(errors, []);
       await page.close();

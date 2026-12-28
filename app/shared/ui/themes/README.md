@@ -73,6 +73,8 @@ fix, and it ships as any other package: the same checks, the same caps. An impor
 looks/base.css      every look's rules: the --k-* tokens handed to Arcadia's own
 looks/icons.css     the looks' icons, their sizes and strokes
 looks/bar.css       the bar across the window (only for the ones with `bar`)
+looks/across.css    a bar across its bottom, or one of the look's own across its top (only with `foot` or `strip`)
+looks/shapes/       other shapes of window to start from ("Another shape of window")
 looks/parts.html    small pieces added to Arcadia's template, hidden unless a look shows them
 ```
 
@@ -117,13 +119,82 @@ each control named for VoiceOver.
   hidden or out over the page (`[data-sidebar]`), on the right (`[data-side="right"]`), full screen or in a window
   (`[data-mode]`), a space sliding in (`.m-swipe-ghost`, `[m-space-blend…]`), and `prefers-contrast`,
   `prefers-reduced-motion`, `prefers-reduced-transparency`.
-- `looks/bar.css` is a shape of the window, not a part's design: with `bar` in `packages.ts` it lays `top` and `address` across
-  the window whoever owns them. Take `bar` away to lay them out yourself.
+- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip` or `foot` in
+  `packages.ts` they lay parts across the window whoever owns them ("Another shape of window", next).
 - The colour picker has no HTML in Arcadia: own `picker` to have one ("Edit Theme Color drawn by your theme").
+
+### Another shape of window
+
+A look needn't have Arcadia's sidebar beside a page. Start from one of the shapes in `looks/shapes/`, each drawn and tried in both
+engines by `tests/theme/look-shapes.test.ts`, then make it yours:
+
+```sh
+node scripts/look-part.ts --shape                  # what there is
+node scripts/look-part.ts --shape luna title-bar   # its parts in luna/parts/, its rules at the end of look.css; says which flag to give it
+```
+
+| Shape | In `packages.ts` | What it is |
+|---|---|---|
+| `taskbar` | `foot: true` | the `bottom` part across the window's bottom: the Library, the spaces, the open page, + |
+| `title-bar` | `strip: true` | a bar across its top with the space's name, the window's buttons at either end |
+| `menu-strip` | `strip: true` | a row of menus across its top, the address at the end |
+| `address-low` | | the sidebar in another order: the spaces at the top, the address at the bottom |
+| `rail` | | the favorites in a rail at the window's edge |
+
+They go together (`strip` with `foot` is a title bar and a taskbar); `bar` is Arcadia's own top row and address across the top, so
+it's that or `strip`, and `foot` goes with either.
+
+**A bar across the bottom**: `foot: true`, and how tall it is. Nothing else is needed: Arcadia's bottom row is laid there. Own
+`bottom` to put more in it; keep the class `bar`, right in the sidebar.
+
+```css
+.arcadia.luna { --k-foot: 40px; }
+```
+
+**A bar across the top**: `strip: true`, and a `<div class="strip">` right in your `parts/sidebar.html` with what goes in it, in any
+order. `--k-strip` is its height, `--k-page-top` the room between it and the page, `--k-inset` the page's room at the other edges.
+
+```html
+<div class="strip">
+  <!-- part: top -->
+  <span class="luna-name docked-only" aria-hidden="true">{{space.name}}</span>
+  <!-- part: address -->
+</div>
+```
+
+Everything in `top` is laid out by the strip itself (a flex row), so `order` puts each where you like: the window's buttons at
+the right end are one rule. `m-window-controls` says where they go, and Margin.app puts them there.
+
+```css
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
+```
+
+**The sidebar in another order**: `parts/sidebar.html` with its parts in the order you like, each once.
+
+- Something of the space's own outside `.space-pane` (its name over the favorites) goes in a `<div class="swipes">`, which slides
+  with it: `address-low/rules.css` has the three rules it needs.
+- Something beside the list that stays while a space slides (a rail) goes outside a `<div data-swipe-box>` around what does:
+  the list is then cut at that box's edges, never drawn over the rail.
+- "+" opens its menu under it in the window's upper half (`m-menu[m-below]`: turn the arrow, as `address-low` does) and over it
+  in the lower; the site's card does the same by the address; tooltips always did.
+- Favorites in one column are dropped over or under a tile, side by side ones left or right of it.
+
+What holds in all of them, and what your rules must leave so:
+
+- These bars are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
+  Hidden, the page has the whole window; out over it, the same parts are rows of the sidebar, so each must look right as one too.
+  What only a bar shows (a title, a menu's word) has the class `docked-only`.
+- Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
+  the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
+- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`
+  and `--k-foot`. Never move `.page` yourself.
+- The sidebar's button stays in the window's corner on the sidebar's side: it's there with the sidebar hidden too.
+- With the sidebar on the right the bars are still the whole window's. `--k-x` is the window's left edge from the sidebar's.
+- Leave a place that moves the window (`m-drag-region`, the `spacer` in `top`), with no button on it.
 
 ### What there is to work with
 
-- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `title` (the space's name over the
+- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot` (above), `title` (the space's name over the
   favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
   the space's background), `sites` (a tab marked by its site: `sameSite`).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
@@ -142,7 +213,7 @@ each control named for VoiceOver.
   | sizes | `--k-row`, `--k-gap`, `--k-row-pad`, `--k-tile`, `--k-r`, `--k-r-field`, `--k-r-card` | the same |
   | icons | `--k-icon`, `--k-icon-gap`, `--k-mark`, `--k-mark-menu`, `--k-folder` | the same |
   | controls | `--k-switch(-h, -r)`, `--k-knob…`, `--k-on`, `--k-off`, `--k-check` | the same |
-  | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-foot` (a taskbar), `--k-address…` | the same |
+  | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-address…`; `--k-strip`; `--k-foot` (a taskbar) | the same |
 
   Over a space's background the sidebar's `--fg` and the rest are Margin's, to be read on it: `--k-fg` isn't. Use the short names.
 - **What each part can show** ("The view model" has the fields): `top` `window`, `tab`; `address` `address`; `favorites` `favorites`;
@@ -169,7 +240,7 @@ seen at rest may wait for an animation or the pointer ("Motion").
 
 ```sh
 node scripts/look-part.ts --check <id>                                   # what's lost, the size
-node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts
+node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts, shape
 MARGIN_TEST_LOOK=<id> node --test tests/theme/looks.test.ts              # its window in both engines, every button pressable
 MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its options; so for any test with themesInScope(
 ```
@@ -1037,6 +1108,8 @@ Classes and variables Margin sets for you to style:
   each side (Arcadia's own list does). Leave it unset where the part is its own panel. The space
   beside it is drawn one whole slot on (the part and its bleed), each space its own page, and never closer than 16 px
   to this one's moving parts;
+- `data-swipe-box` on an element inside the `m-swipe` one, around everything a swipe moves: the slide is cut at its edges, and
+  the space beside it is a slot of its width away. For a part that stays beside the list while spaces slide (a rail);
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
   past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and

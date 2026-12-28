@@ -1,0 +1,12 @@
+/* A row of menus. The empty part after them moves the window (.spacer), and the address is as wide as there's room for. */
+.arcadia.shape { --k-strip: 34px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 1; min-width: 24px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 2; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 3; flex: 0 1 360px; height: 26px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-tools { top: -1px; }
+.shape .strip-menu { flex: 0 1 auto; min-width: 0; height: 24px; padding: 0 9px; overflow: hidden; border-radius: var(--k-r); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.shape .strip-menu:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
+.shape .strip-menu:active { background: var(--press); }
+.shape .strip-menu:focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) m-menu[m-creation][m-below] .tab-menu { transform-origin: 50% 0; }
+.shape m-menu[m-creation][m-below] .tab-menu::after { top: -8px; bottom: auto; transform: scaleY(-1); }
