@@ -19,6 +19,7 @@
   :host .site-group:not(:has(> *)) { display: none; }
   :host:not(.site-card) > .site-group:not(.site-group ~ .site-group) { margin-top: 0; padding-top: 0; border-top: 0; }
   :host .site-group > strong { padding: 0; font-size: 14px; line-height: 20px; }
+  :host:not(.site-card) .site-group > :is(strong, small, div > small) { padding-inline: 10px; }
   :host .site-group > :is(button, div) { flex: none; }
   :host .site-group > div { display: block; }
   :host .site-group > div > div { display: flex; align-items: center; }

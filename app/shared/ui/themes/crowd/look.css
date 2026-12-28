@@ -68,9 +68,11 @@
   -webkit-font-smoothing: antialiased;
 }
 /* The line's color read as words on the paper it's on, and what's written on the line itself. */
-.arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(color-mix(in srgb, var(--accent) 72%, #000), color-mix(in srgb, var(--accent) 72%, #fff)); }
+.arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(color-mix(in srgb, var(--accent) 72%, #000), color-mix(in srgb, var(--accent) 72%, #fff)); --t-edge: transparent; }
 @supports (color: oklch(from red min(l, .5) c h)) {
-  .arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .78) min(c, .14) h)); }
+  .arcadia.crowd, .arcadia.crowd .m-swipe-ghost, .arcadia.crowd .margin-sidebar { --t-word: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .78) min(c, .14) h));
+    /* (A light line on light paper has a thin darker casing, as a yellow one has on a printed map; none on any other.) */
+    --t-edge: light-dark(oklch(from var(--accent) .56 min(c, .13) h / calc((l - .74) * 1000)), transparent); }
 }
 /* (White on a dark line, black on a light one, whichever reads better; where it's written, as a space beside this one has its own color.) */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {

@@ -32,13 +32,13 @@
 
 /* The line and the stop on it. */
 .margin-sidebar .way { z-index: 1; position: absolute; left: calc(var(--t-x) - var(--t-w) / 2); top: 0; bottom: 0; width: var(--t-w); pointer-events: none; }
-.margin-sidebar .way::before { content: ""; position: absolute; inset: 0; background: var(--accent); }
+.margin-sidebar .way::before { content: ""; position: absolute; inset: 0; background: var(--accent); box-shadow: inset 1px 0 var(--t-edge), inset -1px 0 var(--t-edge); }
 .margin-sidebar .way::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2.5px solid var(--t-ink); border-radius: 50%; background: var(--t-stop); }
 /* (A pin's: a tick toward its name; a white dot once its page is open.) */
-.margin-sidebar .pin:not(.open, .active) > .way::after { left: 100%; width: 5px; height: 5px; margin: -2.5px 0 0; border: 0; border-radius: 0; background: var(--accent); }
+.margin-sidebar .pin:not(.open, .active) > .way::after { left: 100%; width: 5px; height: 5px; margin: -2.5px 0 0; border: 0; border-radius: 0; background: var(--accent); box-shadow: inset 0 1px var(--t-edge), inset 0 -1px var(--t-edge), inset -1px 0 var(--t-edge); }
 .margin-sidebar .pin.open:not(.active) > .way::after { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--accent); }
 /* (Today's: from this stop down to the next.) */
-.margin-sidebar .tab > .way::before { top: 50%; bottom: -50%; background: var(--site, var(--k-line)); }
+.margin-sidebar .tab > .way::before { top: 50%; bottom: -50%; background: var(--site, var(--k-line)); box-shadow: none; }
 .margin-sidebar .tab:last-child > .way::before { content: none; }
 .margin-sidebar .tab.same-site > .way::after { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2.5px solid var(--site, var(--k-line)); }
 .margin-sidebar .tab.asleep > .way::after, .margin-sidebar .pin.asleep.open > .way::after { background: light-dark(#c3c7cc, #8a9099); }
@@ -65,10 +65,10 @@
 .margin-sidebar .pins :is(.pin.nested, .folder.sub) > .way { left: calc(var(--t-x) - var(--t-w) / 2 + var(--off)); }
 .margin-sidebar .pins :is(.pin.nested, .folder.sub) > .plate { left: calc(var(--t-x) + 13px + var(--k-icon) + 3px + var(--off)); }
 /* (The lines it runs beside.) */
-.margin-sidebar .thru { position: absolute; top: 0; bottom: 0; left: calc(var(--t-x) - var(--t-w) / 2); width: min(calc(var(--depth, 0) * var(--t-step)), 34%); background: repeating-linear-gradient(90deg, var(--accent) 0 var(--t-w), transparent var(--t-w) var(--t-step)); pointer-events: none; }
+.margin-sidebar .thru { position: absolute; top: 0; bottom: 0; left: calc(var(--t-x) - var(--t-w) / 2); width: min(calc(var(--depth, 0) * var(--t-step)), 34%); background: repeating-linear-gradient(90deg, var(--t-edge) 0 1px, transparent 1px calc(var(--t-w) - 1px), var(--t-edge) calc(var(--t-w) - 1px) var(--t-w), transparent var(--t-w) var(--t-step)), repeating-linear-gradient(90deg, var(--accent) 0 var(--t-w), transparent var(--t-w) var(--t-step)); pointer-events: none; }
 .margin-sidebar .folder > .fork { display: none; }
-.margin-sidebar .folder.open > .fork { display: block; position: absolute; left: calc(var(--t-x) - var(--t-w) / 2 + min(calc(var(--depth, 0) * var(--t-step)), 34%)); top: calc(100% - var(--t-step)); width: calc(var(--t-w) * 1.3); height: var(--t-step); transform: skewX(45deg); transform-origin: 0 0; background: var(--accent); pointer-events: none; }
-.margin-sidebar .pin.nested + :is(.pin:not(.nested), .folder:not(.sub)) > .plate::before { content: ""; position: absolute; left: calc(-16px - var(--k-icon) - var(--t-w) / 2); top: -1px; width: calc(var(--t-w) * 1.3); height: var(--t-step); margin-left: calc(var(--t-step) - var(--t-w) * 0.3); transform: skewX(-45deg); transform-origin: 0 0; background: var(--accent); }
+.margin-sidebar .folder.open > .fork { display: block; position: absolute; left: calc(var(--t-x) - var(--t-w) / 2 + min(calc(var(--depth, 0) * var(--t-step)), 34%)); top: calc(100% - var(--t-step)); width: calc(var(--t-w) * 1.3); height: var(--t-step); transform: skewX(45deg); transform-origin: 0 0; background: var(--accent); box-shadow: inset 1px 0 var(--t-edge), inset -1px 0 var(--t-edge); pointer-events: none; }
+.margin-sidebar .pin.nested + :is(.pin:not(.nested), .folder:not(.sub)) > .plate::before { content: ""; position: absolute; left: calc(-16px - var(--k-icon) - var(--t-w) / 2); top: -1px; width: calc(var(--t-w) * 1.3); height: var(--t-step); margin-left: calc(var(--t-step) - var(--t-w) * 0.3); transform: skewX(-45deg); transform-origin: 0 0; background: var(--accent); box-shadow: inset 1px 0 var(--t-edge), inset -1px 0 var(--t-edge); }
 
 /* A page opened from another: its stop stays on the line, its name set in. */
 .margin-sidebar .tab.child-tab { --off: min(calc(var(--tab-depth, 1) * 13px), 34%); padding-left: calc(var(--t-x) + 13px + var(--off)); }
@@ -120,17 +120,17 @@
 .margin-sidebar .clear:active { background: light-dark(#3b424b, #c9ccc7); }
 
 /* New Tab: a stop that's planned: the line to it dashed, a plus in its ring. */
-.margin-sidebar .new-tab-row > .way::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); opacity: 0.8; }
+.margin-sidebar .new-tab-row > .way::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); box-shadow: none; opacity: 0.8; }
 .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: var(--ground); }
-.margin-sidebar .new-tab-row .plus { z-index: 2; position: absolute; left: calc(var(--t-x) - 6px); display: grid; width: 12px; height: 12px; color: var(--fg); }
-.margin-sidebar .new-tab-row .plus svg { width: 12px; height: 12px; stroke-width: 2.4; opacity: 1; }
+.margin-sidebar .new-tab-row .plus { z-index: 2; position: absolute; left: calc(var(--t-x) - 8px); display: grid; width: 16px; height: 16px; color: var(--fg); }
+.arcadia.crowd .margin-sidebar .new-tab-row .plus svg.k-i { width: 16px; height: 16px; stroke-width: 2.4; opacity: 1; }
 .margin-sidebar .new-tab-row > .title { margin-left: calc(var(--k-icon) + 8px); }
 .margin-sidebar .new-tab-row.active > .way::after { border: 3px solid var(--t-ink); background: var(--t-stop); box-shadow: 0 0 0 1.5px light-dark(transparent, #ffffff); }
 .margin-sidebar .new-tab-row.active .plus { color: var(--t-ink); }
 
 /* A split: one stop with two names, a white link between them. */
 .split-row { position: relative; flex: none; display: flex; align-items: center; height: var(--k-row); padding: 0 6px 0 calc(var(--t-x) + 11px); font-size: var(--k-size); font-weight: 500; line-height: var(--k-row); }
-.margin-sidebar .split-row > .way::before { top: 50%; bottom: -50%; background: var(--k-line); }
+.margin-sidebar .split-row > .way::before { top: 50%; bottom: -50%; background: var(--k-line); box-shadow: none; }
 .margin-sidebar .split-row:last-child > .way::before { content: none; }
 /* (While one is dragged its copy stands last: the line still ends at the last stop.) */
 .m-dragging .margin-sidebar .tabs > :is(.tab, .split-row):has(+ .m-drag-ghost:last-child) > .way::before { content: none; }
