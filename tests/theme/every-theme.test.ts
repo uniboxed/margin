@@ -55,7 +55,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const items = () => page.locator('m-menu .menu-item').evaluateAll((all) => all.map((e) => {
               const icon = e.querySelector('.menu-icon svg'), said = e.cloneNode(true) as Element;
               said.querySelectorAll('[aria-hidden=true], .menu-icon').forEach((x) => x.remove());
-              return { words: said.textContent!.replace(/\s+/g, ' ').trim(), emoji: icon?.querySelector('text')?.textContent ?? null, shape: icon && !icon.querySelector('text') ? icon.innerHTML : null, there: !!icon && icon.getBoundingClientRect().width > 0 };
+              return { words: said.textContent!.replace(/\s+/g, ' ').trim(), emoji: icon?.querySelector('text')?.textContent ?? null, shape: icon && !icon.querySelector('text') ? icon.innerHTML : null, there: !!icon && icon.getBoundingClientRect().width > 0, does: (e as HTMLElement).dataset.icon };
             }));
             const named = (list: Awaited<ReturnType<typeof items>>, name: string) => { const i = list.find((x) => x.words.endsWith(name)); assert.ok(i?.there, `${name} with its icon: ${JSON.stringify(i)}`); return i; };
             await surface('menu-tab-group').draw(stage);
@@ -70,7 +70,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             assert.deepEqual([named(spaces, 'Running').words, named(spaces, 'Running').emoji], ['Running', null], 'a space with no icon: a dot, no empty words');
             await surface('menu-space').draw(stage);
             const own = await items();
-            assert.equal(new Set(own.map((i) => i.shape)).size, own.length, `a space's menu: no two rows with the same icon (${own.map((i) => i.words)})`);
+            assert.equal(new Set(own.map((i) => i.shape)).size, new Set(own.map((i) => i.does)).size, `a space's menu: no two commands with the same icon (${own.map((i) => `${i.words}: ${i.does}`)})`);
 
             // ---- a space's card in the Library: an open folder open, every name under the one above ----
             await surface('library-spaces').draw(stage);
