@@ -17,7 +17,7 @@
 .luna .lib-back svg { width: 15px; height: 15px; }
 .luna .lib-back:hover { border-color: light-dark(#c4c1ae, #6577ac); background: light-dark(#fff, #3a4873); }
 .luna .lib-back:active { border-color: var(--x-line); background: light-dark(#dedbc9, #1f2742); }
-.luna .library :is(.lib-back, .lib-section, .lib-range, .lib-filter, .lib-row, .lc-row, .lc-edit):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.luna .library :is(.lib-back, .lib-section, .lib-range, .lib-filter, .lib-link, .lib-tool, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
 
 .luna .lib-rail { grid-area: 2 / 1; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; margin-right: 6px; padding: 3px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border: 1px solid var(--x-line); background: light-dark(#f7f5ec, #202843); }
 .luna .lib-section { flex: 0 1 74px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 2px; border: 1px solid transparent; border-radius: 3px; color: var(--x-ink); }
@@ -29,7 +29,7 @@
 .luna .lib-section.active .lib-label { font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) { .luna .lib-section.active[m-changed] svg { animation: luna-in 180ms linear; } }
 
-.luna .lib-main { position: relative; grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.luna .lib-main { outline: 0; position: relative; grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .luna .lib-top { flex: none; display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
 .luna .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--x-field-edge); background: var(--x-field); color: var(--x-dim); }
 .luna .lib-search:focus-within { border-color: light-dark(#316ac5, #9dbcff); }
@@ -45,21 +45,27 @@
 
 .luna .lib-list { flex: 1; min-height: 0; padding: 3px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--x-field-edge); background: var(--x-paper); }
 .luna .lib-day { box-sizing: border-box; height: 30px; margin: 0; padding: 8px 6px 0; background: linear-gradient(90deg, light-dark(#70bfff, #5f7fd8), transparent 82%) left bottom / 100% 1px no-repeat; color: light-dark(#0b3f9c, #b9ceff); font-size: 12px; font-weight: 700; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.luna .lib-row { display: flex; align-items: center; gap: 11px; box-sizing: border-box; height: 44px; padding: 0 8px 0 10px; }
+.luna .lib-row { display: flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 6px 0 0; }
+.luna .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 11px; padding-left: 10px; color: inherit; }
 .luna .library :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
 .luna .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .luna .lib-title, .luna .lib-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; }
 .luna .lib-sub { color: var(--x-dim); font-size: 11px; line-height: 15px; }
-.luna .lib-row:hover, .luna .lib-row:active { background: var(--k-active); color: #fff; }
-.luna .lib-row:hover .lib-sub { color: #e0eaff; }
-.luna .lib-tool { flex: none; display: none; width: 18px; height: 18px; }
+.luna .lib-row:is(:hover, :focus-within) { background: var(--k-active); color: #fff; }
+.luna .lib-row:is(:hover, :focus-within) .lib-sub { color: #e0eaff; }
+.luna .lib-tools { flex: none; display: none; gap: 2px; padding-left: 6px; }
+.luna .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.luna .library .lib-tool { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: 3px; color: #fff; }
 .luna .lib-tool svg { width: 18px; height: 18px; }
-.luna .lib-row:hover .lib-tool { display: block; }
+.luna .lib-tool:hover { border-color: rgb(255 255 255 / 70%); background: rgb(255 255 255 / 22%); }
+.luna .lib-tool:active { background: rgb(10 25 90 / 35%); }
+.luna .lib-note { margin: 0; padding: 12px 14px; color: var(--x-dim); font-size: 12px; line-height: 17px; text-align: center; }
 
 .luna .lib-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 24px 40px; border: 1px solid var(--x-field-edge); background: var(--x-paper); text-align: center; }
 .luna .lib-empty > svg { width: 56px; height: 56px; }
 .luna .lib-empty-title { color: light-dark(#0b3f9c, #b9ceff); font: 700 17px/1.2 var(--caption-font); }
 .luna .lib-empty-text { margin: 0; max-width: 270px; color: var(--x-dim); line-height: 18px; }
+.arcadia.luna .lib-further { margin-top: 6px; }
 .luna .lib-empty .lib-x { width: 14px; height: 14px; margin: 0 2px; vertical-align: -3px; }
 
 /* While an app is hosted: the places' pictures alone beside the list, and no Filter. */
@@ -82,13 +88,15 @@
 .luna .lib-card.active .lc-head { background: var(--x-caption); text-shadow: var(--x-etch); }
 .luna .lc-emoji { flex: none; font-size: 15px; text-shadow: none; }
 .luna .lib-card.iconless .lc-emoji { display: none; }
-.luna .lc-name { flex: 1; min-width: 0; padding: 3px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .lc-open { flex: 1; min-width: 0; height: 24px; display: flex; align-items: center; gap: 6px; color: inherit; }
+.luna .lc-open:hover .lc-name { text-decoration: underline; }
+.luna .lc-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .lc-profile { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; overflow: hidden; font: 11px var(--k-font); white-space: nowrap; }
 .luna .lc-profile svg { flex: none; width: 13px; height: 13px; }
-.luna .lc-edit { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #fff; border-radius: 3px; background: var(--x-blue); color: #fff; }
-.luna .lc-edit:hover { filter: brightness(1.18); }
-.luna .lc-edit:active { filter: brightness(.82); }
-.luna .lc-edit svg { width: 14px; height: 14px; }
+.luna :is(.lc-edit, .lc-more) { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #fff; border-radius: 3px; background: var(--x-blue); color: #fff; }
+.luna :is(.lc-edit, .lc-more):hover { filter: brightness(1.18); }
+.luna :is(.lc-edit, .lc-more):active { filter: brightness(.82); }
+.luna :is(.lc-edit, .lc-more) svg { width: 14px; height: 14px; }
 .luna .lc-list { position: relative; flex: 1; min-height: 0; padding: 5px 0; overflow-y: auto; }
 .luna .lc-row { display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 28px; padding: 0 9px 0 calc(9px + min(var(--depth, 0) * 16px, 40%)); color: inherit; }
 .luna a.lc-row:hover { background: var(--k-active); color: #fff; }
@@ -98,4 +106,15 @@
 .arcadia.luna .lc-folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.luna .lc-folder.open .fold-front svg.k-i { opacity: 1; }
 .luna .lc-folder .folder-mark { position: absolute; right: -4px; bottom: -4px; font-size: 9px; line-height: 1; }
-.luna .lc-rule { height: 1px; margin: 5px 9px; background: currentColor; opacity: .3; }
+.luna .lc-split { display: flex; align-items: center; gap: 8px; height: 26px; margin: 3px 0 0; padding: 0 5px 0 9px; font-size: 12px; }
+.luna .lc-word { flex: none; font-weight: 700; }
+.luna .lc-rule { flex: 1; height: 1px; background: currentColor; opacity: .3; }
+.luna .lib-card .lc-clear { flex: none; display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 5px; border-radius: 3px; color: inherit; font: 12px/18px var(--k-font); }
+.luna .lib-card .lc-clear:hover { background: light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 16%)); text-decoration: underline; }
+.luna .lc-clear svg { width: 13px; height: 13px; }
+/* A window taken by its title bar and moved among the others (Margin's drag): it's over them, they make room. */
+.luna .lc-head { cursor: grab; }
+.arcadia.luna.m-drag-space, .arcadia.luna.m-drag-space * { cursor: grabbing; }
+.arcadia.luna.m-drag-space .lib-card { transition: transform 160ms cubic-bezier(0, 0, .2, 1); }
+.arcadia.luna.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: 5px 8px 20px rgb(0 0 0 / 45%); }
+@media (prefers-reduced-motion: reduce) { .arcadia.luna.m-drag-space .lib-card { transition: none; } }

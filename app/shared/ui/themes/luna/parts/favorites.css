@@ -11,6 +11,13 @@
 .luna .favorite-tile.open:not(.active)::before { content: ""; position: absolute; left: 3px; top: calc(50% - 4px); width: 4px; height: 8px; background: var(--x-open); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .luna .favorite-tile.active { background: var(--k-active); color: var(--k-active-fg); }
 .luna .favorite-tile.muted .avatar { opacity: .6; }
+.arcadia.luna .favorite-tile:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; box-shadow: none; }
+/* (Playing: its speaker at the row's end, or in a large icon's corner; a press mutes it.) */
+.luna .margin-sidebar .fav-sound { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
+.luna .margin-sidebar .fav-sound svg { width: 16px; height: 16px; }
+.luna .margin-sidebar .fav-sound:hover { background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 20%)); }
+.luna .margin-sidebar .active .fav-sound:hover { background: rgb(255 255 255 / 25%); }
+.luna .margin-sidebar .fav-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
 .luna .favorite-tile .drift-dot { position: absolute; left: 23px; top: 6px; width: 6px; height: 6px; border: 1px solid var(--x-body); border-radius: 50%; background: #e5a01a; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); padding: 0 6px 6px; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorites-head { margin: 0 -7px 5px; }
@@ -19,6 +26,11 @@
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar { width: 22px; height: 22px; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar.app { width: 28px; height: 28px; margin: 0; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .drift-dot { left: auto; right: 6px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; top: 0; left: 0; width: 18px; height: 18px; margin: 0; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
+/* (Between two large icons the line stands in the gap.) */
+.luna .margin-sidebar .m-drop-beside.m-drop-before::before, .luna .margin-sidebar .m-drop-beside.m-drop-after::after { top: 3px; bottom: 3px; left: -4px; right: auto; width: 8px; height: auto; background: linear-gradient(var(--k-active), var(--k-active)) 3px 0 / 2px 100% no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 0 / 8px 2px no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 100% / 8px 2px no-repeat; }
+.luna .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
 /* Many: they scroll, the lists under them keep their room. */
 .luna .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(31)) { max-height: 260px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .luna .favorites.m-drop-into { outline: 2px solid var(--k-active); outline-offset: -1px; }

@@ -1,42 +1,45 @@
 /* The settings themselves: a dialog's group boxes, each with its name in blue across its top line; check boxes with their
-   words after them, lists with a blue drop button, fields with a thin blue edge. */
-.luna .settings-form { --x-in: 14px; padding: 10px 12px 14px; color: var(--x-ink); font: 12px/1.4 var(--k-font); }
-/* (The form is one flat list: a group's box is its rows' sides, its name's top line and its last row's bottom one.) */
-.luna .settings-form > * { box-sizing: border-box; margin: 0; border: 0 solid var(--x-soft); border-width: 0 1px; padding: 5px var(--x-in); }
-.luna .settings-form > :first-child { border-top-width: 1px; border-radius: 4px 4px 0 0; padding-top: 12px; }
-.luna .settings-form > :is(:last-child, :has(+ .setting-group)) { border-bottom-width: 1px; border-radius: 0 0 4px 4px; padding-bottom: 12px; }
-.luna .settings-form > :first-child:last-child { border-radius: 4px; }
-.luna .settings-form > .setting-group, .luna .settings-form > .setting-group:first-child { display: flex; gap: 4px; height: 16px; margin-top: 14px; padding: 0; border: 0; color: var(--x-legend); line-height: 16px; white-space: nowrap; }
-.luna .settings-form > .setting-group:first-child { margin-top: 2px; }
-.luna .settings-form > .setting-group::before, .luna .settings-form > .setting-group::after { content: ""; box-sizing: border-box; align-self: flex-end; height: 8px; border: solid var(--x-soft); }
-.luna .settings-form > .setting-group::before { width: 8px; border-width: 1px 0 0 1px; border-radius: 4px 0 0 0; }
-.luna .settings-form > .setting-group::after { flex: 1; border-width: 1px 1px 0 0; border-radius: 0 4px 0 0; }
-.luna .settings-form label.setting { display: flex; align-items: center; gap: 12px; min-height: 24px; }
-.luna .settings-form label.setting .label { flex: 1; min-width: 0; }
-.luna .settings-form label.setting.stacked { flex-direction: column; align-items: stretch; gap: 5px; }
-.luna .settings-form label.setting.disabled { color: light-dark(#8e8b7a, #8c98bb); }
+   words after them, lists with a blue drop button, fields with a thin blue edge; what one does small under its name. */
+.luna .settings-form { --x-ground: var(--x-face); padding: 14px 12px 14px; color: var(--x-ink); font: 12px/1.4 var(--k-font); }
+.luna .setting-group { position: relative; margin: 0; }
+.luna .setting-group + .setting-group { margin-top: 20px; }
+.luna .group-label { position: absolute; top: -9px; left: 9px; max-width: calc(100% - 22px); margin: 0; padding: 0 4px; background: var(--x-ground); color: var(--x-legend); font: 12px/17px var(--k-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .setting-rows { padding: 9px 14px 8px; border: 1px solid var(--x-soft); border-radius: 4px; }
+.luna .group-label + .setting-rows { padding-top: 12px; }
+.luna .group-label:last-child { position: relative; top: 0; left: 0; padding: 0; }
+.luna .settings-form .setting { display: flex; align-items: center; gap: 6px 14px; min-height: 24px; margin: 0; padding: 5px 0; }
+.luna .setting .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.luna .setting .label { overflow-wrap: anywhere; }
+.luna .settings-form .setting.joined { margin-top: -5px; }
+.luna .settings-form .setting.stacked { flex-direction: column; align-items: stretch; }
+.luna .settings-form .setting.disabled { color: light-dark(#8e8b7a, #8c98bb); }
+.luna .setting.disabled .help { color: inherit; }
+.luna .settings-form .setting.info { align-items: flex-start; gap: 7px; color: var(--x-dim); }
+.luna .settings-form .setting.info.ready { align-items: center; color: var(--x-ink); }
+.arcadia.luna .ready-mark { flex: none; width: 18px; height: 18px; color: light-dark(#1f8f1f, #7ee07a); }
+.luna .settings-form .setting-button { flex: none; max-width: 60%; }
 .luna .settings-form :is(select, input, textarea) { box-sizing: border-box; min-height: 24px; padding: 2px 6px 3px; border: 1px solid var(--x-field-edge); border-radius: 0; outline: none; background: var(--x-field); color: var(--x-ink); font: 12px var(--k-font); }
 .luna .settings-form :is(select, input, textarea):focus { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
 .luna .settings-form :is(select, input):disabled { border-color: light-dark(#c9c7ba, #4b587f); color: light-dark(#8e8b7a, #8c98bb); }
 .luna .settings-form input.number { flex: none; width: 74px; }
 .luna .settings-form textarea { min-height: 64px; resize: vertical; }
+.luna .settings-form ::placeholder { color: var(--x-dim); }
 .luna .settings-form select {
   -webkit-appearance: none; appearance: none; flex: none; width: min(230px, 52%); padding-right: 24px; overflow: hidden; text-overflow: ellipsis;
   background: linear-gradient(45deg, transparent 50%, light-dark(#4d6185, #fff) 50%) right 10px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#4d6185, #fff) 50%, transparent 50%) right 6px center / 4px 4px no-repeat, var(--x-drop) right 1px center / 17px calc(100% - 2px) no-repeat, var(--x-field);
 }
 .luna .settings-form select:hover:not(:disabled) { background: linear-gradient(45deg, transparent 50%, light-dark(#4d6185, #fff) 50%) right 10px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#4d6185, #fff) 50%, transparent 50%) right 6px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#fdfeff, #8c9fd8), light-dark(#cfdefd, #5a70b0)) right 1px center / 17px calc(100% - 2px) no-repeat, var(--x-field); }
 /* A check box comes before its words, its tick green. */
-.luna .settings-form input.toggle { -webkit-appearance: none; appearance: none; order: -1; flex: none; position: relative; width: 15px; height: 15px; min-height: 0; margin: 0 -4px 0 0; padding: 0; border: 1px solid light-dark(#1c5180, #92a9e4); background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); cursor: default; }
+.luna .settings-form input.toggle { -webkit-appearance: none; appearance: none; order: -1; flex: none; position: relative; width: 15px; height: 15px; min-height: 0; margin: 1px -5px 0 0; padding: 0; border: 1px solid light-dark(#1c5180, #92a9e4); background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); cursor: default; }
 .luna .settings-form input.toggle:checked::before { content: ""; position: absolute; top: 0; left: 4px; width: 4px; height: 8px; border: solid light-dark(#21a121, #7ee07a); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
 .luna .settings-form label.setting:hover input.toggle:not(:disabled) { box-shadow: inset 0 0 0 2px #fbc761; }
 .luna .settings-form input.toggle:active { background: light-dark(#e3e3db, #2b3659); }
-.luna .settings-form label.setting:has(input.toggle:focus-visible) .label { outline: 1px dotted currentColor; outline-offset: 1px; }
-.luna .settings-form label.setting:has(input.toggle) .label { flex: 0 1 auto; }
+.luna .settings-form .setting.ticked { align-items: flex-start; }
+.luna .settings-form .ticked .label { align-self: flex-start; }
+.luna .settings-form .ticked:has(input:focus-visible) .label { outline: 1px dotted currentColor; outline-offset: 1px; }
 .luna .settings-form input.color { flex: none; width: 48px; height: 24px; padding: 2px; }
 .luna .settings-form input.shortcut { flex: none; width: 128px; cursor: default; text-align: center; }
 .luna .settings-form input.shortcut.recording { border-color: #e5a01a; box-shadow: 0 0 0 1px #e5a01a; }
-.luna .settings-form .help { font-size: 12px; color: var(--x-dim); }
+.luna .settings-form .help { font-size: 11px; line-height: 15px; color: var(--x-dim); }
 .luna .settings-form .help.error { color: light-dark(#a8180c, #ffa293); }
-.luna .settings-form > .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.luna .settings-form .actions .help { min-width: 0; }
 .luna .settings:not(.settings-page *) .settings-form { padding: 10px 0 0; }

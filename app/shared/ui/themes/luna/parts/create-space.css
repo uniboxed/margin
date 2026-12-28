@@ -14,20 +14,19 @@
 .luna .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; }
 .luna .margin-sidebar .ns-name input, .luna .margin-sidebar .ns-chip { box-sizing: border-box; min-width: 0; height: 26px; margin: 0; border: 1px solid var(--x-field-edge); border-radius: 0; outline: 0; background: var(--x-field); color: var(--x-ink); font: 13px var(--k-font); }
 .luna .margin-sidebar .ns-name input:focus, .luna .margin-sidebar .ns-chip:focus-visible { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
-.luna .margin-sidebar .ns-name .ns-emoji { width: 32px; padding: 0; text-align: center; font-size: 15px; caret-color: transparent; }
+.luna .margin-sidebar .ns-name .ns-emoji { width: 32px; padding: 0; text-align: center; font-size: 15px; caret-color: transparent; cursor: default; }
 .luna .margin-sidebar .ns-name .ns-input { flex: 1; width: 0; padding: 0 6px 1px; }
 .luna .ns-name input::placeholder { color: var(--x-dim); }
 .luna .margin-sidebar .ns-icon-box .ns-plus { position: absolute; width: 14px; height: 14px; color: var(--x-dim); pointer-events: none; }
 .luna .margin-sidebar .ns-emoji:not(:placeholder-shown) ~ .ns-plus { display: none; }
 .luna .ns-name + .ns-word { margin-top: 10px; }
 .luna .margin-sidebar .ns-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 1px 0 7px; text-align: left; }
-.luna .ns-chip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.luna .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .ns-chevron { flex: none; display: grid; place-items: center; width: 17px; height: 22px; border-radius: 2px; background: var(--x-drop); color: light-dark(#4d6185, #eaf0ff); }
 .luna .margin-sidebar .ns-chevron svg { width: 14px; height: 14px; }
 .luna .ns-chip:hover .ns-chevron { filter: brightness(1.08); }
-.arcadia.luna .ns-theme { width: 100%; margin-top: 12px; }
-.luna .margin-sidebar .ns-theme svg { width: 16px; height: 16px; }
-.luna .ns-theme span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.luna .ns-chip + .ns-word { margin-top: 10px; }
+.luna .ns-icon-box:hover .ns-emoji { box-shadow: inset 0 0 0 1px #fbc761; }
 .luna .ns-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 0 9px 10px; }
 .arcadia.luna .ns-actions .x-button { flex: 1 1 auto; min-width: 66px; padding: 3px 8px; }
 .arcadia.luna .ns-create:not(.ready) { border-color: light-dark(#c9c7ba, #4b587f); background: light-dark(#f5f4ea, #2f3957); box-shadow: none; color: light-dark(#716f64, #9aa6ca); }

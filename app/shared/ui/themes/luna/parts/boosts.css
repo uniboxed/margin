@@ -1,0 +1,4 @@
+/* The Boost editor and its gallery. */
+@layer margin-boosts {
+  .ui-list { border: 0; }
+}

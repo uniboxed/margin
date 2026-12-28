@@ -3,6 +3,11 @@
 .luna .settings-page { height: 100%; display: grid; grid-template-columns: clamp(186px, 30%, 252px) minmax(0, 1fr); background: linear-gradient(90deg, light-dark(#5470d0, #34437a), light-dark(#6375d6, #232c50)); color: #fff; font: 13px/1.35 var(--k-font); }
 .luna .settings-nav { overflow-y: auto; overscroll-behavior: none; padding: 26px 6px 24px 18px; }
 .luna .settings-title { margin: 0 0 18px 6px; color: light-dark(#fff, #cbd8ff); font: 700 25px/1.15 var(--caption-font); }
+.luna .settings-search { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 26px; margin: 0 8px 14px 6px; padding: 0 6px; border: 1px solid var(--x-field-edge); background: var(--x-field); color: var(--x-dim); }
+.luna .settings-search:focus-within { border-color: light-dark(#0b2f8f, #9dbcff); box-shadow: 0 0 0 1px light-dark(#fff, #9dbcff); }
+.luna .settings-search svg { flex: none; width: 16px; height: 16px; }
+.luna .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0 0 1px; border: 0; outline: 0; background: none; color: var(--x-ink); font: 13px var(--k-font); }
+.luna .settings-search input::placeholder { color: var(--x-dim); }
 .luna .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .arcadia.luna .settings-category { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; padding: 4px 8px 4px 6px; border: 1px solid transparent; border-radius: 3px; color: #fff; font: 700 13px/1.25 var(--k-font); text-align: left; cursor: default; }
 .luna .category-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid rgb(255 255 255 / 85%); border-radius: 5px; background: linear-gradient(145deg, light-dark(#fff, #eaf0ff), light-dark(#dfe8fb, #b9c8f2)); box-shadow: 1px 2px 3px rgb(0 0 0 / 35%); }
@@ -21,6 +26,7 @@
   .luna .settings-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .luna .settings-nav { padding: 14px 14px 0; }
   .luna .settings-title { display: none; }
+  .luna .settings-search { margin: 0 0 8px; }
   .luna .settings-categories { flex-direction: row; flex-wrap: wrap; }
   .arcadia.luna .settings-category { width: auto; min-height: 32px; padding: 2px 9px 2px 4px; gap: 7px; font-size: 12px; }
   .luna .category-icon { width: 24px; height: 24px; }

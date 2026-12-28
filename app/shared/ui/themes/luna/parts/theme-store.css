@@ -1,0 +1,17 @@
+/* The theme store: Explorer: a title bar, a strip of tools, blue panels down the side with the kinds of themes, the themes
+   on white. */
+@layer margin-theme-store {
+  :host { padding: 0; border: 0; border-radius: 0; box-shadow: none; font: 13px/1.4 var(--k-font); }
+  .x-bar { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 6px 1px 11px; background: var(--x-caption); }
+  .x-bar .ui-title { font: 700 14px/30px var(--caption-font); text-shadow: var(--x-etch); }
+  .x-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 40px; padding: 5px 9px; border-bottom: 1px solid var(--x-line); background: var(--x-bar-face); }
+  .x-gap { flex: 1; }
+  .x-cols { flex: 1; min-height: 0; display: flex; }
+  .x-side { flex: none; box-sizing: border-box; width: 186px; padding: 12px; overflow-y: auto; background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); }
+  .x-pane { border: 1px solid var(--x-body-edge); border-radius: 4px 4px 0 0; background: var(--x-body); }
+  .groups { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 6px 0; }
+  .groups button { height: 26px; padding: 0 11px; border: 0; border-radius: 0; background: none; color: var(--x-link); font-weight: 400; text-align: left; }
+  .groups button:enabled:hover { border: 0; background: var(--k-hover); color: var(--x-link); text-decoration: underline; }
+  .groups button[aria-pressed="true"] { background: var(--k-active); color: #fff; font-weight: 400; }
+  .body { flex: 1; min-width: 0; padding: 16px 20px 40px; border: 0; background: var(--x-paper); }
+}

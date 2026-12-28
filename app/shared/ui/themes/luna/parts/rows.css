@@ -26,7 +26,6 @@
 .luna .margin-sidebar :is(.tab, .pin) > .avatar:not(.app), .luna .split-pane-btn .avatar:not(.app) { flex: none; width: 16px; height: 16px; border-radius: 3px; }
 .luna .margin-sidebar :is(.tab, .pin) > .avatar.app, .luna .split-pane-btn .avatar.app { flex: none; width: 20px; height: 20px; margin: -2px; }
 .luna .margin-sidebar :is(.tab, .pin).asleep .avatar, .luna .split-pane-btn.asleep .avatar { opacity: .5; }
-.luna .margin-sidebar :is(.tab, .pin).muted .avatar { opacity: .65; }
 .luna .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 2px; background: color-mix(in srgb, var(--space-shown) 45%, transparent); color: transparent; }
 .luna .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
 .luna .margin-sidebar .new-tab-row .plus-icon { width: 15px; height: 15px; }
@@ -48,6 +47,7 @@
 .luna .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 31px; }
 .luna .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
 .luna .margin-sidebar .row-sound svg { width: 16px; height: 16px; }
+.luna .row-sound:not(.muted) .k-off, .luna .row-sound.muted .k-i:not(.k-off) { display: none; }
 .luna .margin-sidebar .row-sound:hover { background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 20%)); }
 .luna .margin-sidebar .active .row-sound:hover { background: rgb(255 255 255 / 25%); }
 .luna .margin-sidebar .row-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }

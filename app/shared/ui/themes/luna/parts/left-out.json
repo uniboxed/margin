@@ -13,7 +13,6 @@
   },
   "bottom": {
     "[m-list-more]": "the taskbar always has its own light upper edge, with more rows above it or none",
-    "prefers-reduced-motion": "nothing in it moves, there's nothing to stop",
     "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()"
   },
   "library": {
@@ -26,7 +25,8 @@
     "shows {{window.minimizeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
     "m-action=\"window.minimize\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
     "shows {{window.fullLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "m-action=\"window.fullscreen\"": "the title bar stays over the Library, so its buttons are there once, in the title bar"
+    "m-action=\"window.fullscreen\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "[aria-checked]": "the space editor's color squares, on its card too: space-editor.css has them"
   },
   "palette": {
     ".dark-ink": "the chosen row is always the menu's blue with white words, never the site's color"
@@ -35,12 +35,8 @@
     "[m-left]": "it fades in where it stands, so it comes from no side"
   },
   "notice": {
-    ":hover": "its buttons are the push button in look.css, which has this state for every dialog",
     ".primary": "its buttons are the push button in look.css, which has this state for every dialog",
-    ":focus-visible": "its buttons are the push button in look.css, which has this state for every dialog",
-    ":active": "its buttons are the push button in look.css, which has this state for every dialog",
-    ".danger": "its buttons are the push button in look.css, which has this state for every dialog",
-    "[data-side]": "a balloon stands at the window's lower right, where the notification area was, on either side"
+    ".danger": "its buttons are the push button in look.css, which has this state for every dialog"
   },
   "prompt": {
     ":hover": "its buttons are the push button in look.css, which has this state for every dialog",
@@ -53,7 +49,9 @@
     "[m-with-icon]": "the running blocks stand under the icon and are the same without one"
   },
   "toast": {
-    "[data-side]": "a balloon stands at the window's lower right, where the notification area was, on either side"
+    ":hover": "its button is the push button in look.css, which has this state for every dialog",
+    ":active": "its button is the push button in look.css, which has this state for every dialog",
+    ":focus-visible": "its button is the push button in look.css, which has this state for every dialog"
   },
   "page-toolbar": {
     "prefers-reduced-motion": "its reload sign only goes while a page loads, it doesn't turn"

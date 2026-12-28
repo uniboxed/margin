@@ -1,0 +1,4 @@
+/* An Easel, and their gallery: Paint's window: a title bar, a strip of tools, the sheet. */
+@layer margin-easels {
+  .ui-list { background: light-dark(#fff, #1b2238); }
+}

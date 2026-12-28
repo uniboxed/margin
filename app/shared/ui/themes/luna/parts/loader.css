@@ -19,7 +19,13 @@
 .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before, .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
 .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: .6; }
-.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { top: 0; }
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { top: 0; color: var(--x-ink); }
+.arcadia.luna:is([m-page-state="minimized"], [m-page-state="outside"]) .opening-label { font-weight: 700; }
+/* (What to do about it, Margin's words over the card, and its button.) */
+.arcadia.luna > m-page-restore { font-family: var(--k-font); }
+.arcadia.luna > m-page-restore > [m-restore-detail] { color: var(--x-dim); opacity: 1; font: 12px/1.45 var(--k-font); }
+.arcadia.luna m-pane-unopened { color: var(--x-ink); font: 13px/1.4 var(--k-font); }
+.arcadia.luna m-pane-unopened > m-pane-detail { opacity: 1; color: var(--x-dim); font: 12px/1.45 var(--k-font); }
 /* (Its slow browser said in a yellow note.) */
 .arcadia.luna m-page-slow > [m-slow-label] { padding: 2px 8px 3px; border: 1px solid var(--x-tip-edge); border-radius: 0; background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.4 var(--k-font); }
 

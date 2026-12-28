@@ -64,3 +64,10 @@
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .tray-count { display: block; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .tray { padding: 0 6px 0 9px; gap: 2px; }
 .arcadia.luna[m-starting] .spaces::before { content: ""; flex: none; width: 90px; height: 28px; border-radius: 3px; background: rgb(255 255 255 / 14%); }
+/* (Something coming in: green blocks filling a small trough under the Library's sign.) */
+.luna .bar-button.archive { position: relative; }
+.luna .receiving { position: absolute; left: 4px; right: 4px; bottom: 3px; box-sizing: border-box; height: 6px; padding: 1px; border: 1px solid light-dark(#0a3f86, #101a38); border-radius: 2px; overflow: hidden; background: light-dark(#fff, #dfe6fa); }
+.luna .receiving::before { content: ""; display: block; height: 100%; background: linear-gradient(#7fdc6f, #2fae22); clip-path: inset(0 calc((1 - var(--received, 0)) * 100%) 0 0); transition: clip-path 450ms linear; }
+.luna .receiving.unsure::before { clip-path: none; animation: luna-receiving 1.1s ease-in-out infinite alternate; }
+@keyframes luna-receiving { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .luna .receiving::before { transition: none; animation: none !important; } }

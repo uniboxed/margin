@@ -20,7 +20,9 @@
 .luna .palette .query::placeholder { color: var(--x-dim); }
 .luna .palette .query::selection { background: var(--k-active); color: #fff; }
 .luna .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 3px; background: linear-gradient(rgb(0 0 0 / 14%), rgb(0 0 0 / 14%)), var(--site); color: var(--site-ink, #fff); font-size: 12px; white-space: nowrap; }
-.luna .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--x-dim); font-size: 12px; white-space: nowrap; }
+.luna .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 2px; border: 0; background: none; color: var(--x-dim); font: 12px var(--k-font); white-space: nowrap; }
+.luna .palette .site-hint:hover { color: var(--x-link); text-decoration: underline; }
+.luna .palette .site-hint:focus-visible { outline: 1px dotted currentColor; }
 .luna .palette :is(.site-hint kbd, .cap) { box-sizing: border-box; min-width: 19px; height: 18px; padding: 0 4px; border: 1px solid var(--x-soft); border-radius: 2px; background: var(--x-paper); color: var(--x-dim); font: 11px/15px var(--k-font); text-align: center; }
 /* The answers. */
 .luna .palette .results { flex: 1 1 auto; box-sizing: border-box; min-height: min(320px, calc(var(--m-results-floor, 0) * 30px + 7px)); padding: 3px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; border-top: 1px solid var(--x-soft); }

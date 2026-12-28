@@ -14,6 +14,7 @@
       <span class="tray">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
         <!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
       </button>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
         <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>

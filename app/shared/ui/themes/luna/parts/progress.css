@@ -16,10 +16,11 @@
 .luna .gesture::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 22%, #d9f5cc, #6cc45a 34%, #2f9a26 70%, #1f7a19); opacity: calc(var(--g) * .75); }
 .luna .gesture.armed::before { opacity: 1; }
 .luna .gesture .line-icon { position: relative; width: 24px; height: 24px; }
-.luna .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(.6 + var(--g) * .4)); }
 .luna .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.luna .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
-.luna .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.luna .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
+.luna .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(.6 + var(--g) * .4)); }
 .luna .gesture.done { opacity: 0; transition: opacity 200ms linear 160ms, translate 300ms ease-out; }
 .luna .gesture.swipe.back.done { translate: 28px 0; }
 .luna .gesture.swipe.forward.done { translate: -28px 0; }

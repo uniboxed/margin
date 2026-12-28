@@ -1,0 +1,11 @@
+/* Media, Downloads and the pages visited: in the Library as its other sections, by themselves a window. */
+@layer margin-activity {
+  .ui-list { border: 1px solid var(--x-field-edge); }
+  .ui-row:is(:hover, :focus-visible) { background: var(--k-active); color: #fff; outline: 0; }
+  .ui-row:is(:hover, :focus-visible) small { color: #e0eaff; }
+  .ui-row strong { font-weight: 400; }
+  .ui-heading { color: light-dark(#0b3f9c, #b9ceff); font-weight: 700; }
+  .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { height: auto; padding: 0 0 6px; gap: 6px; background: none; color: var(--x-ink); font: 700 13px/26px var(--k-font); text-shadow: none; }
+  .docked .ui-title { color: inherit; padding-left: 2px; }
+}
