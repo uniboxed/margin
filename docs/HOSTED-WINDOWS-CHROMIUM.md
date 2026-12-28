@@ -110,6 +110,7 @@ What a Chromium copy needs beyond what it already does:
    push, the session's to turn into an item: `addItem` after its opener, shown). Popups (`window.open` with features)
    come as windows of type `popup`: left as the browser's (an owned-looking window over the page area: §4.3.4).
    **Built (2026-12-01, feat/new-tab-items):** the copy sees it by `webNavigation.onCreatedNavigationTarget` (its `sourceTabId`; Chromium puts the tab in a normal window, never the popup); the core makes the item below its opener, shown, or opened parked for a background click; a page's sized popup (window type `popup`) is left.
+   **On the Mac since 2026-12-27** the page opens it as a popup from the start, and no ordinary window is made (decisions/2026-12-27-a-pages-new-tab-in-chromium.md); on Windows as before.
 
 Kept exactly as it is for Safari: every hosted.ts behaviour and its tests (`tests/hosted-tabs.test.ts`,
 `tests/peek-card.test.ts`, `tests/split-view.test.ts`, the WebKit host's scenarios). A change to shared code is
@@ -313,7 +314,8 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
   - **window:** as any app (§4.3), the toolbar visible: the last rung.
 - **Tabs, back/forward, the address:** Margin's, through the copy (`hostShow`, `goBack`, `goForward`, `reload`,
   `hostNavigate`), as on the Mac.
-- **The card and panes:** their own windows (`#card`, `#paneN`), made and bound the same way, placed at their rects.
+- **The card and panes:** their own windows (`#card`, `#paneN`), made and bound the same way, placed at their rects. (The Mac's card
+  since 2026-12-27: decisions/2026-12-27-links-in-a-spaces-own-browser.md.)
 - **Profiles:** as on the Mac (§3.3): a `p-…` copy ↔ its profile folder by the mark; names from `Local State`
   (`%LOCALAPPDATA%\Google\Chrome\User Data\Local State`, Edge's `Microsoft\Edge\User Data`).
 

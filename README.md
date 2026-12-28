@@ -3,9 +3,9 @@
 **It's not a browser. It's not a sidebar. It's a new interface for the browser you already use.**
 
 Margin draws its own interface around your pages, with spaces, pinned tabs, folders and a command palette, on top of
-Safari, Chrome and Edge. The browser stays yours: its engine, logins, passwords, sync and extensions all keep working
-as they are. And the interface is yours too: a theme in Margin isn't a color scheme, it's the whole UI around the
-page, and you can pick one, change one or write your own.
+Safari, Chrome, Edge and Brave. The browser stays yours: its engine, logins, passwords, sync and extensions all keep
+working as they are. And the interface is yours too: a theme in Margin isn't a color scheme, it's the whole UI around
+the page, and you can pick one, change one or write your own.
 
 > **Status: early.** Margin is under active development and has no release yet. Expect rough edges and changes.
 > Ready-to-install builds will appear under [Releases](../../releases).
@@ -30,7 +30,7 @@ page, and you can pick one, change one or write your own.
 - **A command palette** on ⌘T: open a page, search, jump to any tab or space, run any action.
 - **Sleeping tabs** that free their memory when they haven't been used for a while, and an **archive** of tabs closed
   for being idle, to bring back.
-- **Keyboard first**: next tab and space on ⌥⌘ + arrows in Safari and ⌃⌘ + arrows in Chrome and Edge, all changeable
+- **Keyboard first**: next tab and space on ⌥⌘ + arrows in Safari and ⌃⌘ + arrows in Chrome, Edge and Brave, all changeable
   in Settings.
 
 ## Themes
@@ -52,7 +52,7 @@ every change. [Writing a theme](app/shared/ui/themes/README.md) explains the fil
 | | macOS | Windows | Linux |
 |---|---|---|---|
 | Safari | ✓ | — | — |
-| Chrome, Edge and other Chromium browsers | ✓ | in progress | coming soon |
+| Chrome, Edge, Brave and other Chromium browsers | ✓ | in progress | coming soon |
 | Firefox | in progress | coming soon | coming soon |
 
 Safari only runs on Apple's systems, so there's no Safari to work with on Windows or Linux (— in the table).
@@ -71,9 +71,9 @@ macOS 27 on; before that there's only the window itself.
    itself (macOS 27 or later; allow Margin under **System Settings → Privacy & Security → Accessibility**, from macOS 27.3
    on **System & App Protection Override**).
 
-**Chrome or Edge on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
-`chrome://extensions` (or `edge://extensions`), turn on Developer mode, and choose **Load unpacked** with the unzipped
-folder. Margin is in review for the Chrome Web Store, which will replace these steps.
+**Chrome, Edge or Brave on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
+`chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose **Load unpacked**
+with the unzipped folder. Margin is in review for the Chrome Web Store, which will replace these steps.
 
 **Firefox on the Mac** works from source for now. Firefox keeps only add-ons signed by Mozilla, and no release has Margin's
 signed one yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
@@ -89,7 +89,7 @@ npm ci
 npm run safari    # builds Margin.app with Safari's extension and installs it in ~/Applications
 ```
 
-Then turn Margin on in Safari → Settings → Extensions. For Chrome or Edge, load `dist/chromium/` as an unpacked
+Then turn Margin on in Safari → Settings → Extensions. For Chrome, Edge or Brave, load `dist/chromium/` as an unpacked
 extension (`chrome://extensions`, Developer mode). [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the details,
 including a development build without Xcode. Where a new browser, OS or feature goes:
 [docs/EXTENDING.md](docs/EXTENDING.md).
@@ -106,7 +106,7 @@ extension/          the browser extension every browser shares (TypeScript)
   themes/           the built-in themes, and how to write one
   ui/               the runtime that renders themes
 app/                Margin.app
-  shared/           core (Rust), the connector for Chrome and Edge (Rust), the page drawn over each window
+  shared/           core (Rust), the connector for Chrome, Edge and Brave (Rust), the page drawn over each window
   engines/          the app's per-browser side
   platforms/        macos (Swift), windows (Rust), linux (later)
 docs/               the protocol, the data, the profile switch, the Windows notes

@@ -65,8 +65,16 @@ Things to revisit. Remove an item once it's done.
   after a press since 2026-12-24 (decisions/2026-12-24-small-leftovers.md), up to 1.5 s after a key or a menu does it.
 - **The buttons' cover takes the mouse, not the keys** (decisions/2026-12-23-buttons-and-corners-covered.md): Full Keyboard
   Access can still reach a hosted app's three buttons under it.
-- **A link that opens a new tab in a Chrome or Edge page** shows that browser's own window for about 0.2 s before Margin has
-  made it an item (decisions/2026-12-23-mac-chromium-popups.md). The page's window could be kept in front of it until then.
+- **"Open Link in New Tab" in Chrome's, Edge's and Brave's own menu**, a form sent to a new tab, and a page's `window.open` during a
+  ⌘-click still show that browser's own window for about 0.2 s, and in Brave bring its last windows back
+  (decisions/2026-12-27-a-pages-new-tab-in-chromium.md). Any other new tab no longer does.
+- **The browser's own window at ⌘,**: seen for about 50 ms before its settings are in Margin's small one (Brave, 2026-12-27; Chrome's way is the same).
+- **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
+- **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
+  Nightly and Origin aren't hosted; the list there of what wasn't tried.
+- **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
+- **Firefox's add-on is to be signed again** (`scripts/sign-firefox.sh`): `extension/` changed on 2026-12-27, a page's new tabs among it. Until then Firefox runs
+  the one signed before.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
   gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md
   and decisions/2026-12-24-last-small-things.md.

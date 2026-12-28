@@ -170,6 +170,21 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
   halves of a split: the other half pressed closes the panel and has the keys.
 - [ ] The same with Edge, and back to Safari: a Safari item still opens as it did (Safari's behaviour unchanged).
 
+## Brave hosted on the Mac (2026-12-27)
+
+decisions/2026-12-27-brave.md. Set up as Chrome above (`brave://extensions`), with a profile of its own.
+
+- [ ] Chrome's list above, in Brave.
+- [ ] The page toolbar's Manage Extensions has Brave Shields first: it opens Brave's own panel for that site, and Esc closes it. As the first thing in a run too:
+  the person's last windows open where they were, never over the page.
+- [ ] ⌘, in a page, closed with ⌘W and with its red button, three times: Brave stays, and one window of the page's is left. Again with an
+  extension's side panel open.
+- [ ] Brave's tabs at the side, sidebar and bookmarks bar all on (its settings, Appearance): none seen in a page. They come with Shields' panel, and go as it closes.
+- [ ] A page's links, in Chrome too (decisions/2026-12-27-a-pages-new-tab-in-chromium.md): `target=_blank`, `window.open`, ⇧⌘-click: the new page comes in the old one's
+  place, no other window seen. ⌘-click and the middle button: nothing changes but the new row.
+- [ ] A space whose browser is Brave or Chrome in front, and a link opened from Mail (decisions/2026-12-27-links-in-a-spaces-own-browser.md): in that browser, Safari
+  never started. With a page in the preview card: over the page, Esc closes it, ⌘↩ keeps it.
+
 ## Firefox hosted on the Mac (2026-12-26)
 
 decisions/2026-12-26-firefox-pages.md. Set up as in docs/DEVELOPMENT.md "Firefox (macOS)", with a profile of its own.

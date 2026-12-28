@@ -550,6 +550,8 @@ To see on a PC with Brave:
   key, both of which `margin-connector --install` writes; Brave's own key, which it writes too, may never be read.
 - Its windows by the covered route (its top band's height, Shields and the wallet in it), and its frame class.
 - `--no-startup-window`, the profile's folder learned at its start, and what's left as Margin quits.
+- A page's new tab is an ordinary window there as before (the popup from the start is the Mac's alone, for every Chromium browser): Brave
+  puts its last windows back with the first of a run unless told otherwise.
 
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
