@@ -68,13 +68,22 @@ test('each way\'s request, from each kind of row', () => {
   assert.deepEqual(run(search, 'background'), { kind: 'send', type: 'search', payload: { windowId: W, query: 'cats and dogs', background: true } });
   assert.deepEqual(run(search, 'card'), { kind: 'local', name: 'palette.card', arg: { query: 'cats and dogs' } });
   // A pin: its own tab into the split when it has one (open in this window, or kept), else its page as a new item.
-  const pinA = rows('').find((i) => i.id === 'pin:pa');
+  // (One open is offered as its tab's row: the pin's own row, as the bar makes it for one that isn't.)
+  const pinA = { id: 'pin:pa', kind: 'pin', url: 'https://news.example/a', action: { type: 'openPin', pinId: 'pa', windowId: W } };
   const pinD = rows('').find((i) => i.id === 'pin:pd');
   const bound = { ...state, tabs: { ...state.tabs, 11: { ...state.tabs[11], pinnedBy: 'pa' } } };
   assert.deepEqual(run(pinA, 'split', 13, bound), { kind: 'send', type: 'addToSplit', payload: { tabId: 11, windowId: W } });
   const kept = { ...state, keptTabs: { 't-cal': { id: 't-cal', url: 'https://cal.example/', title: 'Calendar', spaceId: 'home', pinnedBy: 'pd' } } };
   assert.deepEqual(run(pinD, 'split', 13, kept), { kind: 'send', type: 'addToSplit', payload: { tabId: 't-cal', windowId: W } });
   assert.deepEqual(run(pinD, 'split'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://cal.example/', split: true } });
+  // A favorite: the same.
+  const withFavorite = { ...state, favorites: [{ id: 'fv', scope: 'global', url: 'https://draw.example/', title: 'Draw' }] };
+  const fav = paletteItems(withFavorite, { ...pui, palette: { open: true, query: 'draw' } }, {}).find((i) => i.id === 'fav:fv');
+  assert.deepEqual(run(fav, 'plain', 13, withFavorite), { kind: 'send', type: 'openFavorite', payload: { favoriteId: 'fv', windowId: W } });
+  assert.deepEqual(run(fav, 'split', 13, withFavorite), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://draw.example/', split: true } });
+  assert.deepEqual(run(fav, 'background', 13, withFavorite), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://draw.example/', background: true } });
+  const favOpen = { ...withFavorite, keptTabs: { 't-draw': { id: 't-draw', url: 'https://draw.example/board', title: 'A board', spaceId: 'work', favoriteId: 'fv' } } };
+  assert.deepEqual(run(fav, 'split', 13, favOpen), { kind: 'send', type: 'addToSplit', payload: { tabId: 't-draw', windowId: W } });
   // An archived page: its page (not restored in its place).
   const gone = rows('gone page').find((i) => i.id === 'archive:ar1');
   assert.deepEqual(run(gone, 'background'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://gone.example/', background: true } });

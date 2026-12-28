@@ -1,5 +1,5 @@
 // Pure input/search helpers shared by the new-tab launcher and the palette.
-import type { State } from '../../types/margin';
+import type { KeptTab, State, TabRecord } from '../../types/margin';
 import * as P from './capabilities.ts';
 import * as V from './view.ts';
 import { appAddress, appAddresses, type InstalledApp } from './apps.ts';
@@ -7,6 +7,7 @@ import { websiteFor } from './websites.ts';
 import { siteById, siteUrl } from './site-search.ts';
 import { GO_KEY, learnedOf, matchOf, rankCandidates, typedText, type Candidate } from './ranking.ts';
 import { perText } from './per-text.ts';
+import { favoriteScopeOf } from './pinned-rules.ts';
 
 
 // ---- the browser's search engine ------------------------------------------
@@ -166,6 +167,39 @@ function isSettingsPage(url: string | undefined) {
   return !!url && (/^margin:\/\/(settings|brief|themes)\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
 }
 
+// The name a person gave it (a tab, a pin, a favorite), as the sidebar shows it before its page's own; '' none.
+const givenName = (r: { customTitle?: unknown } | null | undefined) => (typeof r?.customTitle === 'string' ? r.customTitle.trim() : '');
+// What a row is found by: the name it shows, then its other names (a renamed tab by its page's title too).
+const foundBy = (...names: (string | undefined)[]) => [...new Set(names.filter(Boolean))].join(' ');
+
+type Item = { r: TabRecord | KeptTab, open: boolean, spaceId: string | undefined };
+/**
+ * The item each pin and each favorite is open in (`pin:<id>`, `fav:<id>`): one row for the two, as the sidebar has one.
+ * Bound to it, else at its address and no other's (the sidebar's rule: shared/view.ts); of several, the one in front,
+ * then one of this window's, then any open one.
+ */
+function itemsOfOwners(state: State, items: Item[], ctx: { windowId: number | null, tabId: number | null }) {
+  const best = new Map<string, { item: Item, rank: number }>();
+  const pins = new Map((state.pins ?? []).map((p) => [p.id, p]));
+  const favorites = new Map((state.favorites ?? []).map((f) => [f.id, f]));
+  const pinAt = new Map((state.pins ?? []).map((p) => [`${p.spaceId} ${V.normalizeUrl(p.url)}`, p.id]));
+  const favoriteAt = new Map((state.favorites ?? []).map((f) => [V.normalizeUrl(f.url), f.id]));
+  for (const item of items) {
+    const { r, open, spaceId } = item;
+    const pin = r.pinnedBy && pins.get(r.pinnedBy)?.spaceId === spaceId ? r.pinnedBy : null;
+    const favorite = r.favoriteId && favorites.has(r.favoriteId) ? r.favoriteId : null;
+    const sticky = pin ? `pin:${pin}` : favorite ? `fav:${favorite}` : null;
+    const at = V.normalizeUrl(r.url);
+    const pinned = pinAt.get(`${spaceId} ${at}`);
+    const favored = favoriteAt.get(at);
+    const owner = sticky ?? (pinned ? `pin:${pinned}` : favored ? `fav:${favored}` : null);
+    if (!owner) continue;
+    const rank = (sticky ? 10 : 0) + (open ? (r.id === ctx.tabId ? 3 : (r as TabRecord).windowId === ctx.windowId ? 2 : 1) : 0);
+    if (rank > (best.get(owner)?.rank ?? -1)) best.set(owner, { item, rank });
+  }
+  return new Map([...best].map(([owner, { item }]) => [owner, item]));
+}
+
 function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; }): Ranked[] {
   const spaceId = V.activeSpaceId(state, ctx.windowId);
   const spaceOf = (id: string | undefined) => state.spaces.find((s) => s.id === id);
@@ -174,65 +208,96 @@ function paletteItems(state: State, ctx: { windowId: number | null; tabId: numbe
   // (Tirth, 2026-12-18).)
   const settingsElsewhere = (url: string | undefined, space: string | undefined) => isSettingsPage(url) && space !== spaceId;
 
-  for (const t of Object.values(state.tabs ?? {})) {
-    if (V.isPlaceholderPage(t.url)) continue;
-    const space = spaceOf(state.tabSpace?.[t.id]);
-    if (settingsElsewhere(t.url, state.tabSpace?.[t.id])) continue;
-    // (Learned by its item, Margin.app's: the same open or not; a browser's tab by its id.)
-    const key = `tab:${t.mid ?? t.id}`;
-    const title = V.isLauncherPage(t.url) && /#settings$/i.test(t.url) ? 'Settings' : t.title || t.url || 'Untitled';
-    items.push({
-      id: `tab:${t.id}`,
-      kind: 'tab',
-      title,
-      subtitle: t.url,
-      url: t.url,
-      favIconUrl: V.iconFor(state, t),
-      // (Arc's: "Switch to Tab" in this space, the space's name in another.)
-      badge: space?.id === spaceId ? SWITCH_TO_TAB : space?.name ?? '',
-      spaceColor: space?.color ?? '',
-      key,
-      rank: { key, kind: 'tab', title, ...pageOf(t.url), here: space?.id === spaceId, open: true, current: t.id === ctx.tabId, used: t.lastActive ?? 0 },
-      action: { type: 'activateTab', tabId: t.id },
-    });
-  }
-  // Margin's tabs that aren't open (state/model.ts keptTabs): chosen, one
-  // opens in this window.
-  for (const k of Object.values(state.keptTabs ?? {})) {
-    if (settingsElsewhere(k.url, k.spaceId)) continue;
-    const space = spaceOf(k.spaceId);
-    const key = `tab:${k.id}`;
-    const title = k.title || k.url;
-    items.push({
-      id: `tab:${k.id}`,
-      kind: 'tab',
-      title,
-      subtitle: k.url,
-      url: k.url,
-      favIconUrl: V.iconFor(state, k),
-      badge: space?.id === spaceId ? SWITCH_TO_TAB : space?.name ?? '',
-      spaceColor: space?.color ?? '',
-      key,
-      rank: { key, kind: 'tab', title, ...pageOf(k.url), here: space?.id === spaceId, open: false, used: k.lastActive ?? 0 },
-      action: { type: 'activateTab', tabId: k.id, ...(ctx.windowId != null ? { windowId: ctx.windowId } : {}) },
-    });
-  }
+  // Margin's tabs: the open ones, then those that aren't (state/model.ts keptTabs: chosen, one opens in this window).
+  const tabs: Item[] = [
+    ...Object.values(state.tabs ?? {}).filter((t) => !V.isPlaceholderPage(t.url)).map((r) => ({ r, open: true, spaceId: state.tabSpace?.[r.id] })),
+    ...Object.values(state.keptTabs ?? {}).map((r) => ({ r, open: false, spaceId: r.spaceId })),
+  ].filter((t) => !settingsElsewhere(t.r.url, t.spaceId));
+  // The favorites this space shows.
+  const scope = favoriteScopeOf(state, spaceId);
+  const favorites = (state.favorites ?? []).filter((f) => (f.scope || 'global') === scope);
+  // A pin or favorite and the tab it's open in: one row, the tab's, with the pin's name and the pin's key (its tab's
+  // changes each time it's closed and opened).
+  const owned = itemsOfOwners(state, tabs, ctx);
+  type Owner = { key: string, name: string, title: string, also?: string, favoriteId?: string };
+  const ownerOf = new Map<Item, Owner>();
   for (const p of state.pins ?? []) {
+    const item = owned.get(`pin:${p.id}`);
+    if (!item) continue;
+    // (Gone on to another page of its site: that page's title, as the sidebar's row.)
+    const moved = V.normalizeUrl(item.r.url) !== V.normalizeUrl(p.url) && item.r.title;
+    ownerOf.set(item, { key: `pin:${p.id}`, name: givenName(p), title: moved || p.title || '', also: p.title });
+  }
+  for (const f of favorites) {
+    const item = owned.get(`fav:${f.id}`);
+    if (item) ownerOf.set(item, { key: `fav:${f.id}`, name: givenName(f), title: f.title ?? '', favoriteId: f.id });
+  }
+
+  for (const item of tabs) {
+    const { r, open } = item;
+    const owner = ownerOf.get(item);
+    const space = spaceOf(item.spaceId);
+    // (A favorite is everyone's: opened from here it's shown here, whatever space its tab was opened in.)
+    const here = !!owner?.favoriteId || space?.id === spaceId;
+    // (Learned by its item, Margin.app's: the same open or not; a browser's tab by its id; a pin's by the pin.)
+    const key = owner?.key ?? `tab:${open ? (r as TabRecord).mid ?? r.id : r.id}`;
+    const settings = V.isLauncherPage(r.url) && /#settings$/i.test(r.url);
+    const title = settings ? 'Settings' : owner?.name || givenName(r) || owner?.title || r.title || r.url || 'Untitled';
+    items.push({
+      id: `tab:${r.id}`,
+      kind: 'tab',
+      title,
+      subtitle: r.url,
+      url: r.url,
+      favIconUrl: V.iconFor(state, r),
+      // (Arc's: "Switch to Tab" in this space, the space's name in another.)
+      badge: here ? SWITCH_TO_TAB : space?.name ?? '',
+      spaceColor: space?.color ?? '',
+      key,
+      rank: {
+        key, kind: 'tab', title: settings ? title : foundBy(title, givenName(r), owner?.title, owner?.also, r.title), ...pageOf(r.url), here, open,
+        ...(open ? { current: r.id === ctx.tabId } : {}), used: r.lastActive ?? 0,
+      },
+      action: owner?.favoriteId ? { type: 'openFavorite', favoriteId: owner.favoriteId, windowId: ctx.windowId }
+        : { type: 'activateTab', tabId: r.id, ...(!open && ctx.windowId != null ? { windowId: ctx.windowId } : {}) },
+    });
+  }
+  // The pins and favorites that aren't open.
+  for (const p of state.pins ?? []) {
+    const key = `pin:${p.id}`;
+    if (owned.has(key)) continue;
     const space = spaceOf(p.spaceId);
     const folder = p.folderId ? (state.folders ?? []).find((f) => f.id === p.folderId && f.spaceId === p.spaceId) : null;
-    const key = `pin:${p.id}`;
+    const title = givenName(p) || p.title;
     items.push({
-      id: `pin:${p.id}`,
+      id: key,
       kind: 'pin',
-      title: p.title,
+      title,
       subtitle: p.url,
       url: p.url,
       favIconUrl: V.iconFor(state, p),
       badge: folder ? `${folder.name} · ${space?.name ?? 'Pinned'}` : space?.name ?? 'Pinned',
       spaceColor: space?.color ?? '',
       key,
-      rank: { key, kind: 'pin', title: p.title ?? '', ...pageOf(p.url), here: p.spaceId === spaceId },
+      rank: { key, kind: 'pin', title: foundBy(title, p.title), ...pageOf(p.url), here: p.spaceId === spaceId },
       action: { type: 'openPin', pinId: p.id, windowId: ctx.windowId },
+    });
+  }
+  for (const f of favorites) {
+    const key = `fav:${f.id}`;
+    if (owned.has(key)) continue;
+    const title = givenName(f) || f.title || f.url;
+    items.push({
+      id: key,
+      kind: 'pin',
+      title,
+      subtitle: f.url,
+      url: f.url,
+      favIconUrl: V.iconFor(state, f),
+      badge: 'Favorite',
+      key,
+      rank: { key, kind: 'pin', title: foundBy(title, f.title), ...pageOf(f.url), here: true },
+      action: { type: 'openFavorite', favoriteId: f.id, windowId: ctx.windowId },
     });
   }
   for (const a of state.archive ?? []) {
@@ -444,7 +509,8 @@ function offeredPages(state: State, items: Ranked[]) {
     const k = i.url ? pageKey(i.url) : null;
     if (k) keys.add(k);
   }
-  for (const f of ((state as { favorites?: { url?: string }[] }).favorites ?? [])) {
+  // (A pin or favorite open somewhere else in its site: its own page is its row's too.)
+  for (const f of [...(state.pins ?? []), ...(state.favorites ?? [])]) {
     const k = pageKey(f?.url);
     if (k) keys.add(k);
   }

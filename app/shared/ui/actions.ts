@@ -531,14 +531,18 @@ export function paletteWayRequest(way: PaletteWay, row: any, { state, windowId, 
     : { kind: 'send', type: 'search', payload: { windowId: at, query: page.query, ...flag } };
 }
 
-// The library item a row names for a split (an open tab's row number, a kept tab's id; a pin's tab, open in this window
-// or kept), null: none (a new page then).
+// The rows whose request says the sidebar was peeking (`show`), as a click on them in it does.
+const SHOWS_ITS_ROW = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
+
+// The library item a row names for a split (an open tab's row number, a kept tab's id; a pin's or favorite's tab, open
+// in this window or kept), null: none (a new page then).
 function splitItemOf(action: any, state: Record<string, any> | null, windowId: number | null): number | string | null {
   if (action.type === 'activateTab') return Number.isInteger(action.tabId) || (typeof action.tabId === 'string' && action.tabId) ? action.tabId : null;
-  if (action.type !== 'openPin' || typeof action.pinId !== 'string') return null;
-  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.pinnedBy === action.pinId && t.windowId === windowId) as any;
+  const [by, owner] = action.type === 'openPin' ? ['pinnedBy', action.pinId] : action.type === 'openFavorite' ? ['favoriteId', action.favoriteId] : [];
+  if (!by || typeof owner !== 'string' || !owner) return null;
+  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.[by] === owner && t.windowId === windowId) as any;
   if (live && Number.isInteger(live.id)) return live.id;
-  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.pinnedBy === action.pinId) as any;
+  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.[by] === owner) as any;
   return typeof kept?.id === 'string' && kept.id ? kept.id : null;
 }
 
@@ -630,7 +634,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       // What only the app does (an installed app opened in the page area: `app.open`).
       if (typeof action.perform === 'string') return { kind: 'host', name: action.perform, arg: action.arg };
       const { type, ...payload } = action;
-      return send(type, type === 'activateTab' || type === 'openPin' || type === 'setSpace' ? { ...payload, ...show } : payload);
+      return send(type, SHOWS_ITS_ROW.has(type) ? { ...payload, ...show } : payload);
     }
     case 'palette.forget':
       // (Only a row that can be deleted: a page of Margin's history.)

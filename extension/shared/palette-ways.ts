@@ -36,13 +36,15 @@ export function paletteWay(keys: HeldKeys | null | undefined, os?: unknown): Pal
 export type RowPage = { url: string } | { query: string };
 
 const WEB = /^https?:\/\//i;
+// What opens a page of the person's own: the row's.
+const OWN_PAGE = new Set(['activateTab', 'openPin', 'openFavorite', 'restoreArchive']);
 
 /** The page or search a palette row opens (its `action`, as shared/search.ts made it; `url`, a tab's, pin's,
- *  archived or past page's). */
+ *  favorite's, archived or past page's). */
 export function rowPage(row: { url?: unknown, action?: any } | null | undefined): RowPage | null {
   const a = row?.action;
   if (!a || typeof a !== 'object') return null;
   if (a.type === 'search' || a.local === 'search') return typeof a.query === 'string' && a.query.trim() ? { query: a.query.trim() } : null;
-  const url = a.type === 'newTab' || a.local === 'navigate' ? a.url : a.type === 'activateTab' || a.type === 'openPin' || a.type === 'restoreArchive' ? row?.url : null;
+  const url = a.type === 'newTab' || a.local === 'navigate' ? a.url : OWN_PAGE.has(a.type) ? row?.url : null;
   return typeof url === 'string' && WEB.test(url) ? { url } : null;
 }

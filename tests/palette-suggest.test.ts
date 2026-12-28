@@ -95,7 +95,7 @@ test('a directory match uses the existing request, stays below personal results,
   assert.ok(at > 0 && at < 5, 'the directory result is still visible without scrolling');
   assert.deepEqual(rows('Tesla').slice(0, at + 1).map((r) => r.id), before.slice(0, at + 1), 'the push does not move the website');
   assert.deepEqual(rows('Tesla').filter((r) => r.kind === 'suggestion').map((r) => r.title), items);
-  assert.ok(titles.includes('News A') && titles.indexOf('News A') < titles.indexOf('www.tesla.com'), 'the tab stays ahead');
+  assert.ok(titles.includes('News (pinned)') && titles.indexOf('News (pinned)') < titles.indexOf('www.tesla.com'), 'the tab stays ahead');
   assert.deepEqual(websites('Tesla').map((r) => r.title), ['www.tesla.com']);
   assert.deepEqual(websites('tesla car'), []);
 });
