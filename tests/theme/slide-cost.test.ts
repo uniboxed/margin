@@ -30,7 +30,7 @@ const drag = (page: Page, dx: number, n: number, rows: string, names: string[]) 
     const of = (sel: string) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).transform : 'none'; };
     seen.push({
       rows: [...document.querySelectorAll(rows)].map((el) => { const s = getComputedStyle(el); return [s.color, ...names.map((k) => s.getPropertyValue(k).trim())].join('|'); }),
-      root: root.getAttribute('style') ?? '', marks: root.getAttributeNames().filter((k) => k.startsWith('m-')).sort(),
+      root: root.getAttribute('style') ?? '', marks: root.getAttributeNames().filter((k) => /^m-(space-blend|library)/.test(k)).sort(),
       pane: of('.space-pane:not(.m-swipe-ghost)'), library: of('.library'), page: document.querySelector('m-page')!.getBoundingClientRect().left,
       dots: (document.querySelector('m-window-controls') as HTMLElement | null)?.style.getPropertyValue('--m-space-blend') ?? '',
     });

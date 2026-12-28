@@ -104,7 +104,7 @@ async function measure() {
 
 // A switch from one theme to another, by a flick and by a click, there and back: every frame from the lift (the press)
 // until the page draws the new theme itself. The frames of its motion are apart from those after it, where nothing moves;
-// of those, the frames of the new theme coming in (`blend`), each with what the page itself took. Within one theme first,
+// of those, the frames of the new theme coming in (`blend`: not the one after them, where the theme is drawn under it). Within one theme first,
 // to compare. `--pairs a-b,c-d`: these alone.
 const PAIRS = [['arcadia', 'arcadia'], ['arcadia', 'luna'], ['arcadia', 'material'], ['metro', 'arcadia']];
 const asked = process.argv.indexOf('--pairs');
@@ -149,7 +149,7 @@ async function switches(browser: Browser, engine: string) {
       await drawnIn(page, there ? to : from);
       if (i < 4) continue; // (each way once, unmeasured)
       const mine = by[way] ??= { gaps: [], moving: [], blend: [], ms: [], work: [] };
-      one.at.slice(1).forEach((t, k) => { const gap = t - one.at[k]; mine.gaps.push(gap); if (!one.still[k] && !one.still[k + 1]) mine.moving.push(gap); if (one.blend[k]) mine.blend.push(gap); });
+      one.at.slice(1).forEach((t, k) => { const gap = t - one.at[k]; mine.gaps.push(gap); if (!one.still[k] && !one.still[k + 1]) mine.moving.push(gap); if (one.blend[k] && one.blend[k + 1]) mine.blend.push(gap); });
       mine.ms.push(one.ms);
       mine.work.push(one.work);
     }
