@@ -1,0 +1,34 @@
+/* An app folder, dark in both modes: 32 px corners, two icons side by side. */
+.ubuntu .folder-card {
+  box-sizing: border-box; display: flex; flex-direction: column; width: 262px; max-height: min(440px, 100vh - 16px); padding: 18px 14px 14px; overflow: hidden; border-radius: 32px;
+  background: var(--u-sys-card); color: var(--u-white); color-scheme: dark; box-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 10px 30px rgb(0 0 0 / 40%); font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased;
+}
+.ubuntu .folder-name { flex: none; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 20px; font-weight: 800; line-height: 26px; }
+.ubuntu .folder-find { flex: none; display: flex; align-items: center; gap: 9px; height: 36px; margin: 10px 4px; padding: 0 12px; border-radius: 18px; background: #4a4a4a; }
+.ubuntu .folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .folder-find svg.k-i { flex: none; width: 16px; height: 16px; }
+.ubuntu .folder-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.ubuntu .folder-find input::placeholder { color: #c4c4c4; }
+.ubuntu .folder-tabs { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; }
+.arcadia.ubuntu .folder-tab { box-sizing: border-box; height: 128px; min-width: 0; padding: 12px 6px 0; display: flex; flex-direction: column; align-items: center; gap: 7px; border-radius: 16px; text-align: center; }
+.ubuntu .folder-tab:hover { background: rgb(242 242 242 / 8%); }
+.ubuntu .folder-tab[m-chosen] { background: var(--u-sys-on); }
+.ubuntu .folder-tab:active { background: rgb(242 242 242 / 26%); }
+.ubuntu .folder-tab:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .folder-words { width: 100%; min-width: 0; }
+.ubuntu .folder-words > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 17px; }
+.ubuntu .folder-words > small { display: block; margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #c4c4c4; font-size: 12px; line-height: 15px; }
+.ubuntu .folder-none { margin: 0; padding: 14px; text-align: center; color: #c4c4c4; }
+/* A big icon (here, in the command bar, in the Library): an app's own as it is, a site's on a light plate unless it fills it. */
+.ubuntu .big-icon { flex: none; box-sizing: border-box; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #f7f7f7; }
+.ubuntu .big-icon > img { width: auto; height: auto; min-width: 28px; max-width: 100%; max-height: 100%; margin: 0; padding: 0; border-radius: 0; }
+.ubuntu .big-icon.own { overflow: visible; border-radius: 0; background: none; }
+.ubuntu .big-icon.own > img { width: 112%; height: 112%; max-width: none; max-height: none; margin: -6%; }
+.ubuntu .big-icon.letter { background: linear-gradient(color-mix(in srgb, var(--letter, #5d5d5d) 86%, #ffffff), color-mix(in srgb, var(--letter, #5d5d5d) 94%, #000000)); color: #ffffff; font-size: 22px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .ubuntu .folder-card { animation: ubuntu-aside 150ms ease-out; }
+  .ubuntu m-folder-card[m-left] .folder-card { animation-name: ubuntu-aside-left; }
+}
+.ubuntu m-folder-card[m-closing] .folder-card { animation: ubuntu-gone 90ms linear both; }
+@keyframes ubuntu-aside { from { opacity: 0; transform: translateX(-6px); } }
+@keyframes ubuntu-aside-left { from { opacity: 0; transform: translateX(6px); } }

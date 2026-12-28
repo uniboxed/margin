@@ -1,0 +1,39 @@
+/* The page's place with nothing in front: a thin window and the words. */
+.ubuntu .no-tabs { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; background: light-dark(#ffffff, #272727); }
+.ubuntu .no-tabs > svg { width: 96px; height: 96px; fill: none; stroke: var(--k-muted); stroke-width: .8; opacity: .6; }
+.ubuntu .no-tabs > b { color: var(--u-strong); font-size: 22px; font-weight: 800; line-height: 28px; }
+
+/* The browser's own new-tab page: the overview, dark in both modes. */
+.ubuntu .launcher { box-sizing: border-box; height: 100%; padding: 26px 24px 40px; overflow: hidden auto; overscroll-behavior: none; background: var(--u-sys); color: var(--u-white); color-scheme: dark; font-size: 14px; line-height: 20px; }
+.ubuntu .launcher > * { box-sizing: border-box; width: min(860px, 100%); margin: 0 auto 12px; }
+.ubuntu .launcher svg.k-i { flex: none; width: 16px; height: 16px; }
+.ubuntu .launcher .search-field { display: flex; align-items: center; gap: 10px; width: min(460px, 100%); height: 42px; margin-bottom: 22px; padding: 0 14px; border-radius: 21px; background: var(--u-sys-field); }
+.ubuntu .launcher .search-field:focus-within { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .launcher .launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--u-white); caret-color: var(--u-white); font: 473 16px/20px var(--k-font); outline: none; }
+.ubuntu .launcher .launcher-query::placeholder { color: var(--u-sys-muted); }
+.ubuntu .launcher :is(.pins-tiles, .archive-section) { padding: 12px; border-radius: 24px; background: var(--u-sys-card); }
+.ubuntu .launcher h2 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 8px; font-size: 14px; font-weight: 600; line-height: 36px; color: var(--u-white); }
+.ubuntu .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.ubuntu .launcher .tile { box-sizing: border-box; height: 132px; padding: 14px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 9px; border-radius: 16px; }
+.ubuntu .launcher :is(.tile, .archive-row):hover { background: rgb(242 242 242 / 10%); }
+.ubuntu .launcher :is(.tile, .archive-row):active { background: var(--u-sys-on); }
+.ubuntu .launcher :is(.tile, .archive-row, button):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.ubuntu .launcher .tile .avatar { flex: none; box-sizing: border-box; width: 56px; height: 56px; padding: 12px; border-radius: 12px; background: #f7f7f7; object-fit: contain; }
+.ubuntu .launcher .tile .avatar.app { padding: 0; border-radius: 0; background: none; }
+.ubuntu .launcher .tile .avatar.letter { padding: 0; background: var(--letter, #5d5d5d); font-size: 24px; }
+.ubuntu .launcher .tile .title { width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; font-size: 13px; line-height: 17px; }
+.ubuntu .launcher .archive-section { display: flex; }
+.ubuntu .launcher .archive-section > h2 { flex: none; align-self: flex-start; width: 126px; box-sizing: border-box; }
+.ubuntu .launcher .archive-body { flex: 1; min-width: 0; }
+.ubuntu .launcher .archive-row { height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-radius: 12px; }
+.ubuntu .launcher .archive-row .avatar { flex: none; width: 18px; height: 18px; border-radius: 3.500px; }
+.ubuntu .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ubuntu .launcher .archive-row .when { flex: none; color: var(--u-sys-muted); font-size: 13px; }
+.ubuntu .launcher .archive-more { height: 32px; margin: 4px 0 0; padding: 0 12px; border-radius: 16px; color: var(--u-sys-muted); font-size: 13px; }
+.ubuntu .launcher :is(.archive-more, .settings-summary button):hover { background: rgb(242 242 242 / 10%); color: var(--u-white); }
+.ubuntu .launcher .settings-summary { display: flex; justify-content: center; }
+.ubuntu .launcher .settings-summary button { height: 32px; padding: 0 16px; border-radius: 16px; color: var(--u-sys-muted); font-size: 13px; }
+.ubuntu .launcher .settings.open .settings-summary button { background: var(--u-sys-on); color: var(--u-white); }
+.ubuntu .launcher .settings.open .settings-slot:not(:empty) { display: block; margin-top: 12px; padding: 20px; border-radius: 12px; background: var(--k-page); color: var(--k-fg); color-scheme: light dark; }
+@media (max-width: 620px) { .ubuntu .launcher .archive-section { display: block; } }
+.ubuntu .brief-page { background: var(--k-page); }

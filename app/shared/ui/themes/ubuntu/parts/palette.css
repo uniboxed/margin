@@ -1,0 +1,89 @@
+/* The overview: #222222 over the workspace, dark in both modes and never see-through (the page isn't dimmed, it's gone). */
+.arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--u-dock); }
+.arcadia.ubuntu .palette-layer { position: absolute; z-index: 5; inset: var(--k-strip) 0 0 var(--layer-left); background: var(--u-sys); color-scheme: dark; }
+.arcadia.ubuntu[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia.ubuntu[data-sidebar="hidden"] .palette-layer { inset: 0; }
+.arcadia.ubuntu[data-sidebar="peek"] .palette-layer { top: 0; }
+.ubuntu .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
+.arcadia.ubuntu .palette-layer .palette {
+  position: absolute; inset: 0; box-sizing: border-box; padding: 26px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 22px; direction: ltr; background: none; color: var(--u-white); color-scheme: dark; box-shadow: none; pointer-events: none;
+  font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; user-select: none;
+}
+.ubuntu .palette > * { pointer-events: auto; }
+
+/* The field: a pill with the ring of what has the keys. */
+.ubuntu .palette .search { flex: none; box-sizing: border-box; width: min(460px, 100%); height: 42px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 21px; background: var(--u-sys-field); box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .palette:has(.site-hint) .search { width: min(560px, 100%); }
+.ubuntu .palette svg.k-i { flex: none; width: 16px; height: 16px; }
+.ubuntu .palette .field-icon { flex: none; width: 18px; height: 18px; margin: 0 -1px; border-radius: 3.500px; object-fit: contain; }
+.ubuntu .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--u-white); caret-color: var(--u-white); font: 473 16px/20px var(--k-font); }
+.ubuntu .palette .query::placeholder { color: var(--u-sys-muted); }
+.ubuntu .palette .query::selection { background: color-mix(in srgb, var(--u-orange) 45%, transparent); color: #ffffff; }
+.ubuntu .palette .site-pill { flex: none; height: 26px; margin: 0 -2px 0 -4px; padding: 0 11px; border-radius: 13px; background: var(--site, var(--u-accent-bg)); color: var(--site-ink, #ffffff); font-size: 13px; font-weight: 600; line-height: 26px; white-space: nowrap; }
+.ubuntu .palette .site-hint { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; color: var(--u-sys-muted); font-size: 13px; white-space: nowrap; }
+.ubuntu .palette .site-hint kbd { margin-left: 6px; padding: 2px 7px; border-radius: 6px; background: rgb(242 242 242 / 13%); color: var(--u-white); font: inherit; }
+.ubuntu .palette .field-close { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 15px; }
+.ubuntu .palette .search:has(.query:placeholder-shown) .field-close { visibility: hidden; width: 4px; }
+.ubuntu .palette :is(.site-hint, .field-close):hover { background: rgb(242 242 242 / 14%); color: var(--u-white); }
+.ubuntu .palette :is(.site-hint, .field-close):active { background: rgb(242 242 242 / 24%); }
+
+/* What's found: a card of 24 px corners, rows of 36. */
+.ubuntu .palette .results { flex: 0 1 auto; box-sizing: border-box; width: min(860px, 100%); min-height: 0; padding: 12px; overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding: 12px; border-radius: 24px; background: var(--u-sys-card); }
+.ubuntu .palette:not(:has(.result)) .results { display: none; }
+.ubuntu .palette:has(.site-pill) .results { width: min(600px, 100%); }
+.ubuntu .palette .result { position: relative; box-sizing: border-box; height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-radius: 12px; white-space: nowrap; }
+.ubuntu .palette .result[aria-selected="true"] { background: var(--u-sys-on); }
+.ubuntu .palette .result[aria-disabled="true"]:hover:not([aria-selected="true"]) { background: rgb(242 242 242 / 8%); }
+.ubuntu .palette .result[aria-selected="true"]:active { background: rgb(242 242 242 / 26%); }
+.ubuntu .palette .result.disabled > * { opacity: .45; }
+.ubuntu .palette .result-section { padding: 12px 12px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-sys-muted); font-size: 13px; font-weight: 600; }
+.ubuntu .palette .big-icon { width: 20px; height: 20px; border-radius: 4px; }
+.ubuntu .palette .big-icon > img { min-width: 16px; }
+.ubuntu .palette .big-icon.sign { background: none; font-size: 15px; line-height: 20px; }
+.ubuntu .palette .big-icon.letter { font-size: 12px; }
+.ubuntu .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ubuntu .palette [aria-selected="true"] .title { font-weight: 600; }
+.ubuntu .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--u-sys-muted); }
+.ubuntu .palette .spacer { flex: 1 0 0; }
+.ubuntu .palette :is(.badge, .keys) { flex: none; color: var(--u-sys-muted); }
+.ubuntu .palette [aria-selected="true"] :is(.badge, .detail, .keys) { color: #e0e0e0; }
+.ubuntu .palette .cap { padding: 0; background: none; color: inherit; font: inherit; }
+.ubuntu .palette .go-button { flex: none; display: grid; margin: 0 -4px 0 -4px; color: var(--u-sys-muted); }
+.ubuntu .palette .row-x { flex: none; width: 24px; height: 24px; margin: 0 -4px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: rgb(242 242 242 / 13%); visibility: hidden; }
+.arcadia.ubuntu .palette .row-x svg.k-i { width: 14px; height: 14px; }
+.ubuntu .palette :is(.result:hover, [aria-selected="true"]) > .row-x { visibility: visible; }
+.ubuntu .palette .row-x:hover { background: rgb(242 242 242 / 28%); }
+.ubuntu .palette .result svg { pointer-events: none; }
+/* Its commands: thin signs (Margin's are black lines: made white here), a space or a folder as a pill in the words. */
+.ubuntu .palette .cmd-icon { flex: none; width: 18px; height: 18px; }
+.ubuntu .palette .cmd-icon img { display: block; width: 18px; height: 18px; filter: invert(1); }
+.ubuntu .palette .cmd-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; overflow: hidden; }
+.ubuntu .palette .cmd-words { flex: none; }
+.ubuntu .palette .cmd-chip { flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 11px 0 8px; display: flex; align-items: center; gap: 6px; border-radius: 13px; background: rgb(242 242 242 / 13%); font-size: 13px; font-weight: 600; }
+.ubuntu .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ubuntu .palette .cmd-chip-icon { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 9px; background: var(--capsule, #5d5d5d); font-size: 10px; }
+.ubuntu .palette .cmd-chip-dot { width: 14px; height: 14px; border-radius: 7px; background: var(--capsule, #5d5d5d); }
+.ubuntu .palette .cmd-chip-folder { flex: none; width: 17px; height: 17px; }
+.ubuntu .palette .result.empty { height: auto; padding: 0; justify-content: center; color: #c4c4c4; font-size: 20px; font-weight: 800; line-height: 26px; }
+.ubuntu .palette:has(.result.empty) .results { margin-top: 20px; background: none; }
+
+/* Nothing typed: what's there as big icons, five to a line, a name of two lines, where it is, the dot of what's open. */
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .results { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:not(.empty, .command) { height: 148px; padding: 14px 8px 0; flex-direction: column; gap: 7px; border-radius: 16px; text-align: center; white-space: normal; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) :is(.result-section, .result.empty, .result.command) { grid-column: 1 / -1; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .big-icon { width: 56px; height: 56px; border-radius: 12px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .big-icon > img { min-width: 32px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .big-icon.sign > svg.k-i { width: 32px; height: 32px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .big-icon.letter { font-size: 26px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:not(.command) > .title { width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; font-weight: 473; line-height: 17px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:not(.command) > :is(.badge, .detail) { width: 100%; margin-top: -4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 15px; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:not(.command) > :is(.spacer, .go-button), .ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:has(> .badge) > .detail { display: none; }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .result:has(> .badge)::after { content: ""; position: absolute; left: calc(50% - 2.500px); bottom: 5px; width: 5px; height: 5px; border-radius: 3px; background: var(--u-orange); }
+.ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .row-x { position: absolute; top: 8px; right: 12px; }
+@media (max-width: 899px) {
+  .arcadia.ubuntu .palette-layer .palette { padding: 20px 14px 14px; gap: 16px; }
+  .ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .results { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) { .ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .results { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 420px) { .arcadia.ubuntu .palette-layer .palette { padding-top: 10px; gap: 10px; } }
+@media (prefers-contrast: more) { .ubuntu .palette .result[aria-selected="true"] { box-shadow: inset 0 0 0 2px #ffffff; } .ubuntu .palette :is(.badge, .keys, .detail, .query::placeholder) { color: #e0e0e0; } }
