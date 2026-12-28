@@ -32,7 +32,7 @@
 
 /* On the taskbar. */
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorites { display: flex; gap: 0; max-width: 100%; max-height: none; height: 50px; box-sizing: border-box; padding: 3px 5px; overflow: auto hidden; border-radius: 25px; background: var(--pill-bg); box-shadow: var(--pill-shade); scrollbar-width: none; }
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile { flex: 0 0 var(--k-tile); height: 44px; padding: 0 0 2px; border-radius: 20px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile { flex: none; width: var(--k-tile); height: 44px; padding: 0 0 2px; border-radius: 20px; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile .look-name { display: none; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile.active { background: none; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .favorite-tile.active:hover { background: var(--k-hover); }

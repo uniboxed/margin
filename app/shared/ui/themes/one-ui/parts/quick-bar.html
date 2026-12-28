@@ -1,14 +1,13 @@
-  <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts), Little Arc's one bar in the colours
-       of the space it opens in: its window's buttons, the field (whose page it is, and its host; a press copies the
-       link), Open in its space with its key, and the spaces' menu, typed in. Margin.app draws it in a panel of its own
-       over the quick window's toolbar, this part's root carrying the theme's root class for its variables. -->
+  <!-- The bar over a quick window (a link from another app): the bar of a pop-up window, its handle at the top, whose page it is
+       in a pill that copies the link, "Open in" and the spaces, and the window's buttons in their pill at the end. -->
   <template m-part="quick-bar">
     <div class="arcadia quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}" m-style:--space-color="{{quickBar.color}}">
       <div class="quick-bar" m-ground="space">
+        <i class="u-grip" aria-hidden="true"></i>
         <span class="quick-lights">
-          <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"></button>
-          <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"></button>
-          <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"></button>
+          <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 11.6h9"/></svg></button>
+          <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.3" y="3.3" width="9.4" height="9.4" rx="2.6"/></svg></button>
+          <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.9 3.9 8.2 8.2M12.1 3.9l-8.2 8.2"/></svg></button>
         </span>
         <button class="quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy">
           <m-if test="quickBar.profile"><span class="quick-profile"><!-- icon: profile --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span>{{quickBar.profile}}</span></span></m-if>

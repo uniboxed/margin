@@ -38,12 +38,12 @@
 .one-ui .margin-sidebar .spaces[m-crowded] .chip.iconless:is(.active, :hover) .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 
 /* A space's name over its button, after a moment. */
-.one-ui .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 10px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--now); box-shadow: 0 4px 16px rgb(18 21 34 / 24%); color: var(--now-fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.one-ui .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 10px); display: none; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--now); box-shadow: 0 4px 16px rgb(18 21 34 / 24%); color: var(--now-fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
 .one-ui .margin-sidebar .tip-name { min-width: 0; overflow: hidden; line-height: 18px; text-overflow: ellipsis; }
 .one-ui .margin-sidebar .tip-profile { flex: none; max-width: 110px; overflow: hidden; color: var(--now-muted); text-overflow: ellipsis; }
 .one-ui .margin-sidebar .tip-keys { display: flex; gap: 3px; margin-right: -6px; }
 .one-ui .margin-sidebar .tip-key { display: grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px; background: rgb(255 255 255 / 16%); font-size: 11.5px; }
-.one-ui .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.one-ui .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; animation: one-ui-tip 1ms linear 470ms both; }
 .one-ui .margin-sidebar .spaces:has(.chip[m-hover-hint]) { overflow: visible; }
 
 /* Something coming in: a ring round the Library's button would turn; a short bar under it fills instead. */
@@ -75,5 +75,6 @@
   .one-ui .receiving.unsure::before { animation: one-ui-seek 1.3s ease-in-out infinite; }
 }
 @media (prefers-contrast: more) { .one-ui .margin-sidebar .chip.active .chip-face { outline: 2px solid currentColor; outline-offset: -2px; } }
+@keyframes one-ui-tip { from { visibility: hidden; } to { visibility: visible; } }
 @keyframes one-ui-chip { from { transform: scaleX(.72); } }
 @keyframes one-ui-seek { from { transform: translateX(-40%) scaleX(.4); } to { transform: translateX(100%) scaleX(.4); } }

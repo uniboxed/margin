@@ -1,1 +1,49 @@
-
+/* The bar over a quick window, and the spaces it can open in. */
+.arcadia.one-ui.quick-bar-root { --quick-row: 40; --quick-rows: 7; --quick-menu: 30; position: relative; font: 500 14.5px/20px var(--k-font); }
+.one-ui .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: light-dark(#ffffff, #1b1c20); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--k-line); }
+m-quick-bar .one-ui .quick-bar { padding-left: 10px; }
+.one-ui .quick-bar .u-grip { top: 4px; }
+.arcadia.one-ui.quick-bar-root svg.line-icon { flex: none; width: 18px; height: 18px; }
+m-quick-bar .one-ui .quick-lights { order: 3; display: flex; align-items: center; gap: 0; height: 30px; margin: 0; padding: 0 2px; border-radius: 15px; background: var(--k-field); }
+m-quick-bar .one-ui button.quick-light { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: none; box-shadow: none; color: inherit; }
+.arcadia.one-ui.quick-bar-root .quick-light svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
+m-quick-bar .one-ui button.quick-light::before, m-quick-bar .one-ui button.quick-light::after { content: none; }
+m-quick-bar .one-ui button.quick-light[m-hover] { background: light-dark(#d8dae2, #4a4b54); }
+m-quick-bar .one-ui button.quick-light.quick-close[m-hover] { background: #d3302f; color: #ffffff; }
+m-quick-bar .one-ui.blurred .quick-lights:not(:has([m-hover])) svg { opacity: .5; }
+.one-ui .quick-field { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 9px; min-width: 0; height: min(34px, 100% - 10px); padding: 0 38px 0 16px; border-radius: 17px; background: var(--k-field); color: inherit; text-align: left; }
+.one-ui .quick-field[m-hover] { background: var(--k-field-hover); }
+.one-ui .quick-field:active { background: light-dark(#d5d7df, #4d4e58); }
+.one-ui .quick-profile { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 30%; color: var(--k-surface-muted); font-size: 13px; }
+.arcadia.one-ui.quick-bar-root .quick-profile svg.line-icon { width: 15px; height: 15px; }
+.one-ui .quick-host { min-width: 0; font-weight: 700; }
+.one-ui :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .quick-copy { position: absolute; right: 12px; top: calc(50% - 9px); display: grid; place-items: center; width: 18px; height: 18px; opacity: .8; }
+.one-ui .quick-copy > svg { position: absolute; }
+.arcadia.one-ui .quick-copy .k-copied { opacity: 0; }
+.one-ui .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(34px, 100% - 10px); overflow: hidden; border-radius: 17px; background: var(--fill); color: #ffffff; }
+.one-ui .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }
+.one-ui .quick-go button[m-hover] { background: rgb(0 0 0 / 14%); }
+.one-ui .quick-go button:active { background: rgb(0 0 0 / 26%); }
+.one-ui .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px 0 16px; font-size: 14px; font-weight: 600; }
+.one-ui .quick-open b { font-weight: 800; }
+m-quick-bar .one-ui .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 600 12.5px/1 var(--k-font); opacity: 1; }
+.one-ui .quick-more { display: grid; place-items: center; width: 34px; }
+.one-ui .quick-go .quick-more { box-shadow: inset 1px 0 rgb(255 255 255 / 30%); }
+.one-ui .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 264px; max-height: calc(100% - 8px); margin: 0; padding: 8px; overflow: hidden; border-radius: 26px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transform-origin: 90% 0; }
+.one-ui .quick-find { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 38px; padding: 0 2px 0 13px; border-radius: 19px; background: var(--k-field); }
+.one-ui .quick-find:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--key); font: inherit; }
+.one-ui .quick-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.one-ui .quick-find .quick-more { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 17px; color: inherit; }
+.one-ui .quick-find .quick-more[m-hover] { background: var(--k-hover); }
+.one-ui .quick-find .quick-more svg { transform: scaleY(-1); }
+.one-ui .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.one-ui .quick-list .quick-menu-item { display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 19px; background: none; color: inherit; font: inherit; text-align: left; }
+.one-ui .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: var(--k-select); }
+.one-ui .quick-tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9px; corner-shape: squircle; background: color-mix(in srgb, var(--row-color, #77767b) 22%, transparent); font-size: 13px; }
+.one-ui .iconless > .quick-tile { width: 12px; height: 12px; margin: 0 6px; border-radius: 6px; background: var(--row-color, #77767b); }
+.one-ui .quick-label { font-weight: 600; }
+.one-ui .quick-none { margin: 0; padding: 18px; color: var(--k-surface-muted); font-weight: 600; text-align: center; }
+@media (max-width: 530px) { .one-ui :is(.quick-open kbd, .quick-profile, .quick-bar .u-grip) { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .one-ui .quick-bar-menu { animation: one-ui-pop 220ms var(--out); } }

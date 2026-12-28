@@ -1,6 +1,6 @@
 /* The list: a card for the pins, one for today, their rows parted by a hair of a line that starts at the names. */
 .one-ui .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.one-ui .margin-sidebar .tabs-section { flex: 1; container: u-list / inline-size; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 66px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
+.one-ui .margin-sidebar .tabs-section { flex: 1; container: u-list / inline-size; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 36px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
 .arcadia.one-ui[m-page-toolbar] .margin-sidebar .tabs-section { padding-bottom: 14px; }
 .one-ui .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); padding: 4px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
 .one-ui .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
@@ -69,8 +69,8 @@
 /* A folder: the launcher's, a rounded square with small ones in it; its arrow turns as it opens. */
 .one-ui .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
 .arcadia.one-ui .margin-sidebar .folder-icon { position: relative; flex: none; display: grid; place-items: center; width: var(--k-icon); height: var(--k-icon); color: var(--key); }
-.arcadia.one-ui .margin-sidebar .folder-icon i { grid-area: 1 / 1; position: static; display: grid; place-items: center; transform: none; }
-.arcadia.one-ui .margin-sidebar .folder-icon svg.k-i { position: static; width: 24px; height: 24px; margin: -1px; }
+.arcadia.one-ui .margin-sidebar .folder-icon i { display: contents; }
+.arcadia.one-ui .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: -3px; width: 28px; height: 28px; margin: 0; }
 .arcadia.one-ui .margin-sidebar .folder-icon .fold-front svg.k-i, .arcadia.one-ui .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.one-ui .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
 .arcadia.one-ui .folder-icon:has(.folder-mark) svg.k-i { visibility: hidden; }

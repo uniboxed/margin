@@ -1,0 +1,13 @@
+/* A file coming in: a card like the phone's own notice of it, over the address, its bar thick and round. */
+@layer margin-downloads {
+  :host { flex: none; font: 500 13.5px/1.35 var(--k-font); }
+  ul { gap: 8px; padding: 0; }
+  .ui-card { border: 0; border-radius: 22px; background: light-dark(#ffffff, #2a2b31); box-shadow: var(--pill-shade); color: var(--k-fg); }
+  .ui-card:hover { background: light-dark(#fafafc, #303138); }
+  .open { padding: 11px 16px 12px; border-radius: 22px; }
+  .ui-title { font-weight: 700; }
+  .ui-note { font-size: 12.5px; line-height: 16px; }
+  .ui-tool { border-radius: 50%; }
+  .bar { height: 6px; border: 0; border-radius: 3px; background: light-dark(#d5d7df, #4a4b54); }
+  .bar i { border-radius: 3px; background: var(--fill); }
+}

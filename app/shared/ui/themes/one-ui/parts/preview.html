@@ -4,7 +4,7 @@
       <button class="preview-scrim over" tabindex="-1" aria-hidden="true" m-action="preview.close"></button>
       <div class="preview-dim" aria-hidden="true"></div>
       <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
-        <m-if test="preview.bare"><m-else><div class="preview-bar">
+        <m-if test="preview.bare"><m-else><div class="preview-bar"><i class="u-grip" aria-hidden="true"></i>
           <m-if test="preview.isQuickTab">
             <input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
             <m-else>
