@@ -820,6 +820,7 @@ func safariWakeTests(_ library: Library) {
         let k = BrowserCopyKept()
         let picks = [k.pick("edge", linked: ["b"], now: 0, wait: 4), k.pick("edge", linked: ["a", "b"], now: 1, wait: 4), k.pick("edge", linked: ["a"], now: 2, wait: 4), k.pick("edge", linked: ["a", "b"], now: 5, wait: 4), k.pick("edge", linked: ["a"], now: 9, wait: 4), k.pick("edge", linked: [], now: 20, wait: 4)]
         check("chromium link: ...its link down for a moment: waited for, never another's page meanwhile", picks == ["b", "b", nil, "b", nil, nil], "\(picks)")
+    }
     // Its own files say Margin isn't in it, or is off (Settings › Browser's): said at once, the browser not started for it. Any
     // other word of theirs is no evidence: waited for as ever, and asked again at the end.
     for (state, why, waits) in [("missing", "missing", false), ("off", "off", false), ("unknown", "silent", true), ("on", "silent", true)] {

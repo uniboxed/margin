@@ -27,6 +27,15 @@ fn run(s: &LibState, action: &str, payload: Value, ids: &[&str]) -> Outcome {
     perform(s, action, &payload, env(5000.0, ids), &CodePointOrder)
 }
 
+/// The library after `action`: its changes written, then read again.
+fn after(s: &LibState, action: &str, payload: Value, ids: &[&str]) -> LibState {
+    let out = run(s, action, payload, ids);
+    let mut values = values_of(s, &Map::new());
+    let changes: Vec<Value> = out.changes.iter().map(Change::to_json).collect();
+    vectors::merge(&mut values, &changes);
+    lib(Value::Object(values))
+}
+
 // ---- the shared vectors ----------------------------------------------------------------------------------------------
 
 /// The core's actions as the vectors' engine: the values read (`stateOf`, the system's sorter's stand-in: ICU's root
@@ -753,16 +762,15 @@ fn url_costs() {
 #[test]
 fn a_browser_tried_and_left_brings_a_spaces_profile_back() {
     let space = |s: &LibState| s.spaces[0].clone();
-    let to = |s: &LibState, p: Value| run(s, "setSpaceProfile", p, &[]).state;
+    let to = |s: &LibState, p: Value| after(s, "setSpaceProfile", p, &[]);
     let s = lib(json!({ "spaces": { "a": { "order": 0, "browser": "safari", "profile": "work" } } }));
     // Settings › Browsers says the browser alone: Chrome's default at first, Safari's own profile kept.
     let chrome = to(&s, json!({ "spaceId": "a", "browser": "chrome" }));
     assert_eq!((&*space(&chrome).browser, space(&chrome).profile.as_deref()), ("chrome", None));
     // Written and read again: still there.
-    let values = values_of(&chrome);
+    let values = values_of(&chrome, &Map::new());
     assert_eq!(values["spaces"]["a"]["profiles"], json!({ "safari": "work" }));
-    let read = state_of(values.as_object().unwrap(), &compare);
-    let back = to(&read, json!({ "spaceId": "a", "browser": "safari" }));
+    let back = to(&lib(Value::Object(values)), json!({ "spaceId": "a", "browser": "safari" }));
     assert_eq!((&*space(&back).browser, space(&back).profile.as_deref()), ("safari", Some("work")));
     assert!(space(&back).profiles.is_empty(), "back in use: not kept beside it");
     // Each browser's its own; the same browser again changes nothing; a profile said (null too) is taken.
@@ -779,13 +787,13 @@ fn a_link_rule_taken_back_goes_where_it_was() {
     let rule = |p: &str, order: i32| json!({ "pattern": p, "spaceId": "a", "order": order });
     let s = lib(json!({ "spaces": { "a": { "order": 0 } },
         "airTraffic": { "atc-1": rule("a.test/work", 0), "atc-2": rule("a.test", 1), "atc-3": rule("b.test", 2) } }));
-    let gone = run(&s, "removeAirTrafficRule", json!({ "ruleId": "atc-1" }), &[]).state;
+    let gone = after(&s, "removeAirTrafficRule", json!({ "ruleId": "atc-1" }), &[]);
     let undo = json!({ "pattern": "a.test/work", "spaceId": "a", "enabled": false, "at": 0 });
-    let back = run(&gone, "addAirTrafficRule", undo, &["back"]).state;
+    let back = after(&gone, "addAirTrafficRule", undo, &["back"]);
     let list: Vec<_> = back.air_traffic.iter().map(|r| (&*r.pattern, r.enabled, r.order)).collect();
     assert_eq!(list, [("a.test/work", false, Some(0.0)), ("a.test", true, Some(1.0)), ("b.test", true, Some(2.0))]);
     // Past the end, or none said: the last.
-    let last = run(&gone, "addAirTrafficRule", json!({ "pattern": "c.test", "spaceId": "a", "at": 40 }), &["c"]).state;
+    let last = after(&gone, "addAirTrafficRule", json!({ "pattern": "c.test", "spaceId": "a", "at": 40 }), &["c"]);
     assert_eq!(&*last.air_traffic[2].pattern, "c.test");
 }
 

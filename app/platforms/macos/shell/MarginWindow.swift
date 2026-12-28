@@ -328,7 +328,7 @@ extension MarginMenuAction {
         case .editAddress: return .focusAddress
         case .copyAddress: return .copyUrl
         case .addSplit: return .addSplit
-        case .closeTab, .closeWindow, .minimize, .about, .setUp, .back, .forward, .reload, .shortcuts: return nil
+        case .closeTab, .closeWindow, .minimize, .about, .settings, .setUp, .back, .forward, .reload, .shortcuts: return nil
         }
     }
 }
