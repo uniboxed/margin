@@ -28,7 +28,7 @@ export function drawMenuIcons(slot: HTMLElement, marks: LookMarks | null | undef
     mark.dataset.glyph = glyph;
     if (its) { mark.replaceChildren(drawText(doc, its)); continue; }
     // (A space with no icon is a dot, as in the switcher.)
-    if (its === '' && (id === 'tab.moveToSpace' || id === 'preview.openIn')) { mark.replaceChildren(drawShape(doc, DOT)); continue; }
+    if (its === '' && /\.(moveToSpace|openIn)$/.test(id)) { mark.replaceChildren(drawShape(doc, DOT)); continue; }
     if (NEW_FOLDER.includes(id)) { mark.replaceChildren(drawMark(doc, marks, 'command', 'folder-new') ?? drawShape(doc, commandGlyphs['folder-new'])); continue; }
     const [kind, verb] = id.split('.');
     const shape = its === '' ? 'folder' : commands[id] ?? commands[verb] ?? (verb in shapes ? verb : commands[kind] ?? kind);

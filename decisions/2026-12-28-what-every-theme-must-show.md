@@ -14,3 +14,6 @@ mini player, a muted tab with the speaker of a playing one, an emoji where a men
   folder for one without, a dot for a space without. The words stay words: an emoji in them was read aloud and stood
   before the name.
 - **Favorites show no speaker**, in any theme (their tile has no room for one): a muted one's icon is paler.
+- **A notice lies over the page, in its corner by the sidebar**, as far in as a toast in the other one. It was in the
+  window's own corner, on the three buttons, which every theme draws there. A look that puts something of its own at the
+  page's top moves both down.

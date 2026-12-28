@@ -6,7 +6,7 @@
 .arcadia.look svg.k-i { fill: none; stroke: currentColor; stroke-width: 0; stroke-linecap: butt; overflow: visible; }
 .arcadia.look .margin-sidebar svg.k-i { width: var(--k-mark); height: var(--k-mark); translate: none; }
 .arcadia.look .margin-sidebar svg.k-i:is(.title-chevron-icon, .clear-icon, .close-icon, .ns-plus, .ns-chevron, .ns-row-icon),
-.arcadia.look .margin-sidebar :is(.ns-info, .split-row, .scroll-jump, .mini-dismiss, .row-sound) svg.k-i { width: var(--k-mark-s); height: var(--k-mark-s); }
+.arcadia.look .margin-sidebar :is(.ns-info, .split-row, .scroll-jump, .mini-dismiss) svg.k-i { width: var(--k-mark-s); height: var(--k-mark-s); }
 .arcadia.look .margin-sidebar .look-new svg.k-i { width: 15px; height: 15px; opacity: 1; }
 .arcadia.look .margin-sidebar .space-title .title-more svg.k-i { width: 16px; height: 16px; }
 .arcadia.look .margin-sidebar .title-chevron svg.k-i { width: 13px; height: 13px; }
@@ -30,7 +30,7 @@
 
 /* A folder: one icon shut, one open, the change a short fade. An emoji of its own sits on the front. */
 .arcadia.look .folder-icon { width: var(--k-icon, 16px); height: var(--k-icon, 16px); margin: 0; color: var(--k-folder, currentColor); }
-.arcadia.look .folder-icon i, .arcadia.look .margin-sidebar .folder.open .folder-icon i { position: static; transform: none; }
+.arcadia.look .folder-icon i { position: static; transform: none !important; }
 .arcadia.look .folder-icon i::after { content: none; }
 /* (On a space's card in the Library, as wide as the icons above and below it there: 16 px in every look.) */
 .look .lc-folder { --k-icon: 16px; }
