@@ -213,10 +213,10 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await option('side').getByRole('button', { name: 'Right' }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [id]: 'right' } } }));
           // All of them put back: every one this theme has, and its side.
-          await save(page, { sidebarSides: { [id]: 'right', luna: 'left' }, themes: { [id]: { marginText: 'larger', sidebarWidth: 240 } } });
+          await save(page, { sidebarSides: { [id]: 'right', [pick]: 'left' }, themes: { [id]: { marginText: 'larger', sidebarWidth: 240 } } });
           await part.getByRole('button', { name: 'Reset Options' }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: resetPatch(id) }));
-          await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { luna: 'left' } } }));
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [pick]: 'left' } } }));
           await save(page, { themes: {} });
           assert.equal(await size(), own);
           // Another theme's, which this space doesn't use: said, and tried from there.
