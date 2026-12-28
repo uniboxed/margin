@@ -17,7 +17,7 @@
 .material .settings-category.selected { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
 .material .settings-category:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
 .material .category-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px; background: var(--primary-container); color: var(--on-primary-container); }
-.material li:nth-child(3n + 2) .category-icon { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.material li:nth-child(3n+2) .category-icon { background: var(--tertiary-container); color: var(--on-tertiary-container); }
 .material li:nth-child(3n) .category-icon { background: var(--sc-highest); color: var(--on-surface-variant); }
 .material .settings-category.selected .category-icon { background: var(--primary); color: var(--on-primary); }
 .arcadia.material .category-icon svg.k-i { width: 22px; height: 22px; }

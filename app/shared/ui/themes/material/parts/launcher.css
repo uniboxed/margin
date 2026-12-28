@@ -11,8 +11,8 @@
 .material .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 8px; }
 .material .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 4px 8px; border-radius: 20px; }
 .material .launcher .tile .avatar { flex: none; box-sizing: border-box; width: 64px; height: 64px; margin: 0; padding: 18px; border-radius: 32px; background: var(--primary-container); object-fit: contain; }
-.material .launcher .tile-item:nth-child(4n + 2) .avatar { border-radius: 20px; background: var(--tertiary-container); }
-.material .launcher .tile-item:nth-child(4n + 3) .avatar { border-radius: 32px 32px 32px 14px; background: var(--secondary-container); }
+.material .launcher .tile-item:nth-child(4n+2) .avatar { border-radius: 20px; background: var(--tertiary-container); }
+.material .launcher .tile-item:nth-child(4n+3) .avatar { border-radius: 32px 32px 32px 14px; background: var(--secondary-container); }
 .material .launcher .tile-item:nth-child(4n) .avatar { border-radius: 14px 32px; background: var(--primary-container); }
 .material .launcher .tile img.avatar.app { padding: 14px; }
 .material .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; background: var(--letter, var(--primary)); color: #ffffff; font-size: 26px; font-weight: 600; }
