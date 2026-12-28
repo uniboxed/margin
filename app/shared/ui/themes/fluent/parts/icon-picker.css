@@ -11,5 +11,5 @@
   .ui-foot { gap: 0; margin: 0; padding: 4px 8px 5px; border-top: 1px solid var(--w-divider); border-radius: 0 0 8px 8px; background: var(--w-base); }
   .ui-tab { border-radius: 4px; background: none; color: var(--w-dim); }
   .ui-tab:hover { background: var(--k-select); }
-  .ui-tab.ui-on { background: linear-gradient(var(--accent), var(--accent)) 50% 100% / 16px 3px no-repeat; color: var(--w-ink); }
+  .ui-tab.ui-on { background: none; color: var(--w-ink); }
 }

@@ -37,7 +37,7 @@
 @keyframes fluent-tip { from { visibility: hidden; } to { visibility: visible; } }
 
 /* The taskbar: a lighter layer on the window's Mica, a hairline above it. */
-.fluent .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 6px; background: none; color: var(--fg); font: 400 12px/16px var(--k-font); }
+.fluent .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: var(--k-foot); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; background: none; color: var(--fg); font: 400 12px/16px var(--k-font); }
 .fluent .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-top: 1px solid var(--k-line); background: light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 16%)); pointer-events: none; }
 .arcadia.fluent[m-background] .margin-sidebar .bar::before { background: none; }
 .arcadia.fluent.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 3; }
@@ -63,7 +63,7 @@
 @keyframes fluent-receiving { from { transform: translateX(-45%) scaleX(.4); } to { transform: translateX(105%) scaleX(.4); } }
 @media (prefers-reduced-motion: reduce) { .fluent .margin-sidebar .bar svg, .fluent .margin-sidebar .chip-face::after, .fluent .receiving::before { transition: none; animation: none !important; } .fluent .margin-sidebar .bar :active svg { transform: none !important; } }
 /* Across the window: the Library at the left end, the clock at the right, the apps in the middle of the whole. */
-.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: absolute; left: 6px; top: 4px; }
+.arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: absolute; left: 6px; top: calc(50% - 20px); }
 .fluent .w-tray { position: absolute; right: 10px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; text-align: right; font: 400 12px/16px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* (Narrow: one row from its left, the clock away.) */
 @media (max-width: 620px) {

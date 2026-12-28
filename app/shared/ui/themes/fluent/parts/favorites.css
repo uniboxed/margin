@@ -1,6 +1,6 @@
 /* The taskbar's pinned apps. */
 .fluent .margin-sidebar .favorites { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; color: var(--fg); }
-.fluent .favorite-tile { position: relative; flex: 0 1 var(--k-tile); display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); min-width: 24px; height: var(--k-tile); max-height: calc(var(--k-foot) - 4px); padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--fg); text-decoration: none; cursor: default; }
+.fluent .favorite-tile { position: relative; flex: 0 1 var(--k-tile); display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); min-width: 24px; height: var(--k-tile); padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--fg); text-decoration: none; cursor: default; }
 .fluent .favorite-tile :is(.avatar, .avatar.app) { width: 24px; height: 24px; border-radius: 4px; object-fit: contain; transition: transform var(--w-fast) var(--w-in); }
 .fluent .favorite-tile .avatar.app { width: 28px; height: 28px; border-radius: 0; }
 .fluent .favorite-tile .avatar.letter { font-size: 13px; }

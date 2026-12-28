@@ -1,7 +1,7 @@
 @media (prefers-reduced-motion: reduce) { .arcadia.fluent m-site-panel { animation: none; } }
 /* The site's card: the browser's flyout about a page. Its tools a strip of buttons, its settings rows with switches. */
 @layer margin-site-panel {
-  :host { box-sizing: border-box; width: min(308px, 100vw - 12px); padding: 12px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); animation: fluent-drop var(--w-fast) var(--w-in); }
+  :host { box-sizing: border-box; width: min(308px, 100vw - 12px); padding: 12px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); animation: fluent-in 50ms linear, fluent-down var(--w-fast) var(--w-in); }
   :host::before, :host::after { content: none; }
   .ui-heading { padding: 12px 4px 8px; color: var(--w-ink); font: 600 14px/20px var(--k-font); opacity: 1; }
   section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 4px; }

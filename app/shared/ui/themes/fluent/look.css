@@ -46,7 +46,7 @@
   --frame-radius: 8px;
   --float-radius: 8px;
   --k-strip: 48px;
-  --k-foot: 48px;
+  --k-foot: max(48px, var(--k-tile) + 8px);
   --k-inset: 0px;
 
   /* The space's colour as the system draws an accent: dark enough for white words on it by day, light with black words at night. */
@@ -178,6 +178,7 @@
 @keyframes fluent-out { to { opacity: 0; } }
 @keyframes fluent-rise { from { opacity: 0; transform: translateY(28px); } }
 @keyframes fluent-drop { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes fluent-down { from { transform: translateY(-14px); } }
 @keyframes fluent-dialog { from { opacity: 0; transform: scale(1.05); } }
 
 /* What Margin draws itself. First the browser's own controls: the list with its thin chevron, the check box, the slider, the
@@ -222,7 +223,9 @@
   :is(.ui-tool, .ui-tab):enabled:hover { background: var(--k-select); color: var(--w-ink); }
   :is(.ui-tool, .ui-tab):enabled:active { background: var(--k-press); color: var(--w-dim); transform: none; }
   .ui-tool.ui-on { background: var(--k-active); }
-  .ui-tab.ui-on { background: linear-gradient(var(--accent), var(--accent)) 50% 100% / 16px 3px no-repeat, var(--k-press); color: var(--w-ink); }
+  /* (Its line a box of its own: a gradient in its ground would count as the words' ground.) */
+  .ui-tab.ui-on { position: relative; background: var(--k-press); color: var(--w-ink); }
+  .ui-tab.ui-on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--accent); }
   :is(.ui-button, .ui-tool, .ui-tab, .ui-close, .ui-link, .ui-switch):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
   .ui-tool:disabled { opacity: .45; }
   .ui-link { background: none; color: var(--accent); text-decoration: none; }
