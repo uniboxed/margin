@@ -175,7 +175,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   platinum: [
     { id: 'palette', name: 'Variation', help: 'For scroll bars, menus and icons.', sample: ['#ccccff', '#9999ff', '#6666cc', '#333399'], choices: [scheme(null, 'Lavender'), scheme('azul', 'Azul', variation('#93b6ea', '#7599d0', '#6686b7', '#4a6999')),
-      scheme('bondi', 'Bondi', variation('#67dacd', '#5ab9ad', '#308f91', '#0d716a')), scheme('emerald', 'Emerald', variation('#66ff99', '#33cc66', '#339966', '#006633')), scheme('gold', 'Gold', variation('#ffff00', '#cccc00', '#999900', '#666600')),
+      scheme('bondi', 'Bondi', variation('#67dacd', '#5ab9ad', '#308f91', '#0d716a')), scheme('emerald', 'Emerald', variation('#66ff99', '#33cc66', '#339966', '#006633')), scheme('gold', 'Gold', variation('#ffff00', '#cccc00', '#949400', '#626200')),
       scheme('copper', 'Copper', variation('#ffcc99', '#ff9966', '#cc6633', '#993300')), scheme('crimson', 'Crimson', variation('#ff9999', '#ff6666', '#cc3333', '#990000')), scheme('magenta', 'Magenta', variation('#ff99ff', '#cc66cc', '#993399', '#660066')),
       scheme('silver', 'Silver', variation('#cccccc', '#aaaaaa', '#777777', '#555555'))] },
     { id: 'highlight', name: 'Highlight color', help: 'For what’s chosen in lists, and selected text.', choices: [own(null, 'As the variation'), own('yellow', 'Yellow', highlight('#ffff99', '#5c5a1e')), own('green', 'Green', highlight('#ccffcc', '#2c5c34')),

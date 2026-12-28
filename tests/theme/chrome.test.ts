@@ -335,8 +335,12 @@ for (const [name, engine] of ENGINES) {
         const panel = page.locator('m-site-panel');
         const toggle = page.locator('.keep-open, .side-toggle, .sidebar-toggle');
         const left = await toggle.boundingBox();
+        // (Ubuntu's window stands 10 px under its panel, this button in the header over its page. With the toolbar on that
+        // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
+        const ubuntu = String(id) === 'ubuntu', gap = ubuntu ? 10 : 0;
+        const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
         // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
-        assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < 320));
+        assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
         const checkToggle = async (expected: NonNullable<typeof left>) => {
           assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
           const now = (await toggle.boundingBox())!;
