@@ -60,11 +60,10 @@
 /* (An icon of its own stands in the cell alone.) */
 .arcadia.blocks .margin-sidebar .folder-icon:has(.folder-mark) svg.k-i { opacity: 0 !important; }
 .blocks .margin-sidebar .folder-mark { position: absolute; inset: -3px; display: grid; place-items: center; color: #ffffff; font-size: 15px; line-height: 22px; }
-.blocks .margin-sidebar .pins :is(.pin.nested, .folder) { border-left: min(calc(var(--depth, 0) * 12px), 30%) solid var(--blue); }
-.blocks .margin-sidebar .pins .pin.nested { background-origin: padding-box; }
+.blocks .margin-sidebar .pins :is(.pin.nested, .folder) { --in: min(var(--depth, 0) * 12px, var(--width) * .3); margin-left: var(--in); box-shadow: calc(-1 * var(--l1)) 0 var(--line), calc(-1 * var(--in)) 0 var(--blue); }
 .blocks .margin-sidebar .folder.m-drop-into { --row: var(--yellow); color: #0c0c0e; }
 /* A tab opened from another: the line at its edge gets thicker. */
-.blocks .margin-sidebar .tab.child-tab { border-left: min(calc(var(--tab-depth, 1) * 10px), 30%) solid var(--line); }
+.blocks .margin-sidebar .tab.child-tab { --in: min(var(--tab-depth, 1) * 12px, var(--width) * .3); margin-left: var(--in); box-shadow: calc(-1 * var(--in)) 0 var(--line); }
 .blocks .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound) { visibility: hidden; }
 .blocks .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--yellow) 99%, transparent); --mark-fg: #0c0c0e; text-overflow: clip; }
 .blocks .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -34px; }
@@ -112,7 +111,7 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .row-sound { left: var(--cell); border-width: 0 var(--l1) var(--l1); }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .icon { right: 0; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 0; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6).child-tab { border-left: 0; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6).child-tab { --in: min(var(--tab-depth, 1) * 6px, 18px); }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) { grid-column: span 4; grid-row: span 4; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title { -webkit-line-clamp: 3; margin: 0 12px 9px; font-size: 22px; line-height: 1.046; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title.m-renaming { max-height: 23px; }
@@ -144,7 +143,6 @@
 /* A split: its pages in cells side by side in one row. */
 .blocks .split-row { position: relative; flex: none; display: flex; align-items: stretch; gap: var(--l1); box-sizing: border-box; height: var(--k-row); margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1); border-radius: 0; background: var(--line); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
 .blocks .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; height: auto; padding: 0 8px 0 10px; border-radius: 0; background: var(--paper); color: var(--k-fg); container-type: inline-size; outline: none; }
-.blocks .split-pane-btn:first-child { flex-grow: 1.25; }
 .blocks .split-pane-btn:hover { background: var(--k-hover); }
 .blocks .split-pane-btn.asleep { background: var(--gray); }
 .blocks .split-row.active .split-pane-btn { background: var(--k-behind); }

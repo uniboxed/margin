@@ -2,7 +2,9 @@
    shows a red block. */
 .blocks { --m-split-gap: 8px; }
 .blocks m-pane { border-radius: 0; box-shadow: none; --m-pane-ground: var(--line); }
-.blocks m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 3px var(--red); pointer-events: none; }
+/* (Round its toolbar and page together where it has a toolbar: `m-pane-card` takes the pane's own.) */
+.blocks m-pane[m-focused] { box-shadow: inset 0 0 0 3px var(--red); }
+.blocks m-pane[m-focused]:not([m-tools-card])::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 3px var(--red); pointer-events: none; }
 .blocks m-divider { background: var(--line); }
 .blocks m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 16px); width: 4px; height: 32px; background: #ffffff; }
 .blocks m-divider[m-axis="column"]::after { left: calc(50% - 16px); top: calc(50% - 2px); width: 32px; height: 4px; }

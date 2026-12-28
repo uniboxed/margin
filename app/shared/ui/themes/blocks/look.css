@@ -70,6 +70,7 @@
 .arcadia.blocks.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame-inset: 6px; --frame: var(--line); }
 /* A plane is pulled across its field, or drops into it: upright, straight, and at rest at once. */
 @keyframes blocks-in { from { opacity: 0; } }
+@keyframes blocks-shown { from { visibility: hidden; } }
 @keyframes blocks-out { to { opacity: 0; } }
 @keyframes blocks-drop { from { transform: translateY(-14px); opacity: 0; } }
 @keyframes blocks-grow-x { from { transform: scaleX(0); } }

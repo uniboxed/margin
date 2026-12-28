@@ -21,8 +21,9 @@ declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
-// Drawn in their system's own highlight, whatever the space's color: Mac OS X's blue, Mac OS 9's lavender, Ubuntu's orange.
-const OWN_HIGHLIGHT = new Set(['aqua', 'platinum', 'ubuntu']);
+// Drawn in their system's own highlight, whatever the space's color: Mac OS X's blue, Mac OS 9's lavender, Ubuntu's orange. And
+// Mondrian's red, on whatever is in front.
+const OWN_HIGHLIGHT = new Set(['aqua', 'platinum', 'ubuntu', 'blocks']);
 // The windows of these all have one frame: the tab over the pane is what tells (its color is another than the other's).
 const BY_TAB: Record<string, string> = { beos: '.b-pane-top .b-tab' };
 const script = harnessScript();
