@@ -227,9 +227,8 @@
 .look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0 8px; }
 .look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face::after { display: none; }
 .look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .chip-face::before { inset: 3px 0; border-radius: var(--k-r); }
-/* (Without its name written, a space says it under the pointer, icons with room for more too: Arcadia, as Arc, only over dots.) */
-.look .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
-.look-names .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-tip { visibility: hidden; }
+/* (A space with its name written doesn't say it again under the pointer.) */
+.look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-tip { visibility: hidden; }
 .look-names .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip .look-name { display: block; position: relative; max-width: var(--k-name, 96px); line-height: 1.3; }
 /* (No room for four names is still room for four icons: not the dots of a crowded bar yet.) */
 .look-names .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip:not(.iconless) { flex: 1 1 24px; max-width: 32px; }

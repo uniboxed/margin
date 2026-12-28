@@ -32,9 +32,9 @@
   position: absolute; z-index: 2; left: var(--k-x); bottom: 0; width: 100vw; height: var(--k-foot); margin: 0;
 }
 /* (A space's name comes up over its own button here, not at the bar's left: the bar is as long as the window.) */
-.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { position: relative; }
-.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-tip { left: 0; bottom: calc(100% + 4px); width: max-content; max-width: 260px; }
-.arcadia.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
+.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip { position: relative; }
+.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { left: 0; bottom: calc(100% + 4px); width: max-content; max-width: 260px; }
+.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
 .strip { display: contents; }
 .arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
   position: absolute; z-index: 2; left: var(--k-x); top: 0; width: 100vw; height: var(--k-strip); display: flex; align-items: center; gap: 2px; padding: 0 8px;

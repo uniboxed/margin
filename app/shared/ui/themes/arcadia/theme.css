@@ -1040,7 +1040,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .tip-profile { flex: none; max-width: 120px; height: 21px; padding: 0 9px; overflow: hidden; border-radius: 10.5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; line-height: 21px; text-overflow: ellipsis; }
 .margin-sidebar .tip-keys { display: flex; gap: 3px; }
 .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; font-weight: 700; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.18); }
-.margin-sidebar .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+/* (In a look over an icon too, where its name isn't written.) */
+:is(.look, .spaces[m-crowded]) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 @media (prefers-reduced-motion: reduce) {
   .margin-sidebar .chip-icon, .margin-sidebar .chip-face::before, .margin-sidebar .chip-face::after { transition: none; }
 }
@@ -1370,24 +1371,20 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* A notice (e.g. "Margin works in full screen"): over the page, in its corner by the sidebar, as far in as a toast is in
    the other one (below the page's toolbar), never on the window's buttons. Beside the Library as far as it has room, and
-   beside the sidebar out over the page. */
+   where it is when the sidebar hides, so the sidebar out over the page isn't under it. */
 .notice, .prompt {
   background: var(--surface); color: var(--surface-ink);
   box-shadow: var(--surface-edge);
   overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
 }
 .notice {
-  --beside: max(var(--clear, var(--width)), min(var(--card-left), 100vw - 438px));
-  position: absolute; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 8px); left: calc(var(--beside) + 9px); z-index: 3;
+  --beside: max(var(--width), min(var(--card-left), 100vw - 438px));
+  position: absolute; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 8px); left: var(--beside); z-index: 3; margin: 0 9px;
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   width: max-content; max-width: min(420px, 100vw - var(--beside) - 18px);
   padding: 8px 8px 8px 14px; border-radius: 12px;
   font-size: 13px; line-height: 1.3; pointer-events: auto;
 }
-.arcadia[data-sidebar="hidden"] .notice { --clear: 0px; }
-.arcadia[data-sidebar="peek"] .notice { --clear: calc(var(--width) + 2 * var(--float-inset)); }
-/* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
-.arcadia[m-sidebar-fixed] .notice { --beside: 0px; top: max(48px, calc(var(--card-top) + 8px)); }
 .notice .text { flex: 1; min-width: min(125px,100%); }
 :is(.notice,.prompt) button {
   min-height: 28px; padding: 4px 12px; border-radius: 7px;
@@ -2000,7 +1997,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .mini-volume svg { width: 20px; height: 20px; }
 .mini-btn :is(.waves, .cross) { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
 /* (Muted, here and in a row: a cross where the waves were.) */
-:is(.mini-btn, .row-sound).muted .waves, :is(.mini-btn, .row-sound):not(.muted) .cross { display: none; }
+.muted > svg > .waves, :not(.muted) > svg > .cross { display: none; }
 .mini-dismiss { position: absolute; top: 4px; right: 8px; opacity: .6; }
 .mini-dismiss svg { width: 13px; height: 13px; }
 .mini-card button:enabled:is(:hover,:focus-visible) { background: var(--surface-box); }
@@ -2723,13 +2720,9 @@ a.lc-row:hover { background: var(--hover); }
   background: linear-gradient(149deg, transparent, rgb(0 0 0 / 36%) 85%);
 }
 .folder-icon .fold-front::after { opacity: 0; clip-path: none; border-radius: 2px; background: linear-gradient(149deg, transparent 5%, rgb(0 0 0 / 15%) 95%); }
-.margin-sidebar .folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
-.margin-sidebar .folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
-.margin-sidebar .folder.open .folder-icon i::after { opacity: 1; }
-/* (The same on a space's card in the Library.) */
-.lc-folder.open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
-.lc-folder.open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
-.lc-folder.open .folder-icon i::after { opacity: 1; }
+:is(.margin-sidebar .folder, .lc-folder).open .fold-back { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(28deg); }
+:is(.margin-sidebar .folder, .lc-folder).open .fold-front { transform: perspective(343.3px) translateX(3px) rotateY(32deg) rotateX(-30deg); }
+:is(.margin-sidebar .folder, .lc-folder).open .folder-icon i::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .margin-sidebar .folder[m-changed] .folder-icon i { transition: transform .25s ease; }
   .margin-sidebar .folder[m-changed] .folder-icon i::after { transition: opacity .25s ease; }
@@ -2836,7 +2829,9 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; width: clamp(24px, 100% - 163px, 32px); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
-.arcadia[data-side="right"] .notice { left: auto; right: calc(var(--beside) + 9px); }
+.arcadia[data-side="right"] .notice { left: auto; right: var(--beside); }
+/* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
+.arcadia[m-sidebar-fixed] .notice { inset: 48px 0 auto; width: auto; }
 .arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
