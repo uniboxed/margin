@@ -67,10 +67,10 @@ func resilienceScenario() async {
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": w2])
   _ = await until(1, { c.showingLabel == "Two" })
   let waiting = session.shown[c.id] == w1 && c.showingLabel == "Two"
-  // (Its copy slow for `slowSay`, 3 s: the loader says so, "Safari is slow…" drawn by the page over the loader.)
+  // (Its copy slow for `slowSay`, 3 s: the loader says so, "Safari is taking a while…" drawn by the page over the loader.)
   let saidSlow = await until(5, { c.pushed.suffix(c.pushes - pushMark).contains { $0.contains(#""type":"pageState","state":"loading""#) && $0.contains(#""slow":true"#) } })
-  let drawnSlow = await waitJS(c.webView, "return document.querySelector('m-page-slow')?.textContent === 'Safari is slow\\u2026'")
-  check("its copy slow for 3 s (no ack): its loader says so, the page drawing \"Safari is slow…\"", saidSlow && drawnSlow, "\(c.pushed.suffix(3))")
+  let drawnSlow = await waitJS(c.webView, "return document.querySelector('m-page-slow')?.textContent === 'Safari is taking a while\\u2026'")
+  check("its copy slow for 3 s (no ack): its loader says so, the page drawing \"Safari is taking a while…\"", saidSlow && drawnSlow, "\(c.pushed.suffix(3))")
   let picked = Date()
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": app])
   let atOnce = await until(2.5, { engine.shown == notes && session.shown[c.id] == app })
