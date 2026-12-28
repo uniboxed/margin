@@ -22,3 +22,4 @@
 .arcadia.aero[m-starting] .space-title .title { flex: none; width: 84px; height: 9px; background: light-dark(#dfe7ef, #26384a); }
 .arcadia.aero[m-starting] .space-title .emoji { height: 14px; background: light-dark(#dfe7ef, #26384a); }
 .arcadia.aero[m-starting] .tri { visibility: hidden; }
+.arcadia.aero :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }

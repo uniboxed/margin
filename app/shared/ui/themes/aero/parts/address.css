@@ -36,3 +36,4 @@
 }
 @media (max-width: 760px) { .aero .crumb, .aero .crumb + .crumb-arrow { display: none; } }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.crumb, .crumb + .crumb-arrow) { display: none; }
+.arcadia.aero :is(.address, .address-tool):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }

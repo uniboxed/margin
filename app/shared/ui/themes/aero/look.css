@@ -159,7 +159,7 @@
 .arcadia.aero .w-button:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
 .arcadia.aero .w-button:active { border-color: light-dark(#2c628b, #7fbdee); background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); }
 .arcadia.aero .w-button:is([aria-disabled="true"], :disabled) { border-color: light-dark(#adb2b5, #324252); background: light-dark(#f4f4f4, #22303e); box-shadow: none; color: light-dark(#6c7074, #8d9cab); }
-.arcadia.aero :is(.w-button, .command, .nav, .keep-open, .address, .address-tool, .title-chevron, .title-more, .chip, .bar-button, .orb):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
+.arcadia.aero :is(.w-button, .command):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 
 /* A small window of glass: its frame, its title in the glass with a white glow, the white (or gray) sheet in it. */
 .aero .w-window { box-sizing: border-box; padding: 0 7px 7px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 10px 34px rgb(0 0 0 / 46%); color: var(--k-fg); font: 13px/1.35 var(--k-font); }
@@ -175,7 +175,7 @@
 @keyframes aero-hide { to { opacity: 0; } }
 /* A window of glass comes up from a little further away, as Windows 7's did. */
 @keyframes aero-open { from { opacity: 0; transform: perspective(900px) translateZ(-60px) rotateX(3deg); } }
-@media (prefers-reduced-motion: reduce) { .aero .w-ring, .aero .w-bar::after { animation: none; } .aero .w-bar::after { width: 100%; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%), #12b82a; } }
+@media (prefers-reduced-motion: reduce) { .aero .w-ring, .aero .w-bar::after { animation: none; } .aero .w-bar::after { left: 27.5%; } }
 
 @media (prefers-contrast: more) {
   .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: rgb(255 255 255 / 0); }
