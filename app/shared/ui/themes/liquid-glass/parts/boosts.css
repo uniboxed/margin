@@ -1,6 +1,8 @@
 /* A site's look changed: a rounded panel of controls beside its page; the ready-made ones in a window of their own. */
 @layer margin-boosts {
   .ui-bar { min-height: 46px; flex-wrap: nowrap; padding: 0 9px; }
+  .ui-bar, .editor .ui-foot { background: var(--sheet); }
+  dialog:not(.editor) .ui-foot { position: sticky; bottom: 0; padding: 9px 16px 10px; background: var(--sheet); }
   .editor .well { border-radius: 14px; }
   .editor .tray { gap: 8px; }
   .editor .samples { border-radius: 14px; }
