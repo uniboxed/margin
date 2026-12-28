@@ -27,7 +27,7 @@
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar { width: 22px; height: 22px; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .avatar.app { width: 28px; height: 28px; margin: 0; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .drift-dot { left: auto; right: 6px; }
-.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; top: 0; left: 0; width: 18px; height: 18px; margin: 0; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; right: 1px; bottom: 1px; box-sizing: border-box; width: 18px; height: 16px; margin: 0; border: 1px solid light-dark(#9fb6e8, #6f82b8); background: light-dark(#fff, #2c385e); color: light-dark(#1c3f94, #eaf0ff); }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
 /* (Between two large icons the line stands in the gap.) */
 .luna .margin-sidebar .m-drop-beside.m-drop-before::before, .luna .margin-sidebar .m-drop-beside.m-drop-after::after { top: 3px; bottom: 3px; left: -4px; right: auto; width: 8px; height: auto; background: linear-gradient(var(--k-active), var(--k-active)) 3px 0 / 2px 100% no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 0 / 8px 2px no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 100% / 8px 2px no-repeat; }
