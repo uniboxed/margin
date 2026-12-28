@@ -1,6 +1,7 @@
-.one-ui .notice { position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); left: calc((100vw + var(--side-l) - var(--side-r)) / 2); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; box-sizing: border-box; width: min(420px, 100vw - 24px); padding: 14px 14px 14px 16px; border-radius: 30px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 500 14.5px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; transform: translateX(-50%); -webkit-font-smoothing: antialiased; }
-.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { left: 50%; }
-.arcadia.one-ui[m-sidebar-fixed] .notice { top: 56px; left: 50%; }
+/* (As wide as the page beside the sidebar lets it be, never past the window's edge.) */
+.one-ui .notice { --n-w: min(420px, 100vw - 24px, max(300px, 100vw - var(--side-l) - var(--side-r) - 24px)); position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); left: clamp(var(--n-w) / 2 + 12px, (100vw + var(--side-l) - var(--side-r)) / 2, 100vw - var(--n-w) / 2 - 12px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; box-sizing: border-box; width: var(--n-w); padding: 14px 14px 14px 16px; border-radius: 30px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 500 14.5px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; transform: translateX(-50%); -webkit-font-smoothing: antialiased; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { --n-w: min(420px, 100vw - 24px); left: 50%; }
+.arcadia.one-ui[m-sidebar-fixed] .notice { --n-w: min(420px, 100vw - 24px); top: 56px; left: 50%; }
 .one-ui .notice .u-sign { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 14px; corner-shape: squircle; background: var(--fill); color: #ffffff; }
 .arcadia.one-ui .notice .u-sign svg.k-i { width: 22px; height: 22px; }
 .one-ui .notice .text { align-self: center; font-weight: 600; text-wrap: pretty; }

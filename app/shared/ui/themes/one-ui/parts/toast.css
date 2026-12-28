@@ -1,7 +1,7 @@
-/* A toast: a small dark pill low down, over the taskbar. */
-.one-ui .toast-slot { position: fixed; z-index: 60; top: auto; left: calc((100vw + var(--side-l) - var(--side-r)) / 2); bottom: calc(var(--k-foot) + 18px); display: flex; justify-content: center; width: max-content; max-width: calc(100vw - var(--width) - 24px); pointer-events: none; transform: translateX(-50%); }
-.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { left: 50%; bottom: 24px; max-width: calc(100vw - 24px); }
-.arcadia.one-ui[m-sidebar-fixed] .toast-slot { left: 50%; max-width: calc(100vw - 16px); }
+/* A toast: a small dark pill low down, over the taskbar, in the middle of the page (never narrower than 300, whatever the sidebar takes). */
+.one-ui .toast-slot { position: fixed; z-index: 60; top: auto; right: min(var(--side-r), 100vw - 300px); left: min(var(--side-l), 100vw - 300px); bottom: calc(var(--k-foot) + 18px); display: flex; justify-content: center; width: auto; max-width: none; padding: 0 12px; pointer-events: none; transform: none; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { right: 0; left: 0; bottom: 24px; }
+.arcadia.one-ui[m-sidebar-fixed] .toast-slot { right: 0; left: 0; padding: 0 8px; }
 /* (looks/across.css puts it under the page's bar, with what Margin asks.) */
 .arcadia.look-lid.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .toast-slot { top: auto; }
 .one-ui[data-side="right"] .toast-slot { bottom: calc(var(--k-foot) + 18px); }
