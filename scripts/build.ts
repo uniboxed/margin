@@ -14,6 +14,7 @@ import { commandGlyphs, menuGlyphs, toolGlyphs } from '../app/shared/ui/compact-
 import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
 import { markName } from '../app/shared/ui/look-marks.ts';
 import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
+import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
@@ -166,6 +167,16 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
 // browser's copy, so choosing one in Margin's own Settings changed nothing (2026-11-19).
 export const BUILTIN_THEMES = PACKAGE_THEMES;
 export const builtinThemeFile = (id: string) => `theme.${id}.json`;
+// ...and what the page would make of each before it's drawn (ui/theme-loader.ts `cleanTheme`: checked, its template a tree,
+// its rules cleaned), made here once: 45-90 ms of the page at every start, and again for each space's theme (2026-12-28).
+// The app says it beside a package that's its own, never of any other.
+export const cleanThemeFile = (id: string) => `theme.${id}.clean.json`;
+export function cleanBuiltin(pkg: ReturnType<typeof themePackage>) {
+  const files = Object.fromEntries(Object.entries(pkg.files).map(([path, data]) => [path, new Uint8Array(Buffer.from(data, 'base64'))]));
+  const clean = cleanTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files });
+  if (!clean.ok) throw new Error(`${pkg.id}: ${clean.errors.join('; ')}`);
+  return { manifest: clean.manifest, tree: clean.tree, css: clean.css };
+}
 // Margin's quit prompt's page (app/shared/ui/quit-prompt.ts), for the window of its own the app shows it in.
 export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
 // Picture in picture's page (app/shared/host/pip.ts), for its floating panel (docs/PICTURE-IN-PICTURE.md).
@@ -173,7 +184,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -192,7 +203,11 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   bundleScript(out, 'quick-bar', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/host/quick-bar.html', root)), `${out}/quick-bar.html`);
   writeFileSync(`${out}/${FALLBACK_FILE}`, fallbackScript());
-  for (const id of BUILTIN_THEMES) writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(themePackage(id)));
+  for (const id of BUILTIN_THEMES) {
+    const pkg = themePackage(id);
+    writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(pkg));
+    writeFileSync(`${out}/${cleanThemeFile(id)}`, JSON.stringify(cleanBuiltin(pkg)));
+  }
   // The theme store's pictures of them (scripts/theme-pictures.ts), in a folder of their own: the app reads each from
   // the disk when it's shown (never held in memory as the page's own files may be). Only the app has the store.
   cpSync(fileURLToPath(new URL('app/shared/ui/theme-store/pictures/', root)), `${out}/${PICTURES_DIR}`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });

@@ -3,7 +3,7 @@
 // (next-space.test.ts, bench-motion.ts, film-spaces.ts).
 import type { Page } from 'playwright';
 import { mountOverlay, stored } from './overlay-fixture.ts';
-import { themePackage } from '../../scripts/build.ts';
+import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
 
 export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string };
@@ -67,12 +67,14 @@ export async function mountSpaces(page: Page, { spaces = SPACES, ...options }: S
   const packages = Object.fromEntries([...new Set(spaces.map((s) => s.theme))].map((id) => [id, themePackage(id)]));
   const states = Object.fromEntries(spaces.map((s) => [s.id, library(spaces, s.id, options)]));
   // (Before the page's first question for a theme, which isn't asked twice; and before a drawing is made: its root closed.)
-  await page.evaluate((packages) => {
+  // (Each with what Margin's build made of it, `[package, clean]`, as Margin.app answers for one of its own.)
+  const asked = Object.fromEntries(Object.entries(packages).map(([id, p]) => [id, [JSON.stringify(p), JSON.stringify(cleanBuiltin(p))]]));
+  await page.evaluate((asked) => {
     const w = window as any, attach = Element.prototype.attachShadow;
-    w.themePackage = (id: string) => (packages[id] ? JSON.stringify(packages[id]) : null);
+    w.themePackage = (id: string) => asked[id] ?? null;
     w.roots = new WeakMap();
     Element.prototype.attachShadow = function (o) { const r = attach.call(this, o); w.roots.set(this, r); return r; };
-  }, packages);
+  }, asked);
   await mountOverlay(page);
   await page.evaluate(({ packages, states, spaces }) => {
     const w = window as any;

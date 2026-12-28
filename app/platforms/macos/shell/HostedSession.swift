@@ -585,6 +585,9 @@ final class HostedSession {
     var appName: (String) -> String? = { _ in nil }
     // The live state changed (what's open, what's shown): the windows draw again.
     var onChange: (() -> Void)?
+    // A call into the core is over, before anything it asks for starts: what it changed is drawn while that goes on (an
+    // engine's first step can hold the main thread).
+    var onCallOver: (() -> Void)?
     var sleep: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     // Whether Margin is the active app, and making it so again (a browser's window made ready may take the focus).
@@ -759,6 +762,7 @@ final class HostedSession {
                 guard let text = line["text"] as? String else { continue }
                 if line["warn"] as? Bool == true { Diagnostics.warn(text) } else { Diagnostics.note(text) }
             }
+            onCallOver?()
             arm(num(next["deadline"]))
             let starts = next["start"] as? [JSONObject] ?? []
             if starts.isEmpty {
@@ -2013,7 +2017,9 @@ final class LibraryWindowSource: MarginWindowSource {
         profileSource.onSettings = { [weak session] in session?.settingsChanged() }
     }
 
-    func stateText(window: Int? = nil) -> String { session.stateText(tail: profileSource.drawnText(), window: window) }
+    func stateText(window: Int? = nil) -> String { stateText(window: window, icons: true) }
+    func stateText(window: Int?, icons: Bool) -> String { session.stateText(tail: profileSource.drawnText(icons: icons), window: window) }
+    var iconsRev: Int { profileSource.iconsRev }
     func spaceTheme(window: Int) -> String? { library.spaceTheme(window: window) }
     func spaceAppearance(window: Int) -> SpaceAppearance? { library.spaceAppearance(window: window) }
 

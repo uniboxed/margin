@@ -30,7 +30,7 @@ import { createRuntime } from '../ui/runtime.ts';
 import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-space.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
-import { loadTheme, encodeStoredTheme, type LoadedTheme } from '../ui/theme-loader.ts';
+import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
@@ -201,7 +201,14 @@ try {
 } catch {}
 
 const decode = (text: string) => { const bin = atob(text); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
-const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(resolve, 100); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); resolve(undefined); })); });
+/** Two frames on; the window's size as the first was drawn, null if none came in time (the window not seen). */
+const nextFrame = () => new Promise<[number, number] | null>((resolve) => {
+  const t = setTimeout(() => resolve(null), 100);
+  requestAnimationFrame(() => {
+    const size: [number, number] = [innerWidth, innerHeight];
+    requestAnimationFrame(() => { clearTimeout(t); resolve(size); });
+  });
+});
 
 // ---- the Mac window's pointer --------------------------------------------------------------
 // The window reports its latest point in CSS pixels, even when a menu has
@@ -632,6 +639,15 @@ async function fallBack(id: string, why: string) {
 const knowsMaterials = () => typeof CSS !== 'undefined' && CSS.supports('-apple-visual-effect', '-apple-system-glass-material');
 const materials = createMaterials((on) => post('appearance', { system: on }), knowsMaterials);
 
+/** What Margin's build made of its own themes (ui/theme-loader.ts `cleanTheme`), by the package it came with: said by the app
+ *  beside the package (`clean`), never read from the package itself, which anybody can write. */
+const cleanOnes = new WeakMap<object, CleanTheme>();
+function withClean(pkg: any, clean: any) {
+  if (pkg && typeof pkg === 'object' && host?.appWindow && clean && typeof clean.css === 'string' && clean.tree && clean.manifest?.id === pkg.id) cleanOnes.set(pkg, clean);
+  return pkg;
+}
+const readTheme = (pkg: any, files: Record<string, Uint8Array>, options: { settings: any, schemes: boolean }) =>
+  loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files }, { document, clean: cleanOnes.get(pkg) ?? null, ...options });
 /** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
 const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
 // Read the selected package once. Normally wait for the cover so the read
@@ -654,7 +670,7 @@ function startEarly(forPage = false) {
   let files: ReturnType<typeof filesOf>;
   try { files = kept ? {} : filesOf(e.pkg); } catch { early = null; return; }
   e.materials = knowsMaterials();
-  e.read = kept ? Promise.resolve(kept) : loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg), schemes: bothSchemes(e.pkg) });
+  e.read = kept ? Promise.resolve(kept) : readTheme(e.pkg, files, { settings: ownSettings(e.pkg), schemes: bothSchemes(e.pkg) });
   if (!forPage) { void e.read.catch(() => {}); return; }
   void e.read.then(loaded => {
     if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showIncoming(loaded);
@@ -742,10 +758,12 @@ function themeFor(id: string): LoadedTheme | null {
   return null;
 }
 async function readAhead(id: string) {
-  const text = await post('themePackage', { id });
+  // (Its text, or, one of Margin's own, its text and what the build made of it.)
+  const answer = await post('themePackage', { id });
+  const [text, clean] = Array.isArray(answer) ? answer : [answer, null];
   if (typeof text !== 'string') return; // (never given: not asked again)
   let pkg: any = null;
-  try { pkg = JSON.parse(text); } catch { return; }
+  try { pkg = JSON.parse(text); withClean(pkg, clean && JSON.parse(clean)); } catch { return; }
   if (pkg?.id !== id) return;
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
@@ -760,7 +778,7 @@ async function readAside(pkg: any) {
   // only as it's drawn, with them off.)
   if (!wants && knowsMaterials() && String(pkg.css).includes('-apple-visual-effect')) { keptAsked.delete(id); return; }
   const settings = ownSettings(pkg);
-  const loaded = await materials.readAside(wants, () => loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: filesOf(pkg) }, { document, settings, schemes: bothSchemes(pkg) }));
+  const loaded = await materials.readAside(wants, () => readTheme(pkg, filesOf(pkg), { settings, schemes: bothSchemes(pkg) }));
   if (!loaded.ok || keptThemes.has(id)) { if (loaded.ok) loaded.unload(); return; }
   prepareTheme(loaded);
   keepTheme(pkg, loaded);
@@ -819,6 +837,7 @@ function makeNextSpaces() {
  */
 async function mount(pkg: any, { fallback = false, preview: previewing = false, giveWay = null }: { fallback?: boolean, preview?: boolean, giveWay?: (() => boolean) | null } = {}): Promise<unknown> {
   if (!host) return false;
+  const began = performance.now();
   const id = typeof pkg?.id === 'string' ? pkg.id : '(no id)';
   let loaded: Awaited<ReturnType<typeof loadTheme>> | null = null;
   let why: string | null = null;
@@ -834,7 +853,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       const read = files, settings = ownSettings(pkg);
       loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest), async () => {
         if (kept) return kept;
-        if (!ahead) return loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read ?? {} }, { document, settings, schemes: !previewing && bothSchemes(pkg) });
+        if (!ahead) return readTheme(pkg, read ?? {}, { settings, schemes: !previewing && bothSchemes(pkg) });
         const ready = await ahead.read;
         // The outgoing sidebar keeps its appearance until handoff. WebKit
         // captures material support at sheet creation, even across replaceSync.
@@ -863,6 +882,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       return DEFERRED;
     }
   }
+  const read = performance.now();
   if (!fallback && !previewing) themeFailure = null;
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
@@ -942,9 +962,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   hitsSoon();
   reportWant();
   if (!saidReady && host.getState()) {
-    await nextFrame();
+    const laidOut = performance.now();
+    // (The size it was drawn at, by frames that came: Margin.app needs no other drawing when that's its window's by then. And
+    // how long each part took since its script began, for the start's log.)
+    const size = await nextFrame();
     saidReady = true;
-    void post('ready').catch(() => {});
+    void post('ready', { size, ms: [began, read, laidOut, performance.now()].map(Math.round) }).catch(() => {});
   }
   return true;
 }
@@ -1797,6 +1820,7 @@ function onMessage(msg: any) {
       } else importStatus(String(msg.error ?? 'Margin couldn’t keep that theme.').slice(0, 300), true);
       return;
     case 'theme':
+      withClean(msg.theme, msg.clean);
       // A new package while previewing: drawn once the preview ends.
       if (preview.pkg) { pendingTheme = msg.theme; preview.before = { pkg: msg.theme, fallback: false }; return; }
       // The app's package after Use Theme: the save went through (another theme: drawn, as any).
@@ -2030,6 +2054,23 @@ document.addEventListener('focusout', (e) => {
 
 // ---- start ----------------------------------------------------------------------------------
 
+/** The app's words on its own windows, taken here and not by the host; false: another one. (Their number, if they carry one,
+ *  said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.) */
+function windowsWord(msg: any): boolean {
+  switch (msg?.type) {
+    // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
+    // page area waits for them (swapTheme).
+    case 'hostedFrame': host?.drawnAfter(msg.seq); hostedFrameSaid(msg.rect); tellHostedFrames(); return true;
+    // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
+    // split view's panes (docs/PEEK-SPLIT.md §2-§4).
+    case 'hostedFrames': host?.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); wakeHostedWaiters(); tellHostedFrames(); return true;
+    // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
+    // there, its number said back once drawn.
+    case 'groundHoles': host?.drawnAfter(msg.seq); groundHolesSaid(msg.holes, msg.filled === true); return true;
+    default: return false;
+  }
+}
+
 /** The app's way in (OverlayController.pushJSON): one message as JSON text. */
  (globalThis as any).marginApp = {
   receive(json: string, sampledAt?: number) {
@@ -2043,16 +2084,7 @@ document.addEventListener('focusout', (e) => {
       hoverAt(msg.x, msg.y);
       return;
     }
-    // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
-    // page area waits for them (swapTheme).
-    // (Their number, if they carry one, said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.)
-    if (msg?.type === 'hostedFrame') { host.drawnAfter(msg.seq); hostedFrameSaid(msg.rect); tellHostedFrames(); return; }
-    // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
-    // split view's panes (docs/PEEK-SPLIT.md §2-§4).
-    if (msg?.type === 'hostedFrames') { host.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); wakeHostedWaiters(); tellHostedFrames(); return; }
-    // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
-    // there, its number said back once drawn.
-    if (msg?.type === 'groundHoles') { host.drawnAfter(msg.seq); groundHolesSaid(msg.holes, msg.filled === true); return; }
+    if (windowsWord(msg)) return;
     if (msg?.type === 'topGround') {
       top = msg.above > 0 && msg.above < 200 ? { above: Number(msg.above), below: Math.min(20, Math.max(0, Number(msg.below) || 0)) } : null;
       topKey = null;
@@ -2097,17 +2129,24 @@ document.addEventListener('focusout', (e) => {
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
-    const cause = () => (msg?.type === 'changes' ? `changes to ${Object.keys(msg.changes ?? {}).join(', ') || 'site icons'}` : msg?.type === 'push' ? `the copy's ${msg.msg?.type}` : String(msg?.type));
+    // (One change said in several parts, MarginWindowController `together`: each taken as if it came alone, drawn once.)
+    const parts: any[] = msg?.type === 'together' && Array.isArray(msg.parts) ? msg.parts : [msg];
+    const said = (...types: string[]) => parts.some((p) => types.includes(p?.type));
+    const cause = () => (msg?.type === 'together' ? parts.map((p) => p?.type).join(' and ') : msg?.type === 'changes' ? `changes to ${Object.keys(msg.changes ?? {}).join(', ') || 'site icons'}` : msg?.type === 'push' ? `the copy's ${msg.msg?.type}` : String(msg?.type));
     timed('taking the app\'s word', cause, () => {
       const before = !!host?.getState();
-      host?.receive(msg);
-      if (early && (msg?.type === 'marginPage' || msg?.type === 'pageHosted' || msg?.type === 'state' || msg?.type === 'pageState')) startIncoming();
-      if (hostedWaiters.size && (msg?.type === 'pageHosted' || msg?.type === 'marginPage') && localSettings()) wakeHostedWaiters();
+      if (parts[0] === msg) host?.receive(msg);
+      else {
+        host?.drawnAfter(msg.seq);
+        host?.together(() => { for (const p of parts) if (!windowsWord(p)) host?.receive(p); });
+      }
+      if (early && said('marginPage', 'pageHosted', 'state', 'pageState')) startIncoming();
+      if (hostedWaiters.size && said('pageHosted', 'marginPage') && localSettings()) wakeHostedWaiters();
       // A notice about one tab's page goes once another tab is in front.
-      if (msg?.type === 'windows' || msg?.type === 'state' || msg?.type === 'changes') notices.front(host?.frontTabId ?? null);
+      if (said('windows', 'state', 'changes')) notices.front(host?.frontTabId ?? null);
       // The window's mode, or the sidebar alone in Margin's own window: measured again after this drawing (a theme
       // whose drawing doesn't change with it changes nothing the watcher sees, and the app waits for that layout).
-      if (msg?.type === 'windows' || msg?.type === 'pageOutside' || msg?.type === 'pageHosted' || msg?.type === 'pageSlides' || msg?.type === 'pageState') { followOutside(); queueMicrotask(measureNow); }
+      if (said('windows', 'pageOutside', 'pageHosted', 'pageSlides', 'pageState')) { followOutside(); queueMicrotask(measureNow); }
       // The app asks for a measure now: the window took a size its page hasn't drawn yet (no frame since, so no resize
       // event; seen 2026-11-15 after a hosted tile left: 4.8 s), and the web view's size is what a measure reads.
       if (msg?.type === 'measure') measureNow();
@@ -2229,7 +2268,7 @@ async function start() {
   // What the copy pushed for this window before this page was there (a
   // notice, the tabs loading: an app that holds them says so in its hello's `held`), as if it came now.
   for (const msg of Array.isArray(hello.held) ? hello.held : []) host.receive({ type: 'push', msg });
-  pendingTheme = hello.theme ?? null;
+  pendingTheme = withClean(hello.theme ?? null, hello.clean);
   // Margin's own window with no package from the app (no copy has said its theme): Arcadia, as its own.
   if (!pendingTheme && host.appWindow) {
     const arcadia = await fallbackPackage();
