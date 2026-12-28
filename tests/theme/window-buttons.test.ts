@@ -114,7 +114,12 @@ for (const [name, engine] of ENGINES) {
       for (const b of rest) await page.mouse.click(b.x, b.y);
       assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n.startsWith('window.'))), NAMES);
       // (By what's drawn, however a theme draws it: the first two change as the pointer comes onto the third.)
-      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const each = []; for (const b of of) each.push((await page.screenshot({ clip: { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top } })).toString('base64')); return each.join(); };
+      const shot = async (of: typeof rest) => {
+        const x = Math.min(...of.map((b) => b.left)), y = Math.min(...of.map((b) => b.top));
+        return (await page.screenshot({ clip: { x, y, width: Math.max(...of.map((b) => b.right)) - x, height: Math.max(...of.map((b) => b.bottom)) - y } })).toString('base64');
+      };
+      // (Each alone: in Windows' order the third is between them, and it changes under the pointer by itself.)
+      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const each: string[] = []; for (const b of of) each.push(await shot([b])); return each.join(); };
       const two = rest.slice(0, 2);
       const over = await seen(two);
       await page.mouse.move(700, 500);
@@ -123,11 +128,12 @@ for (const [name, engine] of ENGINES) {
       assert.notEqual(over, await seen(two), 'every sign shown with the pointer on one');
       await without?.evaluate((el) => (el as Element).remove());
 
-      // Not in front: another look, there all the same.
-      const front = await seen(rest);
+      // Not in front: another look, theirs or what they lie on, there all the same.
+      await page.evaluate(() => T.rtFrames(2));
+      const front = await shot(rest);
       await page.evaluate(() => { (__rt.host as unknown as { focused: boolean }).focused = false; T.rtSetUi({ sidebarDocked: false } as any); });
       there(await read(page), 'not in front', 'Exit Full Screen');
-      assert.notEqual(await seen(rest), front, 'another look with the window not in front');
+      assert.notEqual(await shot(rest), front, 'another look with the window not in front');
 
       // Where Margin always covers the display: the third leaves the page alone on it, and back.
       await mount({ look: false });
