@@ -54,4 +54,8 @@ strengths are read from libadwaita's own style sheets, colors from its documenta
 
 - Full screen and minimize stand beside close: GNOME shows close alone, Margin needs all three.
 - Rows are 34 high, 2 less than GNOME's, so a long list of tabs shows more.
-- Dimmed words are darker than GNOME's, to be read.
+- Dimmed words are darker than GNOME's, and red ones too, to be read.
+- The ground has 1.5% of the space's color in it, so two spaces differ a little; "Space's color in the window" takes it out.
+- The window is dragged beside the page's title and along the top of the sidebar's bar, never by the title or the space's name:
+  they're buttons here.
+- Create Space is a plain grey button until it can be pressed; GNOME fades the blue one.
