@@ -33,8 +33,8 @@
 .nextstep .margin-sidebar .window-button:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
 .nextstep .margin-sidebar .window-button:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
 .nextstep .margin-sidebar .window-button:disabled { color: #555555; }
-.nextstep .margin-sidebar .w { fill: none; stroke: currentColor; stroke-width: 2; }
-.nextstep .margin-sidebar .f { fill: currentColor; fill-rule: evenodd; }
+.nextstep .margin-sidebar .w { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.nextstep .margin-sidebar .f { fill: currentColor; fill-rule: evenodd; stroke: none; }
 
 /* ---- The main menu: a black title, then a raised cell for every command ---- */
 .nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; align-items: flex-start; gap: 8px; }
@@ -62,8 +62,8 @@
 
 /* ---- The File Viewer ---- */
 .nextstep .nx-viewer { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 9px; border: 1px solid #000000; background: var(--n-face); container: nx-viewer / inline-size; }
-.nextstep .nx-tools { flex: none; display: flex; gap: 6px; height: 24px; margin: 5px 6px 0; }
-.nextstep .nx-status { flex: none; height: 24px; margin: 5px 8px 0; overflow: hidden; color: var(--n-second); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.nextstep .nx-tools { flex: none; display: flex; gap: 6px; height: 24px; margin: 7px 6px 0; }
+.nextstep .nx-status { flex: none; height: 24px; margin: 4px 8px 0; overflow: hidden; color: var(--n-second); font-size: 12px; line-height: 20px; white-space: nowrap; }
 .nextstep .nx-status .nx-one, .nextstep .nx-status[data-tabs="1"] > .nx-many { display: none; }
 .nextstep .nx-status[data-tabs="1"] > .nx-one { display: inline; }
 .nextstep .nx-folders { counter-reset: nx-folder; }
@@ -122,9 +122,9 @@
 @keyframes nextstep-turn { from { transform: none; } to { transform: rotate(120deg); } }
 @media (prefers-reduced-motion: reduce) { .nextstep .nx-cycle:is(:hover, :focus-visible)::before { animation: none; } }
 .nextstep .nx-led { position: absolute; left: 4px; top: 5px; display: grid; place-items: center; width: 55px; height: 17px; background: #22244b; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaab7; color: var(--n-led); font: 11px/17px "Workspace Led", var(--n-keys); white-space: nowrap; }
-.nextstep .nx-leaf { position: absolute; left: 14px; top: 24px; display: flex; flex-direction: column; align-items: center; width: 32px; height: 34px; background: #ffffff; border: 1px solid #000000; color: #000000; box-shadow: 2px 2px 0 rgb(0 0 0 / 45%); font: 700 16px/22px var(--n-font); }
-.nextstep .nx-leaf time:first-child { width: 100%; height: 10px; overflow: hidden; background: #000000; color: #ffffff; font-size: 8px; line-height: 10px; text-align: center; text-transform: uppercase; }
-.nextstep .nx-leaf::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; background: linear-gradient(135deg, #aaaaaa 4px, #000000 0 5px, var(--n-tile2) 0); }
+.nextstep .nx-leaf { position: absolute; left: 14px; top: 24px; width: 36px; height: 36px; background: var(--p-day); color: #000000; font: 700 16px/16px var(--n-font); }
+.nextstep .nx-leaf time { position: absolute; left: 0; top: 11px; width: 31px; text-align: center; }
+.nextstep .nx-leaf time:first-child { top: 0; overflow: hidden; color: #ffffff; font-size: 8px; line-height: 11px; text-transform: uppercase; }
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side { align-items: flex-start; gap: 0; padding: 0; overflow: visible; }
 .arcadia.nextstep[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side { align-items: flex-end; }
 .nextstep .side > .nx-cycle { margin-top: auto; }
@@ -133,7 +133,7 @@
 .nextstep .lid { --bar: #000000; --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
 .nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
 .nextstep .lid[data-front="false"] { --bar: var(--n-bar2); --bar-fg: var(--n-fg); --bar-in: var(--n-bar-gray); }
-.nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }
+.nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { padding: 0; border-radius: 0; background: #000000; box-shadow: 0 0 0 1px #000000; }
 .nextstep .lid > .window-controls { display: contents; }
 .nextstep .margin-sidebar .lid .window-button { position: absolute; z-index: 2; top: 4px; }

@@ -122,7 +122,7 @@
   --own-bar: #000000; --own-on-bar: #ffffff; --own-hi: var(--n-hi); --own-lo: var(--n-lo);
 
   /* The window's places: the page's bar, the Dock's column. */
-  --k-lid: 23px;
+  --k-lid: 22px;
   --k-side: 67px;
   font: 13px/20px var(--n-font);
   font-variant-ligatures: none;
@@ -279,7 +279,8 @@
 
 /* The pictures, 48 px, drawn for Margin (icons/pictures.svg). */
 .arcadia.nextstep {
-  --p-ret: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNyAxMSc+PHBhdGggZD0nTTEwLjUgNlYxLjVoNFY4TTEwLjUgNC41aC01VjFMMSA1LjUgNS41IDEwJyBmaWxsPSdub25lJyBzdHJva2U9JyMwMDAnLz48L3N2Zz4=");
+  --p-day: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzNiAzNic+PHBhdGggZD0nTTQgNGgyOXYzMUg0eicgb3BhY2l0eT0nLjQ1Jy8+PHBhdGggZD0nTTEuNSAxLjVoMjl2MjVsLTYgNmgtMjN6JyBmaWxsPScjZmZmJyBzdHJva2U9JyMwMDAnLz48cGF0aCBkPSdNMSAxaDMwdjlIMXonLz48cGF0aCBkPSdNMzAuNSAyNi41aC02djZ6JyBmaWxsPScjYWFhJyBzdHJva2U9JyMwMDAnLz48L3N2Zz4=");
+--p-ret: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNyAxMSc+PHBhdGggZD0nTTEwLjUgNlYxLjVoNFY4TTEwLjUgNC41aC01VjFMMSA1LjUgNS41IDEwJyBmaWxsPSdub25lJyBzdHJva2U9JyMwMDAnLz48L3N2Zz4=");
   --p-ret-lit: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNyAxMSc+PHBhdGggZD0nTTEuNSA2bDQgNFY4LjVoOXYtNycgZmlsbD0nbm9uZScgc3Ryb2tlPScjMDAwJy8+PC9zdmc+");
   --p-pop: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMyA5Jz48cGF0aCBkPSdNMiAyaDExdjdIMnonIGZpbGw9JyM1NTUnLz48cGF0aCBkPSdNMCAwaDExdjdIMHonIGZpbGw9JyMwMDAnLz48cGF0aCBkPSdNMCAwaDEwdjZIMHonIGZpbGw9JyNmZmYnLz48cGF0aCBkPSdNMSAxaDl2NUgxeicgZmlsbD0nIzc3NycvPjxwYXRoIGQ9J00xIDFoOHY0SDF6JyBmaWxsPScjYWFhJy8+PC9zdmc+");
   --p-check: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNSAxNSc+PHBhdGggZD0nTTMuNSA3bDIuNSAzLjVMMTEuNSAzLjUnIGZpbGw9J25vbmUnIHN0cm9rZT0nIzAwMCcgc3Ryb2tlLXdpZHRoPScyJy8+PC9zdmc+");

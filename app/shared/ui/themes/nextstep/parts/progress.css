@@ -1,6 +1,6 @@
 /* A page loading: the disc turns at the left of the page's title bar; with no bar, on a small gray square in the corner. */
 .nextstep .loader { position: absolute; z-index: 1; top: -19px; left: 22px; width: 15px; height: 15px; opacity: 0; visibility: hidden; pointer-events: none; }
-.arcadia.nextstep.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -19px; }
+.arcadia.nextstep.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -18px; }
 .arcadia.nextstep.loading .loader { opacity: 1; visibility: visible; }
 .nextstep .loader-bar { position: absolute; inset: 0; background: var(--p-disc) center / contain no-repeat; }
 .arcadia.nextstep.loading .loader-bar { animation: nextstep-loading 960ms steps(8) infinite; }
