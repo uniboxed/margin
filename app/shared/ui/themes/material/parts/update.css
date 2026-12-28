@@ -1,9 +1,9 @@
 /* Margin's new version: a tonal card at the foot of the list, its buttons shown once it's pointed at. */
 .material .release-slot { position: relative; z-index: 5; flex: none; height: 44px; margin: 6px 0 10px; }
-.material .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 4px; border-radius: 22px; background: var(--tertiary-container); color: var(--on-tertiary-container); font: 600 14px/20px var(--k-font); }
-.material .release-title { display: flex; align-items: center; gap: 10px; height: 36px; padding-right: 12px; }
+.material .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 4px; border-radius: 22px; background: var(--primary-container); color: var(--on-primary-container); font: 600 14px/20px var(--k-font); }
+.material .release-title { display: flex; align-items: center; gap: 10px; height: 36px; padding-right: 8px; font-size: 13px; }
 .material .release-title > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.material .mat-new { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; background: var(--on-tertiary-container); color: var(--tertiary-container); }
+.material .mat-new { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; background: var(--on-primary-container); color: var(--primary-container); }
 .arcadia.material .mat-new svg.k-i { width: 20px; height: 20px; }
 .material .release-controls { display: none; gap: 6px; padding: 6px 4px 4px; }
 .material .release-card:is(:hover, :focus-within) { box-shadow: var(--elev-3); }
@@ -12,5 +12,5 @@
 .material .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 20px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); overflow: hidden; font: 600 13.5px/20px var(--k-font); white-space: nowrap; }
 .material .release-controls button:disabled { opacity: .7; }
 .arcadia.material .release-controls svg.k-i { flex: none; width: 18px; height: 18px; }
-.material .release-controls .restart { background: var(--on-tertiary-container); box-shadow: none; color: var(--tertiary-container); }
+.material .release-controls .restart { background: var(--on-primary-container); box-shadow: none; color: var(--primary-container); }
 @media (prefers-reduced-motion: no-preference) { .material .release-controls { animation: material-fade 160ms linear; } }

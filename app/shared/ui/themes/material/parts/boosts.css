@@ -1,7 +1,8 @@
 /* A Boost: a side sheet of tonal cards; its gallery the same cards larger. */
 @layer margin-boosts {
   .ui-bar { min-height: 56px; border-bottom: 0; background: none; }
-  .ui-title { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+  .ui-title { padding-left: 4px; font-size: 20px; font-weight: 500; letter-spacing: 0; }
+  nav { background: none; }
   .editor .ui-bar { height: 52px; min-height: 52px; padding: 0 6px; background: var(--sc-high); }
   .editor .ui-title { font-size: 14px; font-weight: 600; }
   .editor .ui-window { border-radius: 24px; }
@@ -11,8 +12,8 @@
   .editor .dismiss svg { width: 18px; height: 18px; padding: 0; border-radius: 0; background: none; }
   .editor .dismiss path { stroke: currentColor; stroke-width: 2; }
   .samples { gap: 2px; padding: 0; background: none; box-shadow: none; }
-  .samples .ui-tab, .samples .ui-tab:is(:first-child, :last-child) { min-height: 32px; border-radius: 8px; background: var(--item); color: var(--on-surface-variant); }
-  .samples .ui-tab:hover { background: var(--item-over); }
+  .samples .ui-tab, .samples .ui-tab:is(:first-child, :last-child) { min-height: 32px; border-radius: 8px; background: var(--panel-item); color: var(--on-surface-variant); }
+  .samples .ui-tab:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--panel-item)); }
   .samples .ui-tab.ui-on, .samples .ui-tab[aria-pressed="true"] { border-radius: 16px; background: var(--primary); color: var(--on-primary); }
   .tones .ui-tab, .tones .ui-tab:is(:first-child, :last-child) { background: none; }
   .tones .ui-tab[aria-pressed="true"] { border-radius: 16px; background: none; box-shadow: inset 0 0 0 2px var(--primary); }
@@ -24,7 +25,7 @@
   .ui-foot .ui-button { min-height: 40px; border-radius: 20px; }
   .ui-foot .ui-danger { background: none; color: var(--danger); }
   .gallery { gap: 12px; }
-  .gallery .ui-card { padding: 10px 10px 14px; border-radius: 20px; background: var(--item); }
-  .gallery .ui-card:hover { outline: 0; background: var(--item-over); }
+  .gallery .ui-card { padding: 10px 10px 14px; border-radius: 20px; background: var(--panel-item); }
+  .gallery .ui-card:hover { outline: 0; background: color-mix(in srgb, var(--on-surface) 8%, var(--panel-item)); }
   .gallery strong { border-radius: 14px; }
 }

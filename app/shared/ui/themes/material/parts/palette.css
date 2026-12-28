@@ -1,9 +1,9 @@
 /* The command bar: Material's docked search view. A tall field, a line, the results; each result's icon in a round container. */
 .material .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
-.material .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 52%)); }
+.material .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
 .material[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .material .palette {
-  --rows: 7; position: absolute; top: max(12px, calc(50% - 240px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(720px, calc(100% + var(--layer-left) - 32px)); max-height: min(480px, calc(100% - max(12px, calc(50% - 240px)) - 16px));
+  --rows: 7; position: absolute; top: max(12px, calc(50% - 240px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(720px, calc(100% + var(--layer-left) - 32px)); max-height: min(498px, calc(100% - max(12px, calc(50% - 240px)) - 16px));
   overflow: hidden; direction: ltr; border-radius: 28px; background: var(--sc-high); color: var(--on-surface); box-shadow: var(--elev-3); font: 15px/22px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased;
 }
 .material[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
@@ -34,7 +34,7 @@
 .material .palette .avatar.emoji { display: inline-grid; place-items: center; padding: 0; font-size: 18px; line-height: 1; }
 .material .palette .avatar.search-glyph { display: inline-grid; place-items: center; color: var(--on-surface-variant); }
 .material .palette .avatar.search-glyph svg.k-i { width: 20px; height: 20px; }
-.material .palette .cmd-icon { display: grid; place-items: center; background: var(--tertiary-container); }
+.material .palette .cmd-icon { display: grid; place-items: center; }
 .material .palette .cmd-icon img { width: 20px; height: 20px; opacity: .8; }
 .material .palette [aria-selected="true"] :is(.avatar:not(.letter), .cmd-icon) { background: light-dark(var(--sc-lowest), color-mix(in srgb, var(--on-secondary-container) 14%, transparent)); color: inherit; }
 @media (prefers-color-scheme: dark) { .material:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
@@ -63,7 +63,6 @@
 .material .palette .keys { flex: none; display: inline-flex; gap: 4px; margin-right: 4px; }
 @media (prefers-reduced-motion: no-preference) {
   .material .palette { animation: material-open 300ms var(--emph); transform-origin: 50% 0; }
-  .material .palette-layer .backdrop { animation: material-fade 160ms linear; }
 }
 @keyframes material-open { from { opacity: 0; transform: translateX(-50%) scale(.94, .9); } }
 @keyframes material-fade { from { opacity: 0; } }
