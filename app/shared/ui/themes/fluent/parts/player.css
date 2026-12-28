@@ -1,0 +1,45 @@
+/* What plays: the quick settings' media card. The picture, the title and play or pause; under the pointer (or with the keys in
+   it) the row of the others comes up over them. */
+.fluent .mini-player { position: relative; z-index: 4; flex: none; height: 56px; margin: 0 0 6px; border-radius: 8px; color: var(--w-ink); }
+.fluent .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 4px; max-height: min(300px, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 8px; clip-path: inset(0 round 8px); }
+.fluent .mini-card { position: relative; flex: none; display: grid; grid-template: 40px 56px / auto auto minmax(0, 1fr) auto auto; align-items: center; box-sizing: border-box; height: 96px; padding: 0 6px; border-radius: 8px; background: var(--w-flyout); box-shadow: inset 0 0 0 1px var(--w-stroke-flyout); color: var(--w-ink); }
+.fluent .mini-player svg { pointer-events: none; }
+.fluent .mini-info { grid-area: 2 / 1 / 3 / 5; display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 6px; border-radius: 4px; text-align: left; }
+.fluent .mini-art { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 4px; object-fit: cover; }
+.fluent .mini-art.letter { background: var(--letter, var(--accent)); color: #fff; font: 600 16px/1 var(--k-font); }
+.fluent .mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fluent :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .mini-title { font: 600 13px/18px var(--k-font); }
+.fluent .mini-sub { color: var(--w-dim); font: 400 12px/16px var(--k-font); }
+.fluent .mini-controls { display: contents; }
+.fluent :is(.mini-btn, .mini-dismiss) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border-radius: 4px; color: var(--w-ink); }
+.fluent .mini-btn { grid-row: 1; }
+.arcadia.fluent .mini-btn svg.k-i { width: 17px; height: 17px; }
+.fluent .mini-controls > .mini-btn:nth-child(1) { grid-column: 1; }
+.fluent .mini-controls > .mini-btn:nth-child(2) { grid-area: 2 / 5; width: 36px; height: 36px; }
+.fluent .mini-controls > .mini-btn:nth-child(3) { grid-column: 2; }
+.fluent .mini-controls > .mini-volume { grid-area: 1 / 4; }
+.fluent .mini-btn:not(.muted) .k-off, .fluent .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.fluent .mini-dismiss { grid-area: 1 / 5; }
+.arcadia.fluent .margin-sidebar .mini-dismiss svg.k-i { width: 13px; height: 13px; }
+.fluent .mini-btn:disabled { color: var(--w-ink-off); opacity: .55; pointer-events: none; }
+.fluent .mini-card button:enabled:hover { background: var(--k-select); }
+.fluent .mini-card button:enabled:active { background: var(--k-press); color: var(--w-dim); }
+.fluent .mini-card button:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .mini-card.paused .mini-art { opacity: .7; }
+.fluent .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 56px) 0 0 round 8px); overflow: clip; }
+.fluent .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-dismiss, .mini-btn:not(:nth-child(2))) { visibility: hidden; opacity: 0; pointer-events: none; }
+/* (Its line at rest, round what shows of it; a second one waiting shows its edge above.) */
+.fluent .mini-player::after { content: ""; position: absolute; inset: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--w-stroke-flyout), var(--w-lift); pointer-events: none; }
+.fluent .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -5px 8px 8px; border-radius: 8px; background: var(--w-flyout); box-shadow: 0 0 0 1px var(--w-stroke-flyout); pointer-events: none; }
+.fluent .mini-player:is(:hover, :has(:focus-visible))::before, .fluent .mini-player:is(:hover, :has(:focus-visible))::after { opacity: 0; }
+.fluent .mini-player:is(:hover, :has(:focus-visible)) .mini-card { box-shadow: inset 0 0 0 1px var(--w-stroke-flyout); }
+@container (max-width: 1px) { .fluent .mini-text { display: none; } }
+@media (max-height: 480px) { .fluent .mini-deck { max-height: 196px; } }
+@media (max-height: 340px) { .fluent .mini-deck { max-height: 96px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .fluent .mini-deck { transition: clip-path var(--w-fast) var(--w-in); }
+  .fluent :is(.mini-dismiss, .mini-btn, .mini-card ~ .mini-card) { transition: opacity 83ms linear, visibility 0s linear 83ms; }
+  .fluent .mini-player:is(:hover, :has(:focus-visible)) :is(.mini-dismiss, .mini-btn, .mini-card ~ .mini-card) { transition-delay: 0s; }
+}
+.arcadia.fluent.creating .margin-sidebar .mini-player { display: none; }

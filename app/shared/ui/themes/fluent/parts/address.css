@@ -1,0 +1,29 @@
+/* The search box: white over the title bar, its lower line the strong one a field has. */
+.fluent .margin-sidebar .address-bar { position: relative; flex: 0 100 460px; min-width: min(220px, 26vw); height: 32px; margin: 0; }
+.fluent .margin-sidebar .address {
+  position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 10px; overflow: hidden;
+  border: 1px solid var(--w-edge); border-bottom-color: color-mix(in srgb, var(--fg) 42%, transparent); border-radius: 4px; background: var(--k-field); background-clip: padding-box; color: var(--fg);
+  font: 400 14px/20px var(--k-font); text-align: left; transition: background-color 83ms linear;
+}
+.fluent .margin-sidebar .address:hover { background: var(--k-field-hover); background-clip: padding-box; }
+.fluent .margin-sidebar .address:active { background: var(--k-field); color: var(--muted); }
+.fluent .margin-sidebar .address:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.fluent .address .address-icon { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
+.arcadia.fluent .margin-sidebar .address svg.address-sign { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.fluent .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .margin-sidebar .address .hint { color: var(--muted); }
+.fluent .margin-sidebar .address-tools { position: absolute; top: 3px; right: 3px; display: flex; opacity: 0; visibility: hidden; transition: opacity 83ms linear, visibility 0s linear 83ms; }
+.fluent .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; transition: opacity 83ms linear; }
+.fluent .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(10px + var(--cover, 56px)); }
+.fluent .margin-sidebar .address-tool, .arcadia.fluent m-site-tools button { position: relative; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 3px; background: none; color: var(--fg); }
+.fluent .margin-sidebar .address-tool svg { width: 16px; height: 16px; opacity: 1; }
+.fluent .margin-sidebar .address-tool:not(.inert):hover, .arcadia.fluent m-site-tools button:is(:hover, [aria-expanded="true"], [aria-busy="true"]) { background: var(--hover); }
+.fluent .margin-sidebar .address-tool:active, .arcadia.fluent m-site-tools button:active { background: var(--press); color: var(--muted); }
+.fluent .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.arcadia.fluent[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
+.arcadia.fluent[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 38px); }
+.arcadia.fluent[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 3px); }
+.arcadia.fluent[m-site-tools] .address-bar .address-tool.site { display: none; }
+.arcadia.fluent m-site-tools [data-tool="controls"] svg { opacity: 1; }
+.arcadia.fluent.creating .margin-sidebar .address-bar { display: none; }
+@media (prefers-reduced-motion: reduce) { .fluent .margin-sidebar :is(.address, .address-tools) { transition: none; } }

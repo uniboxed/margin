@@ -1,0 +1,35 @@
+<!-- Windows 11's window: a title bar across its top (the pane's button, Back, Forward, Reload, the spaces as its top
+     navigation, the address in the middle, the window's buttons at its right end), the navigation pane under it, the
+     taskbar across its bottom. Out over the page they're the pane's own rows, as in a flyout. -->
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="strip" m-attr:data-front="{{window.focused}}">
+      <!-- part: top -->
+      <!-- The spaces: each its icon and its name while they fit, else (Margin's m-fit: m-crowded) the icons alone. -->
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><span class="chip-name" aria-hidden="true">{{s.name}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <!-- (Create a Space: the one being made, in front, its name as it's typed.) -->
+        <m-if test="newSpace"><span class="chip active making" m-style:--chip-color="{{newSpace.color}}" aria-hidden="true"><span class="chip-face"><span class="chip-icon">{{newSpace.emoji}}</span><span class="chip-name"><m-if test="newSpace.name">{{newSpace.name}}<m-else>New Space</m-else></m-if></span></span></span></m-if>
+      </nav>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
+        <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+      </button>
+      <m-drag-region class="w-drag"></m-drag-region>
+      <!-- part: address -->
+      <m-drag-region class="w-drag"></m-drag-region>
+    </div>
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <!-- part: title -->
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+    <!-- part: player -->
+    <!-- part: update -->
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+    <!-- part: bottom -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>
