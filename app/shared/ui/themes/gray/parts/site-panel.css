@@ -2,21 +2,20 @@
 .arcadia.gray m-site-panel { width: min(230px, 100vw - 12px); padding: 3px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); color: var(--words); font: 12px/16px var(--k-font); animation: none; }
 .arcadia.gray m-site-panel button { height: 26px; border-radius: 0; font-weight: 400; }
 .arcadia.gray m-site-panel button[hidden] { display: none; }
-.arcadia.gray m-site-panel:not(.site-card) button:enabled:is(:hover, :focus-visible) { background: var(--navy); color: var(--navy-words); outline: 0; }
+.arcadia.gray m-site-panel:not(.site-card) button:enabled:is(:hover, :focus-visible) { --paper: transparent; background: var(--navy); color: var(--navy-words); outline: 0; }
 .arcadia.gray m-site-panel [data-tool=extensions]::after { content: ""; width: 4px; height: 7px; margin-left: auto; background: currentColor; clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 3px 4px, 3px 5px, 2px 5px, 2px 6px, 1px 6px, 1px 7px, 0 7px); }
 .arcadia.gray m-site-panel[m-pointed] { transform-origin: var(--tip) 0; }
 .arcadia.gray m-site-panel.site-card { width: min(270px, 100vw - 12px); padding: 9px 10px 8px; }
 .arcadia.gray .site-card strong { flex: none; display: flex; align-items: center; height: 25px; margin: 5px 0 4px; padding: 0; font: 700 12px/16px var(--k-font); opacity: 1; }
-.arcadia.gray .site-card strong button { width: auto; height: 21px; margin-left: auto; padding: 0 8px; color: var(--words); font-weight: 400; }
 .arcadia.gray .site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .arcadia.gray .site-card .site-actions { grid-auto-flow: column; }
 .arcadia.gray .site-card .site-actions + .site-actions { margin-top: 4px; }
 .arcadia.gray .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
 .arcadia.gray .site-card .site-manage { grid-column: 1 / -1; }
 .arcadia.gray .site-tiles > div { position: relative; }
-.arcadia.gray .site-card :is(section, footer, strong) button { justify-content: center; background: var(--face); box-shadow: var(--up); }
+.arcadia.gray .site-card :is(section, footer) button { justify-content: center; background: var(--face); box-shadow: var(--up); }
 .arcadia.gray .site-card section button { height: 30px; padding: 0; }
-.arcadia.gray .site-card :is(section, footer, strong) button:is(:enabled:active, [aria-expanded=true]) { box-shadow: var(--pressed); }
+.arcadia.gray .site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { box-shadow: var(--pressed); }
 .arcadia.gray .site-card button:disabled { opacity: 1; color: var(--grayed); }
 .arcadia.gray .site-card button:disabled svg { opacity: .5; }
 .arcadia.gray .site-card .site-actions svg { width: 18px; height: 18px; }

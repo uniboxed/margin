@@ -22,6 +22,8 @@
 /* (Its frame's other three sides, over its page's edge: nothing of them takes the pointer.) */
 .gray .preview-card::after { content: ""; position: absolute; inset: 56px 0 0; box-shadow: inset 0 0 0 1px var(--dk); pointer-events: none; }
 .gray .preview-backdrop:not(.ready) .preview-page { background: var(--list); pointer-events: auto; }
+/* (Closing over its page: that page's own color.) */
+.gray .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--list)); }
 .gray .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .gray .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 16px); top: calc(50% - 16px); width: 32px; height: 34px; background: var(--glass); }
 .gray .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
