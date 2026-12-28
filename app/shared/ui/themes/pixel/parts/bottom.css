@@ -17,8 +17,8 @@
 
 .pixel .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
 .pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: 28px; max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
-/* The path between two places. */
-.pixel .margin-sidebar .px-way { position: absolute; left: -50%; width: 100%; top: 17px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 45%, transparent) 0 2px, transparent 2px 6px); }
+/* The path between two places: from edge to edge, and never in the pointer's way (it lies over the place before). */
+.pixel .margin-sidebar .px-way { pointer-events: none; position: absolute; left: calc(-50% + 15px); width: calc(100% - 30px); top: 17px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 45%, transparent) 0 2px, transparent 2px 6px); }
 .pixel .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; display: grid; place-items: center; }
 .pixel .margin-sidebar .chip-face::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; background: color-mix(in srgb, var(--chip-color, var(--fg)) 14%, var(--win)); box-shadow: var(--edge); }
 .pixel .margin-sidebar .chip-icon { position: relative; display: block; color: var(--k-fg); }
@@ -40,7 +40,7 @@
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--fg); box-shadow: none; opacity: .62; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 0; }
-.pixel .margin-sidebar .spaces[m-crowded] .px-way { opacity: .5; }
+.pixel .margin-sidebar .spaces[m-crowded] .px-way { left: -50%; width: 100%; opacity: .5; }
 .pixel[m-starting] .spaces::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 76px; background: var(--press); box-shadow: 38px 0 0 var(--press), 76px 0 0 var(--press); }
 
 /* A place's name over it. */

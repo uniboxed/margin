@@ -42,3 +42,6 @@
 .pixel .launcher .settings h1 { font: 20px/28px var(--k-font); }
 .pixel .launcher .settings.open .settings-slot { margin-top: 12px; }
 .pixel .launcher-slot :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The Brief: a letter, its headings in the face it's read in. */
+.pixel .brief-page .settings-form .setting-group { padding: 14px 0 6px; color: var(--fg); font: 20px/26px var(--k-font); text-transform: none; }
+.pixel .brief-page header span { font: 8px/12px var(--tiny); text-transform: uppercase; }
