@@ -651,7 +651,8 @@ All five built-in themes show how (each theme.css, "Split View").
 words only: it's guarded like a menu). Each field has one of `isNumber`,
 `isToggle`, `isChoice`, `isList`, `isShortcut`, `isColor`, `isButton`,
 `isInfo`, `isGroup`, and `label`, `status`, `error`, `disabled`,
-`recording`, `fromTheme`. Draw Margin's inputs for them, inside the
+`recording`, `fromTheme`; a toggle also has `state`, the word "On" or
+"Off", to write beside its switch. Draw Margin's inputs for them, inside the
 field's `<m-for>`; Margin sets their value, type, options and bounds, and
 saves them by its own rules.
 

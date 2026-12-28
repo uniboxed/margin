@@ -26,11 +26,12 @@ import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartStat
  * paths, not values): number, toggle, choice, list (lines of text),
  * shortcut (a key combination recorded), button, info (a paragraph), group
  * (a heading). `value`: what the input shows (text); `checked` for a
- * toggle; `options` for a choice.
+ * toggle, and `state` the word for it, On or Off (a theme can't write one
+ * in Margin's form); `options` for a choice.
  */
 export type SettingsField = {
   id: string, kind: 'number' | 'toggle' | 'choice' | 'list' | 'shortcut' | 'color' | 'button' | 'info' | 'group',
-  label: string, help: string, value: string, checked: boolean, disabled: boolean,
+  label: string, help: string, value: string, checked: boolean, state: string, disabled: boolean,
   min: number | null, max: number | null, step: string,
   options: { id: string, label: string, selected: boolean }[],
   status: string, error: boolean, recording: boolean, placeholder: string,
@@ -139,6 +140,7 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
   };
   return {
     ...out,
+    state: out.kind === 'toggle' ? (out.checked ? 'On' : 'Off') : '',
     isNumber: out.kind === 'number', isToggle: out.kind === 'toggle', isChoice: out.kind === 'choice', isList: out.kind === 'list',
     isShortcut: out.kind === 'shortcut', isColor: out.kind === 'color', isButton: out.kind === 'button', isInfo: out.kind === 'info', isGroup: out.kind === 'group',
     hasHelp: !!out.help, hasStatus: !!out.status, fromTheme: !!out.fromTheme,
