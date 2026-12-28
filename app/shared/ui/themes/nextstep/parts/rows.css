@@ -18,7 +18,7 @@
 /* A new tab being chosen: the page still on screen keeps an outline of its white. */
 .nextstep .margin-sidebar :is(.tab, .pin).behind { box-shadow: inset 0 0 0 1px var(--n-sel); }
 .nextstep .margin-sidebar :is(.tab, .pin).away { color: var(--n-second); }
-.nextstep .margin-sidebar :is(.tab, .pin)[m-selected] { background: var(--n-sel); color: var(--n-sel-fg); --n-fg: #000000; box-shadow: inset 0 0 0 1px #000000; }
+.nextstep .margin-sidebar :is(.tab, .pin)[m-selected][m-selected] { background: var(--n-sel); color: var(--n-sel-fg); --n-fg: #000000; box-shadow: inset 0 0 0 1px #000000; }
 .nextstep .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn):focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
 /* The pictures. */
 .nextstep .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; margin: 0; border-radius: 3px; object-fit: contain; }

@@ -64,14 +64,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await tabs.nth(2).click({ modifiers: ['Meta'] });
         assert.equal(await page.locator('[m-selected]').count(), 2, theme);
         // (An outline round the row, or its title filled as the active row's is, unlike a row that isn't chosen. Or the whole row
-        // filled, as GNOME's lists have it: another fill than the same row's without the mark. Arcadia and the example keep their outline.)
+        // filled, as GNOME's lists have it: another fill, or a line in it, than the same row's without the mark. Arcadia and the example keep their outline.)
         assert.ok(await page.locator('[m-selected]').evaluateAll((els, whole) => {
           const fill = (el: Element) => getComputedStyle(el.querySelector('.title') ?? el).backgroundColor;
           const plain = fill(document.querySelector('[m-drag=tab]:not([m-selected]):not(.active)')!);
           const filled = (el: Element) => {
-            const mark = el.getAttribute('m-selected')!, now = getComputedStyle(el).backgroundColor;
+            const look = () => { const s = getComputedStyle(el); return `${s.backgroundColor} ${s.boxShadow}`; };
+            const mark = el.getAttribute('m-selected')!, now = look();
             el.removeAttribute('m-selected');
-            const without = getComputedStyle(el).backgroundColor;
+            const without = look();
             el.setAttribute('m-selected', mark);
             return now !== without;
           };

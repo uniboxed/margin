@@ -16,5 +16,5 @@
 .aqua .notice .notice-actions button:active { filter: brightness(.82); }
 .aqua .notice .notice-actions button:focus-visible { outline: 0; box-shadow: var(--glow); }
 .arcadia.aqua[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
-/* (A window as wide as the sidebar has no page: below the row with the window's buttons.) */
-.arcadia.aqua[m-sidebar-fixed] .notice { top: 56px; }
+/* (A window as wide as the sidebar has no page: below its title bar and tools.) */
+.arcadia.aqua[m-sidebar-fixed] .notice { top: calc(var(--k-strip) + 6px); }

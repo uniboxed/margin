@@ -3,7 +3,7 @@
 .arcadia.nextstep { --m-split-gap: 9px; }
 .arcadia.nextstep.nextstep.nextstep { --pane-shadow: 0 0 0 1px #000000; }
 .arcadia.nextstep m-pane { --m-pane-ground: var(--n-face); --pane-line: #000000; border-radius: 0; box-shadow: var(--pane-shadow); }
-.arcadia.nextstep m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 2px light-dark(#555555, #c4c4d2); pointer-events: none; }
+.arcadia.nextstep m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 2px light-dark(#555555, #c8c8ca); pointer-events: none; }
 .arcadia.nextstep m-divider { background: var(--n-face); box-shadow: inset 1px 0 0 var(--n-hi), inset -1px 0 0 var(--n-lo); }
 .arcadia.nextstep m-divider[m-axis="column"] { box-shadow: inset 0 1px 0 var(--n-hi), inset 0 -1px 0 var(--n-lo); }
 .arcadia.nextstep m-divider::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 70% 70%, #ffffff 2.2px, #555555 2.8px); }

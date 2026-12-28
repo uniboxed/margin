@@ -105,11 +105,13 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       await t.test('the gap between two space chips (the switcher\'s): its double-click doesn\'t open the palette', async () => {
         const chips = await ev(() => T.rtCentres('.chip'));
         assert.ok(chips.length >= 2, 'two chips');
-        const [a, b] = chips.slice().sort((p, q) => p.left - q.left);
-        assert.ok(a.top < b.bottom && b.top < a.bottom, 'side by side');
+        // (One under another in a column, as Ubuntu's dock and Material's rail have them.)
+        const column = Math.abs(chips[0].x - chips[1].x) < Math.abs(chips[0].y - chips[1].y);
+        const [a, b] = chips.slice().sort((p, q) => column ? p.top - q.top : p.left - q.left);
+        assert.ok(column ? a.left < b.right && b.left < a.right : a.top < b.bottom && b.top < a.bottom, 'in one line');
         // (Between them: a gap, the bar's; or, where the chips touch or overlap (Arcadia's, as Arc's slots: 2 pt over
         // each other), where they meet: a chip. Neither is ever empty.)
-        const gap = { x: (a.right + b.left) / 2, y: (a.y + b.y) / 2 };
+        const gap = column ? { x: (a.x + b.x) / 2, y: (a.bottom + b.top) / 2 } : { x: (a.right + b.left) / 2, y: (a.y + b.y) / 2 };
         await dbl(gap.x, gap.y);
         assert.deepEqual(await opens(), [], `between the chips at ${gap.x},${gap.y} (${(await ev(({ x, y }) => T.rtBusyAt(x, y), gap)).at})`);
         await settle();

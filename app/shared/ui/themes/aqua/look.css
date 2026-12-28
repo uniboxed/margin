@@ -143,6 +143,11 @@
   left: 100%; top: 6px; width: calc(100vw - 100% - 8px); height: calc(var(--k-strip) - 6px); align-items: flex-start; gap: 0; padding: var(--title) 10px 0 6px; container-type: inline-size;
 }
 .arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { left: auto; right: 100%; padding: var(--title) 6px 0 10px; }
+/* (A window as wide as the sidebar has no page beside it: the title bar and the toolbar over the drawer.) */
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --drawer-top: var(--k-strip); }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { left: 8px; right: 0; width: auto; }
+.arcadia.aqua[m-sidebar-fixed][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { left: 0; right: 8px; }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: 0; clip-path: inset(0 -16px -16px); }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .strip-box {
   display: block; position: absolute; z-index: -1; inset: 0; border-radius: 8px 8px 0 0; pointer-events: none;
   background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body);
@@ -151,6 +156,7 @@
 .aqua .card-edge { outline: 1px solid light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); box-shadow: 0 7px 20px rgb(0 0 0 / 48%); }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { visibility: hidden; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { content: ""; visibility: visible; position: absolute; inset: calc(6px - var(--k-strip)) 0 0; border-radius: 8px 8px 0 0; outline: inherit; box-shadow: inherit; }
+.arcadia.aqua[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::before { content: none; }
 .arcadia.aqua .card-edge > * { visibility: visible; }
 /* (The Library's drawer comes out from under the toolbar, which stays where it is: only the page goes with the drawer's
    edge, and each then has an edge of its own. With Spaces, as wide as the room, the toolbar goes with its page too.) */
