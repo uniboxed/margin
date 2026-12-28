@@ -1726,23 +1726,37 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .launcher .settings-summary { display: list-item; list-style: disclosure-closed inside; }
 .launcher .settings-summary button { padding: 0; font-size: 13px; color: var(--muted); }
 .launcher .settings.open .settings-summary { list-style-type: disclosure-open; }
-/* The Settings form (Margin's `settings` part). */
-.settings-form label.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
-.settings-form label.setting.stacked { flex-direction: column; align-items: stretch; gap: 6px; }
-.settings-form label.setting.disabled { opacity: 0.55; }
+/* The Settings form (Margin's `settings` part): a card for each group, a hairline between its rows; a row's name and
+   what it does at the left, its control at the right. */
+.settings-form { color: var(--fg); font-size: 13px; }
+.setting-group + .setting-group { margin-top: 20px; }
+.group-label { margin: 0 2px 7px; font-size: 13px; font-weight: 600; color: var(--fg); }
+.setting-rows { padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 24px; margin: 0; padding: 9px 0; }
+.setting:not(:first-child, .joined) { border-top: 1px solid var(--border); }
+.setting.joined { margin-top: -4px; }
+.setting.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.setting.disabled > * { opacity: 0.5; }
+.setting.info { justify-content: flex-start; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.setting.info.ready { color: var(--fg); font-size: 13px; }
+.ready-mark { flex: none; width: 16px; height: 16px; color: #28a745; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.words { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.words .label { overflow-wrap: anywhere; }
+.settings-form .help { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.settings-form .help.error { color: var(--danger); }
 .settings-form :is(select, input, textarea) { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+.settings-form ::placeholder { color: var(--muted); }
+.settings-form select { flex: none; max-width: 50%; text-overflow: ellipsis; }
 .settings-form input.number { width: 6em; flex: none; }
 .settings-form input.color { flex: none; width: 44px; height: 26px; padding: 2px; border-radius: 6px; cursor: default; }
 .settings-form input.toggle { flex: none; width: auto; padding: 0; margin: 0; accent-color: var(--accent); cursor: default; }
 .settings-form input.shortcut { width: 9em; flex: none; cursor: default; }
 .settings-form input.shortcut.recording { border-color: var(--accent); }
 .settings-form textarea { resize: vertical; }
-.settings-form .help { margin: 6px 0 0; font-size: 12px; }
-.settings-form .help.error { color: var(--danger); }
-.settings-form .setting-group { margin-top: 18px; }
-.settings-form .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.settings-form .actions button { flex: none; white-space: nowrap; font: inherit; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; }
-.settings-form .actions .help { margin: 0; }
+.settings-form .setting-button { flex: none; max-width: 60%; font: inherit; color: var(--fg); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; }
+.settings-form .setting-button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.settings-form .setting-button:active { background: color-mix(in srgb, var(--fg) 11%, transparent); }
+.settings-form .setting-button:disabled { opacity: 0.45; background: none; }
 
 @media print { .page, .card-edge { box-shadow: none !important; } }
 
@@ -1755,7 +1769,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-page {
   height: 100%;
   display: grid;
-  grid-template-columns: clamp(160px, 30%, 228px) minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 30%, 228px) minmax(0, 1fr);
   background: var(--bg);
 }
 .settings-nav {
@@ -1766,6 +1780,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: color-mix(in srgb, var(--fg) 3%, var(--bg));
 }
 .settings-title { margin: 0 8px 14px; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+/* Finds a setting in every category. */
+.settings-search { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 0 8px; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--muted); }
+.settings-search svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.settings-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; font: inherit; font-size: 13px; color: var(--fg); }
+.settings-search input::placeholder { color: var(--muted); }
+.settings-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-category {
   width: 100%;
@@ -1790,23 +1810,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-category[data-category="appearance"] .category-icon { background: #5e5ce6; }
 .settings-category[data-category="tabs"] .category-icon { background: #0a84ff; }
 .settings-category[data-category="browsing"] .category-icon { background: #30b0c7; }
-.settings-category[data-category="keyboard"] .category-icon { background: #8e8e93; }
+.settings-category[data-category="browser"] .category-icon { background: #34a853; }
+.settings-category[data-category="apps"] .category-icon { background: #f08c00; }
+.settings-category[data-category="brief"] .category-icon { background: #d6409f; }
 .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.settings-pane { overflow-y: auto; overscroll-behavior: none; padding: 24px 32px 48px; }
+.settings-pane { overflow-y: auto; overscroll-behavior: none; padding: 24px clamp(18px, 6%, 32px) 48px; }
 .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .pane-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 .pane-help { margin: 4px 0 18px; font-size: 13px; color: var(--muted); }
-.settings-page .settings-form { padding: 2px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); font-size: 13px; color: var(--fg); }
-.settings-page .settings-form label.setting { margin-top: 0; padding: 10px 0; min-height: 26px; }
-.settings-page .settings-form label.setting.stacked { gap: 8px; }
-.settings-page .settings-form .actions { margin-top: 0; padding: 10px 0; flex-wrap: wrap; }
-.settings-page .settings-form :is(label.setting, .actions, .setting-group):not(:first-child) { border-top: 1px solid var(--border); }
-.settings-page .settings-form > .help { margin: -4px 0 10px; color: var(--muted); }
-.settings-page .settings-form > .help:first-child { margin: 10px 0; }
-.settings-page .settings-form .actions .help { color: var(--muted); }
-.settings-page .settings-form .setting-group { margin-top: 0; padding: 16px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.settings-page .settings-form .actions button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
-
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */
 /* Favorites, Arc's (its window in Zapier's review, measured at 2x): tiles as wide as the rows, 47 pt tall, 8 pt apart and
    from what's around them, the address pill's fill and corner, a row's icon in the middle. As many side by side as the

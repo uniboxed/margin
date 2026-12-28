@@ -173,7 +173,7 @@
 .liquid-glass .palette { border-radius: 24px; }
 .liquid-glass .palette .result { border-radius: 14px; }
 .liquid-glass :is(.notice, .prompt) button { border-radius: 14px; }
-.liquid-glass .settings-form :is(select, input, .actions button) { border-radius: 9px; }
+.liquid-glass .settings-form :is(select, input, button) { border-radius: 9px; }
 .liquid-glass .settings-category { border-radius: 14px; }
 .liquid-glass .settings-category.selected { background: var(--accent); color: var(--on-accent); }
 

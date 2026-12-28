@@ -81,7 +81,7 @@ test('a pick learned: the same text again puts it first; typed further too; anot
 test('Settings: "Clear what the command bar learned" in Margin.app\'s window, asking the core to forget', () => {
   const field = (features: object) => settingsFields({}, features).find((f) => f.id === 'forgetPalette');
   const f = field({ appSearch: true })!;
-  assert.deepEqual([f.isButton, f.label], [true, 'Clear what the command bar learned']);
+  assert.deepEqual([f.isButton, f.title, f.label], [true, 'What the command bar learned', 'Clear What It Learned']);
   assert.match(f.status, /on this computer only/);
   assert.deepEqual(runField(f), { type: 'paletteForget', payload: {} });
   assert.equal(field({}), undefined, 'not over a browser: nothing learned there');

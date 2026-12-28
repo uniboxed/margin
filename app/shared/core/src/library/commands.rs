@@ -136,18 +136,48 @@ pub const CATALOGUE: &[Spec] = &[
     spec("library", "View Library", &["Library", "Media", "Downloads"], "library", None),
     spec("archive", "View Archive", &["Archive", "Archived Tabs", "Closed Tabs"], "archive", None),
     spec("settings", "Settings", &["Preferences", "Options", "Open Settings"], "settings", None),
-    spec("settings-appearance", "Appearance Settings", &["Appearance", "Theme Settings"], "appearance", None),
+    spec(
+        "settings-appearance",
+        "Appearance Settings",
+        &["Appearance", "Theme Settings", "Sidebar Position", "Page Toolbar", "Space Transition"],
+        "appearance",
+        None,
+    ),
     spec("settings-themes", "Themes", &["Theme Store", "Change Theme", "Browse Themes", "Get Themes"], "themes", None),
-    spec("settings-tabs", "Tab Settings", &["Sleeping Tabs", "Archive Settings", "Tab Sleep"], "tabs", None),
+    spec(
+        "settings-tabs",
+        "Tab Settings",
+        &["Archive Settings", "Favorites Settings", "Memory", "Nested Tabs"],
+        "tabs",
+        None,
+    ),
     spec(
         "settings-browsing",
         "Browsing Settings",
-        &["Search Settings", "Search Engine", "Gestures", "Default Browser"],
+        &[
+            "Search Settings",
+            "Search Engine",
+            "Gestures",
+            "Swipe",
+            "Trackpad",
+            "Default Browser",
+            "History Settings",
+            "Clear History",
+            "Preview Links",
+        ],
         "browsing",
         None,
     ),
     spec("link-rules", "Link Rules", &["Link Preferences", "Link Routing", "Open Links in Space"], "link", None),
-    spec("settings-apps", "App Settings", &["Apps", "Dock Icon"], "apps", None),
+    spec(
+        "settings-browser",
+        "Browser Settings",
+        &["Browsers", "Safari", "Google Chrome", "Microsoft Edge", "Brave", "Firefox", "Open Pages In"],
+        "window",
+        None,
+    ),
+    spec("settings-apps", "App Settings", &["Apps", "Dock Icon", "Quit Settings", "Ask Before Quitting"], "apps", None),
+    spec("settings-brief", "Smart Intelligence Settings", &["Smart Intelligence", "AI Settings"], "settings", None),
     spec(
         "edit-shortcuts",
         "Edit Keyboard Shortcuts",
@@ -164,12 +194,14 @@ pub fn spec_of(id: &str) -> Option<&'static Spec> {
 
 /// Each Settings command's category (app/shared/ui/settings-form.ts `SETTINGS_CATEGORIES`: the page leaves out one it
 /// doesn't draw on this platform, as its Settings does).
-const SETTINGS_CATEGORIES: [(&str, &str); 6] = [
+const SETTINGS_CATEGORIES: [(&str, &str); 8] = [
     ("settings-appearance", "appearance"),
     ("settings-tabs", "tabs"),
     ("settings-browsing", "browsing"),
     ("link-rules", "browsing"),
+    ("settings-browser", "browser"),
     ("settings-apps", "apps"),
+    ("settings-brief", "brief"),
     ("edit-shortcuts", "keyboard"),
 ];
 

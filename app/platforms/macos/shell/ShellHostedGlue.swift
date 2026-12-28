@@ -364,6 +364,7 @@ extension Shell {
         windows.switching = { [weak self] in self?.host?.switching ?? false }
         windows.onIntelligence = { [weak self] controller, tab in self?.showChat(controller, tab: tab) }
         windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
+        windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
             if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
             session?.windowClosed(id, quitting: quitting)
@@ -451,20 +452,22 @@ extension Shell {
         let windows = marginWindows?.controllers ?? []
         let hostedPids = (host?.pids ?? []).subtracting(besidePid.map { [$0] } ?? []) // (its Safari's too, with no page of its own shown yet)
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
-        let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
+        // (A shortcut recorded in Margin's Settings, its page with the keys: every one but ⌘Q reaches it.)
+        let records = windows.contains(where: \.recordingKeys)
+        let active = !records && ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active { rebindHostedKeys() }
         // (Which app took the front is said by its bundle id: 2026-11-17's log let go and held the keys again and again
         // and couldn't say which app came between.)
         if active != shortcuts.isActive {
             let front = active ? "" : apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }.map { " (\($0))" } ?? ""
-            Diagnostics.note("Margin's keys \(active ? "held: Margin or an app it hosts is in front" : "let go: another app is in front\(front)")")
+            Diagnostics.note("Margin's keys \(active ? "held: Margin or an app it hosts is in front" : records ? "let go: its Settings record a shortcut" : "let go: another app is in front\(front)")")
         }
         shortcuts.set(active: active)
         let guards = ShortcutSet.guardsQuit(asks: asksBeforeQuit, quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                             marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)
-        let appKeys = ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
+        let appKeys = !records && ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
@@ -473,7 +476,7 @@ extension Shell {
         if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
         shortcuts.setQuickKeyGuard(active: quickKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
-        if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
+        if !active, !records, quitPrompt != nil { quitPrompt?.choose(.left) }
         reportPresence(windows: windows, hostedPids: hostedPids)
     }
 

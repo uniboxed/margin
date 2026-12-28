@@ -3814,10 +3814,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             owner?.onIntelligence?(self, payload["tabId"] as? Int)
             return nil
         }
+        // (Its Settings record a shortcut, or are done: Margin's own keys let go meanwhile, so the page hears them.)
+        if type == "keys.recording" { recordsKeys(payload["on"] as? Bool == true); return nil }
         var payload = payload
         if payload["windowId"] == nil { payload["windowId"] = id }
         asks.append(type)
         return owner?.source.perform(type, payload)
+    }
+
+    private(set) var recordingKeys = false
+    private func recordsKeys(_ on: Bool) {
+        guard on != recordingKeys else { return }
+        recordingKeys = on
+        owner?.onRecordsKeys?()
     }
 
     func pageHello() -> String {
@@ -3827,6 +3836,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // the page draws: `enterFirst`.)
         if !firstAsked, !options.harness { DispatchQueue.main.async { [weak self] in self?.enterFirst("its page's script runs") } }
         sidebarResizing(false) // (a page loaded again mid-drag never says it's over)
+        recordsKeys(false) // (nor that it stopped recording)
         guard let owner else { return "null" }
         followAppearance() // (before the page draws anything: its first frame is in the space's light or dark)
         // (The facts this window reads, in the order the Swift read them; the hello itself the core's: its fields, their
@@ -4390,6 +4400,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         asked = false
         revealMark = nil
         sidebarResizing(false)
+        recordsKeys(false)
         pages.ready { [weak self] in self?.loadPage() }
     }
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
@@ -4476,6 +4487,7 @@ final class MarginWindows {
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
     var onIntelligence: ((MarginWindowController, Int?) -> Void)?
+    var onRecordsKeys: (() -> Void)? // a window's Settings began to record a shortcut, or stopped (`recordingKeys`)
     var canAsk: ((MarginWindowController) -> Bool)? // whether there's something in it to ask about, with Ask switched on (the View menu's item)
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
@@ -5168,6 +5180,11 @@ final class MarginWindows {
     func perform(_ action: MarginMenuAction) {
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { openNew(); return }
+        // (No window: Settings open one first.)
+        if action == .settings, controllers.allSatisfy(\.closeHeld) {
+            if !lastCloses({ $0.opens().run(action) }) { opens().run(action) }
+            return
+        }
         // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)
         // (On the Desktop all of them are there, one over the others: the one in use.)
         if action == .closeWindow, let shown = desktop != nil ? front : controllers.first(where: { $0.window.isOnActiveSpace && $0.window.isVisible }) {
@@ -5180,11 +5197,6 @@ final class MarginWindows {
 
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
-        // (No window: Settings open one first.)
-        if action == .settings, controllers.allSatisfy(\.closeHeld) {
-            if !lastCloses({ $0.opens().run(action) }) { opens().run(action) }
-            return
-        }
         usedAt[controller.id] = (usedAt.values.max() ?? 0) + 1
         onKey?(controller.id)
     }

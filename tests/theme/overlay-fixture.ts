@@ -12,6 +12,7 @@ const script = buildSync({
   entryPoints: ['app/shared/host/overlay.ts'], conditions: [CONDITIONS.safari],
   bundle: true, target: 'esnext', format: 'iife', write: false,
 }).outputFiles[0].text;
+const shortcuts = JSON.parse(readFileSync(new URL('../fixtures/shortcut-defaults.json', import.meta.url), 'utf8'));
 const html = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8').replace(/<script.*?<\/script>/g, '');
 export const home = themePackage(PACKAGE_THEMES[0]);
 export const work = themePackage('pixel');
@@ -34,7 +35,7 @@ export function stored(local: boolean, extraSpaces = 0) {
 export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'windows' = 'mac') {
   await page.route('**/*', route => route.abort());
   await page.setContent(html);
-  await page.evaluate(({ state, theme, windowId, os, features, browsers }) => {
+  await page.evaluate(({ state, theme, windowId, os, features, browsers, shortcuts }) => {
     const w = window as any;
     w.requests = [];
     w.send = (type: string, data: object) => w.marginApp.receive(JSON.stringify({ type, ...data }));
@@ -42,7 +43,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       if (m.op === 'hello') return {
         host: 'app-window', windowId, profile: 'P1', browser: 'safari', mode: 'fullscreen',
         platform: { browser: 'safari', os, app: true, features, browsers },
-        state, theme, windows: [{ windowId, state: 'fullscreen', focused: true }],
+        shortcuts, state, theme, windows: [{ windowId, state: 'fullscreen', focused: true }],
         pageHosted: true, pageState: 'shown', marginPage: null, hostedFrame: [260, 40, 1012, 632],
       };
       if (m.op === 'ready') w.ready = true;
@@ -54,7 +55,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
     } } } };
   }, {
     state: stored(false, extraSpaces), theme: home, windowId: W, os,
-    features: os === 'mac' ? MAC_FEATURES : WINDOWS_FEATURES, browsers: PAGE_BROWSERS,
+    features: os === 'mac' ? MAC_FEATURES : WINDOWS_FEATURES, browsers: PAGE_BROWSERS, shortcuts: shortcuts[os],
   });
   await page.addScriptTag({ content: script });
   await page.waitForFunction(() => (window as any).ready);

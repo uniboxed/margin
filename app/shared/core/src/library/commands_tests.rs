@@ -389,6 +389,10 @@ fn the_window_shown_and_its_text() {
     );
     let rules = c["list"].as_array().unwrap().iter().find(|x| x["id"] == "link-rules").unwrap();
     assert_eq!(rules["category"], json!("browsing"));
+    for (id, category) in [("settings-browser", "browser"), ("settings-brief", "brief")] {
+        let found = c["list"].as_array().unwrap().iter().find(|x| x["id"] == id).unwrap();
+        assert_eq!(found["category"], json!(category), "{id}");
+    }
     // Nothing in front: none named.
     let v: Value = serde_json::from_str(&format!("{{{}}}", super::text(&s, Some(1), &[]))).unwrap();
     assert_eq!((v["commands"]["item"].clone(), v["commands"]["row"].clone()), (Value::Null, Value::Null));

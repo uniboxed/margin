@@ -426,7 +426,7 @@ const BEHAVIORS: Record<string, string[]> = {
   'm-ground': ['float', 'space'],
   // (Never empty: a double-click there doesn't open the palette, ui/empty.ts. Only ever less of a theme empty: no other value.)
   'm-empty': ['never'],
-  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', 'quick-space', 'folder-search', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
+  'm-input': ['palette', 'space-name', 'space-emoji', 'launcher', 'preview', 'library-search', 'new-space-name', 'new-space-emoji', 'quick-space', 'folder-search', 'settings-search', ...['number', 'toggle', 'choice', 'list', 'shortcut', 'color'].map((k) => `setting-${k}`)],
 };
 // Which element each of Margin's inputs is: a Settings list is a <textarea>,
 // a choice a <select> (Margin draws its options), the rest <input>s (Margin

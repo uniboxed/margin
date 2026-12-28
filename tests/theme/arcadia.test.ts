@@ -841,13 +841,14 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(f.select, [
           ['arcadia', PACKAGE_THEMES.map((id) => PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES])],
           ['left', ['Left', 'Right']],
-          // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
-          ['auto', ['Automatic: a click', 'A click', 'Off']],
-          ['global', ['Global across Spaces', 'Per browser profile']],
-          // (Its own settings, after Margin's: its own Sidebar position, over every theme's.)
+          // (Edit Theme Color's ticks: a browser's page plays no haptics, so a click or nothing.)
+          ['auto', ['A click', 'Off']],
+          // (Its own settings: its own Sidebar position, over every theme's.)
           ['all', ['Same as every theme (Left)', 'Left', 'Right']],
+          ['12', ['After 12 hours', 'After 24 hours', 'After 7 days', 'After 30 days', 'Never']],
+          ['global', ['All spaces', 'Spaces with the same browser profile']],
         ]);
-        assert.equal(f.numbers.length, 2, 'Margin\'s two (no sidebar width: its edge sets it)');
+        assert.equal(f.numbers.length, 0, 'no sidebar width: its edge sets it');
         assert.equal(f.toggles.length, 7);
         assert.equal(await page.getByLabel('Instant highlights').isChecked(), false);
         assert.equal(f.lists, 1);
@@ -856,7 +857,7 @@ for (const [name, engine] of ENGINES) {
         const lastSent = (type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).at(-1) ?? null, type);
         await page.getByLabel('Instant highlights').check();
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { instantHighlights: true } }]);
-        await page.click('label:has-text("keep the frame") input');
+        await page.click('label:has-text("Keep the frame") input');
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { frameWhenHidden: false } }]);
         // Theme: the profile's here. (In Margin.app's window each space has its own, chosen in the theme store:
         // space-themes.test.ts, theme-store.test.ts.)
@@ -879,7 +880,7 @@ for (const [name, engine] of ENGINES) {
         assert.match(await page.evaluate(() => document.querySelector('.settings-form .help.error')?.textContent ?? ''), /takes a digit/);
         await page.keyboard.press('Alt+Control+Digit4');
         assert.equal((await lastSent('updateSettings'))![1].patch.appKeys.spaceDigits, 'Ctrl+Alt+Digit1');
-        await page.click('button:has-text("Wake all sleeping tabs")');
+        await page.click('button:has-text("Wake All Tabs")');
         await page.waitForFunction(() => /No tabs are asleep/.test(document.querySelector('.settings-form')?.textContent ?? ''));
         assert.deepEqual(await lastSent('wakeSleeping'), ['wakeSleeping', {}]);
         assert.deepEqual(await page.evaluate(() => T.rtRefused()), []);

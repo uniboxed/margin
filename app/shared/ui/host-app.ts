@@ -1225,6 +1225,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
           return true;
         }
+        // A shortcut field in Settings records: the app's own keys wait (behaviors/settings.ts).
+        case 'keys.recording':
+          if (typeof arg?.on !== 'boolean') return false;
+          void post('perform', { name, arg: { on: arg.on } }).catch(() => {});
+          return true;
         // A space swipe's detent (behaviors/swipe.ts, Arc's feel): the trackpad's alignment tick, as Arc gives it; Edit
         // Theme Color's detents too, and its texture a level's change (ui/picker/feedback.ts).
         case 'haptic.alignment':
@@ -1242,6 +1247,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
             onMessage({ type: 'themeStoreBusy', key: `storeReport:${report[1]}`, text: 'Reporting it…' });
             void post('perform', { name: 'theme.store.report', arg: { id: report[1], reason: arg.action } }).catch(() => {});
           }
+          // Remove your … key (ui/brief-settings.ts forgetKeyPrompt): gone from the Keychain only on Remove.
+          const forget = /^forget-key:([a-z][a-z-]{1,19})$/.exec(String(arg?.id ?? ''));
+          if (forget && appWindow && arg?.action === 'remove') void post('perform', { name: 'brief.ai.forget', arg: { backend: forget[1] } }).catch(() => {});
           // Clear history… (ui/settings-form.ts clearHistoryPrompt): the range chosen cleared; its line under the button.
           if (arg?.id === CLEAR_HISTORY_PROMPT && appWindow && HISTORY_RANGES.includes(arg?.action)) {
             onMessage({ type: 'settingsStatus', key: 'clearHistory', text: 'Clearing…' });

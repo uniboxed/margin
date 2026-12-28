@@ -311,10 +311,10 @@ test('Settings › Browsing: Keep history (on unless turned off) and Clear histo
   const keep = field({}, { history: true }, 'keepHistory')!;
   assert.deepEqual([keep.kind, keep.label, keep.checked], ['toggle', 'Keep history', true]);
   assert.match(keep.help, /on this computer only/);
-  assert.match(keep.help, /never reads your browser’s own history/);
+  assert.match(keep.help, /Your browser’s own history is never read/);
   assert.equal(field({ keepHistory: false }, { history: true }, 'keepHistory')!.checked, false);
   const clear = field({}, { history: true }, 'clearHistory')!;
-  assert.deepEqual([clear.isButton, clear.label], [true, 'Clear history…']);
+  assert.deepEqual([clear.isButton, clear.label], [true, 'Clear History…']);
   assert.equal(runField(clear), null, 'a question first, not a request');
   assert.equal(field({}, {}, 'keepHistory'), undefined, 'not over a browser');
   assert.deepEqual([categoryOf('keepHistory'), categoryOf('clearHistory')], ['browsing', 'browsing']);

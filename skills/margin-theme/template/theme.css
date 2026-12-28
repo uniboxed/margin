@@ -727,11 +727,14 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 /* A toggle: a notched box, a filled square inside when on. */
 .settings-form input.toggle { -webkit-appearance: none; appearance: none; flex-shrink: 0; width: 20px; height: 20px; padding: 0; margin: 0; cursor: pointer; transition: background-color var(--step); }
 .settings-form input.toggle:checked { background: var(--go); box-shadow: inset 0 0 0 2px var(--line), inset 0 0 0 4px var(--panel); }
-.setting-group { margin-top: 12px; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1.6; color: var(--panel-muted); text-transform: uppercase; }
-.setting-group:first-child { margin-top: 0; }
+.setting-group { display: flex; flex-direction: column; gap: 10px; }
+.setting-group + .setting-group { margin-top: 12px; }
+.group-label { margin: 0; font-family: 'Press Start 2P', monospace; font-size: 7px; font-weight: 400; line-height: 1.6; color: var(--panel-muted); text-transform: uppercase; }
+.setting .words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setting > :not(.words) { flex-shrink: 0; }
+.setting select { max-width: 50%; }
 .settings-form .help { margin: 0; font-size: 13px; line-height: 1.35; color: var(--panel-muted); }
 .settings-form .help.error { color: var(--red); }
-.settings-form .actions { display: flex; align-items: center; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   .tab.busy .fav, .eq i, .load-bar.on, .reload.loading .pix, .address .caret, .launcher-field .caret { animation: none !important; }
@@ -755,6 +758,8 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .settings-page { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: clamp(180px, 32%, 250px) minmax(0, 1fr); background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; color: var(--ink); }
 .settings-nav { overflow-y: auto; padding: 24px 12px; background: var(--paper); box-shadow: inset -2px 0 0 var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .settings-title { margin: 0 0 18px 8px; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--head); }
+.settings-search { width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 5px 9px; border: 0; border-radius: 0; outline: none; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); }
+.settings-search:focus { box-shadow: inset 0 0 0 2px var(--focus); }
 .settings-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-category { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 18px; border: 0; border-radius: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; transition: transform var(--step); }
 /* The cursor: a stepped ▶ before the chosen one. */

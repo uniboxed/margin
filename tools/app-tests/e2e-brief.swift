@@ -110,6 +110,7 @@ func briefScenario() async {
           chat.comparison == nil && chat.attachment.isEmpty && !chat.busy)
   }
   let web = c.webView
+  shell.briefSettings.offersProviders = true // (as once something uses them: the rows and their requests stay whole)
   _ = made.source.perform("openLauncher", ["windowId": c.id, "settings": true])
   let category = #"document.querySelector('.settings-category[data-category="brief"]')"#
   guard await waitJS(web, "return !!\(category)") else { return check("brief: Settings offers Brief", false) }
@@ -176,7 +177,7 @@ func briefScenario() async {
   check("brief: local server receives the model and schema and answers through URLSession", answered && calls == 3, localLine)
 
   // The quick tier still points at the server. Preview always uses the Mac's own model.
-  let preview = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Group recent tabs on this Mac')"
+  let preview = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Group Recent Tabs')"
   await click(preview, 6)
   guard await waitJS(web, "return document.body.innerText.includes('No recent web tabs')") else {
     return check("brief: an empty space needs no model", false, "\(c.asks.suffix(2))")
@@ -219,7 +220,7 @@ func briefScenario() async {
   shell.library.now = clock
   shell.library.perform("historyVisit", ["url": "https://example.test/other", "title": "Elsewhere", "space": "other", "load": true])
   c.stateChanged()
-  let digest = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Create a local Brief')"
+  let digest = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Create a Brief')"
   await click(digest, 8)
   let summary = """
     const text = document.querySelector('.settings-form').textContent;

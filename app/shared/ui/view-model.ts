@@ -33,7 +33,7 @@ import { spaceKeyCaps } from '../../../extension/shared/app-keys.ts';
 import type { InstalledApp } from '../../../extension/shared/apps.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems } from './behaviors/menu-items.ts';
 import type { MenuTarget } from './behaviors/menu-items.ts';
-import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, settingsFields } from './settings-form.ts';
+import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
 import { backgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
 import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
@@ -97,6 +97,10 @@ export type UiState = {
   settingsNav?: boolean,
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
+  /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
+  settingsSearch?: string,
+  /** What Settings can put back while its page is open (ui/settings-form.ts). */
+  settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
   settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
@@ -148,7 +152,7 @@ export type ViewModelInput = {
   state: Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any> | null,
   now?: number,
   ui?: UiState,
-  platform?: { browser?: string, os?: string, app?: boolean, features?: Record<string, any> },
+  platform?: { browser?: string, os?: string, app?: boolean, features?: Record<string, any>, browsers?: readonly import('./platform.ts').PageBrowser[] },
   settings?: Record<string, string | number | boolean>,
 };
 /**
@@ -393,14 +397,19 @@ export type LauncherView = {
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
   hasSettings: boolean,
 };
-export type SettingsFormView = { fields: import('./settings-form.ts').SettingsField[], hasFields: boolean };
+/**
+ * Margin's Settings form: `groups`, its fields under their headings (a card each), and `fields`, the same in one list
+ * with each heading a field of its own (`isGroup`).
+ */
+export type SettingsFormView = { fields: import('./settings-form.ts').SettingsField[], groups: import('./settings-form.ts').SettingsGroup[], hasFields: boolean };
 /**
  * Settings as its own page (Margin.app's Settings tab, the new-tab page's #settings), as macOS's System Settings: its
  * categories for a sidebar (`is…`: which one, for a theme's icon), the one shown (`current`) beside them, its fields
- * in `settingsForm`. Every word is Margin's.
+ * in `settingsForm`. `search`: its search field (`m-input="settings-search"`); while something's typed there
+ * (`searching`), no category is chosen, `current` says what was found, and `settingsForm` has that. Every word is Margin's.
  */
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
-export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView };
+export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
   version: number,
   ready: boolean,
@@ -616,13 +625,6 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const offered = settingsCategoriesOffered(platform?.features);
   const named = briefPage ? 'brief' : categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
-  if (settingsPage) {
-    const categories = offered.map((c) => ({
-      id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
-    }));
-    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current: categories.find((c) => c.selected)! };
-  }
   // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
   // category shown's fields only.
   // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
@@ -630,9 +632,20 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
-  const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
-  const settingsForm = { fields, hasFields: fields.length > 0 };
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
+  const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
+  if (settingsPage) {
+    const row = (c: { id: string, label: string, help: string }, selected: boolean) => ({
+      id: c.id, label: c.label, help: c.help, selected,
+      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
+    });
+    const categories = offered.map((c) => row(c, !searching && c.id === category));
+    const found = fields.filter((f) => !f.isGroup && !f.joined).length;
+    const current = searching ? row({ id: 'search', label: 'Search', help: found ? `${found} setting${found === 1 ? '' : 's'} found.` : `No settings match “${query.trim().slice(0, 60)}”.` }, true) : categories.find((c) => c.selected)!;
+    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current, canSearch: !briefPage && !!ui.settingsNav, searchLabel: 'Search Settings', query, searching };
+  }
+  const settingsForm = { fields, groups: groupsOf(fields), hasFields: fields.length > 0 };
   return { settingsTab, settingsForm };
 }
 

@@ -1132,6 +1132,17 @@ func hostedScenario() async {
   frontApps.bringToFront(ProcessInfo.processInfo.processIdentifier)
   shell.track()
   check("quit: Margin in front with a window: ⌘Q is Margin's first", shell.shortcuts.guardsQuit && hotKeys.held.values.contains(command))
+  // A shortcut recorded in its Settings: Margin's keys let go meanwhile, so the page hears them; ⌘Q still asks.
+  let tabKey = Combo.parse("Meta+KeyT")!
+  let heldBefore = hotKeys.held.values.contains(tabKey)
+  own.ask("keys.recording", ["on": true])
+  check("keys: a shortcut being recorded in Settings: Margin's own let go, ⌘Q's prompt still there",
+        heldBefore && own.recordingKeys && !shell.shortcuts.isActive && !hotKeys.held.values.contains(tabKey) && hotKeys.held.values.contains(command))
+  own.ask("keys.recording", ["on": false])
+  check("keys: …done: held again", !own.recordingKeys && hotKeys.held.values.contains(tabKey))
+  own.ask("keys.recording", ["on": true])
+  _ = own.pageHello()
+  check("keys: …its page loaded again meanwhile: held again", !own.recordingKeys && hotKeys.held.values.contains(tabKey))
   hotKeys.press("Meta+KeyQ")
   check("quit: ⌘Q with Margin in front: its prompt, nothing asked of the app yet; nothing hosted, said so", shell.quitPrompt?.isUp == true && quit.asked == 0
         && shell.quitPrompt?.view?.note.stringValue == "Nothing Margin opened is running.", shell.quitPrompt?.view?.note.stringValue ?? "none")

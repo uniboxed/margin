@@ -1,0 +1,55 @@
+// Margin.app's own page with Settings in front: the keyboard stays with it for all of the page (its categories, its
+// buttons and its fields), and the app hears when a shortcut waits for its keys. The app's real message receiver.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { work, mountOverlay, stored } from './overlay-fixture.ts';
+import { eventually } from '../support/wait.ts';
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`Settings keeps the keyboard while something of it has the focus, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await mountOverlay(page);
+      await page.evaluate(({ state, theme }) => {
+        const w = window as any;
+        const { postMessage } = w.webkit.messageHandlers.margin;
+        w.said = [];
+        w.webkit.messageHandlers.margin.postMessage = (m: any) => { if (m.op === 'focus' || m.op === 'perform') w.said.push(m.op === 'focus' ? m.on : [m.name, m.arg]); return postMessage(m); };
+        w.send('state', { state });
+        w.send('theme', { theme });
+        w.send('marginPage', { page: 'settings' });
+        w.send('pageHosted', { on: false });
+        w.send('hostedFrame', { rect: null });
+        w.send('pageState', { state: 'empty' });
+      }, { state: stored(true), theme: work });
+      const form = page.locator('.settings-page');
+      await form.waitFor({ timeout: 5000 });
+      const said = () => page.evaluate(() => (window as any).said as unknown[]);
+      const keys = async () => (await said()).filter((x) => typeof x === 'boolean').at(-1);
+      const focus = (selector: string) => form.locator(selector).first().evaluate((el) => (el as HTMLElement).focus());
+
+      await focus('.settings-search input');
+      await eventually(async () => assert.equal(await keys(), true, 'the search field takes the keys'));
+      const taken = (await said()).length;
+      for (const selector of ['.settings-category[data-category="tabs"]', '.settings-form select', '.settings-form input.toggle']) await focus(selector);
+      await focus('.settings-category[data-category="keyboard"]'); // (chosen with Return, as someone at the keyboard does)
+      await page.keyboard.press('Enter');
+      const shortcut = form.locator('.settings-form input.shortcut').first();
+      await shortcut.focus();
+      assert.deepEqual((await said()).slice(taken).filter((x) => typeof x === 'boolean'), [], 'from one to the next, the keys never leave');
+
+      await page.keyboard.press('Enter');
+      await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: true }], 'the app lets its own shortcuts go'));
+      await page.keyboard.press('Escape');
+      await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: false }], 'and has them again'));
+      await shortcut.evaluate((el) => (el as HTMLElement).blur());
+      await eventually(async () => assert.equal(await keys(), false, 'nothing of it with the focus: the keys go back'));
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+}
