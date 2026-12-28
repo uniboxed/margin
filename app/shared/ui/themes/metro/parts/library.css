@@ -123,8 +123,10 @@
 .metro .lc-folder { font-weight: 400; }
 .metro .lc-row .folder-icon { --k-icon: 18px; --k-mark: 14px; position: relative; flex: none; display: grid; place-items: center; background: var(--card-fill); color: #fff; }
 .metro .lc-row .folder-mark { position: static; font: 400 11px/1.636 var(--k-font); }
-.metro .lc-folder:not(.open) .fold-front, .metro .lc-folder.open .fold-back, .metro .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.metro .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.metro .lc-folder .folder-icon i { grid-area: 1 / 1; }
 .metro .lc-row .folder-icon svg.k-i.k-i { opacity: 1; }
+.metro .lc-folder:not(.open) .fold-front svg.k-i.k-i, .metro .lc-folder.open .fold-back svg.k-i.k-i { opacity: 0; }
 .metro .lc-folder.open .folder-icon { background: none; box-shadow: inset 0 0 0 2px var(--card-fill); color: inherit; }
 .metro .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 6px 4px 0 10px; box-sizing: border-box; color: var(--muted); font-size: 14px; line-height: 1.429; }
 .metro .library .lc-clear { height: 24px; padding: 0 6px; border-radius: 0; color: inherit; font-size: 14px; }
