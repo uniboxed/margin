@@ -4,14 +4,14 @@
 // does. To read what a part is, or to check a look by hand: node scripts/look-part.ts.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
-import { builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
-import { LOOK_PARTS, SHARED, functionsOf, lostBy, ownParts, partNames, rulesFor, sharedSheets, templateParts, themeText as text, withoutUnplayed, withOwnParts, type OwnParts } from '../scripts/look-parts.ts';
+import { builtinThemeHtml, builtinThemeSource, minifyThemeCss } from '../scripts/build.ts';
+import { LOOK_PARTS, LOOK_SHAPES, SHARED, functionsOf, lostBy, ownParts, partNames, rulesFor, shapeFits, shapeFor, shapeSheets, sharedSheets, templateParts, themeText as text, withoutUnplayed, withOwnParts, type OwnParts } from '../scripts/look-parts.ts';
 
 const PARTS = Object.keys(LOOK_PARTS);
 const LOOKS = Object.keys(ARCADIA_LOOKS);
@@ -26,7 +26,7 @@ test('the marks change nothing: Arcadia as its files say, and a look that owns n
   for (const id of LOOKS) {
     const own = ownParts(id);
     if (own.css.size) continue;
-    assert.equal(builtinThemeSource(id), [...SHARED, ...(ARCADIA_LOOKS[id].bar ? ['looks/bar.css'] : []), `${id}/look.css`].map(text).join('\n'), id);
+    assert.equal(builtinThemeSource(id), [...SHARED, ...shapeSheets(ARCADIA_LOOKS[id]), `${id}/look.css`].map(text).join('\n'), id);
   }
 });
 
@@ -171,3 +171,25 @@ for (const id of LOOKS) {
     for (const [part, css] of own.css) assert.ok(plain(css).trim(), `${part}: something in it`);
   });
 }
+
+test('the window\'s other shapes: each does all that Arcadia\'s parts do, its rules under the look\'s own class, nothing in them taken out', () => {
+  assert.deepEqual(readdirSync(new URL('../app/shared/ui/themes/looks/shapes/', import.meta.url)).filter((f) => f !== '.DS_Store').sort(), Object.keys(LOOK_SHAPES).sort(), 'each folder is said in LOOK_SHAPES');
+  for (const [shape, { look }] of Object.entries(LOOK_SHAPES)) {
+    const { rules, ...own } = shapeFor('luna', shape), trial = { look, own, css: rules };
+    assert.deepEqual(lostBy('luna', own, {}), [], shape);
+    assert.ok(own.html.size && !/\.shape\b/.test(rules) && /\.luna\b/.test(rules), shape);
+    for (const [, prelude] of plain(rules).matchAll(/([^{}]+)\{/g)) assert.match(prelude.trim(), /^\.(arcadia\.)?luna\b/, `${shape}: every rule the look's`);
+    const html = builtinThemeHtml('luna', trial), css = minifyThemeCss(builtinThemeSource('luna', trial));
+    assert.match(html, new RegExp(`^<div class="arcadia look ${Object.keys(look).map((k) => `look-${k} `).join('')}luna"`));
+    assert.deepEqual([sanitizeCss(css).errors, sanitizeCss(css).removed.length], [[], sanitizeCss(minifyThemeCss(sharedSheets(new Set(), look).join('\n'))).removed.length], shape);
+  }
+  assert.throws(() => shapeFor('luna', 'dock'), /there's no shape dock \(taskbar, title-bar, /);
+});
+
+test('a shape without what it needs stops the build, and says what', () => {
+  const side = (inside: string) => `<div class="arcadia"><aside class="margin-sidebar">${inside}</aside></div>`;
+  assert.doesNotThrow(() => shapeFits('x', { strip: true, foot: true }, side('<div class="strip"></div><footer class="mine bar"></footer>')));
+  assert.throws(() => shapeFits('x', { strip: true }, side('<div><div class="strip"></div></div>')), /`strip` needs a <div class="strip"> right in the sidebar, in x\/parts\/sidebar\.html/);
+  assert.throws(() => shapeFits('x', { foot: true }, side('<footer class="taskbar"></footer>')), /`foot` lays the bottom row across the window: it keeps the class "bar"/);
+  assert.throws(() => shapeFits('x', { bar: true, strip: true }, side('<div class="strip"></div>')), /one of them/);
+});

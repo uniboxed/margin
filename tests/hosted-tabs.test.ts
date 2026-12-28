@@ -1341,6 +1341,21 @@ test('pageColor, issue #43: an item\'s page\'s colour kept for its tab and given
   assert.equal('color' in (await k.show({ windowId: 7, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' })), false);
 });
 
+test('pageColor: the card\'s page\'s colour is said to the app at once, for its close, and never kept; a private or empty page\'s isn\'t', async () => {
+  const f = fakeTabs([{ id: 2, windowId: 7, url: NEW_TAB, active: true }]);
+  const pushed: unknown[] = [];
+  const h = createHostedTabs(() => f.api, undefined, (w, msg) => pushed.push([w, msg]));
+  const url = 'https://c.example/a', { tabId: id } = await h.show({ windowId: 7, itemId: CARD_ITEM, url, role: 'card' });
+  pushed.length = 0;
+  assert.equal(h.pageColor(id, '#101214', { id, windowId: 7, url }), false, 'not taken: said again once it\'s a tab of its own');
+  assert.deepEqual(pushed, [[7, { type: 'peekColor', url, color: '#101214' }]]);
+  h.pageColor(id, '#101214', { id, windowId: 7, url, incognito: true });
+  h.pageColor(id, '#101214', { id, windowId: 7, url: 'about:blank' });
+  h.pageColor(id, 'red', { id, windowId: 7, url });
+  h.pageColor(5, '#101214', { id: 5, windowId: 7, url });
+  assert.equal(pushed.length, 1);
+});
+
 test('toolbar colours belong to hosted item tabs and leave the quiet loader alone', async () => {
   const url = 'https://a.example/';
   const f = fakeTabs([{ id: 1, windowId: 9, url, active: true }]);

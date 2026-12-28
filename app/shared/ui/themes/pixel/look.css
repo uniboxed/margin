@@ -70,7 +70,7 @@
   --k-mark-menu: 18px;
   --k-tile: 40px;
   --k-tile-gap: 8px;
-  --pad: 12px;
+  --pad: 12px; --buttons-top: 10px;
   --frame-inset: 12px;
   --frame-radius: 0px;
   --float-inset: 12px;
