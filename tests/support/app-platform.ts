@@ -5,11 +5,11 @@ import { FEATURES, type Feature } from '../../app/shared/ui/platform.ts';
 export const MAC_FEATURES: readonly Feature[] = FEATURES.filter((f) => f !== 'openAtSignIn');
 export const WINDOWS_FEATURES: readonly Feature[] = ['defaultBrowser', 'openAtSignIn', 'windowLook'];
 export const PAGE_BROWSERS = [
-  { id: 'safari', name: 'Safari', engine: 'webkit', tabbed: true },
-  { id: 'chrome', name: 'Chrome', engine: 'chromium', tabbed: false },
-  { id: 'edge', name: 'Edge', engine: 'chromium', tabbed: false },
-  { id: 'brave', name: 'Brave', engine: 'chromium', tabbed: false },
-  { id: 'firefox', name: 'Firefox', engine: 'gecko', tabbed: false },
+  { id: 'safari', name: 'Safari', engine: 'webkit', tabbed: true, bundle: 'com.apple.Safari' },
+  { id: 'chrome', name: 'Chrome', engine: 'chromium', tabbed: false, bundle: 'com.google.Chrome' },
+  { id: 'edge', name: 'Edge', engine: 'chromium', tabbed: false, bundle: 'com.microsoft.edgemac' },
+  { id: 'brave', name: 'Brave', engine: 'chromium', tabbed: false, bundle: 'com.brave.Browser' },
+  { id: 'firefox', name: 'Firefox', engine: 'gecko', tabbed: false, bundle: 'org.mozilla.firefox' },
 ];
 
 /** A hello's `platform` as Margin.app on the Mac says it. */

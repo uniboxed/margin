@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "plasma",
+  "name": "KDE Plasma",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "A floating panel, a title bar and breadcrumbs in Breeze gray",
+  "description": "Two flat gray bars, places at the left and a panel that floats at the bottom with your spaces in it.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 260, "min": 200, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 500, "sidebarDefault": 260 }
+}

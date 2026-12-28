@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "dos",
+  "name": "MS-DOS",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Two panels of text, a command line and a row of keys, 1990",
+  "description": "Your tabs and the page as two blue panels in text, with a menu bar, a command line and a row of keys.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 333, "min": 207, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 207, "sidebarMax": 500, "sidebarDefault": 333 }
+}

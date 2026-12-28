@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "macintosh",
+  "name": "Macintosh",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Black and white, a menu bar and striped title bars, 1984",
+  "description": "Two colors and nothing between: a menu bar, windows with striped titles and a dotted desktop.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 276, "min": 200, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 500, "sidebarDefault": 276 }
+}

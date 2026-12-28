@@ -33,7 +33,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         rt.host.send = async (type, p) => {
           if (type === 'easel.list') return [{ id: 'a', title: 'Ideas', count: 1, updated: Date.now() }];
           if (type === 'easel.read') return { id: 'a', title: 'Ideas', revision: 1, cards: [] };
-          if (type === 'downloads') return {};
+          if (type === 'downloads') {
+            // (Margin.app's: asked first; its folder's files then, the same ids at every reading.)
+            const d = (window as any).__downloads ??= { allowed: false, refused: false, sent: [] as unknown[] };
+            d.sent.push(p);
+            if (p!.allow || p!.choose) d.allowed = true;
+            if (p!.forget) d.allowed = false;
+            if (p!.open || p!.reveal) return { ok: true };
+            if (!d.allowed) return { allowed: false, rows: [] };
+            return d.refused ? { allowed: true, folder: 'Downloads', error: 'refused', rows: [] } : { allowed: true, folder: 'Downloads', running: [], rows: [
+              { id: 'd1', kind: 'file', title: 'Report.pdf', at: Date.now(), size: 3_369_141_000 },
+              { id: 'd2', kind: 'image', title: 'Map.png', at: Date.now() - 1, size: 84_200 },
+            ] };
+          }
           if (type === 'media') {
             // (Margin.app's: asked to show the folders first; then two, each thumbnail a 1-pixel PNG.)
             const m = (window as any).__media ??= { allowed: false, sent: [] as unknown[] };
@@ -42,7 +54,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             if (p!.forget) m.allowed = false;
             if (p!.thumbs) return { thumbs: Object.fromEntries((p!.thumbs as string[]).map(id => [id, 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='])) };
             if (p!.open || p!.reveal) return { ok: true };
-            return m.allowed ? { allowed: true, rows: [
+            if (m.hold) await m.hold;
+            return m.allowed ? { allowed: true, refused: m.refused ?? [], rows: [
               { id: 'm1', kind: 'image', title: 'Beach.png', at: Date.now(), size: 10, folder: 'Desktop', local: true },
               { id: 'm2', kind: 'video', title: 'Clip.mov', at: Date.now() - 1, size: 10, folder: 'Downloads', local: true },
             ] } : { allowed: false, rows: [] };
@@ -271,8 +284,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await rail.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true);
         assert.equal(await panel.count(), 0);
         assert.equal(await rail.locator('.lib-section').first().getAttribute('data-icon'), 'routing');
+        // Downloads: nothing read before a yes; then the folder's files, the pages they came from behind a filter.
         for (const id of ['downloads']) {
           await select(id);
+          await panel.getByText('Your downloads, here', { exact: true }).waitFor();
+          assert.equal(await panel.getByText('Report.pdf').count(), 0);
+          await panel.getByRole('button', { name: 'Show My Downloads' }).click();
+          const row = panel.locator('.row').filter({ hasText: 'Report.pdf' });
+          await row.getByText('3.37 GB', { exact: false }).waitFor();
+          await panel.locator('.row').filter({ hasText: 'Map.png' }).getByText('84 KB', { exact: false }).waitFor();
+          await row.locator('button').first().click();
+          await row.locator('button').first().click({ modifiers: ['Meta'] });
+          await row.getByRole('button', { name: 'Show in Finder' }).click();
+          assert.deepEqual((await page.evaluate(() => (window as any).__downloads.sent)).filter((x: any) => x.open || x.reveal), [{ open: 'd1' }, { reveal: 'd1' }, { reveal: 'd1' }]);
+          await panel.getByRole('button', { name: 'Pages You Downloaded From' }).click();
           const entry = panel.getByText('Page from ' + id, { exact: true });
           await entry.hover();
           assert.equal(await panel.locator('m-tool-hint').textContent(), 'Preview page');
@@ -282,6 +307,16 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await rail.isVisible(), true);
           assert.equal(await page.locator('dialog:modal').count(), 0);
           assert.equal(await page.evaluate(() => JSON.stringify((window as any).__rt.runtime.vm.library).includes('Page from')), false);
+          // Stopped, and one macOS doesn't let Margin read: said, with the way to its settings.
+          await panel.getByRole('button', { name: 'Files', exact: true }).click();
+          await panel.getByRole('button', { name: 'Stop Showing' }).click();
+          await panel.getByRole('button', { name: 'Show My Downloads' }).waitFor();
+          await page.evaluate(() => { (window as any).__downloads.refused = true; });
+          await panel.getByRole('button', { name: 'Show My Downloads' }).click();
+          await panel.getByText('Margin can’t see your downloads', { exact: true }).waitFor();
+          await panel.getByRole('button', { name: 'Open System Settings' }).click();
+          assert.ok(await page.evaluate(() => T.rtSent().some(([k]) => k === 'folderPrivacy')));
+          await page.evaluate(() => { (window as any).__downloads.refused = false; });
         }
         // Media, Arc's: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
         // thumbnail, its name as its tooltip; opened in its app, ⌘: shown in the Finder. Never a page from history.
@@ -303,13 +338,33 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.locator('input[type=search]').fill('clip');
         assert.equal(await tiles.count(), 1, 'search: only what matches');
         assert.equal(sent.filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, (await page.evaluate(() => (window as any).__media.sent)).filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, 'searching never reads the folders again');
+        // Back in it: the pictures there at once, while the folders are still being read again; a yes given is never asked
+        // for again; a folder macOS refused is said.
+        await page.evaluate(() => { const m = (window as any).__media; m.refused = ['Desktop']; m.hold = new Promise((done) => { m.go = done; }); });
+        await select('downloads');
+        await select('media');
+        await tiles.first().waitFor();
+        assert.equal(await panel.locator('.grid img').count(), 2, 'their thumbnails too');
+        assert.equal(await panel.getByText('Show Media from These Folders').count(), 0);
+        await page.evaluate(() => { const m = (window as any).__media; m.go(); m.hold = null; });
+        await panel.getByText('macOS isn’t letting Margin read Desktop.', { exact: true }).waitFor();
         await panel.getByText('Stop Showing').click();
         await panel.getByText('Show Media from These Folders').waitFor();
         await page.evaluate(() => T.rtSettings({ keepHistory: false }));
         await select('downloads');
-        await panel.getByText('Keep history is off.', { exact: true }).waitFor();
+        await panel.getByRole('button', { name: 'Pages You Downloaded From' }).click();
+        await panel.getByText('Keep history is off in Settings', { exact: false }).waitFor();
         await select('routing');
-        await panel.getByRole('switch').click();
+        assert.equal(await panel.locator('input[type=search]').evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true, 'a section chosen: its search has the keys');
+        // (The list drawn again as the rule changes: the switch keeps the keys.)
+        await panel.getByRole('switch').focus();
+        await page.keyboard.press('Space');
+        await page.evaluate(() => { const rt = (window as any).__rt as HarnessRt; const state = rt.mock.state as any; rt.mock.state = { ...state, airTraffic: [{ ...state.airTraffic[0], enabled: false }] }; rt.host.setState(rt.mock.state); });
+        await panel.locator('[role=switch][aria-checked=false]').waitFor();
+        assert.equal(await panel.getByRole('switch').evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true);
+        // Its space, changed on the row: the same rule, still off.
+        await panel.getByLabel('Space for news.example').selectOption('personal');
+        assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.pattern === 'news.example' && p.spaceId === 'personal' && p.enabled === false)));
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'toggleAirTrafficRule' && p.ruleId === 'rule-1')));
         await panel.getByLabel('Link pattern').fill('invalid host');
         await panel.getByText('Add rule').click();
@@ -318,6 +373,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByLabel('Destination space').selectOption('work');
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === '*.example.com')));
+        // A site that has a rule: moved, never refused.
+        await panel.getByLabel('Link pattern').fill('news.example');
+        await panel.getByText('Add rule').click();
+        assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === 'news.example')));
         const remove = panel.getByLabel('Remove news.example');
         const removed = () => page.evaluate(() => T.rtSent().some(([k,p]) => k === 'removeAirTrafficRule' && p.ruleId === 'rule-1'));
         await remove.click();

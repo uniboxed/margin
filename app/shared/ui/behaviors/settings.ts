@@ -5,24 +5,25 @@
 // `<m-for>` over `settingsForm.fields`; Margin keeps each in step with its
 // field (value, checked, options, bounds, disabled, placeholder) and saves
 // a change through the field's own rule, never the theme's. A shortcut
-// field records the next key combination pressed in it (Escape cancels;
-// a combination another shortcut has is refused with a word saying which),
-// and Margin's own shortcuts wait meanwhile (`ui.recording`).
+// field pressed (or Return on it) records the next key combination (Escape
+// cancels; what's wrong with one is said under the field), and Margin's own
+// shortcuts wait meanwhile: here (`ui.recording`) and the app's
+// (`keys.recording`). The page's search field is `settings-search`.
 import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, browserFixOf, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP } from '../settings-form.ts';
-import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
+import { saveField, saveThemeField, runField, undoOf, browserFixOf, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
-import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
+import { isAppKey } from '../../../../extension/shared/app-keys.ts';
 
 const NAMES: Set<string | undefined> = new Set(['setting-number', 'setting-toggle', 'setting-choice', 'setting-list', 'setting-shortcut', 'setting-color']); // (asked of any element's)
 // A colour well shows #rrggbb only: a theme's other colours show as their nearest it can.
 const wellColor = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : '#000000');
 
 type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo'> & {
-  readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'] } | null,
+  readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'], settingsTab?: NonNullable<Rt['vm']>['settingsTab'] } | null,
 };
 
 export function installSettings(rt: SettingsHost) {
@@ -35,18 +36,24 @@ export function installSettings(rt: SettingsHost) {
     const id = view.subjectOf(el as Element)?.id;
     return rt.vm?.settingsForm?.fields.find((f) => f.id === id) ?? null;
   };
+  const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win'; // (⌘ or Ctrl)
   const focused = () => (container as any).activeElement ?? doc.activeElement;
-  const status = (key: string, text: string, error = false) => rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } });
+  const status = (key: string, text: string | null, error = false) => rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } });
 
   function sync() {
     const root = view.rootElement();
     if (!root || !rt.vm?.settingsForm) return;
+    const search = searchField(), query = rt.vm.settingsTab?.query;
+    if (search && query != null && search.value !== query && (focused() !== search || !query)) search.value = query;
     for (const el of root.querySelectorAll('[m-input^="setting-"]')) {
       if (!isSetting(el)) continue;
       const f = fieldOf(el);
       if (!f) continue;
       const input = (el as any);
       if (input.disabled !== f.disabled) input.disabled = f.disabled;
+      // (Said as its name, then what it does, not as one long name: the row's label has both.)
+      if (input.getAttribute('aria-label') !== f.label) input.setAttribute('aria-label', f.label);
+      if ((input.getAttribute('aria-description') ?? '') !== f.note) input.setAttribute('aria-description', f.note);
       if (f.placeholder && input.placeholder !== f.placeholder) input.placeholder = f.placeholder;
       switch (nameOf(el)) {
         case 'setting-number':
@@ -57,10 +64,6 @@ export function installSettings(rt: SettingsHost) {
           break;
         case 'setting-toggle':
           if (input.checked !== f.checked) input.checked = f.checked;
-          if (f.id === 'instantHighlights' && input.getAttribute('aria-description') !== f.help) {
-            input.setAttribute('aria-description', f.help);
-            if (view.options.controlHints) input.dataset.help = f.help;
-          }
           break;
         case 'setting-choice': {
           const key = f.options.map((o) => `${o.id}=${o.label}`).join('\n');
@@ -82,8 +85,7 @@ export function installSettings(rt: SettingsHost) {
         case 'setting-shortcut':
           input.readOnly = true;
           input.classList.toggle('m-recording', f.recording);
-          if (!f.recording && input.value !== f.value) input.value = f.value;
-          if (f.recording && input.value) input.value = '';
+          { const shown = f.recording ? held : f.value; if (input.value !== shown) input.value = shown; }
           break;
         default: break;
       }
@@ -111,6 +113,9 @@ export function installSettings(rt: SettingsHost) {
     const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, rt.state?.settings);
     if (!request) { sync(); return false; } // back to what's saved
     void rt.host.send(request.type, request.payload);
+    // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
+    if (f?.id === 'defaultBrowser') sync();
+    if (f?.id === BROWSER_CHOICE) status(BROWSER_CHOICE, 'Done: new tabs in every space open in it. Tabs you already have stay in theirs.');
     // (Keep history turned off: nothing more is kept; what was is offered to clear, in Margin's prompt.)
     if (f?.id === 'keepHistory' && value === false && rt.host.clearHistory) rt.setUi({ prompt: clearHistoryPrompt(true) });
     return true;
@@ -123,40 +128,107 @@ export function installSettings(rt: SettingsHost) {
     if (name === 'setting-shortcut') return;
     save(el, name === 'setting-toggle' ? !!el.checked : el.value);
   });
-  // A shortcut field: recording while it has the focus.
-  rt.listen(container, 'focusin', (e: FocusEvent) => {
-    const el = e.target;
-    if (nameOf(el) !== 'setting-shortcut') return;
+  // A shortcut field: pressed, or Return or Space on it, it records the next combination. (Reached with Tab it only has
+  // the focus, so the keyboard goes on through the form.)
+  let held = ''; // the modifiers down meanwhile, as it shows them
+  const isShortcutField = (el: EventTarget | null) => nameOf(el) === 'setting-shortcut';
+  function record(el: EventTarget | null) {
     const f = fieldOf(el);
-    if (f) rt.setUi({ recording: f.id });
-  });
-  rt.listen(container, 'focusout', (e: FocusEvent) => {
-    if (nameOf(e.target) === 'setting-shortcut' && rt.ui.recording) rt.setUi({ recording: null });
-  });
+    if (!f || f.recording) return;
+    held = '';
+    const said = { ...(rt.ui.settingsStatus ?? {}) };
+    for (const id of Object.keys(said)) if (Object.hasOwn(SHORTCUT_FIELDS, id) || isAppKey(id)) delete said[id];
+    rt.setUi({ recording: f.id, settingsStatus: said });
+  }
+  function stop() {
+    held = '';
+    if (rt.ui.recording) rt.setUi({ recording: null });
+  }
+  function keep(el: Element, combo: string) {
+    if (rt.ui.settingsUndo?.shortcuts) rt.setUi({ settingsUndo: { ...rt.ui.settingsUndo, shortcuts: undefined } });
+    save(el, combo);
+    stop();
+  }
+  rt.listen(container, 'click', (e: MouseEvent) => { if (isShortcutField(e.target)) record(e.target); });
+  rt.listen(container, 'focusout', (e: FocusEvent) => { if (isShortcutField(e.target)) stop(); });
+  const win = doc.defaultView;
+  if (win) rt.listen(win, 'blur', stop);
+  const showHeld = (e: KeyboardEvent) => { held = shortcuts.held(e); sync(); };
+  rt.listen(container, 'keyup', (e: KeyboardEvent) => { if (rt.ui.recording && isShortcutField(e.target)) showHeld(e); }, true);
   // Capture phase, so recording wins over Margin's shortcuts themselves.
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     const el = (e.target as any);
-    if (!rt.ui.recording || nameOf(el) !== 'setting-shortcut') return;
+    if (!isShortcutField(el)) return;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (!rt.ui.recording) {
+      if (!plain || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return void record(el);
+    }
+    if (e.key === 'Tab' && plain) return void stop(); // on to the next field, as in any form
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.key === 'Escape') return void el.blur();
+    if (e.key === 'Escape') return void stop();
     const f = fieldOf(el);
     if (!f) return;
     // Delete (or Backspace), alone: one of Margin.app's keys off.
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.metaKey && !e.ctrlKey && !e.altKey && isAppKey(f.id)) {
-      status('shortcuts', SHORTCUT_HELP);
-      save(el, '');
-      return void el.blur();
+    if ((e.key === 'Backspace' || e.key === 'Delete') && plain) {
+      if (isAppKey(f.id)) return void keep(el, '');
+      return void status(f.id, 'This one can’t be turned off, only changed.', true);
     }
+    if (shortcuts.isModifier(e)) return void showHeld(e);
+    if (e.repeat) return;
+    const features = (rt.host.platform as { features?: Record<string, unknown> } | undefined)?.features;
     const combo = shortcuts.fromEvent(e);
-    if (!combo || !shortcuts.parse(combo)) return;
-    if (isAppKey(f.id) && appKeyValue(f.id, combo) == null) return void status('shortcuts', 'This one takes a digit with ⌘, ⌥ or ⌃: it stands for 1 to 9.', true);
-    const taken = shortcutTaken(f.id, combo, rt.state?.settings, (rt.host.platform as any)?.features?.shortcuts);
-    if (taken) return void status('shortcuts', taken, true);
-    status('shortcuts', SHORTCUT_HELP);
-    save(el, combo);
-    el.blur();
+    const wrong = combo ? shortcutWrong(f.id, combo, rt.state?.settings, features, macKeys())
+      : shortcuts.isKey(e.code) ? shortcutWrong(f.id, '', null, null, macKeys()) : 'That key can’t be used in a shortcut.';
+    if (wrong) return void status(f.id, wrong, true);
+    keep(el, combo!);
   }, true);
+
+  // The page's search field: what's typed finds settings in every category. ⌘F goes to it, Escape empties it.
+  const searchField = () => view.rootElement()?.querySelector<HTMLInputElement>('[m-input="settings-search"]') ?? null;
+  rt.listen(container, 'keydown', (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    const field = nameOf(e.target) === 'settings-search' ? e.target as HTMLInputElement : null;
+    if (field && e.key === 'Escape') {
+      e.preventDefault();
+      if (rt.ui.settingsSearch) rt.setUi({ settingsSearch: '' }); else field.blur();
+      return;
+    }
+    const command = macKeys() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (!command || e.altKey || e.shiftKey || e.code !== 'KeyF') return;
+    const to = searchField();
+    if (!to) return;
+    e.preventDefault();
+    to.focus({ preventScroll: true });
+    to.select();
+  });
+
+  // Another category (or another search) starts at its top; what could be put back goes with the page it was on.
+  let drawn: string | null = null;
+  function turned() {
+    const tab = rt.vm?.settingsForm ? rt.vm.settingsTab : null;
+    const now = tab ? (tab.searching ? `?${tab.query.trim()}` : tab.current.id) : null;
+    if (now === drawn) return;
+    const before = drawn;
+    drawn = now;
+    if (before == null) return;
+    if (rt.ui.settingsUndo) rt.setUi({ settingsUndo: null });
+    if (now == null) return void (rt.ui.settingsSearch && rt.setUi({ settingsSearch: '' }));
+    for (let el = view.rootElement()?.querySelector('m-settings') as Element | null | undefined; el; el = el.parentElement) {
+      if (el.scrollTop > 0) { el.scrollTop = 0; break; }
+    }
+  }
+
+  // The app's own keys (its hot keys, the menu's) wait while a combination is recorded, so pressing one reaches the page.
+  let told = false;
+  function tellKeys(on: boolean) {
+    if (told === on) return;
+    told = on;
+    rt.host.perform?.('keys.recording', { on });
+  }
 
   const acts = themeActs(rt);
 
@@ -175,7 +247,18 @@ export function installSettings(rt: SettingsHost) {
   }
 
   return {
-    afterRender() { sync(); askBrief(); },
+    afterRender() {
+      // (A field gone while it recorded, its page left: no focusout comes.)
+      if (rt.ui.recording && !rt.vm?.settingsForm?.fields.some((f) => f.id === rt.ui.recording)) stop();
+      sync();
+      askBrief();
+      turned();
+      tellKeys(!!rt.ui.recording);
+    },
+    onInput(name: string, value: string) {
+      if (name === 'settings-search') rt.setUi({ settingsSearch: String(value ?? '').slice(0, 100) });
+    },
+    destroy() { tellKeys(false); },
     /** A button of the form (settings.run). */
     run(id: string) {
       acts.pressed();
@@ -234,6 +317,8 @@ export function installSettings(rt: SettingsHost) {
         }
         return rt.dispatch('tab.activate', live?.id ?? mid, 'behavior');
       }
+      if (f?.disabled) return false;
+      if (f && id.startsWith(BRIEF_FORGET)) { rt.setUi({ prompt: forgetKeyPrompt(id.slice(BRIEF_FORGET.length), f.label) }); return true; }
       if (f && isBriefField(id)) {
         const ask = briefRequest(id);
         if (!ask) return false;
@@ -250,12 +335,13 @@ export function installSettings(rt: SettingsHost) {
       const fix = f ? browserFixOf(id) : null;
       if (fix) {
         const done = rt.host.perform?.('browser.fix', fix) === true;
-        status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Registering…' : 'Opened.') : 'Margin couldn’t do it here.');
+        status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
         return done;
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
-      const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);
+      const undo = rt.ui.settingsUndo ?? null;
+      const request = runField(f, (rt.host.platform as any)?.features?.shortcuts, undo);
       if (!request) return false;
       if (id === 'forgetPalette') {
         status('forgetPalette', 'Clearing…');
@@ -264,7 +350,9 @@ export function installSettings(rt: SettingsHost) {
         status('wakeAll', 'Waking…');
         void Promise.resolve(rt.host.send(request.type, request.payload)).then((woke) => status('wakeAll', wokeText(woke)));
       } else {
-        status('shortcuts', SHORTCUT_HELP);
+        // (What it takes away is kept, and its row offers it back; used, it's spent.)
+        const back = id === 'resetShortcuts' && undo?.shortcuts ? null : undoOf(id, rt.state?.settings, rt.state?.airTraffic);
+        rt.setUi({ settingsUndo: { ...undo, ...(id === 'resetShortcuts' ? { shortcuts: back?.shortcuts } : { rule: back?.rule }) } });
         void rt.host.send(request.type, request.payload);
       }
       return true;

@@ -61,7 +61,15 @@ test('ranked among the rows: an alias typed in full first of all; otherwise belo
   assert.equal(rankPalette(s, 'pin', ctx)[1].id, 'tab:8', 'then the tab, the top hit');
   const pint = rankPalette(s, 'pint', ctx);
   assert.equal(pint[0].id, 'tab:8', 'a tab\'s title typed from its start: the top hit');
-  assert.ok(ids(pint).indexOf('cmd:pin') > 1, 'not typed in full: Pin Tab (its letters in order) below it and the search');
+  assert.ok(!ids(pint).includes('cmd:pin'), 'Pin Tab has those letters in order, but not each at a word\'s start');
+  assert.ok(ids(rankPalette(s, 'nqt', ctx)).includes('cmd:quick-tab'), 'each letter starts one of its words');
+  for (const [typed, id] of [['print', 'cmd:pip'], ['find', 'cmd:pip'], ['quit', 'cmd:quick-tab'], ['news', 'cmd:add-split']]) {
+    assert.ok(!ids(rankPalette(s, typed, ctx)).includes(id), `${typed}: nothing to do with ${id}`);
+  }
+  // The everyday words.
+  for (const [typed, id] of [['reload', 'cmd:reload'], ['refresh', 'cmd:reload'], ['back', 'cmd:go-back'], ['forward', 'cmd:go-forward'], ['browser', 'cmd:settings-browser'], ['smart', 'cmd:settings-brief'], ['brief', 'cmd:settings-brief']]) {
+    assert.equal(rankPalette(s, typed, ctx)[0].id, id, typed);
+  }
   const settled = rankPalette(s, 'set', ctx);
   assert.equal(settled[0].id, 'tab:7', 'a tab typed from its title\'s start stays first');
   assert.ok(ids(settled).includes('cmd:settings'), 'Settings below it');
@@ -71,6 +79,14 @@ test('ranked among the rows: an alias typed in full first of all; otherwise belo
   const flip = rankPalette(s, 'flip split', ctx);
   assert.notEqual(flip[0].id, 'cmd:flip-split');
   assert.equal(flip.find((r) => r.id === 'cmd:flip-split')!.disabled, true);
+  // One that closes something: first with its words in full only, never for a few letters and Return.
+  for (const typed of ['cl', 'cle', 'clear', 'exit']) {
+    const rows = ids(rankPalette(s, typed, ctx));
+    assert.equal(rows[0], 'go', typed);
+    assert.ok(rows.includes('cmd:close-tab') || rows.includes('cmd:clear-today'), `${typed}: still listed`);
+  }
+  assert.equal(rankPalette(s, 'close', ctx)[0].id, 'cmd:close-tab');
+  assert.equal(rankPalette(s, 'clear tabs', ctx)[0].id, 'cmd:clear-today');
   const close = rankPalette(s, 'close', ctx).filter((r) => r.kind === 'command').map((r) => [r.id, r.disabled]);
   assert.deepEqual(close.slice(0, 1), [['cmd:close-tab', false]], 'the ones that run first: Close Tab');
 });
@@ -80,7 +96,7 @@ test('the Actions scope: commands only, all of them in the core\'s order with no
   const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
   assert.ok(all.every((r) => r.kind === 'command'));
   assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
-  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 6, 'every Settings category without a list of drawn ones');
+  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 8, 'every Settings category without a list of drawn ones');
   const typed = rankPalette(s, 'f', { ...ctx, site: ACTIONS_SCOPE });
   assert.ok(typed.length && typed.every((r) => r.kind === 'command'), 'one letter is enough there');
   assert.equal(rankPalette(s, 'new quick tab', { ...ctx, site: ACTIONS_SCOPE })[0].id, 'cmd:quick-tab');

@@ -1,0 +1,74 @@
+// What Margin says where a page or an app should be, and the one button that helps: its app has only minimized windows
+// (margin-core session/minimized.rs), its app or browser is open outside Margin (outside.rs), or it couldn't be shown
+// (failed.rs). The core says which and why (`why`, a code of failed.rs's); the words and the button are here, the same for
+// the page's card (runtime.ts) and for a split's pane's box (behaviors/split.ts), in every theme. Pure: no DOM.
+import type { PageBrowser } from './platform.ts';
+
+/** What the button does (runtime.ts `runCard`): the item asked for again, its window brought back or taken in, its browser asked to quit or shown, Settings › Browser, or what macOS has in the way opened. */
+export type CardAction = 'retry' | 'restore' | 'take' | 'quit' | 'show' | 'setup' | 'fix';
+export type PageCard = {
+  /** What happened, a line in the theme's own card. */
+  label: string,
+  /** What to do about it, or what it means, under that. */
+  detail: string,
+  button: string,
+  action: CardAction | null,
+  /** The browser it's about, and the core's why, for the button. */
+  browser: string | null, why: string,
+};
+export type CardFacts = {
+  state: 'minimized' | 'outside' | 'failed', name: string,
+  /** The browser of a page (null: an app). */
+  browser?: PageBrowser | null, why?: string | null,
+  /** The minimized window can be brought back. */
+  restorable?: boolean,
+  /** An app open outside is shown where it is, not taken in (host.ts `outsideActivates`). */
+  activates?: boolean,
+};
+
+/** The browser whose icon a loader or a card has (its bundle id); null: an app. */
+export const browserOfBundle = (browsers: readonly PageBrowser[] | undefined, bundleId: string | null | undefined): PageBrowser | null =>
+  (bundleId ? browsers?.find((b) => b.bundle === bundleId) ?? null : null);
+
+/** Under the loader once a browser is slow to answer. */
+export const slowWords = (browser: PageBrowser | null) => `${browser ? browser.name : 'This page'} is taking a while…`;
+
+export function pageCard({ state, name, browser = null, why, restorable = false, activates = false }: CardFacts): PageCard {
+  const code = why ?? '';
+  const card = (label: string, detail = '', button = '', action: CardAction | null = null): PageCard => ({ label, detail, button, action, browser: browser?.id ?? null, why: code });
+  const app = name || 'This app';
+  if (state === 'minimized') {
+    return restorable ? card(`${app} is minimized.`, '', 'Show it here', 'restore') : card(`${app} is minimized and can't be shown here.`);
+  }
+  if (state === 'outside') {
+    if (!browser) return card(`${app} is open outside Margin.`, '', activates ? 'Show on Desktop' : 'Open in Margin', 'take');
+    const b = browser.name;
+    if (code === 'quitting') return card(`Waiting for ${b} to quit…`, 'This page opens by itself then.');
+    if (code === 'asking') return card(`${b} is still open.`, 'It may be asking you something first.', `Show ${b}`, 'show');
+    // (What quitting it loses is always said: DECISIONS.md, 2026-11-26.)
+    return card(`${b} is open outside Margin.`, `To show this page here, ${b} has to quit and open again in Margin. Text you typed there and unfinished downloads are lost. Your tabs in Margin stay.`, `Quit ${b}`, 'quit');
+  }
+  const failed = (detail: string) => card(name ? `Couldn’t open “${name}”` : 'Couldn’t open it', detail, 'Try Again', 'retry');
+  const b = browser?.name ?? '';
+  switch (code) {
+    case 'accessibility': return card('Margin needs Accessibility to show your apps and pages.', 'In Privacy & Security › Accessibility, turn on Margin.', 'Open System Settings', 'fix');
+    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In Privacy & Security, allow Margin under System & App Protection Override.', 'Open System Settings', 'fix');
+    case 'off':
+      if (browser?.tabbed) return card(`Margin is turned off in ${b}.`, `Turn it on in ${b}’s Extensions settings, and this page opens.`, `Turn On in ${b}…`, 'fix');
+      return card(`Margin is turned off in ${b || 'your browser'}.`, 'Turn it on there to see its pages here.', `Set Up ${b || 'Browser'}…`, 'setup');
+    case 'missing': return card(`Margin isn’t added to ${b || 'your browser'} yet.`, 'Add it once to see its pages here.', `Set Up ${b || 'Browser'}…`, 'setup');
+    case 'question': return card(`${b || app} is asking you something.`, 'Answer it, and this page opens.', `Show ${b || app}`, 'retry');
+    case 'quit': return card(`${b || app} quit.`, '', 'Open Again', 'retry');
+    case 'closed': return card(name ? `“${name}” was closed` : 'It was closed', '', 'Open Again', 'retry');
+    case 'start': return failed(browser ? `${b} didn’t start.` : 'It didn’t start.');
+    case 'ended': return failed(browser ? `${b} quit while it was starting.` : 'It quit while it was starting.');
+    case 'window': return failed(browser ? `${b} didn’t open a window for it.` : 'It didn’t show a window.');
+    case 'silent': return failed(browser ? `${b} is open, but Margin in it didn’t answer.` : '');
+    case 'profile': return failed(`Open this space’s profile in ${b || 'your browser'} once first.`);
+    default: return failed('');
+  }
+}
+
+/** A split's pane kept without a window: its box's card (`why`: an outside browser's too). */
+export const paneCard = (name: string, browser: PageBrowser | null, why: string) =>
+  pageCard({ state: why === 'outside' || why === 'quitting' || why === 'asking' ? 'outside' : 'failed', name, browser, why: why === 'outside' ? null : why });

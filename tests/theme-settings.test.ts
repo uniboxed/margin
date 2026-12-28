@@ -68,15 +68,16 @@ test('the active theme\'s own settings, from its theme.json: Margin\'s inputs, i
   assert.equal(settingsFields({}, {}, { theme: { id: 'x', name: 'X', settings: {} } }).some((x) => x.id === 'themeSettings'), false, 'none: no heading');
 });
 
-test('the theme\'s own settings come after Margin\'s, right before the keyboard shortcuts: Margin\'s rows never sit under "Settings of …"', () => {
+test('the theme\'s own settings come after Margin\'s in Appearance, under a heading of their own: Margin\'s rows never sit under "Settings of …"', () => {
   const keys = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac; // (the core's: drawn once it said them)
   const ids = settingsFields({}, { importThemes: true, userThemes: LIST, shortcuts: keys }, { theme: THEME }).map((x) => x.id);
   const heading = ids.indexOf('themeSettings');
-  const shortcuts = ids.indexOf('shortcuts');
-  assert.ok(heading > 0 && shortcuts > heading, 'the heading before the shortcuts');
-  assert.ok(ids.slice(heading + 1, shortcuts).every((id) => id.startsWith('themeSetting:')), 'only the theme\'s rows between the two headings');
-  for (const id of ['theme', 'themeImport', 'removeTheme:mine', 'engine', 'archiveAfterHours', 'frameWhenHidden']) assert.ok(ids.indexOf(id) < heading, `${id} before the theme's own`);
-  assert.equal(ids[ids.indexOf('themeImport') - 1], 'theme', 'Import Theme… right under the theme choice');
+  const next = ids.indexOf('themesGroup');
+  assert.ok(heading > 0 && next > heading + 1, 'its heading, then the one of the themes added');
+  assert.ok(ids.slice(heading + 1, next).every((id) => id.startsWith('themeSetting:')), 'only the theme\'s rows between the two headings');
+  for (const id of ['theme', 'sidebarSide', 'frameWhenHidden', 'instantHighlights']) assert.ok(ids.indexOf(id) < heading, `${id} before the theme's own`);
+  assert.deepEqual(ids.slice(next + 1, next + 5), ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout'], 'adding one, then those added');
+  assert.ok(ids.indexOf('removeTheme:mine') > next);
 });
 
 test('saving a theme\'s own setting: updateThemeSettings for that theme only, checked against its spec', () => {
@@ -127,6 +128,13 @@ test('Remove asks first, in Margin\'s words around the theme\'s name', () => {
   assert.equal(p.id, 'remove-theme:mine');
   assert.equal(p.text, 'Remove “Mine”? Windows using it go back to Arcadia.');
   assert.deepEqual(p.actions.map((a) => a.id), ['remove', 'cancel']);
+  // (Margin.app's own window, a theme per space: which spaces change, to what, and what becomes of the theme.)
+  const says = (names: string[], entry: object = {}) => removePrompt('removeTheme:mine', [{ ...LIST[0], ...entry }], { names, next: 'Material' })!.text;
+  assert.equal(says(['Work']), 'Remove “Mine”? Work uses it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['Work', 'Studio']), 'Remove “Mine”? Work and Studio use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says(['A', 'B', 'C'], { linked: true }), 'Remove “Mine”? A, B and C use it and will change to Material. Its folder stays where it is.');
+  assert.equal(says([...'ABCDEF']), 'Remove “Mine”? 6 spaces use it and will change to Material. Margin’s copy is deleted.');
+  assert.equal(says([], { store: {} }), 'Remove “Mine”? You can get it again from the theme store.');
   assert.equal(removePrompt('removeTheme:arcadia', LIST), null);
   assert.equal(removePrompt('removeTheme:nope', LIST), null);
   assert.equal(removePrompt('theme', LIST), null);

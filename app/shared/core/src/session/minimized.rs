@@ -13,6 +13,7 @@ impl Core {
     /// click restores, and whether its window can be brought back.
     pub(crate) fn show_minimized(&self, item: &str, w: i64, target: &Value, restorable: bool) {
         let Some((name, app)) = self.card_name(item) else { return };
+        self.leave_margin_page(w);
         self.minimized.borrow_mut().insert(w, (item.to_string(), target.clone()));
         self.ports.set_minimized(w, Some(&name), Some(&app), restorable);
         let way = if restorable { "a click brings it back" } else { "it can't be brought back here" };

@@ -63,6 +63,11 @@ test('the minifier keeps what the browser would drop as it is: a stray `}` still
   assert.equal(minifyThemeCss('/* note */ .é::before { content: "→"; }'), '.é::before{content:"→"}\n');
 });
 
+test('a custom property\'s value is minified too: no space beside a comma, no 0 before a point; one that means something stays', () => {
+  assert.equal(minifyThemeCss('.a { --x: light-dark(rgb(0 0 0 / 0.5), #fff); --y: calc(100% - 0.25px); --z: ; margin: -0.5px; content: "0.5, a"; }'),
+    '.a{--x:light-dark(rgb(0 0 0 / .5),#fff);--y:calc(100% - .25px);--z: ;margin:-.5px;content:"0.5, a"}\n');
+});
+
 test('a pack\'s check (scripts/build.ts sameStyleSheet): comments, needless spaces and a block\'s last `;` may go; a token or a space that matters may not', () => {
   assert.equal(sameStyleSheet('a , b > c { color : red ; }\n/* x */\n@media (min-width: 1px) and (hover) { [d="e"] { f: g } }', 'a,b>c{color:red}@media(min-width:1px)and (hover){[d=e]{f:g}}'), null);
   assert.match(sameStyleSheet('a .b { c: d }', 'a.b{c:d}') ?? '', /space taken out/, 'a descendant combinator is a space');

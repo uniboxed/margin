@@ -31,7 +31,7 @@ fn the_entry_answers_as_library_js() {
     let v = |name: &str, args: &str| serde_json::from_str::<Value>(&call(name, args, &c)).unwrap();
     assert_eq!(v("nope", "[]"), json!({ "error": "no function nope" }));
     assert!(v("perform", "[").get("error").is_some(), "not JSON: an error");
-    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(60));
+    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(64));
     assert_eq!(
         v("perform", r#"[{}, "nothing", {}, {"now": 1}]"#),
         json!({ "value": { "ok": false, "error": "unsupported", "changes": [], "requests": [] } }),
@@ -806,4 +806,212 @@ fn easels_are_local_revision_checked_and_survive_a_restart() {
     assert_eq!(lib.perform("easel.delete", &list[0]).outcome.result["revision"], 2);
     assert_eq!(lib.perform("easel.list", &json!({})).outcome.result, json!([]));
     assert_eq!(lib.perform("easel.save", &board).outcome.result["error"], "conflict");
+}
+
+// ---- undo (actions/undo.rs) ---------------------------------------------------------------------------------------
+
+/// A space `a` (window 1 shows it) with an open pin, a pin that isn't open in a folder, a favorite that isn't open, a
+/// split of two, a tab and an app; a space `b`.
+fn full() -> (tempfile::TempDir, Rc<Library>) {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let web = json!({ "kind": "web", "browser": "safari", "profile": null });
+    let tab = |url: &str, order: u32, used: u32| json!({ "url": url, "title": url, "icon": "", "spaceId": "a", "order": order, "lastUsed": used, "selected": used == 9, "target": web });
+    let mut mail = tab("https://mail.example/inbox/5", 1, 5);
+    mail["pinnedBy"] = json!("p-mail");
+    let put = |c: &str, id: &str, value: Value| json!({ "collection": c, "id": id, "value": value });
+    lib.apply(
+        &[
+            put("spaces", "a", json!({ "name": "Home", "order": 0 })),
+            put("spaces", "b", json!({ "name": "Work", "order": 1 })),
+            put("windows", "1", json!({ "spaceId": "a" })),
+            put("folders", "f-read", json!({ "spaceId": "a", "name": "Read", "open": true, "pos": 1 })),
+            put("pins", "p-mail", json!({ "spaceId": "a", "url": "https://mail.example/", "title": "Mail", "folderId": null, "pos": 0, "target": web })),
+            put("pins", "p-book", json!({ "spaceId": "a", "url": "https://book.example/", "title": "Book", "customTitle": "My book", "folderId": "f-read", "pos": 0, "target": web })),
+            put("favorites", "fav-cal", json!({ "scope": "global", "url": "https://cal.example/", "title": "Calendar", "customTitle": "Days", "pos": 0, "target": web })),
+            put("tabs", "t-mail", mail),
+            put("tabs", "t-one", tab("https://one.example/", 2, 9)),
+            put("tabs", "t-two", tab("https://two.example/", 3, 7)),
+            put("tabs", "t-three", tab("https://three.example/", 4, 6)),
+            put("tabs", "t-app", json!({ "url": "app://com.example.notes", "title": "Notes", "icon": "", "spaceId": "a", "order": 5, "lastUsed": 1, "selected": false, "target": { "kind": "app", "bundleId": "com.example.notes", "name": "Notes" } })),
+            put("splits", "spv-1", json!({ "spaceId": "a", "axis": "horizontal", "panes": ["t-one", "t-two"], "ratios": [0.7, 0.3] })),
+        ],
+        1.0,
+    );
+    (dir, lib)
+}
+
+fn by_person(lib: &Library, action: &str, mut payload: Value) -> Performed {
+    payload["undo"] = json!({ "window": 1 });
+    let out = lib.perform(action, &payload);
+    assert!(out.outcome.ok, "{action}: {out:?}");
+    out
+}
+
+fn offered(lib: &Library) -> Option<Value> {
+    let state: Value = serde_json::from_str(&lib.state_text(None, "")).unwrap();
+    state.get("undo").cloned()
+}
+
+fn undo(lib: &Library) -> Performed {
+    let out = lib.perform("undo", &json!({ "windowId": 1 }));
+    assert!(out.outcome.ok, "{out:?}");
+    out
+}
+
+fn kinds(out: &Performed) -> Vec<(String, Value, Value)> {
+    let of = |r: &Request| {
+        (r["type"].as_str().unwrap().to_owned(), r["item"].clone(), r.get("next").cloned().unwrap_or(Value::Null))
+    };
+    out.outcome.requests.iter().map(of).collect()
+}
+
+#[test]
+fn a_clear_undone_as_one_with_its_split_its_app_and_its_order() {
+    let (_dir, lib) = full();
+    let was = lib.values();
+    let cleared = by_person(&lib, "clearToday", json!({ "windowId": 1 }));
+    assert_eq!(lib.live("tabs").keys().collect::<Vec<_>>(), ["t-mail"], "the pin's page stays, open as it was");
+    assert_eq!(lib.live("archive").len(), 3, "the pages are in the archive, the app isn't");
+    // The one in front first, its split whole, and the pin's page shown after them.
+    assert_eq!(
+        kinds(&cleared),
+        [
+            ("closeTab".into(), json!("t-one"), json!("t-mail")),
+            ("closeTab".into(), json!("t-app"), json!("t-mail")),
+            ("closeTab".into(), json!("t-three"), json!("t-mail")),
+            ("closeTab".into(), json!("t-two"), Value::Null),
+        ]
+    );
+    assert_eq!(cleared.outcome.requests[0]["whole"], json!(true));
+    assert_eq!(cleared.outcome.requests[3]["along"], json!("t-one"));
+    assert_eq!(cleared.outcome.requests[1]["target"]["bundleId"], json!("com.example.notes"), "each says what it is");
+    let said = offered(&lib).unwrap();
+    assert_eq!((&said["words"], &said["window"], &said["id"]), (&json!("Closed 4 Tabs"), &json!(1), &json!(1)));
+
+    // A title that came in since stays; everything else is as it was, and the page that was in front is shown.
+    lib.perform("updateItem", &json!({ "tabId": "t-mail", "title": "Inbox (3)" }));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-one"), Value::Null)]);
+    let now = lib.values();
+    for c in ["pins", "folders", "favorites", "splits", "archive", "windows"] {
+        assert_eq!(vectors::differ(&now[c], was.get(c).unwrap_or(&json!({}))), None, "{c}");
+    }
+    assert_eq!(now["tabs"]["t-mail"]["title"], json!("Inbox (3)"));
+    for id in ["t-one", "t-two", "t-three", "t-app"] {
+        assert_eq!(now["tabs"][id]["order"].as_f64(), was["tabs"][id]["order"].as_f64(), "{id}");
+    }
+    assert_eq!(offered(&lib), None, "nothing more to undo");
+    assert_eq!(undo(&lib).outcome.result, Value::Null);
+}
+
+#[test]
+fn a_page_opened_again_since_isnt_brought_back_twice() {
+    let (_dir, lib) = full();
+    by_person(&lib, "clearToday", json!({ "windowId": 1 }));
+    let again = lib.perform("restoreLastArchive", &json!({ "windowId": 1 }));
+    let url = lib.item("tabs", again.outcome.result["tabId"].as_str().unwrap()).unwrap()["url"].clone();
+    undo(&lib);
+    let same = lib.live("tabs").values().filter(|t| t["url"] == url).count();
+    assert_eq!((same, lib.live("tabs").len()), (1, 5));
+}
+
+#[test]
+fn what_isnt_open_comes_back_with_its_name_and_its_place() {
+    let (_dir, lib) = full();
+    let was = lib.values();
+    for (action, payload, words) in [
+        ("unpin", json!({ "pinId": "p-book" }), "Unpinned Tab"),
+        ("unpin", json!({ "pinId": "p-mail" }), "Unpinned Tab"),
+        ("removeFavorite", json!({ "favoriteId": "fav-cal" }), "Removed Favorite"),
+        ("deleteFolder", json!({ "folderId": "f-read" }), "Deleted Folder"),
+        ("deleteSpace", json!({ "spaceId": "a" }), "Deleted “Home”"),
+        ("moveTabToSpace", json!({ "tabId": "t-three", "spaceId": "b" }), "Moved to Work"),
+        ("moveToSpace", json!({ "folderId": "f-read", "spaceId": "b" }), "Moved to Work"),
+        ("closeTab", json!({ "tabId": "t-app" }), "Closed Notes"),
+        ("closeTab", json!({ "tabId": "t-three" }), ""),
+        ("moveTab", json!({ "tabId": "t-three", "nextTo": "t-app", "side": "before" }), ""),
+    ] {
+        by_person(&lib, action, payload.clone());
+        assert_eq!(offered(&lib).unwrap()["words"], json!(words), "{action} {payload}");
+        assert!(vectors::differ(&Value::Object(lib.values()), &Value::Object(was.clone())).is_some());
+        undo(&lib);
+        let mut now = lib.values();
+        let kept = |v: &mut Map<String, Value>| v.retain(|_, c| c.as_object().is_some_and(|c| !c.is_empty()));
+        kept(&mut now);
+        // (Each written once by the rules has every key: the ones the test left out are read as their defaults.)
+        let read = |v: &Map<String, Value>| {
+            let s = state::state_of(v, &AsciiCollation::new());
+            Value::Object(crate::library::values::values_of(&s, &Map::new()))
+        };
+        assert_eq!(vectors::differ(&read(&now), &read(&was)), None, "{action} {payload}");
+    }
+}
+
+#[test]
+fn archived_tabs_deleted_come_back_in_their_places() {
+    let (_dir, lib) = full();
+    lib.perform("clearToday", &json!({ "windowId": 1 }));
+    let was = lib.live("archive");
+    let one = was.keys().next().unwrap().clone();
+    by_person(&lib, "removeArchive", json!({ "archiveId": one }));
+    assert_eq!((lib.live("archive").len(), &offered(&lib).unwrap()["words"]), (2, &json!("Deleted Archived Tab")));
+    undo(&lib);
+    assert_eq!(vectors::differ(&Value::Object(lib.live("archive")), &Value::Object(was.clone())), None);
+    by_person(&lib, "removeArchive", json!({ "all": true }));
+    assert_eq!((lib.live("archive").len(), &offered(&lib).unwrap()["words"]), (0, &json!("Deleted 3 Archived Tabs")));
+    undo(&lib);
+    assert_eq!(vectors::differ(&Value::Object(lib.live("archive")), &Value::Object(was)), None);
+}
+
+#[test]
+fn a_pin_made_again_since_stays_the_only_one_at_its_address() {
+    let (_dir, lib) = full();
+    by_person(&lib, "unpin", json!({ "pinId": "p-mail" }));
+    lib.perform("pinTab", &json!({ "tabId": "t-one" }));
+    lib.perform("updateItem", &json!({ "tabId": "t-three", "url": "https://mail.example/" }));
+    let made = lib.perform("pinTab", &json!({ "tabId": "t-three" }));
+    assert!(made.outcome.result.is_string());
+    undo(&lib);
+    let at = lib.live("pins").values().filter(|p| p["url"] == "https://mail.example/").count();
+    assert_eq!(at, 1);
+}
+
+#[test]
+fn only_what_the_person_asked_for_is_offered_and_a_group_is_one_change() {
+    let (_dir, lib) = full();
+    assert!(lib.perform("closeTab", &json!({ "tabId": "t-three" })).outcome.ok);
+    assert_eq!(offered(&lib), None, "Margin's own close (the auto-archive's): never offered");
+    let was = lib.live("spaces");
+    for id in ["a", "b"] {
+        let mark = json!({ "window": 1, "words": "Colors used in every space", "group": "g" });
+        assert!(lib.perform("renameSpace", &json!({ "spaceId": id, "color": "#123456", "undo": mark })).outcome.ok);
+    }
+    assert_eq!(offered(&lib).unwrap()["words"], json!("Colors used in every space"));
+    undo(&lib);
+    assert_eq!(offered(&lib), None, "both at once");
+    for id in ["a", "b"] {
+        assert_eq!(lib.live("spaces")[id]["color"].as_str().unwrap_or(""), was[id]["color"].as_str().unwrap_or(""));
+    }
+    // By its id, a newer change left alone; one that's gone: nothing.
+    by_person(&lib, "unpin", json!({ "pinId": "p-book" }));
+    let id = offered(&lib).unwrap()["id"].clone();
+    by_person(&lib, "moveTab", json!({ "tabId": "t-app", "nextTo": "t-one", "side": "after" }));
+    assert_eq!(lib.perform("undo", &json!({ "windowId": 1, "id": id })).outcome.result, json!({ "id": id }));
+    assert!(lib.live("pins").contains_key("p-book"));
+    assert_eq!(lib.perform("undo", &json!({ "windowId": 1, "id": id })).outcome.result, Value::Null);
+    assert_eq!(offered(&lib).unwrap()["words"], json!(""), "the newer one still there");
+}
+
+#[test]
+fn a_split_undone_shows_what_was_in_front_before_it() {
+    let (_dir, lib) = full();
+    by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    by_person(&lib, "addToSplit", json!({ "windowId": 1, "tabId": "t-mail" }));
+    assert_eq!(offered(&lib).unwrap()["words"], json!("Moved out of Pinned"));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
+    assert!(lib.live("pins").contains_key("p-mail"));
+    assert_eq!(lib.item("tabs", "t-mail").unwrap()["pinnedBy"], json!("p-mail"));
+    assert_eq!(lib.live("splits").len(), 1, "the split there was before");
 }

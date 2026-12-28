@@ -136,7 +136,7 @@ test('Margin\'s own page and panels in a theme\'s color scheme: none chosen, the
   const two = (v: string) => { const [, a, b] = /light-dark\((#\w+),(#\w+)\)/.exec(v)!; return [a, b].map((x) => hexToRgb(x.length === 4 ? x.replace(/\w/g, '$&$&') : x)!); };
   for (const id of PACKAGE_THEMES) for (const c of ownOptions(id).find((o) => o.id === 'palette')?.choices ?? []) {
     if (!c.paint) continue;
-    const p = at(id, c.value!), [paper, ink, surface, key] = [p['--paper'], p['--ink'], p['--surface'], p['--key']].map((v) => two(v!));
+    const p = at(id, c.value!), [paper, ink, surface, key] = [p['--m-paper'], p['--m-ink'], p['--m-surface'], p['--m-key']].map((v) => two(v!));
     for (const [i, mode] of ['light', 'dark'].entries()) {
       for (const on of [paper[i], surface[i]]) {
         assert.ok(contrast(ink[i], on) >= 7, `${id} ${c.value} ${mode}: words ${contrast(ink[i], on)}`);

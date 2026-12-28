@@ -25,7 +25,7 @@ use super::start::StartScreen;
 use crate::geometry::{Rect, cg};
 use crate::host::layout::Role as HostRole;
 use crate::hosted_browser::Role;
-use crate::json;
+use crate::json::{self, Object};
 
 /// A profile's preview card (HostedPeek `PeekCard`): attached to a Margin window, over its opener.
 #[derive(Clone, Debug)]
@@ -352,13 +352,16 @@ pub struct State {
     pub pane_loading_at: Option<(i64, String)>,
     /// The card whose window's first open is under way (its own loader, never the page card's).
     pub card_loading: Option<String>,
-    /// The loading bar: the engine's slow step now (its host), the tabs each profile's copy says are loading in its
-    /// hosted window, and what each Margin window was told last.
+    /// The loading bar: the engine's slow step now (its host), the tabs each profile's copy says are loading in each of
+    /// its windows, and what each Margin window was told last.
     pub app_loading: Option<String>,
-    pub copy_loading: BTreeMap<String, BTreeSet<i64>>,
+    pub copy_loading: BTreeMap<(String, i64), BTreeSet<i64>>,
     pub loading_said: BTreeMap<i64, Vec<i64>>,
     /// The Margin window each standing push was last given to (with something in it).
     pub standing_to: BTreeMap<String, i64>,
+    /// What plays in each window of each profile's copy (its last `media` push's sources): the mini player's are all of
+    /// them together (route.rs `tell_media`).
+    pub media: BTreeMap<(String, i64), Vec<Object>>,
     /// The UI's numbers for open items (it takes only numbers for open tabs), this session's, given in order of first
     /// use, and back.
     pub numbers: BTreeMap<String, i64>,

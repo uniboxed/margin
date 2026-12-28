@@ -953,8 +953,8 @@ fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
     // (Tirth, 2026-12-07: an app the person has open with a window of theirs: the page area says so, with Open in
     // Margin; nothing taken until then.)
     let mut p = Page::new(0.12, "x");
-    assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes")));
-    assert!(!p.set_outside(Some("Notes"), Some("com.apple.Notes")), "nothing new");
+    assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes"), None));
+    assert!(!p.set_outside(Some("Notes"), Some("com.apple.Notes"), None), "nothing new");
     assert!(matches!(p.settle(1.0), Settled::Applied(Applied { changed: true, shown: false })));
     assert_eq!((p.state(), p.loader(), p.loader_app()), (PageState::Outside, Some("Notes"), Some("com.apple.Notes")));
     assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageState\":\"outside\""));
@@ -967,16 +967,45 @@ fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
     p.set_minimized(None, None, false);
     p.settle(2.0);
     assert_eq!(p.state(), PageState::Outside);
-    assert!(p.set_outside(None, None));
+    assert!(p.set_outside(None, None, None));
     p.settle(2.5);
     assert_eq!(p.state(), PageState::Empty);
     // Its Open in Margin clicked (the item shown again): the loader at once, no grace, as from the other cards.
-    p.set_outside(Some("Notes"), None);
+    p.set_outside(Some("Notes"), None, None);
     p.settle(3.0);
     p.set_hosting(true);
     p.set_showing(Some("Notes"), None, Pace::Usual);
     assert!(matches!(p.settle(3.1), Settled::Applied(_)));
     assert_eq!(p.state(), PageState::Loading);
+}
+
+#[test]
+fn an_item_that_couldnt_be_shown_has_its_card_and_why() {
+    let mut p = Page::new(0.12, "x");
+    assert!(p.set_failed(Some("Notes"), Some("com.apple.Notes"), Some("window")));
+    assert!(!p.set_failed(Some("Notes"), Some("com.apple.Notes"), Some("window")), "nothing new");
+    assert!(matches!(p.settle(1.0), Settled::Applied(Applied { changed: true, shown: false })));
+    assert_eq!((p.state(), p.loader(), p.card_why()), (PageState::Failed, Some("Notes"), Some("window")));
+    let hello = p.hello(&hello::HelloFacts::default());
+    assert!(hello.contains("\"pageState\":\"failed\"") && hello.contains("\"pageWhy\":\"window\""));
+    // Another why alone is news; the outside card, which knows better, comes first, with a why of its own.
+    assert!(p.set_failed(Some("Notes"), Some("com.apple.Notes"), None));
+    assert!(matches!(p.settle(1.5), Settled::Applied(Applied { changed: true, .. })));
+    assert_eq!(p.card_why(), None);
+    p.set_outside(Some("Chrome"), None, None);
+    p.settle(2.0);
+    assert_eq!((p.state(), p.card_why()), (PageState::Outside, None));
+    p.set_outside(Some("Chrome"), None, Some("quitting"));
+    assert!(matches!(p.settle(2.1), Settled::Applied(Applied { changed: true, .. })), "what its quit waits for");
+    assert!(p.state_message().contains("\"why\":\"quitting\""));
+    p.set_outside(None, None, None);
+    // Its Try Again (the item shown again): the loader at once, no grace, and no why with it.
+    p.settle(3.0);
+    assert_eq!(p.state(), PageState::Failed);
+    p.set_hosting(true);
+    p.set_showing(Some("Notes"), None, Pace::Usual);
+    assert!(matches!(p.settle(3.1), Settled::Applied(_)));
+    assert_eq!((p.state(), p.card_why()), (PageState::Loading, None));
 }
 
 #[test]

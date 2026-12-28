@@ -42,11 +42,14 @@ const frontOf = (state: AnyState, windowId: number | null) =>
 // Whether the state still has the row: an open tab by its id (or, in Margin.app, by its item's: `mid`), a Margin tab.
 const hasRow = (state: AnyState, id: RowId) => (typeof id === 'number' ? !!state?.tabs?.[id] : !!state?.keptTabs?.[id] || Object.values(state?.tabs ?? {}).some((t: any) => t?.mid === id));
 
+const isFront = (state: AnyState, id: RowId, windowId: number | null) => {
+  const front = frontOf(state, windowId);
+  return !!front && (front.id === id || front.mid === id);
+};
 // The row in front after `id` closes when it's the row in front, as Margin's core picks it (the state's `picks`:
 // margin-core library/picks.rs `after_close`, ui/picks.ts); null when it isn't, or the state doesn't say.
 const nextAfter = (state: AnyState, id: RowId, windowId: number | null): RowId | null => {
-  const front = frontOf(state, windowId);
-  return front && (front.id === id || front.mid === id) ? afterCloseRow(state, front.id, windowId) : null;
+  return isFront(state, id, windowId) ? afterCloseRow(state, id, windowId) : null;
 };
 
 export function createIntents({ now = Date.now, onChange = () => {} }: { now?: () => number, onChange?: () => void } = {}) {
@@ -92,11 +95,11 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
     list: () => list.map((i) => ({ ...i })),
     /**
      * A row closed (`tab.close`): drawn gone at once. `id`: the row's (an open tab's number, a Margin tab's string).
-     * `state`: the state as drawn, for the row in front next.
+     * `state`: the state as drawn, for the row in front next. `after`: that row, when it closes with others (Clear).
      */
-    close(id: RowId, state: AnyState, windowId: number | null, request?: Promise<unknown> | null) {
+    close(id: RowId, state: AnyState, windowId: number | null, request?: Promise<unknown> | null, after?: RowId | null) {
       if (list.some((i) => i.kind === 'close' && i.id === id)) return;
-      const intent: Close = { kind: 'close', id, windowId, at: now(), answeredAt: null, next: nextAfter(state, id, windowId), gone: false };
+      const intent: Close = { kind: 'close', id, windowId, at: now(), answeredAt: null, next: after === undefined ? nextAfter(state, id, windowId) : isFront(state, id, windowId) ? after : null, gone: false };
       list.push(intent);
       // (A close's answer is nothing on success: only a rejection says it failed.)
       follow(intent, request, () => false);

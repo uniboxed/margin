@@ -179,7 +179,7 @@ private func pipPresenceFront() {
     }
 
     // Its place kept for the next one: its page's word kept as said, and given back in its `hello`.
-    let suite = "margin.tests.pip.\(UUID().uuidString)"
+    let suite = testSuite("pip")
     pip.defaults = UserDefaults(suiteName: suite)
     pip.pageSaid("place", ["place": ["area": [0, 25, 1512, 870], "corner": "tl", "at": ["x": 300, "y": 40], "width": 520]])
     let hello = pip.pageHello()

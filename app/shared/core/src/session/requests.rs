@@ -354,6 +354,14 @@ impl Core {
                 }
                 self.show(item, r.url(), r.target(), r.window()).await;
             }
+            // (The page's address edited, ⌘L: its own tab goes there, then it's shown, as a reset's.)
+            "navigateTab" => {
+                let (Some(item), Some(url)) = (r.item(), r.url()) else { return };
+                self.go_to(item, url).await;
+                if !self.overtaken(item, r.window()) {
+                    self.show(item, Some(url), r.target(), r.window()).await;
+                }
+            }
             "openPin" => self.open_by(r, By::Pin, false).await,
             "resetPin" => self.open_by(r, By::Pin, true).await,
             "openFavorite" => self.open_by(r, By::Favorite, false).await,
@@ -393,8 +401,7 @@ impl Core {
                 windows.sort_unstable();
                 if next.is_none() {
                     for &w in &carded {
-                        self.clear_outside(w);
-                        self.clear_minimized(w);
+                        self.clear_cards(w);
                     }
                 }
                 // (A split's pane not focused: the window showing the split shows it again without it, its focus kept;
@@ -497,17 +504,14 @@ impl Core {
                 };
                 self.note(format!("{item}: the mini player's {command}: {how}"));
             }
-            "clearToday" => {
-                // (`as? [String]`: a list of strings only.)
-                let items: Vec<String> = json::array(r.body.get("items"))
-                    .filter(|l| l.iter().all(Value::is_string))
-                    .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
-                    .unwrap_or_default();
-                for item in items {
-                    self.close(&item, None).await;
-                }
-            }
             other => self.note(format!("{other}: nothing to host")),
+        }
+    }
+
+    /// An open item's own tab to `url` (not open: nothing, its show opens it there).
+    async fn go_to(&self, item: &str, url: &str) {
+        if let Some(p) = self.open_item(item).and_then(|o| o.profile) {
+            self.tell(&p, "hostNavigate", object(json!({ "itemId": item, "url": url }))).await;
         }
     }
 
@@ -521,8 +525,8 @@ impl Core {
         if let Some(item) = r.item() {
             // (A reset's tab back at its address whatever comes next; then, as an open, not shown when another item was
             // asked for in its window since: Tirth, 2026-11-23.)
-            if reset && let Some(p) = self.open_item(item).and_then(|o| o.profile) {
-                self.tell(&p, "hostNavigate", object(json!({ "itemId": item, "url": url }))).await;
+            if reset && let Some(url) = url {
+                self.go_to(item, url).await;
             }
             if self.overtaken(item, r.window()) {
                 return;
@@ -551,6 +555,10 @@ impl Core {
             }
             return;
         };
+        // (Asked for, as an item there already is by its request: else its show had no card if nothing came of it.)
+        if let Some(w) = self.ports.window(r.window()).filter(|w| self.requested_in(*w).is_none()) {
+            self.set_requested(w, Some(&item));
+        }
         self.show(&item, url, r.target(), r.window()).await;
     }
 
@@ -564,10 +572,13 @@ impl Core {
         };
         // (The preview card there hides with its opener: this show lays the item out alone.)
         self.card_leaving(w, Some(item));
-        // (Shown or not, it's no longer one asked for: a failure draws the item shown before in front again.)
+        // (Shown or not, it's no longer one asked for: a failure has its card, failed.rs.)
         let drawn = Cell::new(false);
+        let its = (w, item.to_string());
+        self.failing.borrow_mut().remove(&its);
         self.show_in(w, item, url, target, &drawn).await;
         self.arrived(w, item).await;
+        let failing = self.failing.borrow_mut().remove(&its);
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);
             // (Not shown: the window settled now it's no longer asked for (`settle_hosting` waits while an item asked
@@ -575,6 +586,9 @@ impl Core {
             // minimized windows: minimized.rs) takes it off hosting, its page drawing the card. The Windows session,
             // 2026-12-03: picked from the palette, it kept hosting and the card was never drawn.)
             if self.shown_in(w).as_deref() != Some(item) {
+                if !self.left_since(w) {
+                    self.show_ended(w, item, failing).await;
+                }
                 self.settle_hosting();
                 // (Given up for the window in use now: asked for again once this one is in front.)
                 if self.left_since(w) && self.card_item(w).is_none() && self.ports.window(Some(w)).is_some() {
@@ -649,17 +663,25 @@ impl Core {
                     } else if !self.options.borrow().any_browser_profile {
                         return self.note(format!("{item}: no {browser} profile"));
                     }
-                    let space = self.space_of_item(item);
                     let hosts = self.hosts_asked.get();
                     let ended = || self.wait_ended(w, hosts, self.show_gone(w, item).is_some());
-                    match self.browser_copy(&browser, &named, space.as_deref(), &ended).await {
+                    let linked = self.ports.profiles(&browser);
+                    if linked.is_empty() || !(named.is_empty() || linked.contains(&named)) {
+                        self.starts_for(w, item, &browser);
+                    }
+                    let copy = self.browser_copy(&browser, &named, &ended).await;
+                    if !matches!(copy, BrowserCopy::Linked(_)) && !self.superseded(w, item) {
+                        self.showing(w, None, None, Pace::Usual); // (its start's loader)
+                    }
+                    match copy {
                         BrowserCopy::Linked(p) => {
                             its(&p);
                             p
                         }
                         BrowserCopy::Outside => return self.browser_outside(w, item).await,
                         BrowserCopy::Ended(Ended::Elsewhere) => return self.waits_for_front(w, item),
-                        BrowserCopy::Unlinked | BrowserCopy::Ended(Ended::Overtaken) => return,
+                        BrowserCopy::Unlinked(why) => return self.failing(w, item, Some(why)),
+                        BrowserCopy::Ended(Ended::Overtaken) => return self.failing(w, item, None),
                     }
                 };
                 // (A browser whose items each have a window of their own: this item's.)
@@ -730,14 +752,16 @@ impl Core {
             }
         }
         // (Shown: a card the window drew goes (an app's show took it off as it began, `host`; Margin's own page's here).)
-        self.clear_outside(w);
-        self.clear_minimized(w);
+        self.clear_cards(w);
         // (Another item shown: Margin's own page this window showed goes. Only now: a show that failed leaves it.)
         if !margin && self.margin_page(w).is_some() {
             self.set_margin_page_of(w, None);
             self.ports.set_margin_page(w, None);
         }
         self.set_shown(w, Some(item));
+        if !margin && self.start(|s| s.startup == super::start::Startup::Done) {
+            self.ask_default_browser(Some(w));
+        }
         self.set_layout_of(w, None); // (one item shown: the engine laid it out alone)
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);
@@ -1034,6 +1058,7 @@ impl Core {
         self.close_window(Some(&p), window_id).await;
         self.set_open(item, None);
         self.set_safari_tab(item, None);
+        self.copy_window_gone(&p, window_id);
         self.showing_at.borrow_mut().remove(item);
     }
 
@@ -1362,20 +1387,25 @@ impl Core {
     }
 
     /// An installed app picked (`app.open`) in a Margin window (None: the front one): an item of the window's space
-    /// (the one it has for that app, else a new one), then shown. Safari: a new web item; Chrome and Edge: nothing.
+    /// (the one it has for that app, else a new one), then shown. A browser Margin opens pages in: a new page there.
     pub(crate) async fn open_app(&self, bundle: &str, window: Option<i64>) {
-        if crate::shortcuts::is_chromium_bundle(bundle) {
-            return self.note(format!("{bundle}: Chrome and Edge aren't hosted yet"));
-        }
         let Some(w) = self.ports.window(window) else { return self.note(format!("{bundle}: no Margin window")) };
         if bundle.to_lowercase() == OWN_APP {
             // Margin picked inside Margin: never hosted in itself. A surprise instead, as a new web item.
             self.perform("newTab", object(json!({ "windowId": w, "url": OWN_APP_SURPRISE, "title": "Margin" })));
             return self.note("Margin picked in its own palette: the surprise".into());
         }
-        if self.options.borrow().safari_bundles.iter().any(|b| b == bundle) {
-            // Safari itself: a new web item, in the space's Safari profile.
-            self.perform("newTab", object(json!({ "windowId": w, "url": "about:blank", "title": "New Tab" })));
+        let safari = || self.options.borrow().safari_bundles.iter().any(|b| b == bundle).then_some(browsers::DEFAULT);
+        if let Some(browser) = browsers::of_mac_bundle(bundle).map(|b| b.id).or_else(safari) {
+            // A new page in that browser, whichever the space's own is: in the space's profile when it's the same one,
+            // else in the browser's default.
+            let mut payload = object(json!({ "windowId": w, "url": "about:blank", "title": "New Tab" }));
+            let space = self.space_of_window(w).and_then(|id| self.library.item("spaces", &id)).unwrap_or(Value::Null);
+            let its = space.get("browser").and_then(Value::as_str).unwrap_or(browsers::DEFAULT);
+            if its != browser {
+                payload.insert("target".into(), Target::Web { browser: browser.into(), profile: None }.json());
+            }
+            self.perform("newTab", payload);
             return;
         }
         let space = self.space_of_window(w).or_else(|| self.spaces().into_iter().next().map(|(id, _)| id));

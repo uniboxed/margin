@@ -44,10 +44,11 @@
 //   its frames and dividers (no `m-moving`: Margin.app keeps the layout before out of sight), each pane still loading
 //   its own loader, opaque, gone pane by pane as each window is let through. The theme styles it (`m-pane-loader`).
 // - A pane kept in the split whose window didn't open (Margin.app's `paneUnopened`: Safari slow at a launch, its app not
-//   starting; Tirth 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's word in it
-//   (`<m-pane-unopened>`: "Couldn’t open …" and a Try Again button, `<m-pane-retry>`), which takes the pointer
-//   (`hitRects`). Pressed (or Enter, Space), the pane is picked (`split.focus`): the split shown again, its window asked
-//   again under its own loader. The other panes stay at their boxes, shown and usable.
+//   starting; Tirth 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's card in it
+//   (`<m-pane-unopened>`: what happened, `<m-pane-label>`, what to do, `<m-pane-detail>`, and its one button,
+//   `<m-pane-retry>`: ui/page-card.ts, by the pane's `paneWhys`), which takes the pointer (`hitRects`). Try Again pressed (or
+//   Enter, Space), the pane is picked (`split.focus`): the split shown again, its window asked again under its own loader.
+//   The other panes stay at their boxes, shown and usable.
 // - A pane narrower or lower than its app (its window at its own minimum, the rest past the display's edge, under the
 //   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
 //   (`<m-pane-open m-edge>`: across, right for a pane at the page's end and left for any other; down, always the bottom),
@@ -76,6 +77,8 @@ import { letGoWords, type ViewModel } from '../view-model.ts';
 import { maxPanes, paneLeast, splitWith, type PaneLeast } from '../picks.ts';
 import { appIcon, type InstalledApp } from '../../../../extension/shared/apps.ts';
 import { checkIconUrl } from '../sanitize.ts';
+import { paneCard, type PageCard } from '../page-card.ts';
+import { DEFAULT_BROWSER } from '../platform.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
 /** No least size known (a state from before the core said it): panes laid out from nothing up. */
@@ -403,7 +406,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, paneTiles?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], paneOpens?: { item: string, need: [number, number] } | null, hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, paneTiles?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], paneWhys?: Record<string, string>, paneOpens?: { item: string, need: [number, number] } | null, hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -545,6 +548,7 @@ export function installSplit(rt: Rt) {
       el.appendChild(doc.createElement('m-pane-label'));
       p.appendChild(el);
     }
+    rt.followScheme(el, rt.loaderScheme(bundleId));
     const label = el.querySelector('m-pane-label')!;
     // (The keys an app reads as it starts held: its words say to let go of them, the start waits for them.)
     const text = letGoWords(host().keysHeld, name) ?? (name ? `Opening ${name}…` : 'Opening…');
@@ -556,11 +560,19 @@ export function installSplit(rt: Rt) {
     if (src) { if (!el.hasAttribute('m-with-icon')) el.setAttribute('m-with-icon', ''); } else if (el.hasAttribute('m-with-icon')) el.removeAttribute('m-with-icon');
   }
 
-  // A pane kept in the split whose window didn't open (`name`: its title or app; null: it opened, or is opening):
-  // Margin's word in its box and a Try Again button (Margin's elements, its words, never markup of the item's).
-  function unopened(p: HTMLElement, name: string | null) {
+  // A pane kept in the split whose window didn't open (null: it opened, or is opening): Margin's card in its box, as the
+  // page's own (ui/page-card.ts: what happened, what to do, one button; Margin's elements, its words, never markup of the
+  // item's).
+  const paneCards = new WeakMap<Element, PageCard>();
+  // The browser a pane is a page of; null: an app.
+  const browserOf = (tabId: number | string) => {
+    const tab = rt.state?.tabs?.[tabId as number] as { url?: string, browser?: string } | undefined;
+    if (!tab || /^app:/i.test(tab.url ?? '')) return null;
+    return rt.host.platform.browsers?.find((b) => b.id === (tab.browser || DEFAULT_BROWSER)) ?? null;
+  };
+  function unopened(p: HTMLElement, card: PageCard | null) {
     let el = [...p.children].find((c) => c.localName === 'm-pane-unopened') as HTMLElement | undefined;
-    if (name == null) {
+    if (!card) {
       if (p.hasAttribute('m-unopened')) p.removeAttribute('m-unopened');
       el?.remove();
       return;
@@ -570,16 +582,18 @@ export function installSplit(rt: Rt) {
       el = doc.createElement('m-pane-unopened');
       el.setAttribute('role', 'status');
       el.appendChild(doc.createElement('m-pane-label'));
+      el.appendChild(doc.createElement('m-pane-detail'));
       const retry = doc.createElement('m-pane-retry');
       retry.setAttribute('role', 'button');
       retry.setAttribute('tabindex', '0');
-      retry.textContent = 'Try Again';
       el.appendChild(retry);
       p.appendChild(el);
     }
-    const label = el.querySelector('m-pane-label')!;
-    const text = name ? `Couldn’t open “${name}”` : 'Couldn’t open this pane';
-    if (label.textContent !== text) label.textContent = text;
+    paneCards.set(p, card);
+    for (const [name, text] of [['m-pane-label', card.label], ['m-pane-detail', card.detail], ['m-pane-retry', card.button]]) {
+      const part = el.querySelector(name)!;
+      if (part.textContent !== text) part.textContent = text;
+    }
   }
 
   // A divider as the band above a Safari pane (in a column): `m-band`, at least the toolbar's height, the pane's name in
@@ -874,7 +888,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), paneBars() ? barOf() : 0, floorsKey(split, el)]);
+      kept, host().paneWhys ?? null, rt.host.systemDark ?? null, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), paneBars() ? barOf() : 0, floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -932,7 +946,7 @@ export function installSplit(rt: Rt) {
       // (Its window opening beside the panes shown, or the split's panes covered while its windows come: its loader.)
       const loading = opening && opening.item === id ? opening : cover.find((c) => c.item === id) ?? null;
       loader(p, loading ? loading.name : null, loading?.bundleId ?? null);
-      unopened(p, !loading && kept.includes(id) ? (pane.title || pane.host || '') : null);
+      unopened(p, !loading && kept.includes(id) ? paneCard(pane.title || pane.host || '', browserOf(pane.tabId), host().paneWhys?.[id] ?? '') : null);
       const clip = maskClip(edges.get(id) ?? { top: true, right: true, bottom: true, left: true });
       if (p.style.getPropertyValue('--m-pane-clip') !== clip) p.style.setProperty('--m-pane-clip', clip);
     }
@@ -1110,28 +1124,34 @@ export function installSplit(rt: Rt) {
     e.stopPropagation();
     set(split, at.path, equalRatios(node.kids.length));
   });
-  // A kept pane's Try Again: the pane picked, the split shown again (its window asked again).
+  // A kept pane's button: Try Again picks the pane, the split shown again (its window asked again); another its card's own.
+  const press = (pane: Split['panes'][number], el: Element) => {
+    const again = () => { rt.dispatch('split.focus', pane.tabId, 'behavior'); };
+    const card = paneCards.get(el);
+    if (card) rt.runCard(card, again); else again();
+  };
   const retryOf = (target: EventTarget | null) => {
     const r = (target as Element | null)?.closest?.('m-pane-retry');
     const p = r?.parentElement?.parentElement;
     const split = shown();
     if (!r || !p || p.localName !== 'm-pane' || !page()?.contains(p) || !split) return null;
-    return paneById(split, p.getAttribute('m-pane-id') ?? '');
+    const pane = paneById(split, p.getAttribute('m-pane-id') ?? '');
+    return pane ? { pane, el: p } : null;
   };
   rt.listen(rt.container, 'click', (e: MouseEvent) => {
-    const pane = e.button === 0 ? retryOf(e.target) : null;
-    if (!pane) return;
+    const at = e.button === 0 ? retryOf(e.target) : null;
+    if (!at) return;
     e.preventDefault();
     e.stopPropagation();
-    rt.dispatch('split.focus', pane.tabId, 'behavior');
+    press(at.pane, at.el);
   }, true);
   rt.listen(rt.container, 'keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const pane = retryOf(e.target);
-    if (!pane) return;
+    const at = retryOf(e.target);
+    if (!at) return;
     e.preventDefault();
     e.stopPropagation();
-    rt.dispatch('split.focus', pane.tabId, 'behavior');
+    press(at.pane, at.el);
   }, true);
   rt.listen(rt.container, 'keydown', (e: KeyboardEvent) => {
     const at = dividerAt(e.target);

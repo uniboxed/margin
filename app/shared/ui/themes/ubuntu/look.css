@@ -1,0 +1,31 @@
+/* Ubuntu's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.ubuntu {
+  --space-default: #e95420;
+  --k-font: system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #fafafa;
+  --k-base-dark: #2c2c2c;
+  --k-own: 0%;
+  --k-accent: light-dark(#d33e00, #fe6837);
+  --k-fg: light-dark(#3d3d3d, #ffffff);
+  --k-muted: light-dark(#5f5f5f, #c4c4c4);
+  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
+  --k-active: light-dark(#e4e4e4, #454545);
+  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
+  --k-line: light-dark(#cccccc, #454545);
+  --k-field: light-dark(#ffffff, #383838);
+  --k-field-hover: light-dark(#ffffff, #383838);
+  --k-surface: light-dark(#ffffff, #383838);
+  --k-surface-fg: light-dark(#3d3d3d, #ffffff);
+  --k-surface-muted: light-dark(#5f5f5f, #c4c4c4);
+  --k-select: light-dark(#e4e4e4, #454545);
+  --k-select-fg: var(--k-surface-fg);
+  --k-page: light-dark(#fafafa, #2c2c2c);
+  --k-page-card: light-dark(#ffffff, #383838);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-r: 8px;
+  --k-r-field: 8px;
+  --k-r-card: 8px;
+  --own-paper: light-dark(#fafafa, #2c2c2c); --own-ink: light-dark(#3d3d3d, #ffffff); --own-surface: light-dark(#ffffff, #383838); --own-line: light-dark(#cccccc, #454545);
+  --own-key: light-dark(#d33e00, #fe6837); --own-r: 8px; --own-font: system-ui, sans-serif;
+}

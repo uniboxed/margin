@@ -16,7 +16,7 @@ export type SettingsView = { view: View, restore(): void };
 function handOff(view: View): SettingsView {
   const root = view.container;
   const field = root.activeElement as HTMLElement | null;
-  const input = field?.matches('textarea, input.number') ? field as HTMLInputElement | HTMLTextAreaElement : null;
+  const input = field?.matches('textarea, input.number, [m-input="settings-search"]') ? field as HTMLInputElement | HTMLTextAreaElement : null;
   const draft = input?.value;
   const start = input?.selectionStart, end = input?.selectionEnd;
   const scroll = [...root.querySelectorAll('.settings-pane, .settings-nav')].map(el => ({ el, y: el.scrollTop }));
@@ -68,6 +68,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     onAction(name, arg, info) {
       if (name === 'settings.category' || name === 'settings.run') rt.dispatch(name, arg, 'theme', info);
     },
+    onInput: (name, value) => controls.onInput(name, value),
   });
   const controls = installSettings({
     view, container, doc, host, themeInfo: theme.manifest,
@@ -103,7 +104,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     theme, view, controls, spaceId,
     get vm() { return model; },
     update() {
-      if (state === rt.state && ui.settingsCategory === rt.ui.settingsCategory && ui.recording === rt.ui.recording && ui.settingsStatus === rt.ui.settingsStatus) return;
+      if (state === rt.state && ui.settingsCategory === rt.ui.settingsCategory && ui.recording === rt.ui.recording && ui.settingsStatus === rt.ui.settingsStatus && ui.settingsSearch === rt.ui.settingsSearch && ui.settingsUndo === rt.ui.settingsUndo) return;
       state = rt.state;
       root.toggleAttribute('m-instant-highlights', state?.settings?.instantHighlights === true);
       ui = rt.ui;
@@ -112,6 +113,6 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
       controls.afterRender();
     },
     take: () => handOff(view),
-    remove() { view.destroy(); mount.remove(); },
+    remove() { controls.destroy(); view.destroy(); mount.remove(); },
   };
 }

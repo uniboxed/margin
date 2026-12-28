@@ -16,6 +16,8 @@
 //
 // In the tests (`harness`) it's never ordered in and never takes the keys (a panel like this would take them from the
 // person's own front app): only its state and its buttons are there.
+// A theme that says how Margin's windows look (OwnLook.swift) has it in its own colours, corners, edges and type, with a
+// title bar where its windows have one; else the look below.
 
 import AppKit
 import UniformTypeIdentifiers
@@ -68,9 +70,9 @@ final class QuitPrompt: NSPanel {
         }
     }
 
-    init(note: String, tabs: Int = 0, apps: [QuitAppRow] = [], harness: Bool = false) {
+    init(note: String, tabs: Int = 0, apps: [QuitAppRow] = [], look: OwnLook? = nil, harness: Bool = false) {
         self.harness = harness
-        let view = QuitPromptView(note: note, tabs: tabs, apps: apps)
+        let view = QuitPromptView(note: note, tabs: tabs, apps: apps, look: look)
         super.init(contentRect: NSRect(origin: harness ? CGPoint(x: -30000, y: -30000) : .zero, size: view.frame.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isOpaque = false
         backgroundColor = .clear
@@ -81,6 +83,7 @@ final class QuitPrompt: NSPanel {
         isReleasedWhenClosed = false
         collectionBehavior = Self.behavior
         isExcludedFromWindowsMenu = true
+        appearance = look?.appearance
         view.pick = { [weak self] choice in self?.choose(choice) }
         contentView = view
     }
@@ -173,29 +176,36 @@ final class QuitPromptView: NSView {
     private(set) var footer: NSTextField?
     private(set) var list: NSScrollView?
     private let tabs: Int
+    let look: OwnLook?
 
     static let question = "Are you sure you want to quit Margin?"
     static let listTitle = "Quit with Margin"
     static let personTag = "Opened by you"
     static let rowHeight: CGFloat = 30
     static let rowsShown = 6 // past it, the list scrolls
+    static let barTitle = "Quit Margin"
+    static let barHeight: CGFloat = 24
 
-    init(note text: String, tabs: Int = 0, apps: [QuitAppRow] = []) {
+    init(note text: String, tabs: Int = 0, apps: [QuitAppRow] = [], look: OwnLook? = nil) {
         self.apps = apps
         self.tabs = tabs
+        self.look = look
+        func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { look?.font(size, weight) ?? .systemFont(ofSize: size, weight: weight) }
+        let ink = look?["ink"] ?? .labelColor, muted = look?["muted"] ?? .secondaryLabelColor
+        let bar = look?.hasBar == true ? Self.barHeight : 0
         let width = QuitPrompt.width, inset: CGFloat = 28, inner = width - inset * 2
         title = NSTextField(labelWithString: Self.question)
         note = NSTextField(wrappingLabelWithString: text)
-        note.font = .systemFont(ofSize: 13)
-        note.textColor = .secondaryLabelColor
+        note.font = font(13)
+        note.textColor = muted
         note.isSelectable = false
         note.maximumNumberOfLines = 4
         note.preferredMaxLayoutWidth = inner
         let noteHeight = text.isEmpty ? 0 : max(18, ceil(note.sizeThatFits(NSSize(width: inner, height: 200)).height))
         // The footer's height: its longest words' (two lines at most), so the card never changes size as boxes turn.
         let footerField = NSTextField(wrappingLabelWithString: "")
-        footerField.font = .systemFont(ofSize: 12)
-        footerField.textColor = .secondaryLabelColor
+        footerField.font = font(12)
+        footerField.textColor = muted
         footerField.isSelectable = false
         footerField.maximumNumberOfLines = 2
         footerField.preferredMaxLayoutWidth = inner
@@ -206,21 +216,21 @@ final class QuitPromptView: NSView {
         let listHeight = apps.isEmpty ? 0 : CGFloat(shown) * Self.rowHeight + 8
         let headerHeight: CGFloat = apps.isEmpty ? 0 : 24
         // From the bottom: the buttons, the footer, the list and its header, the note, the question, the icon.
-        let buttonY: CGFloat = 24, buttonHeight: CGFloat = 36
+        let buttonY: CGFloat = 24, buttonHeight: CGFloat = look?.stands == true ? 28 : 36
         let footerY = buttonY + buttonHeight + (apps.isEmpty ? 0 : 20)
         let listY = footerY + footerHeight + (apps.isEmpty ? 0 : 8)
         let headerY = listY + listHeight + (apps.isEmpty ? 0 : 6)
         let noteY = apps.isEmpty ? buttonY + buttonHeight + 26 : headerY + headerHeight + (noteHeight == 0 ? 10 : 14)
         let titleY = noteY + noteHeight + (noteHeight == 0 ? 0 : 6)
         let iconY = titleY + 28 + 22
-        super.init(frame: NSRect(x: 0, y: 0, width: width, height: iconY + 48 + inset))
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: iconY + 48 + inset + bar))
 
         let icon = NSImageView(image: NSApplication.shared.applicationIconImage ?? NSImage())
         icon.frame = NSRect(x: inset, y: iconY, width: 48, height: 48)
         addSubview(icon)
 
-        title.font = .systemFont(ofSize: 20, weight: .semibold)
-        title.textColor = .labelColor
+        title.font = font(bar > 0 ? 16 : 20, .semibold)
+        title.textColor = ink
         title.frame = NSRect(x: inset, y: titleY, width: inner, height: 28)
         addSubview(title)
 
@@ -230,9 +240,9 @@ final class QuitPromptView: NSView {
 
         if !apps.isEmpty {
             // The header: the box for all or none and the list's title, the count checked on the right.
-            let all = QuitCheck(title: Self.listTitle) { [weak self] in self?.turnAll() }
+            let all = QuitCheck(title: Self.listTitle, look: look) { [weak self] in self?.turnAll() }
             all.allowsMixedState = true
-            all.font = .systemFont(ofSize: 13, weight: .semibold)
+            all.font = font(13, .semibold)
             all.frame = NSRect(x: inset + 8, y: headerY, width: inner - 90, height: headerHeight)
             addSubview(all)
             self.all = all
@@ -246,7 +256,7 @@ final class QuitPromptView: NSView {
             let rowsView = QuitListDocument(frame: NSRect(x: 0, y: 0, width: inner, height: CGFloat(apps.count) * Self.rowHeight + 8))
             for (i, row) in apps.enumerated() {
                 let y = 4 + CGFloat(i) * Self.rowHeight
-                let rowView = QuitAppRowView(frame: NSRect(x: 0, y: y, width: inner, height: Self.rowHeight), row: row) { [weak self] in self?.turn(i) }
+                let rowView = QuitAppRowView(frame: NSRect(x: 0, y: y, width: inner, height: Self.rowHeight), row: row, look: look) { [weak self] in self?.turn(i) }
                 rowsView.addSubview(rowView)
                 checks.append(rowView.check)
             }
@@ -264,9 +274,9 @@ final class QuitPromptView: NSView {
             refresh()
         }
 
-        let always = PromptButton(title: "Always quit", badge: nil, style: .plain) { [weak self] in self?.pick(.always) }
-        let cancel = PromptButton(title: "Cancel", badge: "esc", style: .plain) { [weak self] in self?.pick(.cancel) }
-        let quit = PromptButton(title: "Quit", badge: "↩", style: .destructive) { [weak self] in self?.pick(.quit) }
+        let always = PromptButton(title: "Always quit", badge: nil, style: .plain, look: look) { [weak self] in self?.pick(.always) }
+        let cancel = PromptButton(title: "Cancel", badge: "esc", style: .plain, look: look) { [weak self] in self?.pick(.cancel) }
+        let quit = PromptButton(title: "Quit", badge: "↩", style: .destructive, look: look) { [weak self] in self?.pick(.quit) }
         always.frame = NSRect(x: inset, y: buttonY, width: always.fittingWidth, height: buttonHeight)
         quit.frame = NSRect(x: width - inset - quit.fittingWidth, y: buttonY, width: quit.fittingWidth, height: buttonHeight)
         cancel.frame = NSRect(x: quit.frame.minX - 10 - cancel.fittingWidth, y: buttonY, width: cancel.fittingWidth, height: buttonHeight)
@@ -304,6 +314,7 @@ final class QuitPromptView: NSView {
     // The card, in the colours of the appearance it's drawn in (the Mac's: nothing sets one here); the list on a
     // rounded ground of its own.
     override func draw(_ dirtyRect: NSRect) {
+        if let look { return draw(in: look) }
         let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 18, yRadius: 18)
         QuitPromptStyle.card.setFill()
         card.fill()
@@ -314,6 +325,21 @@ final class QuitPromptView: NSView {
             QuitPromptStyle.listGround.setFill()
             NSBezierPath(roundedRect: list.frame, xRadius: 10, yRadius: 10).fill()
         }
+    }
+
+    // The same in the theme's look: its ground and edge, its title bar, the list on its raised (or sunken) surface.
+    private func draw(in look: OwnLook) {
+        look.box(bounds, radius: look.r, ground: look["paper"], line: look["rim"], width: look.rim)
+        let ends = look.bar(effectiveAppearance)
+        if ends.count == 2, let ink = look.color("onBar") {
+            let bar = NSRect(x: 3, y: bounds.height - 3 - Self.barHeight, width: bounds.width - 6, height: Self.barHeight)
+            let r = max(0, look.r - 3)
+            NSGradient(starting: ends[0], ending: ends[1])?.draw(in: NSBezierPath(roundedRect: bar, xRadius: r, yRadius: r), angle: 0)
+            let words: [NSAttributedString.Key: Any] = [.font: look.font(13, .bold), .foregroundColor: ink]
+            let high = (Self.barTitle as NSString).size(withAttributes: words).height
+            (Self.barTitle as NSString).draw(at: NSPoint(x: bar.minX + 8, y: bar.midY - high / 2), withAttributes: words)
+        }
+        if let list { look.box(list.frame, radius: min(look.r, 14), ground: look["surface"], line: look["line"], width: look.stands ? 0 : 1, sunk: true) }
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -328,8 +354,10 @@ final class QuitPromptView: NSView {
 // activating Margin), its action Margin's own.
 final class QuitCheck: NSButton {
     private let turned: () -> Void
-    init(title: String, turned: @escaping () -> Void) {
+    private let look: OwnLook?
+    init(title: String, look: OwnLook? = nil, turned: @escaping () -> Void) {
         self.turned = turned
+        self.look = look
         super.init(frame: .zero)
         setButtonType(.switch)
         self.title = title
@@ -341,6 +369,30 @@ final class QuitCheck: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     /// Pressed as a click would (tests).
     func press() { turned() }
+
+    // In a theme's look: its box and tick, the title beside it.
+    private var box: NSRect { NSRect(x: 2, y: (bounds.height - 15) / 2, width: 15, height: 15) }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let look else { return super.draw(dirtyRect) }
+        let on = state != .off && !look.stands
+        look.box(box, radius: min(look.buttonR, 4), ground: look[on ? "key" : "surface"], line: look[on ? "key" : "muted"], width: 1.5, sunk: true)
+        if state != .off {
+            let mark = NSBezierPath(), b = box, up: CGFloat = isFlipped ? -1 : 1
+            if state == .mixed {
+                mark.move(to: NSPoint(x: b.minX + 4, y: b.midY)); mark.line(to: NSPoint(x: b.maxX - 4, y: b.midY))
+            } else {
+                mark.move(to: NSPoint(x: b.minX + 3.5, y: b.midY)); mark.line(to: NSPoint(x: b.minX + 6.5, y: b.midY - 3 * up)); mark.line(to: NSPoint(x: b.maxX - 3.5, y: b.midY + 3.5 * up))
+            }
+            mark.lineWidth = 2
+            look[on ? "onKey" : "ink"].setStroke()
+            mark.stroke()
+        }
+        guard !title.isEmpty else { return }
+        let words: [NSAttributedString.Key: Any] = [.font: font ?? look.font(13), .foregroundColor: look["ink"]]
+        (title as NSString).draw(at: NSPoint(x: box.maxX + 7, y: (bounds.height - (title as NSString).size(withAttributes: words).height) / 2), withAttributes: words)
+    }
+    override func drawFocusRingMask() { if look == nil { super.drawFocusRingMask() } else { box.fill() } }
+    override var focusRingMaskBounds: NSRect { look == nil ? super.focusRingMaskBounds : box }
 }
 
 // The list's rows, top first.
@@ -354,9 +406,9 @@ final class QuitAppRowView: NSView {
     let check: QuitCheck
     private let turned: () -> Void
 
-    init(frame: NSRect, row: QuitAppRow, turned: @escaping () -> Void) {
+    init(frame: NSRect, row: QuitAppRow, look: OwnLook? = nil, turned: @escaping () -> Void) {
         self.turned = turned
-        check = QuitCheck(title: "", turned: turned)
+        check = QuitCheck(title: "", look: look, turned: turned)
         super.init(frame: frame)
         let h = frame.height
         check.setAccessibilityLabel(row.byMargin ? row.name : "\(row.name), \(QuitPromptView.personTag)")
@@ -370,8 +422,8 @@ final class QuitAppRowView: NSView {
         var tagWidth: CGFloat = 0
         if !row.byMargin {
             let tag = NSTextField(labelWithString: QuitPromptView.personTag)
-            tag.font = .systemFont(ofSize: 11)
-            tag.textColor = .tertiaryLabelColor
+            tag.font = look?.font(11) ?? .systemFont(ofSize: 11)
+            tag.textColor = look?["muted"] ?? .tertiaryLabelColor
             tag.alignment = .right
             tagWidth = ceil(tag.intrinsicContentSize.width)
             tag.frame = NSRect(x: frame.width - 12 - tagWidth, y: (h - 15) / 2, width: tagWidth, height: 15)
@@ -379,8 +431,8 @@ final class QuitAppRowView: NSView {
             addSubview(tag)
         }
         let name = NSTextField(labelWithString: row.name)
-        name.font = .systemFont(ofSize: 13)
-        name.textColor = .labelColor
+        name.font = look?.font(13) ?? .systemFont(ofSize: 13)
+        name.textColor = look?["ink"] ?? .labelColor
         name.lineBreakMode = .byTruncatingTail
         name.frame = NSRect(x: 62, y: (h - 17) / 2, width: frame.width - 62 - 12 - (tagWidth > 0 ? tagWidth + 8 : 0), height: 17)
         name.setAccessibilityElement(false)
@@ -408,14 +460,16 @@ final class PromptButton: NSView {
     let title: String
     private let badge: String?
     private let style: Style
+    private let look: OwnLook?
     private let action: () -> Void
     private var pressed = false { didSet { needsDisplay = true } }
     private var hovered = false { didSet { needsDisplay = true } }
 
-    init(title: String, badge: String?, style: Style, action: @escaping () -> Void) {
+    init(title: String, badge: String?, style: Style, look: OwnLook? = nil, action: @escaping () -> Void) {
         self.title = title
         self.badge = badge
         self.style = style
+        self.look = look
         self.action = action
         super.init(frame: .zero)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
@@ -426,10 +480,12 @@ final class PromptButton: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     // (On the red button: white in light and dark. On a plain one: the label's own colour.)
-    private var textColor: NSColor { style == .destructive ? .white : .labelColor }
-    private var titleAttrs: [NSAttributedString.Key: Any] { [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: textColor] }
+    private var textColor: NSColor { look?[style == .destructive ? "onMain" : "onButton"] ?? (style == .destructive ? .white : .labelColor) }
+    private var titleAttrs: [NSAttributedString.Key: Any] {
+        [.font: look.map { $0.font($0.stands ? 13 : 14, style == .destructive && $0.stands ? .bold : .medium) } ?? .systemFont(ofSize: 14, weight: .medium), .foregroundColor: textColor]
+    }
     private var badgeAttrs: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: style == .destructive ? NSColor(calibratedWhite: 1, alpha: 0.85) : NSColor.secondaryLabelColor]
+        look.map { [.font: $0.font(10, .semibold), .foregroundColor: textColor] } ?? [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: style == .destructive ? NSColor(calibratedWhite: 1, alpha: 0.85) : NSColor.secondaryLabelColor]
     }
 
     var fittingWidth: CGFloat {
@@ -441,8 +497,16 @@ final class PromptButton: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let base: NSColor = style == .destructive ? QuitPromptStyle.destructiveButton : QuitPromptStyle.plainButton
         let fill = pressed ? base.blended(withFraction: 0.2, of: .black) ?? base : hovered ? base.blended(withFraction: 0.12, of: style == .destructive ? .white : .labelColor) ?? base : base
-        fill.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()
+        if let look {
+            // (The main one of a theme whose edges stand up: a dark line round it, as its default button.)
+            let main = style == .destructive, frame = main && look.stands ? bounds.insetBy(dx: 1, dy: 1) : bounds
+            if frame != bounds { NSColor.black.setFill(); bounds.fill() }
+            let ground = look[main ? "main" : "button"], lit = look.stands || !(hovered || pressed) ? ground : ground.blended(withFraction: pressed ? 0.16 : 0.08, of: textColor) ?? ground
+            look.box(frame, radius: look.buttonR, ground: lit, line: look["buttonRim"], width: look.buttonRim, sunk: pressed)
+        } else {
+            fill.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()
+        }
         let t = (title as NSString).size(withAttributes: titleAttrs)
         var x: CGFloat = 18
         (title as NSString).draw(at: NSPoint(x: x, y: (bounds.height - t.height) / 2), withAttributes: titleAttrs)
@@ -450,8 +514,8 @@ final class PromptButton: NSView {
         if let badge {
             let b = (badge as NSString).size(withAttributes: badgeAttrs)
             let pill = NSRect(x: x, y: (bounds.height - 18) / 2, width: b.width + 12, height: 18)
-            (style == .destructive ? NSColor(calibratedWhite: 1, alpha: 0.30) : QuitPromptStyle.badgeStroke).setStroke()
-            let path = NSBezierPath(roundedRect: pill, xRadius: 5, yRadius: 5)
+            (look.map { _ in textColor.withAlphaComponent(0.4) } ?? (style == .destructive ? NSColor(calibratedWhite: 1, alpha: 0.30) : QuitPromptStyle.badgeStroke)).setStroke()
+            let corner = look.map { min($0.buttonR, 5) } ?? 5, path = NSBezierPath(roundedRect: pill, xRadius: corner, yRadius: corner)
             path.lineWidth = 1
             path.stroke()
             (badge as NSString).draw(at: NSPoint(x: pill.minX + 6, y: pill.midY - b.height / 2), withAttributes: badgeAttrs)

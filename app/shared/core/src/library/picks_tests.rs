@@ -109,7 +109,7 @@ fn the_state_says_them() {
     assert_eq!(v["splitLimits"]["paneLeast"]["width"], PANE_LEAST.width, "the session's own least");
     assert_eq!(v["splitLimits"]["maxPanes"], MAX_SPLIT_PANES);
     let empty: Value = serde_json::from_str(&format!("{{{}}}", text(&LibState::default(), &CodePointOrder))).unwrap();
-    assert_eq!(empty["picks"], json!({ "spaces": {}, "afterClose": {}, "splitWith": {} }));
+    assert_eq!(empty["picks"], json!({ "spaces": {}, "afterClear": {}, "afterClose": {}, "splitWith": {} }));
 }
 
 #[test]

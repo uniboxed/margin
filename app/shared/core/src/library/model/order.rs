@@ -576,6 +576,59 @@ pub fn delete_folder(s: &LibState, folder_id: Arg<'_>) -> LibState {
     write_order(&next, parent.as_deref(), &level)
 }
 
+/// A pin, or a folder with every folder and pin under it, to the end of another space's top level (`moveToSpace`). The state
+/// itself for no such pin or folder, no such space or its own, and for a pin whose address that space has pinned already;
+/// of a folder's pins, such a one is left out (dropped, as a deleted space's: [`super::spaces::delete_space`]).
+pub fn to_space(s: &LibState, what: &Entry, space_id: &str) -> LibState {
+    let from = match what.kind {
+        Kind::Pin => s.pins.iter().find(|p| p.id == what.id).map(|p| p.space_id.clone()),
+        Kind::Folder => s.folders.iter().find(|f| f.id == what.id).map(|f| f.space_id.clone()),
+    };
+    let Some(from) = from.filter(|f| **f != *space_id && has_space(s, space_id)) else { return s.clone() };
+    let folders: HashSet<Str> = match what.kind {
+        Kind::Pin => HashSet::new(),
+        Kind::Folder => {
+            let under = |f: &&Rc<Folder>| *f.space_id == *from && folder_has_ancestor(s, &f.id, &what.id, &from);
+            s.folders.iter().filter(under).map(|f| f.id.clone()).collect()
+        }
+    };
+    let moves = |p: &Pin| {
+        *p.space_id == *from && (p.id == what.id || folder_of_pin(s, p).is_some_and(|f| folders.contains(&f.id)))
+    };
+    let taken = |p: &Pin| pin_for_url(s, &p.url, Some(space_id)).is_some();
+    if what.kind == Kind::Pin && s.pins.iter().any(|p| moves(p) && taken(p)) {
+        return s.clone();
+    }
+    let level = match what.kind {
+        Kind::Pin => s.pins.iter().find(|p| p.id == what.id).and_then(|p| folder_of_pin(s, p)).map(|f| f.id.clone()),
+        Kind::Folder => {
+            s.folders.iter().find(|f| f.id == what.id).and_then(|f| folder_parent(s, f)).map(|f| f.id.clone())
+        }
+    };
+    let left: Vec<Entry> = pin_order(s, &from, level.as_deref()).into_iter().filter(|x| x.id != what.id).collect();
+    let mut there = pin_order(s, space_id, None);
+    there.push(what.clone());
+    let mut next = s.clone();
+    let to: Str = space_id.into();
+    next.pins = Rc::new(
+        s.pins
+            .iter()
+            .filter(|p| !(moves(p) && taken(p)))
+            .map(|p| if moves(p) { Rc::new(Pin { space_id: to.clone(), ..(**p).clone() }) } else { p.clone() })
+            .collect(),
+    );
+    next.folders = Rc::new(
+        s.folders
+            .iter()
+            .map(|f| match folders.contains(&f.id) {
+                true => Rc::new(Folder { space_id: to.clone(), ..(**f).clone() }),
+                false => f.clone(),
+            })
+            .collect(),
+    );
+    write_order(&write_order(&next, level.as_deref(), &left), None, &there)
+}
+
 #[cfg(test)]
 #[path = "order_tests.rs"]
 mod tests;

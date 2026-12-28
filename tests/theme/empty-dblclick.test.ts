@@ -166,6 +166,18 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
         assert.equal((await ev(() => T.rtUi())).menu, null, 'the menu closed');
       });
 
+      // (Beside the menu: the first press is what closes it, before the page's own click.)
+      await t.test('a menu put away by a double-click beside it: the menu goes and nothing opens', async () => {
+        await ev(() => T.rtOpenMenu({ kind: 'add' }, { x: 700, y: 100 }));
+        await page.locator('m-menu').first().waitFor();
+        assert.ok((await ev(() => T.rtUi())).menu, 'a menu open');
+        assert.equal(await ev(({ x, y }) => T.rtClosestAt(x, y, 'm-menu'), spot!), false, 'the point is beside it');
+        await dbl(spot!.x, spot!.y);
+        assert.equal((await ev(() => T.rtUi())).menu, null, 'gone');
+        assert.deepEqual(await opens(), [], 'and nothing in its place');
+        await settle();
+      });
+
       await t.test('m-empty="never" on the theme\'s root: nothing of it is empty, its double-click opens nothing', async () => {
         const html = pkg.html.replace(/^(\s*<[a-z][a-z0-9-]*)/i, '$1 m-empty="never"');
         assert.notEqual(html, pkg.html, 'the root marked');

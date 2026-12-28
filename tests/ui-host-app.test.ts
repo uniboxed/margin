@@ -145,9 +145,10 @@ test('the app host: requests go to the app for this window, with a tab\'s hint; 
   assert.equal(await broken.send('x'), undefined);
 });
 
-test('only the latest suggestions and history update the palette after retyping the same text', async () => {
+test('only the latest suggestions and history update the palette after retyping the same text; one draw for the answers of one frame', async () => {
   const pending: ((reply: any) => void)[] = [];
-  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)) });
+  const frames: (() => void)[] = [];
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)), frame: (cb) => { frames.push(cb); } });
   const updates: (string | undefined)[] = [];
   host.onState((_, only) => updates.push(only));
   for (const q of ['git', 'gi', 'git']) {
@@ -165,7 +166,9 @@ test('only the latest suggestions and history update the palette after retyping 
   reply(2, 'middle');
   reply(0, 'old');
   await tick();
-  assert.deepEqual(updates, ['palette', 'palette']);
+  assert.deepEqual(updates, [], 'the next frame');
+  for (const next of frames.splice(0)) next();
+  assert.deepEqual(updates, ['palette']);
   assert.deepEqual(host.getState()!.search.items, ['new']);
   assert.deepEqual(host.getState()!.history.rows.map((r: { title: string }) => r.title), ['new']);
   host.destroy();
@@ -507,8 +510,10 @@ test("the app host in Margin's own window: a split's panes kept whose window did
   assert.equal(emits, 1, 'said again as it is: nothing drawn again');
   host.receive({ type: 'paneUnopened', items: ['<b>', 't-a', 't-a', 7, ...Array.from({ length: 20 }, (_, i) => `t-${i}`)] });
   assert.deepEqual(host.panesUnopened, ['t-a', 't-0', 't-1', 't-2', 't-3', 't-4', 't-5', 't-6'], 'ids checked, once each, a split\'s at most');
+  host.receive({ type: 'paneUnopened', items: [['t-a', 'outside'], 't-b', ['t-c', '<b>'], ['t-a', 'quit']] });
+  assert.deepEqual([host.panesUnopened, host.paneWhys], [['t-a', 't-b', 't-c'], { 't-a': 'outside' }], 'each with why, a code only');
   host.receive({ type: 'paneUnopened', items: [] });
-  assert.deepEqual(host.panesUnopened, []);
+  assert.deepEqual([host.panesUnopened, host.paneWhys], [[], {}]);
   host.receive({ type: 'paneUnopened', items: 'nope' });
   assert.deepEqual(host.panesUnopened, [], 'not a list: none');
   const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneUnopened: ['t-b'] }), post: b.post });
@@ -1355,6 +1360,30 @@ test("the app host in Margin's own window: the outside card and its Open in Marg
   assert.equal(browserPage.perform('outside.take'), false, "over a browser (not Margin's own window): never");
 });
 
+// An item that couldn't be shown (margin-core session/failed.rs): `failed`, its name, app and why; its button asked of the
+// app only while it's up, and what macOS has in the way only by the whys it knows.
+test("the app host in Margin's own window: the card of an item that couldn't be shown, why, and what its button asks", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'failed', pageOpening: 'Notes', pageOpeningBundleId: 'com.apple.Notes', pageWhy: 'window' }), post: b.post });
+  assert.deepEqual([host.pageState, host.pageOpening, host.pageWhy, host.launcher], ['failed', 'Notes', 'window', false], 'its hello has the card, no launcher over it');
+  assert.equal(host.perform('failed.retry'), true);
+  assert.equal(host.perform('failed.fix', { why: 'accessibility', stray: 1 }), true);
+  assert.equal(host.perform('failed.fix', { why: 'window' }), false, 'nothing of macOS\'s');
+  assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'show' }), true, 'a browser asking something shown');
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg ?? null]), [['failed.retry', null], ['failed.fix', { why: 'accessibility' }], ['browser.fix', { browser: 'chrome', action: 'show' }]]);
+  let emitted = 0;
+  host.onState(() => { emitted++; });
+  host.receive({ type: 'pageState', state: 'failed', label: 'Notes', bundleId: 'com.apple.Notes', why: 'ended' });
+  assert.deepEqual([host.pageWhy, emitted], ['ended', 1], 'another why alone is news');
+  host.receive({ type: 'pageState', state: 'outside', label: 'Chrome', bundleId: 'com.google.Chrome', why: 'quitting' });
+  assert.deepEqual([host.pageState, host.pageWhy], ['outside', 'quitting']);
+  host.receive({ type: 'pageState', state: 'failed', label: 'Notes', why: '<b>' });
+  assert.equal(host.pageWhy, null, 'a code only');
+  host.receive({ type: 'pageState', state: 'loading', label: 'Notes', why: 'window' });
+  assert.deepEqual([host.pageWhy, host.perform('failed.retry')], [null, false], 'only while the card is up');
+});
+
 // The profiles' names Margin.app tells (M2.10: a space's tooltip shows its profile): kept as the platform's
 // `profileNames`, drawn again; what isn't them, ignored.
 test('the app host: the profiles\' names as told (`profiles`), for the view model', () => {
@@ -1616,19 +1645,20 @@ test('clipPathBox: the box a clip-path leaves, read against the border box', () 
 });
 
 // Settings › Browser's buttons (decisions/2026-12-18-browser-settings.md): asked of Margin.app in its own window only,
-// a browser's name and one of the three fixes, nothing else from the page.
+// a browser's name (or Margin's own) and one of the fixes, nothing else from the page.
 test("the app host in Margin's own window: Settings › Browser's fixes asked of the app, only as they should be", async () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window' }), post: b.post });
   assert.equal(host.platform.features.browserChoice, true);
   assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'extensions', path: '/etc' }), true);
   assert.equal(host.perform('browser.fix', { browser: 'edge', action: 'quit' }), true);
+  assert.equal(host.perform('browser.fix', { browser: 'margin', action: 'access' }), true);
   for (const bad of [{ browser: 'chrome', action: 'rm -rf' }, { browser: '../x', action: 'quit' }, { action: 'quit' }, null]) {
     assert.equal(host.perform('browser.fix', bad), false, JSON.stringify(bad));
   }
   await Promise.resolve();
   assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]),
-    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }]]);
+    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }], ['browser.fix', { browser: 'margin', action: 'access' }]]);
   const overlay = createAppHost({ hello: hello(), post: bridge().post });
   assert.equal(overlay.platform.features.browserChoice, false, 'over a browser: no Browser category');
   assert.equal(overlay.perform('browser.fix', { browser: 'chrome', action: 'quit' }), false);

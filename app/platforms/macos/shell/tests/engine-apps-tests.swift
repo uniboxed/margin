@@ -806,32 +806,54 @@ private func marginQuits() {
 private func afterACrash() {
     defer { try? FileManager.default.removeItem(at: marker) }
     // A Mail the last Margin started, on the Desktop of its own that one had (it's used again), and this Margin's start.
-    func left(asked: Bool? = nil, launchedAt: Double? = nil, _ sets: Sets = { _ in }) -> (r: HostRig, pid: pid_t) {
-        let r = HostRig(marker: marker), pid = r.world.start(r.bundle("Mail"), policy: .accessory, in: FakeHostWorld.marginSpace)
+    // (`again`: it ended a few seconds after it had taken Mail back itself.)
+    func left(asked: Bool? = nil, launchedAt: Double? = nil, again: Bool = false, stages: Bool = false, _ sets: Sets = { _ in }) -> (r: HostRig, pid: pid_t) {
+        let r = HostRig(stageManager: stages, marker: marker), pid = r.world.start(r.bundle("Mail"), policy: .accessory, in: FakeHostWorld.marginSpace)
         sets(r.world)
-        _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: mail, launchedAt: launchedAt ?? r.world.apps[pid]?.launchedAt, quitAsked: asked)]).write(marker)
+        _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: mail, launchedAt: launchedAt ?? r.world.apps[pid]?.launchedAt, quitAsked: asked)],
+                       backAt: again ? Date().timeIntervalSince1970 - 5 : nil).write(marker)
         r.run { await r.engine.recover(); r.engine.stayHere() }
         return (r, pid)
     }
-    do {
-        let (r, pid) = left()
+    for stages in [false, true] {
+        let (r, pid) = left(stages: stages), what = stages ? ", Stage Manager on" : ""
         r.waits(1)
-        check("after a crash: an app it left with no Dock icon quits, and the record goes",
+        check("after a crash: an app it left is Margin's still, not asked to quit, on record\(what)",
+              r.count("terminate") == 0 && r.engine.launchedPid(bundleId: mail) == pid && isMarked().map(\.pid) == [pid], "\(r.world.acts) \(isMarked())")
+        r.shows("after a crash: ...out of sight until it's picked\(what)")
+        let got = r.open("Mail")
+        r.shows("after a crash: ...picked: there\(what)", "Mail")
+        check("after a crash: ...the same one, as it was left\(what)", got == .shown(r.id("Mail"), placed: true) && r.pid("Mail") == pid && r.count("launch") == 0, "\(got)")
+        r.quit()
+        check("after a crash: ...it quits with Margin\(what)", !r.world.processRuns(pid: pid) && !FileManager.default.fileExists(atPath: marker.path), "\(isMarked())")
+    }
+    do {
+        let r = HostRig(marker: marker), pid = r.world.start(r.bundle("Mail"), policy: .accessory, in: FakeHostWorld.marginSpace)
+        _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: mail, launchedAt: r.world.apps[pid]?.launchedAt)]).write(marker)
+        r.engine.recovery = Task { await r.engine.recover(); r.engine.recovery = nil }
+        r.open("Mail")
+        r.shows("after a crash: picked as Margin starts: there", "Mail")
+        check("after a crash: ...the same one, never open outside Margin", r.pid("Mail") == pid)
+    }
+    do {
+        let (r, pid) = left(again: true)
+        r.waits(1)
+        check("after a second crash right after it: the app quits, and the record goes",
               !r.world.processRuns(pid: pid) && isMarked().isEmpty && !FileManager.default.fileExists(atPath: marker.path), "\(isMarked())")
         r.open("Mail")
-        r.shows("after a crash: ...picked: there", "Mail")
+        r.shows("after a second crash: ...picked: there", "Mail")
     }
     do {
-        let (r, pid) = left { $0.quitTakes[mail] = 0.8 }, got = r.open("Mail")
-        r.shows("after a crash: picked while it still quits: waited for, there", "Mail")
-        check("after a crash: ...a new one of it", got == .shown(r.id("Mail"), placed: true) && r.pid("Mail") != pid, "\(got)")
+        let (r, pid) = left(again: true) { $0.quitTakes[mail] = 0.8 }, got = r.open("Mail")
+        r.shows("after a second crash: picked while it still quits: waited for, there", "Mail")
+        check("after a second crash: ...a new one of it", got == .shown(r.id("Mail"), placed: true) && r.pid("Mail") != pid, "\(got)")
     }
     do {
-        let (r, pid) = left { $0.runsOn = [mail] }
+        let (r, pid) = left(again: true) { $0.runsOn = [mail] }
         r.waits(8)
-        check("after a crash: one that won't quit: Margin's still, on record", r.engine.launchedPid(bundleId: mail) == pid && isMarked().map(\.pid) == [pid], "\(isMarked())")
+        check("after a second crash: one that won't quit: Margin's still, on record", r.engine.launchedPid(bundleId: mail) == pid && isMarked().map(\.pid) == [pid], "\(isMarked())")
         r.open("Mail")
-        r.shows("after a crash: ...shown at its pick", "Mail")
+        r.shows("after a second crash: ...shown at its pick", "Mail")
     }
     // (Asked as the last Margin quit, and here still: with its question, or in the menu bar.)
     do {
@@ -851,14 +873,14 @@ private func afterACrash() {
     do {
         let r = HostRig(marker: marker), safari = r.engine.options.safariBundle, pid = r.world.start(safari, policy: .accessory, in: FakeHostWorld.marginSpace)
         r.world.quitTakes[safari] = 1
-        _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: safari, launchedAt: r.world.apps[pid]?.launchedAt)]).write(marker)
+        _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: safari, launchedAt: r.world.apps[pid]?.launchedAt)], backAt: Date().timeIntervalSince1970 - 5).write(marker)
         var over = false
         r.engine.recovery = Task { await r.engine.recover(); (r.engine.recovery, over) = (nil, true) }
         r.waits(0.5)
-        check("after a crash: its Safari still quitting: the recovery goes on, the record there", !over && isMarked().map(\.pid) == [pid])
-        check("after a crash: ...it's no Safari of the person's to ask about", r.engine.safariRun() == nil)
+        check("after a second crash: its Safari still quitting: the recovery goes on, the record there", !over && isMarked().map(\.pid) == [pid])
+        check("after a second crash: ...it's no Safari of the person's to ask about", r.engine.safariRun() == nil)
         let got = r.open("page")
-        check("after a crash: ...a page picked meanwhile comes in a new one, over a second later", got == .shown(r.id("page"), placed: true) && over && !r.world.processRuns(pid: pid), "\(got)")
+        check("after a second crash: ...a page picked meanwhile comes in a new one, over a second later", got == .shown(r.id("page"), placed: true) && over && !r.world.processRuns(pid: pid), "\(got)")
     }
     // The person's own, taken in by a Margin that ended: as it was before that, seen again, on their Desktop.
     let was = CGRect(x: 200, y: 150, width: 900, height: 700)
@@ -1116,12 +1138,11 @@ private func foundHere() {
     do {
         let r = HostRig(marker: marker), pid = r.world.start(r.bundle("Mail"), policy: .accessory)
         defer { try? FileManager.default.removeItem(at: marker) }
-        r.world.runsOn = [mail]
         _ = HostMarker(pid: 77, apps: [HostMarker.App(pid: pid, bundleId: mail, launchedAt: r.world.apps[pid]?.launchedAt)]).write(marker)
         r.run { await r.engine.recover(); r.engine.stayHere() }
         r.waits(8)
         r.open("Mail")
-        r.shows("found: after a crash, one that won't quit, on another Desktop: here at its pick", "Mail")
+        r.shows("found: after a crash, one it left on another Desktop: here at its pick", "Mail")
     }
     // Margin's Desktop made with its window open already: what it shows was on it by the window server's word, its app in front,
     // and on no stage. Asked for the front five times and left so, the page empty.

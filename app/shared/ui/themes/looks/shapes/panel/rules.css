@@ -1,0 +1,19 @@
+/* A panel across the window's bottom, clear of its edges. (`gap` shows the window's ground round it.) */
+.arcadia.shape { --k-foot: 56px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; background: none; box-shadow: none; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0 8px 8px; border-radius: 8px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorites { display: flex; flex: 0 1 auto; gap: 2px; min-width: 0; padding: 0; overflow: hidden; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorite-tile { flex: 0 1 44px; min-width: 24px; width: 44px; height: 44px; border-radius: 4px; background: none; box-shadow: none; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorite-tile:hover { background: var(--hover); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorite-tile.active { background: var(--active); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .spaces { flex: 0 1 auto; min-width: 60px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .chip { flex: 0 1 34px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .mini-player { width: 220px; margin: 0; }
+.shape .panel-rest { flex: 1; }
+.shape .panel-clock { flex: none; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Out over the page: each its own row, as they are in the sidebar. */
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-rows: auto auto 48px; height: auto; }
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar > :is(.favorites, .mini-player) { grid-column: 1 / -1; }
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar > .favorites { grid-row: 1; }
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar > .mini-player { grid-row: 2; }
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar > :is(.archive, .spaces, .add) { grid-row: 3; }

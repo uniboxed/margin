@@ -1,0 +1,31 @@
+/* MS-DOS's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.dos {
+  --space-default: #0000aa;
+  --k-font: ui-monospace, Menlo, monospace;
+  --k-tint: 0%;
+  --k-base-light: #aaaaaa;
+  --k-base-dark: #0000aa;
+  --k-own: 0%;
+  --k-accent: light-dark(#0000aa, #ffff55);
+  --k-fg: light-dark(#000000, #ffffff);
+  --k-muted: light-dark(#2a2a2a, #d0d0ff);
+  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
+  --k-active: color-mix(in srgb, var(--k-accent) 20%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
+  --k-line: light-dark(#555555, #55ffff);
+  --k-field: light-dark(#aaaaaa, #0000aa);
+  --k-field-hover: light-dark(#aaaaaa, #0000aa);
+  --k-surface: light-dark(#aaaaaa, #0000aa);
+  --k-surface-fg: light-dark(#000000, #ffffff);
+  --k-surface-muted: light-dark(#2a2a2a, #d0d0ff);
+  --k-select: light-dark(#007a7a, #00aaaa);
+  --k-select-fg: light-dark(#fff, #000);
+  --k-page: light-dark(#aaaaaa, #0000aa);
+  --k-page-card: light-dark(#aaaaaa, #0000aa);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --own-paper: light-dark(#aaaaaa, #0000aa); --own-ink: light-dark(#000000, #ffffff); --own-surface: light-dark(#aaaaaa, #0000aa); --own-line: light-dark(#555555, #55ffff);
+  --own-key: light-dark(#0000aa, #ffff55); --own-r: 0px; --own-font: ui-monospace, Menlo, monospace;
+}

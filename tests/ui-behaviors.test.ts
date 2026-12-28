@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { dropAction, dropTarget, levelIds, stays, type Drag, type Over, type Target } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem, type MenuTarget } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
-import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
+import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import { PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 
@@ -49,8 +49,9 @@ test('drop rules: selected pins move together even when the first pin is already
 test('drop rules: a tab on another space\'s chip moves there; nothing else drops on a chip', () => {
   assert.deepEqual(dropTarget(tab(14), { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
   assert.equal(dropTarget(tab(14), { zone: 'space', spaceId: 'home' }, space), null, 'its own space');
-  assert.equal(dropTarget(pin('pa'), { zone: 'space', spaceId: 'work' }, space), null);
-  assert.equal(dropTarget(folder('f1'), { zone: 'space', spaceId: 'work' }, space), null);
+  assert.deepEqual(dropTarget(pin('pa'), { zone: 'space', spaceId: 'work' }, space), { space: 'work' }, 'a pin and a folder go there as pins');
+  assert.deepEqual(dropTarget(folder('f1'), { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
+  assert.equal(dropTarget(pin('pa'), { zone: 'space', spaceId: 'home' }, space), null);
 });
 
 test('drop rules: in the tabs, before or after the tab there, never where it is already; a pin there is unpinned', () => {
@@ -122,7 +123,9 @@ test('drop rules: on a pin\'s row, before or after it at its level; below the la
 
 test('a drop\'s action: the background\'s message today\'s sidebar sends', () => {
   assert.deepEqual(dropAction(tab(14), { space: 'work' }), { name: 'tab.moveToSpace', arg: { tab: 14, space: 'work' } });
-  assert.deepEqual(dropAction(pin('pa'), { unpin: true }), { name: 'tab.unpin', arg: 'pa' });
+  assert.deepEqual(dropAction(pin('pa'), { unpin: true }), { name: 'pin.toTabs', arg: 'pa' });
+  assert.deepEqual(dropAction(pin('pa'), { space: 'work' }), { name: 'pin.moveToSpace', arg: { pin: 'pa', space: 'work' } });
+  assert.deepEqual(dropAction(folder('f1'), { space: 'work' }), { name: 'folder.moveToSpace', arg: { folder: 'f1', space: 'work' } });
   assert.deepEqual(dropAction(tab(12), { tab: 15, side: 'after' }), { name: 'tab.move', arg: { tab: 12, nextTo: 15, side: 'after' } });
   assert.deepEqual(dropAction(tab(14), { into: 'f1' }), { name: 'tab.pinAt', arg: { tab: 14, folder: 'f1', before: null } });
   assert.deepEqual(dropAction(tab(14), { folderId: null, beforeId: 'f1', row: folder('f1'), side: 'before' }), { name: 'tab.pinAt', arg: { tab: 14, folder: null, before: 'f1' } });
@@ -131,7 +134,7 @@ test('a drop\'s action: the background\'s message today\'s sidebar sends', () =>
   assert.deepEqual(dropAction(folder('f2'), { folderId: null, beforeId: 'f1' }), { name: 'folder.move', arg: { folder: 'f2', before: 'f1' } });
   // Each one passes the action checks against the state.
   const ctx = contextFromState(state);
-  for (const [drag, where] of [[tab(14), { space: 'work' }], [pin('pa'), { unpin: true }], [tab(12), { tab: 15, side: 'after' }], [tab(14), { into: 'f1' }], [pin('pd'), { into: 'f2' }], [folder('f2'), { folderId: null, beforeId: 'f1' }]] as [Drag, Target][]) {
+  for (const [drag, where] of [[tab(14), { space: 'work' }], [pin('pa'), { unpin: true }], [pin('pa'), { space: 'work' }], [folder('f1'), { space: 'work' }], [tab(12), { tab: 15, side: 'after' }], [tab(14), { into: 'f1' }], [pin('pd'), { into: 'f2' }], [folder('f2'), { folderId: null, beforeId: 'f1' }]] as [Drag, Target][]) {
     const { name, arg } = dropAction(drag, where);
     assert.equal(checkAction(name, arg, ctx).ok, true, name);
   }
@@ -141,16 +144,17 @@ const labels = (items: MenuItem[]) => items.map((i) => (i.separator ? '—' : i.
 const run = (items: MenuItem[]) => items.filter((i) => !i.separator).map((i) => [i.action, i.arg]);
 
 test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () => {
-  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Change Icon…', 'Close Folder', 'New Subfolder', '—', 'Copy All Links', 'New Easel from Folder', '—', 'Delete Folder (pins stay)']);
-  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.icon', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.copyLinks', 'f2'], ['folder.easel', 'f2'], ['folder.delete', 'f2']]);
+  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Change Icon…', 'Close Folder', 'New Subfolder', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Copy All Links', 'New Easel from Folder', '—', 'Delete Folder (pins stay)']);
+  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.icon', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.moveToSpace', { folder: 'f2', space: 'work' }], ['folder.moveToSpace', { folder: 'f2', space: 'side' }], ['folder.copyLinks', 'f2'], ['folder.easel', 'f2'], ['folder.delete', 'f2']]);
   assert.equal(menuItems({ kind: 'folder', id: 'f2' }, { state, space })[2].label, 'Open Folder', 'a closed one opens');
   // A pin in a folder, its tab open; a loose pin not open.
   const pa = menuItems({ kind: 'pin', id: 'pa' }, { state, space });
-  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to 📁 Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
-  assert.deepEqual(run(pa), [['tab.unpin', 'pa'], ['favorite.addPin', 'pa'], ['pin.rename', 'pa'], ['pin.copyUrl', 'pa'], ['pin.move', { pin: 'pa', folder: 'f2', before: null }], ['pin.move', { pin: 'pa', folder: null, before: null }], ['folder.newWithPin', 'pa'], ['tab.mute', 11], ['tab.unload', 11], ['tab.close', 11]]);
-  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to 📁 Reading', 'Move to 📁 Projects', 'New Folder with Pin']);
+  assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', 'Add to Split View', '—', 'Move to Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
+  assert.deepEqual(run(pa), [['tab.unpin', 'pa'], ['favorite.addPin', 'pa'], ['pin.rename', 'pa'], ['pin.copyUrl', 'pa'], ['split.addPin', 'pa'], ['pin.move', { pin: 'pa', folder: 'f2', before: null }], ['pin.move', { pin: 'pa', folder: null, before: null }], ['folder.newWithPin', 'pa'],
+    ['pin.moveToSpace', { pin: 'pa', space: 'work' }], ['pin.moveToSpace', { pin: 'pa', space: 'side' }], ['tab.mute', 11], ['tab.unload', 11], ['tab.close', 11]]);
+  assert.deepEqual(labels(menuItems({ kind: 'pin', id: 'pd' }, { state, space })), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', 'Add to Split View', '—', 'Move to Reading', 'Move to Projects', 'New Folder with Pin', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side']);
   const t = menuItems({ kind: 'tab', id: 14 }, { state, space });
-  assert.deepEqual(labels(t), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to 📁 Reading', 'Pin to 📁 Projects', 'New Folder with Tab', 'Rename Tab', '—', 'Copy URL', 'Copy as Markdown', 'Preview Tab', 'New Easel from Tab', 'Duplicate Tab', 'Mute Tab', 'Always Open nofav.example in This Space', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Sleep Tab', 'Close Tab']);
+  assert.deepEqual(labels(t), ['Pin Tab', 'Add to Favorites', 'Add to Split View', 'Pin to Reading', 'Pin to Projects', 'New Folder with Tab', 'Rename Tab', '—', 'Copy URL', 'Copy as Markdown', 'Preview Tab', 'New Easel from Tab', 'Duplicate Tab', 'Mute Tab', 'Always Open nofav.example in This Space', '—', 'Move to 💼 Deep Work', 'Move to 🎨 Side', '—', 'Sleep Tab', 'Close Tab']);
   assert.deepEqual(run(t), [['tab.pin', 14], ['favorite.add', 14], ['split.add', 14], ['tab.pinAt', { tab: 14, folder: 'f1', before: null }], ['tab.pinAt', { tab: 14, folder: 'f2', before: null }], ['folder.newWithTab', 14], ['tab.rename', 14],
     ['tab.copyUrl', 14], ['tab.markdown', 14], ['tab.preview', 14], ['tab.easel', 14], ['tab.duplicate', 14], ['tab.mute', 14], ['linkRules.addHost', 14],
     ['tab.moveToSpace', { tab: 14, space: 'work' }], ['tab.moveToSpace', { tab: 14, space: 'side' }], ['tab.unload', 14], ['tab.close', 14]]);
@@ -161,6 +165,21 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   // Every item's action passes the checks.
   const ctx = contextFromState(state);
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
+});
+
+test('menus: a folder or a space has the icon it was given beside its name, and none for one without, never a folder\'s emoji', () => {
+  const own = smallState();
+  Object.assign(own.folders[0], { emoji: '⭐' });
+  own.spaces[1].emoji = '';
+  delete (own.spaces[2] as { emoji?: string }).emoji;
+  const there = buildViewModel({ state: own, ui: { windowId: W } }).space;
+  const places = (target: MenuTarget) => menuItems(target, { state: own, space: there }).filter((i) => i.mark !== undefined).map((i) => [i.label, i.plain, i.mark]);
+  assert.deepEqual(places({ kind: 'tab', id: 14 }), [['Pin to ⭐ Reading', 'Pin to Reading', '⭐'], ['Pin to Projects', 'Pin to Projects', ''], ['Move to Deep Work', 'Move to Deep Work', ''], ['Move to Side', 'Move to Side', '']]);
+  // Where Margin draws the items' icons, theirs are among them, out of the words.
+  const menu = (target: MenuTarget, id = 'arcadia') => buildViewModel({ state: own, ui: { windowId: W, menu: target, theme: { id } } as unknown as UiState }).menu!;
+  const drawn = (m: ReturnType<typeof menu>) => m.panels.at(-1)!.items.filter((i) => i.mark !== null).map((i) => [i.label, i.mark, i.keys]);
+  assert.deepEqual(drawn(menu({ kind: 'tab', id: 14, look: 'compact', group: 'folders' })), [['Reading', '⭐', ''], ['Projects', '', '']]);
+  assert.deepEqual(drawn(menu({ kind: 'tab', id: 14 }, 'my-theme'))[0], ['Pin to ⭐ Reading', '⭐', ''], 'a theme that draws its own menu: in the words');
 });
 
 test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
@@ -214,21 +233,26 @@ test('nested rows: an existing tab can join an active app, its ancestors cannot,
 
 test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () => {
   const s = menuItems({ kind: 'space', id: 'work' }, { state, space });
-  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');
-  assert.deepEqual(s.at(-1), { id: 'i5', label: 'Delete Space', separator: false, danger: true, confirm: true, action: 'space.delete', arg: 'work' }, 'deleting asks first');
-  // Its icon removed (M2.10: Arc's space with none, a dot): its name and colour kept, the emoji null; none offered once it has none.
-  const work = state.spaces.find((x) => x.id === 'work')!;
-  assert.deepEqual(s.find((i) => i.label === 'Remove Icon'), { id: 'i2', label: 'Remove Icon', separator: false, danger: false, confirm: false, action: 'space.update', arg: { space: 'work', name: work.name, emoji: null, color: work.color, theme: null } });
-  assert.equal(checkAction('space.update', s.find((i) => i.label === 'Remove Icon')!.arg, contextFromState(state)).ok, true, 'its action passes the checks');
-  const bare = { ...state, spaces: state.spaces.map((x) => (x.id === 'work' ? { ...x, emoji: '' } : x)) };
-  assert.equal(labels(menuItems({ kind: 'space', id: 'work' }, { state: bare, space })).includes('Remove Icon'), false, 'none to remove');
+  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space…'], 'where each space\'s theme isn\'t drawn: no themes');
+  assert.deepEqual(s.at(-1), { id: 'i7', label: 'Delete Space…', separator: false, danger: true, confirm: false, action: 'space.askDelete', arg: 'work' }, 'deleting asks first, in Margin\'s question');
+  // Its place among the spaces: before the one at its left, or past the one at its right; neither past an end.
+  const at = state.spaces.map((x) => x.id), i = at.indexOf('work');
+  assert.deepEqual(s.filter((x) => x.action === 'space.move').map((x) => x.arg), [{ space: 'work', before: at[i - 1] }, { space: 'work', before: at[i + 2] ?? null }]);
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: at[0] }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Right'], 'the first: only right');
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: at.at(-1)! }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Left'], 'the last: only left');
+  // Its icon, picked in Margin's panel (No Icon there too: tests/theme/space-editor.test.ts); a folder's the same way.
+  assert.deepEqual(run(s).slice(2, 3), [['space.icon', 'work']]);
+  assert.equal(checkAction('space.icon', 'work', contextFromState(state)).ok, true, 'its action passes the checks');
+  // New Space: the theme's Create a Space where it draws one (nothing made until its Create Space).
+  assert.equal(s.find((i) => i.label === 'New Space')!.action, 'space.new');
+  for (const kind of ['space', 'add'] as const) assert.equal(menuItems({ kind, id: 'work', creates: true }, { state, space }).find((i) => i.label === 'New Space')!.action, 'newSpace.open');
   const one = { ...state, spaces: state.spaces.slice(0, 1) };
-  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
   // Its theme (Margin.app's window: `spaceThemes`): the theme store, for this space. No list of them here.
   const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: { spaceThemes: true } });
-  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', 'Change Theme…', '—', 'New Space', '—', 'Delete Space']);
+  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', 'Change Theme…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space…']);
   assert.deepEqual(t.find((i) => i.label === 'Change Theme…'), { id: 'i4', label: 'Change Theme…', separator: false, danger: false, confirm: false, action: 'themes.open', arg: 'work' });
-  assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined]]);
+  assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined], ['settings.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
     assert.deepEqual(menuItems((target as any), { state, space }), [], JSON.stringify(target));
   }
@@ -240,24 +264,49 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   }
 });
 
+test('an archived tab\'s menu: back, gone, or the whole archive gone, which asks first; none for an entry that isn\'t there', () => {
+  const entry = state.archive[0].id, items = menuItems({ kind: 'archived', id: entry }, { state, space });
+  assert.deepEqual(labels(items), ['Restore Tab', 'Delete', '—', 'Clear Archive']);
+  assert.deepEqual(run(items.filter((x) => !x.separator)), [['archive.restore', entry], ['archive.remove', entry], ['archive.clear', undefined]]);
+  assert.equal(items.at(-1)!.confirm, true);
+  assert.deepEqual(menuItems({ kind: 'archived', id: 'gone' }, { state, space }), []);
+});
+
 test('view model: a menu shows its labels, not what they run; a confirming item asks', () => {
   // Each asked for, of something there: shown.
   const m = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40 } }).menu!;
-  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space']);
-  assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'separator'], 'no action, no argument');
+  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space…']);
+  assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'mark', 'separator'], 'no action, no argument');
   assert.deepEqual([m.kind, m.id, m.x, m.y, m.hasItems], ['space', 'work', 30, 40, true]);
-  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i5' } }).menu!;
-  assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
+  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, asks: false, confirming: 'i7' } }).menu!; // (a theme that draws no question)
+  assert.deepEqual(asked.items.at(-1), { id: 'i7', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '', mark: null });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
   assert.ok(themed.items.some((i) => i.label === 'Change Theme…'), 'Margin.app\'s window: the theme store');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');
+});
+
+test('menus: the browser profiles of a space being made and of one being edited, the one it has marked', () => {
+  const features = { profileNames: { names: { safari: { a: 'Personal', b: 'Work' }, chrome: { c: 'Me' } }, fallback: { safari: 'a' } } };
+  const rows = (target: object, spaces = state.spaces) => menuItems({ kind: 'profile', ...target }, { state: { ...state, spaces }, space, features }).map((i) => [i.label, i.action, i.arg]);
+  assert.deepEqual(rows({}), [['Personal  ✓', 'newSpace.profile', { profile: 'a' }], ['Work', 'newSpace.profile', { profile: 'b' }]], 'none of its own: the browser\'s default');
+  assert.deepEqual(rows({ profile: 'b' }).map(([label]) => label), ['Personal', 'Work  ✓'], 'the one picked');
+  const own = state.spaces.map((s) => (s.id === 'work' ? { ...s, profile: 'b' } : s)) as typeof state.spaces;
+  assert.deepEqual(rows({ id: 'work' }, own), [['Personal', 'editor.profile', { profile: 'a' }], ['Work  ✓', 'editor.profile', { profile: 'b' }]]);
+  const edited = (more: object) => buildViewModel({ state: { ...state, spaces: own }, platform: { features } as any, ui: { windowId: W, editor: { spaceId: 'work', name: 'W', emoji: '', color: '', ...more } } }).editor!;
+  assert.deepEqual([edited({}).hasProfiles, edited({}).profileLabel, edited({ profile: 'a' }).profileLabel], [true, 'Profile: Work', 'Profile: Personal']);
+  const one = own.map((s) => (s.id === 'work' ? { ...s, browser: 'chrome' } : s)) as typeof state.spaces;
+  assert.equal(buildViewModel({ state: { ...state, spaces: one }, platform: { features } as any, ui: { windowId: W, editor: { spaceId: 'work', name: 'W', emoji: '', color: '' } } }).editor!.hasProfiles, false, 'only one: nothing to choose');
 });
 
 test('view model: the space editor, its swatches and its delete rule', () => {
   const e = vm({ editor: { spaceId: 'work', name: 'Deep W', emoji: '💼', color: SPACE_COLORS[2], confirmDelete: false } }).editor!; // a space there: shown
   assert.deepEqual([e.id, e.name, e.emoji, e.color, e.canDelete, e.cannotDelete, e.deleteLabel], ['work', 'Deep W', '💼', '#00b894', true, false, 'Delete']);
   assert.deepEqual(e.colors.map((c) => c.id), ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']);
-  assert.deepEqual(e.colors.filter((c) => c.selected).map((c) => c.color), ['#00b894']);
+  assert.deepEqual(e.colors.filter((c) => c.selected).map((c) => [c.color, c.label]), [['#00b894', 'Green']]);
+  // A swatch pressed is shown at once, and only then: the space's colour, its chip's.
+  const shows = (colored: boolean) => { const v = vm({ editor: { spaceId: 'home', name: 'H', emoji: '', color: SPACE_COLORS[2], colored } }); return [v.space.color, v.spaces.find((s) => s.id === 'home')!.color]; };
+  assert.deepEqual(shows(true), ['#00b894', '#00b894']);
+  assert.notEqual(shows(false)[0], '#00b894');
   assert.equal(vm({ editor: { spaceId: 'work', name: '', emoji: '', color: '', confirmDelete: true } }).editor!.deleteLabel, CONFIRM_LABEL);
   assert.equal(vm({ editor: { spaceId: 'gone', name: '', emoji: '', color: '' } }).editor, null);
   const only = buildViewModel({ state: { ...state, spaces: state.spaces.slice(0, 1) }, ui: { windowId: W, editor: { spaceId: 'home', name: 'Home', emoji: '', color: '' } } }).editor!;
@@ -290,4 +339,40 @@ test('m-fit: a bar is crowded only while its items overflow it laid out roomy', 
   assert.equal(overflows({ scrollWidth: 223, clientWidth: 222 }), true);
   assert.equal(overflows({ scrollWidth: 0, clientWidth: 0 }), false, 'not laid out');
   assert.equal(overflows({ scrollWidth: 40, clientWidth: 0 }), false, 'hidden');
+  // A column (a dock): its height.
+  assert.deepEqual([200, 201].map((scrollHeight) => overflows({ scrollWidth: 50, clientWidth: 40, scrollHeight, clientHeight: 200 }, true)), [false, true]);
+});
+
+test('a pin\'s or favorite\'s page beside the one in front: its open page, else its address in a new pane; none where it can\'t', () => {
+  const state = smallState();
+  for (const t of Object.values(state.tabs)) t.active = t.id === 14;
+  Object.assign(state, { favorites: [{ id: 'fa', url: 'https://cal.example/', title: 'Calendar', scope: 'global', target: { kind: 'web', browser: 'safari', profile: null } }] });
+  Object.assign(state.tabs[11], { pinnedBy: 'pa' });
+  const request = (name: string, id: string, s = state) => requestFor(name, id, { state: s, ui: { windowId: W } });
+  assert.deepEqual(request('split.addPin', 'pa'), { kind: 'send', type: 'addToSplit', payload: { tabId: 11, windowId: W } });
+  const { url, title } = state.pins.find((p) => p.id === 'pd')!;
+  assert.deepEqual(request('split.addPin', 'pd'), { kind: 'send', type: 'newTab', payload: { windowId: W, url, title, split: true } }, 'not open: the pin stays a pin');
+  const web = { kind: 'web', browser: 'safari', profile: null };
+  assert.deepEqual(request('split.addFavorite', 'fa'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://cal.example/', title: 'Calendar', target: web, split: true } });
+  // Its page open in another space can't join this one's split: a new pane.
+  const kept = (spaceId: string) => ({ ...state, keptTabs: { 't-cal': { id: 't-cal', url: 'https://cal.example/', title: '', spaceId, favoriteId: 'fa' } } }) as unknown as typeof state;
+  assert.equal((request('split.addFavorite', 'fa', kept('work')) as { type: string }).type, 'newTab');
+  assert.deepEqual(request('split.addFavorite', 'fa', kept('home')), { kind: 'send', type: 'addToSplit', payload: { tabId: 't-cal', windowId: W } });
+  // The menu's: not for the page in front itself, nor beside one of Margin's own pages, nor with nothing in front.
+  const offers = (front: number | null, url?: string) => {
+    const s = structuredClone(state);
+    for (const t of Object.values(s.tabs)) { t.active = t.id === front; if (t.active && url) t.url = url; }
+    const vm = buildViewModel({ state: s, ui: { windowId: W } });
+    return menuItems(pin('pa'), { state: s, space: vm.space, favorites: vm.favorites }).some((i) => i.label === 'Add to Split View');
+  };
+  assert.deepEqual([offers(14), offers(11), offers(14, 'margin://settings'), offers(null)], [true, false, false, false]);
+});
+
+test('a page pinned in a space already isn\'t offered that space, and the menu says why', () => {
+  const state = smallState();
+  const { url } = state.pins.find((p) => p.id === 'pd')!;
+  state.pins.push({ ...state.pins[0], id: 'pw', spaceId: 'work', url });
+  const { space } = buildViewModel({ state, ui: { windowId: W } });
+  const to = menuItems(pin('pd'), { state, space }).filter((i) => i.action === 'pin.moveToSpace');
+  assert.deepEqual(to.map((i) => [i.arg.space, !!i.inert, i.hint ?? '']), [['work', true, 'Already Pinned'], ['side', false, '']]);
 });
