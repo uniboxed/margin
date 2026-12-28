@@ -108,7 +108,7 @@ final class HostEngine {
         var isSafari: Bool { if case .safariWindow = target { true } else { false } }
         var isPage: Bool { target.copyWindow != nil } // a browser's window, made and closed by its copy
         var role: HostRole? // as it's shown, or was last
-        var card: Bool { if let role { role == .card } else if case .safariWindow(_, .card) = target { true } else { false } } // in a preview's card
+        var card: Bool { if let role { role == .card } else { target.copyWindow?.role == .card } } // in a preview's card
         var personApp: Bool { !byMargin }
     }
 
@@ -246,7 +246,7 @@ final class HostEngine {
     var roams = false // Safari is on no Desktop in particular
     var requestSafariWindow: ((String?) async -> HostSafariWindow?)?
     var requestRoleWindow: ((String?, SafariRole) async -> HostSafariWindow?)?
-    var requestBrowserWindow: ((String?, String?, Bool) async -> HostSafariWindow?)?
+    var requestBrowserWindow: ((String?, String?, SafariRole, Bool) async -> HostSafariWindow?)?
     var browserLinked: ((String) -> Bool)? // a copy of Margin in that browser is linked
     var startWindows: [pid_t: Set<Int>] = [:] // those a browser started with (`ItemBrowser.startsWithWindow`), until they're closed
     var closeSafariWindow: ((String?, Int) async -> Bool)?
@@ -2148,6 +2148,11 @@ final class HostEngine {
 
     // ---- what the session asks ----
 
+    // A page's new tab, its window in the page's place already as its browser made it: its open takes it over where it is, with no
+    // loader between the two, and it's no other window of its browser's to step aside for.
+    private(set) var inPlace: (id: HostID, pid: pid_t?)?
+    func comesOver(_ id: HostID) { inPlace = (id, shown.flatMap { hosts[$0]?.pid }) }
+
     // (Before anything is shown.)
     func aimed(_ p: HostPlacement, _ window: Int) { (placement, marginWindow) = (p, window) }
 
@@ -2159,7 +2164,9 @@ final class HostEngine {
         await closesVeil(besides: [target.id])
         (placement, marginWindow) = (p, w)
         // (A web page's window still with Safari's toolbar is made ready as one that's not there yet.)
-        let first = live(id)?.bare != true
+        // (Or one there already over the page before, in its place: a page's new tab. That page stays under it till it's shown.)
+        let new = live(id)?.bare != true, over = new && inPlace?.id == id, first = new && !over
+        defer { if over { inPlace = nil } }
         func go() -> Opening { ready(target, rect: nil, takeOutside: takeOutside && !asksFirst) }
         if first { loading?(id) }
         // (Started before the loader is on the screen: its window can't be there sooner.)
@@ -2177,7 +2184,7 @@ final class HostEngine {
             if step != .superseded { await keysSeen() }
             return step == .superseded ? .failed(step, why) : fail(id, step, why)
         case .ready(let h):
-            if first { await makeBare([h]) }
+            if new { await makeBare([h]) }
             var bad = await shownInTurn([Item(host: h, rect: nil, role: .main, z: 0)], focused: id, covered: first, from: from, wanted: wanted)
             if bad?.step == .place, goesOut.contains(h.pid), let leaves = h.leaves {
                 await leaves.value
@@ -2189,8 +2196,8 @@ final class HostEngine {
             }
             emit(.revealed(id))
             emit(.shown(id, ms: ms(t0)))
-            count(first ? "shown first" : "switched")
-            if first { opened?() }
+            count(new ? "shown first" : "switched")
+            if new { opened?() }
             note("\(id): \(first ? "shown, its first open" : "switched to"): \(ms(t0)) ms")
             return .shown(id, placed: placedAll)
         }
@@ -3496,7 +3503,7 @@ final class HostEngine {
             guard w.isWindow, w.bounds.intersects(base), all.contains(w.pid), !quickWindows.contains(w.number), !passing(w) else { continue }
             let astray = !seconds.contains(w.number)
             if left.isEmpty { loose = astray } else if astray { stray = stray ?? w } else if left == now, !pages.contains(where: { $0.contains(w.bounds) }) {
-                if isAttached(w.number, to: now) { past.append(w) } else { extra = w.number }
+                if isAttached(w.number, to: now) { past.append(w) } else if inPlace?.pid != w.pid { extra = w.number }
             }
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }

@@ -19,6 +19,7 @@ export const capabilities: Capabilities = {
   // (An extension's sidebar is in Firefox's ordinary windows only: a page's window here has none.)
   sidePanels: false,
   ownPagesOver: linksHere,
+  ownPageMoves: () => true,
   nativeApp: false,
   blockGestures: false,
   // browser.search.query: Firefox's default engine.

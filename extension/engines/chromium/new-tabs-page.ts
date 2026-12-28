@@ -18,6 +18,10 @@ if (!win.marginNewTabs && /\bMacintosh\b/.test(win.navigator.userAgent)) {
       return yes;
     },
     says: (active) => { void say({ type: 'opensTab', active }); },
+    behind: async (url) => {
+      const reply = await say({ type: 'opensBehind', url });
+      return reply?.ok === true && reply.result === true;
+    },
   }, ways);
   // The page's own `window.open` (new-tabs.ts `overPageOpen`) asks here.
   function overPage() {

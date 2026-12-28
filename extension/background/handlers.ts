@@ -164,7 +164,7 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
   });
   const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
   return result && typeof result === 'object' ? result : null;
-});
+}, () => capabilities?.ownPageMoves() !== false);
 // The toolbar's colour as Safari draws the page (its own dark mode for light pages): background/drawn-colors.ts.
 const PAINTS_DARK = 'safariPaintsDark'; // (storage.local: whether it was seen at work)
 export const drawnColors = createDrawnColors<NonNullable<BrowserMessageSender['tab']>>({
@@ -641,6 +641,11 @@ export const handlers = {
     if (sender?.app || !Number.isInteger(sender?.tab?.id)) return false;
     hostedTabs.opensTab(sender.tab!.id as number, active !== false);
     return true;
+  },
+  // ...one behind made here (background/hosted.ts `opensBehind`). False: the page opens it.
+  async opensBehind({ url }: { url?: string }, sender: BrowserMessageSender) {
+    if (sender?.app || !Number.isInteger(sender?.tab?.id) || !hostedTabs.isHosted(sender.tab!.windowId as number)) return false;
+    return hostedTabs.opensBehind(sender.tab!.id as number, url, api.windows);
   },
   // A page's background colour (content/page-color.ts), kept for its tab when it's one of Margin.app's items' and given
   // to the app with the tab's next show (background/hosted.ts `pageColor`, `hostShow`'s `color`). True: kept.

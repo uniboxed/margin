@@ -258,6 +258,9 @@ impl Core {
             let action = if self.open_asks_first(w, item) { "asksFirst" } else { "takeOutside" };
             args[action] = json!(true);
         }
+        if self.comes_over.borrow_mut().take_if(|i| i == item).is_some() {
+            args["inPlace"] = json!(true);
+        }
         let hosts = [target.id()];
         self.opening(&hosts, Some(w));
         let result = self.engine(EngineOp::Open, args).await;
@@ -416,6 +419,24 @@ impl Core {
         self.read(|s| s.item_windows.get(item).map(|(p, _)| p.clone()))
             .filter(|p| linked.contains(p))
             .or_else(|| linked.into_iter().min())
+    }
+
+    /// The profile a page opened in `space` opens in as far as it's known now (the preview card's, a link's from another
+    /// app): the one the space names, else its browser's as a web item's there with none is (`browser_profile_now`; Safari
+    /// was started for a space of another browser's, 2026-12-27). None: not known until that browser is linked.
+    pub(crate) fn space_profile_now(&self, space: Option<&str>) -> Option<String> {
+        let of = space.and_then(|s| self.library.item("spaces", s));
+        let text = |k: &str| of.as_ref()?.get(k)?.as_str().filter(|t| !t.is_empty()).map(str::to_string);
+        let named = text("profile");
+        let own = text("browser").filter(|b| !browsers::tabbed(b) && self.hosts_browser(b));
+        let Some(browser) = own.filter(|_| self.options.borrow().any_browser_profile) else {
+            return Some(self.resolve(named.as_deref()));
+        };
+        let p = self.browser_profile_now("", &browser, named)?;
+        if self.browser_of(&p) != browser {
+            self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser));
+        }
+        Some(p)
     }
 
     /// The Chrome, Edge and Firefox items among `items` whose browser isn't linked and couldn't be (started for them first, once

@@ -677,6 +677,24 @@ test('toolbar: what an extension opened beside the page meanwhile: a window of i
   assert.ok(!w.wins.has(500) || ![...f.tabs.values()].some((t) => t.windowId === 500));
 });
 
+test('toolbar: the browser\'s settings opened in it, their tab one that may not move: opened anew in a window of their own, once', async () => {
+  const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }]), h = staying(f);
+  await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+  const w = fakeWindows(f, { 60: 'popup' }), create = w.create.bind(w), again: Promise<boolean>[] = [];
+  await h.toolbar({ itemId: 't-aaaa', on: true }, w);
+  h.windowFocused(500, w);
+  f.tabs.set(301, { id: 301, windowId: 500, url: 'chrome://settings/', active: true });
+  w.create = async (p) => {
+    const win = await create(p);
+    if (p.url) { const tab = { id: 400, windowId: win.id, url: String(p.url), active: true }; f.tabs.set(400, tab); again.push(h.ownPage({ ...tab }, w, true)); }
+    return win;
+  };
+  await h.toolbar({ itemId: 't-aaaa', on: false }, w);
+  assert.deepEqual(w.made.slice(1).map((p) => [p.type, p.tabId, p.url]), [['popup', 100, undefined], ['popup', undefined, 'chrome://settings/']]);
+  assert.deepEqual(await Promise.all(again), [false], 'not taken for one the person opened');
+  assert.deepEqual([f.tabs.has(301), f.tabs.has(400)], [false, true]);
+});
+
 test('toolbar: only asked, says when an extension\'s own tab is in front of the item\'s; hold: the item\'s tab in that window, no other window\'s', async () => {
   const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }, { id: 101, windowId: 70, url: 'https://b.example/', active: true }]);
   const h = createHostedTabs(() => withMove(f));
@@ -802,6 +820,39 @@ test('ownPage: nothing else is taken: a web page, a new tab\'s, one behind, one 
   f.tabs.get(305)!.url = 'about:addons';
   h.windowFocused(70, w);
   assert.equal(await h.ownPage({ ...f.tabs.get(305)! }, w), true);
+});
+
+// (Brave goes down as a window closes that its settings' tab was moved to: opened there anew, the first one closed. Its window
+// goes with it, or by itself with one more tab in it; with two left Brave would ask first: left to the person.)
+const staying = (f: ReturnType<typeof fakeTabs>) => createHostedTabs(() => withMove(f), undefined, undefined, undefined, undefined, () => false);
+test('ownPage: a page whose tab may not move: opened over the item\'s anew, its first tab closed after', async () => {
+  for (const beside of [0, 1, 2]) {
+    const f = fakeTabs([{ id: 100, windowId: 60, url: 'https://a.example/', active: true }]);
+    const h = staying(f);
+    await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' });
+    const w = fakeWindows(f, { 60: 'popup', 70: 'normal' }), create = w.create.bind(w), again: Promise<boolean>[] = [];
+    // (The new window's own tab is said before the window is known, as Chrome does.)
+    w.create = async (p) => {
+      const win = await create(p), tab = { id: 400, windowId: win.id, url: String(p.url), active: true };
+      assert.deepEqual([w.removed, f.tabs.has(300)], [[], true], 'nothing closed before');
+      f.tabs.set(400, tab);
+      again.push(h.ownPage({ ...tab }, w, true));
+      return win;
+    };
+    h.windowFocused(60, w);
+    for (let id = 310; id < 310 + beside; id++) { f.tabs.set(id, { id, windowId: 70, url: 'chrome://newtab/', active: false }); await h.ownPage({ ...f.tabs.get(id)! }, w, true); }
+    const its = { id: 300, windowId: 70, url: 'chrome://settings/', active: true };
+    f.tabs.set(300, its);
+    h.windowFocused(70, w);
+    assert.equal(await h.ownPage({ ...its }, w, true), true);
+    assert.deepEqual(w.made, [{ type: 'popup', url: 'chrome://settings/', focused: true, left: 270, top: 100, width: 860, height: 680 }]);
+    assert.deepEqual(await Promise.all(again), [false], 'the new one is Margin\'s');
+    assert.deepEqual([w.removed, f.tabs.has(300), f.tabs.has(400)], [beside === 1 ? [70] : [], false, true], `${beside} beside it`);
+    h.windowFocused(500, w);
+    await elapse(800, 'what the browser does with the keys is over');
+    h.windowFocused(60, w);
+    assert.deepEqual(w.removed.slice(-1), [500], 'a click in the item\'s page: gone');
+  }
 });
 
 test('ownPage: in the person\'s own window, or the one a run\'s first is, with their tabs of the last time in it: the item\'s in front first, nothing of theirs closed', async () => {
@@ -1103,6 +1154,37 @@ test('opensTab: a popup its page said is a tab is said as one, once, in front or
   await h.adopt({ tabId: 312, itemId: 't-dddd' });
   assert.equal((await h.popupFor('t-dddd', 'https://new.example/', make as never))?.there, true);
   assert.deepEqual(made, [{ type: 'popup', tabId: 312 }]);
+});
+
+test('opensBehind: a page\'s new tab behind is a popup made where the page is, without the front, and its item\'s window', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const pushed: Record<string, unknown>[] = [], made: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (_w, msg) => pushed.push(msg));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  const at = { left: 10, top: 20, width: 500, height: 400 };
+  const wins = (refuses: (p: Record<string, unknown>) => boolean = () => false) => ({
+    async get(id: number) { return { id, type: 'popup', ...at }; },
+    async create(p: Record<string, unknown>) {
+      made.push(p);
+      if (refuses(p)) throw new Error('no');
+      const id = 200 + made.length;
+      f.tabs.set(id, { id, windowId: id, url: p.url as string, active: true });
+      return { id, type: 'popup', tabs: [{ id }] };
+    },
+  });
+  const url = 'https://new.example/', asked = { type: 'popup', url, focused: false };
+  assert.equal(await h.opensBehind(100, url, wins()), true);
+  assert.deepEqual(made, [{ ...asked, ...at }]);
+  assert.deepEqual(pushed.at(-1), { type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 201, url, active: false, windowType: 'normal', there: true });
+  assert.equal(await h.adopt({ tabId: 201, itemId: 't-bbbb' }), true);
+  assert.deepEqual(await h.popupFor('t-bbbb', url, (async () => assert.fail('made again')) as never).then((r) => [r?.win.id, r?.there]), [201, true]);
+  made.length = 0;
+  assert.equal(await h.opensBehind(100, url, wins((p) => 'left' in p)), true, 'its place refused: wherever the browser puts it');
+  assert.deepEqual(made, [{ ...asked, ...at }, asked]);
+  const before = pushed.length;
+  assert.equal(await h.opensBehind(100, url, wins(() => true)), false, 'refused: the page opens it');
+  for (const [tab, to] of [[1, url], [100, 'file:///etc/hosts'], [100, 'javascript:1'], [100, null], [999, url]] as const) assert.equal(await h.opensBehind(tab, to, wins()), false);
+  assert.equal(pushed.length, before);
 });
 
 test('activity reports only the hosted page, and ignores private tabs and other windows', async () => {

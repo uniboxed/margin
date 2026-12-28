@@ -184,6 +184,7 @@ final class LateHostEngine: HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { resolve()?.copyWindowByPlace(id, profile: profile) }
     func holdPick(most: Double) -> Int? { resolve()?.holdPick(most: most) }
+    func comesOver(_ id: HostID) { resolve()?.comesOver(id) }
     func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
 }
 
@@ -198,7 +199,7 @@ extension Shell {
         session.onChange = { [weak host] in changed?(); host?.itemsChanged() }
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
-        host.requestBrowserWindow = { [weak session] profile, item, behind in await session?.requestBrowserWindow(profile, item: item, background: behind) }
+        host.requestBrowserWindow = { [weak session] profile, item, role, behind in await session?.requestBrowserWindow(profile, item: item, role: role, background: behind) }
         host.browserLinked = { [weak session] in session?.links.browserProfiles($0).isEmpty == false }
         host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
         host.holdPage = { [weak session] in await session?.holdPage($0, $1, on: $2) ?? false }

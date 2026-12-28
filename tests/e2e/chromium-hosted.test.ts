@@ -282,8 +282,16 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await until(async () => String((await tabsOf(list.windowId))[0]?.url).startsWith('chrome://extensions') && !(await all()).includes(its.windowId), { timeout: 10_000, interval: 50, what: 'the extensions\' page in its place' });
     await worker.evaluate((w: number) => chrome.windows.remove(w), list.windowId);
 
+    // (The browser's settings, opened there meanwhile: in a window of their own then, and closed again. Brave went down at that,
+    // their tab moved: extension/engines/chromium/capabilities.ts `ownPageMoves`.)
+    await worker.evaluate((w: number) => chrome.tabs.create({ windowId: w, url: 'chrome://settings/' }), lent.windowId);
     const back = await ask('hostToolbar', { itemId: 't-e2eitem', on: false, bounds: at });
     assert.equal(await typeOf(back.windowId), 'popup');
+    const settings = await worker.evaluate(async () => (await chrome.tabs.query({})).filter((t) => /^chrome:\/\/settings/.test(t.pendingUrl || t.url || '')).map((t) => t.windowId));
+    assert.equal(settings.length, 1, 'there once');
+    assert.equal(await typeOf(settings[0]), 'popup');
+    await worker.evaluate((w: number) => chrome.windows.remove(w), settings[0]);
+    await until(async () => !(await all()).includes(settings[0]), { timeout: 5000, interval: 50, what: 'closed, the browser there still' });
     assert.equal(await item.evaluate(() => (window as any).kept), 'kept');
     await until(async () => !(await all()).includes(lent.windowId), { timeout: 10_000, interval: 50, what: 'the emptied window gone by itself' });
     assert.equal((await ask('hostShow', { windowId: back.windowId, itemId: 't-e2eitem', url: page.url })).tabId, shown.tabId, 'shown there from then on');

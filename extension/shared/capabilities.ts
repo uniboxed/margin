@@ -20,6 +20,8 @@ export type Capabilities = {
   // Where its own pages (settings, a page's source) are tabs, which a popup takes none of: they come in a window over the
   // item's page (background/hosted.ts `ownPage`).
   ownPagesOver: () => boolean,
+  // Whether that page's tab may move to that window, else its address is opened there anew and the tab closed.
+  ownPageMoves: () => boolean,
   nativeApp: boolean,
   blockGestures: boolean,
   search: 'app' | 'browser',

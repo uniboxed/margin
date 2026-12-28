@@ -736,6 +736,38 @@ fn an_outside_link_a_rule_sends_elsewhere_opens_in_the_card_its_expand_into_the_
     assert_eq!(s.core().card("s-default").and_then(|c| c.space).as_deref(), Some("work"));
 }
 
+// A space of another browser's with no profile named, as one is until the person picks it: the browser's first linked copy,
+// never Safari (it was started for one, 2026-12-27); that browser not linked: an item, which starts it.
+#[test]
+fn an_outside_link_in_a_space_of_another_browsers_opens_there_never_in_safari() {
+    for (linked, named) in [(true, Value::Null), (true, json!("p-e1")), (false, Value::Null)] {
+        let (s, world, lib) = edge_hosted();
+        s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+        s.core().edit(Field::SafariWindows, |st| st.web_browsers.clear());
+        lib.put("spaces", "home", json!({ "name": "Home", "profile": named, "browser": "edge" }));
+        if !linked {
+            world.profiles.borrow_mut().clear();
+        }
+        let args = json!({ "url": "https://docs.example.org/from-mail", "window": null, "front": "margin" });
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args }));
+        let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+        assert_eq!(way(&seen), json!(if linked { "card" } else { "item" }), "{:?}", s.done());
+        assert!(s.core().card("s-default").is_none() && s.core().card("default").is_none(), "Safari left alone");
+        assert_eq!(s.core().card("p-e1").is_some_and(|c| c.open), linked);
+
+        // Quick Tab's choice, the same.
+        let (s, world, lib) = edge_hosted();
+        s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+        lib.put("spaces", "home", json!({ "name": "Home", "profile": named, "browser": "edge" }));
+        if !linked {
+            world.profiles.borrow_mut().clear();
+        }
+        s.core().little_arc_go(Some(1), "https://docs.example.org/quick", Some("home"));
+        assert_eq!(s.core().card("p-e1").is_some_and(|c| c.open), linked);
+        assert!(s.core().card("s-default").is_none() && s.core().card("default").is_none());
+    }
+}
+
 #[test]
 fn an_outside_link_from_elsewhere_with_no_quick_window_possible_is_an_item_as_before() {
     let (s, world, lib) = hosted();

@@ -11,18 +11,18 @@ import MarginCore
 // split's pane (1...3: a split's web panes of one profile after the first, which uses the main window).
 // Or a Chrome or Edge window (`browserWindow`: the browser's name, `chrome` or `edge`, its copy's profile, and the web
 // item it's that item's own window for: margin-core `HostTarget::BrowserItem`, ids `chrome:<profile>@<item>`; nil: the
-// profile's one window, `chrome:<profile>`), made by its copy as Safari's are, one window per item
+// profile's one window in its role, `chrome:<profile>#card`), made by its copy as Safari's are, one window per item
 // (decisions/2026-12-18-mac-chromium-hosting.md).
 nonisolated enum HostTarget: Hashable, Sendable {
     case app(String)
     case safariWindow(String?, SafariRole = .main)
-    case browserWindow(String, String, String?)
+    case browserWindow(String, String, String?, SafariRole = .main)
 
     var id: HostID {
         switch self {
         case .app(let bundle): return HostID(raw: "app:" + bundle)
         case .safariWindow(let profile, let role): return HostID(raw: "safari:" + (profile ?? "") + role.suffix)
-        case .browserWindow(let browser, let profile, let item): return HostID(raw: browser + ":" + profile + (item.map { "@" + $0 } ?? ""))
+        case .browserWindow(let browser, let profile, let item, let role): return HostID(raw: browser + ":" + profile + (item.map { "@" + $0 } ?? role.suffix))
         }
     }
 
@@ -53,12 +53,12 @@ nonisolated enum HostTarget: Hashable, Sendable {
         switch self {
         case .app: return nil
         case .safariWindow(let p, let role): return (p, role)
-        case .browserWindow(_, let p, _): return (p, .main)
+        case .browserWindow(_, let p, _, let role): return (p, role)
         }
     }
     // Chrome's, Edge's or Firefox's: its browser's name, its bundle id and the item it's for.
     var itemPage: (browser: String, bundle: String, item: String?)? {
-        guard case .browserWindow(let b, _, let item) = self else { return nil }
+        guard case .browserWindow(let b, _, let item, _) = self else { return nil }
         return (b, Self.itemBrowser(b)?.bundle ?? b, item)
     }
 }
@@ -92,7 +92,8 @@ nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible 
         // (Chrome's and Edge's: the profile hashed as Safari's, the item, a library id, as it is.)
         if let colon = raw.firstIndex(of: ":"), case let browser = raw[..<colon], HostTarget.itemBrowser(String(browser)) != nil {
             let rest = raw[raw.index(after: colon)...]
-            let at = rest.firstIndex(of: "@") ?? rest.endIndex
+            let role = rest.contains("@") ? "" : Self.parts(rest).role?.suffix ?? "" // (the card's)
+            let at = rest.firstIndex(of: "@") ?? rest.index(rest.endIndex, offsetBy: -role.count)
             let profile = rest[..<at]
             return "\(browser):p\(profile.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) } % 10000)" + rest[at...]
         }
@@ -103,8 +104,8 @@ nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible 
         return "safari:p\(profile.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) } % 10000)" + suffix
     }
     // A Safari host's profile (as in its id) and its role (nil: main).
-    private var safariParts: (profile: String, role: SafariRole?) {
-        let rest = raw.dropFirst("safari:".count)
+    private var safariParts: (profile: String, role: SafariRole?) { Self.parts(raw.dropFirst("safari:".count)) }
+    private static func parts(_ rest: Substring) -> (profile: String, role: SafariRole?) {
         guard let hash = rest.lastIndex(of: "#"), let role = SafariRole(suffix: rest[rest.index(after: hash)...]) else { return (String(rest), nil) }
         return (String(rest[..<hash]), role)
     }

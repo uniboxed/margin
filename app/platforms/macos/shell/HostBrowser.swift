@@ -100,7 +100,7 @@ extension HostEngine {
     // Its window: the browser on, a window asked of its copy (linked by the session before) and found. Given up for another
     // pick before it's asked for, never after: it's kept for the next pick of it.
     func openBrowser(_ target: HostTarget, rect: CGRect?, for o: Opening) async -> Outcome {
-        guard let its = target.itemPage, let profile = target.copyWindow?.profile else { return .failed(.window, "not a browser's page") }
+        guard let its = target.itemPage, case (let profile?, let role)? = target.copyWindow else { return .failed(.window, "not a browser's page") }
         let id = target.id, t0 = sys.now(), name = Self.browserName(its.browser)
         func givenUp() -> Bool { quitting || !o.ahead && (o.picks == 0 || o.wanted?() == false) }
         let app: HostApp
@@ -127,13 +127,14 @@ extension HostEngine {
                 while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
             }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
-            guard let made = await requestBrowserWindow?(profile, its.item, o.ahead && o.picks == 0) else {
+            guard let made = await requestBrowserWindow?(profile, its.item, role, o.ahead && o.picks == 0) else {
                 return givenUp() ? .failed(given.step, given.why) : .failed(.window, "\(name)'s extension wasn't asked for a window (no link)")
             }
             var number: Int?
             let t2 = sys.now() // (the ask can wait for a link that went down)
             while number == nil, sys.now() - t2 < options.windowWait, sys.processRuns(pid: pid), !quitting {
-                number = newWindow(pid, besides: made.there ? startWindows[pid] ?? [] : there, near: made.bounds)
+                // (Made round a page's new tab already: the popup the page opened may still be there, going, alone in the list.)
+                number = newWindow(pid, besides: made.there ? startWindows[pid] ?? [] : there, near: made.bounds, exactly: made.there && made.bounds != nil && sys.now() - t2 < 0.5)
                 if number == nil { await sys.sleep(options.every) }
             }
             guard let number else {
@@ -152,9 +153,11 @@ extension HostEngine {
                 watch(pid)
             }
             stays?()
-            // (Made in front by the browser itself: under Margin's base again, and under what's shown.)
-            restack?()
-            if !visible.isEmpty { raiseShown(anyway: true) }
+            // (Made in front by the browser itself: under Margin's base again, and under what's shown. Not one that comes over it.)
+            if inPlace?.id != id {
+                restack?()
+                if !visible.isEmpty { raiseShown(anyway: true) }
+            }
             let placed = await place(h)
             await offStages(pid)
             count("opened")
@@ -179,6 +182,9 @@ extension HostEngine {
         var pressed = false
         var shuts = false // a press in Margin beside what's open
         var hung: HostHung?
+        // (What its browser has beside every page of an ordinary window: its tabs at the side, Brave's sidebar. No side panel:
+        // taken for one, the toolbar stayed in the page's window, and the browser's settings opened in it, 2026-12-27.)
+        var side: CGFloat = 0
     }
     // Its tabs' row and its toolbar (`top`), and what's round the page on its other sides, Edge's frame: read as soon as its page
     // is there, and known from then on. (Chrome 159's to begin with.)
@@ -321,13 +327,15 @@ extension HostEngine {
     }
     private func isBeside(_ now: HostToolbarWindow?) -> Bool {
         guard let page = now?.page, let all = now?.window.bounds else { return false }
-        return page.width < all.width - 60
+        return page.width < all.width - (lent?.side ?? 0) - 60
     }
-    // How much there is above its page: more with the person's bookmarks shown.
+    // How much there is above its page, more with the person's bookmarks shown, and beside it. (Before anything's pressed there.)
     private func readTop(_ h: Host) async {
-        guard let now = await toolbarNow(h), let page = now.page, let all = now.window.bounds, !isBeside(now) else { return }
+        guard let now = await toolbarNow(h), let page = now.page, let all = now.window.bounds else { return }
+        let less = all.width - page.width
+        lent?.side = less > 2 * Self.framed ? less : 0
         // (Edge has a frame round its page there, as wide at its foot as at its sides.)
-        let frame = max(0, ((all.width - page.width) / 2).rounded()), top = (all.height - page.height).rounded() - frame
+        let frame = less > 2 * Self.framed ? h.frame : max(0, (less / 2).rounded()), top = (all.height - page.height).rounded() - frame
         guard frame <= Self.framed, (60...200).contains(top), top != h.top || frame != h.frame else { return }
         (h.frame, bars[h.pid]) = (frame, Bar(top: top, frame: frame))
         if h.top == top { boundsChanged?(h.window) } else { tops(h, top) }

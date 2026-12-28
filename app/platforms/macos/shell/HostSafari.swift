@@ -225,14 +225,15 @@ extension HostEngine {
         return .ready(h)
     }
     // The browser's window that wasn't there before: where its copy says it is, else the only one.
-    func newWindow(_ pid: pid_t, besides there: Set<Int>, near bounds: CGRect?) -> Int? {
+    // (`exactly`: that place alone will do.)
+    func newWindow(_ pid: pid_t, besides there: Set<Int>, near bounds: CGRect?, exactly: Bool = false) -> Int? {
         // (Its own bounds: the list's are as it's drawn, small in Stage Manager's strip.)
         let new = (sys.serverWindows(pid: pid) ?? []).filter { w in
             w.layer == 0 && !there.contains(w.number) && !quickWindows.contains(w.number) && !hosts.values.contains { $0.window == w.number }
         }.map { (number: $0.number, bounds: sys.bounds(window: $0.number) ?? $0.bounds) }.filter { $0.bounds.width >= 200 && $0.bounds.height >= 200 }
         // (Two there, one of the person's own put in the same place: the one made last.)
         if let bounds, let w = new.filter({ near($0.bounds, bounds, 4) }).max(by: { $0.number < $1.number }) { return w.number }
-        return new.count == 1 && !quickComes ? new[0].number : nil
+        return new.count == 1 && !quickComes && !exactly ? new[0].number : nil
     }
 
     // Safari's toolbar out of these windows, for good (every window of its at once). Nothing while a page of its is seen.

@@ -136,6 +136,8 @@ protocol HostedEngine: AnyObject {
     // The screen held from a pick until its show is over (margin-core session/screen.rs, HostEngine `holdPick`): its
     // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`), or after `most` seconds.
     func holdPick(most: Double) -> Int?
+    // The next open of it: its window is there already, over the page before, in its place (a page's new tab).
+    func comesOver(_ id: HostID)
     func releasePick(_ token: Int) async
     // A Safari window found again by its place (margin-core session/relearn.rs, HostEngine `copyWindowByPlace`): the
     // one window a profile's copy lists where the host's window is; nil: none, or not that sure.
@@ -275,6 +277,7 @@ extension HostedEngine {
     var knownAppMinimums: [String: CGSize] { [:] }
     func focusPages(_ ids: [HostID]) async -> String? { nil }
     func holdPick(most: Double) -> Int? { nil }
+    func comesOver(_ id: HostID) {}
     func holdPick() -> Int? { holdPick(most: 0.5) }
     func releasePick(_ token: Int) async {}
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { nil }
@@ -794,6 +797,7 @@ final class HostedSession {
                     }
                     return
                 }
+                if args["inPlace"] as? Bool == true { engine.comesOver(target.id) }
                 startNow {
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
@@ -1165,10 +1169,10 @@ final class HostedSession {
         switch o["kind"] as? String {
         case "app": return (o["bundle"] as? String).map { .app($0) }
         case "safari": return (o["role"] as? String).flatMap(SafariRole.init(name:)).map { .safariWindow(o["profile"] as? String, $0) }
-        // (Chrome's or Edge's: its item's own window, `chrome:<profile>@<item>`; none: the profile's.)
+        // (Chrome's or Edge's: its item's own window, `chrome:<profile>@<item>`; none: the profile's in its role, the card's.)
         case let b? where HostTarget.itemBrowser(b) != nil:
             guard let p = o["profile"] as? String, !p.isEmpty else { return nil }
-            return .browserWindow(b, p, o["item"] as? String)
+            return .browserWindow(b, p, o["item"] as? String, (o["role"] as? String).flatMap(SafariRole.init(name:)) ?? .main)
         default: return nil
         }
     }
@@ -1648,9 +1652,9 @@ final class HostedSession {
     }
 
     // A Chrome, Edge or Firefox window for a web item, made by its copy (the core's `requestWindow` with the item: its own window,
-    // `Options::item_windows`).
-    func requestBrowserWindow(_ profile: String?, item: String?, background: Bool = false) async -> HostSafariWindow? {
-        guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": "main", "item": item ?? NSNull(), "background": background]) as? JSONObject, let id = int(made["id"]) else { return nil }
+    // `Options::item_windows`); no item: the profile's in its role (the preview card's).
+    func requestBrowserWindow(_ profile: String?, item: String?, role: SafariRole = .main, background: Bool = false) async -> HostSafariWindow? {
+        guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": role.description, "item": item ?? NSNull(), "background": background]) as? JSONObject, let id = int(made["id"]) else { return nil }
         return HostSafariWindow(id: id, bounds: Self.copyRect(made["bounds"]), there: made["there"] as? Bool == true)
     }
 

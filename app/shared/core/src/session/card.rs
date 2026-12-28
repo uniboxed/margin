@@ -590,7 +590,9 @@ impl Core {
         } else {
             None
         };
-        let Some(main) = main.filter(|m| self.open_item(m).is_some() && !is_card_item(m)) else {
+        // (Its profile: the space's, as a new tab there would have.)
+        let main = main.filter(|m| self.open_item(m).is_some() && !is_card_item(m));
+        let Some((main, profile)) = main.zip(self.space_profile_now(space.as_deref())) else {
             self.note("Quick Tab: nothing hosted under it: opened as the space's new tab".into());
             self.push_peek(w, None);
             let mut payload = object(json!({ "windowId": w, "url": url }));
@@ -600,13 +602,6 @@ impl Core {
             self.library.perform("newTab", &payload);
             return;
         };
-        // (Its profile: the space's, as a new tab there would have.)
-        let of_space = space
-            .as_deref()
-            .and_then(|s| self.library.item("spaces", s))
-            .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
-            .filter(|p| !p.is_empty());
-        let profile = self.resolve(of_space.as_deref());
         self.show_card(w, &profile, url, &main, space, None, None);
     }
 

@@ -21,6 +21,7 @@ export const capabilities: Capabilities = {
   zoomedWheel: false,
   sidePanels: false,
   ownPagesOver: () => false,
+  ownPageMoves: () => true,
   // Margin's Mac app (its set-up window) hears from the extension
   // (onboarding.ts, here; native messaging).
   nativeApp: true,

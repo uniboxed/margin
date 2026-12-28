@@ -19,9 +19,9 @@ type Bounds = { screenX: number, screenY: number, outerWidth: number, outerHeigh
 export type Ways = {
   /** Whether a window looks as Margin's do (a title bar and nothing else over the page): a guess, for asking early. */
   bare: (win: any) => boolean,
-  /** A popup's features: over the window it's opened from, as big. */
+  /** A popup's features: over the window it's opened from, as big but for a little (`SHORT`). */
   over: (win: Bounds, rest?: string) => string,
-  /** A new tab behind is opened once its click is over: during it the browser goes by the click's own keys, whatever is asked. */
+  /** A ⌘ or middle click's opened once the click is over: during it the browser goes by the click's own keys, whatever is asked. */
   after?: (open: () => void) => void,
 };
 
@@ -63,12 +63,18 @@ export function asksWindow(features: unknown): boolean {
 }
 
 export const whole = (v: number) => Math.round(Number(v) || 0);
+/** ...so the app never takes it for the one made round its tab at once, which is as big as that window (`HostEngine.newWindow`
+ * goes by a window's place, to 4 points). */
+export const SHORT = 6;
 
-export function startNewTabs(win: any, { hosted, says }: {
+export function startNewTabs(win: any, { hosted, says, behind }: {
   /** Whether Margin hosts this page's window. */
   hosted: () => Promise<boolean>,
   /** The next window from this page is a tab, in front or not. */
   says: (active: boolean) => void,
+  /** A new tab behind opened by the background instead of the page, where a browser has every popup of a page's in front.
+   * False: not opened. */
+  behind?: (url: string) => Promise<boolean>,
 }, { bare, over, after }: Ways) {
   let its: boolean | null = null, asking: Promise<void> | null = null;
   // (Asked at once where the window looks it, else once the pointer or a key comes to the page; asked again when it was no,
@@ -85,8 +91,9 @@ export function startNewTabs(win: any, { hosted, says }: {
     const o = opensFrom(e);
     if (!o) return;
     e.preventDefault();
-    if (o.active && !e.metaKey || !after) opens(o);
-    else after(() => { opens(o); });
+    if (!o.active && behind) void behind(o.url).then((done) => { if (!done) opens(o); });
+    else if (after && (!o.active || e.metaKey)) after(() => { opens(o); });
+    else opens(o);
   };
   for (const type of ['click', 'auxclick']) (win as Hears).addEventListener(type, onClick);
   if (bare(win)) ask();

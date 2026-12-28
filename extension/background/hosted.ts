@@ -145,7 +145,11 @@ const COLORS_KEPT = 500;
  * it couldn't run. */
 export type PipInPage = (tabId: number, message: Record<string, unknown>) => Promise<{ ok?: boolean, why?: string } | null>;
 
-export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false, pipInPage: PipInPage = async () => null) {
+// A window's place, whole or not at all.
+type Placed = { left?: number, top?: number, width?: number, height?: number };
+const rect = (w: (Placed & { type?: string }) | null | undefined) => (w && [w.left, w.top, w.width, w.height].every(Number.isFinite) ? { left: w.left, top: w.top, width: w.width, height: w.height } : null);
+
+export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false, pipInPage: PipInPage = async () => null, moves: () => boolean = () => true) {
   const byItem = new Map<string, number>();
   // Browsers without onCreatedNavigationTarget may supply only an opener until the first URL change.
   const pendingTargets = new Map<number, number>();
@@ -213,9 +217,25 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const url = String(t.pendingUrl || t.url || '');
       if (/^https?:/i.test(url) && !web) continue;
       if (!url || url === 'about:blank' || isNewTabPage(url)) await tabs().remove(t.id!).catch(() => {});
-      else await wins.create({ type: 'popup', tabId: t.id, focused: true, ...(at ? inside(at) : {}) }).catch(() => null);
+      else await over(t, url, at, wins);
     }
     return left.length > 0;
+  }
+  // One of the browser's own pages, from the tab it opened in to a window over the item's: the tab moved, or, where it may not
+  // (`moves`), its address opened there and the tab closed. That window's id.
+  const overs = new Set<number>();
+  async function over(tab: Tab, url: string, at: Bounds | null, wins: HostedWindowsApi): Promise<number | null> {
+    const move = moves();
+    const win = wins.create({ type: 'popup', ...(move ? { tabId: tab.id } : { url }), focused: true, ...(at ? inside(at) : {}) })
+      .catch((e: unknown) => { appLog(`the browser's own page left where it opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
+    const known = pageOpens = win.then((w) => {
+      if (w?.id != null) overs.add(w.id);
+      if (pageOpens === known) pageOpens = null;
+    });
+    await known;
+    const id = (await win)?.id ?? null;
+    if (id != null && !move) await tabs().remove(tab.id!).catch(() => {});
+    return id;
   }
   // (Not waited for: Firefox never answers one that closes at once, handoff.ts `closesWindow`.)
   function pageGoes(wins: { remove(id: number): Promise<unknown> }) {
@@ -527,16 +547,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      * browser puts it in an ordinary window, one made for it or the person's. In a window over the item's instead, as the
      * ones above. Asked as a tab is made (`fresh`) and as it has its address. Whether it was. */
     async ownPage(tab: Tab, wins: HostedWindowsApi, fresh = false): Promise<boolean> {
-      const now = Date.now();
+      const now = Date.now(), url = String(tab.pendingUrl || tab.url || '');
       if (tab.id == null) return false;
       if (fresh) { for (const [t, at] of born) if (now - at > OWN_PAGE_MS) born.delete(t); born.set(tab.id, now); }
       const at = born.get(tab.id), its = tab.windowId;
-      if (at == null || !OWN_PAGE.test(String(tab.pendingUrl || tab.url || ''))) return false;
+      if (at == null || !OWN_PAGE.test(url)) return false;
       if (pageOpens) await pageOpens; // (Margin's own on its way, whose tab this may be: not the person's)
-      if (now - at > OWN_PAGE_MS || its == null || hosts(its) || its === pageWindow || tagged(tab.id)) return false;
+      if (now - at > OWN_PAGE_MS || its == null || hosts(its) || its === pageWindow || overs.has(its) || tagged(tab.id)) return false;
       const from = keysIn != null && shownIn.has(keysIn) ? keysIn : before && now - before.at < OWN_PAGE_MS ? before.windowId : null;
       if (from == null || !shownIn.has(from)) return false;
-      const over = boundsOf(await wins.get(from).catch(() => null));
+      const itsPlace = boundsOf(await wins.get(from).catch(() => null));
       const all = await tabs().query({ windowId: its }).catch(() => [] as Tab[]);
       // (The one opened is in front in its window. The others made with it are the person's of the last time, `toolbar`, which
       // are theirs too as this one goes.)
@@ -544,9 +564,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       // (A window made for it closes once the new one is in front, with what else a new window has: nothing, or its first pages,
       // as old as this one. Closed by the move, it would give the keys to whichever page of the browser's is next. A run's first
       // ordinary window may have the person's own tabs in it, whose addresses aren't known yet: closed only with nothing or a
-      // new tab's page beside this one.)
-      const rest = all.filter((t) => t.id !== tab.id), first = !ordinary;
-      const mine = rest.every((t) => now - (born.get(t.id!) ?? 0) < OWN_PAGE_MS) && (!first || rest.length < 2 && rest.every((t) => NEW_TAB.test(String(t.pendingUrl || t.url || ''))));
+      // new tab's page beside this one. Where its tab doesn't move, Brave, a window with two tabs left asks before it closes: left too.)
+      const rest = all.filter((t) => t.id !== tab.id), first = !ordinary, move = moves();
+      const mine = (move || rest.length < 2) && rest.every((t) => now - (born.get(t.id!) ?? 0) < OWN_PAGE_MS) && (!first || rest.length < 2 && rest.every((t) => NEW_TAB.test(String(t.pendingUrl || t.url || ''))));
       ordinary = true;
       born.clear();
       pageGoes(wins);
@@ -559,11 +579,10 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         }
         await backTo(from, wins);
       }
-      if (!rest.length) rest.push(...[await tabs().create({ windowId: its, url: 'about:blank', active: false }).catch(() => null)].filter((t) => t != null));
-      const win = await wins.create({ type: 'popup', tabId: tab.id, focused: true, ...(over ? inside(over) : {}) })
-        .catch((e: unknown) => { appLog(`the browser's own page left where it opened: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
-      if (win?.id == null) return false;
-      [pageWindow, pageStays, pageAt, pageOver] = [win.id, true, Date.now(), from];
+      if (move && !rest.length) rest.push(...[await tabs().create({ windowId: its, url: 'about:blank', active: false }).catch(() => null)].filter((t) => t != null));
+      const id = await over(tab, url, itsPlace, wins);
+      if (id == null) return false;
+      [pageWindow, pageStays, pageAt, pageOver] = [id, true, Date.now(), from];
       const left = mine ? await tabs().query({ windowId: its }).catch(() => [] as Tab[]) : [];
       if (left.length && left.every((t) => rest.some((r) => r.id === t.id))) void wins.remove(its).catch(() => {});
       return true;
@@ -619,16 +638,35 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const popup = w.type === 'popup' && !asTab;
       if (!popup) targets.set(d.tabId, { source: d.sourceTabId, from: tab.windowId, to: source.windowId });
       // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
-      const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
-      const all = b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
-      const bounds = popup ? all : null;
-      if (asTab && w.type === 'popup' && windows.create) {
-        // (In its place; one mostly off the screen is refused: wherever the browser puts it, the app places it.)
+      const bounds = popup ? rect(w) : null;
+      const there = !!asTab && w.type === 'popup' && !!windows.create;
+      if (there) {
+        // (Where the window it's opened from is, as big; a place mostly off the screen is refused: wherever the browser puts
+        // it, the app places it.)
         const around = (at: object) => windows.create!({ type: 'popup', tabId: d.tabId, ...at });
-        inPopup.set(d.tabId, around(all ?? {}).catch(() => (all ? around({}) : null)).then((n) => n ?? null, () => null));
+        inPopup.set(d.tabId, windows.get(source.windowId).then(rect, () => null)
+          .then((at) => at ?? rect(w)).then((at) => (at ? around(at).catch(() => around({})) : around({}))).then((n) => n ?? null, () => null));
       }
       const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
-      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(there ? { there } : {}), ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
+      return true;
+    },
+    /** A page's new tab behind (a ⌘ or middle click in Chromium, engines/chromium/new-tabs-page.ts): made here, a popup with
+     * neither the keys nor the front, where the page's own window is; opened by the page it comes over it for a moment (a tenth
+     * of a second, 2026-12-27). It says nothing of where it came from (no referrer), as an address typed. False: not an
+     * item's page, or refused: the page opens it. */
+    async opensBehind(sourceTabId: number, url: unknown, windows: { get(id: number): Promise<{ type?: string }>, create(p: Record<string, unknown>): Promise<{ id?: number, tabs?: { id?: number }[] } | null | undefined> }): Promise<boolean> {
+      const opener = [...byItem.entries()].find(([, t]) => t === sourceTabId)?.[0];
+      if (!opener || opener === CARD_ITEM || typeof url !== 'string' || !/^https?:/i.test(url) || url.length > 8192) return false;
+      const source = await tabs().get(sourceTabId).catch(() => null);
+      if (source?.windowId == null || !shownIn.has(source.windowId)) return false;
+      const at = await windows.get(source.windowId).then(rect, () => null);
+      const make = (at: object) => windows.create({ type: 'popup', url, focused: false, ...at });
+      const win = await (at ? make(at).catch(() => make({})) : make({})).catch(() => null);
+      const tab = win?.tabs?.[0]?.id;
+      if (win?.id == null || tab == null) return false;
+      inPopup.set(tab, Promise.resolve(win));
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: tab, url, active: false, windowType: 'normal', there: true });
       return true;
     },
     /** The app's new item's tab (`hostAdoptTab`): tagged as that item's, so its window is made around it and it's shown
@@ -1234,7 +1272,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (pageWindow === windowId) pageWindow = null;
       // (Left there as the browser quits, it would be among the windows it opens again.)
       else if (wins && pageOver === windowId) pageGoes(wins);
-      cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); frontIn.delete(windowId);
+      cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); overs.delete(windowId); popups.delete(windowId); frontIn.delete(windowId);
       for (const [item, p] of placed) if (p.windowId === windowId) placed.delete(item);
       return its;
     },

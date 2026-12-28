@@ -1,9 +1,6 @@
 // What Chromium has its own way for in content/new-tabs.ts (a page's new tab opened as a popup), and the page's own
 // `window.open`, which only code in the page's world can reach: put there by the background, in Margin's windows alone.
-import { whole, type Ways } from '../../content/new-tabs.ts';
-
-// What a popup a page opens has over its page, more than the window it's opened from: its address, under the title bar.
-const TITLE = 33, ADDRESS = 35;
+import { SHORT, whole, type Ways } from '../../content/new-tabs.ts';
 
 /** Whether a page's window has a title bar and nothing else over the page, as Margin's have (a guess: a zoomed page's sizes
  * are its own). */
@@ -15,8 +12,7 @@ export function looksBare(win: any): boolean {
 
 export const ways: Ways = {
   bare: looksBare,
-  // (`width` and `height` are the page's own here.)
-  over: (win, rest = '') => `popup=yes,left=${whole(win.screenX)},top=${whole(win.screenY)},width=${whole(win.outerWidth)},height=${Math.max(100, whole(win.outerHeight) - TITLE - ADDRESS)}${rest ? `,${rest}` : ''}`,
+  over: (win, rest = '') => `popup=yes,left=${whole(win.screenX)},top=${whole(win.screenY)},width=${whole(win.outerWidth)},height=${whole(win.outerHeight) - SHORT}${rest ? `,${rest}` : ''}`,
   // (Blink, `NavigationPolicyForCreateWindow`: a ⌘ or middle click's window is a tab behind, features or not.)
   after: (open) => { setTimeout(open, 0); },
 };

@@ -154,6 +154,9 @@ func hostLayoutTests() {
         let id = HostTarget.browserWindow(browser, "p-c1", "w1").id
         check("host ids: \(browser)'s as the core's (`<browser>:<profile>@<item>`), logged with its profile hashed", id.raw == "\(browser):p-c1@w1" && !id.description.contains("p-c1") && id.description.hasPrefix("\(browser):p") && id.description.hasSuffix("@w1"), id.description)
     }
+    let card = HostTarget.browserWindow("brave", "p-c1", nil, .card)
+    check("host ids: a browser's card, as the core's (`<browser>:<profile>#card`), its own window beside its items'",
+          card.id.raw == "brave:p-c1#card" && card.id.description.hasSuffix("#card") && !card.id.description.contains("p-c1") && card.copyWindow?.role == .card && card.itemPage?.item == nil, card.id.description)
     let theirs = HostMarker.Window(number: 6, pid: 4, appLaunchedAt: 2.5, bundleId: "b", personApp: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4), originalSpace: 1, resizable: false)
     let m = HostMarker(pid: 3, apps: [HostMarker.App(pid: 5, bundleId: "x", launchedAt: 1.5)], windows: [theirs])
     check("host marker: whose windows are no sign that Margin's Desktop is the person's by now: its apps' and theirs it had taken in", m.pids == [4, 5])

@@ -35,6 +35,8 @@ impl Core {
         let Some(tab) = swift_int(msg.get("tabId")) else { return };
         let url = json::string(msg.get("url")).unwrap_or("").to_string();
         let active = json::flag(msg.get("active")) != Some(false);
+        // (Its window made round it in its opener's place, by its copy: the engine takes it over where it is, no loader.)
+        let there = json::flag(msg.get("there")) == Some(true);
         let open = self.open_item(&opener).filter(|o| o.profile.as_deref() == Some(profile));
         if json::string(msg.get("windowType")) != Some("normal") {
             return self.own_window(open.map(|o| o.host), msg);
@@ -103,7 +105,10 @@ impl Core {
                     c.set_safari_tab(&item, Some(tab));
                     c.ports.changed();
                 }
-                (true, Some(w)) => c.show(&item, Some(&url), None, Some(w)).await,
+                (true, Some(w)) => {
+                    *c.comes_over.borrow_mut() = there.then(|| item.clone());
+                    c.show(&item, Some(&url), None, Some(w)).await;
+                }
                 (false, Some(w)) => c.open_parked(&item, &browser, &p, w).await,
                 _ => {}
             }

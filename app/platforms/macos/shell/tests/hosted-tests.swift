@@ -341,7 +341,7 @@ final class HostedRig {
         session.safariActive = { w.front.flatMap { w.apps[$0]?.bundle } == FakeHostWorld.safari }
         engine.requestSafariWindow = { await session.requestSafariWindow($0) }
         engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
-        engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1, background: $2) }
+        engine.requestBrowserWindow = { await session.requestBrowserWindow($0, item: $1, role: $2, background: $3) }
         engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
         engine.safariCopyWindows = { links.copyWindows(of: $0) }
         engine.safariCopyLink = { links.linkEpoch(of: $0) }

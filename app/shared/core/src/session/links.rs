@@ -131,18 +131,17 @@ impl Core {
         let space = ruled
             .or_else(|| w.and_then(|w| self.space_of_window(w)))
             .or_else(|| main.as_deref().and_then(|m| self.space_of_item(m)));
-        let of_space = space
-            .as_deref()
-            .and_then(|s| self.library.item("spaces", s))
-            .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
-            .filter(|p| !p.is_empty());
-        let profile = self.resolve(of_space.as_deref());
+        // (Not known: its browser isn't started yet. An item, which starts it under its own loader.)
+        let profile = self.space_profile_now(space.as_deref());
+        let main = main.filter(|_| profile.is_some());
+        let profile = profile.unwrap_or_default();
         let browser = self.browser_of(&profile);
         // (A quick window: the platform makes them (it said the area), they're on (Settings), the space's browser is
         // Safari and its copy is linked.)
         let quick = area.is_some()
             && super::quick::quick_windows_on(&self.ports.settings())
             && browsers::tabbed(&browser)
+            && !profile.is_empty()
             && self.ports.link_epoch(&profile).is_some();
         match link_way(from, main.is_some(), quick) {
             LinkWay::Card => {

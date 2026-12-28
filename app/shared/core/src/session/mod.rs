@@ -1097,6 +1097,8 @@ pub(crate) struct Core {
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
     holds: RefCell<screen::Holds>,
+    /// The item a page's new tab was just made, its window there in the page's place already (tab_opened.rs `there`).
+    comes_over: RefCell<Option<String>>,
     /// Auto-archive's (archive.rs): the items in use at the last change of what's in use; those that left it, their
     /// use not yet written; when this run first saw an item never used (wall seconds); the items each Safari copy's
     /// window plays in its mini player (its last `media` push); its passes' run (0: not begun).
@@ -1172,6 +1174,7 @@ impl Session {
             quiet_loader_in: RefCell::default(),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
+            comes_over: RefCell::default(),
             in_view: RefCell::default(),
             leaving: RefCell::default(),
             first_seen: RefCell::default(),

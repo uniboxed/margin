@@ -52,7 +52,7 @@ const page = (over = 33) => {
   win.top = win;
   return win;
 };
-const OVER = 'popup=yes,left=10,top=20,outerWidth=800,outerHeight=633';
+const OVER = 'popup=yes,left=10,top=20,outerWidth=800,outerHeight=627';
 const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
 test('in a popup Margin hosts: a new tab opened over the window, as a popup, the background told first', async () => {
@@ -98,7 +98,7 @@ test('anywhere else a page is as it is; a window taken by Margin later is known 
 });
 
 // Chromium: a window's sizes as it says them (33 over the page: Margin's), and the page's own `window.open` in the page's world.
-const OVER_CHROMIUM = 'popup=yes,left=10,top=20,width=800,height=565';
+const OVER_CHROMIUM = 'popup=yes,left=10,top=20,width=800,height=627';
 test('Chromium: the same, its popup as big as the window it is over; a tab behind once its click is over', async () => {
   const w = Object.assign(page(), { innerHeight: 600 }), said: boolean[] = [], later: (() => void)[] = [];
   assert.equal(looksBareChromium(w), true);
@@ -113,6 +113,23 @@ test('Chromium: the same, its popup as big as the window it is over; a tab behin
   assert.deepEqual([said.length, w.opened.length, later.length], [1, 1, 2], 'during a ⌘ click Chromium opens a tab behind, whatever is asked');
   for (const open of later) open();
   assert.deepEqual([said, w.opened.length], [[true, false, true], 3]);
+});
+
+test('Chromium: a tab behind made by the background, the page\'s own way only where that says no', async () => {
+  for (const done of [true, false]) {
+    const w = Object.assign(page(), { innerHeight: 600 }), said: boolean[] = [], asked: string[] = [];
+    start(w, { hosted: async () => true, says: (a) => { said.push(a); }, behind: async (url) => { asked.push(url); return done; } }, { ...chromium, after: (open) => open() });
+    await settle();
+    let stopped = 0;
+    const go = (e: any) => w.on[e.type]!.forEach((fn) => fn({ ...e, preventDefault: () => { stopped++; } }));
+    go(click(link(at), { metaKey: true }));
+    go(click(link(at), { type: 'auxclick', button: 1 }));
+    await settle();
+    assert.deepEqual([stopped, asked, said, w.opened.length], [2, [at, at], done ? [] : [false, false], done ? 0 : 2]);
+    go(click(link(at, { target: '_blank' })));
+    go(click(link(at), { metaKey: true, shiftKey: true }));
+    assert.deepEqual([asked.length, said.slice(-2)], [2, [true, true]], 'one in front: the page\'s');
+  }
 });
 
 test('Chromium: a page\'s own window.open asks its page\'s end in the same call; no answer: as the page asked', async () => {

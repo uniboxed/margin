@@ -2428,6 +2428,37 @@ fn a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once() {
     assert_eq!(s.core().shown_in(1).as_deref(), Some(id.as_str()), "shown at once");
 }
 
+/// Its window made round it by its copy, in its opener's place (`there`): the engine's told so, for that one open alone.
+#[test]
+fn a_new_tab_whose_window_is_there_is_taken_over_where_it_is() {
+    for (there, active, told) in [(true, true, true), (false, true, false), (true, false, false)] {
+        let (s, world, _lib) = new_tab_world();
+        let ok = |_: &str| json!({ "result": { "ok": true } });
+        let mut engine = item_engine(&s, ok);
+        show_item(&s, &world, "t-a1", &mut engine);
+        world.hosted.borrow_mut().push("edge:p-e1@t-a1".into());
+        let mut msg: Value = serde_json::from_slice(&opened("t-a1", 501, active, "normal")).unwrap();
+        if there {
+            msg["there"] = json!(true);
+        }
+        let out = s.copy_message("edge", "p-e1", Some(91), msg.to_string().as_bytes());
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostAdoptTab" => json!({ "result": { "ok": true } }),
+            c => engine(c),
+        });
+        let opens = |seen: &[Command]| -> Vec<bool> {
+            seen.iter()
+                .filter_map(|c| match c {
+                    Command::Engine { op, args, .. } if op == "open" => Some(args.get("inPlace") == Some(&json!(true))),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(opens(&seen), [told], "there {there}, in front {active}");
+        assert!(!opens(&show_item(&s, &world, "t-a2", &mut engine)).contains(&true), "the next one's as any");
+    }
+}
+
 #[test]
 fn a_safari_background_tab_shares_its_openers_host_without_taking_focus() {
     let (s, world, lib) = tab_switch_world();

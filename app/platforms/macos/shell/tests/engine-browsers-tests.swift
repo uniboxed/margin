@@ -980,7 +980,7 @@ private func smallWindows() {
 // A page of theirs for each web item: a popup window its browser's copy makes (mail, news, …).
 private final class Chromium {
     let r: HostRig, copy: FakeSafariCopy, bundle: String, browser: String
-    var items: [String?] = [], behinds: [Bool] = [], own: [String: Int] = [:], links = true
+    var items: [String?] = [], roles: [SafariRole] = [], behinds: [Bool] = [], own: [String: Int] = [:], links = true
     init(_ r: HostRig, _ browser: String = "chrome") {
         (self.r, self.browser, bundle) = (r, browser, HostTarget.itemBrowser(browser)!.bundle)
         let w = r.world, bundle = bundle
@@ -989,8 +989,9 @@ private final class Chromium {
         copy = FakeSafariCopy(w, pid: { let p = w.pid(bundle); return p == 0 ? nil : p })
         copy.nextId = 31
         let safaris = r.engine.closeSafariWindow
-        r.engine.requestBrowserWindow = { [weak self] profile, item, behind in
+        r.engine.requestBrowserWindow = { [weak self] profile, item, role, behind in
             self?.items.append(item)
+            self?.roles.append(role)
             self?.behinds.append(behind)
             // (Its page opened it in a popup already, over its own window.)
             if let self, let n = self.own.removeValue(forKey: item ?? "") {
@@ -1161,9 +1162,47 @@ private func chromiumPages() {
         c.open("news")
         c.shows("\(name): ...picked: shown at once", "news")
     }
+    // A page's new tab in front: its window is there in the page's place already, made by its copy round the popup the page
+    // opened, which may be seen going. Taken over where it is: no loader between the two, and Margin's base never over either.
+    for (browser, comes) in [("chrome", true), ("brave", true), ("brave", false)] {
+        let r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser)
+        c.open("mail")
+        r.waits(1)
+        let shown = c.window("mail"), loads = r.loading.count, at = w.bounds(window: shown)!
+        let there = Set(w.windows(of: c.pid)), going = w.newWindow(of: c.pid, CGRect(x: at.minX, y: at.minY + 6, width: at.width, height: at.height - 6))
+        check("\(name): a page's new tab: the popup the page opened, alone there, isn't its window", r.engine.newWindow(c.pid, besides: there, near: at, exactly: true) == nil
+              && r.engine.newWindow(c.pid, besides: there, near: at) == going)
+        let its = w.newWindow(of: c.pid, at)
+        check("\(name): ...the one in the page's place is", r.engine.newWindow(c.pid, besides: there, near: at, exactly: true) == its)
+        c.own["news"] = its
+        if comes { r.engine.comesOver(c.target("news").id) }
+        let did = r.during { c.open("news") }
+        w.closeWindow(going)
+        r.waits(0.5)
+        c.shows("\(name): ...shown", "news")
+        check("\(name): ...\(comes ? "with no loader" : "with a loader, not told that it comes over the page")", c.window("news") == its && (r.loading.count == loads) == comes, "\(r.loading) \(did.calls)")
+        check("\(name): ...the page before left as it was, for the next pick", c.window("mail") == shown && w.windows(of: c.pid).contains(shown))
+        c.open("mail")
+        c.shows("\(name): ...and back", "mail")
+    }
+    // The preview card in one of them: the profile's window in the card's role, over the item's page (it had no role in its id,
+    // and the card was never laid out, 2026-12-27).
+    for browser in ["chrome", "firefox", "brave"] {
+        let r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser), over = CGRect(x: 600, y: 200, width: 700, height: 600)
+        c.open("mail")
+        r.waits(1)
+        let mail = c.target("mail"), card = HostTarget.browserWindow(browser, c.profile, nil, .card)
+        r.run { _ = await r.engine.setLayout(main: mail, mainRect: nil, extras: [HostExtra(target: card, role: .card, rect: over)], focused: card.id, in: r.placement,
+                                             marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true }) }
+        r.waits(0.5)
+        let h = r.engine.hosts[card.id], f = w.bounds(window: h?.window ?? 0)
+        check("\(name): a preview card: the profile's window asked for in its role", c.items == ["mail", nil] && c.roles == [.main, .card] && h?.card == true, "\(c.items) \(c.roles)")
+        check("\(name): ...over the item's page, with the keys", f.map { abs($0.minX - over.minX) <= 2 && abs($0.maxY - over.maxY) <= 8 && $0.minY < over.minY } == true && Array(w.order().dropFirst().prefix(2)) == [h?.window ?? 0, c.window("mail")]
+              && w.keys == h?.window, "\(r.engine.r(f)) \(r.order), keys \(r.keys)")
+    }
     // What can go wrong, said by its name.
     let cases: [(what: String, breaks: (Chromium) -> Void, step: HostStep, why: String)] = [
-        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
+        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _, _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
         ("it makes no window", { $0.copy.makesWindow = false; $0.r.engine.options.windowWait = 2 }, .window, "no new Chrome window within 2 s"),
         ("the person's own is open", { $0.r.world.start($0.bundle) }, .outside, "com.google.Chrome is already open outside Margin. Its windows were left in place."),
     ]
@@ -1299,6 +1338,26 @@ private func chromiumToolbar() {
         r.waits(1.5)
         its.shows("Chrome's toolbar: ...then a popup again", "mail")
         check("Chrome's toolbar: ...told of nothing gone", its.barred.isEmpty && r.engine.pageFramed(its.window("mail")) == nil)
+    }
+    // Its tabs at the side, or Brave's sidebar, beside every page there: no side panel. The toolbar out once the panel's closed, or
+    // the browser's settings opened in the page's own window (Brave, 2026-12-27). A side panel beside them: there as long as it is.
+    do {
+        let r = HostRig(), its = Chromium(r, "brave")
+        (its.above, its.beside) = (120, 250)
+        its.open("mail")
+        r.waits(1)
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { _ in 0 } }
+        r.waits(0.8)
+        check("Brave's toolbar, its tabs at the side: in, its bookmarks drawn over", its.barred.count == 1 && r.engine.titleInView(its.window("mail")) == 121, "\(its.barred.count) \(String(describing: r.engine.titleInView(its.window("mail"))))")
+        r.waits(2)
+        its.shows("Brave's toolbar, its tabs at the side: out again", "mail")
+        check("Brave's toolbar, its tabs at the side: ...none left", its.barred.isEmpty)
+        Task { _ = await r.engine.overBrowserToolbar(its.window("mail"), waits: 1.2) { _ in its.beside = 250 + 320; return 0 } }
+        r.waits(6)
+        check("Brave's toolbar, its tabs at the side: there as long as a side panel is", its.barred.count == 1)
+        its.beside = 250
+        r.waits(1.5)
+        check("Brave's toolbar, its tabs at the side: ...then out", its.barred.isEmpty)
     }
     // Edge's frame round the page there: read the first time, its window that much larger from the start the next. What's on the
     // page is held in its place before each change, by its copy.
