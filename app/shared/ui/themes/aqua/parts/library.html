@@ -1,0 +1,107 @@
+  <!-- The Library: the drawer drawn out wider. A list of its sections as pictures, the one shown beside it; Spaces takes
+       the whole room, a small desktop to each space with its window on it. -->
+  <m-if test="library.shown">
+    <aside class="library" aria-label="Library" m-swipe="spaces">
+            <!-- (Its own title bar, once it is a window as wide as the room: Spaces.) -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="gem gem-red" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.6 4.6 9.4 9.4M9.4 4.6 4.6 9.4"/></svg></button>
+        <button class="gem gem-yellow" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.9 7H10.1"/></svg></button>
+        <button class="gem gem-green" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="grow" d="M3.9 7H10.1M7 3.9V10.1"/><path class="shrink" d="M3.9 7H10.1"/></svg></button>
+      </m-window-controls>
+      <span class="lib-window-name" aria-hidden="true">Spaces</span>
+      <nav class="lib-rail" aria-label="Library sections">
+        <m-for each="library.sections" as="sec">
+          <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
+            <m-if test="sec.easels"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="none" stroke="#7a4f20" stroke-width="2.400" stroke-linecap="round" d="M9.500 21 6.500 29M22.500 21l3 8M16 21v5.500"></path><path fill="#b98246" stroke="#6b451d" stroke-linejoin="round" d="M3.500 4.500h25v17h-25z"></path><path fill="#ffffff" d="M5.500 6.500h21v13h-21z"></path><path fill="none" stroke="#3f89e2" stroke-width="2" stroke-linecap="round" d="M8 16.500q3-7.500 5-5.500t-.5 5q2 1.500 4.500-3"></path><circle cx="21.700" cy="11" r="2.600" fill="#e2443b"></circle><path fill="#ffffff" fill-opacity=".4" d="M4 5h24v1.500H4z"></path></svg></m-if>
+            <m-if test="sec.routing"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#b98246" stroke="#6b451d" d="M14.500 3.500h3v25h-3z"></path><path fill="#5aa0ea" stroke="#24528f" stroke-linejoin="round" d="M5.500 5.500h17l4.500 4-4.500 4h-17z"></path><path fill="#ffffff" fill-opacity=".5" d="M6 6h16.300l2.800 2.500H6z"></path><path fill="#6fbd4c" stroke="#2f6b1f" stroke-linejoin="round" d="M26.500 15.500h-17l-4.500 4 4.500 4h17z"></path><path fill="#ffffff" fill-opacity=".5" d="M26 16H9.700l-2.800 2.500H26z"></path></svg></m-if>
+            <m-if test="sec.media"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#fdfdfe" stroke="#63666e" stroke-linejoin="round" d="m9.500 3.500 19 3.500-3 17-19-3.500z"></path><path fill="#ffffff" stroke="#63666e" stroke-linejoin="round" d="M3.500 9.500h20v18h-20z"></path><path fill="#8cc4f6" d="M5.500 11.500h16v14h-16z"></path><path fill="#6fbd4c" d="M5.500 22l4.500-5 4 4 2.500-2.500 5 5v2h-16z"></path><circle cx="17.500" cy="14.800" r="1.900" fill="#f6d143"></circle><path fill="#ffffff" fill-opacity=".34" d="M5.500 11.500h16v4q-8 1-16 4z"></path></svg></m-if>
+            <m-if test="sec.downloads"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#5cb04a" stroke="#2a6b1f"></circle><path fill="#ffffff" stroke="#2a6b1f" stroke-linejoin="round" d="M13 7.500h6v8h4.500L16 24.500l-7.500-9H13z"></path><path fill="#ffffff" fill-opacity=".4" d="M6.500 10.500q3-6.500 9.500-6.500t9.500 6.500q-4 3-9.500 3t-9.500-3Z"></path></svg></m-if>
+            <m-if test="sec.spaces"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="7.500" fill="#4a8de2" stroke="#1f4b8f"></circle><path fill="#ffffff" fill-opacity=".6" d="M4.500 9q1.500-4 5.500-4t5.500 4q-2 2-5.500 2T4.500 9Z"></path><circle cx="22.500" cy="13" r="7" fill="#f0913a" stroke="#8a4a12"></circle><path fill="#ffffff" fill-opacity=".6" d="M17.500 11q1.300-3.700 5-3.700t5 3.700q-2 2-5 2t-5-2Z"></path><circle cx="14.500" cy="22" r="7" fill="#5cb04a" stroke="#2a6b1f"></circle><path fill="#ffffff" fill-opacity=".6" d="M9.500 20q1.300-3.700 5-3.700t5 3.700q-2 2-5 2t-5-2Z"></path></svg></m-if>
+            <m-if test="sec.boosts"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#e9c08a" stroke="#7a5a2a" stroke-linejoin="round" d="m27.500 3 2 2-12 14.500-4-4z"></path><path fill="#c3c6ce" stroke="#5d6068" stroke-linejoin="round" d="m13.500 15 4.500 4.500-2.500 2.500-5-5z"></path><path fill="#8a5fd0" stroke="#4b2d86" stroke-linejoin="round" d="M10 16.500c3 .5 5.500 3 5.500 6-.5 4-6 6.500-13 5.500 2.500-1.500 2.500-3.500 3-6 .5-3 2-5 4.500-5.500z"></path><path fill="#ffffff" fill-opacity=".55" d="M9.500 18q-2.500.8-2.800 4.500 2.500-3.500 6-2.500-1-1.700-3.200-2z"></path><path fill="#ffffff" fill-opacity=".6" d="m27.500 4 .8.8-9.800 11.700-1-1z"></path></svg></m-if>
+            <m-if test="sec.archive"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#e3c08c" stroke="#7a5a2a" stroke-linejoin="round" d="M5.500 12.500h21v16h-21z"></path><path fill="#cfa468" stroke="#7a5a2a" stroke-linejoin="round" d="M3.500 6.500h25v6h-25z"></path><path fill="#ffffff" stroke="#7a5a2a" stroke-linejoin="round" d="M11.500 16.500h9v5h-9z"></path><path fill="#b6bac2" d="M13 18.500h6v1h-6z"></path><path fill="#ffffff" fill-opacity=".5" d="M4 7h24v2H4zM6 13h20v1.300H6z"></path></svg></m-if>
+            <span class="lib-label">{{sec.label}}</span>
+          </button>
+        </m-for>
+      </nav>
+      <div class="lib-bottom"><button class="lib-back" m-action="library.close"><!-- icon: back --><svg></svg>Back</button></div>
+      <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
+        <m-if test="library.search">
+          <div class="lib-top">
+            <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier"></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+            <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="line-icon"></svg>Filter</button></m-if>
+          </div>
+        </m-if>
+        <m-if test="library.filtering">
+          <div class="lib-ranges">
+            <m-for each="library.ranges" as="range">
+              <button class="lib-range" m-class:active="{{range.active}}" m-attr:aria-pressed="{{range.active}}" m-action="library.filter" m-arg="{{range.id}}">{{range.label}}</button>
+            </m-for>
+          </div>
+        </m-if>
+        <m-if test="library.hasGroups">
+          <div class="lib-list" role="list">
+            <!-- One windowed list (themes README "Long lists"): each day's heading, then its rows; only those near the view drawn. -->
+            <m-for each="library.items" as="r" window>
+              <m-if test="r.day">
+                <h3 class="lib-day">{{r.label}}</h3>
+                <m-else>
+                  <div class="lib-row" role="listitem">
+                    <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                    <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span></a>
+                    <span class="lib-tools"><button class="lib-tool" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><!-- icon: restore --><svg></svg></button><button class="lib-tool" data-help="Delete" aria-label="Delete" m-action="archive.remove" m-arg="{{r.id}}"><!-- icon: close --><svg></svg></button></span>
+                  </div>
+                </m-else>
+              </m-if>
+            </m-for>
+            <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
+          </div>
+          <m-else>
+            <m-if test="library.empty">
+              <div class="lib-empty" m-attr:data-icon="{{library.section}}">
+                <m-for each="library.sections" as="sec"><m-if test="sec.active">
+                  <m-if test="sec.media"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#fdfdfe" stroke="#63666e" stroke-linejoin="round" d="m9.500 3.500 19 3.500-3 17-19-3.500z"></path><path fill="#ffffff" stroke="#63666e" stroke-linejoin="round" d="M3.500 9.500h20v18h-20z"></path><path fill="#8cc4f6" d="M5.500 11.500h16v14h-16z"></path><path fill="#6fbd4c" d="M5.500 22l4.500-5 4 4 2.500-2.500 5 5v2h-16z"></path><circle cx="17.500" cy="14.800" r="1.900" fill="#f6d143"></circle><path fill="#ffffff" fill-opacity=".34" d="M5.500 11.500h16v4q-8 1-16 4z"></path></svg></m-if>
+                  <m-if test="sec.downloads"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#5cb04a" stroke="#2a6b1f"></circle><path fill="#ffffff" stroke="#2a6b1f" stroke-linejoin="round" d="M13 7.500h6v8h4.500L16 24.500l-7.500-9H13z"></path><path fill="#ffffff" fill-opacity=".4" d="M6.500 10.500q3-6.500 9.500-6.500t9.500 6.500q-4 3-9.500 3t-9.500-3Z"></path></svg></m-if>
+                  <m-if test="sec.spaces"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="7.500" fill="#4a8de2" stroke="#1f4b8f"></circle><path fill="#ffffff" fill-opacity=".6" d="M4.500 9q1.500-4 5.500-4t5.500 4q-2 2-5.500 2T4.500 9Z"></path><circle cx="22.500" cy="13" r="7" fill="#f0913a" stroke="#8a4a12"></circle><path fill="#ffffff" fill-opacity=".6" d="M17.500 11q1.300-3.700 5-3.700t5 3.700q-2 2-5 2t-5-2Z"></path><circle cx="14.500" cy="22" r="7" fill="#5cb04a" stroke="#2a6b1f"></circle><path fill="#ffffff" fill-opacity=".6" d="M9.500 20q1.300-3.700 5-3.700t5 3.700q-2 2-5 2t-5-2Z"></path></svg></m-if>
+                  <m-if test="sec.boosts"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#e9c08a" stroke="#7a5a2a" stroke-linejoin="round" d="m27.500 3 2 2-12 14.500-4-4z"></path><path fill="#c3c6ce" stroke="#5d6068" stroke-linejoin="round" d="m13.500 15 4.500 4.500-2.500 2.500-5-5z"></path><path fill="#8a5fd0" stroke="#4b2d86" stroke-linejoin="round" d="M10 16.500c3 .5 5.500 3 5.500 6-.5 4-6 6.500-13 5.500 2.500-1.500 2.500-3.500 3-6 .5-3 2-5 4.500-5.500z"></path><path fill="#ffffff" fill-opacity=".55" d="M9.500 18q-2.500.8-2.800 4.500 2.500-3.500 6-2.500-1-1.700-3.200-2z"></path><path fill="#ffffff" fill-opacity=".6" d="m27.500 4 .8.8-9.800 11.700-1-1z"></path></svg></m-if>
+                  <m-if test="sec.archive"><svg class="li" viewBox="0 0 32 32" aria-hidden="true"><path fill="#e3c08c" stroke="#7a5a2a" stroke-linejoin="round" d="M5.500 12.500h21v16h-21z"></path><path fill="#cfa468" stroke="#7a5a2a" stroke-linejoin="round" d="M3.500 6.500h25v6h-25z"></path><path fill="#ffffff" stroke="#7a5a2a" stroke-linejoin="round" d="M11.500 16.500h9v5h-9z"></path><path fill="#b6bac2" d="M13 18.500h6v1h-6z"></path><path fill="#ffffff" fill-opacity=".5" d="M4 7h24v2H4zM6 13h20v1.300H6z"></path></svg></m-if>
+                </m-if></m-for>
+                <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><!-- icon: close --><svg class="lib-x"></svg></m-if>{{library.empty.after}}</p>
+                <m-if test="library.empty.search"><button class="lib-further" m-action="library.searchHistory">Search History</button></m-if></div>
+            </m-if>
+          </m-else>
+        </m-if>
+        <!-- Spaces: to each its desktop, in its own color, and on it a window with its folders, pins and today's tabs. -->
+        <m-if test="library.wide">
+          <div class="lib-spaces" role="list" aria-label="Spaces">
+            <m-for each="library.spaces" as="sp">
+              <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
+                <header class="lc-head" m-drag="space">
+                  <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
+                  <m-if test="sp.hasProfile"><span class="lc-profile"><!-- icon: profile --><svg class="lc-profile-icon"></svg>{{sp.profile}}</span></m-if>
+                  <button class="lc-edit" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><!-- icon: edit --><svg></svg></button>
+                </header>
+                <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
+                <div class="lc-list">
+                  <m-for each="sp.pinned" as="r">
+                    <m-if test="r.isFolder">
+                      <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg></svg></i><i class="fold-front"><!-- icon: folder-open --><svg></svg><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></i></span><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
+                      <m-else>
+                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
+                      </m-else>
+                    </m-if>
+                  </m-for>
+                  <m-if test="sp.hasToday">
+                    <div class="lc-split"><span class="lc-today">Today</span><button class="lc-clear" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}">Clear</button></div>
+                    <m-for each="sp.today" as="t">
+                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
+                    </m-for>
+                  </m-if>
+                </div>
+                <footer class="lc-foot"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"><!-- icon: move-all --><svg></svg></span><button class="lc-more" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><!-- icon: more --><svg></svg></button></footer>
+              </section>
+            </m-for>
+          </div>
+        </m-if>
+      </section>
+    </aside>
+  </m-if>

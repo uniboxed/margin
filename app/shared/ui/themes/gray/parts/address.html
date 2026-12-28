@@ -1,0 +1,20 @@
+    <!-- The address: a field with its word before it; a press opens Run. Under the pointer Copy URL, and Site Boosts. -->
+    <div class="address-bar">
+      <span class="address-word" aria-hidden="true">A<u>d</u>dress</span>
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+            <!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 14 14" aria-hidden="true"></svg>
+          </button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+            <!-- icon: boost --><svg class="line-icon addr-boost" viewBox="0 0 24 24" aria-hidden="true"></svg>
+          </button>
+        </span>
+      </m-if>
+    </div>

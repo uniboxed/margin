@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
+import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themeDir, themesInScope } from './package.ts';
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
@@ -39,6 +39,8 @@ const script = harnessScript();
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, [], ['.margin-sidebar'], null, '.margin-sidebar'],
   ['my-theme', EXAMPLE, [], [], null, null],
+  // (Mac OS X's sidebar out over the page is a striped window of its own: the space's colors stay on the desktop.)
+  ['aqua', themeDir('aqua'), [], ['.margin-sidebar'], null, null],
 ] as const);
 
 const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' };

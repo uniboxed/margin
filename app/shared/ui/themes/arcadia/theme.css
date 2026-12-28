@@ -123,7 +123,7 @@
   /* The floating panels (menus, the command bar): plain and opaque. */
   --panel: light-dark(#f6f6f7, #2a2a2e);
   --panel-fg: light-dark(#1c1c1e, #f2f1f4);
-  --panel-muted: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.55));
+  --panel-muted: light-dark(rgba(0, 0, 0, 0.58), rgba(255, 255, 255, 0.62));
   --panel-line: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
   --panel-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
   --panel-edge: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14));
@@ -306,7 +306,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   --load-ring: light-dark(color-mix(in srgb, var(--space-color) 58%, #26252b), color-mix(in srgb, var(--space-color) 72%, #fff));
   --load-arc: conic-gradient(transparent 12%, var(--load-ring));
   --load-edge: 0 0 0 0 transparent;
-  --load-fg: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.55));
+  --load-fg: light-dark(rgba(0, 0, 0, 0.58), rgba(255, 255, 255, 0.6));
 }
 .arcadia .page-loader {
   display: grid;
@@ -2245,7 +2245,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 :is(.quick-go, .quick-find) button[m-hover] { background: var(--hover); }
 .quick-go .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; }
 .quick-open b { font-weight: 600; color: light-dark(color-mix(in oklab, var(--space-color) 45%, #000), #fff); }
-.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 3px 5px; border-radius: 4px; background: light-dark(#e8e8ea, rgba(255, 255, 255, .14)); font: 500 11px/14px inherit; color: var(--muted); opacity: 1; }
+.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 3px 5px; border-radius: 4px; background: light-dark(#e8e8ea, rgba(255, 255, 255, .14)); font: 500 11px/14px inherit; color: inherit; opacity: 1; }
 .quick-bar-root .quick-more { width: 28px; border-left: 1px solid var(--border); display: grid; place-items: center; }
 .quick-more svg { width: 14px; height: 14px; color: var(--icon); }
 .arcadia .quick-bar-menu { position: absolute; top: 4px; right: 8px; width: 244px; max-height: calc(100% - 8px); margin: 0; padding: 0; gap: 0; overflow: hidden; border-radius: 10px; background: light-dark(#fff, #2a2a2e); color: var(--panel-fg); box-shadow: 0 0 0 .5px var(--panel-edge), 0 6px 18px rgba(0, 0, 0, .22); transform-origin: 90% 0; animation: arcadia-preview-in 120ms cubic-bezier(.2, .8, .2, 1); }

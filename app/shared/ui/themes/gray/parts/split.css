@@ -1,0 +1,19 @@
+/* Split View: child windows. Each pane sunk into the face as the page is, the one with the keys in a navy frame; a divider is
+   the face between them, with a grip raised from it. */
+.arcadia.look-bar.gray { --pane-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
+.gray m-pane { --m-pane-ground: var(--frame); box-shadow: var(--pane-shadow); }
+/* (Outside it, over the face: never over the window's own pixels.) */
+.gray m-pane[m-focused] { box-shadow: 0 0 0 2px var(--mark-navy); }
+.gray m-page[m-split] ~ .card-edge { box-shadow: none; }
+.arcadia.gray { --m-split-gap: 8px; }
+.gray m-divider { background: var(--face); color: var(--words); font: 700 12px/16px var(--k-font); }
+.gray m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 26px; margin: -13px 0 0 -2px; background: var(--face); box-shadow: var(--thin-up); pointer-events: none; }
+.gray m-divider[m-axis="column"]::after { width: 26px; height: 4px; margin: -2px 0 0 -13px; }
+.gray m-divider:is(:hover, :focus-visible, [m-dragging])::after { background: var(--mark-navy); }
+.gray m-divider:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
+.gray m-band-title { color: var(--words); font: 700 12px/16px var(--k-font); }
+.arcadia.gray[m-background] m-divider { background: none; }
+.gray m-pane > m-pane-open { border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+.gray m-pane > m-pane-unopened { background: var(--desk); color: #ffffff; font: 12px/16px var(--k-font); }
+.gray m-pane-unopened > m-pane-retry { min-width: 75px; height: 25px; padding: 0 12px; border-radius: 0; background: var(--face); box-shadow: var(--up-default); color: var(--words); line-height: 24px; }
+.gray m-drop-zone { border: 0; border-radius: 0; background: repeating-conic-gradient(var(--navy) 0 25%, transparent 0 50%) 0 0 / 2px 2px; opacity: .75; }

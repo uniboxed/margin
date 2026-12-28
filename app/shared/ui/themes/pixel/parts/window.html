@@ -1,0 +1,71 @@
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}">
+
+  <!-- (`look: …` comments: where a look on this window, ui/themes/looks/, puts its own parts; `icon: …`: the icon after it,
+       which a look has one of its own for. Nothing of Arcadia's.)
+       Rows carry their ids as data-* (for the tests that drive the sidebar).
+       The page card: the browser's page goes in its box (Margin's <m-page>).
+       Its huge spread shadow is the frame around it, in the space's tint,
+       so the card itself stays clear. -->
+  <m-page class="page" m-resize-box="inset"></m-page>
+
+  <!-- The page card while an item opens (Margin.app says so on the root:
+       m-page-state="loading"): opaque, exactly over the page's place, with
+       the "page-loader" part in it. Empty, and drawing nothing, otherwise. -->
+  <m-page-loader class="page-loader" m-resize-box="inset"></m-page-loader>
+
+  <!-- The launcher (Margin's new-tab page, Margin.app's page area with nothing in it, its Settings tab), in the page
+       card: before the sidebar, so the sidebar out over the page lies over it as over any page. -->
+  <m-launcher class="launcher-slot" m-resize-box="inset"></m-launcher>
+
+  <!-- The hover zone at the sidebar's edge that brings a hidden sidebar out (m-peek: written for the left; Margin turns
+       it round with the sidebar on the right, the zone placed there in theme.css). -->
+  <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
+
+  <!-- The ground under a docked sidebar: dots, and hills in the space's color along the bottom, where its map is. -->
+  <div class="look-ground" aria-hidden="true">
+    <svg class="px-hills" viewBox="0 0 256 44" preserveAspectRatio="xMinYMax slice"><path class="px-far" d="M0 44V12H8V13H12V14H17V15H32V14H38V13H44V14H48V15H51V16H53V17H55V18H56V19H58V20H59V21H60V22H62V23H63V24H65V25H67V26H68V27H71V28H76V29H77V28H83V27H85V26H88V25H90V24H92V23H94V22H97V21H102V20H114V21H118V20H124V19H127V18H129V17H131V16H133V15H135V14H137V13H139V12H140V11H143V10H145V9H155V10H157V11H159V12H161V13H163V14H164V15H166V16H168V17H169V18H171V19H173V20H175V21H179V22H195V21H198V22H205V23H208V24H211V25H213V26H216V27H220V28H227V27H230V26H232V25H234V24H236V23H237V22H239V21H240V20H241V19H243V18H244V17H246V16H247V15H249V14H251V13H254V12H256V44z"></path><path class="px-near" d="M0 44V26H11V27H15V28H18V29H21V30H24V31H27V32H30V33H34V34H40V35H47V34H56V33H76V34H81V35H85V36H89V37H93V38H110V37H114V36H117V35H121V34H124V33H128V32H134V31H145V32H155V33H166V32H172V31H175V30H179V29H182V28H185V27H188V26H192V25H198V24H204V25H211V26H216V27H221V28H242V27H248V26H256V44z"></path></svg>
+  </div>
+  <!-- part: sidebar -->
+
+  <!-- part: library -->
+
+  <!-- The card's soft shadow, above the sidebar so it also falls on its edge,
+       and the page-load pill in the frame's top strip. -->
+  <div class="card-edge" m-resize-box="inset" aria-hidden="true">
+    <!-- part: progress -->
+  </div>
+
+  <!-- part: palette -->
+
+  <m-menu class="menu-slot"></m-menu>
+  <m-folder-card></m-folder-card>
+  <m-notice class="notice-slot"></m-notice>
+  <m-prompt class="prompt-slot"></m-prompt>
+
+  <!-- part: menu -->
+
+  <!-- part: folder-card -->
+
+  <!-- part: space-editor -->
+
+  <!-- part: notice -->
+
+  <!-- part: prompt -->
+
+  <!-- part: loader -->
+
+  <!-- part: launcher -->
+
+  <!-- part: settings-form -->
+
+  <m-preview class="preview-slot"></m-preview>
+  <m-toast class="toast-slot"></m-toast>
+
+  <!-- part: toast -->
+
+  <!-- part: preview -->
+
+  <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- part: quick-bar -->
+</div>

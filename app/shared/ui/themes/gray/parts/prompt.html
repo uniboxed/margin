@@ -1,0 +1,18 @@
+  <!-- Margin's questions: a message box. Its picture says what kind (one that can't be taken back: the warning sign), its
+       buttons stand in the middle, the default one first. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt g-win" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="g-cap prompt-title">{{prompt.title}}</div>
+        <div class="prompt-body">
+          <svg class="g-art g-ask" viewBox="0 0 32 32" aria-hidden="true"><path fill="#808080" d="M17 4C9 4 4 8 4 14c0 4 3 7 7 8.500V30l7-7.300C25.500 22.500 31 19 31 14S25 4 17 4z"></path><path fill="#ffffff" stroke="#000000" d="M15.500 1.500c-8 0-14 4.500-14 10.500 0 4.200 3 7.600 7.500 9.300v7.200l7-6.500c7.500-.3 13-4.300 13-10s-5.500-10.500-13.500-10.500z"></path><path fill="#0000c0" d="M13.600 13.800c0-3.300 3.600-3 3.600-5 0-1-.8-1.600-1.900-1.600-1.200 0-2 .7-2.300 2l-2.700-.5c.4-2.500 2.200-3.900 5.100-3.900 2.800 0 4.700 1.500 4.700 3.800 0 3.200-3.800 3.300-3.800 5.200zM13.500 15.500h2.900v2.900h-2.900z"></path></svg><svg class="g-art g-warn" viewBox="0 0 32 32" aria-hidden="true"><path fill="#808080" d="M18 4 32 29l-1 2H5z"></path><path fill="#ffff00" stroke="#000000" stroke-linejoin="round" d="M15 1.500h1.500L29 26.500l-1 2H3l-1-2z"></path><path fill="#000000" d="M14 9h3.600l-.7 10h-2.200zM14.200 21h3.200v3.200h-3.200z"></path></svg>
+          <m-if test="prompt.text"><div class="prompt-text">{{prompt.text}}</div><m-else><div class="prompt-text">{{prompt.title}}</div></m-else></m-if>
+        </div>
+        <div class="prompt-actions">
+          <m-for each="prompt.actions" as="a">
+            <button class="g-btn" m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

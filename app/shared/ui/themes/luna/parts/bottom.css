@@ -1,0 +1,74 @@
+/* The taskbar: the green button, a button for each space, a lighter end with the Library, "+" and the number of tabs. With no
+   bar over the window it's as wide as the sidebar. */
+.luna .margin-sidebar .bar { --fg: #fff; --ink: #fff; position: relative; flex: none; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; height: 36px; margin: 0 calc(-1 * var(--pad)); padding: 0; background: var(--x-task); color: #fff; font: 12px/1.3 var(--k-font); }
+/* (Over the player and the update's card: a space's name comes up in front of them.) */
+.luna .margin-sidebar .bar, .arcadia.luna.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 6; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { border-radius: 0 0 var(--float-radius) var(--float-radius); overflow: hidden; }
+
+.luna .start-button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; width: 42px; height: 100%; padding: 0 5px 1px 0; border: 0; border-radius: 0 11px 12px 0 / 0 16px 18px 0; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 0) 14%), linear-gradient(#4faa4a, #3a943a 18%, #349034 50%, #3a9a38 82%, #2a7029); box-shadow: inset -2px 0 3px rgb(20 60 15 / 55%), inset 0 -2px 3px rgb(20 60 15 / 45%), 2px 0 4px rgb(0 0 0 / 45%); color: #fff; }
+.luna .start-button svg { flex: none; width: 18px; height: 18px; }
+.luna .start-button-word { display: none; font: italic 700 19px/1.1 var(--caption-font); text-shadow: 1px 1px 2px rgb(0 0 0 / 65%); }
+.luna .start-button:hover { background: linear-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 0) 16%), linear-gradient(#5cba56, #45a744 18%, #3ea33e 50%, #3fa53c 82%, #2f7b2e); }
+.luna .start-button:is(:active, .on) { background: linear-gradient(#236523, #2d7a2d 30%, #338434 80%, #2c752b); box-shadow: inset 2px 3px 5px rgb(0 0 0 / 50%), 2px 0 4px rgb(0 0 0 / 45%); }
+.luna .start-button:focus-visible { outline: 1px dotted #fff; outline-offset: -5px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-button { width: 124px; padding: 0 8px 2px 0; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-button-word { display: block; }
+
+.luna .margin-sidebar .spaces { position: relative; display: flex; align-items: center; gap: 3px; min-width: 0; padding: 0 6px; }
+.luna .margin-sidebar .chip { position: relative; flex: 0 1 164px; min-width: 30px; height: 28px; margin: 0; padding: 0; color: #fff; font: 12px/1.3 var(--k-font); }
+.luna .margin-sidebar .chip-face { position: relative; container-type: inline-size; display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 4px 0 5px; border-radius: 3px; background: linear-gradient(light-dark(#6ba5f8, #6a82c0), light-dark(#2e70e0, #4a64a4) 16%, light-dark(#2e6ee0, #425b98) 82%, light-dark(#2660cc, #35497e)); box-shadow: inset 1px 1px 0 rgb(255 255 255 / 25%), inset -1px -1px 1px rgb(0 0 0 / 28%); }
+.luna .margin-sidebar .chip:hover .chip-face { background: linear-gradient(light-dark(#8abaff, #8098d8), light-dark(#2e6fef, #5670b4) 16%, light-dark(#2e6fef, #4f6cb0) 82%, light-dark(#4f8bff, #425994)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%); }
+.luna .margin-sidebar .chip.active .chip-face, .luna .margin-sidebar .chip:active .chip-face { background: linear-gradient(light-dark(#1a48a6, #1b2850), light-dark(#1f53b8, #22325f) 30%, light-dark(#2159c4, #263a6b)); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%), inset -1px -1px 0 rgb(255 255 255 / 14%); }
+.luna .margin-sidebar .chip-icon { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / 88%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 55%), var(--chip-color, var(--space-color)); font-size: 11px; line-height: 1; }
+.luna .margin-sidebar .chip.iconless .chip-icon::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.luna .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 1px rgb(0 0 0 / 35%); }
+.luna .margin-sidebar .chip.active .chip-name { font-weight: 700; }
+/* (Many: smaller words, cut as a full taskbar's were. Too narrow for any: the picture alone.) */
+@container (max-width: 90px) { .luna .margin-sidebar .chip-name { margin-left: -4px; font-size: 11px; } }
+@container (max-width: 48px) { .luna .chip-name { display: none; } .luna .chip-icon { margin: 0 auto; } }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 2px; padding: 0 4px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { flex: 0 1 30px; min-width: 22px; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip:not(.active) .chip-face { justify-content: center; padding: 0; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active { flex: 1 1 30px; max-width: 130px; }
+.luna .margin-sidebar .chip:focus-visible { outline: 1px dotted #fff; outline-offset: -3px; }
+.luna .margin-sidebar .chip.m-drop-into { outline: 2px solid #fbc761; outline-offset: 0; }
+.luna .margin-sidebar .chip.making { pointer-events: none; }
+/* No room even for the pictures: each a strip of its colour, the one in front and the one under the pointer whole. */
+.luna .margin-sidebar .spaces[m-crowded] { gap: 1px; }
+.luna .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; width: auto; }
+.luna .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face { padding: 0; border-radius: 2px; }
+.luna .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { width: 7px; height: 16px; margin: 0 auto; border-radius: 2px; color: transparent; font-size: 0; }
+.luna .margin-sidebar .spaces[m-crowded] .chip.iconless:not(.active, :hover) .chip-icon::after { content: none; }
+.luna .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 28px; }
+.luna .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) .chip-face { padding: 0 4px; }
+
+/* A space's name, its profile and keys: a tooltip over its button. (Fixed: in the row it would count as its overflow, which
+   is what m-fit measures.) */
+.luna .margin-sidebar .chip-tip { position: fixed; z-index: 3; bottom: 39px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; min-height: 21px; padding: 1px 6px 2px; border: 1px solid var(--x-tip-edge); background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.3 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.arcadia.luna.look .margin-sidebar .spaces .chip .chip-tip { left: auto; right: auto; } /* (over its own button, wherever that is along the taskbar) */
+.luna .margin-sidebar .chip:nth-last-of-type(-n+3):nth-of-type(n+4) .chip-tip { translate: calc(30px - 100%); }
+.luna .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.luna .tip-profile, .luna .tip-keys { opacity: .8; }
+.luna .tip-keys { display: flex; gap: 1px; }
+.luna .margin-sidebar .chip[m-hover-hint] .chip-tip, .luna .margin-sidebar .spaces:not([m-crowded]) .chip:hover .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+
+/* Its lighter end. */
+.luna .tray { position: relative; display: flex; align-items: center; padding: 0 6px 0 5px; background: var(--x-tray); box-shadow: inset 1px 0 0 light-dark(#0a4aa8, #1b2850), inset 2px 0 1px rgb(255 255 255 / 35%); }
+.luna .margin-sidebar .tray .bar-button { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: #fff; }
+.luna .margin-sidebar .tray .bar-button svg { width: 19px; height: 19px; opacity: 1; }
+.luna .margin-sidebar .tray .bar-button svg * { color: #fff; }
+.luna .margin-sidebar .tray .bar-button:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / 50%); background: rgb(255 255 255 / 20%); }
+.luna .margin-sidebar .tray .bar-button:is(:active, [aria-expanded="true"]) { border-color: rgb(0 0 0 / 25%); background: rgb(0 0 0 / 22%); }
+.luna .margin-sidebar .tray .bar-button:focus-visible { outline: 1px dotted #fff; outline-offset: -3px; }
+.luna .tray-clock { padding: 0 5px 1px 4px; color: #fff; font-size: 12px; white-space: nowrap; }
+@media (max-width: 620px) { .luna .tray-clock { display: none; } }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .tray { padding: 0 6px 0 9px; gap: 2px; }
+.arcadia.luna[m-starting] .spaces::before { content: ""; flex: none; width: 90px; height: 28px; border-radius: 3px; background: rgb(255 255 255 / 14%); }
+/* (Something coming in: green blocks filling a small trough under the Library's sign.) */
+.luna .bar-button.archive { position: relative; }
+.luna .receiving { position: absolute; left: 4px; right: 4px; bottom: 3px; box-sizing: border-box; height: 6px; padding: 1px; border: 1px solid light-dark(#0a3f86, #101a38); border-radius: 2px; overflow: hidden; background: light-dark(#fff, #dfe6fa); }
+.luna .receiving::before { content: ""; display: block; height: 100%; background: linear-gradient(#7fdc6f, #2fae22); clip-path: inset(0 calc((1 - var(--received, 0)) * 100%) 0 0); transition: clip-path 450ms linear; }
+.luna .receiving.unsure::before { clip-path: none; animation: luna-receiving 1.1s ease-in-out infinite alternate; }
+@keyframes luna-receiving { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .luna .receiving::before { transition: none; animation: none !important; } }
+.luna .downloads-slot:not(:empty) { flex: none; margin: 7px 0 4px; --download-r: 0px; }
