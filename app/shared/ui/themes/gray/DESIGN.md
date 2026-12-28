@@ -29,7 +29,7 @@ The model is Windows 95 as it shipped in August 1995, drawn anew: no artwork, ic
 
 | Part | After |
 |---|---|
-| top, address | a window's caption with the page's icon and title, Explorer's toolbar with its Address field; out over the page the sidebar is a window of its own |
+| top, address | a window's caption with the page's icon and title, its three buttons at the right end (the last two points apart), gray while another app is in front; Explorer's toolbar with its Address field; out over the page the sidebar is a window of its own |
 | favorites, title, rows | Explorer's tree: three branches, dotted lines, boxes with + and −, a scroll bar when it's needed |
 | bottom | the taskbar: a button that opens a menu upward, a button for each space, a sunken field at the end |
 | palette | Run, over Find's list with its columns |
