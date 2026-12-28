@@ -414,6 +414,7 @@ for (const [engineName, engine] of ENGINES) {
       const OWN: Record<string, { variant: string, sliders: string[][] } | null> = {
         arcadia: null,
         'my-theme': { variant: 'cells', sliders: [] },
+        shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {
         for (const [id, dir, fonts] of THEMES) {

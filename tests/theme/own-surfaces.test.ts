@@ -8,7 +8,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Harness } from './harness.ts';
 import { closeOwn, mountOwn, openOwn, OWN_VIEWS, ownPage, readOwn, type OwnView } from './own-page.ts';
-import { harnessScript, themesInScope } from './package.ts';
+import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 
 declare const T: Harness;
@@ -53,7 +53,9 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(theme, async () => {
             const it = theme === 'arcadia' ? model : await every(theme);
             // (In Luna the theme's page is another theme's, with its own options.)
-            for (const [view, all] of model.controls) if (theme !== 'luna' || view !== 'store-theme') assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
+            // (A theme's own Edit Theme Color has other names, from Margin's too: picker.test.ts holds it to its controls.)
+            const picker = themeForPage(themeDir(theme)).html.includes('m-part="background-picker"') ? 'picker' : null;
+            for (const [view, all] of model.controls) if (view !== picker && (theme !== 'luna' || view !== 'store-theme')) assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
             assert.deepEqual(it.wrong, []);
             assert.deepEqual(it.errors, []);
           });
