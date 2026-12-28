@@ -111,6 +111,12 @@ for (const [name, engine] of ENGINES) {
           const said = searches ? 'Work Profilenews.example' : 'Work Profile · news.example';
           assert.equal(read.field, said, 'its profile and host');
           assert.equal(read.open, 'Open in Home ⌘O');
+          // Its sign: the link, the tick only once it's copied. (Windows 7's, Windows 11's and NeXTSTEP's still draw both, to put right there.)
+          const tick = await ev(() => [...document.querySelectorAll('m-quick-bar .quick-copy :is(.k-off, .k-copied, .copy-check)')].some((s) => {
+            const shown = (x: Element) => { const c = getComputedStyle(x); return c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > 0; };
+            return shown(s) && [...s.querySelectorAll('path')].some(shown);
+          }));
+          if (!['aero', 'fluent', 'nextstep'].includes(id)) assert.equal(tick, false, 'nothing copied yet: no tick');
           assert.ok(read.more, 'the other spaces\' menu');
           assert.notEqual(read.barColor, 'rgba(0, 0, 0, 0)', 'a bar of its own, never see-through over the toolbar');
           // Its buttons, each its own request.
