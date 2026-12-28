@@ -28,9 +28,9 @@
 .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .u-name { display: none; }
 @container u-bar (max-width: 268px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(4)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: 38px; } .one-ui .margin-sidebar .chip.active .chip-face { gap: 5px; padding: 0 9px 0 8px; } }
-@container u-bar (max-width: 228px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 222px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 194px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(2)) .chip.active .u-name { display: none; } }
-@container u-bar (max-width: 170px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
+@container u-bar (max-width: 160px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
 .one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .one-ui .margin-sidebar .chip.iconless:not(.active) .chip-face::after, .one-ui .margin-sidebar .chip.making .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 .one-ui .margin-sidebar .chip.making { pointer-events: none; }
