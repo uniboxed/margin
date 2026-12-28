@@ -3,7 +3,7 @@
 .material .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
 .material[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .material .palette {
-  --rows: 7; position: absolute; top: max(12px, calc(50% - 240px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(720px, calc(100% + var(--layer-left) - 32px)); max-height: min(489px, calc(100% - max(12px, calc(50% - 240px)) - 16px));
+  --rows: 7; position: absolute; top: max(12px, calc(50% - 240px)); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(720px, calc(100% + var(--layer-left) - 32px)); max-height: min(496px, calc(100% - max(12px, calc(50% - 240px)) - 16px));
   overflow: hidden; direction: ltr; border-radius: 28px; background: var(--sc-high); color: var(--on-surface); box-shadow: var(--elev-3); font: 15px/22px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased;
 }
 .material[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
