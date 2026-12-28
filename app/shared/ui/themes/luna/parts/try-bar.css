@@ -1,5 +1,5 @@
-/* The bar while a theme is tried: a balloon with its buttons. */
+/* The bar while a theme is tried: a yellow note with its buttons. */
 @layer margin-try-bar {
-  .ui-window { border: 1px solid var(--x-tip-edge); border-radius: 7px; background: var(--x-tip); box-shadow: 2px 3px 5px rgb(0 0 0 / 35%); color: var(--x-tip-ink); font: 400 13px/1.35 var(--k-font); }
-  .ui-title { color: var(--x-tip-ink); font: 400 13px/1.35 var(--k-font); white-space: normal; }
+  .ui-window { gap: 7px; padding: 8px 8px 8px 13px; border: 1px solid var(--x-tip-edge); border-radius: 7px; background: var(--x-tip); box-shadow: 2px 3px 5px rgb(0 0 0 / 35%); color: var(--x-tip-ink); font: 400 13px/1.35 var(--k-font); }
+  .ui-title { color: var(--x-tip-ink); font: 400 13px/1.35 var(--k-font); }
 }

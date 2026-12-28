@@ -46,9 +46,9 @@
 .arcadia.luna .brief-page header span { opacity: 1; font: 12px/1.3 var(--k-font); letter-spacing: 0; text-transform: none; }
 .arcadia.luna .brief-page h1 { margin: 1px 0 0; font: 700 25px/1.2 var(--caption-font); letter-spacing: 0; text-shadow: 1px 1px 2px rgb(10 25 90 / 55%); }
 .arcadia.luna .brief-page > .settings-slot { margin-left: 0; padding: 18px 28px 0; }
-.arcadia.luna .brief-page .settings-form { padding: 0; font-size: 13px; }
-.arcadia.luna .brief-page .settings-form > .setting-group { margin: 18px 0 0; padding: 0; border: 0; font: 700 13px/16px var(--k-font); }
-.arcadia.luna .brief-page .settings-form > .setting-group:first-child { margin-top: 0; }
-.arcadia.luna .brief-page .settings-form > .help { margin: 0; color: var(--x-ink); font-size: 13px; }
-.arcadia.luna .brief-page .settings-form > .actions { gap: 6px 12px; margin: 0; }
-.arcadia.luna .brief-page .settings-form .actions button { color: var(--x-ink); }
+.arcadia.luna .brief-page .settings-form { --x-ground: var(--k-page); max-width: 640px; padding: 8px 0 0; font-size: 13px; }
+.arcadia.luna .brief-page .setting-group { margin: 0; padding: 0; border: 0; font: inherit; }
+.arcadia.luna .brief-page .setting-group + .setting-group { margin-top: 20px; }
+.arcadia.luna .brief-page :is(.group-label, .setting .label) { font-size: 13px; }
+.arcadia.luna .brief-page .setting.info { color: var(--x-ink); }
+.arcadia.luna .brief-page .help { font-size: 12px; line-height: 16px; }

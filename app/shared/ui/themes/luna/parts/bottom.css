@@ -71,3 +71,4 @@
 .luna .receiving.unsure::before { clip-path: none; animation: luna-receiving 1.1s ease-in-out infinite alternate; }
 @keyframes luna-receiving { from { opacity: .25; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .luna .receiving::before { transition: none; animation: none !important; } }
+.luna .downloads-slot:not(:empty) { flex: none; margin: 7px 0 4px; --download-r: 0px; }

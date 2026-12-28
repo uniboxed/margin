@@ -2,6 +2,7 @@
    words after them, lists with a blue drop button, fields with a thin blue edge; what one does small under its name. */
 .luna .settings-form { --x-ground: var(--x-face); padding: 14px 12px 14px; color: var(--x-ink); font: 12px/1.4 var(--k-font); }
 .luna .setting-group { position: relative; margin: 0; }
+.luna .setting-group:first-child:has(.group-label) { margin-top: 7px; }
 .luna .setting-group + .setting-group { margin-top: 20px; }
 .luna .group-label { position: absolute; top: -9px; left: 9px; max-width: calc(100% - 22px); margin: 0; padding: 0 4px; background: var(--x-ground); color: var(--x-legend); font: 12px/17px var(--k-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .setting-rows { padding: 9px 14px 8px; border: 1px solid var(--x-soft); border-radius: 4px; }
@@ -29,9 +30,8 @@
   background: linear-gradient(45deg, transparent 50%, light-dark(#4d6185, #fff) 50%) right 10px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#4d6185, #fff) 50%, transparent 50%) right 6px center / 4px 4px no-repeat, var(--x-drop) right 1px center / 17px calc(100% - 2px) no-repeat, var(--x-field);
 }
 .luna .settings-form select:hover:not(:disabled) { background: linear-gradient(45deg, transparent 50%, light-dark(#4d6185, #fff) 50%) right 10px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#4d6185, #fff) 50%, transparent 50%) right 6px center / 4px 4px no-repeat, linear-gradient(135deg, light-dark(#fdfeff, #8c9fd8), light-dark(#cfdefd, #5a70b0)) right 1px center / 17px calc(100% - 2px) no-repeat, var(--x-field); }
-/* A check box comes before its words, its tick green. */
-.luna .settings-form input.toggle { -webkit-appearance: none; appearance: none; order: -1; flex: none; position: relative; width: 15px; height: 15px; min-height: 0; margin: 1px -5px 0 0; padding: 0; border: 1px solid light-dark(#1c5180, #92a9e4); background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); cursor: default; }
-.luna .settings-form input.toggle:checked::before { content: ""; position: absolute; top: 0; left: 4px; width: 4px; height: 8px; border: solid light-dark(#21a121, #7ee07a); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
+/* A check box comes before its words. (Its tick: `margin-controls`, look.css.) */
+.luna .settings-form input.toggle { order: -1; flex: none; position: relative; width: 15px; height: 15px; min-height: 0; margin: 1px -5px 0 0; padding: 0; border: 1px solid light-dark(#1c5180, #92a9e4); background: linear-gradient(135deg, light-dark(#dcdcd7, #1c2340), light-dark(#fff, #3a4875)); cursor: default; }
 .luna .settings-form label.setting:hover input.toggle:not(:disabled) { box-shadow: inset 0 0 0 2px #fbc761; }
 .luna .settings-form input.toggle:active { background: light-dark(#e3e3db, #2b3659); }
 .luna .settings-form .setting.ticked { align-items: flex-start; }

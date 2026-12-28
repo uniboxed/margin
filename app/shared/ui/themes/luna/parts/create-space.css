@@ -6,7 +6,7 @@
 .luna .ns-title { height: 28px; margin: -2px -2px 0; padding: 0 9px; border-radius: 7px 7px 0 0; background: var(--x-caption); color: #fff; font: 700 13px/27px var(--caption-font); text-shadow: var(--x-etch); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .ns-banner { display: flex; align-items: center; gap: 9px; padding: 10px 9px; border-bottom: 1px solid var(--x-line); background: var(--x-paper); }
 .luna .ns-art { flex: none; }
-.luna .ns-art svg { display: block; width: 36px; height: 36px; }
+.arcadia.luna .margin-sidebar .ns-art svg { display: block; width: 36px; height: 36px; }
 .luna .ns-text { flex: 1; min-width: 0; margin: 0; line-height: 16px; }
 .luna .ns-body { display: flex; flex-direction: column; padding: 10px 9px 12px; }
 .luna .ns-word { margin: 0 0 4px; line-height: 15px; }

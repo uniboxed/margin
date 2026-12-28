@@ -1,4 +1,4 @@
-/* Site controls: a dialog's page let down from the address, its groups under blue legends; the extensions' list a menu. */
+/* Site controls: a small window let down from the address, its groups under blue legends; the extensions' list another. */
 .arcadia.luna m-site-panel { --m-toolbar-background: var(--x-paper); --m-toolbar-color: var(--x-ink); --tool-bg: var(--x-paper); --tool-fg: var(--x-ink); --m-toolbar-radius: 0px; box-sizing: border-box; width: min(250px, 100vw - 12px); padding: 2px; border: 1px solid var(--x-line); border-radius: 0; box-shadow: var(--k-shadow); overscroll-behavior: none; font: 13px/1.3 var(--k-font); }
 .arcadia.luna m-site-panel button { box-sizing: border-box; height: 28px; border-radius: 0; font: 13px/1.25 var(--k-font); }
 .arcadia.luna m-site-panel button[hidden] { display: none; }
@@ -16,8 +16,8 @@
 
 .arcadia.luna m-site-panel.site-card { width: min(276px, 100vw - 12px); padding: 8px 9px 9px; --m-toolbar-background: var(--x-face); --tool-bg: var(--x-face); background: var(--x-face); }
 .arcadia.luna m-site-panel[m-pointed] { overflow: visible; }
-.arcadia.luna m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(8px, var(--tip) - 8px, 100% - 24px); top: -8px; width: 16px; height: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--x-line); pointer-events: none; }
-.arcadia.luna m-site-panel[m-pointed]::after { content: ""; position: absolute; left: clamp(9px, var(--tip) - 7px, 100% - 23px); top: -7px; width: 14px; height: 7px; margin: 0; border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--x-face); pointer-events: none; }
+.arcadia.luna m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(8px, var(--tip) - 8px, 100% - 24px); top: -8px; width: 16px; height: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--x-rim-dark); pointer-events: none; }
+.arcadia.luna m-site-panel[m-pointed]::after { content: ""; position: absolute; left: clamp(9px, var(--tip) - 7px, 100% - 23px); top: -7px; width: 14px; height: 7px; margin: 0; border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: light-dark(#0057ec, #2f52b2); pointer-events: none; }
 .arcadia.luna .site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
 .arcadia.luna .site-card .site-actions { grid-auto-flow: column; }
 .arcadia.luna .site-card .site-actions + .site-actions { margin-top: 5px; }
@@ -51,3 +51,9 @@
 .arcadia.luna .site-card .site-origin { white-space: normal; overflow-wrap: anywhere; padding: 8px 4px 2px; }
 .arcadia.luna .site-card .site-origin[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .arcadia.luna m-site-panel { animation: luna-in var(--x-fade) linear; } }
+/* (Its title bar, from edge to edge.) */
+@layer margin-site-panel {
+  .ui-bar { margin: -2px -2px 5px; border-radius: 5px 5px 0 0; }
+  &.site-card header { margin: -8px -9px 9px; }
+  .ui-close { height: 21px; }
+}
