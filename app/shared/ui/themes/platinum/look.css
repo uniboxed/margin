@@ -123,13 +123,16 @@
   --k-mark: 16px;
   --k-mark-s: 16px;
   --k-mark-menu: 16px;
-  /* Where the windows stand: --frame-inset between them, six points of frame round each, twenty of bar and one of line over it. */
-  --frame-inset: 8px;
+  /* Where the windows stand: --o-gap between them, six points of frame round each (the page is both from the edge), twenty of bar and one of line over it. */
+  --frame-inset: 14px;
   --frame-radius: 0px;
   --float-inset: 0px;
   --o-rim: 6px;
-  --pad: var(--frame-inset);
-  --card-inset: calc(var(--frame-inset) + var(--o-rim));
+  --o-gap: calc(var(--frame-inset) - var(--o-rim));
+  --pad: var(--o-gap);
+  --frame-top: var(--o-gap);
+  --card-inset: var(--frame-inset);
+  --card-left: calc(var(--card-shift) + var(--width));
   --k-foot: 26px;
   --k-lid: 55px;
   font: 12px/16px var(--k-font);
@@ -138,7 +141,7 @@
   -webkit-font-smoothing: antialiased;
 }
 /* (Alone, the page's window reaches almost to the edges.) */
-.arcadia.platinum.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-inset: max(var(--o-rim), var(--frame-inset)); --card-left: var(--card-inset); --card-top: var(--card-inset); }
+.arcadia.platinum.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-inset: max(var(--o-rim), var(--o-gap)); --card-left: var(--card-inset); --card-top: var(--card-inset); }
 .arcadia.platinum[m-page-toolbar] { --k-lid: 22px; }
 @media (prefers-contrast: more) {
   .arcadia.platinum { --o-sub: var(--o-ink); --o-dim: var(--o-sub); --o-rule: light-dark(#999999, #77777f); --o-lo: light-dark(#555555, #000000); --o-hi: light-dark(#ffffff, #b0b0b8); --o-behind-ink: var(--o-ink); }
