@@ -25,6 +25,8 @@
 .pixel .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 .pixel .preview-backdrop.ready .preview-page { transition: background-color .1s steps(3); }
 .pixel .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+/* (Closing over its page: that page's own color.) */
+.pixel .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
 .pixel .preview-backdrop.quick-tab .preview-page { display: none; }
 .pixel .preview-backdrop.loading .preview-page::before { content: ""; position: absolute; left: calc(50% - 32px); top: calc(50% - 6px); width: 64px; height: 12px; background: var(--slot); box-shadow: var(--edge); }
 .pixel .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 30px); top: calc(50% - 4px); width: 16px; height: 8px; background: var(--accent); }

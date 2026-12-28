@@ -88,9 +88,8 @@
 .pixel .lc-rule { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--k-line) 0 4px, transparent 4px 8px); }
 /* As narrow as the sidebar, beside an app that can't move: slots alone. */
 .pixel[m-sidebar-fixed] .library { --lib-split: 56px; }
-.pixel[m-sidebar-fixed] .lib-main, .pixel[data-side="right"] .lib-main { top: 48px; }
-.pixel[data-side="right"].library-wide .lib-main { top: 24px; }
-.pixel[m-sidebar-fixed] .lib-rail { top: 8px; bottom: 52px; width: 40px; left: 10px; gap: 4px; }
+.pixel[m-sidebar-fixed] .lib-main { top: 48px; }
+.pixel[m-sidebar-fixed] .lib-rail { top: 48px; bottom: 52px; width: 40px; left: 10px; gap: 4px; }
 .pixel[m-sidebar-fixed] .library .lib-section { width: 40px; height: 40px; }
 .pixel[m-sidebar-fixed] .library .lib-section .li.k-i { width: 30px; height: 30px; }
 .pixel[m-sidebar-fixed] :is(.lib-label, .lib-filter) { display: none; }

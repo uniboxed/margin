@@ -30,6 +30,8 @@
 .pixel m-menu[m-creation] .menu-item::before { top: 9px; }
 .pixel m-menu[m-creation] .tab-menu::before, .pixel m-menu[m-creation] .tab-menu::after { content: ""; position: absolute; right: 8px; bottom: -10px; width: 16px; height: 8px; background: var(--float-ink); clip-path: polygon(0 0, 100% 0, 100% 2px, 14px 2px, 14px 4px, 12px 4px, 12px 6px, 10px 6px, 10px 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
 .pixel m-menu[m-creation] .tab-menu::after { bottom: -6px; background: var(--k-surface); }
+.pixel m-menu[m-creation][m-below] .tab-menu::before { top: -10px; bottom: auto; transform: scaleY(-1); }
+.pixel m-menu[m-creation][m-below] .tab-menu::after { top: -6px; bottom: auto; transform: scaleY(-1); }
 @media (max-height: 365px) {
   .pixel m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
   .pixel m-menu[m-creation] .tab-menu::after, .pixel m-menu[m-creation] .tab-menu::before { display: none; }

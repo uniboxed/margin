@@ -12,7 +12,7 @@
 .pixel m-page-toolbar .m-tool-stop { position: absolute; }
 .pixel m-page-toolbar:not([m-loading]) .m-tool-stop, .pixel m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .pixel m-page-toolbar .m-tool-url { background: none; font: inherit; }
-.pixel m-page-toolbar button[aria-expanded=true] { background: color-mix(in srgb, currentColor 16%, transparent); }
+.pixel m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 16%, transparent); }
 .pixel m-page-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Copied: the link steps out for a check. */
 .pixel m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
@@ -21,8 +21,6 @@
 .pixel m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 8px 0 14px; box-shadow: none; font: 15px/20px var(--k-font); }
 .pixel m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; height: 28px; }
 .pixel m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
-.pixel m-page-toolbar[m-developer] button:disabled { opacity: .6; }
-@container (max-width: 680px) { .pixel m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
 .pixel m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 17px; }
 .pixel m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -10px; top: 4px; bottom: 4px; width: 2px; background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 4px); opacity: .6; }
 /* The bar over a browser's own window (Windows). */

@@ -14,15 +14,11 @@
 .pixel m-site-panel[m-pointed]::before, .pixel m-site-panel[m-pointed]::after { content: ""; position: absolute; left: clamp(12px, var(--tip) - 10px, 100% - 32px); top: -10px; width: 20px; height: 10px; pointer-events: none; clip-path: polygon(0 100%, 0 8px, 2px 8px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 8px 2px, 8px 0, 12px 0, 12px 2px, 14px 2px, 14px 4px, 16px 4px, 16px 6px, 18px 6px, 18px 8px, 100% 8px, 100% 100%); background: var(--float-ink); }
 .pixel m-site-panel[m-pointed]::after { top: -7px; background: var(--k-surface); }
 .pixel m-site-panel.site-card { width: min(272px, 100vw - 16px); padding: 12px; }
-.pixel .site-card strong button { width: auto; height: 24px; margin: -4px 0 -4px auto; padding: 0 6px; color: var(--k-surface-muted); font: 15px/20px var(--k-font); text-transform: none; opacity: 0; }
-.pixel .site-card strong:is(:hover, :focus-within, :has(+ section:hover), :has(+ .site-setting:hover)) button { opacity: 1; }
 .pixel .site-card section { display: grid; flex: none; gap: 8px; grid-auto-columns: minmax(0, 1fr); padding: 0 2px; }
 .pixel .site-card .site-actions { grid-auto-flow: column; }
 .pixel .site-card .site-actions + .site-actions { margin-top: 8px; }
 .pixel .site-card :is(section, footer) button { justify-content: center; height: 34px; padding: 0 0 3px; background: var(--key); box-shadow: var(--key-lip); }
 .pixel .site-card :is(section, footer) button:enabled:active { padding: 3px 0 0; box-shadow: none; }
-.pixel .site-card .site-actions button:disabled { opacity: 1; }
-.pixel .site-card .site-actions button:disabled svg { opacity: .45; }
 .pixel .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
 .pixel .site-card .site-manage { grid-column: 1/-1; }
 .pixel .site-tiles > div { position: relative; }

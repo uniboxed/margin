@@ -57,6 +57,7 @@ starts. With Reduce Motion everything stands where it lands.
 | Command bar | a message with a portrait (what's chosen), and the window of choices |
 | Menus | the action menu |
 | Question | a dialogue box, its answers in a second window |
+| The window's buttons | three sprites, red, orange and green: raised as keys when the pointer comes to any, pale when another window is in front |
 | Toast | "you got a …": a banner with a star |
 | Settings | Options: [ON] [OFF], lines of dots from word to setting |
 | Library | the inventory |

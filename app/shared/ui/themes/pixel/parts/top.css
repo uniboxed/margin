@@ -1,10 +1,27 @@
 /* The head-up line: the window's buttons, the sidebar's, then Back, Forward and Reload by the page. Small keys: a face under
    the pointer, down one dot when pressed. */
-.pixel .margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 28px; margin: 10px -4px 8px 0; overflow: hidden; }
-.pixel .window-controls { display: none; }
-.pixel[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 4px 0 2px; }
+.pixel .margin-sidebar .top { flex: none; display: flex; align-items: center; column-gap: clamp(0px, 100% - 208px, 2px); height: 28px; margin: var(--buttons-top) -4px 8px; }
+/* The window's three sprites, as over a quick window: 14 pt, each 22 wide to press (20 in the narrowest sidebar) and the
+   row high. On any of them they all rise as keys; the one pointed at turns white. */
+.pixel .window-controls { flex: none; display: flex; width: clamp(60px, var(--width) - 140px, 66px); height: 28px; margin: 0; padding: 0; }
+.pixel .window-button { flex: 1; min-width: 0; display: grid; place-items: center; height: 28px; padding: 0; border-radius: 0; background: none; outline: none; --sprite: #ff004d; }
+.pixel .px-minimize { --sprite: #ffa300; }
+.pixel .px-full { --sprite: #00c950; }
+.pixel .window-button svg { display: block; width: 14px; height: 14px; border-radius: 0; background: var(--sprite); box-shadow: var(--edge); fill: #2b2340; stroke: none; shape-rendering: crispEdges; }
+.pixel .window-button path { opacity: 1; transition: none; }
+.pixel .window-controls:not([data-front]) svg { background: var(--slot); fill: var(--k-muted); }
+.pixel .window-controls:is(:hover, :has(:focus-visible)) svg { background: var(--sprite); box-shadow: var(--edge), inset 0 -2px 0 rgb(43 35 64 / 34%), inset 0 2px 0 rgb(255 255 255 / 60%); fill: #2b2340; }
+.pixel .window-controls .window-button:is(:hover, :focus-visible) svg { background: #ffffff; }
+.pixel .window-controls .window-button:active svg { background: #ffffff; box-shadow: var(--edge), inset 0 2px 0 rgb(43 35 64 / 34%); }
+.pixel .window-button:focus-visible svg { outline: 2px solid var(--drop); outline-offset: 2px; }
+.pixel .window-controls[data-full] .px-grow, .pixel .window-controls:not([data-full]) .px-shrink { display: none; }
+/* Under the Library its own stand in the very same place, and stay there as it comes in. */
+.pixel:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.pixel .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: calc(var(--pad) - 4px); }
+.pixel:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.pixel[data-side="right"] .library > .window-controls { left: auto; right: 34px; }
 .pixel .margin-sidebar .top .spacer { align-self: stretch; height: 28px; }
-.pixel .margin-sidebar :is(.keep-open, .top .bar-button) { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 0; background: none; color: var(--fg); }
+.pixel .margin-sidebar :is(.keep-open, .top .bar-button) { position: relative; flex: 0 1 28px; min-width: 20px; display: grid; place-items: center; height: 28px; padding: 0; border-radius: 0; background: none; color: var(--fg); }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button)::before { content: none; }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button):is(:hover, :focus-visible) { background: var(--hover); }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button):active { background: var(--press); }
@@ -20,6 +37,5 @@
 .pixel.creating .margin-sidebar .top .nav { display: none; }
 /* By the page on the left: the sidebar's button stays at the window's edge. */
 .pixel[data-side="right"] .toggle-icon { scale: -1 1; }
-.pixel[data-side="right"] .margin-sidebar .top { position: relative; margin: 10px 0 8px -4px; padding-right: 30px; }
 .pixel[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
-.pixel[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0; }
+.pixel[data-side="right"] .margin-sidebar .keep-open { order: 2; }
