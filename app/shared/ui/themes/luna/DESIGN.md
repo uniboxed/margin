@@ -22,6 +22,7 @@ icon, sound, wallpaper or font of Microsoft's.
   they're this theme's Color scheme in the store.
 - **Dark.** It had none. This one is the blue scheme at night: the tan a deep navy (`#2a3350`), the title bar and taskbar
   dimmed, the green, red and orange kept.
+- **Behind another window.** The title bar goes a pale, grayer blue, its words and buttons with it, all still there to press.
 - **States.** Under the pointer a button's inside is lit orange, a link underlined, a row pale blue. Pressed: sunk, the
   light gone. With the keys: a dotted line inside. The one Return presses: lit blue. Off: grey on pale tan.
 - **Motion.** Next to none: menus and windows fade in 90 to 130 ms. The green blocks step along while a page loads.
@@ -32,9 +33,9 @@ icon, sound, wallpaper or font of Microsoft's.
 
 | Here | There |
 |---|---|
-| The window | a window of Internet Explorer 6: title bar, tan toolbar, round green arrows, "Address", the box at the end that moves while a page loads (Margin's own mark in it) |
+| The window | a window of Internet Explorer 6: title bar with minimize, maximize and a red ✕ at its right end, tan toolbar, round green arrows, "Address", the box at the end that moves while a page loads (Margin's own mark in it) |
 | The sidebar | Explorer's task panes: periwinkle, a head with a round double chevron, links on pale blue; Favorites is the one with the dark head |
-| The switcher and New Tab | the taskbar: the green button, a button a space, the lighter end with the Library, "+" and how many tabs |
+| The switcher and New Tab | the taskbar across the whole window: the green button, a button a space, the lighter end with the Library, "+" and how many tabs |
 | The command bar | from New Tab the Start menu ([its two sides](https://devblogs.microsoft.com/oldnewthing/20050616-57/?p=35303)): what's found on the left, the spaces and Margin's own places on the right; from the address, the address' own list |
 | Settings | the Control Panel: categories with pictures, the one shown a dialog with group boxes |
 | The Library | Explorer's side bar with the Open dialog's column of places; lists in groups; Spaces as small windows |

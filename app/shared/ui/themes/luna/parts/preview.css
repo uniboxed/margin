@@ -14,6 +14,7 @@
 .luna .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { left: max(4px, 50% - 250px); right: max(4px, 50% - 250px); bottom: auto; }
 .luna .preview-backdrop.quick-tab .preview-dim { height: 60px; }
 .luna .preview-backdrop.quick-tab .preview-card { max-height: 75%; }
+.luna .preview-backdrop.bare { --beside: round(down, clamp(58px, calc((100% - 420px) / 2), 9.5%), 1px); }
 .luna .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; border-radius: 5px; }
 .luna .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 
@@ -44,6 +45,8 @@
 
 .luna .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
 .luna .preview-backdrop:not(.ready) .preview-page { background: var(--x-paper); pointer-events: auto; }
+/* (Closing over its page: in that page's own color.) */
+.luna .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--x-paper)); }
 .luna .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .luna .preview-backdrop.quick-tab .preview-page { display: none; }
 .luna .preview-backdrop.morphing .preview-page::after { visibility: hidden; }

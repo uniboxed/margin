@@ -2,8 +2,8 @@
    splitters, a short ridge to pull at. */
 .arcadia.luna m-pane { border-radius: var(--card-radius); box-shadow: 0 0 0 1px var(--x-line); --m-pane-ground: var(--x-face); --folder-tint: var(--space-shown); }
 .arcadia.luna m-divider { background: var(--x-face); }
-.arcadia.luna m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 34px; translate: -50% -50%; background: repeating-linear-gradient(light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
-.arcadia.luna m-divider[m-axis="column"]::after { width: 34px; height: 4px; background: repeating-linear-gradient(90deg, light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
+.arcadia.luna m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 17px); width: 4px; height: 34px; background: repeating-linear-gradient(light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
+.arcadia.luna m-divider[m-axis="column"]::after { left: calc(50% - 17px); top: calc(50% - 2px); width: 34px; height: 4px; background: repeating-linear-gradient(90deg, light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
 .arcadia.luna m-divider:is(:hover, :focus-visible) { background: light-dark(#fbe3b0, #55618c); }
 .arcadia.luna m-divider[m-dragging] { background: light-dark(#316ac5, #6f97ea); }
 .arcadia.luna m-divider[m-dragging]::after { background: none; }

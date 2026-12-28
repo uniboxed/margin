@@ -61,7 +61,7 @@
           <div class="picker-group">
             <span class="legend" aria-hidden="true">{{picker.appearanceLabel}}</span>
             <div class="picker-options" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
-              <m-for each="picker.appearances" as="a" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:aria-label="{{a.label}}">{{a.short}}</button></m-for>
+              <m-for each="picker.appearances" as="a" key="id"><button class="picker-option" role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:aria-label="{{a.label}}" m-attr:title="{{a.label}}">{{a.short}}</button></m-for>
             </div>
           </div>
         </div>

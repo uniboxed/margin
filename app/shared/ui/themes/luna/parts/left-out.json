@@ -17,7 +17,16 @@
     "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()"
   },
   "library": {
-    "[m-background]": "a window of its own, tan or navy, whatever picture is behind the sidebar"
+    "[m-background]": "a window of its own, tan or navy, whatever picture is behind the sidebar",
+    "<m-window-controls>": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.full}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "data-full=\"{{window.full}}\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.closeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.close\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.minimizeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.minimize\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "shows {{window.fullLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
+    "m-action=\"window.fullscreen\"": "the title bar stays over the Library, so its buttons are there once, in the title bar"
   },
   "palette": {
     ".dark-ink": "the chosen row is always the menu's blue with white words, never the site's color"
@@ -51,5 +60,8 @@
   },
   "tooltips": {
     "prefers-reduced-motion": "nothing in it moves, there's nothing to stop"
+  },
+  "top": {
+    "[m-library-swipe]": "the Library comes under the title bar, or brings its own; the buttons never have to give way to it"
   }
 }

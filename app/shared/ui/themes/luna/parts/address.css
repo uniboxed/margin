@@ -18,7 +18,7 @@
 .luna .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 25px; height: 21px; padding: 0; border: 1px solid transparent; border-radius: 2px; color: var(--x-ink); }
 .luna .margin-sidebar .address-tool svg { width: 16px; height: 16px; }
 .luna :is(.address-tool, m-site-tools button):hover { border-color: light-dark(#cecebe, #6072a8); background: light-dark(#f3f2ea, #2c3860); }
-.luna :is(.address-tool, m-site-tools button):active, .arcadia.luna m-site-tools button[aria-expanded=true] { border-color: light-dark(#9d9c8c, #6072a8); background: light-dark(#dedccb, #1b2238); }
+.luna :is(.address-tool, m-site-tools button):active, .arcadia.luna m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { border-color: light-dark(#9d9c8c, #6072a8); background: light-dark(#dedccb, #1b2238); }
 .luna .margin-sidebar .address-tool:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
 .arcadia.luna[m-site-tools] .margin-sidebar .address-bar .host { padding-right: var(--tools-width); }
 .arcadia.luna[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 22px); }

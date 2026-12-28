@@ -21,8 +21,12 @@
         <!-- icon: reload --><svg class="line-icon nav-icon nav-reload" viewBox="0 0 13.945 16.963" aria-hidden="true"><path stroke-width="1.53" d="M13.18 9.99A6.21 6.21 0 1 1 8.47 3.96"/><path stroke-width="1.48" d="M6.74 0.75L10 4.04L6.74 7.33"/></svg>
         <!-- icon: close --><svg class="line-icon nav-stop" viewBox="0 0 11.4 11.4" aria-hidden="true"><path stroke-width="1.6" d="M.8 .8 10.6 10.6M10.6 .8 .8 10.6"/></svg>
       </button>
-      <!-- The window's own three buttons, in the title bar's left corner. -->
-      <m-window-controls class="window-controls"></m-window-controls>
+      <!-- The window's buttons, at the title bar's right end; paler while another window is in front. -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 21 21" aria-hidden="true"><path d="M5 13.5h7v3H5z"></path></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 21 21" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M4.5 4.5h12v12h-12zM6 7.5v7.5h9V7.5z"></path><path class="shrink" fill-rule="evenodd" d="M8 4h9v8h-2.5v-1.5h1V6.5H9.5V8H8zM4 9h9v8H4zM5.5 11.5v4h6v-4z"></path></svg></button>
+        <button class="window-button shut" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 21 21" aria-hidden="true"><path d="M6.6 4.7 10.5 8.6l3.9-3.9 1.9 1.9-3.9 3.9 3.9 3.9-1.9 1.9-3.9-3.9-3.9 3.9-1.9-1.9 3.9-3.9-3.9-3.9z"></path></svg></button>
+      </m-window-controls>
       <!-- The title bar over the toolbar: the page's title, and the place where a drag moves the window. -->
       <m-drag-region class="look-drag"></m-drag-region>
       <span class="look-caption" aria-hidden="true"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-word">{{tab.title}}</span></span>

@@ -44,6 +44,8 @@
   --k-bar: 42px;
   --k-strip: calc(var(--k-caption) + var(--k-bar));
   --k-inset: 0px;
+  --row-buttons: visible;
+  --library-buttons: none;
   --k-foot: 36px;
   --k-pad: 6px;
   --k-btn: 36px;
@@ -70,6 +72,7 @@
   --x-field-edge: light-dark(#7f9db9, #6f82b8);
   /* A title bar, and the rim of its window. */
   --x-caption: linear-gradient(light-dark(#0997ff, #5b7fd6), light-dark(#0053ee, #2f52b2) 9%, light-dark(#0050ee, #26479f) 26%, light-dark(#0062fc, #2f55bb) 74%, light-dark(#0064ff, #3059c4) 90%, light-dark(#003dd7, #1b3276) 97%);
+  --x-caption-off: linear-gradient(light-dark(#8ba7ec, #55639a), light-dark(#5f7bca, #3d4a7c) 9%, light-dark(#5670b8, #36426f) 60%, light-dark(#5a75c0, #3c4979) 90%, light-dark(#465d9f, #28325a) 97%);
   --x-bar-face: linear-gradient(light-dark(#f3f1e6, #2c3654), light-dark(#e6e3d3, #232b45));
   --x-rim: light-dark(#0855dd, #24449a);
   --x-rim-dark: light-dark(#00138c, #0b1636);
@@ -110,7 +113,8 @@
 .arcadia.luna[data-side="right"] { --k-start: calc(var(--k-pad) + 3 * var(--k-btn) + 8px); --k-address: calc(100vw - var(--k-start) - var(--k-btn) - var(--k-pad) - var(--k-end) - 66px); }
 .luna .card-edge { box-shadow: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px var(--x-line); }
+/* (The page's own line, under the sidebar when that is out over it.) */
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: 0 0 0 1px var(--x-line); }
 
 /* The panels' ground, periwinkle running down to violet: under the bar and over the taskbar, or the whole panel where the
    sidebar is out over the page. Over a space's own background there's none of it. */
