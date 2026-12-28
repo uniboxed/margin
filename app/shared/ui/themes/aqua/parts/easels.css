@@ -1,6 +1,6 @@
 /* An easel: a window with a toolbar, its notes the yellow ones of the day, its tools on a small striped panel. */
 @layer margin-easels {
-  .ui-bar { height: auto; min-height: 42px; padding: 0 12px; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, var(--stripes), var(--body); }
+  .ui-bar { height: auto; min-height: 42px; padding: 0 12px; background: var(--stripes), linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, var(--body); }
   .ui-title { flex: 0 1 auto; margin-right: auto; font-weight: 700; }
   header > svg { width: 24px; height: 24px; color: light-dark(#2f6fc4, #8fc0ff); }
   header:has(> strong) > .ui-field { flex: 0 1 220px; border-radius: 12px; padding: 0 11px; box-shadow: var(--round-field); }

@@ -40,7 +40,7 @@
   --k-page-card: var(--list);
   --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 26%), rgb(0 0 0 / 80%)), 0 8px 22px rgb(0 0 0 / 38%);
   /* Gel: clear for what waits, blue for what is chosen; the light comes from above and gathers at the foot. */
-  --gel: linear-gradient(light-dark(#ffffff, #85878e), light-dark(#f1f2f4, #63656b) 46%, light-dark(#dfe0e5, #505258) 52%, light-dark(#fbfbfc, #75777e));
+  --gel: linear-gradient(light-dark(#ffffff, #6c6e75), light-dark(#f1f2f4, #5b5d63) 46%, light-dark(#dfe0e5, #484a50) 52%, light-dark(#fbfbfc, #6c6e75));
   --gel-down: linear-gradient(light-dark(#c3c5cb, #3c3e43), light-dark(#d2d4d9, #4a4c52) 46%, light-dark(#c3c5cc, #3f4146) 52%, light-dark(#e3e4e8, #5e6067));
   --gel-edge: light-dark(#85878e, #111215);
   --gel-words: light-dark(#111214, #ffffff);
@@ -107,6 +107,7 @@
     --sel-line: oklch(from var(--accent) min(l, .43) min(c, .15) h);
     --glow: 0 0 0 1px oklch(from var(--accent) .68 calc(c * .8) h), 0 0 0 3px oklch(from var(--accent) .7 calc(c * .8) h / 55%);
   }
+  .arcadia.aqua .letter { --letter-ground: oklch(from var(--letter, var(--sel)) min(l, .5) c h); }
 }
 @media (prefers-contrast: more) {
   .arcadia.aqua { --edge: light-dark(#2b2c30, #d6d7dc); --gel-edge: light-dark(#2b2c30, #d6d7dc); --groove: var(--edge); --glow: 0 0 0 3px var(--sel); }
@@ -134,6 +135,7 @@
 .arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 10px 8px; border-radius: 8px 8px 0 0; outline: 0; background: var(--stripes), var(--body); box-shadow: var(--k-shadow); }
 
 /* The page's window: its title bar and toolbar above the page, its shadow round them all and on the drawer. */
+.aqua .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--sel)) 64%, #000000); }
 .aqua .strip-box { display: none; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
   left: 100%; top: 6px; width: calc(100vw - 100% - 8px); height: calc(var(--k-strip) - 6px); align-items: flex-start; gap: 0; padding: var(--title) 10px 0 6px; container-type: inline-size;
@@ -228,7 +230,8 @@
   .ui-button:disabled { opacity: .5; }
   .ui-main { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
   .ui-main:enabled:active { background: var(--blue-gel); filter: brightness(.82); }
-  .ui-danger { color: light-dark(#a51d17, #ffc2bc); }
+  .ui-danger { color: light-dark(#a51d17, #ffd0cb); }
+  .ui-button.ui-danger { background: linear-gradient(light-dark(#ffffff, #5b5d64), light-dark(#f1f2f4, #4e5056) 46%, light-dark(#dfe0e5, #414348) 52%, light-dark(#fbfbfc, #5b5d64)); }
   .ui-tool { border: 0; border-radius: 4px; background: none; box-shadow: none; color: inherit; opacity: 1; }
   .ui-tool:enabled:hover { background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 15%)); }
   .ui-tool:enabled:active { background: light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 40%)); transform: none; }
@@ -242,6 +245,7 @@
   .ui-field { box-sizing: border-box; height: 24px; min-height: 24px; padding: 0 7px; border: 0; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12.5px/20px var(--k-font); }
   .ui-field:focus { outline: 0; box-shadow: var(--well), var(--glow); }
   .ui-switch { position: relative; flex: none; width: 16px; height: 16px; min-height: 0; margin: 0 4px; padding: 0; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
+  .ui-switch::before { content: ""; position: absolute; inset: -4px; }
   .ui-switch::after { content: ""; position: absolute; left: 3px; top: -2px; width: 14px; height: 15px; border-radius: 0; background: light-dark(#0b0c0e, var(--blue-words)); box-shadow: none; opacity: 0; transform: none; transition: none; clip-path: path("M0 7.500 2.200 6 5 9.800Q8 3.500 12.500 0L13.500 1Q8.500 6.500 5.500 14Z"); }
   .ui-switch.ui-on { background: var(--blue-gel); box-shadow: var(--blue-shade); }
   .ui-switch.ui-on::after { opacity: 1; }

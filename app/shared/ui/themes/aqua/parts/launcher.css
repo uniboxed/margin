@@ -13,7 +13,7 @@
 .aqua .tile { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 4px 2px; border-radius: 0; color: inherit; }
 .aqua .launcher .tile .avatar, .aqua .launcher .tile img.avatar.app { width: 48px; height: 48px; margin: 0; border-radius: 9px; object-fit: contain; }
 .aqua .launcher .tile .avatar:not(.app) { padding: 5px; border-radius: 12px; }
-.aqua .launcher .tile .avatar.letter { display: grid; place-items: center; width: 38px; height: 38px; margin: 5px; padding: 0; border-radius: 8px; background: linear-gradient(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%) 49%, transparent 51%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; font: 700 19px/1 var(--k-font); }
+.aqua .launcher .tile .avatar.letter { display: grid; place-items: center; width: 38px; height: 38px; margin: 5px; padding: 0; border-radius: 8px; background: linear-gradient(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%) 49%, transparent 51%), var(--letter-ground); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%), 0 1px 2px rgb(0 0 0 / 30%); color: #ffffff; font: 700 19px/1 var(--k-font); }
 .aqua .tile .title { max-width: 100%; padding: 1px 7px 2px; overflow: hidden; border-radius: 9px; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .tile:hover .title { background: var(--k-hover); }
 .aqua .tile:is(:active, :focus-visible) { outline: 0; }
@@ -29,7 +29,7 @@
 .aqua .archive-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 0 0 9px; border-radius: 0; color: inherit; }
 .aqua .archive-item:nth-child(even) .archive-row { background: var(--band); }
 .aqua .archive-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
-.aqua .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: #ffffff; font: 700 10px/1 var(--k-font); }
+.aqua .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 26%), transparent 46%), var(--letter-ground); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: #ffffff; font: 700 10px/1 var(--k-font); }
 .aqua .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .archive-row .when { flex: 0 0 95px; box-sizing: border-box; padding-left: 1px; color: var(--k-muted); white-space: nowrap; }
 .aqua .archive-item .archive-row:hover { background: var(--k-hover); }
