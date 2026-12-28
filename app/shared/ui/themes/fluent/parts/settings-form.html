@@ -9,7 +9,7 @@
             <div class="setting-rows">
               <m-for each="g.fields" as="f">
                 <m-if test="f.isInfo">
-                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark" viewBox="0 0 24 24" aria-hidden="true"></svg></m-if><span>{{f.label}}</span></p>
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><svg class="ready-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"></circle><path d="m4.6 8.30 2.30 2.30 4.500-4.700"></path></svg></m-if><span>{{f.label}}</span></p>
                   <m-else>
                     <m-if test="f.isButton">
                       <div class="setting" m-class:joined="{{f.joined}}">
@@ -17,7 +17,7 @@
                           <m-if test="f.hasTitle"><span class="label">{{f.title}}</span></m-if>
                           <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
                         </span>
-                        <button class="setting-button" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+                        <button class="setting-button w-button" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
                       </div>
                       <m-else>
                         <label class="setting" m-class:disabled="{{f.disabled}}" m-class:stacked="{{f.isList}}">

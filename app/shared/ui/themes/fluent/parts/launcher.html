@@ -12,8 +12,8 @@
     <m-if test="settingsTab">
       <!-- part: settings -->
     <m-else>
-    <main class="launcher">
-      <m-if test="launcher.canSearch"><div class="search-field">
+    <main class="launcher"><div class="w-menu">
+      <m-if test="launcher.canSearch"><div class="search-field"><!-- icon: search --><svg class="line-icon launcher-sign" viewBox="0 0 24 24" aria-hidden="true"></svg>
         <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
       </div></m-if>
       <m-if test="launcher.hasPins">
@@ -63,7 +63,7 @@
           <m-settings class="settings-slot"></m-settings>
         </section>
       </m-if>
-    </main>
+    </div></main>
     </m-else>
     </m-if>
     </m-else>

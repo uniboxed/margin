@@ -1,6 +1,7 @@
-  <!-- The command bar. -->
+  <!-- The command bar. For a new tab the system's search over the taskbar: the field at its top, the best match and what else was
+       found at the left, what's chosen shown large at the right. For the address, the list that drops from its box. -->
   <m-if test="palette.open">
-    <div class="palette-layer">
+    <div class="palette-layer" m-class:start="{{palette.newTab}}">
       <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
       <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
         <div class="search">
@@ -15,6 +16,7 @@
           <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
         </div>
         <div class="results" id="margin-results" role="listbox">
+          <m-if test="palette.hasRows"><div class="result-section w-best" aria-hidden="true"><m-if test="palette.query">Best match<m-else>Suggested</m-else></m-if></div></m-if>
           <m-for each="palette.rows" as="r">
             <!-- A run of rows from one place (iCloud Tabs: "On Nora's iPhone"): its heading. -->
             <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
@@ -53,7 +55,7 @@
                   </m-else>
                 </m-if>
                 <span class="title">{{r.title}}</span>
-                <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
+                <m-if test="r.subtitle"><span class="detail">{{r.subtitle}}</span></m-if>
                 <span class="spacer"></span>
                 <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
                 <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row. -->
@@ -63,6 +65,12 @@
                 </m-if>
                 </m-else>
               </m-if>
+              <m-if test="r.selected"><span class="w-more" aria-hidden="true">
+                <span class="w-more-face"><m-if test="r.isCommand"><img class="w-more-line" alt="" m-icon="{{r.icon}}"><m-else><m-if test="r.isSearch"><!-- icon: search --><svg viewBox="0 0 24 24"></svg><m-else><m-if test="r.isOpen"><!-- icon: globe --><svg viewBox="0 0 24 24"></svg><m-else><m-if test="r.emoji"><span class="w-more-emoji">{{r.emoji}}</span><m-else><m-if test="r.icon"><img alt="" m-icon="{{r.icon}}"><m-else><span class="avatar letter" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if></m-else></m-if></m-else></m-if></m-else></m-if></m-else></m-if></span>
+                <span class="w-more-title">{{r.title}}</span>
+                <m-if test="r.subtitle"><span class="w-more-where">{{r.subtitle}}</span></m-if>
+                <span class="w-more-act"><!-- icon: open --><svg viewBox="0 0 24 24"></svg><span class="w-more-word"><m-if test="r.badge">{{r.badge}}<m-else><m-if test="r.isCommand">Run<m-else><m-if test="r.isSearch">Search<m-else>Open</m-else></m-if></m-else></m-if></m-else></m-if></span><kbd>Return</kbd></span>
+              </span></m-if>
             </a>
           </m-for>
           <m-if test="palette.noMatches">
