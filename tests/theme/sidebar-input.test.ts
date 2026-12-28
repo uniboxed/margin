@@ -109,10 +109,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const read = () => page.evaluate(async () => {
           await T.rtFrames(2);
           const bar = document.querySelector('.margin-sidebar .top, .toolbar')!;
-          const buttons = [...bar.querySelectorAll('button')].map((el) => {
+          // (Reload can be in the address beside the row, as in Ubuntu's path.)
+          const late = bar.querySelector('[aria-label=Reload]') ? null : document.querySelector('.margin-sidebar .address-bar [aria-label=Reload]');
+          const buttons = [...bar.querySelectorAll('button'), ...(late ? [late] : [])].map((el) => {
             const b = el.getBoundingClientRect();
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
-            return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
+            return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
           const box = (getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
@@ -125,7 +127,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const before = (b: typeof visible[number], i: number) => i && Math.abs(visible[i - 1].y - b.y) <= 20 ? visible[i - 1].right : box.left;
           return {
             labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
-            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest('.top, .toolbar') === bar),
+            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button') === b.el),
             fits: visible.every((b, i) => b.left >= before(b, i) && b.right <= box.right),
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
           };
@@ -136,7 +138,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            await page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"]`).click({ timeout: 3000 });
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"]`);
+            await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
           await page.mouse.move(1000, 500);
