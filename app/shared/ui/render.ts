@@ -171,6 +171,8 @@ m-pane{position:relative}
 m-page[m-split]{isolation:isolate}
 m-pane{z-index:1}
 m-divider::before,m-divider::after,m-divider>m-band-title{z-index:2}
+/* (The gap goes on up between two panes' own bars, under their cards' shadows: it was open there, a pale strip.) */
+[m-page-toolbar] m-page[m-split] m-divider[m-axis="row"]::before{content:"";position:absolute;inset:calc(-1 * var(--m-bar-height)) 0 100%;z-index:0;background:inherit;pointer-events:none}
 m-pane::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:0 0 0 100vmax var(--m-pane-ground,transparent);clip-path:var(--m-pane-clip,inset(0));pointer-events:none}
 /* Live native openings supply the gap. Move only the paint, leaving the
    divider target, flex sizes and toolbar bands in the measurement tree. */
