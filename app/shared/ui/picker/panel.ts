@@ -41,6 +41,7 @@ const FIELD_H = 250;
 const KEY = 52, OTHER = 34; // the knobs' sizes
 const DIAL = 88, KNOB = 56; // the dial: its box, its knob
 
+// (Never taller than the window: in a low one the rest of it scrolls, or its last buttons couldn't be reached.)
 const CSS = `:host{${PINNED}}:host::before,:host::after,:host::backdrop{display:none!important;content:none!important}
 *{box-sizing:border-box}
 .panel{all:initial;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:${W}px;padding:8px;border-radius:18px;color-scheme:light dark;
@@ -49,7 +50,8 @@ const CSS = `:host{${PINNED}}:host::before,:host::after,:host::backdrop{display:
 --line:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12));--face:light-dark(#d9d9de,#3c3c41);--ring:light-dark(#0a6cff,#4c95ff);--seg:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.16));
 background:var(--surface);color:var(--fg);font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 .5px light-dark(rgba(0,0,0,.2),rgba(0,0,0,.65)),inset 0 .5px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.18));
-user-select:none;-webkit-user-select:none;cursor:default}
+user-select:none;-webkit-user-select:none;cursor:default;max-height:calc(100vh - 16px);overflow:hidden auto!important;scrollbar-width:none}
+.panel>*{flex-shrink:0}
 button{all:unset;box-sizing:border-box;cursor:default;font:inherit;color:inherit;display:grid;place-items:center}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 button:disabled{opacity:.3}
