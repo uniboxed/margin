@@ -54,8 +54,10 @@
 .gray .palette .cmd-chip-dot { flex: none; width: 9px; height: 9px; border: 1px solid var(--dk); background: var(--capsule, var(--face)); }
 .gray .palette .cmd-chip-folder.k-i { flex: none; width: 16px; height: 16px; }
 .gray .palette .result.disabled > * { opacity: .45; }
-.gray .palette .row-x { position: absolute; right: 3px; top: 3px; visibility: hidden; display: grid; place-items: center; width: 20px; height: 18px; padding: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+.gray .palette .row-x { position: absolute; right: 3px; top: 3px; visibility: hidden; display: grid; place-items: center; width: 20px; height: 18px; padding: 0; background: none; box-shadow: none; color: inherit; }
 .gray .palette .row-x svg { width: 10px; height: 9px; fill: currentColor; pointer-events: none; }
+/* (Flat till it's pointed at, as a toolbar's buttons were.) */
+.gray .palette .row-x:hover { background: var(--face); box-shadow: var(--up); color: var(--words); }
 .gray .palette .row-x:active { box-shadow: var(--pressed); }
 .gray .palette .result:hover .row-x, .gray .palette [aria-selected="true"] .row-x { visibility: visible; }
 .gray .palette .g-foot { padding: 12px; }
