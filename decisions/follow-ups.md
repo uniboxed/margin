@@ -65,6 +65,8 @@ Things to revisit. Remove an item once it's done.
 - **"Open Link in New Tab" in Chrome's, Edge's and Brave's own menu**, a form sent to a new tab, and a page's `window.open` during a
   ⌘-click still show that browser's own window for about 0.2 s, and in Brave bring its last windows back
   (decisions/2026-12-27-a-pages-new-tab-in-chromium.md). Any other new tab no longer does.
+- **⌘Z right after ⌘W over a Safari page** is Safari's own Undo Close Tab: the page comes back as a tab the one in front opened, nested under it. ⇧⌘T brings
+  the closed one itself back. Not to be told from a link opened again (2026-12-28).
 - **The browser's own window at ⌘,**: seen for about 50 ms before its settings are in Margin's small one (Brave, 2026-12-27; Chrome's way is the same).
 - **The browser's find bar (⌘F) half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27): seen through Margin's toolbar since
   2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.

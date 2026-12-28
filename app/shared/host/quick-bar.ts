@@ -11,6 +11,9 @@
 //   `pressOutside` (its menu closes).
 import { createQuickBar, type ProfileNames, type QuickBar } from '../ui/quick-bar.ts';
 import { loadTheme } from '../ui/theme-loader.ts';
+import { ownMenusOnly } from '../ui/own-menus.ts';
+
+ownMenusOnly(document);
 
 const bridge = (globalThis as any).webkit?.messageHandlers?.margin;
 const post = (op: string, body: Record<string, unknown> = {}): Promise<any> => {

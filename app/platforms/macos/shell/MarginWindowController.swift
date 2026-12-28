@@ -438,6 +438,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         webView.autoresizingMask = [.width, .height]
         content.addSubview(webView)
         panel.contentView = content
+        // (Its first responder said: else AppKit goes to the "next" view as the panel first has the keys, and WebKit then
+        // focuses the page's first button, the window's close one.)
+        panel.initialFirstResponder = webView
+        panel.makeFirstResponder(webView)
         window.locksFullScreen = options.alwaysFullScreen
         window.hideButtons()
         if enteringFirst { setAlpha(0) }

@@ -21,6 +21,7 @@ import { drawMenuIcons } from './menu-glyphs.ts';
 import { menuItems } from './menu-items.ts';
 import type { MenuTarget } from './menu-items.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
+import { focusToReturn } from '../focus-back.ts';
 
 // What a row's action says it is (for rows with no m-drag).
 const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space', 'archive.restore': 'archived', 'archive.remove': 'archived' };
@@ -84,7 +85,7 @@ export function installMenus(rt: Rt) {
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
     // (A favorite's tile shows no name in most themes: nothing to rename there.)
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
-    if (!open()) [before, back, typed] = [container.activeElement as HTMLElement | null, false, ''];
+    if (!open()) [before, back, typed] = [focusToReturn(container.activeElement), false, ''];
     const creates = view.reads('newSpace') || undefined, asks = rt.behaviors.editor.asks();
     rt.setUi({ menu: { ...target, kind: target.kind, named, creates, asks, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }

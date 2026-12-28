@@ -466,6 +466,17 @@ final class FakeRegistrar: HotKeyRegistrar {
           && !OverlayWebView.isBrowserReload(reloadEvent("r", [.command, .control]))
           && !OverlayWebView.isBrowserReload(reloadEvent("l", .command))
           && !OverlayWebView.isBrowserReload(reloadEvent("r", .command, type: .keyUp)))
+    // The engine's own menu over Margin's pages (Reload over the sidebar's empty part, 2026-12-28): an editing one only.
+    func pageMenu(_ ids: [String?]) -> NSMenu {
+        let menu = NSMenu()
+        for id in ids { let item = NSMenuItem(title: id ?? "-", action: nil, keyEquivalent: ""); item.identifier = id.map { NSUserInterfaceItemIdentifier($0) }; menu.addItem(item) }
+        return menu
+    }
+    check("the engine's menu: none over an empty place or a link, a field's and selected words' kept",
+          !OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierReload"]))
+          && !OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierOpenLink", "WKMenuItemIdentifierCopyLink", nil, "WKMenuItemIdentifierShareMenu"]))
+          && OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierPaste"])) && OverlayWebView.keepsMenu(pageMenu(["WKMenuItemIdentifierLookUp", nil, "WKMenuItemIdentifierCopy"]))
+          && OverlayWebView.keepsMenu(pageMenu([nil, nil])))
     check("quit prompt: Return or Enter quits, Escape cancels, ⌘Q again quits, other keys nothing",
           QuitPrompt.choice(keyCode: 36, command: false) == .quit && QuitPrompt.choice(keyCode: 76, command: false) == .quit
           && QuitPrompt.choice(keyCode: 53, command: false) == .cancel && QuitPrompt.choice(keyCode: 12, command: true) == .quit

@@ -49,6 +49,7 @@ import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
+import { ownMenusOnly } from '../ui/own-menus.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
 const bridge = pickBridge(globalThis);
@@ -553,6 +554,7 @@ function swipeFrame(records: MutationRecord[]): boolean {
 // A menu or prompt of Margin's opened or closed: the keys taken or given back with it (`popupOpen`, as a field's).
 function followPopup() { const want = stillHasKeys(); if (want !== hasKeys) setKeys(want); }
 addEventListener('resize', () => { measureNow(); hitsSoon(); });
+ownMenusOnly(document);
 
 // Margin's own window as a tile beside a hosted one (host-app.ts sidebarFixed: the older pageOutside): the sidebar's
 // width isn't dragged, so the theme's handle goes (render.ts `m-sidebar-fixed`). Under a hosted window above its page

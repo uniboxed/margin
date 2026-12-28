@@ -21,6 +21,7 @@ import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
 import { ACTIONS_SCOPE, isLocalAddress } from '../../../../extension/shared/search.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
+import { focusToReturn } from '../focus-back.ts';
 
 export function installPalette(rt: Rt) {
   const { view, container } = rt;
@@ -291,7 +292,7 @@ export function installPalette(rt: Rt) {
           if (!wasOpen) {
             navigated = false;
             const was = active();
-            restoreFocus = was && !isField(was) ? was : null;
+            restoreFocus = isField(was) ? null : focusToReturn(was);
             input.focus({ preventScroll: true });
             if (rt.ui.palette.selectAll && input.value) input.select?.();
           }

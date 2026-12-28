@@ -123,6 +123,20 @@ final class OverlayWebView: WKWebView {
         super.mouseExited(with: event)
     }
 
+    // WebKit's own menu at a right-click where the page has none (Reload, over the sidebar's empty part: it reloaded Margin's
+    // own page): only an editing one comes up, over a field or selected words. As on Windows, where none of the engine's does.
+    static func keepsMenu(_ menu: NSMenu) -> Bool {
+        let ids = menu.items.compactMap { $0.identifier?.rawValue }.filter { $0.hasPrefix("WKMenuItemIdentifier") }
+        return ids.isEmpty || ids.contains("WKMenuItemIdentifierCopy") || ids.contains("WKMenuItemIdentifierPaste")
+    }
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard !Self.keepsMenu(menu) else { return }
+        menu.removeAllItems()
+        menu.allowsContextMenuPlugIns = false // (macOS adds its AutoFill and Services to what is left)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func shouldDelayWindowOrdering(for event: NSEvent) -> Bool { true }
 

@@ -4,6 +4,7 @@ import { marginStyle, type OwnName } from './own-surfaces.ts';
 import { groundScheme, ownVars, readOwnLook } from './own-tokens.ts';
 import { OWN_TOKENS } from './easel-style.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
+import { ownMenusOnly } from './own-menus.ts';
 
 // These panels keep their DOM private from the theme. The app's pointer bridge
 // still needs to hit-test their controls while the browser owns keyboard focus.
@@ -15,6 +16,7 @@ export function panelRoot(host: HTMLElement, rt: Rt, name: OwnName, css: string)
   const root = host.attachShadow({ mode: 'closed' });
   panels.set(host, root);
   rt.behaviors.hover.panel(root);
+  if (rt.host.appWindow) ownMenusOnly(root);
   const style = host.ownerDocument.createElement('style');
   const lent = PACKAGE_THEMES.includes(rt.themeInfo.id) ? '' : lend(host, rt);
   style.textContent = marginStyle((rt.view.options.controlHints ? HINT_STYLE : '') + css + lent);

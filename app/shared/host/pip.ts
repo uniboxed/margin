@@ -13,6 +13,9 @@
 import { createPip, type PipFrame, type PipView } from '../ui/pip.ts';
 import { lookFrom, type OwnLook } from '../ui/own-tokens.ts';
 import { type Box, type Place, placeFrom, screensFrom } from '../ui/pip-motion.ts';
+import { ownMenusOnly } from '../ui/own-menus.ts';
+
+ownMenusOnly(document);
 
 const bridge = (globalThis as any).webkit?.messageHandlers?.margin;
 const post = (op: string, body: Record<string, unknown> = {}): Promise<any> => {

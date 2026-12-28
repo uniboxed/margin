@@ -1,0 +1,12 @@
+# A ring on the close button, the engine's own menu (`feat/arcadia-details`, 2026-12-28)
+
+Seen while going through the app on the real screen.
+
+- **A blue ring round the window's close button after ⌘T and Escape,** staying there. As a window first has the keys, AppKit goes to its next view and WebKit then focuses the page's first button, unseen. The command bar gave the focus back to it, by then with the keyboard's ring. The panel's first responder is now said as it's made (`MarginWindowController`), and the command bar and a menu give the focus back only to what the keyboard had reached, or to a field (`ui/focus-back.ts`). A question gives it back to the button pressed for it, as before.
+- **"Reload" at a right-click where Margin has no menu** (New Tab, the sidebar's empty part): WebKit's own, and it made Margin's page anew. In Margin's windows the page now refuses it (`ui/own-menus.ts`), but for a field's (Cut, Copy, Paste) and selected words'; the web view leaves out what still comes (`OverlayWebView.keepsMenu`). On Windows none came up already.
+
+**Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
+
+**Looked at, right as it is:** a new folder made right before a quit, a stop signal and a hard kill was there after each start; the window's three buttons; Margin put away and back; Cloth, Burn and Ripple, 60 frames a second each.
+
+Tests: tests/theme/focus-back.test.ts, tests/theme/engine-menu.test.ts, app/platforms/macos/shell/tests/tests.swift.
