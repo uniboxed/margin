@@ -1,5 +1,5 @@
-.gray .settings-page { height: 100%; box-sizing: border-box; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 14px; background: var(--desk); container-type: size; }
-.gray .sheet { display: flex; flex-direction: column; width: min(680px, 100%); height: min(620px, 100%); }
+.gray .settings-page { height: 100%; box-sizing: border-box; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 14px; background: var(--desk); container-type: size; font-size: 12px; }
+.gray .sheet { display: flex; flex-direction: column; width: min(57em, 100%); height: min(52em, 100%); }
 .gray .settings-nav { flex: none; padding: 8px 8px 0; }
 .gray .settings-categories { display: flex; padding: 2px 2px 0; }
 /* A tab: its corners cut by two points, the one in front two points taller and over the page's edge. */
@@ -19,7 +19,7 @@
 .gray .pane-help { margin: 0; }
 .gray .sheet > .g-foot { padding: 8px; }
 /* Where seven names don't fit: their pictures, and the name of the one in front. */
-@container (max-width: 660px) {
+@container (max-width: 55em) {
   .gray .settings-category:not(.selected) { padding: 0 8px 1px; }
   .gray .settings-category:not(.selected) .category-label { display: none; }
 }

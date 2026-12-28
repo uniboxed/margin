@@ -16,10 +16,11 @@
   --grayed: light-dark(#6a6a6a, #8e8e94);
   --list: light-dark(#ffffff, #1b1b1d);
   --navy: var(--accent);
-  --navy-words: var(--on-accent);
+  /* (Black where the accent's as light as a space's yellow can be.) */
+  --navy-words: oklch(from var(--navy) calc((.59 - l) * 1000) 0 0);
   /* Navy as a mark on the face, with no words on it (a bar's blocks, the split's frame): lighter in dark, where navy sinks into the face. */
   --mark-navy: light-dark(var(--navy), color-mix(in srgb, var(--navy) 50%, #ffffff));
-  --dots: #ffff80;
+  --dots: color-mix(in srgb, var(--navy-words) 50%, #ffff00);
   --off: light-dark(#6a6a6a, #48484d);
   --tip: light-dark(#ffffe1, #3f3c22);
   --tip-words: light-dark(#000000, #ffffe1);

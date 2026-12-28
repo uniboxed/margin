@@ -5,7 +5,7 @@
 .gray .side-caption { grid-area: 1 / 1 / 2 / -1; overflow: hidden; padding: 0 28px 0 6px; color: var(--navy-words); font: 700 12px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .gray .margin-sidebar .window-controls { display: none; }
 .arcadia.gray[data-mode="windowed"] .margin-sidebar .window-controls { grid-area: 1 / 1 / 2 / 3; position: relative; z-index: 1; display: block; width: 62px; height: 16px; margin: 0 0 0 7px; }
-.arcadia.gray[data-mode="windowed"] .side-caption { padding-left: 74px; }
+.arcadia.gray[data-mode="windowed"]:not([data-side="right"]) .side-caption { padding-left: 74px; }
 .gray .margin-sidebar .top :is(.nav, .keep-open) { position: relative; display: grid; place-items: center; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
 .arcadia.gray .margin-sidebar .top .keep-open::before { content: none; }
 .gray .margin-sidebar .top :is(.nav, .keep-open):hover { background: var(--lit); }

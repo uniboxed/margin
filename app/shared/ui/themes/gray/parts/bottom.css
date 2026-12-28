@@ -42,7 +42,7 @@
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .chip { position: relative; flex: 0 1 160px; }
 /* (The tip over its own button there; the last ones' to the left, inside the window.) */
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-tip { left: 0; bottom: calc(100% + 4px); max-width: 260px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip:nth-child(n + 4):nth-last-child(-n + 4) .chip-tip { left: auto; right: 0; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip:nth-child(n+4):nth-last-child(-n+4) .chip-tip { left: auto; right: 0; }
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-in { justify-content: flex-start; }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .start-word { display: none; }
 @container (max-width: 58px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-in { justify-content: center; } }
