@@ -95,8 +95,8 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
       };
     },
   },
-  // The space's colour 13% over #f6f3fa (10% over #17161b in dark), as its nearest surface, `--sc`.
-  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#17161b' : '#f6f3fa', t, t ? TONES[t] : 1), under: null }) },
+  // The space's colour 13% over #f7f7f7 (10% over #161616 in dark), as its nearest surface, `--sc`.
+  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#161616' : '#f7f7f7', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
