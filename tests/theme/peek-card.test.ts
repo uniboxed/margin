@@ -122,7 +122,9 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtPeekVm()))!.ready, true);
         // (Its cover clears in a short crossfade once the window's there: 100 ms, declared; then clear.)
         // (Macintosh's and MS-DOS's go in one frame: nothing of theirs is drawn part of the way.)
-        assert.match(String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration'))), ['macintosh', 'dos'].includes(id) ? /^0(\.1)?s/ : /^0\.1s/);
+        // (Arcadia's 100 ms; another theme's as its system closes a window, or at once: never longer than the closing card stays, 150 ms.)
+        const fade = String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration')));
+        assert.ok(id === 'arcadia' ? /^0\.1s/.test(fade) : parseFloat(fade) <= 0.15, `the cover's fade: ${fade}`);
         await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) }).catch(() => {});
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'clear: the card\'s window shows through');
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'pointer-events')), 'none', 'never the theme\'s: a click there is the page\'s');
@@ -139,12 +141,12 @@ for (const [name, engine] of ENGINES) {
         const sizeAgain = (await ev(() => T.rtPeekPage()))!;
         assert.deepEqual([sizeAgain.x, sizeAgain.y, sizeAgain.width, sizeAgain.height], [r.x, r.y, r.width, r.height], 'the same place, ready or not');
 
-        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way may be shorter, never longer
-        // (a card on its way out is gone after 150 ms).
+        // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way as its system opens a window,
+        // Windows 11's in 167 ms (only a card on its way out has to be done in 150: it's gone then).
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
         assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
         const lasts = parseFloat(String(anim[1]));
-        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.15, `${anim[1]}`);
+        assert.ok(['arcadia', 'default'].includes(id) ? lasts === 0.15 : lasts > 0 && lasts <= 0.2, `its open lasts ${anim[1]}`);
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };

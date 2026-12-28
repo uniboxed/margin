@@ -6,6 +6,11 @@
         <header class="lib-bottom">
           <button class="bar-button lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon"></svg></button>
           <b class="lib-name">Library</b>
+          <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+            <button class="win-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10.500h8"></path></svg></button>
+            <button class="win-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="grow" d="M4.500 4.500h7v7h-7z"></path><path class="shrink" d="M4.500 6.500h5v5h-5zM6.500 6.500v-2h5v5h-2"></path></svg></button>
+            <button class="win-button" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.500 4.500l7 7M11.500 4.500l-7 7"></path></svg></button>
+          </m-window-controls>
         </header>
         <nav class="lib-rail" aria-label="Library sections">
           <m-for each="library.sections" as="sec">

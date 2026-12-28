@@ -5,7 +5,7 @@
       <m-if test="folderCard.hasRows">
         <div class="folder-tabs">
           <m-for each="folderCard.rows" as="p">
-            <button class="folder-tab" m-action="pin.open" m-arg="{{p.id}}"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if><span class="folder-tab-name">{{p.title}}</span><m-if test="p.note"><small>{{p.note}}</small></m-if></button>
+            <button class="folder-tab" m-action="pin.open" m-arg="{{p.id}}"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if><span class="folder-words"><span>{{p.title}}</span><m-if test="p.note"><small>{{p.note}}</small></m-if></span></button>
           </m-for>
         </div>
         <m-else><p class="folder-none">{{folderCard.labels.none}}</p></m-else>

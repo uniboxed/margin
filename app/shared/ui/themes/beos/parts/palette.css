@@ -40,16 +40,20 @@
 .beos .palette .cmd-chip-icon { font-size: 12px; }
 .beos .palette .cmd-chip-dot { flex: none; width: 13px; height: 10px; background: var(--capsule, #336698); box-shadow: inset 0 0 0 1px var(--b-l4); }
 .arcadia.beos .palette .cmd-chip-folder { flex: none; width: 16px; height: 16px; }
+.beos .palette .title:has(+ .b-from) { margin-right: 0; }
+.beos .palette .b-from { flex: 1 1 0; color: var(--b-doc-dim); }
 .beos .palette .b-about { flex: none; display: flex; align-items: center; width: clamp(96px, 32%, 214px); padding: 0 22px 0 10px; color: var(--b-doc-dim); }
 .beos .palette :is(.badge, .detail) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .beos .palette .keys { display: flex; gap: 2px; }
 .beos .palette .cap { padding: 0; background: none; color: inherit; font: inherit; }
-.beos .palette .row-x { position: absolute; right: 2px; top: 0; visibility: hidden; margin: 0; }
+.beos .palette .row-x { position: absolute; right: 2px; top: 0; visibility: hidden; margin: 0; color: var(--b-idle-ink); }
+.beos .palette .row-x .bx > svg { stroke: currentColor; }
+.beos .palette .row-x:hover { color: var(--b-bad); }
 .beos .palette .result:is(:hover, [aria-selected="true"]) .row-x { visibility: visible; }
 .beos .palette .row-x { --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c); }
 .beos .palette .result[aria-selected="true"] { background: var(--b-list); }
 .beos .palette .result[aria-selected="true"] :is(.title, .cmd-title) { background: var(--b-name); border-color: var(--b-name); color: var(--b-name-ink); }
-.beos .palette .result[aria-selected="true"] .b-about { color: var(--b-ink); }
+.beos .palette .result[aria-selected="true"] :is(.b-about, .b-from) { color: var(--b-ink); }
 .beos .palette .result.disabled > * { opacity: .5; }
 @media (prefers-color-scheme: dark) { .arcadia.beos:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
 .arcadia.beos[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }

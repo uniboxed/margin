@@ -1,0 +1,15 @@
+/* The files coming in, over the drives: a name, what's come and its bar. */
+@layer margin-downloads {
+  :host { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-dim: var(--d-dim); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); color: var(--d-ink); font: 400 16px/20px var(--k-font); }
+  ul { gap: 0; padding: 0; }
+  .ui-card { margin: 0 2px; border-radius: 0; background: none; color: var(--d-ink); animation: none; }
+  .ui-card:hover { background: var(--d-hov); color: var(--d-hov-ink); }
+  .open { grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; padding: 0 9px 0 10px; }
+  .open svg { opacity: 1; }
+  .open .bar { grid-column: 2 / 3; height: 10px; margin: 0; border-radius: 0; background: conic-gradient(from 270deg at 1px 1px, currentColor 90deg, transparent 0) 0 0 / 4px 2px; }
+  .open .bar i { border-radius: 0; background: var(--d-sign); }
+  .ui-title { color: inherit; font: inherit; }
+  .ui-card:hover .ui-note { color: inherit; }
+  .tools { height: 20px; }
+  .ui-tool { width: 18px; height: 20px; border-radius: 0; color: inherit; }
+}

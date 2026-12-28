@@ -1,8 +1,8 @@
 /* A box over both windows' bars, so its buttons can stand on either: the three on the list's bar, the others on the page's strip.
    (Only its buttons take the pointer.) */
-.platinum .margin-sidebar .top { --strip: 143px; position: absolute; z-index: 3; top: var(--frame-inset); left: 0; right: calc(-1 * var(--strip)); height: 55px; pointer-events: none; }
+.platinum .margin-sidebar .top { --strip: 143px; position: absolute; z-index: 3; top: var(--o-gap); left: 0; right: calc(-1 * var(--strip)); height: 55px; pointer-events: none; }
 .platinum .top > * { pointer-events: auto; }
-.platinum .top .window-controls { position: absolute; top: 0; left: var(--frame-inset); right: calc(var(--strip) + var(--frame-inset) + 6px); width: auto; height: 21px; margin: 0; pointer-events: none; }
+.platinum .top .window-controls { position: absolute; top: 0; left: var(--o-gap); right: calc(var(--strip) + var(--o-gap) + 6px); width: auto; height: 21px; margin: 0; pointer-events: none; }
 .platinum .top .window-controls > .pt-box { position: absolute; top: 4px; pointer-events: auto; }
 .platinum .top .pl-close { left: 4px; }
 .platinum .top .pt-fold { right: 4px; }
@@ -36,7 +36,7 @@
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 101px; }
 /* On the right: the page is at the left, its sidebar button at the end by the sidebar. */
 .arcadia.platinum[data-side="right"] .margin-sidebar .top { left: calc(100% - 100vw + var(--card-far)); right: 0; }
-.arcadia.platinum[data-side="right"] .top .window-controls { left: auto; right: var(--frame-inset); width: calc(min(var(--width), 100vw) - 2 * var(--frame-inset) - 6px); }
+.arcadia.platinum[data-side="right"] .top .window-controls { left: auto; right: var(--o-gap); width: calc(min(var(--width), 100vw) - 2 * var(--o-gap) - 6px); }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 9px; }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .forward { left: 36px; }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 69px; }

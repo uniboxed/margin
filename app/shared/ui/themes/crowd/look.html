@@ -1,0 +1,12 @@
+<!-- What Transit Map puts in the small places Arcadia's window leaves to a look. -->
+<!-- part: controls -->
+<!-- (The window's buttons: three round signs at the end of the station's sign; close turns red under the pointer.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6H9"/></svg></button>
+  <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.6 3H9V5.4M5.4 9H3V6.6"/><path class="shrink" d="M9 5.2H6.8V3M3 6.8H5.2V9"/></svg></button>
+  <button class="window-button window-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 3.6 8.4 8.4M8.4 3.6 3.6 8.4"/></svg></button>
+</m-window-controls>
+<!-- part: own -->
+<!-- (How Margin's own panels are laid out: the site's sign in groups with a rule over each; the themes' sign has the name, the way back and what's looked for; the groups under it.) -->
+<template m-part="own-site-panel"><m-piece of="title"></m-piece><m-piece of="actions"></m-piece><m-piece of="navigation"></m-piece><div class="site-group"><m-piece of="extensions"></m-piece></div><div class="site-group"><m-piece of="settings"></m-piece></div><m-piece of="foot"></m-piece><m-piece of="more"></m-piece></template>
+<template m-part="own-theme-store"><div class="t-head"><m-piece of="back"></m-piece><m-piece of="title"></m-piece><i class="t-gap"></i><m-piece of="space"></m-piece><m-piece of="find"></m-piece><m-piece of="done"></m-piece></div><div class="t-line"><m-piece of="groups"></m-piece><i class="t-gap"></i><m-piece of="sort"></m-piece><m-piece of="modes"></m-piece></div><m-piece of="body"></m-piece></template>

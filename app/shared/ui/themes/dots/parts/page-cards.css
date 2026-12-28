@@ -1,0 +1,9 @@
+/* What stands in the page's place: its words in dots, its button a black pill. */
+@layer margin-page-cards {
+  .ui-note { color: var(--k-muted); font: 450 15px/21px var(--k-font); opacity: 1; }
+  m-pane-label { font: 20px/26px var(--matrix); }
+  .ui-button { min-height: 38px; padding: 6px 20px; border-radius: 19px; background: var(--turned); color: var(--on-turned); font: 600 14px/20px var(--k-font); }
+  .ui-button:is(:hover, [m-hover]) { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+  .ui-button:active { background: var(--k-active); color: var(--k-fg); }
+  [m-slow-label] { background: var(--card); color: var(--k-fg); }
+}

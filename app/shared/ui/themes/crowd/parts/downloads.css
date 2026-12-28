@@ -1,0 +1,17 @@
+/* The files coming in, over the key: a white plate each, its line under the name until it's here. */
+@layer margin-downloads {
+  :host { --download-r: 4px; --own-key: var(--t-focus); color-scheme: inherit; font: 500 14px/20px var(--k-font); }
+  ul { gap: 5px; padding: 0 0 8px; }
+  .ui-card { background: var(--k-field); box-shadow: inset 0 0 0 1px var(--k-line); }
+  .ui-card:hover { background: var(--k-field-hover); box-shadow: inset 0 0 0 1px var(--k-muted); }
+  .open { padding: 7px 10px 8px; }
+  .open svg { width: 16px; height: 16px; stroke-width: 2.2; stroke-linecap: butt; stroke-linejoin: miter; opacity: 1; }
+  .ui-title { color: var(--fg); font: 600 14px/18px var(--k-font); }
+  .ui-note { color: var(--k-muted); font: 500 12.5px/16px var(--k-font); }
+  .open .bar { height: 6px; margin-top: 7px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--k-muted) 0 4px, transparent 4px 7px) 0 50% / 100% 2px no-repeat; }
+  .open .bar i { border-radius: 0; }
+  .ui-tool { color: var(--fg); }
+  .ui-tool:hover { background: var(--k-hover); }
+  .ui-tool:active { background: var(--k-press); }
+  :focus-visible { outline: 2px solid var(--t-focus); outline-offset: -2px; }
+}

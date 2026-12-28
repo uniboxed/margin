@@ -1,0 +1,5 @@
+/* A small sign: the name, its key on a plate. */
+.arcadia m-tool-hint { position: fixed; z-index: 2147483632; display: flex; align-items: center; box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 28px; padding: 3px 9px; border: 0; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 1.5px #14171b, 0 3px 10px rgb(0 0 0 / 30%); color: #14171b; font: 600 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: none; }
+.arcadia m-tool-hint kbd { margin-left: 10px; opacity: 1; color: #565c65; font: 600 13px/18px var(--k-font); white-space: nowrap; }
+.arcadia m-tool-hint kbd + kbd { margin-left: 2px; }
+.arcadia m-tool-hint[m-kind="row"] { font-weight: 500; }
