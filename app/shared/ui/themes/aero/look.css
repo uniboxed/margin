@@ -130,7 +130,7 @@
   background: var(--w-veil) 0 0 / 100% var(--w-cap) no-repeat, linear-gradient(var(--w-shine), var(--w-shine)) 0 0 / 100% 1px no-repeat;
   color: var(--w-glass-ink);
 }
-.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--w-light) 0 0 / 100vw 100vh; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: max(0.7, var(--k-ground)); background: var(--w-light) 0 0 / 100vw 100vh; }
 /* Explorer's strip of commands. */
 .aero .commands { display: none; }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .commands {
@@ -149,7 +149,7 @@
 
 /* Hidden or out over the page: a small glass window of its own. */
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 6px; outline: 0; background: var(--w-veil), var(--ground); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 6px 22px rgb(0 0 0 / 42%); }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--k-ground); background: var(--w-light) 0 0 / 100vw 100vh; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: max(0.7, var(--k-ground)); background: var(--w-light) 0 0 / 100vw 100vh; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { margin-bottom: 6px; box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
 
 /* ---- Pieces several parts use ---------------------------------------------- */
@@ -168,7 +168,7 @@
 /* The busy ring, light running round it; the bar whose green keeps moving where nobody knows how long. */
 .aero .w-ring { border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
 .aero .w-bar { position: relative; display: block; box-sizing: border-box; height: 15px; overflow: hidden; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); }
-.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / 12%)), linear-gradient(90deg, rgb(18 184 42 / 0), #12b82a 35%, #12b82a 65%, rgb(18 184 42 / 0)); animation: aero-along 1700ms linear infinite; }
+.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / 12%)), #12b82a; -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); animation: aero-along 1700ms linear infinite; }
 @keyframes aero-turn { to { transform: rotate(1turn); } }
 @keyframes aero-along { from { transform: translateX(-105%); } to { transform: translateX(230%); } }
 @keyframes aero-show { from { opacity: 0; } }

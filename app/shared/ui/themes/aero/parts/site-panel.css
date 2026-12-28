@@ -1,6 +1,6 @@
 /* The site's card: the sheet that came up from the taskbar's corner (the network's, the sound's): white, blue headings, a
    pale blue foot. And the plain list of its extensions. */
-m-site-panel { --m-toolbar-background: var(--w-pane); --m-toolbar-color: var(--k-fg); }
+:where(.aero) m-site-panel { --m-toolbar-background: var(--w-pane); --m-toolbar-color: var(--k-fg); }
 .arcadia.aero m-site-panel { --tool-bg: var(--w-pane); --tool-fg: var(--k-fg); width: min(272px, 100vw - 12px); padding: 5px; border-radius: 6px; background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim), inset 0 0 0 1px var(--w-shine), 0 6px 22px rgb(0 0 0 / 40%); color: var(--k-fg); font: 13px/1.3 var(--k-font); overscroll-behavior: none; transform-origin: var(--tip) 0; }
 .arcadia.aero m-site-panel button { height: 30px; border: 1px solid transparent; border-radius: 3px; }
 .arcadia.aero m-site-panel button[hidden], .arcadia.aero .site-card .site-origin[hidden] { display: none; }
