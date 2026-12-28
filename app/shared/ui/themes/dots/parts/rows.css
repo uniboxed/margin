@@ -23,7 +23,7 @@
 .dots .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible) { padding-right: 26px; }
 .dots .margin-sidebar [contenteditable]::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
 /* Several picked: ringed. */
-.dots .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--k-active); box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--k-active); outline: 1.5px solid var(--k-fg); outline-offset: -1.5px; }
 @media (prefers-contrast: more) {
   .dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 2px solid currentColor; outline-offset: -2px; }
 }
