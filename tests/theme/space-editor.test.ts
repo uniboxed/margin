@@ -209,6 +209,17 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.keyboard.type('Trips');
         await page.keyboard.press('Enter');
         assert.deepEqual((await sent('createSpace')).map(([, p]) => [p.name, p.emoji, p.color]), [['Trips', null, SPACE_COLORS[4]]]);
+        // Opened again: nothing left of what was typed the last time, and Return makes nothing of it.
+        await clear();
+        await run('newSpace.open');
+        await page.keyboard.type('Left behind');
+        await page.locator('.ns-emoji').fill('🚀');
+        await run('newSpace.cancel');
+        await run('newSpace.open');
+        assert.deepEqual([await page.locator('.ns-input').inputValue(), await page.locator('.ns-emoji').inputValue()], ['', '']);
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await sent('createSpace'), []);
+        await run('newSpace.cancel');
       });
 
       await t.test('from the narrowest sidebar to the widest: nothing of the editor or Create a Space runs over its edge, the colours in one row', async () => {

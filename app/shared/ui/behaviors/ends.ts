@@ -131,7 +131,14 @@ export function installEnds(rt: Rt) {
       openThemeWhenThere();
       if (focusName && rt.ui.newSpace) {
         const el = view.input('new-space-name') as HTMLInputElement | null;
-        if (el) { focusName = false; el.focus({ preventScroll: true }); }
+        if (el) {
+          focusName = false;
+          // (The page drawn again is the one from last time, what was typed in it then still there.)
+          el.value = rt.ui.newSpace.name;
+          const icon = view.input('new-space-emoji');
+          if (icon) icon.value = rt.ui.newSpace.emoji;
+          el.focus({ preventScroll: true });
+        }
       } else if (!rt.ui.newSpace) focusName = false;
     },
     busy: () => false,
