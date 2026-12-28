@@ -24,6 +24,7 @@ import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
+import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
@@ -345,27 +346,26 @@ export type MediaView = {
 };
 type QuickSuggestion = Face & { id: string, selected: boolean, source: string };
 
-// A local shortlist for Quick Tab. Enter takes the field unchanged until a row is explicitly chosen.
+// A local shortlist for Quick Tab: the five that match best, by the command bar's rule (every word typed, in any order;
+// as good: as the sidebar has them). Enter takes the field unchanged until a row is explicitly chosen.
 function quickSuggestions(rows: (PinRow | FavoriteRow | TabRow)[], query: string, choice = -1): QuickSuggestion[] {
-  const result: QuickSuggestion[] = [];
-  const seen = new Set<string>();
-  const q = query.trim().toLowerCase();
-  if (!q) return result;
+  if (!query.trim()) return [];
+  const found = new Map<string, Omit<QuickSuggestion, 'id' | 'selected'> & { score: number }>();
   for (const row of rows) {
     const url = row.kind === 'tab' ? row.url : row.rootUrl || row.url;
-    if (!/^https?:\/\//i.test(url) || seen.has(url) || !(row.title + ' ' + url).toLowerCase().includes(q)) continue;
+    if (!/^https?:\/\//i.test(url) || found.has(url)) continue;
     let host;
     try {
       const parsed = new URL(url);
       if (parsed.username || parsed.password) continue;
       host = parsed.hostname;
     } catch { continue; }
-    const source = row.kind === 'favorite' ? 'Favorite' : row.kind === 'pin' ? 'Pinned' : 'Open tab';
-    result.push({ ...row, url, host, source, id: String(result.length), selected: choice === result.length });
-    seen.add(url);
-    if (result.length === 5) break;
+    const score = matchOf({ key: url, kind: row.kind === 'tab' ? 'tab' : 'pin', title: row.title, address: url, host: host.replace(/^www\./, '') }, query);
+    if (score === -Infinity) continue;
+    found.set(url, { ...row, url, host, score, source: row.kind === 'favorite' ? 'Favorite' : row.kind === 'pin' ? 'Pinned' : 'Tab' });
   }
-  return result;
+  return [...found.values()].sort((a, b) => b.score - a.score).slice(0, 5)
+    .map(({ score: _score, ...row }, i) => ({ ...row, id: String(i), selected: choice === i }));
 }
 
 export type PreviewView = {
