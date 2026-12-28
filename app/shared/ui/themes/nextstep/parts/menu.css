@@ -34,3 +34,16 @@
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) m-menu[m-creation] { left: 113px; top: 0; }
 .arcadia.nextstep[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) m-menu[m-creation] { left: auto; right: calc(var(--width) - 10px); }
 .nextstep m-menu[m-closing] .tab-menu { visibility: hidden; }
+/* The icons a space or a folder can have (Margin draws them, where the menu was). */
+@layer margin-icon-picker {
+  .panel { box-shadow: none; }
+  .ui-bar { height: auto; min-height: 0; padding: 7px; border: 0; background: none; box-shadow: none; }
+  .none { height: 22px; padding: 1px 10px 3px; font: 13px/18px var(--n-font); }
+  .ui-list { margin: 0 7px; padding: 2px; background: var(--n-list); box-shadow: var(--n-well); }
+  .ui-heading { height: 26px; padding: 5px 4px 0; color: var(--n-second); font: 12px/18px var(--n-font); }
+  .icon { border-radius: 0; background: none; box-shadow: none; }
+  .list:not([data-keys]) .icon:hover, .icon.on { background: none; box-shadow: var(--n-up); }
+  .icon[aria-selected="true"], .icon:active { background: var(--n-sel); box-shadow: none; transform: none; color: #000000; }
+  .ui-foot { gap: 1px; padding: 6px 7px 7px; border: 0; box-shadow: none; }
+  .ui-tab { flex: 1; width: auto; height: 24px; padding: 0; color: var(--n-fg); }
+}

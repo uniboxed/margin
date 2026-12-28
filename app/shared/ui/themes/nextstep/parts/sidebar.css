@@ -131,7 +131,7 @@
 
 /* ---- The page's title bar: black, the only black one, while the page has the keys ---- */
 .nextstep .lid { --bar: #000000; --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
-.nextstep .lid:is(.under, .under-prompt, .under-preview) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
+.nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
 .nextstep .lid[data-front="false"] { --bar: var(--n-bar2); --bar-fg: var(--n-fg); --bar-in: var(--n-bar-gray); }
 .nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { padding: 0; border-radius: 0; background: #000000; box-shadow: 0 0 0 1px #000000; }
@@ -176,5 +176,5 @@
 
 /* ---- A space being made: its card in the viewer's place ---- */
 .arcadia.nextstep.creating .margin-sidebar :is(.space-pane, .tab-scroller, .nx-status, .nx-tools, .nx-shelf) { display: none; }
-.arcadia.nextstep.creating .nx-well { margin-top: 6px; }
+.arcadia.nextstep.creating .nx-well { margin: 4px 6px 6px; }
 .arcadia.nextstep.creating .nx-well > .list { margin-left: 2px; }

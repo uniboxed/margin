@@ -25,14 +25,14 @@
     </div>
     <!-- part: bottom -->
     <span class="nx-status" m-attr:data-tabs="{{space.tabCount}}"><span class="nx-n">{{space.tabCount}}</span> <span class="nx-many">tabs</span><span class="nx-one">tab</span><span class="nx-folders"><m-for each="space.folders" as="f"><i></i></m-for><span class="nx-many">, <u></u> folders</span><span class="nx-one">, 1 folder</span></span></span>
+    <!-- (Edited from the Library's Spaces: in the space's column there.) -->
+    <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
     <!-- The list, sunken; its scroller on the left as always, the strip there with nothing to scroll too, so nothing shifts. -->
     <div class="nx-well">
       <span class="tab-scroller" m-scroller="tabs" aria-hidden="true"><i class="nx-rail"><i class="nx-knob"></i></i><i class="nx-ar up"></i><i class="nx-ar down"></i></span>
       <div class="list" data-swipe-box>
       <!-- part: create-space -->
       <div class="space-pane">
-        <!-- (Edited from the Library's Spaces: on the space's card there.) -->
-        <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
         <!-- part: rows -->
       </div>
       </div>
@@ -52,7 +52,7 @@
   </div>
 
   <!-- The page's title bar: black while the page has the keys, dark gray under a panel, light gray with another app in front. -->
-  <div class="lid" m-resize-box="inset" m-attr:data-front="{{window.focused}}" m-class:under="{{palette.open}}" m-class:under-prompt="{{prompt}}" m-class:under-preview="{{preview}}">
+  <div class="lid" m-resize-box="inset" m-attr:data-front="{{window.focused}}" m-class:under="{{palette.open}}" m-class:under-prompt="{{prompt}}" m-class:under-editor="{{editor}}" m-class:under-new="{{newSpace}}" m-class:under-preview="{{preview}}">
     <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
       <button class="window-button nx-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
       <button class="window-button nx-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h9v9H3zM4 6h7v5H4z"/></svg></button>

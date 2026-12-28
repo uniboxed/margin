@@ -1,1 +1,19 @@
-
+/* A closed folder's tabs: the browser's next column, there at once beside the row. */
+.nextstep .folder-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; width: 262px; max-height: min(412px, 100vh - 16px); padding: 5px; overflow: hidden; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/20px var(--n-font); -webkit-font-smoothing: antialiased; }
+.nextstep m-folder-card[m-left] .folder-card { margin-right: -1px; }
+.nextstep m-folder-card[m-closing] .folder-card { visibility: hidden; }
+.nextstep .folder-find { flex: none; display: flex; padding: 1px 1px 0; }
+.nextstep .folder-find .nx-field { flex: 1; }
+.nextstep .folder-card .nx-scroll { flex: 0 1 auto; min-height: 47px; display: flex; flex-direction: column; }
+.nextstep .folder-card .nx-body { flex: 0 1 auto; height: auto; min-height: 0; }
+.nextstep .folder-tab { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; height: 22px; padding: 0 7px; border: 0; border-radius: 0; background: none; color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; outline: none; }
+.nextstep .folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+.nextstep .folder-words { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.nextstep .folder-words > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .folder-words > span { flex: 0 1 auto; min-width: 40%; }
+.nextstep .folder-words > small { flex: 0 1 auto; margin-left: auto; color: var(--n-second); font-size: 12px; }
+.nextstep .folder-tab:hover { box-shadow: var(--n-cell); }
+.nextstep .folder-tab:is([m-chosen], :active, :focus-visible) { background: var(--n-sel); color: var(--n-sel-fg); }
+.nextstep .folder-tab:is([m-chosen], :active, :focus-visible) small { color: var(--n-sel-2); }
+.nextstep .folder-tab:focus-visible { box-shadow: inset 0 0 0 2px #000000; }
+.nextstep .folder-none { margin: 0; padding: 0 7px; color: var(--n-second); line-height: 44px; }

@@ -54,7 +54,7 @@
 .nextstep .lib-section.active:focus-visible { box-shadow: inset 0 0 0 2px #000000; }
 .nextstep .lib-back { position: absolute; z-index: 1; left: 8px; bottom: 18px; min-width: 88px; }
 /* What the open section has. */
-.nextstep .lib-main { position: absolute; inset: 23px 0 0; outline: none; pointer-events: none; }
+.nextstep .lib-main { --l-x: var(--l-side); --l-y: calc(var(--l-top) - 21px); position: absolute; inset: 23px 0 0; outline: none; pointer-events: none; }
 .nextstep .lib-main > * { pointer-events: auto; }
 .nextstep .lib-top { position: absolute; left: 11px; right: 8px; top: 5px; display: flex; align-items: center; gap: 7px; }
 .nextstep .lib-top .nx-field { flex: 1; }
@@ -65,7 +65,7 @@
 .nextstep .lib-range:last-child { height: 19px; border-bottom: 0; }
 .nextstep .lib-range:is(:hover, :focus-visible, .active) { background: var(--n-sel); color: #000000; }
 .nextstep .lib-range.active { font-weight: 700; }
-.nextstep .lib-list, .nextstep .lib-spaces, .nextstep .lib-empty { position: absolute; left: var(--l-side); right: 9px; top: calc(var(--l-top) - 21px); bottom: calc(var(--l-foot) + 1px); }
+.nextstep .lib-list, .nextstep .lib-spaces, .nextstep .lib-empty { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: calc(var(--l-foot) + 1px); }
 .nextstep .lib-list { overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; scroll-timeline: --nx-found block; }
 .nextstep .lib-day { box-sizing: border-box; height: 22px; margin: 0; padding: 1px 8px 0; overflow: hidden; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0) 8px 19px / calc(100% - 16px) 2px no-repeat; color: var(--n-second); font: 12px/18px var(--n-font); white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .lib-row { position: relative; height: 22px; }
@@ -150,7 +150,7 @@
   .nextstep .lib-section > svg.k-i { display: block; width: 16px; height: 16px; }
   .nextstep .lib-section.active { box-shadow: var(--n-down); }
   .nextstep .lib-section > :is(.lib-label, .nx-sub) { display: none; }
-  .nextstep .lib-list, .nextstep .lib-spaces, .nextstep .lib-empty { left: 30px; top: 69px; }
+  .nextstep .lib-main { --l-x: 30px; --l-y: 69px; }
 }
 /* Low windows: no path. */
 @media (max-height: 560px) {

@@ -1,16 +1,14 @@
-    <!-- Render only with a host-confirmed update. These controls stay
-         disabled until the app can tell us its policy and perform a restart. -->
-    <m-if test="updateAvailable">
-      <div class="release-slot">
-        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
-          <div class="release-title">New Margin Version Available</div>
-          <div class="release-controls">
-            <button disabled aria-description="Unavailable">
-              <!-- icon: stop --><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="1.5"></rect></svg>
-              Automatic Updates
-            </button>
-            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
-          </div>
-        </div>
+<!-- Render only with a host-confirmed update. These controls stay disabled until the app can tell us its policy and perform
+     a restart. -->
+<m-if test="updateAvailable">
+  <div class="release-slot">
+    <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+      <span class="nx-tbar" aria-hidden="true">New Version</span>
+      <div class="release-title">Margin is ready to update.</div>
+      <div class="release-controls">
+        <button class="nx-key" disabled aria-description="Unavailable">Automatic Updates</button>
+        <button class="restart nx-key" disabled aria-description="Unavailable">Restart</button>
       </div>
-    </m-if>
+    </div>
+  </div>
+</m-if>

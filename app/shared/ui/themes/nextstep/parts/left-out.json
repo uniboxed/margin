@@ -66,5 +66,26 @@
     "[aria-checked]": "The space's colours are in the Space Inspector (parts/space-editor.css), which has its own rules for them",
     "prefers-reduced-motion": "Nothing in it moves by itself",
     "[m-grounded]": "Its columns are gray whatever is behind the window"
+  },
+  "update": {
+    "prefers-reduced-motion": "Its keys are there at once: nothing in it moves"
+  },
+  "folder-card": {
+    "prefers-reduced-motion": "It's there at once and gone at once: nothing in it moves"
+  },
+  "create-space": {
+    ":focus-visible": "Its field, keys and wells are the kit's (look.css), which has their focus"
+  },
+  "space-editor": {
+    ":disabled": "Its keys are the kit's (look.css), which has a key that can't be pressed"
+  },
+  "split": {
+    "prefers-reduced-motion": "Nothing in it moves or fades"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves"
+  },
+  "site-panel": {
+    "prefers-reduced-motion": "It's there at once and gone at once: nothing in it moves"
   }
 }

@@ -1,1 +1,47 @@
-
+/* A link looked at first, over the page alone: a panel there at once, the page behind as it was (its own bar goes gray). */
+.nextstep .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; }
+.nextstep .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.nextstep .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.nextstep .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .nextstep .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.nextstep .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.nextstep :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); }
+.nextstep .preview-dim { pointer-events: none; }
+.nextstep .preview-card { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #000000; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-fg); font: 13px/20px var(--n-font); pointer-events: none; -webkit-font-smoothing: antialiased; }
+.nextstep .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { left: max(16px, calc(50% - 280px)); right: max(16px, calc(50% - 280px)); bottom: auto; height: auto; max-height: 75%; }
+.nextstep .preview-backdrop.closing .preview-card { visibility: hidden; }
+/* (No toolbar of the app's own over its page: the panel over the whole of the page's place.) */
+.nextstep .preview-backdrop.bare > :is(.preview-dim, .preview-card) { top: calc(16px - var(--m-bar-height, 0px)); bottom: 16px; }
+.nextstep .preview-backdrop.morphing .preview-card { box-shadow: none; }
+.nextstep .nx-pvbar { position: relative; flex: none; box-sizing: border-box; height: 22px; padding: 0 26px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; pointer-events: auto; }
+.nextstep .nx-pvname { display: block; overflow: hidden; font-weight: 700; line-height: 20px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .nx-pvbar .nx-wb { position: absolute; right: 3px; top: 3px; }
+.nextstep .nx-pvbar .w { fill: none; stroke: currentColor; stroke-width: 2; }
+.nextstep .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.nextstep .preview-backdrop:not(.ready) .preview-page { background: var(--n-face); pointer-events: auto; }
+.nextstep .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--n-face)); }
+.nextstep .preview-backdrop.quick-tab .preview-page { display: none; }
+.nextstep .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); width: 48px; height: 48px; background: var(--p-disc) center / contain no-repeat; animation: nextstep-looking 960ms steps(8) infinite; }
+@keyframes nextstep-looking { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nextstep .preview-backdrop.loading .preview-page::after { animation: none; } }
+/* The foot: where it is, and the keys. */
+.nextstep .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 44px; padding: 0 9px; border-top: 1px solid #000000; background: var(--n-face); box-shadow: inset 0 1px 0 var(--n-hi); color: var(--n-fg); pointer-events: auto; }
+.nextstep .preview-host { flex: 1 1 0; min-width: 0; margin: 0 6px; overflow: hidden; color: var(--n-second); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .nx-sign { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); outline: none; }
+.nextstep .nx-sign:is(:hover, :focus-visible) { background: var(--n-grain-hover); color: #000000; --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-lit: #ffffff; }
+.nextstep .nx-sign:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.arcadia.nextstep .nx-sign svg.k-i { width: 16px; height: 16px; }
+.nextstep .nx-sign i { width: 13px; height: 9px; background: var(--p-pop) center / contain no-repeat; }
+@media (max-width: 760px) { .nextstep .preview-split { display: none; } }
+/* Quick Tab: a field, and what it finds. */
+.nextstep .nx-pvfind { flex: none; display: flex; padding: 8px; background: var(--n-face); box-shadow: inset 1px 1px 0 var(--n-hi); pointer-events: auto; }
+.nextstep .nx-pvfind .preview-field { flex: 1; height: 30px; font-size: 16px; }
+.nextstep .quick-options { margin-top: -1px; padding: 0 8px 8px; overflow-y: auto; scrollbar-width: none; background: var(--n-face); pointer-events: auto; }
+.nextstep .quick-option { display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 22px; padding: 0 8px; border: solid #000000; border-width: 0 1px; border-radius: 0; background: var(--n-list); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; outline: none; }
+.nextstep .quick-option:first-child { border-top-width: 1px; height: 23px; }
+.nextstep .quick-option:last-child { border-bottom-width: 1px; height: 23px; }
+.nextstep .quick-option:hover { box-shadow: var(--n-cell); }
+.nextstep .quick-option:is(.chosen, :active) { background: var(--n-sel); color: var(--n-sel-fg); --n-second: var(--n-sel-2); }
+.nextstep .quick-option img, .nextstep .quick-letter { flex: none; width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; }
+.nextstep .quick-name, .nextstep .quick-site { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .quick-site, .nextstep .quick-source { color: var(--n-second); font-size: 12px; }
+.nextstep .quick-source { flex: none; margin-left: auto; }
