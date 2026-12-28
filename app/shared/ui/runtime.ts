@@ -77,6 +77,7 @@ import { createTickFeedback, feedbackSetting } from './picker/feedback.ts';
 import { pickerItemIds } from './picker/view.ts';
 import { createIntents } from './intents.ts';
 import { spaceFrontRow } from './picks.ts';
+import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 
@@ -144,7 +145,11 @@ export type Rt = {
   spaceView(id: string): ViewModel | null,
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
-  blendSpace(to: string | null, progress: number): boolean,
+  blendSpace(to: string | null, progress: number, under?: 0 | 1 | null): boolean,
+  /** The spaces of other themes, drawn in their own as they slide in (ui/next-space.ts); null: none here, or this is one. */
+  next: NextSpaces | null,
+  /** A still drawing (`createRuntime`'s `still`): nothing listened to, nothing made ahead. */
+  still: boolean,
   slidePage(on: boolean): void,
   resizePage(on: boolean): void,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
@@ -176,8 +181,12 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false }: {
   host: Host,
+  /** The spaces of other themes, each drawn in its own as it slides in (host/overlay.ts); none: a switch to one is drawn by the theme on screen, its own after it. */
+  next?: NextSpaces | null,
+  /** A still drawing: the theme as it is on screen, nothing listened to, drawn again only when its owner says (`render`, `setUi`). */
+  still?: boolean,
   settingsView?: SettingsView | null,
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
@@ -428,7 +437,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   drawsSettingsNav = view.reads('settingsTab');
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
-  const motion = createRowMotion(view, win, { skip: () => !!behaviors.drag?.active?.() });
+  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.() });
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
@@ -541,10 +550,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: id } };
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
-    const out = buildViewModel({ state, platform: host.platform, settings, ui: {
+    const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
       ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, settingsOpen: false } : {}),
-      palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null,
+      palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
+    let out = shown({});
+    // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
+    // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
+    if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
     return out.space?.id === id ? out : null;
   }
 
@@ -878,7 +891,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!at) {
       if (!whole) return false;
       whole = null;
-      background.blend(null, 0);
+      // (Another space sliding in meanwhile, its ground drawn in this one's place: it stays.)
+      if (!blending || !background.slides(blending.id)) background.blend(null, 0);
       background.holes(holesSaid);
       return true;
     }
@@ -918,6 +932,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (The same one still drawn: nothing to do. Let go meanwhile (a swipe's slide, `blendSpace`): drawn again.)
     if ((whole?.spaceId ?? null) === next && (!next || background.sliding())) return;
     if (!next) { groundWhole(null); return; }
+    // (On to another space already, its ground sliding in: not this one's over it.)
+    if (blending && blending.id !== next) return;
     // (A theme whose ground isn't known here (an imported one): the colour this one's card would have had there.)
     const card = (): ThemeGround | null => {
       const root = view.rootElement() as HTMLElement | null;
@@ -930,7 +946,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // runtime goes then: app/shared/host/overlay.ts swapTheme), or another space is asked for; null: none.
   let held: string | null = null;
   const landedOn = () => pending.space?.spaceId ?? (host.getState() as any)?.activeSpaceByWindow?.[windowId() as number] ?? null;
-  function blendSpace(to: string | null, progress: number): boolean {
+  // (`under`: that space is drawn in its own theme over this one (ui/next-space.ts), which brings its ground: nothing of
+  // it here (0), or all of it, where this theme's own drawing of it is what comes out under one that goes (1). `progress`
+  // is then only what the ground above the window follows.)
+  function blendSpace(to: string | null, progress: number, under: 0 | 1 | null = null): boolean {
     if (destroyed) return false;
     const root = view.rootElement() as HTMLElement | null;
     if (!to) {
@@ -964,14 +983,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
       ground: drawsBackground(shown) ? null : groundFor(blending, appearanceOf(shown, dark) === 'dark'),
-    }, p);
+    }, under ?? p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
     if (palette && !background.active()) followFloat();
     blendedTo = p;
     onTopGround?.();
+    if (root && under === 0) { blendOnRoot(root, null); return !!palette; }
     if (!root || !themeBlends) return !!palette;
     const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
-    blendOnRoot(root, { p, color, appearance: appearanceOf(shown, dark), palette });
+    blendOnRoot(root, { p: under ?? p, color, appearance: appearanceOf(shown, dark), palette });
     return true;
   }
   // The space sliding in on the theme's root (null: none), each only where it changed.
@@ -1588,10 +1608,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
    * saved first (the next page asks for it at once).
    * */
   function send(type: string, payload: Record<string, any>) {
+    behaviors.swipe?.sendNow?.();
     if (SWITCH_REQUESTS.has(type) || opensNewTab(type, payload)) behaviors.scroll?.flush();
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
-    const request = host.send(type, payload);
-    if (type === 'setSpace') askedSpace(payload, request);
+    const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
     const target = type === 'activateTab' ? payload.tabId
       : type === 'openPin' && state ? V.pinTabId(state, payload.pinId, payload.windowId ?? windowId())
@@ -1614,8 +1634,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   // A space asked of the app (`askedSpace`: the page area's item comes before the state).
-  function sendSpace(payload: Record<string, any>) {
-    const request = host.send('setSpace', payload);
+  // (One sliding in in its own theme: its page area goes with it, so its windows are placed once, there:
+  // ui/next-space.ts.)
+  function askSpace(payload: Record<string, any>) {
+    behaviors.swipe?.sendNow?.();
+    const own = next && typeof payload?.spaceId === 'string' && (payload.windowId == null || payload.windowId === windowId());
+    const layout = own ? next.ask(payload.spaceId) : null;
+    const request = host.send('setSpace', layout ? { ...payload, layout } : payload);
+    if (own) next.told();
     askedSpace(payload, request);
     return request;
   }
@@ -1631,11 +1657,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!state) return null;
     const own = ownTab() ?? frontTab();
     const shownSpace = vm?.space?.id;
-    if (!pending.space && state.tabSpace?.[own] === spaceId && ui.switchingTo == null && shownSpace === spaceId) return asked ?? sendSpace(payload);
+    if (!pending.space && state.tabSpace?.[own] === spaceId && ui.switchingTo == null && shownSpace === spaceId) return asked ?? askSpace(payload);
     behaviors.scroll?.reset();
     pending.hold = null;
     switchAskedAt = Date.now();
-    const request = asked ?? sendSpace(payload);
+    const request = asked ?? askSpace(payload);
     const selection = { spaceId, since: Date.now(), windowId: windowId() };
     pending.space = selection;
     // A failed request rolls back only its own selection; an older answer
@@ -1782,8 +1808,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // feel): the slide asks for the space and switches as it lands (ui/behaviors/swipe.ts slideTo). Else at once.
         // (Not to a space whose own theme is still to be drawn: the theme's switch is its motion, and its page (Settings)
         // waits for it, so it starts at once rather than once the slide is in: Tirth, 2026-12-10, "shouldn't setting be
-        // able to show up instantly".)
-        if (!waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null) && behaviors.swipe?.slideTo?.(arg)) return true;
+        // able to show up instantly". One that comes in already in its own theme (ui/next-space.ts) slides as any.)
+        if ((next?.ready(arg) || !waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null)) && behaviors.swipe?.slideTo?.(arg)) return true;
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
         // (The swipe's or slide's own switch as it lands: the request its settle sent, not another.)
@@ -2173,7 +2199,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // (`behaviors`: set just below, before the behaviors are installed.)
   const rt = {
-    host, theme, themeInfo, view, doc, win, container, scale,
+    host, theme, themeInfo, view, doc, win, container, scale, next, still,
     get vm() { return vm; },
     get ui() { return ui; },
     get state() { return host.getState(); },
@@ -2207,6 +2233,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     busy: (except: unknown = null) => list.some((b) => b !== except && b.busy?.()),
     /** A listener, removed with the runtime. */
     listen(target: EventTarget, type: string, fn: (e: any) => void, options?: boolean | AddEventListenerOptions) {
+      if (still) return;
       target.addEventListener(type, fn, options);
       offs.push(() => target.removeEventListener(type, fn, options));
     },
@@ -2286,7 +2313,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   for (const type of ['keydown', 'keyup', 'keypress']) rt.listen(container, type, stopKeys);
 
   // (A switch the new state says is over ends first: its highlight goes with it, once.)
-  const off = host.onState((_, only) => {
+  const off = still ? () => {} : host.onState((_, only) => {
     if (only === 'palette') { renderPalette(); return; }
     switching.settle();
     render();
@@ -2453,6 +2480,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
     groundHoles,
+    /** The background layer out of sight, or back (ui/background.ts conceal). */
+    concealGround: (on: boolean) => background.conceal(on),
     moveGround,
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
@@ -2467,6 +2496,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pickerTicks: () => feedback.played,
     /** The new-tab launcher's field focused, by the host's word (its overlay shown over a new window: behaviors/palette.js). */
     focusLauncher: () => !!behaviors.palette?.focusLauncher(),
+    /** The spaces beside the one shown made ahead, once nothing goes on (one's theme read since). */
+    prepareAhead: () => behaviors.swipe?.prepareAhead?.(),
     /** The tab list's scroll: saved now (before a switch), or set (a page prepared for a show). */
     flushScroll: () => behaviors.scroll?.flush(),
     restoreScroll: () => behaviors.scroll?.restore(),

@@ -3,7 +3,7 @@
 // a pane's least size and a split's most panes, each the core's, never the page's own guess; none said: none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterCloseRow, itemOfRow, maxPanes, paneLeast, rowOfItem, spaceFrontRow, splitWith } from '../app/shared/ui/picks.ts';
+import { afterCloseRow, itemOfRow, maxPanes, paneLeast, rowOfItem, spaceFrontRow, spaceShowsSplit, splitWith } from '../app/shared/ui/picks.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import type { ViewModelInput } from '../app/shared/ui/view-model.ts';
 
@@ -63,4 +63,15 @@ test('a pane\'s least and a split\'s most panes: the core\'s, never a copy; none
   assert.equal(vm(s).split?.canAddPane, true, 'two of three');
   assert.equal(vm(state(null, { paneLeast: { width: 220, height: 220 }, maxPanes: 2 })).split?.canAddPane, false, 'two of two');
   assert.equal(vm(state()).split?.canAddPane, true, 'none said: offered, the core refuses past its most');
+});
+
+test('a switch to a space lays out a split when what it shows is one of its panes, open or kept', () => {
+  const picks = (item: string) => ({ spaces: { s1: item, s2: 't-k' }, afterClose: {}, splitWith: {} });
+  assert.equal(spaceShowsSplit(state(picks('t-a')), 's1'), true);
+  assert.equal(spaceShowsSplit(state(picks('t-b')), 's1'), true);
+  assert.equal(spaceShowsSplit(state(picks('t-a')), 's2'), false, 'a kept row in no split');
+  assert.equal(spaceShowsSplit(state(picks('t-x')), 's1'), false);
+  assert.equal(spaceShowsSplit(state(), 's1'), false, 'nothing said');
+  // (The panes by their open rows' numbers, as an older state has them.)
+  assert.equal(spaceShowsSplit({ ...state(picks('t-a')), splits: [{ id: 'sp', spaceId: 's1', panes: ['11', '12'] }] }, 's1'), true);
 });

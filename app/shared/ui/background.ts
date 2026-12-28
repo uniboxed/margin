@@ -292,6 +292,7 @@ export function createBackground({ doc, container, onChange, panes }: {
   state.textContent = ':host{display:none!important}';
   shadow.append(style, state);
   let shown = false;
+  let concealed = false;
   let cut = '';
   // (Put in its container the first time one shows: the runtime's first render has drawn the theme by then.)
   const attach = () => {
@@ -502,7 +503,7 @@ export function createBackground({ doc, container, onChange, panes }: {
   }
 
   function writeState() {
-    const text = shown ? `:host{display:block!important;clip-path:path(evenodd, "${cut}")!important}` : ':host{display:none!important}';
+    const text = shown ? `:host{display:block!important;clip-path:path(evenodd, "${cut}")!important${concealed ? ';opacity:0!important' : ''}}` : ':host{display:none!important}';
     if (state.textContent !== text) state.textContent = text;
   }
 
@@ -646,8 +647,16 @@ export function createBackground({ doc, container, onChange, panes }: {
       if (under && !shown) { clip(); show(true); }
       return preview.vars;
     },
+    /** Out of sight as it stays, or back (another drawing of the whole window over it: ui/next-space.ts). */
+    conceal(on: boolean) {
+      if (on === concealed) return;
+      concealed = on;
+      writeState();
+    },
     /** Whether a space sliding in has its background drawn (`blend`). */
     sliding: () => !!preview,
+    /** Whether it's the space `id` whose background is drawn sliding in. */
+    slides: (id: string) => preview?.spaceId === id,
     // The toolbar can belong to the next Space before the sidebar does.
     // Use the palette we already drew, including any sampled picture.
     paletteFor: (id: string) => id === shownId ? look?.vars ?? null

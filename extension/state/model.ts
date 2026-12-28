@@ -54,7 +54,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   // plays them in Margin.app, else a click), 'haptics', 'sound' or 'off'. Read where it's used (anything else: auto).
   pickerFeedback: 'auto' as 'auto' | 'haptics' | 'sound' | 'off',
   // How the old theme goes on a switch to a space with another theme (Settings › Appearance; ui/space-transitions.ts).
-  spaceTransition: 'circle' as 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle',
+  spaceTransition: 'fade' as 'fade' | 'circle' | 'off' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'ripple' | 'shuffle',
   // What Margin looks like (themes/index.ts), and each theme's own settings
   // ({ [themeId]: {...} }; Arcadia: sidebarWidth).
   theme: DEFAULT_THEME,

@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickTransition, transitionSetting, usesEffects, COVER_EFFECTS, SPACE_TRANSITIONS, TRANSITION_NAMES, TRANSITION_SETTINGS } from '../app/shared/ui/space-transitions.ts';
 
-test('the setting: one Margin knows, the circle for none or another', () => {
+test('the setting: one Margin knows, with the slide for none or another', () => {
   for (const t of TRANSITION_SETTINGS) assert.equal(transitionSetting(t), t);
-  for (const odd of [undefined, null, '', 'Circle', 'fire', 3, {}, '__proto__']) assert.equal(transitionSetting(odd), 'circle', String(odd));
-  // (Removed 2026-12-10: one saved before is the circle.)
-  for (const gone of ['melt', 'genie', 'curl', 'pixels']) assert.equal(transitionSetting(gone), 'circle', gone);
-  assert.deepEqual([...TRANSITION_SETTINGS], ['circle', 'fade', 'off', 'snap', 'cloth', 'shatter', 'burn', 'ripple', 'shuffle']);
-  assert.equal(TRANSITION_NAMES.fade, 'Ease-in/out (a fade)');
+  for (const odd of [undefined, null, '', 'Circle', 'fire', 3, {}, '__proto__']) assert.equal(transitionSetting(odd), 'fade', String(odd));
+  // (Removed 2026-12-10: one saved before is as none.)
+  for (const gone of ['melt', 'genie', 'curl', 'pixels']) assert.equal(transitionSetting(gone), 'fade', gone);
+  assert.deepEqual([...TRANSITION_SETTINGS], ['fade', 'circle', 'off', 'snap', 'cloth', 'shatter', 'burn', 'ripple', 'shuffle']);
+  assert.equal(TRANSITION_NAMES.fade, 'With the slide');
   assert.equal(TRANSITION_NAMES.off, 'Off');
 });
 
@@ -21,7 +21,7 @@ test('the effects\' shaders made ahead only for an effect or shuffle', () => {
 
 test('the one chosen is the one played; shuffle one of the effects, never the one before', () => {
   for (const t of SPACE_TRANSITIONS) assert.equal(pickTransition(t, 'snap', () => 0.5), t);
-  assert.equal(pickTransition(undefined), 'circle');
+  assert.equal(pickTransition(undefined), 'fade');
   const seen = new Set<string>();
   let last: string | null = null;
   for (let i = 0; i < 400; i++) {

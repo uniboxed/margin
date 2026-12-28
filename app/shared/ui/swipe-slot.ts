@@ -1,0 +1,75 @@
+// The part of a theme's sidebar a space swipe moves (`m-swipe="spaces"`), measured: its moving parts, each one's place
+// in it, how far past its edges its slide shows, and how far away the space beside it lies. One rule for the swipe
+// (behaviors/swipe.ts) and for the next space drawn in its own theme (next-space.ts), so both slides are one.
+
+// The least room between a space's moving parts and its neighbour's beside them (px; Arcadia's own: its sidebar's
+// padding, 8 px each side).
+const SWIPE_GAP = 16;
+// ---- the next space's own theme coming in with it (next-space.ts) ----
+/** All of it in by this much of the slide. */
+export const FADE_FULL = 0.65;
+export const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+/** How much of it shows with its space `q` of the way in (0 to 1): from nothing, all of it at FADE_FULL. */
+export const fadeAt = (q: number) => smooth(q / FADE_FULL);
+/** A click's or a key's slide: it comes in over this long instead. */
+export const FADE_MS = 180;
+/** As good as all in, for what would be seen in it: this much of the way (of FADE_FULL, or of FADE_MS): nine tenths shown. */
+export const FADE_NEARLY = 0.8;
+
+export type SwipeSlot = {
+  el: HTMLElement,
+  /** Its moving parts: `data-swipe-pane`, else `.space-pane` or `.swipes` (Neubrutalism and Pixel move two). */
+  panes: HTMLElement[],
+  /** Each one's place in `el`, at rest. */
+  bases: { left: number, top: number, width: number, height: number }[],
+  /** How far past `el`'s left and right edges its slide shows (`--m-swipe-bleed`); null: nothing past them. */
+  bleed: { left: number, right: number } | null,
+  /** A neighbour's distance: a whole slot (the part and how far its slide shows past it). */
+  width: number,
+  /** Its own style as it was, put back by `closeSlot`. */
+  position: string, overflow: string, clip: string,
+};
+
+export function panesOf(root: ShadowRoot | HTMLElement) {
+  const explicit = root.querySelectorAll<HTMLElement>('[data-swipe-pane]');
+  return [...(explicit.length ? explicit : root.querySelectorAll<HTMLElement>('.space-pane, .swipes'))];
+}
+
+// (`--m-swipe-bleed: <left> <right>`, in px; one value both.)
+function bleedOf(el: HTMLElement) {
+  const [l, r = l] = getComputedStyle(el).getPropertyValue('--m-swipe-bleed').trim().split(/\s+/).map((v) => (/^-?[\d.]+(px)?$/.test(v) ? Math.max(0, parseFloat(v)) : 0));
+  return l || r ? { left: l ?? 0, right: r ?? 0 } : null;
+}
+
+/** The slot measured and cut at its edges for a slide (`closeSlot` puts it back). */
+export function openSlot(el: HTMLElement): SwipeSlot {
+  // The copies are placed in the swiping part itself, which clips them until they slide in: it's made their
+  // containing block for the swipe (a positioned element), and each moving part's place in it is read at rest.
+  const position = el.style.position;
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  const er = el.getBoundingClientRect();
+  const panes = panesOf(el);
+  const bases = panes.map((p) => {
+    const r = p.getBoundingClientRect();
+    return { left: r.left - er.left - el.clientLeft + el.scrollLeft, top: r.top - er.top - el.clientTop + el.scrollTop, width: p.offsetWidth, height: p.offsetHeight };
+  });
+  // A neighbour one whole slot away (the part and how far its slide shows past it), each space as its own page: as
+  // much room between it and this space as this space has to the slot's edges, never less than SWIPE_GAP (moving
+  // parts as wide as the part, or wider: their shadows).
+  const bleed = bleedOf(el);
+  const span = bases.length ? Math.max(...bases.map((b) => b.left + b.width)) - Math.min(...bases.map((b) => b.left)) : 0;
+  const width = Math.max(er.width + (bleed?.left ?? 0) + (bleed?.right ?? 0), span ? span + SWIPE_GAP : 0) || 1;
+  const slot = { el, panes, bases, bleed, width, position, overflow: el.style.overflow, clip: el.style.clipPath };
+  // The neighbours sit outside it until they slide in: cut at its edges, or as far past them as the theme says
+  // (`--m-swipe-bleed`: a sidebar drawn straight on the window's ground, its slot reaching the window's edge and the
+  // page card, the rows otherwise cut short of them, an empty strip each side).
+  if (bleed) el.style.clipPath = `inset(0px ${-bleed.right}px 0px ${-bleed.left}px)`;
+  else el.style.overflow = 'clip';
+  return slot;
+}
+
+export function closeSlot({ el, position, overflow, clip }: SwipeSlot) {
+  el.style.overflow = overflow;
+  el.style.clipPath = clip;
+  el.style.position = position;
+}

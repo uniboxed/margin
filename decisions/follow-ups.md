@@ -100,3 +100,8 @@ Things to revisit. Remove an item once it's done.
 - **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
   ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
   them back in place, and stay open. To decide.
+- **Small things left of a switch between spaces** (seen frame by frame, decisions/2026-12-27-the-next-space-in-its-own-theme.md): from
+  Settings to an app, "Opening …" is white for two frames before the app fades in (within one theme too); from an empty space with no
+  background to a split in another theme, the line between the panes has its colour at once, not with the slide; to a split, a 1 px line at that
+  gap's left edge stays 0.2 s after the landing; a swipe to a space with Settings in front, turned back within half a second, shows Settings
+  once more for a frame.
