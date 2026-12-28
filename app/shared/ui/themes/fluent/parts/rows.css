@@ -26,7 +26,8 @@
 .arcadia.fluent:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: calc(var(--k-gap) / -2) 0 100%; }
 .arcadia.fluent:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) / -2); }
 .fluent .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); color: var(--muted); }
-.fluent .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: linear-gradient(var(--accent), var(--accent)) 0 50% / 3px 16px no-repeat, var(--active); font-weight: var(--k-active-weight); }
+.fluent .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: linear-gradient(var(--accent), var(--accent)) 0 50% / 3px 16px no-repeat, var(--active); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
+.fluent .margin-sidebar :is(.tab, .pin).active :is(.icon, .row-sound) { color: inherit; }
 .fluent .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); }
 .fluent .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
 .fluent .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
@@ -47,10 +48,10 @@
 .arcadia.fluent .folder-icon .w-folder { position: absolute; inset: -1px; width: calc(var(--k-icon) + 2px); height: calc(var(--k-icon) + 2px); }
 .fluent .w-folder path { stroke: none; }
 .fluent .w-folder .fold-tab { fill: light-dark(#e8a21c, #dd9a1a); }
-.fluent .w-folder .fold-shut { fill: light-dark(#ffcf4b, #ffcb45); }
-.fluent .w-folder .fold-ajar { fill: light-dark(#ffd968, #ffd564); opacity: 0; }
-.fluent .folder.open .w-folder .fold-shut { opacity: 0; }
-.fluent .folder.open .w-folder .fold-ajar { opacity: 1; }
+.fluent .w-folder .fold-front { fill: light-dark(#ffcf4b, #ffcb45); }
+.fluent .w-ajar .fold-front { fill: light-dark(#ffd968, #ffd564); }
+.fluent .folder-icon .w-ajar, .fluent .folder.open .w-shut { opacity: 0; }
+.fluent .folder.open .w-ajar { opacity: 1; }
 .fluent .folder-mark { position: absolute; inset: 6px 0 0; width: auto; height: auto; display: grid; place-items: center; font: 9px/10px var(--k-font); color: #5a3c00; }
 .arcadia.fluent .margin-sidebar .folder svg.folder-chevron { flex: none; width: 13px; height: 13px; margin-right: 1px; color: var(--muted); transition: transform var(--w-fast) var(--w-in); }
 .arcadia.fluent .margin-sidebar .folder.open svg.folder-chevron { transform: rotate(180deg); }

@@ -42,33 +42,41 @@
 .arcadia.fluent .window-button:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -3px; }
 .arcadia.fluent .window-button:focus-visible svg { outline: 0; }
 
-/* Out over the page: a flyout's head. The pane's button and the window's, then Back, Forward and Reload beside the address,
-   then the spaces. */
+/* Out over the page: a flyout's head. The pane's button and the window's cells (a drag between them moves the window), then
+   Back, Forward and Reload beside the address, then the spaces. */
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
-  flex: none; display: grid; grid-template: 32px 40px auto / repeat(3, auto) minmax(0, 1fr) auto; align-items: center; column-gap: 0; row-gap: 4px;
+  container-type: inline-size; flex: none; display: grid; grid-template: 32px auto auto / repeat(3, 32px) minmax(0, 1fr) auto; align-items: center; gap: 4px 0;
   margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad);
 }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip > .top { display: contents; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .w-drag { display: none; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { grid-area: 1 / 1 / 2 / -1; width: auto; height: 100%; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { position: relative; right: auto; z-index: 1; grid-area: 1 / 1; width: 34px; height: 30px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { z-index: 1; grid-area: 1 / 1 / 2 / -1; justify-self: end; margin-right: calc(-1 * var(--pad)); overflow: hidden; border-radius: 0 var(--float-radius) 0 0; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { grid-area: 1 / 2 / 2 / 5; width: auto; height: 100%; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { position: relative; right: auto; grid-area: 1 / 1; width: 32px; height: 30px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { grid-area: 1 / 5; margin-right: calc(-1 * var(--pad)); overflow: hidden; border-radius: 0 var(--float-radius) 0 0; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-button { width: 38px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { grid-row: 2; width: 32px; height: 34px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { grid-row: 2; width: 32px; height: 32px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 2 / 4 / 3 / -1; min-width: 0; margin-left: 4px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { grid-area: 3 / 1 / 4 / 5; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { grid-area: 3 / 5; width: 32px; height: 32px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { grid-area: 3 / 1 / 4 / -1; margin: 0 34px 0 0; height: 36px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { grid-area: 3 / 1 / 4 / -1; justify-self: end; width: 32px; height: 32px; }
+@container (max-width: 216px) {
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 3 / 1 / 4 / -1; margin: 0; }
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip :is(.spaces, .add) { grid-row: 4; }
+}
+/* On the right the pane's button is by the window's edge there, the cells before it. */
+.arcadia.fluent[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .toggle-icon { scale: -1 1; }
+
 /* A window as narrow as the pane (a tile beside another app's): two rows, the spaces between the pane's button and the window's
-   cells, the address under them. */
+   cells, then the address after Back, Forward and Reload. */
 @media (max-width: 620px) {
   .arcadia.fluent { --k-strip: 84px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { display: grid; grid-template: 40px 40px / repeat(3, 34px) minmax(0, 1fr) auto auto; gap: 0; align-items: center; padding: 0 0 4px 5px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip :is(.w-drag, .spacer) { grid-area: 1 / 2 / 2 / 5; min-width: 0; width: 100%; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { grid-area: 1 / 1; width: 34px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { z-index: 1; grid-area: 1 / 2 / 2 / 5; justify-self: start; max-width: 100%; margin: 0; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { grid-area: 1 / 5; width: 32px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { grid-area: 1 / 6; margin: 0; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex-wrap: wrap; align-content: flex-start; gap: 4px 0; padding: 0 0 4px 5px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { display: none; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { width: 34px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces { flex: 20 1 0; max-width: max-content; min-width: 34px; height: 38px; margin: 0; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { width: 30px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { margin: 0; }
   .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-button { width: 34px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { grid-row: 2; width: 34px; }
-  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 2 / 4 / 3 / 7; min-width: 0; margin: 0 6px 0 4px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar ~ .w-drag { order: 10; flex: 0 0 100%; height: 0; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 11; width: 34px; height: 32px; }
+  .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 12; flex: 1 1 0; min-width: 60px; margin: 0 6px 0 4px; }
 }
