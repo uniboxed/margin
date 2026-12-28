@@ -28,6 +28,9 @@
 @container (max-width: 258px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-play ~ .b-books ~ .b-clock { display: none; } }
 @container (max-width: 198px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-play:has(~ .b-books) { display: none; } }
 @container (max-width: 172px) { .beos .b-tray .b-play, .beos .b-tray .b-clock { display: none; } .beos .b-tray > button { width: 24px; } }
+/* (The narrowest: what's coming down is in the Library as well.) */
+@container (max-width: 158px) { .arcadia.beos:not([m-page-toolbar]) .b-tray .b-down:has(~ .b-books) { display: none; } }
+@container (max-width: 131px) { .arcadia.beos:not([m-page-toolbar]) .b-tray > button { width: 22px; } }
 .beos .receiving { position: absolute; left: 4px; right: 4px; bottom: 1px; height: 4px; overflow: hidden; background: var(--b-l4); }
 .beos .receiving::before { content: ""; position: absolute; inset: 1px; background: var(--b-status); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
 .beos .receiving.unsure::before { inset: 0 0 0 -21px; transform: none; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: beos-pole 900ms linear infinite; }
