@@ -2831,7 +2831,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { left: auto; right: var(--beside); }
 /* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
-.arcadia[m-sidebar-fixed] .notice { inset: 48px 0 auto; width: auto; }
+.arcadia[m-sidebar-fixed] .notice { --beside: 0px; top: 48px; }
 .arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
