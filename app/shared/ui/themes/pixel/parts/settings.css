@@ -8,9 +8,9 @@
 .pixel .settings-category { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 8px 0 22px; border: 0; border-radius: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: default; }
 .pixel .settings-category::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .settings-category:hover { background: var(--k-hover); }
-.pixel .settings-category:hover::before { visibility: visible; opacity: .38; }
+.pixel .settings-category:hover::before { visibility: inherit; opacity: .38; }
 .pixel .settings-category.selected { background: var(--k-active); }
-.pixel .settings-category.selected::before { visibility: visible; opacity: 1; }
+.pixel .settings-category.selected::before { visibility: inherit; opacity: 1; }
 .pixel .settings-category:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pixel .category-icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
 .pixel .category-icon svg.k-i { width: 18px; height: 18px; }

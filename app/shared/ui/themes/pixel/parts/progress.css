@@ -14,8 +14,8 @@
 .pixel .gesture::before { content: ""; position: absolute; inset: 0; background: var(--k-select); transform: scaleY(var(--g)); transform-origin: 50% 100%; }
 .pixel .gesture svg.k-i { position: relative; width: 24px; height: 24px; }
 .pixel .gesture.pull { top: 14px; left: calc(50% - 18px); transform: translateY(calc((var(--g) - 1) * 40px)); }
-.pixel .gesture.swipe.back { left: 14px; top: calc(50% - 18px); transform: translateX(calc((var(--g) - 1) * 44px)); }
-.pixel .gesture.swipe.forward { right: 14px; top: calc(50% - 18px); transform: translateX(calc((1 - var(--g)) * 44px)); }
+.pixel .gesture.swipe.back { left: 14px; top: calc(50% - 18px); transform: translateX(calc((var(--g) - 1) * 32px)); }
+.pixel .gesture.swipe.forward { right: 14px; top: calc(50% - 18px); transform: translateX(calc((1 - var(--g)) * 32px)); }
 .pixel .gesture.swipe.forward svg.k-i { scale: -1 1; }
 .pixel .gesture.armed { color: #fff; }
 .pixel .gesture.armed::before { background: var(--plate); }

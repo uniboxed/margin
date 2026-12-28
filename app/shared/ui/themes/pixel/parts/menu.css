@@ -17,7 +17,7 @@
 .pixel .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 10px; margin: 0 0 0 14px; background: currentColor; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px); }
 .pixel .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--k-surface-muted); }
 .pixel m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .pixel m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .pixel m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
-.pixel m-menu .menu-item[aria-expanded=true]:not([m-hover-away])::before, .pixel m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert)::before, .pixel m-menu[m-keyboard] .tab-menu .menu-item:focus::before { visibility: visible; }
+.pixel m-menu .menu-item[aria-expanded=true]:not([m-hover-away])::before, .pixel m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert)::before, .pixel m-menu[m-keyboard] .tab-menu .menu-item:focus::before { visibility: inherit; }
 .pixel m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--accent) 24%, var(--k-select)); }
 .pixel .tab-menu .menu-item.danger { color: light-dark(#b0133a, #ff8fa8); }
 .pixel .tab-menu .menu-item.danger::before { background: currentColor; }
@@ -36,7 +36,7 @@
 }
 @media (prefers-contrast: more) { .pixel .tab-menu .menu-keys { color: inherit; } }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel m-menu .tab-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(3); }
+  .pixel m-menu .tab-menu { transform-origin: 50% 0; animation: pixel-open 80ms steps(3, start); }
   .pixel m-menu[m-creation] .tab-menu { transform-origin: 50% 100%; }
   .pixel m-menu[m-closing] .tab-menu { animation: pixel-hide 60ms steps(2) both; }
 }

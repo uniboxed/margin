@@ -1,7 +1,7 @@
 /* Split View: screens side by side, each in its own edge; the one with the keys held in the accent; the way between them
    three dots to take hold of. */
 .pixel { --m-split-gap: 12px; }
-.pixel m-pane { border-radius: 0; box-shadow: var(--edge); --m-pane-ground: var(--frame); }
+.pixel m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); }
 .pixel m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 .pixel m-divider { background: var(--frame); }
 .pixel m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 10px); width: 4px; height: 20px; background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 8px); opacity: .5; }

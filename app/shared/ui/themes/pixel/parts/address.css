@@ -7,7 +7,7 @@
 .pixel .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .margin-sidebar .address .hint { color: var(--muted); }
 .pixel .margin-sidebar .address-tools { position: absolute; top: 4px; right: 4px; display: flex; visibility: hidden; }
-.pixel .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.pixel .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: inherit; }
 .pixel .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 58px; }
 .pixel .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: var(--address-fg); }
 .pixel .margin-sidebar .address-tool:not(.inert):hover { background: var(--hover); }

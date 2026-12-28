@@ -9,4 +9,4 @@
 .pixel .release-card:is(:hover, :focus-within, :focus-visible) .release-controls { display: grid; }
 .pixel .release-controls button { height: 28px; padding: 0 8px 2px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); color: inherit; opacity: .6; }
 .pixel .release-controls .restart { background: var(--plate); color: #fff; }
-@media (prefers-reduced-motion: no-preference) { .pixel .release-controls { animation: pixel-show 90ms steps(2); } }
+@media (prefers-reduced-motion: no-preference) { .pixel .release-controls { animation: pixel-show 90ms steps(2, start); } }

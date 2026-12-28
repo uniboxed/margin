@@ -32,7 +32,7 @@
 .pixel .launcher .archive-row { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 24px; color: inherit; }
 .pixel .launcher .archive-row::before { content: ""; position: absolute; left: 8px; top: 9px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .launcher .archive-row:is(:hover, :focus-visible) { background: var(--k-hover); }
-.pixel .launcher .archive-row:is(:hover, :focus-visible)::before { visibility: visible; }
+.pixel .launcher .archive-row:is(:hover, :focus-visible)::before { visibility: inherit; }
 .pixel .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; }
 .pixel .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .launcher .archive-row .when { flex: none; color: var(--muted); }

@@ -11,4 +11,4 @@
 .pixel .notice button.danger:hover { background: #960e30; }
 .pixel .notice button:active { padding: 5px 12px 2px; box-shadow: none; }
 .pixel .notice button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) { .pixel .notice { transform-origin: 50% 0; animation: pixel-open 100ms steps(3); } }
+@media (prefers-reduced-motion: no-preference) { .pixel .notice { transform-origin: 50% 0; animation: pixel-open 100ms steps(3, start); } }

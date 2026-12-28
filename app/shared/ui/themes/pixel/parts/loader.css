@@ -34,17 +34,14 @@
 .pixel > m-page-picture { background: var(--frame); }
 .pixel > m-page-picture > [m-picture-label] { padding: 6px 14px; border-radius: 0; background: var(--k-surface); box-shadow: var(--rimmed), var(--lift); color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
 /* A pane of a split opening. */
-.pixel m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 40px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; background: var(--k-page); color: var(--load-fg); font: 15px/20px var(--k-font); }
+.pixel m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 60px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; background: var(--k-page); color: var(--load-fg); font: 15px/20px var(--k-font); }
 .pixel m-pane-loader > img[m-pane-icon] { grid-area: mark; align-self: start; width: 32px; height: 32px; }
-.pixel m-pane-loader > m-pane-spinner { grid-area: mark; align-self: end; position: relative; width: 56px; height: 4px; border: 0; border-radius: 0; overflow: hidden; background: var(--slot); }
-.pixel m-pane-loader:not([m-with-icon]) > m-pane-spinner { align-self: center; }
-.pixel m-pane-loader > m-pane-spinner::after { content: ""; position: absolute; left: 0; top: 0; width: 16px; height: 4px; background: var(--accent); }
+.pixel m-pane > m-pane-loader::before { content: ""; grid-area: mark; align-self: end; width: 56px; height: 12px; margin-bottom: 2px; background: var(--slot); box-shadow: var(--edge), inset 0 3px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); }
+.pixel m-pane-loader > m-pane-spinner { grid-area: mark; align-self: end; width: 8px; height: 8px; margin: 0 44px 4px 0; border: 0; border-radius: 0; background: var(--accent); }
 .pixel m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
 .pixel m-pane-unopened { background: var(--k-page); color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
 @media (prefers-reduced-motion: no-preference) {
   .pixel > m-startup::after { animation: pixel-meter 800ms steps(5, jump-none) infinite; }
-  .pixel m-pane-loader > m-pane-spinner { animation: none; }
-  .pixel m-pane-loader > m-pane-spinner::after { animation: pixel-pane 800ms steps(5, jump-none) infinite; }
+  .pixel m-pane-loader > m-pane-spinner { animation: pixel-meter 800ms steps(5, jump-none) infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .pixel m-pane-loader > m-pane-spinner { animation: none; } }
-@keyframes pixel-pane { to { transform: translateX(40px); } }

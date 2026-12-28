@@ -19,7 +19,7 @@
 .pixel .palette .result { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 10px 0 24px; }
 .pixel .palette .result[role="option"]::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
 .pixel .palette .result[aria-selected="true"] { background: var(--k-select); color: var(--k-select-fg); }
-.pixel .palette .result[aria-selected="true"]::before { visibility: visible; }
+.pixel .palette .result[aria-selected="true"]::before { visibility: inherit; }
 .pixel .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
 .pixel .palette .result.disabled > * { opacity: .45; }
 .pixel .palette .result.empty { padding: 0 8px; color: var(--k-surface-muted); }
@@ -59,5 +59,5 @@
 .pixel[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 @media (prefers-reduced-motion: no-preference) {
   .pixel .px-more { animation: pixel-blink 1s steps(1) infinite; }
-  .pixel .palette .search { animation: pixel-open 100ms steps(3); }
+  .pixel .palette .search { animation: pixel-open 100ms steps(3, start); }
 }

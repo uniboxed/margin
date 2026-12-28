@@ -7,8 +7,8 @@
 .pixel .margin-sidebar .pins:not(.expanded, .m-drop-end), .pixel .margin-sidebar .pins:not(.has) { display: none; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad) 0 20px; border-radius: 0; background: var(--row, none); font-size: var(--k-size); line-height: 20px; outline: none; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row)::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
-.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row):hover::before { visibility: visible; opacity: .38; }
-.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).active::before { visibility: visible; opacity: 1; }
+.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row):hover::before { visibility: inherit; opacity: .38; }
+.pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).active::before { visibility: inherit; opacity: 1; }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--k-active); color: var(--k-fg); }
 .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--k-behind); }
 .pixel .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
@@ -17,8 +17,8 @@
 @media (prefers-contrast: more) {
   .pixel .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 2px solid currentColor; outline-offset: -2px; }
 }
-/* Several chosen: marked as a party is, each with a line of the accent. */
-.pixel .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--accent) 16%, var(--win)); box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); }
+/* Several chosen: each in a box of the accent. */
+.pixel .margin-sidebar :is(.tab, .pin)[m-selected] { --row: color-mix(in srgb, var(--accent) 16%, var(--win)); outline: 2px solid color-mix(in srgb, var(--accent) 70%, var(--win)); outline-offset: -2px; }
 .pixel .margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) { --row: color-mix(in srgb, var(--accent) 30%, var(--win)); }
 @media (prefers-contrast: more) { .pixel .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; } }
 
@@ -40,7 +40,7 @@
 .pixel .margin-sidebar .icon svg.k-i { width: 15px; height: 15px; }
 .pixel .margin-sidebar .icon:hover { background: var(--k-press); }
 .pixel .margin-sidebar .icon:active svg { transform: translateY(2px); }
-.pixel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
+.pixel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: inherit; }
 .pixel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .pixel .margin-sidebar :is(.icon, .row-sound, .clear):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
 
@@ -83,7 +83,7 @@
 .pixel .margin-sidebar .pin-hint { position: absolute; left: 44px; right: 8px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; line-height: 12px; color: var(--k-muted); visibility: hidden; pointer-events: none; }
 .pixel .margin-sidebar .pin-hint .apart, .pixel[m-command] .margin-sidebar .pin-hint .back { display: none; }
 .pixel[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
-.pixel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.pixel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: inherit; }
 .pixel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon) { visibility: hidden; }
 .pixel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { translate: 0 -6px; }
 .pixel .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 8px; }
@@ -91,9 +91,9 @@
 /* A split: its panes in slots side by side in one row. */
 .pixel .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: var(--k-row); padding: 0 4px 0 18px; border-radius: 0; background: var(--row, none); font-size: var(--k-size); line-height: 20px; }
 .pixel .split-row::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--tip); clip-path: var(--point); visibility: hidden; }
-.pixel .split-row:hover::before { visibility: visible; opacity: .38; }
+.pixel .split-row:hover::before { visibility: inherit; opacity: .38; }
 .pixel .split-row.active { --row: var(--k-active); color: var(--k-fg); }
-.pixel .split-row.active::before { visibility: visible; opacity: 1; }
+.pixel .split-row.active::before { visibility: inherit; opacity: 1; }
 .pixel .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; height: calc(var(--k-row) - 8px); padding: 0 5px; border-radius: 0; box-shadow: inset 0 0 0 2px var(--k-line); container-type: inline-size; outline: none; }
 .pixel .split-row.active .split-pane-btn { background: var(--win); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, var(--win)); }
 .pixel .split-row.active .split-pane-btn.active { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -105,7 +105,7 @@
 .pixel .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 12px; height: 12px; }
 .pixel .split-pane-btn > .apart, .pixel[m-option] .split-pane-btn > .close { display: none; }
 .pixel[m-option] .split-pane-btn > .apart { display: grid; }
-.pixel .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.pixel .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
 .pixel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 16px; }
 @container (max-width: 56px) {
   .pixel .split-pane-btn > .title { display: none; }
@@ -120,7 +120,7 @@
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost, .m-drop-into), .pixel.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .pixel.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin, .new-tab-row):hover:not(.active, .m-drop-before, .m-drop-after)::before { visibility: hidden; }
 .pixel.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
-.pixel .margin-sidebar .m-drop-before.m-drop-before::before, .pixel .margin-sidebar .m-drop-after.m-drop-after::after { content: ""; position: absolute; z-index: 1; visibility: visible; opacity: 1; left: 0; right: 0; width: auto; top: -1px; bottom: auto; height: 2px; clip-path: none; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
+.pixel .margin-sidebar .m-drop-before.m-drop-before::before, .pixel .margin-sidebar .m-drop-after.m-drop-after::after { content: ""; position: absolute; z-index: 1; visibility: inherit; opacity: 1; left: 0; right: 0; width: auto; top: -1px; bottom: auto; height: 2px; clip-path: none; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
 .pixel .margin-sidebar .m-drop-after.m-drop-after::after { top: auto; bottom: -1px; }
 .pixel .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 2px; background: repeating-linear-gradient(90deg, var(--drop) 0 4px, transparent 4px 6px); pointer-events: none; }
 .pixel .margin-sidebar .tabs.m-drop-into { box-shadow: 0 0 0 2px var(--drop); }

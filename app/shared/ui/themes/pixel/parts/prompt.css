@@ -14,10 +14,10 @@
 .pixel .prompt-actions button:is(:hover, :focus-visible) { background: var(--k-select); }
 .pixel .prompt-actions button:active { background: color-mix(in srgb, var(--accent) 24%, var(--k-select)); }
 .pixel .prompt-actions button:is(:hover, :focus), .pixel .prompt-actions:not(:hover, :focus-within) button.primary, .pixel .prompt-actions:not(:hover, :focus-within, :has(.primary)) button:first-child { background: var(--k-select); }
-.pixel .prompt-actions button:is(:hover, :focus)::before, .pixel .prompt-actions:not(:hover, :focus-within) button.primary::before, .pixel .prompt-actions:not(:hover, :focus-within, :has(.primary)) button:first-child::before { visibility: visible; }
+.pixel .prompt-actions button:is(:hover, :focus)::before, .pixel .prompt-actions:not(:hover, :focus-within) button.primary::before, .pixel .prompt-actions:not(:hover, :focus-within, :has(.primary)) button:first-child::before { visibility: inherit; }
 .pixel .prompt-actions:hover button:focus:not(:hover) { background: none; }
 .pixel .prompt-actions:hover button:focus:not(:hover)::before { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel .px-dialogue { transform-origin: 50% 0; animation: pixel-open 100ms steps(3); }
-  .pixel .prompt-actions { transform-origin: 50% 0; animation: pixel-open 80ms steps(3) 60ms backwards; }
+  .pixel .px-dialogue { transform-origin: 50% 0; animation: pixel-open 100ms steps(3, start); }
+  .pixel .prompt-actions { transform-origin: 50% 0; animation: pixel-open 80ms steps(3, start) 60ms backwards; }
 }

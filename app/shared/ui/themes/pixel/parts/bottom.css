@@ -49,4 +49,4 @@
 .pixel .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; color: var(--k-surface-muted); text-overflow: ellipsis; }
 .pixel .margin-sidebar .tip-keys { display: flex; gap: 4px; }
 .pixel .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; background: var(--key); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); font-size: 15px; line-height: 16px; }
-.pixel .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.pixel .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: inherit; transition: visibility 0s linear 470ms; }

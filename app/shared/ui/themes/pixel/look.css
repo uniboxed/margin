@@ -44,6 +44,7 @@
   --lift: 4px 6px 0 2px var(--float-shade);
   --k-shadow: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink), 4px 6px 0 2px var(--float-shade);
   --k-active-shadow: none;
+  --pane-shadow: var(--edge);
   /* A key to press: its face, a lip of 3 pt under it that goes when it's down. */
   --key: light-dark(#f1e9d6, #2c2866);
   --key-lip: inset 0 -3px 0 light-dark(rgb(43 35 64 / 16%), rgb(0 0 0 / 34%));
@@ -107,7 +108,8 @@
 .arcadia.pixel :is(input, textarea)::selection { background: var(--accent); color: var(--on-accent); }
 
 @keyframes pixel-blink { 50% { opacity: 0; } }
-/* A window comes: from three dots above, never scaled, so what's in it is where it will be from its first frame. */
+/* A window comes: from three dots above, never scaled, and seen at once (`steps(3, start)`), so what's in it can be
+   pressed from its first frame. */
 @keyframes pixel-open { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes pixel-show { from { opacity: 0; } }
 @keyframes pixel-hide { to { opacity: 0; } }

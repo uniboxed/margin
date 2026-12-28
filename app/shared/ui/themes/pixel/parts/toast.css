@@ -6,7 +6,7 @@
 .pixel .px-got .px-ink { fill: light-dark(#2b2340, #0b0a1e); }
 .pixel .px-lit { fill: #ffec27; }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel .toast-pill { transform-origin: 50% 0; animation: pixel-open 100ms steps(3); }
+  .pixel .toast-pill { transform-origin: 50% 0; animation: pixel-open 100ms steps(3, start); }
   .pixel .px-got { animation: pixel-got 480ms steps(1) 120ms; }
 }
 @keyframes pixel-got { 0% { transform: translateY(-4px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(-4px); } 75% { transform: translateY(0); } }
