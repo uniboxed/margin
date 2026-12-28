@@ -70,7 +70,8 @@ Things to revisit. Remove an item once it's done.
   ⌘-click still show that browser's own window for about 0.2 s, and in Brave bring its last windows back
   (decisions/2026-12-27-a-pages-new-tab-in-chromium.md). Any other new tab no longer does.
 - **The browser's own window at ⌘,**: seen for about 50 ms before its settings are in Margin's small one (Brave, 2026-12-27; Chrome's way is the same).
-- **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
+- **The browser's find bar (⌘F) half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27): seen through Margin's toolbar since
+  2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
@@ -104,8 +105,6 @@ Things to revisit. Remove an item once it's done.
   (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
-- **A preview card closes in the panel's colour, not its page's** (decisions/2026-12-27-the-preview-card-without-a-bar.md): a dark page's
-  turns light for the 0.15 s it takes. The extension would have to say the card's colour, as it does a tab's (`toolbarTint`).
 - **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
   ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
   them back in place, and stay open. To decide.

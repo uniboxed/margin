@@ -470,8 +470,10 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const stop = ['nav.stop', 'nav.reloadOrStop'];
   // Margin's own bar over a quick window (ui/quick-bar.ts, docs/LINK-ROUTING.md): its window's buttons, its field, Open
   // in ⟨space⟩ and its menu.
+  // The window's own buttons, each theme's (themes README "The window's buttons"): the list's `window.minimise` kept.
+  const windowButtons = ['window.minimize'];
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...history, ...pip, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

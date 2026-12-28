@@ -15,8 +15,8 @@
 //   or resizes, and as the page measures again (the sidebar shown or hidden,
 //   another theme). With nothing hosted, its page area is the theme's launcher
 //   (ui/host-app.ts) and nothing of the window is see-through.
-// - Its `chrome`: where the theme draws the window's buttons (the traffic
-//   lights go there) and its drag regions.
+// - Its `chrome`: the theme's drag regions. The window's buttons are the theme's own (`perform`: `window.close`,
+//   `window.minimize`; `window.fullscreen` in a window that can be one), macOS's three out of sight (`syncButtons`).
 // - Where it is: over the display's whole full-screen area, on Margin's own Desktop (`onDesktop`: OwnDesktop.swift; the
 //   Dock, the menu bar and the strip at the top: DesktopLook.swift). On macOS before 27, where nothing is hosted, always in
 //   full screen (decided by Tirth, 2026-11-15, `alwaysFullScreen`): shown only once it's in, asked again at each event that
@@ -422,13 +422,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         content.addSubview(webView)
         panel.contentView = content
         window.locksFullScreen = options.alwaysFullScreen
-        if enteringFirst {
-            window.hideLaunchButtons()
-            setAlpha(0)
-        }
+        window.hideButtons()
+        if enteringFirst { setAlpha(0) }
         window.delegate = self
         // Said, not left to the default (which passes the pointer through fully transparent pixels). The base takes
-        // the mouse only windowed (its buttons, where the panel lets the pointer through: `pointerMoved`).
+        // the mouse only windowed (its edges, a resize: `pointerMoved`).
         window.ignoresMouseEvents = false
         window.acceptsMouseMovedEvents = true
         panel.ignoresMouseEvents = false
@@ -508,7 +506,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         activate("shown (opened by hand, or again)")
         shownKeys()
         keepFront()
-        placeButtons()
+        syncButtons()
         // (Opened again over the app it shows: Margin is the active app now, and nothing else gives that app its keys back.
         // The real Mac, 2026-12-22: typing went nowhere until a click in it.)
         lookBack(looks: Self.openedLooks)
@@ -553,11 +551,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard enteringFirst, !isFullScreen, !isClosed else { return }
         enteringFirst = false
         revealMark = nil
-        push(#"{"type":"windows","list":"# + windowsJSON + "}")
+        sayWindows()
         setAlpha(1)
         isShown = true
         owner?.windowThere()
-        placeButtons()
+        syncButtons()
     }
 
     // Ask for the existing two-frame acknowledgement during the slide if the theme has measured
@@ -645,7 +643,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let b = MarginBackdrop.alpha(below: backdropBelow, window: a) // (see-through until read below the apps)
             if backdrop.alphaValue != b { backdrop.alphaValue = b }
         }
-        if a == 1 { window.restoreLaunchButtons() }
+        if a == 1, isFullScreen { window.restoreButtons() }
     }
 
     // The panel over this window, its child, at its frame and level (what AppKit keeps: in its Space, moving with it,
@@ -2842,27 +2840,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(#"{"type":"measure"}"#)
     }
 
-    // The window's buttons where the theme draws its window controls (AppKit's own place when it draws none).
-    func placeButtons() {
-        if enteringFirst || revealing { return window.hideLaunchButtons() }
-        guard let controls, !isFullScreen,
-              let close = window.standardWindowButton(.closeButton), let mini = window.standardWindowButton(.miniaturizeButton),
-              let zoom = window.standardWindowButton(.zoomButton), let bar = close.superview else { return }
-        let step = mini.frame.minX - close.frame.minX
-        let origins = MarginWindowGeometry.buttonOrigins(controls: controls, button: close.frame.size, step: step > 0 ? step : 20)
-        let height = interfaceFrame.height
-        for (button, origin) in zip([close, mini, zoom], origins) {
-            // Top left in the content (the window) → the button's superview's own coordinates.
-            let inWindow = NSRect(x: origin.x, y: height - origin.y - button.frame.height, width: button.frame.width, height: button.frame.height)
-            let placed = bar.convert(inWindow, from: nil).origin
-            if button.frame.origin != placed { button.setFrameOrigin(placed) }
-        }
+    // macOS's own three buttons: only in its full screen, in the bar it shows at the top edge. A window's are the theme's.
+    func syncButtons() {
+        if isFullScreen, !enteringFirst, !revealing { window.restoreButtons() } else { window.hideButtons() }
     }
 
     // ---- the pointer (Margin's mouse monitors, the window server's coordinates: top left) ----
 
-    // Whether the pointer goes through Margin's panel (to what it hosts) is the core's (`PageCore`: windowed, the
-    // window's buttons are the base's, under the panel where the theme draws its window controls).
+    // Whether the pointer goes through Margin's panel (to what it hosts) is the core's (`PageCore`).
     // The pointer as the last move left it (with whether a button was held): the harness's pointer (its moves are
     // the tests' own); the real one is read from the window server (`NSEvent.mouseLocation`).
     private var lastPointer: (at: CGPoint, buttonsDown: Bool)?
@@ -3279,8 +3264,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private var drawsFullScreen: Bool { isFullScreen || enteringFirst }
     var mode: String { drawsFullScreen ? "fullscreen" : "windowed" }
+    // The one in front, its page's word for its buttons' look: over the display, while Margin or an app it holds is the front
+    // app (of several, the one in use); as a window, while it has the keys.
+    private var inFront: Bool {
+        guard let owner else { return true }
+        if options.onDesktop { return owner.desktop?.away != true && owner.front === self }
+        return drawsFullScreen || window.isKeyWindow || panel.isKeyWindow
+    }
+    private var frontSaid: Bool? // as its page has it: every list says it
     // (The core's: page/push.rs `windows_list`.)
-    var windowsJSON: String { PageCore.windowsList(window: id, fullScreen: drawsFullScreen, focused: window.isKeyWindow || panel.isKeyWindow) }
+    var windowsJSON: String {
+        let front = inFront
+        frontSaid = front
+        return PageCore.windowsList(window: id, fullScreen: drawsFullScreen, focused: front)
+    }
+    func sayWindows() { push(#"{"type":"windows","list":"# + windowsJSON + "}") }
+    func sayFront() { if !isClosed, asked, inFront != frontSaid { sayWindows() } }
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
@@ -3290,9 +3289,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // the Desktop too, so no click goes through it to another app's window behind.)
         window.ignoresMouseEvents = on && !options.onDesktop
         if !on, hosting { owner?.onLeftFullScreen?(self) } // (hosting needs its own Space: HostedSession.swift)
-        push(#"{"type":"windows","list":"# + windowsJSON + "}")
+        sayWindows()
         updatePage()
-        placeButtons()
+        syncButtons()
         keepFront()
         if on {
             askedUnseen = false
@@ -3585,7 +3584,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Out of its window, its page follows the size all the same: laid out at it when it's back.)
         if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
         updatePage()
-        placeButtons()
+        syncButtons()
     }
     func windowDidChangeOcclusionState(_ notification: Notification) {
         visibilityChanged(visible() ? "its window on screen" : "its window hidden")
@@ -3652,7 +3651,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func windowDidMove(_ notification: Notification) { heldInPlace(); if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: false) }; updatePage() }
     func windowWillEnterFullScreen(_ notification: Notification) {
-        if enteringFirst { window.hideLaunchButtons() }
+        if enteringFirst { window.hideButtons() }
         willEnterAt = Date()
         StartTrace.mark("macOS's slide begins (will enter full screen)")
     }
@@ -3667,11 +3666,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func windowWillExitFullScreen(_ notification: Notification) { if hosting { owner?.onLeavingFullScreen?(self) } }
     func windowDidExitFullScreen(_ notification: Notification) { willEnterAt = nil; fullScreenChanged(false); attachPanel("out of full screen") }
     func windowDidBecomeKey(_ notification: Notification) {
-        owner?.becameKey(self); keepFront(); placeButtons()
+        owner?.becameKey(self); keepFront(); syncButtons(); sayFront()
         tryFullScreen("its window key")
     }
     func windowDidBecomeMain(_ notification: Notification) { keepFront(); tryFullScreen("its window main") }
-    func windowDidResignKey(_ notification: Notification) { placeButtons() }
+    func windowDidResignKey(_ notification: Notification) { syncButtons(); sayFront() }
     func windowWillClose(_ notification: Notification) { owner?.closed(self) }
 
     // Closed by its close button (or Close Window) while it hosts: only this window goes, Margin keeps running, the
@@ -3719,6 +3718,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .source(let type): ask(type, [:])
         case .newWindow: _ = owner?.openNew(from: self)
         case .closeWindow: closeByPerson()
+        case .minimize: minimize()
         }
     }
 
@@ -3727,6 +3727,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func closeByPerson() {
         Diagnostics.note("Margin's window \(id): Close Window")
         if windowShouldClose(window) { window.close() }
+    }
+
+    // Put away, the person back where they were, Margin a click away in the Dock. Over the display (its look always): as Hide
+    // Margin does it, all it holds with it, its window on a Desktop of its own never one of the Dock's. As a window: into the Dock.
+    private(set) var minimized: [String] = [] // (which way; the tests')
+    func minimize() {
+        let hides = options.onDesktop || isFullScreen
+        Diagnostics.note("Margin's window \(id): Minimize (\(hides ? "Margin hidden" : "into the Dock"))")
+        minimized.append(hides ? "hidden" : "dock")
+        if minimized.count > 20 { minimized.removeFirst() }
+        guard !options.harness else { return } // (a test's window never leaves its place)
+        if hides { owner?.hide() } else { window.miniaturize(nil) }
     }
 
     // ---- the page ----
@@ -3860,7 +3872,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
-        return core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, texts: [
+        return core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, windowLook: !options.alwaysFullScreen, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
@@ -3869,13 +3881,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private static let toolbarAX = SafariChromeAX()
     private var toolInFlight = false
     private var toolHandoff: Int?
+    private var sharing: PageShare? // (its menu, while it's open)
 
     // The click and the menu closing both normally raise the hosted page. A
     // native tool takes the keyboard itself. Cancel only pending hand-backs
     // from before this request, including one scheduled on Space return.
     func pageWillSendTool(_ payload: JSONObject) {
-        guard let hosted, pageState == .shown, let action = payload["action"] as? String,
-              let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return }
+        guard let hosted, pageState == .shown, let action = payload["action"] as? String else { return }
+        // (Share's menu is Margin's own: the keys stay for it.)
+        if action != "share" { guard let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return } }
         pressGeneration &+= 1
         backLook += 1
         toolHandoff = pageWantsKeyboard ? hosted : nil
@@ -3885,7 +3899,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // including a split's secondary pane. Never copy a card thumbnail or send image bytes into theme DOM.
     private func pageTool(_ payload: JSONObject) async -> JSONObject {
         let unavailable: JSONObject = ["ok": true, "result": false]
-        guard !toolInFlight, let session = (owner?.source as? LibraryWindowSource)?.session,
+        // (Another one of these under way: no error, that one goes on.)
+        guard !toolInFlight else { return ["ok": true, "result": "busy"] }
+        guard let session = (owner?.source as? LibraryWindowSource)?.session,
               let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
               let open = session.open[item], let profile = open.profile, let target = session.engine.target(ofWindow: session.engine.shownWindow ?? 0), target.id == open.host, target.copyWindow != nil,
               let action = payload["action"] as? String, let url = payload["url"] as? String,
@@ -3900,7 +3916,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard current() else { return unavailable }
         toolInFlight = true
         defer { toolInFlight = false }
-        if action == "screenshot" {
+        if action == "share" {
+            guard let box = PageShare.box(payload["at"]), !options.harness, !PrivateCalls.inTests else { return unavailable }
+            let share = PageShare(address, title: String((payload["title"] as? String ?? "").prefix(300))) { [weak self] in
+                guard let self else { return }
+                sharing = nil
+                if appActive() { keysBack("the share menu closed") } // (else what was picked is in front)
+            }
+            sharing = share
+            activate("the share menu")
+            share.show(under: box, of: webView)
+            return ["ok": true, "result": true]
+        }
+        // (Its words are read from the same picture.)
+        if action == "screenshot" || action == "text" {
             guard let window = target.itemPage == nil ? session.safariWindows[SafariKey(profile, open.host.safariRole)] : session.engine.copyWindow(of: number),
                   let tabId = session.safariTabs[item] else { return unavailable }
             let answer = await session.links.request(profile: profile, "hostPicture", [
@@ -3908,10 +3937,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             ])
             guard answer.error == nil, let result = answer.result, result["screenshot"] as? Bool == true,
                   let data = result["data"] as? String, current(), session.safariTabs[item] == tabId,
-                  let image = Self.toolbarImage(data), !PrivateCalls.inTests else { return unavailable }
+                  let picture = Self.toolbarPicture(data), !PrivateCalls.inTests else { return unavailable }
             let pasteboard = NSPasteboard.general
+            if action == "text" {
+                guard let lines = await Task.detached(priority: .userInitiated, operation: { PageText.lines(in: picture.bytes) }).value else { return unavailable }
+                guard !lines.isEmpty else { return ["ok": true, "result": "no text"] }
+                pasteboard.clearContents()
+                return ["ok": true, "result": pasteboard.setString(lines.joined(separator: "\n"), forType: .string)]
+            }
             pasteboard.clearContents()
-            return ["ok": true, "result": pasteboard.writeObjects([image])]
+            return ["ok": true, "result": pasteboard.setData(picture.bytes, forType: NSPasteboard.PasteboardType(picture.type))]
         }
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
         if let its = target.itemPage { return ["ok": true, "result": await browserTool(tool, its.browser, profile, item, number, session) { current($0) }] }
@@ -3990,15 +4025,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
-    static func toolbarImage(_ text: String) -> NSPasteboardItem? {
+    // A picture a copy sent, checked: a whole JPEG or PNG.
+    static func toolbarPicture(_ text: String) -> (bytes: Data, type: String)? {
         guard text.utf8.count <= 16 * 1024 * 1024,
               let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
               let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
               let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1,
               CGImageSourceGetStatus(source) == .statusComplete,
               let type = CGImageSourceGetType(source) as String?, type == (prefix.contains("png") ? "public.png" : "public.jpeg") else { return nil }
-        let item = NSPasteboardItem()
-        return item.setData(bytes, forType: NSPasteboard.PasteboardType(type)) ? item : nil
+        return (bytes, type)
     }
 
     // The panel owns the path. The page only supplies an initial name and one of two export formats.
@@ -4318,8 +4353,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let had = self.controls
             self.controls = controls
             panel.dragRegions = drags
-            placeButtons()
-            // (The window's own buttons are the base's while windowed: a press there isn't the panel's.)
+            // (A page that says where macOS's own go: the base's while windowed, a press there isn't the panel's.)
             if had != controls { owner?.paneSceneChanged() }
         case .focus(_, let had):
             // (The core kept the field's word as it read the op: `pageWantsKeyboard` is it now.)
@@ -4360,7 +4394,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             sidebarResizing(on, divider: divider, keep: keep)
         case .haptic(let level):
             hapticTick(level: level)
-        case .ask("window.close", _): DispatchQueue.main.async { [weak self] in self?.closeByPerson() } // (the command bar's Close Window)
+        case .ask("window.close", _): DispatchQueue.main.async { [weak self] in self?.closeByPerson() } // (the theme's button, the command bar's Close Window)
+        case .ask("window.minimize", _): DispatchQueue.main.async { [weak self] in self?.minimize() }
         case .ask(let name, let arg):
             ask(name, arg)
         case .log(let warn, let text):
@@ -5196,6 +5231,7 @@ final class MarginWindows {
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
         usedAt[controller.id] = (usedAt.values.max() ?? 0) + 1
+        for c in controllers { c.sayFront() }
         onKey?(controller.id)
     }
     // Several windows on the Desktop: the one in use on its display is in front, the others lie whole under its base.

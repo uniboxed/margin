@@ -268,6 +268,7 @@ export function installMenus(rt: Rt) {
       const creation = compact && vm.menu.kind === 'add';
       if (compact) {
         s.toggleAttribute('m-creation', creation);
+        s.toggleAttribute('m-below', creation && !rt.ui.menu?.above); // (under its button: a theme's arrow is at its top)
         drawMenuIcons(s, rt.themeInfo.marks);
         let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
@@ -294,7 +295,7 @@ export function installMenus(rt: Rt) {
       const first = !placed;
       placed = key;
       const win = rt.win;
-      const y0 = rt.ui.menu?.above ? vm.menu.y * k - h - (creation ? 16 : 6) : vm.menu.y * k;
+      const y0 = rt.ui.menu?.above ? vm.menu.y * k - h - (creation ? 16 : 6) : vm.menu.y * k + (creation ? 16 : 0);
       const x = Math.max(4, Math.min(vm.menu.x * k + (creation ? 32 - w : 0), win.innerWidth * k - w - 4));
       const y = Math.max(4, Math.min(y0, win.innerHeight * k - h - 4));
       s.style.setProperty('--m-menu-x', `${Math.round(x)}px`);

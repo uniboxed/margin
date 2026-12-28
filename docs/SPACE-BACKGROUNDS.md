@@ -209,7 +209,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
 
   `--space-color` is as today. Every value is a plain colour, checked again with `checkCssValue`.
 - **Corner fill:** `cornerFill` takes an optional `ground` (the runtime's `backgroundAt`): outside the card, a sharp
-  shadow the theme still paints wins (Chicago's edge), then Margin's colour at that point (`rgb(…)`, what
+  shadow the theme still paints wins (Windows 95's edge), then Margin's colour at that point (`rgb(…)`, what
   `fill.rs` reads), then an ancestor's background. The runtime tells the host each time the drawn ground changes
   (`onGround`), and the overlay measures again.
 - **The theme contract** (themes README, "A space's background"): under `[m-background]` a theme stops painting its

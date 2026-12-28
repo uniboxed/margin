@@ -17,7 +17,7 @@ What Tirth asked for (2026-11-25):
   - the switcher's tooltips.
 - The page's depth: Arc's shadow around the page card, and its border, whatever it is.
 - Controls for features Margin doesn't have yet (Boost, Easel, Downloads, the media player, Little Arc) are drawn
-  anyway, inert (Tirth's choice).
+  anyway, inert (Tirth's choice; all of them work or are gone since 2026-12-28, decisions/2026-12-28-no-dead-buttons-over-the-page.md).
 - Arcadia is the theme that changes (Tirth's choice); no new theme.
 
 Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps 1–7 (each's entry in DECISIONS.md,

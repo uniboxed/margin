@@ -93,7 +93,7 @@ for (const [engineName, engine] of ENGINES) {
             }, [title, inPalette] as const);
             const inRow = await cut(false);
             assert.ok(inRow, 'its row draws the whole title');
-            // (De Stijl's newest tabs are blocks: their names on up to three lines.)
+            // (Mondrian's newest tabs are blocks: their names on up to three lines.)
             if ((id as string) === 'blocks') assert.ok(inRow.lines <= 3, `on three lines at most (${inRow.lines})`);
             else {
               assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);

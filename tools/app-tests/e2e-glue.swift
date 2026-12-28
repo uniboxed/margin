@@ -284,6 +284,21 @@ func glueScenario() async {
           && c.webView.window === c.panel && c.activations.isEmpty && !c.window.onADisplay && !c.panel.onADisplay, "\(c.window.frame) \(c.panel.frame)")
   c.toggleFullScreen()
   check("asked to leave its place over the display (⌃⌘F, the page's own ask): refused", c.isFullScreen && c.refusedExits == 1)
+  // The window's buttons on the Desktop: minimize puts all of Margin away (a test's says so only); the third leaves the page
+  // alone on the display, and the sidebar back, there being no window to go to.
+  if let item = MarginMenu.item(.minimize, in: made.menu), let action = item.action, let target = item.target as? MarginMenuTarget { _ = target.perform(action, with: item) }
+  check("Minimize (⌘M) on its Desktop: Margin put away, as Hide Margin does it", c.minimized == ["hidden"], "\(c.minimized)")
+  let whole = c.window.pageRect
+  let named = await js(c.webView, "return document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getAttribute('aria-label')") as? String
+  await pressWindowButton(c, 2, number: 8201)
+  let alone = await until(3) { c.window.pageRect == c.contentFrame }
+  check("its third button: the page alone to the display's edges, its place over the display kept", named == "Enter Full Page" && alone && c.isFullScreen && c.refusedExits == 1,
+        "\(named ?? "none") \(String(describing: c.window.pageRect)) \(c.contentFrame)")
+  if let item = MarginMenu.item(.toggleSidebar, in: made.menu), let action = item.action, let target = item.target as? MarginMenuTarget { _ = target.perform(action, with: item) }
+  let out = await waitJS(c.webView, "const r = document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getBoundingClientRect(); return !!r && r.left > 0 && r.top > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.getAttribute('aria-label') === 'Exit Full Page'")
+  await pressWindowButton(c, 2, number: 8202)
+  let restored = await until(3) { c.window.pageRect == whole }
+  check("... the sidebar out over it by its key, the third button pressed again: as it was", out && restored, "out \(out) \(String(describing: c.window.pageRect)) \(String(describing: whole))")
   check("its menu has no Enter/Exit Full Screen item", !made.menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) })
 
   // ---- the space swipe as Arc's (2026-11-20): the trackpad's phases reach the page; its detent's tick reaches the app ----
@@ -923,8 +938,9 @@ func glueScenario() async {
   let appKeysBefore = shell.hostedKeysRun.count, callsThen = world.calls.count
   for k in ["Meta+KeyM", "Ctrl+Meta+KeyF", "Meta+KeyH"] { keys.press(k) }
   _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 3 }
-  check("app keys: ⌘M, ⌃⌘F, ⌘H in the window Margin hosts: nothing (each would take it out of Margin), Calculator still shown",
-        shell.hostedKeysRun.dropFirst(appKeysBefore).count == 3 && shell.hostedKeysRun.dropFirst(appKeysBefore).allSatisfy { $0.contains("in the window Margin hosts: nothing") }
+  check("app keys: ⌃⌘F, ⌘H in the window Margin hosts: nothing (each would take it out of Margin); ⌘M puts Margin away with it, never the app's window alone; Calculator still shown",
+        shell.hostedKeysRun.dropFirst(appKeysBefore).count == 3 && shell.hostedKeysRun.dropFirst(appKeysBefore).filter { $0.contains("in the window Margin hosts: nothing") }.count == 2
+        && shell.hostedKeysRun.dropFirst(appKeysBefore).contains { $0.contains("Margin's window \(c.id) put away") } && c.minimized.last == "hidden"
         && engine.shown == calculator && session.shown[c.id] == calcItem && !world.calls.dropFirst(callsThen).contains { $0.hasPrefix("close ") || $0.hasPrefix("hide ") }, "\(shell.hostedKeysRun.suffix(3))")
   world.focused[calcPid] = nil
   keys.press("Meta+KeyW")

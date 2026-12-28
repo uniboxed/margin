@@ -203,7 +203,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   log?: (entry: { name: string, arg: any, reason: string }) => void,
   onSwitchSlow?: (slow: boolean) => void,
   onSwitchFailed?: () => void,
-  onPalette?: (what: 'run' | 'close', request?: any) => void,
+  onPalette?: (what: 'run' | 'close', request?: any, split?: boolean) => void,
   onSwitching?: (tabId: number | string | null) => void,
   onSwitchRun?: (run: import('../../../extension/shared/switching.ts').SwitchRun) => void,
   /** How the host opens the palette for its own key and what the UI opens as that key does (Margin.app's overlay: timed
@@ -381,6 +381,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     windowId: windowId(),
     tabId: ownTab(),
     mode: host.mode ?? 'inpage',
+    focused: ui.focused !== false && host.focused !== false,
+    // The window's buttons: a theme's to draw in Margin's own window, the third as its app says (`pageAlone`).
+    windowButtons: !!host.appWindow,
+    windowLook: host.appWindow ? (host.platform as any)?.features?.windowLook === true : undefined,
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
@@ -1767,12 +1771,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (edited) behaviors.editor.save();
       behaviors.themeStore.aim(arg || edited);
     }
+    // (Margin's window covers the display and is never a window: the third button leaves the page alone on it.)
+    if (name === 'window.fullscreen' && now.windowLook === false) return pageAlone(!ui.fullPage);
+    if (name === 'sidebar.toggle' && ui.fullPage) {
+      // (Out of that by the sidebar's own button: kept open from now, as it was before or by the request below.)
+      pageAlone(false);
+      if (viewState(state)?.settings?.sidebarPinnedOpen) return true;
+    }
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
     let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os) : 'plain';
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
+    // (The bar opened for a split's new pane: ⏎ and a click take it there.)
+    if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
     if (way === 'split' && !splitsWithFront()) way = 'plain';
     const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
     // (A new space: the theme chosen for new ones in the theme store, if there is one.)
@@ -1800,13 +1813,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // search row has no key: nothing learned.)
       const picked = items.find((i) => i.id === arg);
       if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
-      const wasNewTab = ui.palette.newTab;
+      const wasNewTab = ui.palette.newTab, split = !!ui.palette.split;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
       const shows = request.kind === 'send' && SHOWS_ANOTHER_TAB.has(request.type) && !opens;
       setUi({ palette: CLOSED_PALETTE, newTabPending: wasNewTab && shows, ...(opens ? { opening: openingFor(request.payload) } : {}) });
       if (wasNewTab && shows) holdNewTab();
       behaviors.palette?.closed(opens);
-      onPalette?.('run', request);
+      onPalette?.('run', request, split);
       if (request.kind === 'local' && request.name === 'palette.command' && request.arg?.[0]?.name === 'selection.run') {
         const group = behaviors.selection.current();
         const step = request.arg[0].arg;
@@ -1899,6 +1912,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return true;
   }
 
+  // The page alone to the display's edges, the sidebar and the frame away (as with both off in Settings, and back as they
+  // were): this window's, never saved.
+  function pageAlone(on: boolean) {
+    behaviors.peek?.reset();
+    setUi({ fullPage: on, sidebar: null });
+    return true;
+  }
+
   let lastToggle: { folderId: string, wasOpen: boolean, at: number } | null = null;
 
   // What a new tab being opened is drawn as: the search's words, or the address
@@ -1936,7 +1957,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({
           // Blank palettes start on the first row. A typed or prefilled
           // address must still honor results that require an explicit choice.
-          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address },
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address, ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
           menu: null, newTabPending: false,
         });
         return true;
@@ -2053,7 +2074,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'menu.open': {
         const box = info?.element?.getBoundingClientRect?.();
         // The space's menu (a button beside its name, at the sidebar's top): the space in front's, under the button.
-        // "add" (the bottom bar's "+"): above it.
+        // "add" (the bottom bar's "+"): above it; under it where a theme has that bar in the window's upper half.
         if (arg === 'preview') {
           if (!ui.peek || ui.peek.littleArc) return false;
           return behaviors.menus.open({ kind: 'preview' }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, {});
@@ -2069,7 +2090,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
           if (!picking) return false;
           return behaviors.menus.open({ kind: 'profile', id: ui.newSpace ? null : ui.editor!.spaceId, profile: picking.profile }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
         }
-        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: box.top } : { x: 0, y: 0 }, { above: true });
+        const above = !box || box.top + box.bottom >= win.innerHeight;
+        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: above ? box.top : box.bottom } : { x: 0, y: 0 }, { above });
       }
       case 'menu.run': return behaviors.menus.run(arg);
       case 'menu.close': behaviors.menus.close(); return true;
@@ -2445,7 +2467,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       else switching.start(tabId, request);
     },
     /** The palette, opened by the host (its key, ⌘T's hand-off, ⌘L address): `newTab`, to choose a new tab. */
-    openPalette: ({ newTab = false, query = '', selectAll = false }: { newTab?: boolean, query?: string, selectAll?: boolean } = {}) => local('palette.open', { newTab, query, selectAll }, null),
+    openPalette: ({ newTab = false, query = '', selectAll = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, split?: boolean } = {}) => local('palette.open', { newTab, query, selectAll, split }, null),
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     get selectingTabs() { return !!behaviors.selection.current(); },
@@ -2471,6 +2493,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     },
     card: {
       show: (peek: unknown, opts?: { into?: boolean, gone?: boolean }) => behaviors.card.show(peek, opts),
+      color: (url: unknown, color: unknown) => behaviors.card.color(url, color),
       openLittleArc: () => behaviors.card.openLittleArc(),
       get open() { return !!ui.peek && !ui.peek.closing; },
     },

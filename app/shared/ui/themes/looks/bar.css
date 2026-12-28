@@ -1,8 +1,8 @@
-/* A bar across the window over the page (De Stijl, Fluent, Adwaita, Carbon, shadcn, Aqua, Aero, Luna, Chicago): Arcadia's own
+/* A bar across the window over the page (blocks, fluent, adwaita, carbon, shadcn, aqua, aero, luna, gray): Arcadia's own
    top row and address, laid out over the window while the sidebar is docked. Hidden, out over the page, or with
    Margin's toolbar over the page on, there's no bar: both are back in the sidebar, as in Arcadia, and the page takes
-   the room. A look says how tall it is (--k-bar), with a title bar over it (--k-caption) and a taskbar at the bottom
-   (--k-foot) if it has them, and where the address starts and ends. */
+   the room. A look says how tall it is (--k-bar), with a title bar over it (--k-caption) if it has one, and where the
+   address starts and ends. A bar across the window's bottom beside it (--k-foot): looks/across.css. */
 .arcadia.look-bar {
   --k-bar: 48px;
   --k-caption: 0px;
@@ -13,7 +13,7 @@
   --k-corners: var(--card-radius);
   --k-pad: 8px;
   --k-btn: 34px;         /* back, forward, reload: each one's room */
-  --k-lead: 0px;         /* the window's buttons, windowed */
+  --k-lead: 67px;        /* the window's buttons */
   /* The bar's first part: the toggle's room, or as wide as the sidebar (the toggle in the window's corner in both, where
      it is with the sidebar hidden too). */
   --k-first: calc(var(--k-pad) + var(--k-lead) + var(--k-btn));
@@ -34,7 +34,6 @@
   --k-drag-w: calc(var(--k-address-x) - var(--k-start) - 8px);
   --k-drag-h: var(--k-top);
 }
-.arcadia.look-bar[data-mode="windowed"] { --k-lead: 67px; }
 .arcadia.look-bar[data-side="right"] {
   --k-x: calc(var(--width) - 100vw);
   --k-start: calc(var(--k-pad) + var(--k-lead) + 3 * var(--k-btn) + 8px);
@@ -64,7 +63,7 @@
 /* (A space's name lifted under the bar's own box is still to press: only what's in the bar takes the pointer.) */
 .arcadia.look-bar.look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { pointer-events: none; }
 .arcadia.look-bar.look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top > :not(m-drag-region) { pointer-events: auto; }
-.arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-column: 1; justify-self: start; margin-left: calc(var(--k-pad) + 4px); }
+.arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-column: 1; position: relative; z-index: 1; justify-self: start; margin-left: calc(var(--k-pad) + 5px); }
 .arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { position: relative; right: auto; grid-column: 1; justify-self: start; margin: 0 1px 0 calc(var(--k-pad) + var(--k-lead)); }
 /* Where a drag moves the window: past the address (a press on what's drawn over it would move the window too). */
 .arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer {
@@ -104,15 +103,9 @@
 .arcadia.look-bar.look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .m-swiping .m-swipe-ghost .space-title { opacity: calc(2.5 * var(--m-swipe-progress, 0) - 1.5); }
 .arcadia.look-bar.look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .m-settling .space-title { transition: opacity 180ms ease; }
 
-/* The Library comes in under the bar, which stays: only the sidebar's own rows go. */
+/* The Library comes in under the bar, which stays (the window's buttons with it): only the sidebar's own rows go. */
+.arcadia.look-bar:not([m-page-toolbar]) { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
 .arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); bottom: var(--k-foot); }
 .arcadia.look.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
 .arcadia.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot) { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
 .arcadia.look-bar.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot, .resizer) { visibility: hidden; }
-
-/* The taskbar (Luna, Chicago): Arcadia's bottom row across the window, under the page too. */
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) :is(.page, .card-edge, .launcher-slot, .page-loader) { bottom: calc(var(--card-inset) + var(--k-foot)); }
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-bottom: var(--k-foot); }
-.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {
-  position: absolute; z-index: 2; left: var(--k-x); bottom: 0; width: 100vw; height: var(--k-foot); margin: 0; opacity: 1; visibility: visible;
-}

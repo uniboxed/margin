@@ -289,23 +289,22 @@ function queueScroll() {
 
 // ---- ⌃⇧= Add Split View (docs/PEEK-SPLIT.md §4, decided 2026-11-21) ----------------------------------------------
 // The space's item used most recently (not the one in front, nor a pane already: behaviors/split.ts nextSplitPane) is
-// added: to the split shown, else split with the item in front. Nothing else in the space: the palette opens for a new
-// tab, and the item it opens (a search, an address, a tab, an app) is added once it's in front, as a pane beside the
-// item that was. Escape, or nothing new in front within SPLIT_PICK_MS: nothing added.
+// added: to the split shown, else split with the item in front. Nothing else in the space: the palette opens for the new
+// pane (its field says so), and what's taken there, a search, an address or a tab, is made one at once (ui/runtime.ts).
+// An app the space doesn't have yet only opens in front: added once it's there, not after SPLIT_PICK_MS.
 const SPLIT_PICK_MS = 15_000;
-let splitPick: { front: number | string | null, until: number, picked: boolean } | null = null;
+let splitPick: { front: number | string | null, until: number } | null = null;
 function addSplitPane() {
   if (!runtime) return;
   const next = nextSplitPane(host?.getState(), runtime.vm);
   if (next != null) return void runtime.dispatch('split.add', next, 'behavior');
-  splitPick = { front: runtime.vm?.tab?.id ?? null, until: Date.now() + SPLIT_PICK_MS, picked: false };
-  openPaletteTimed({ newTab: true }, '⌃⇧= Add Split View');
+  openPaletteTimed({ newTab: true, split: true }, '⌃⇧= Add Split View');
 }
 function followSplitPick() {
   if (!splitPick || !runtime) return;
   if (Date.now() > splitPick.until) { splitPick = null; return; }
   const front = runtime.vm?.tab?.id ?? null;
-  if (!splitPick.picked || front == null || front === splitPick.front) return;
+  if (front == null || front === splitPick.front) return;
   splitPick = null;
   runtime.dispatch('split.add', front, 'behavior');
 }
@@ -351,7 +350,7 @@ function reportPeekPage() {
   lastPeekPage = said;
   void post('peekRect', r ? { rect: [r.x, r.y, r.width, r.height], radius: r.radius, ...(r.above == null ? {} : { above: r.above }) } : { rect: null }).catch(() => {});
 }
-// Margin's own window: where the theme draws its buttons and where a drag moves it (host-app.ts chromeRects).
+// Margin's own window: where a drag moves it (host-app.ts chromeRects).
 let lastChrome = '';
 function reportChrome(root: Element) {
   if (!host?.appWindow) return;
@@ -809,6 +808,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   const settingsView = loaded?.ok ? runtime?.takeSettings(loaded) : null;
   const keep = {
     ...(runtime ? {
+      fullPage: runtime.ui.fullPage,
       ...(settingsView ? { prompt: runtime.ui.prompt } : {}),
       palette: runtime.ui.palette,
       settingsOpen: runtime.ui.settingsOpen,
@@ -836,8 +836,10 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     // Each chain of switches (keys pressed fast, a click during them) as it ends, in Margin.app's log:
     // whether the highlight ever went back (it must not). A lone switch that landed says nothing.
     onSwitchRun: (run) => { const line = describeSwitchRun(run); if (line) log('note', line); },
-    // (⌃⇧= with nothing else to split with: the palette's pick is the new pane, `addSplitPane`.)
-    onPalette: (what) => { if (splitPick && what === 'close') splitPick = null; else if (splitPick && what === 'run') splitPick.picked = true; },
+    // (⌃⇧= with nothing else to split with, and an app picked: the new pane once it's in front, `followSplitPick`.)
+    onPalette: (what, request, split) => {
+      splitPick = what === 'run' && split && request?.kind === 'host' && request.name === 'app.open' ? { front: runtime?.vm?.tab?.id ?? null, until: Date.now() + SPLIT_PICK_MS } : null;
+    },
     // (What the UI opens as the palette's key does, a double-click on the sidebar's empty part: timed and logged as the
     // key's own, ui/behaviors/empty.ts.)
     openPalette: (options, by) => openPaletteTimed(options, by),
@@ -1454,7 +1456,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
 }
 
 // The palette opened: drawn how long after the word came (work, then frames until it's on screen), one line each time.
-function openPaletteTimed(options: { newTab: boolean, query?: string, selectAll?: boolean }, by: string) {
+function openPaletteTimed(options: { newTab: boolean, query?: string, selectAll?: boolean, split?: boolean }, by: string) {
   if (!runtime) return;
   const from = performance.now();
   runtime.openPalette(options);
@@ -1803,6 +1805,9 @@ function onMessage(msg: any) {
       // (`into`: closed by a person, back into its link; `gone`: a closed card's window is out of sight now.)
       runtime?.card.show(msg.peek ?? null, { into: msg.into === true, gone: msg.gone === true });
       queueMicrotask(reportPeekPage);
+      return;
+    case 'peekColor':
+      runtime?.card.color(msg.url, msg.color);
       return;
     case 'link':
       // (Margin's own window has no copy's link to lose.)

@@ -86,7 +86,7 @@ test('spaces, the active tab, the window, the archive', () => {
   assert.equal(buildViewModel({ state: null, ui: {}, platform: PLATFORM, settings: {} }).space.number, 1, 'before the state: 1, never 0');
   // The window has a tab in front.
   assert.deepEqual([vm.tab!.id, vm.tab!.host, vm.tab!.pinned, vm.tab!.asleep, vm.tab!.newTab], [13, 'docs.example', true, false, false], 'the window\'s active tab');
-  assert.deepEqual(vm.window, { id: W, mode: 'inpage', focused: true, sidebar: 'hidden', sidebarOpen: false, peek: false, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', reloadLabel: 'Reload' });
+  assert.deepEqual(vm.window, { id: W, mode: 'inpage', focused: true, sidebar: 'hidden', sidebarOpen: false, peek: false, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', reloadLabel: 'Reload', buttons: false, full: false, closeLabel: 'Close Window', minimizeLabel: 'Minimize', fullLabel: 'Enter Full Screen' });
   const loading = smallState();
   (loading.tabs as Record<string, any>)[13].status = 'loading';
   assert.equal(build(loading).window.reloadLabel, 'Stop', 'while its page loads, Reload\'s button stops it');
@@ -104,7 +104,25 @@ test('spaces, the active tab, the window, the archive', () => {
   assert.equal(inPage.space.folders[1].hasShown, false, 'the closed folder\'s tab isn\'t in front now: it shows nothing');
   // The sidebar: the setting, unless the UI says (peek).
   assert.equal(build({ ...smallState(), settings: { sidebarPinnedOpen: true } }).window.sidebar, 'open');
-  assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', reloadLabel: 'Reload' });
+  assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left', reloadLabel: 'Reload', buttons: false, full: true, closeLabel: 'Close Window', minimizeLabel: 'Minimize', fullLabel: 'Exit Full Screen' });
+});
+
+test('the window\'s buttons: there in Margin\'s own window alone, the third by its mode, or the page alone where Margin always covers the display', () => {
+  const kept = { ...smallState(), settings: { sidebarPinnedOpen: true } };
+  const look = (ui: UiState) => { const w = build(kept, { windowButtons: true, ...ui }).window; return [w.buttons, w.full, w.fullLabel]; };
+  assert.deepEqual(look({ mode: 'windowed', windowLook: true }), [true, false, 'Enter Full Screen']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: true }), [true, true, 'Exit Full Screen']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: false }), [true, false, 'Enter Full Page']);
+  assert.deepEqual(look({ mode: 'fullscreen', windowLook: false, fullPage: true }), [true, true, 'Exit Full Page']);
+  assert.equal(build(kept).window.buttons, false, 'over a browser\'s page: its own');
+  assert.equal(build(kept, { focused: false }).window.focused, false);
+  // The page alone: no sidebar beside it and no frame, whatever is kept; out over it from the edge as ever.
+  const alone = (ui: UiState = {}) => { const w = build(kept, { windowLook: false, fullPage: true, ...ui }).window; return [w.sidebar, w.pinnedOpen, w.frameWhenHidden]; };
+  assert.deepEqual(alone(), ['hidden', false, false]);
+  assert.deepEqual(alone({ sidebarDocked: true }), ['hidden', false, false]);
+  assert.deepEqual(alone({ sidebar: 'peek' }), ['peek', false, false]);
+  assert.deepEqual(alone({ pageOutside: true }), ['open', true, true], 'the sidebar\'s own tile: nothing else is in it to leave');
+  assert.deepEqual(alone({ fullPage: false }), ['open', true, true], 'and back');
 });
 
 test('palette-only refreshes match a full model, keeping every unrelated branch intact', () => {

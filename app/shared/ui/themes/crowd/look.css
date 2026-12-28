@@ -29,7 +29,7 @@
   --k-tile: 30px;
   --k-tile-gap: 4px;
   --k-sound: 1;
-  --pad: 6px;
+  --pad: 6px; --buttons-top: 3px;
 }
 .arcadia.crowd { --frame-inset: 0px; --frame-radius: 0px; }
 .crowd .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
