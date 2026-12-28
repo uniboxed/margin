@@ -21,6 +21,7 @@ const script = harnessScript();
 
 /** How high a look's player is, where it's of its own: at rest, and with the pointer on it (1: its title always there). */
 const PLAYERS: Record<string, number[]> = {
+  'liquid-glass': [46, 46],
   omarchy: [92, 88],
   plasma: [46, 46],
   metro: [64, 64],
@@ -28,6 +29,7 @@ const PLAYERS: Record<string, number[]> = {
   beos: [105, 105],
   pixel: [36, 72],
   aero: [84, 83],
+  dos: [60, 40],
   fluent: [56, 96, 1],
   macintosh: [56, 56],
   ubuntu: [60, 60],

@@ -1,0 +1,17 @@
+/* A question, as macOS 26's alerts: a round-cornered pane in the middle, its words from the left, its buttons capsules one
+   under the other, the one Return presses first. */
+.liquid-glass .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; padding: 16px; background: light-dark(rgb(20 22 30 / 20%), rgb(0 0 0 / 42%)); }
+.liquid-glass .prompt { box-sizing: border-box; width: min(320px, 100%); max-height: 100%; padding: 22px 18px 18px; overflow: hidden auto; overscroll-behavior: none; border-radius: 28px; outline: none; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); overflow-wrap: anywhere; }
+.liquid-glass .prompt-title { padding: 0 6px; font: 700 15px/20px var(--k-font); letter-spacing: -.1px; text-wrap: balance; }
+.liquid-glass .prompt-text { margin-top: 7px; padding: 0 6px; color: var(--k-surface-muted); text-wrap: pretty; }
+.liquid-glass .prompt-actions { display: grid; gap: 8px; margin-top: 20px; }
+.liquid-glass .prompt button { height: 36px; padding: 0 16px; overflow: hidden; border-radius: 18px; background: var(--own-button); color: var(--k-surface-fg); font: 590 13px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .prompt button:hover { background: light-dark(#dedee3, #4c4c55); }
+.liquid-glass .prompt button.primary { background: var(--blue); color: #ffffff; }
+.liquid-glass .prompt button.primary:hover { background: color-mix(in srgb, var(--blue) 90%, #000000); }
+.liquid-glass .prompt button.danger { background: light-dark(#fbe3e5, #57292c); color: light-dark(#a80f22, #ffaaa5); }
+.liquid-glass .prompt button.danger:hover { background: light-dark(#f7d3d7, #683034); }
+.liquid-glass .prompt button:active { opacity: .76; }
+.liquid-glass .prompt button:focus-visible { outline: 0; box-shadow: var(--focus); }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .prompt-layer { animation: glass-fade 140ms ease-out; } .liquid-glass .prompt { animation: glass-pop 300ms var(--spring); } }
+@keyframes glass-pop { from { transform: scale(.94); } }

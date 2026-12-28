@@ -1,0 +1,15 @@
+.toast-slot { position: fixed; z-index: 60; top: calc(var(--card-top) + 20px); right: calc(var(--card-far) + 27px); pointer-events: none; }
+.toast-pill {
+  display: flex; flex-wrap: wrap; gap: 0 18px; box-sizing: border-box; max-width: min(450px, round(down, 100vw - 45px, 9px)); padding: 20px 36px; border-radius: 0; color: #000000; font: 400 16px/20px var(--k-font); overflow-wrap: anywhere; box-shadow: var(--drop-shadow);
+  background:
+    linear-gradient(#000000, #000000) 12px 9px / 2px calc(100% - 19px), linear-gradient(#000000, #000000) right 12px top 9px / 2px calc(100% - 19px),
+    linear-gradient(#000000, #000000) 50% 9px / calc(100% - 24px) 1px, linear-gradient(#000000, #000000) 50% calc(100% - 10px) / calc(100% - 24px) 1px, #00aaaa;
+  background-repeat: no-repeat;
+}
+.toast-text { min-width: 0; }
+.arcadia .toast-pill > .toast-action { height: 20px; margin: 0 0 0 auto; pointer-events: auto; }
+/* (Beside a notice, never over it.) */
+.arcadia m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 468px); }
+.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 9px); }
+.arcadia[data-side="right"] m-notice:not(:empty) ~ .toast-slot { right: auto; left: calc(var(--card-far) + 450px); }
+@media (max-width: 1100px) { .arcadia:is([data-side], [data-sidebar]) m-notice:not(:empty) ~ .toast-slot { top: calc(var(--card-top) + 220px); right: calc(var(--card-far) + 27px); left: auto; } }

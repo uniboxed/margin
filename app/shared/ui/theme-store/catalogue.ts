@@ -57,6 +57,7 @@ const FONT_NAMES: Record<string, string> = {
   UbuntuSans: 'Ubuntu Sans',
   NotoSans: 'Noto Sans',
   WorkspaceSans: 'Workspace Sans',
+  BlockZone: 'BlockZone',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);
 

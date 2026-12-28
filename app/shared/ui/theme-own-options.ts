@@ -7,7 +7,8 @@
 import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
 export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight'
-  | 'workspace' | 'display'; // (NeXTSTEP's)
+  | 'workspace' | 'display' // (NeXTSTEP's)
+  | 'lines' | 'keys'; // (MS-DOS's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -192,7 +193,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'dock', name: 'Dock', choices: [own(null, 'Beside the page'), own('sidebar', 'In the sidebar', (css) => css + inSidebar), own('none', 'Hidden', (css) => `${css}${noColumn}.arcadia.nextstep .margin-sidebar>.side{display:none!important}`)] },
   ],
   macintosh: [
-    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#0a1420', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#20261a', '#ffffff': '#b4bfa0' }, '.72', '.79) .045 121')] },
+    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#02060a', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#040603', '#ffffff': '#d6e0c4' }, '.86', '.89) .039 123')] },
     { id: 'pattern', name: 'Desktop pattern', help: 'Between the windows, and in an empty space.', choices: [own(null, 'Each space its own'), ...['Gray', 'Light', 'Dark', 'Dots', 'Rain', 'Brick', 'Scale', 'Tile'].map((name) => own(name.toLowerCase(), name, (css) => `${css}.arcadia.macintosh.macintosh.macintosh,.macintosh :is(.mac-desk,.launcher-ground)[data-pattern][data-pattern]{--desk:var(--p-${name === 'Gray' ? 'desk' : name.toLowerCase()})}`))] },
     { id: 'sites', name: 'Icons', help: 'Of sites and apps, and the signs of spaces.', choices: [own(null, 'Black and white'), own('color', 'In their colors', (css) => `${css}.macintosh :is(.avatar:not(.letter),.mac-sign,.opening-icon,m-pane-loader>img,.menu-icon svg){filter:none!important;mix-blend-mode:normal!important}.macintosh .mac-sign{background:none;color:inherit}.macintosh .mac-sign::after{content:none}`)] },
   ],
@@ -229,11 +230,32 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
+  dos: [
+    { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
+      mono('green', 'Mono green', '#55ff55', '#00aa00', '#005500'), mono('amber', 'Mono amber', '#ffb000', '#b87800', '#5c3c00'), mono('white', 'Mono white', '#ffffff', '#aaaaaa', '#555555')] },
+    { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
+    { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
+  ],
 };
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`
   + `.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"],[data-sidebar="peek"]) .margin-sidebar>.dock{left:auto;right:10px}${DOCKED} .dock-fit{flex:0 1 auto}${DOCKED} .dock-fits{height:auto}`;
+/** A text screen's rows, this many px high. */
+function lines(px: number) {
+  return (css: string) => decl(css, ['--k-row', '--row-h'], () => `${px}px`);
+}
+/** Turbo Pascal's screen: white lines, yellow letters, a gray bar, a green pointer, red keys on gray. In light mode the paper stays white. */
+function turbo(css: string) {
+  const to = { ink: '#000000,#ffff55', line: '#0000aa,#ffffff', head: '#0000aa,#55ffff', strong: '#0000aa,#ffffff', dim: '#555555,#aaaaaa', off: '#aaaaaa,#5555ff', sign: '#008200,#55ff55', cur: '#aaaaaa,#aaaaaa', 'cur-ink': '#0000aa,#0000aa', hov: '#00aa00,#00aa00', 'hov-ink': '#000000,#000000', many: '#aa0000,#55ffff' };
+  return `${css}.arcadia.dos:not([m-background]),.arcadia.dos:not([m-background]) [data-paper]:not([m-grounded]){--d-paper:light-dark(#ffffff,#0000aa)!important;${Object.entries(to).map(([k, v]) => `--d-${k}:light-dark(${v})!important;`).join('')}--d-key-bg:#aaaaaa;--d-key-ink:#840000}`;
+}
+/** A screen of one ink, dark whatever the Mac is: bright for letters and the bar, `mid` for lines, papers and the pointer. */
+function mono(value: string, name: string, bright: string, mid: string, low: string): Choice {
+  const to = (all: string, hexes: string[]) => Object.fromEntries(hexes.map((h) => [h, all]));
+  return { value, name, paint: swap({ ...to(bright, ['#55ffff', '#55fffe', '#ffffff', '#fffffe', '#ffff55', '#55ff55']), ...to(mid, ['#aaaaaa', '#00aaaa', '#00aa00', '#5555ff']), ...to(low, ['#555555', '#2a2a2a', '#004444']), ...to('#000000', ['#0000aa', '#aa0000', '#aa00aa', '#aa5500', '#840000']) }),
+    css: (css) => css.replace(/light-dark\(\s*(#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/gi, '$2') };
+}
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {
   return (css: string) => css.replace(/(\.arcadia\.fluent \.margin-sidebar::before\{[^}]*?background:)([^;}]*)/, (_, head, v: string) => head + (times ? v.replace(/(\d+)%(?=,\s*transparent\)|\))/g, (all, n) => (Number(n) < 20 ? `${Number(n) * times}%` : all)) : 'none'));

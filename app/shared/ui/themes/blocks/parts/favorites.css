@@ -15,7 +15,7 @@
 .blocks .margin-sidebar .favorite-tile:active { background: var(--yellow); }
 .blocks .margin-sidebar .favorite-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .blocks .favorite-tile.muted .avatar { opacity: .7; }
-.blocks .margin-sidebar .fav-sound { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 0; background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .fav-sound { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; background: var(--yellow); color: #0c0c0e; }
 .blocks .margin-sidebar .fav-sound.muted { background: var(--gray); color: var(--k-fg); }
 .blocks .margin-sidebar .fav-sound:hover { background: #0c0c0e; color: #ffffff; }
 .blocks .margin-sidebar .fav-sound:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

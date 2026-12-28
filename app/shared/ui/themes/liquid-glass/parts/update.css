@@ -1,0 +1,13 @@
+/* A new version: a small card, its two capsules under its words. */
+.liquid-glass .release-slot { flex: none; margin: 0 0 8px; }
+.liquid-glass .release-card { padding: 11px 10px 10px; border-radius: 18px; outline: 0; background: var(--k-surface); box-shadow: var(--rim), var(--glass-edge); color: var(--k-surface-fg); font: 400 12px/16px var(--k-font); }
+.liquid-glass .release-title { padding: 0 4px; font-weight: 600; }
+.liquid-glass .release-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.liquid-glass .release-controls button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--own-button); color: var(--k-surface-fg); font: 550 12px/16px var(--k-font); white-space: nowrap; }
+.liquid-glass .release-controls button:enabled:hover { background: light-dark(#dedee3, #4c4c55); }
+.liquid-glass .release-controls .restart, .liquid-glass .release-controls .restart:enabled:hover { background: var(--blue); color: #ffffff; }
+.liquid-glass .release-controls button:disabled { opacity: .62; }
+.arcadia.liquid-glass .release-controls svg.k-i { width: 13px; height: 13px; }
+.liquid-glass :is(.release-card, .release-controls button):focus-visible { box-shadow: var(--focus); }
+.arcadia.liquid-glass.creating .release-slot { display: none; }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .release-card { animation: glass-rise 260ms var(--spring); } }

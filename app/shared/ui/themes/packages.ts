@@ -40,7 +40,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   macintosh: { strip: true, lid: true, cards: true },
   nextstep: { side: true, lid: true, cards: true },
   beos: { cards: true },
-  dos: { cards: true },
+  dos: { strip: true, foot: true, lid: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

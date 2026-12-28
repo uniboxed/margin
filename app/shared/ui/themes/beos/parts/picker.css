@@ -11,7 +11,7 @@
 .beos .b-monitor .y { fill: none; stroke: var(--b-hi); }
 .beos .b-monitor .x { fill: var(--b-l2); stroke: light-dark(#000, #050505); }
 .beos .b-monitor .w { stroke: #22b14c; stroke-width: 2; }
-.beos .b-monitor m-picker-field { position: absolute; left: 11px; top: 11px; width: 184px; height: 128px; overflow: hidden; background: var(--m-field-wheel, var(--b-doc)); box-shadow: 0 0 0 1px light-dark(#000, #050505); touch-action: none; }
+.beos .b-monitor m-picker-field { position: absolute; left: 11px; top: 11px; width: 184px; height: 128px; overflow: hidden; background: var(--m-field-wheel, var(--b-doc)); background-color: #fff; box-shadow: 0 0 0 1px light-dark(#000, #050505); touch-action: none; }
 .beos .b-monitor [m-knob] { width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--m-knob-color); box-shadow: 0 0 0 1px #000; }
 .beos .b-monitor [m-knob="key"] { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
 .beos .b-monitor [m-knob]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

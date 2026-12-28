@@ -1,0 +1,136 @@
+/* The Library: the same panel, wider. Its sections on a rail of clear glass at its side, the one shown on a lens; the
+   window's lights where the sidebar has them. */
+.liquid-glass .library { --lib-split: 112px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: none; color: var(--k-fg); font: 450 13px/18px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); -webkit-font-smoothing: antialiased; }
+.arcadia.liquid-glass:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.liquid-glass .lib-panel { position: absolute; z-index: -1; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); pointer-events: none; }
+.liquid-glass .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); width: 66px; margin: 0; }
+.arcadia.liquid-glass:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+/* (Its sides are 8 px wider than its tiles, so the lens keeps its shadow.) */
+.liquid-glass .lib-rail { box-sizing: content-box; position: absolute; left: 6px; padding: 8px; top: max(46px, var(--rail-from, 0px) - 8px); bottom: 64px; width: 84px; display: flex; flex-direction: column; justify-content: safe center; gap: 2px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.liquid-glass .library .lib-section { position: relative; flex: 0 1 64px; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 84px; padding: 0; border-radius: 17px; background: none; color: var(--k-fg); outline: 0; }
+.arcadia.liquid-glass .library .lib-rail .lib-section svg.li { flex: none; width: 23px; height: 23px; opacity: .8; }
+.liquid-glass .lib-label { flex: none; max-width: 100%; overflow: hidden; font: 550 11px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .library .lib-section:hover { background: var(--k-hover); }
+.liquid-glass .library .lib-section:active { background: var(--k-press); }
+.liquid-glass .library .lib-section.active { background: var(--k-active); box-shadow: var(--k-active-shadow); }
+.arcadia.liquid-glass .library .lib-rail .lib-section.active svg.li { color: light-dark(color-mix(in srgb, var(--accent) 86%, #000000), color-mix(in srgb, var(--accent) 70%, #ffffff)); opacity: 1; }
+.liquid-glass .library .lib-section:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .lib-bottom { position: absolute; left: 14px; bottom: 18px; width: 84px; display: flex; justify-content: center; }
+.liquid-glass .library .lib-back { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 20px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--k-fg); outline: 0; }
+.liquid-glass .library .lib-back::before { content: none; }
+.liquid-glass .library .lib-back:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--glass); }
+.liquid-glass .library .lib-back:active { background: linear-gradient(var(--k-press), var(--k-press)), var(--glass); }
+.liquid-glass .library .lib-back:focus-visible { box-shadow: var(--focus); }
+.arcadia.liquid-glass .library .lib-back svg.k-i { width: 19px; height: 19px; }
+/* The one shown. */
+.liquid-glass .lib-main { position: absolute; top: 17px; bottom: 9px; left: 110px; right: 18px; display: flex; flex-direction: column; min-width: 0; outline: 0; }
+.liquid-glass .lib-top { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; margin-bottom: 10px; }
+.liquid-glass .lib-search { position: relative; flex: 1; min-width: 0; height: 34px; }
+.arcadia.liquid-glass .lib-search svg.k-i { position: absolute; left: 12px; top: 9px; width: 16px; height: 16px; color: var(--k-muted); pointer-events: none; }
+.liquid-glass .lib-search input { box-sizing: border-box; width: 100%; height: 34px; padding: 0 14px 0 35px; border: 0; border-radius: 17px; outline: 0; background: var(--k-field); box-shadow: var(--glass-edge); color: var(--k-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .lib-search input::placeholder { color: var(--k-muted); }
+.liquid-glass .lib-search input:hover { background: var(--k-field-hover); }
+.liquid-glass .lib-search input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .lib-filter { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: 17px; background: var(--k-field); box-shadow: var(--glass-edge); color: var(--k-fg); font: 550 13px/18px var(--k-font); outline: 0; }
+.liquid-glass .lib-filter:hover { background: var(--k-field-hover); }
+.arcadia.liquid-glass .lib-filter svg.k-i { width: 16px; height: 16px; }
+.liquid-glass .lib-filter:is([aria-expanded="true"], .active) { background: var(--blue); box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%); color: #ffffff; }
+/* (Its days, one track with the chosen on a lens.) */
+.liquid-glass .lib-ranges { flex: none; display: flex; gap: 0; height: 30px; margin: 0 0 10px; padding: 2px; border-radius: 15px; background: var(--k-hover); }
+.liquid-glass .lib-range { flex: 1 1 auto; min-width: 0; padding: 0 6px; overflow: hidden; border-radius: 13px; background: none; color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; text-overflow: ellipsis; outline: 0; }
+.liquid-glass .lib-range:hover:not(.active) { background: var(--k-hover); }
+.liquid-glass .lib-range.active { background: var(--k-active); box-shadow: var(--k-active-shadow); font-weight: 590; }
+.liquid-glass :is(.lib-filter, .lib-range):active { opacity: .74; }
+.liquid-glass :is(.lib-further, .lib-filter, .lib-range, .lib-tool, .lc-open, .lc-edit, .lc-clear, .lc-more):focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .lib-list { flex: 1; min-height: 0; margin: 0 -8px; padding: 0 0 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 14px; }
+.liquid-glass .lib-day { box-sizing: border-box; height: 34px; margin: 0; padding: 12px 10px 0; font: 700 13px/18px var(--k-font); }
+.liquid-glass .lib-row { display: flex; align-items: center; height: 48px; padding: 0 8px 0 0; border-radius: 14px; }
+.liquid-glass .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 11px; padding: 0 8px 0 10px; border-radius: 14px; color: inherit; outline: 0; }
+.liquid-glass :is(.lib-link, .lc-row) > :is(.fav, .avatar) { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: contain; }
+.liquid-glass .library .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font: 650 12px/1 var(--k-font); }
+.liquid-glass .lib-text { flex: 1; min-width: 0; }
+.liquid-glass :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .lib-title { font-weight: 550; line-height: 17px; }
+.liquid-glass .lib-sub { color: var(--k-muted); font-size: 11px; line-height: 15px; }
+.liquid-glass .lib-row:hover { background: var(--k-hover); }
+.liquid-glass .lib-row:has(> .lib-link:active) { background: var(--k-press); }
+.liquid-glass .lib-link:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass .lib-tools { flex: none; display: none; gap: 2px; }
+.liquid-glass .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.liquid-glass .library .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: none; color: var(--k-fg); }
+.liquid-glass .library .lib-tool:hover { background: var(--k-press); }
+.liquid-glass .library .lib-tool:active { background: color-mix(in srgb, var(--k-fg) 22%, transparent); }
+.arcadia.liquid-glass .lib-tool svg.k-i { width: 16px; height: 16px; }
+.liquid-glass .lib-note { margin: 0; padding: 12px; color: var(--k-muted); font-size: 12px; text-align: center; }
+.liquid-glass .library .lib-further { height: 32px; margin-top: 16px; padding: 0 16px; border-radius: 16px; background: var(--k-field); box-shadow: var(--glass-edge); color: var(--k-fg); font: 550 13px/18px var(--k-font); }
+.liquid-glass .library .lib-further:hover { background: var(--k-field-hover); }
+/* Nothing in it. */
+.liquid-glass .lib-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; overflow: hidden; text-align: center; }
+.arcadia.liquid-glass .lib-empty svg.li { box-sizing: border-box; width: 72px; height: 72px; margin-bottom: 12px; padding: 19px; border-radius: 22px; background: var(--glass); box-shadow: var(--glass-edge); color: light-dark(color-mix(in srgb, var(--accent) 86%, #000000), color-mix(in srgb, var(--accent) 70%, #ffffff)); }
+.liquid-glass .lib-empty-title { font: 700 17px/22px var(--k-font); letter-spacing: -.2px; }
+.liquid-glass .lib-empty-text { margin: 0; max-width: 240px; color: var(--k-muted); text-wrap: balance; }
+.arcadia.liquid-glass .lib-empty svg.lib-x { display: inline-block; box-sizing: border-box; width: 18px; height: 18px; margin: 0 3px; padding: 4px; vertical-align: -5px; border-radius: 9px; background: var(--k-press); color: var(--k-fg); }
+/* Spaces: across the window, each space on its own card. */
+.arcadia.liquid-glass.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; background: var(--frame); }
+.arcadia.liquid-glass[m-background].library-wide:not([m-sidebar-fixed]) .library { background: var(--m-bg); }
+.arcadia.liquid-glass[m-background][m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: none; }
+.arcadia.liquid-glass[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.liquid-glass .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 12px; margin: -9px -10px 0; padding: 8px 10px 9px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; }
+.liquid-glass .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 246px; height: 100%; padding: 8px; overflow: hidden; border-radius: 18px; background: var(--card-ground, light-dark(color-mix(in srgb, var(--card-color) 26%, #f6f6f9), color-mix(in srgb, var(--card-color) 26%, #1b1c20))); box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 3px 12px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 34%)); color: var(--k-fg); --space-color: var(--card-color); }
+/* (Its ground is Margin's to draw, a picture too: a light sheet over it keeps its words clear.) */
+.liquid-glass .lib-card::before { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; background: light-dark(rgb(255 255 255 / 50%), rgb(28 29 34 / 50%)); pointer-events: none; }
+.liquid-glass .lib-card > * { position: relative; }
+.liquid-glass .lib-card.active { box-shadow: 0 0 0 2px var(--accent), 0 3px 12px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 34%)); }
+.liquid-glass .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 38px; margin-bottom: 4px; cursor: grab; }
+.liquid-glass .lc-open { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; color: inherit; }
+.liquid-glass .lc-open:hover { background: var(--k-hover); }
+.liquid-glass .lc-open:active { background: var(--k-press); }
+.liquid-glass .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
+.liquid-glass .lib-card.iconless .lc-emoji { display: none; }
+.liquid-glass .lc-name { flex: 1; min-width: 0; overflow: hidden; font: 700 15px/20px var(--k-font); letter-spacing: -.1px; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .lc-profile { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0 9px 0 6px; overflow: hidden; border-radius: 11px; background: var(--k-hover); font-size: 12px; white-space: nowrap; }
+.arcadia.liquid-glass .lc-profile svg.k-i { flex: none; width: 13px; height: 13px; }
+.liquid-glass .lib-card :is(.lc-edit, .lc-foot > *) { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 15px; background: none; color: var(--k-muted); }
+.liquid-glass .lib-card :is(.lc-edit, .lc-foot > *):hover { background: var(--k-hover); color: var(--k-fg); }
+.liquid-glass .lib-card :is(.lc-edit, .lc-foot > *):active { background: var(--k-press); }
+.arcadia.liquid-glass :is(.lc-edit, .lc-foot) svg.k-i { width: 16px; height: 16px; }
+.liquid-glass .lc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.liquid-glass .lc-row { flex: none; display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 18px, 40%)); border-radius: 10px; }
+.liquid-glass .lc-row > :is(.fav, .avatar) { width: 17px; height: 17px; border-radius: 5px; }
+.liquid-glass .library .lc-row > .avatar.letter { font-size: 11px; }
+.liquid-glass .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass a.lc-row:hover { background: var(--k-hover); }
+.liquid-glass a.lc-row:active { background: var(--k-press); }
+.liquid-glass a.lc-row:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.liquid-glass .lc-folder { --k-icon: 17px; --k-folder: color-mix(in srgb, var(--card-color) 58%, var(--k-fg)); font-weight: 550; }
+.arcadia.liquid-glass .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.liquid-glass .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.liquid-glass .lc-split { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 2px 0 10px; }
+.liquid-glass .lc-rule { flex: 1; height: 1px; background: var(--k-line); }
+.liquid-glass .lib-card .lc-clear { height: 22px; padding: 0 9px; border-radius: 11px; background: none; color: var(--k-muted); font: 550 12px/16px var(--k-font); }
+.liquid-glass .lib-card .lc-clear:hover { background: var(--k-hover); color: var(--k-fg); }
+.liquid-glass .lib-card .lc-clear:active { background: var(--k-press); }
+.liquid-glass .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding-top: 2px; }
+.liquid-glass .lc-move { cursor: grab; }
+.liquid-glass.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--k-shadow); }
+/* While an app is hosted the panel keeps the sidebar's width: the sections are their pictures alone. */
+.arcadia.liquid-glass[m-sidebar-fixed] .library { --lib-split: 60px; }
+.arcadia.liquid-glass[m-sidebar-fixed] :is(.lib-rail, .lib-bottom, .library .lib-section) { width: 40px; }
+.arcadia.liquid-glass[m-sidebar-fixed] .library .lib-section { flex: 0 1 40px; min-height: 32px; border-radius: 14px; }
+.arcadia.liquid-glass[m-sidebar-fixed] :is(.lib-label, .lib-filter) { display: none; }
+.arcadia.liquid-glass[m-sidebar-fixed] .lib-main { left: 66px; top: max(17px, var(--rail-from, 0px)); }
+@media (max-height: 560px) { .liquid-glass .library .lib-section { min-height: 32px; border-radius: 13px; } .liquid-glass .library .lib-label { display: none; } .liquid-glass .lib-rail { bottom: 54px; } }
+/* On the right. */
+.arcadia.liquid-glass[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.liquid-glass[data-side="right"] .library > .window-controls { left: auto; right: 24px; }
+.arcadia.liquid-glass[data-side="right"] .lib-rail { left: auto; right: 6px; }
+.arcadia.liquid-glass[data-side="right"] .lib-bottom { left: auto; right: 14px; }
+.arcadia.liquid-glass[data-side="right"] .lib-main { left: 18px; right: 110px; }
+.arcadia.liquid-glass[data-side="right"][m-sidebar-fixed] .lib-main { right: 66px; }
+.arcadia.liquid-glass[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+@media (prefers-contrast: more) { .liquid-glass .library .lib-section.active { box-shadow: inset 0 0 0 1.500px var(--k-fg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-glass.m-drag-space .lib-card:not(.m-dragging) { transition: transform 260ms var(--spring); }
+  .arcadia.liquid-glass .lib-section.active[m-changed] svg.li { animation: glass-pop 360ms var(--spring); }
+}
