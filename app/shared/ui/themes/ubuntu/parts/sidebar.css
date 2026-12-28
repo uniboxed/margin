@@ -15,6 +15,9 @@
 .ubuntu .dock-fit[m-crowded] > .dock-fits[m-crowded] { --k-tile: 42px; --u-app: 32px; }
 /* (Longer still: it scrolls, its ends faded; not by a mask, which would cut the names off beside it.) */
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before, .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { content: ""; position: sticky; z-index: 1; flex: none; width: 100%; height: 10px; pointer-events: none; }
+/* (Glass over a space's own background, as over any wallpaper: in the full-screen look nothing else shows it.) */
+.arcadia.ubuntu[m-background]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { background: color-mix(in srgb, var(--u-black) calc(70% + 30% * var(--k-ground, 1)), transparent); border-color: transparent; }
+.arcadia.ubuntu[m-background][m-appearance="light"] .dock { --u-orange: color-mix(in srgb, var(--accent) 60%, #ffffff); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before { top: 0; margin-bottom: -10px; background: linear-gradient(var(--u-black), transparent); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { bottom: 0; margin-top: -10px; background: linear-gradient(transparent, var(--u-black)); }
 
