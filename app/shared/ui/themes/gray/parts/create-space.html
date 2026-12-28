@@ -1,0 +1,32 @@
+    <!-- Create a Space (a pull past the last space, or New Space in the + menu): a wizard's page in the space's place; nothing
+         is made until its button. A swipe toward the previous space takes it away (data-swipe-pane). -->
+    <m-if test="newSpace">
+      <section class="new-space" data-swipe-pane aria-label="Create a Space">
+        <div class="ns-window g-win">
+          <div class="g-cap"><h2 class="ns-title g-name">Create a Space</h2><button class="g-x" aria-label="Cancel" m-action="newSpace.cancel"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button></div>
+          <div class="ns-body">
+            <div class="ns-art"><svg viewBox="0 0 200 84" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#008080" d="M-100 0h400v84h-400z"></path><path fill="#000000" d="M112 18h56v50h-56z" opacity=".35"></path><path fill="#c0c0c0" stroke="#000000" d="M104.500 12.500h58v48h-58z"></path><path fill="#ffffff" d="M105 13h56v1h-55v45h-1z"></path><path fill="#000080" d="M107 15h53v7h-53z"></path><path fill="#c0c0c0" d="M153 16h6v5h-6z"></path><path fill="#ffffff" d="M107 24h53v34h-53z"></path><path fill="#808080" d="M111 28h1v24h-1zM112 32h5v1h-5zM112 41h5v1h-5zM112 51h5v1h-5z"></path><path fill="#c00000" d="M119 29h7v7h-7z"></path><path fill="#0060c0" d="M119 38h7v7h-7z"></path><path fill="#008040" d="M119 48h7v7h-7z"></path><path fill="#000000" d="M129 32h22v1h-22zM129 41h16v1h-16zM129 51h24v1h-24z"></path><path fill="#000000" d="M40 34h56v40H40z" opacity=".35"></path><path fill="#ffd95e" stroke="#000000" d="M34.500 30.500v-6h20l4 4h30v40h-54z"></path><path fill="#fff3b8" d="M35 32h53v1H36v35h-1z"></path><path fill="#ffffff" stroke="#000000" d="M52.500 40.500h18v20h-18z" ></path><path fill="#000080" d="M60 44h3v5h5v3h-5v5h-3v-5h-5v-3h5z"></path><path fill="#ffffff" d="M22 14h1v7h-1zM19 17h7v1h-7zM176 34h1v7h-1zM173 37h7v1h-7zM184 14h1v5h-1zM182 16h5v1h-5z"></path></svg></div>
+            <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+            <span class="ns-label" aria-hidden="true"><u>N</u>ame:</span>
+            <div class="ns-name">
+              <span class="ns-icon-box g-well"><input class="ns-emoji" type="text" m-input="new-space-emoji" maxlength="8" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus" viewBox="0 0 10 10" aria-hidden="true"></svg></span>
+              <input class="ns-input g-field" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
+            </div>
+            <m-if test="newSpace.hasProfiles">
+              <span class="ns-label" title="The browser profile this space's tabs open in" aria-hidden="true"><u>P</u>rofile:</span>
+              <button class="ns-chip g-drop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="g-field">{{newSpace.profile}}</span></button>
+            </m-if>
+            <button class="ns-theme g-btn" m-action="newSpace.theme"><!-- icon: palette --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"></svg><span>Choose a <u>T</u>heme…</span></button>
+          </div>
+          <div class="ns-rule"></div>
+          <div class="ns-actions">
+            <button class="ns-create g-btn g-default" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+            <button class="ns-cancel g-btn" m-action="newSpace.cancel">Cancel</button>
+          </div>
+        </div>
+      </section>
+    </m-if>
+
+    <!-- A pull past the last space: a button with a + comes out of the edge, pressed in once letting go makes a space
+         (Margin's m-pull, --m-pull, m-pull-armed, m-pull-leaving). -->
+    <div class="pull-new" aria-hidden="true"><span class="pull-button"><svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path d="M4 0h3v4h4v3H7v4H4V7H0V4h4z"></path></svg></span></div>

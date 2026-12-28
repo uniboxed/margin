@@ -1,0 +1,26 @@
+  <!-- The space editor, under the space's name: its properties as a small window in the tree. -->
+  <template m-part="space-editor">
+    <div class="editor g-win" role="form" m-attr:aria-label="{{editor.labels.title}}">
+      <div class="g-cap"><span class="g-name">{{editor.labels.title}}</span></div>
+      <div class="editor-body">
+        <div class="row">
+          <input class="emoji g-field" type="text" m-input="space-emoji" maxlength="8" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+          <input class="name g-field" type="text" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
+          <m-for each="editor.colors" as="c">
+            <button class="swatch" role="radio" title="{{c.color}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
+        <m-if test="editor.hasThemes">
+          <button class="theme-choice g-btn" m-action="themes.open" m-arg="{{editor.id}}"><span>{{editor.themeLabel}}</span></button>
+        </m-if>
+        <div class="editor-rule"></div>
+        <div class="row actions">
+          <button class="primary g-btn" m-action="editor.save">{{editor.labels.save}}</button>
+          <button class="g-btn" m-action="editor.cancel">{{editor.labels.cancel}}</button>
+          <button class="delete g-btn" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </template>

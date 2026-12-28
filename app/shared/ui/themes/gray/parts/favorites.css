@@ -1,0 +1,29 @@
+/* (The tree is one sunken white box: the favorites are its top, what a swipe moves the rest.) */
+.gray .favorites { position: relative; flex: none; padding: 3px 3px 0; background: var(--dots-v) 13px calc(3px + var(--rh) / 2) / 1px 100% no-repeat, var(--list); box-shadow: inset 1px 1px var(--lo), inset -1px 0 var(--hi), inset 2px 2px var(--dk), inset -2px 0 var(--lt); color: var(--words); }
+.gray .favorites > .fav-root { background: var(--dots-h) 11px 50% / 9px 1px no-repeat; }
+.gray .favorites:not(:has(.favorite-tile:nth-of-type(7))) > .favorite-tile { position: relative; display: flex; align-items: center; gap: 2px; height: var(--rh); padding: 0 6px 0 39px; border-radius: 0; background: none; font: 400 var(--k-size)/16px var(--k-font); }
+.gray .favorites:not(:has(.favorite-tile:nth-of-type(7))) > .favorite-tile::before { content: ""; position: absolute; left: 28px; top: calc(var(--rh) / -2); width: 9px; height: calc(var(--rh) + 1px); background: var(--dots-v) 0 0 / 1px 100% no-repeat, var(--dots-h) 0 100% / 100% 1px no-repeat; pointer-events: none; }
+.gray .favorites:not(:has(.favorite-tile:nth-of-type(7))) > .fav-root + .favorite-tile::before { top: -6px; height: calc(var(--rh) / 2 + 7px); }
+.gray .favorite-tile > .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+.gray .favorite-tile > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.gray .favorite-tile > .look-name { display: block; flex: 0 1 auto; min-width: 0; padding: 1px 4px 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gray .favorite-tile:hover:not(.active) > .look-name { background: var(--k-hover); }
+.gray .favorite-tile.active > .look-name { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .favorite-tile:focus-visible { outline: 0; }
+.gray .favorite-tile:focus-visible > .look-name { outline: 1px dotted var(--words); outline-offset: -1px; }
+.gray .favorite-tile > .drift-dot { flex: none; order: -1; width: 5px; height: 5px; margin: 0 -7px 0 0; background: var(--navy); }
+.gray .favorite-tile.muted > .avatar { opacity: .65; }
+/* More than six: their pictures four side by side, the one in front pressed in. */
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 6px 5px 26px; }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .fav-root { grid-column: 1 / -1; margin-left: -23px; }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile { position: relative; display: grid; place-items: center; height: 30px; border-radius: 0; }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .look-name { display: none; }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile:is(:hover, :focus-visible) { background: var(--face); box-shadow: var(--thin-up); }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile.active { background: var(--dither); box-shadow: var(--thin-down); }
+.gray .favorites:has(.favorite-tile:nth-of-type(7)) > .favorite-tile > .drift-dot { position: absolute; right: 4px; top: 4px; margin: 0; }
+.gray .favorites.m-drop-into { outline: 1px dotted var(--words); outline-offset: -4px; }
+.gray .favorites-drop { display: none; }
+.gray:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.gray .favorites-drop-zone { position: absolute; left: 3px; right: 3px; top: 3px; height: 34px; border: 1px dotted var(--words); background: var(--list); }
+.gray .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--navy); }
+.arcadia.gray.creating .margin-sidebar .favorites { display: none; }

@@ -1,0 +1,6 @@
+.gray .notice { position: absolute; right: calc(var(--card-inset) + 14px); bottom: calc(var(--k-foot) + var(--card-inset) + 14px); z-index: 3; width: max-content; min-width: min(280px, 100vw - 24px); max-width: min(360px, 100vw - 24px); pointer-events: auto; overflow-wrap: anywhere; }
+.gray .notice-body { display: flex; gap: 12px; padding: 12px 11px 4px; }
+.gray .notice .text { flex: 1; min-width: 0; min-height: 32px; padding-top: 2px; }
+.gray .notice .g-foot { padding: 8px 8px 8px; }
+.arcadia.gray[data-side="right"] .notice { right: auto; left: calc(var(--card-inset) + 14px); }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .notice { bottom: calc(var(--card-inset) + 14px); }

@@ -1,0 +1,117 @@
+.gray .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.gray .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 26px; overflow: hidden auto; overscroll-behavior: contain; }
+.gray .margin-sidebar .tab-scroller { display: none; position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 5px; pointer-events: none; }
+/* (In the narrowest sidebar the bar's room is the names': Margin's own knob while it scrolls.) */
+@container (max-width: 170px) {
+  .gray .margin-sidebar .tabs-section::-webkit-scrollbar { width: 0; }
+  .gray .margin-sidebar .tab-scroller { display: block; }
+  .gray .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--face); box-shadow: var(--thin-up); opacity: 0; }
+  .gray .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
+  .gray .margin-sidebar .scroll-jump { right: 4px; }
+}
+.gray .margin-sidebar:is(.m-swiping, .m-settling) .tabs-section::-webkit-scrollbar-button { background-image: none; }
+.gray .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); color: var(--words); }
+.gray .margin-sidebar .pins { background: var(--dots-v) 10px 0 / 1px 100% no-repeat; }
+.gray .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+/* (A row after a folder's own draws its line up past them; what's above the list is cut off.) */
+.arcadia.gray:not(.m-dragging) .margin-sidebar :is(.pins, .tabs) { clip-path: inset(-6px -3px -14px); }
+/* A row: its line and twig, its picture at 39, its name, which alone is marked. */
+.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) { position: relative; flex: none; display: flex; align-items: center; gap: 2px; height: var(--rh); padding: 0 6px 0 39px; border-radius: 0; background: none; outline: 0; box-shadow: none; font: 400 var(--k-size)/16px var(--k-font); }
+.arcadia.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row):not(.m-drag-ghost, .m-drop-before)::before { content: ""; position: absolute; left: 28px; top: calc(var(--rh) / -2 - var(--tall, 0px)); width: 9px; height: calc(var(--rh) + 1px + var(--tall, 0px)); background: var(--dots-v) 0 0 / 1px 100% no-repeat, var(--dots-h) 0 100% / 100% 1px no-repeat; pointer-events: none; }
+.arcadia.gray .margin-sidebar :is(.pins > :first-child, .new-tab-row, .folder.open + *, .tab:not(.child-tab) + .child-tab):not(.m-drag-ghost, .m-drop-before)::before { top: -6px; height: calc(var(--rh) / 2 + 7px); }
+.arcadia.gray:not(.m-dragging) .margin-sidebar .pin.nested + :is(.folder, .pin:not(.nested)) { --tall: calc(max(0, 1 - var(--depth, 0)) * 2000px); }
+.arcadia.gray:not(.m-dragging) .margin-sidebar .child-tab + :not(.child-tab) { --tall: 2000px; }
+.gray .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(min(var(--depth, 0) * 18px, 40%)); }
+.gray .margin-sidebar .tab.child-tab { --indent: min(calc(var(--tab-depth, 1) * 18px), 40%); width: calc(100% - var(--indent)); margin-inline-start: var(--indent); }
+.gray .margin-sidebar .folder-box { position: absolute; z-index: 1; left: 24px; top: calc(var(--rh) / 2 - 4px); width: 9px; height: 9px; background: linear-gradient(var(--words), var(--words)) 50% 50% / 5px 1px no-repeat, linear-gradient(var(--words), var(--words)) 50% 50% / 1px 5px no-repeat, var(--list); box-shadow: inset 0 0 0 1px var(--twig); pointer-events: none; }
+.gray .margin-sidebar .folder.open > .folder-box { background: linear-gradient(var(--words), var(--words)) 50% 50% / 5px 1px no-repeat, var(--list); }
+.gray .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: 2px; min-width: 0; height: 100%; }
+.arcadia.gray .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.gray .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.gray .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+.gray .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) .title { flex: 0 1 auto; min-width: 0; padding: 1px 4px 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover .title { background: var(--k-hover); }
+.gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible .title { outline: 1px dotted var(--words); outline-offset: -1px; }
+.gray .margin-sidebar :is(.tab, .pin, .new-tab-row).behind .title { background: var(--face); }
+.gray .margin-sidebar :is(.tab, .pin)[m-selected] > .title { background: var(--navy); color: var(--navy-words); }
+.gray .margin-sidebar :is(.tab, .pin, .new-tab-row).active > .title { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.gray .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .45; }
+.gray .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .65; }
+.gray .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; background: var(--face); box-shadow: var(--thin-down); color: transparent; }
+@media (prefers-contrast: more) { .gray .margin-sidebar :is(.tab, .pin)[m-selected] > .title { outline: 2px solid var(--words); outline-offset: -2px; } }
+.gray .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.arcadia.gray .margin-sidebar .new-tab-row .plus svg.k-i { width: 16px; height: 16px; }
+/* Close: a caption's button at the row's end, under the pointer. */
+.gray .margin-sidebar .icon { position: absolute; top: calc((var(--rh) - 24px) / 2); right: 2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: var(--words); visibility: hidden; }
+.gray .margin-sidebar .icon::before { content: ""; position: absolute; inset: 4px 3px; background: var(--face); box-shadow: var(--up); }
+.gray .margin-sidebar .icon:active::before { box-shadow: var(--pressed); }
+.gray .margin-sidebar .icon:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
+.arcadia.gray .margin-sidebar .icon svg.k-i { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.gray .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.gray .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
+.gray .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 20px; height: 24px; margin-left: auto; padding: 0; border-radius: 0; color: var(--words); }
+.gray .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 1px dotted var(--words); outline-offset: -3px; }
+.arcadia.gray .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+/* A name typed where it stands: marked, nothing round it, nothing moved. */
+.gray .margin-sidebar .m-renaming { --mark: var(--navy); --mark-fg: var(--navy-words); }
+.gray .margin-sidebar .active > .m-renaming { --mark: var(--navy-words); --mark-fg: var(--navy); }
+.gray .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
+.gray .margin-sidebar .pin[m-changed]:not(.open) { animation: none; }
+/* Today's branch, the last: its line ends at it. Clear is a button on it. */
+.gray .margin-sidebar .today-split { background-size: 1px 50%, 9px 1px; }
+.gray .margin-sidebar .clear { display: none; align-items: center; height: 20px; margin-left: auto; padding: 0 7px 1px 4px; border-radius: 0; background: var(--face); box-shadow: var(--up); font: 400 11px/14px var(--k-font); }
+.gray .margin-sidebar .clear:active { box-shadow: var(--pressed); }
+.gray .margin-sidebar .clear:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+.arcadia.gray .margin-sidebar .clear svg.k-i { width: 16px; height: 16px; }
+.gray .margin-sidebar:hover .clear, .gray.m-dragging .margin-sidebar .clear, .gray .margin-sidebar .clear:focus-visible { display: flex; }
+.gray.m-dragging .margin-sidebar .clear { pointer-events: none; }
+/* A split: its panes as buttons on one row, the one in front pressed in. */
+.gray .margin-sidebar .split-row { gap: 0; padding-right: 4px; }
+.gray .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 1px; min-width: 0; height: calc(var(--rh) - 4px); padding: 0 3px 0 5px; border-radius: 0; outline: 0; background: var(--face); box-shadow: var(--up); container-type: inline-size; }
+.gray .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--dither); box-shadow: var(--down); font-weight: 700; }
+.gray .margin-sidebar .split-pane-btn:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+.gray .margin-sidebar .split-pane-btn > .row-sound { height: 20px; }
+.gray .margin-sidebar .split-pane-btn > .icon { top: calc((var(--rh) - 28px) / 2); right: 0; }
+.gray .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.gray .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+.gray .margin-sidebar .split-pane-btn > .apart, .arcadia.gray[m-option] .split-pane-btn > .close { display: none; }
+.arcadia.gray[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+@container (max-width: 56px) {
+  .gray .margin-sidebar .split-pane-btn > .title { display: none; }
+  .gray .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .gray .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .gray .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+/* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
+.gray .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.gray .margin-sidebar .pin-home { position: absolute; left: 36px; top: 2px; bottom: 2px; width: 22px; padding: 0; border-radius: 0; }
+.gray .margin-sidebar .pin-home:is(:hover, :focus-visible) { background: var(--face); box-shadow: var(--up); }
+.gray .margin-sidebar .pin-slash { flex: none; width: 1px; height: 13px; margin: 0 2px 0 5px; background: var(--quiet); transform: rotate(14deg); }
+.gray .margin-sidebar .pin-hint { position: absolute; left: 62px; right: 4px; top: calc(50% - 8px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; color: var(--words); pointer-events: none; }
+.gray .margin-sidebar .pin-hint .apart, .arcadia.gray[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia.gray[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.gray .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.gray .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon) { visibility: hidden; }
+/* To the tab in front, when the list has left it. */
+.gray .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: 19px; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+.gray .margin-sidebar .scroll-jump.up { top: 4px; }
+.gray .margin-sidebar .scroll-jump.down { bottom: 4px; }
+.gray .margin-sidebar .scroll-jump:active { box-shadow: var(--pressed); }
+.arcadia.gray .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
+.gray .margin-sidebar .scroll-jump[hidden], .gray.m-dragging .scroll-jump, .gray .m-swipe-ghost .scroll-jump { display: none; }
+/* Dragged: a copy of the row under the pointer, see-through; where it would go, a black line. */
+.gray .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { opacity: .75; will-change: transform; }
+.gray .m-drag-ghost .icon, .gray.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.gray.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) .title { background: none; }
+.arcadia.gray .margin-sidebar .m-drop-before::before, .arcadia.gray .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 28px; right: 3px; width: auto; height: 2px; border-radius: 0; background: var(--words); pointer-events: none; }
+.arcadia.gray .margin-sidebar .m-drop-before::before { top: -1px; }
+.arcadia.gray .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; }
+.gray .margin-sidebar .folder.m-drop-into .title { background: var(--navy); color: var(--navy-words); }
+.gray .margin-sidebar .tabs.m-drop-into { outline: 1px dotted var(--words); outline-offset: -1px; }
+.gray .margin-sidebar .drop-hint { display: none; }
+.gray.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--rh); margin: 0 3px 0 24px; border: 1px dotted var(--words); }
+.gray.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; padding-left: 8px; color: var(--quiet); line-height: calc(var(--rh) - 3px); }
+.arcadia.gray[m-starting] .tabs::after { content: ""; flex: none; height: 9px; margin: 9px 60px 0 41px; background: var(--k-press); }
+@media (prefers-reduced-motion: reduce) { .gray .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) { transition: none; } }

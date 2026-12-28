@@ -1,0 +1,8 @@
+.gray .toast-slot { position: fixed; right: calc(var(--card-inset) + 9px); bottom: calc(var(--card-inset) + var(--k-foot) + 9px); z-index: 60; pointer-events: none; }
+.gray .toast-pill { max-width: min(420px, 100vw - 32px); padding: 5px 9px 6px; border: 1px solid var(--dk); background: var(--tip); box-shadow: 2px 2px 0 rgb(0 0 0 / 35%); color: var(--tip-words); font: 12px/16px var(--k-font); overflow-wrap: anywhere; }
+.arcadia.gray[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .toast-slot { bottom: calc(var(--card-inset) + 9px); }
+@media (prefers-reduced-motion: no-preference) {
+  .gray .toast-pill { animation: gray-rise 120ms steps(4) both; }
+}
+@keyframes gray-rise { from { transform: translateY(12px); opacity: 0; } }

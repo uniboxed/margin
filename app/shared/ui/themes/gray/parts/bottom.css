@@ -1,0 +1,50 @@
+.gray .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 36px; margin: 0 calc(-1 * var(--pad)); padding: 2px var(--pad) 0; background: var(--face); box-shadow: inset 0 1px var(--lt), inset 0 2px var(--hi); color: var(--words); }
+.gray .margin-sidebar .bar > .bar-button { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 30px; height: 28px; margin: 0; padding: 0 5px; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); font: 700 12px/16px var(--k-font); }
+.gray .margin-sidebar .bar > .bar-button:hover, .gray .chip:hover .chip-face { background: var(--lit); }
+.arcadia.gray .margin-sidebar .bar > .bar-button:is(:active, [aria-expanded="true"]) { padding: 2px 4px 0 6px; background: var(--face); box-shadow: var(--pressed); }
+.gray .margin-sidebar .bar > .bar-button:focus-visible { outline: 1px dotted var(--words); outline-offset: -5px; }
+.gray .start-mark { flex: none; width: 16px; height: 16px; }
+.arcadia.gray .margin-sidebar .bar .archive-icon.k-i { width: 16px; height: 16px; opacity: 1; }
+.gray .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; gap: 3px; min-width: 0; height: 28px; }
+/* A space: a button with its picture and its name, pressed in while it's the one shown. */
+.gray .margin-sidebar .chip { flex: 1 1 0; display: block; min-width: 28px; max-width: 160px; height: 28px; margin: 0; padding: 0; border-radius: 0; font: 400 12px/16px var(--k-font); }
+.gray .chip-face { display: block; height: 100%; container-type: inline-size; background: var(--face); box-shadow: var(--up); }
+.gray .chip-in { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; padding: 0 6px; }
+.gray .chip-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 12px; line-height: 16px; }
+.gray .chip.iconless .chip-icon::after { content: ""; width: 12px; height: 12px; border: 1px solid var(--dk); background: linear-gradient(var(--navy) 3px, transparent 3px), var(--chip-color, var(--list)); }
+.gray .chip .look-name { flex: 0 1 auto; display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gray .chip.active .chip-face, .gray .chip.active:hover .chip-face { background: var(--dither); box-shadow: var(--down); }
+.gray .chip.active .chip-in { padding: 1px 5px 0 7px; }
+.gray .chip.active { font-weight: 700; }
+.gray .chip:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
+.gray .chip.m-drop-into { outline: 2px solid var(--navy); outline-offset: -2px; }
+@container (max-width: 58px) {
+  .gray .chip .chip-in { padding: 0; }
+  .gray .chip .look-name { display: none; }
+}
+.gray .margin-sidebar .spaces[m-crowded] { gap: 0; }
+.gray .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+.gray .margin-sidebar .spaces[m-crowded] .chip.active { flex: 0 0 28px; }
+.gray .chip.making { pointer-events: none; }
+.gray .bar-tray { flex: none; display: none; height: 26px; padding: 0 11px; box-shadow: var(--thin-down); line-height: 25px; white-space: nowrap; }
+/* A space's name where its button has no room for it: a tip over the bar. */
+.gray .chip-tip { position: absolute; z-index: 6; left: var(--pad); bottom: calc(100% + 2px); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 2 * var(--pad)); padding: 2px 7px 3px; border: 1px solid var(--dk); background: var(--tip); color: var(--tip-words); font: 400 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.gray .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gray :is(.tip-profile, .tip-keys) { flex: none; display: flex; opacity: .72; }
+.gray .chip:is(:hover, :focus-visible, [m-hover-hint]) .chip-tip { visibility: visible; transition: visibility 0s linear 500ms; }
+.gray .chip:active .chip-tip { visibility: hidden; transition: none; }
+/* Along the window's bottom: the buttons at the left, each as wide as a window's was, how many tabs at the right. */
+/* (Over the page's edge, so a tip or an open player isn't crossed by it; clear, so the edge shows: the window behind is as gray.) */
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], .library-open, [m-library-swipe]) .margin-sidebar { z-index: 1; background: transparent; }
+.arcadia.look-bar.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar { z-index: 5; padding: 2px var(--pad) 0; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar > .add { min-width: 64px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .bar-tray { display: block; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .chip { position: relative; flex: 0 1 160px; }
+/* (The tip over its own button there; the last ones' to the left, inside the window.) */
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-tip { left: 0; bottom: calc(100% + 4px); max-width: 260px; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip:nth-child(n + 4):nth-last-child(-n + 4) .chip-tip { left: auto; right: 0; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-in { justify-content: flex-start; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .start-word { display: none; }
+@container (max-width: 58px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .chip-in { justify-content: center; } }
+@media (max-width: 760px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .bar-tray { display: none; } }
+.arcadia.gray[m-starting] .spaces::before { content: ""; width: 150px; height: 28px; box-shadow: var(--up); }

@@ -1,0 +1,13 @@
+    <!-- The taskbar: a button that opens the menu of what can be made, the Library, a button for each space with its name (its
+         picture alone where there's no room, its name in a tip), and how many tabs the space has. -->
+    <footer class="bar">
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><svg class="start-mark" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#000000" d="M2 0h9v1h1v1h1v1h1v13H2z"></path><path fill="#ffffff" d="M3 1h7v3h3v11H3z"></path><path fill="#c0c0c0" d="M11 1h1v1h1v1h-2z"></path><path fill="#d02020" d="M5 1h1v14H5z"></path><path fill="#6fa8dc" d="M7 5h5v1H7zM7 7h5v1H7zM7 9h5v1H7zM7 11h5v1H7zM7 13h3v1H7z"></path></svg><span class="start-word" aria-hidden="true">New</span></button>
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 18 24" aria-hidden="true"></svg></button>
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-in"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><span class="look-name" aria-hidden="true">{{s.name}}</span></span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-in"><span class="chip-icon"></span><span class="look-name">New Space</span></span></span></span></m-if>
+      </nav>
+      <span class="bar-tray" aria-hidden="true">Tabs: {{space.tabCount}}</span>
+    </footer>

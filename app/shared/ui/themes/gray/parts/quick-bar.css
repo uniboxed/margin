@@ -1,0 +1,38 @@
+.arcadia.gray.quick-bar-root { --quick-row: 26; --quick-rows: 9; --quick-menu: 60; position: relative; }
+/* The caption: navy over the window's own bar, over the space's colors where it has them. */
+.gray .quick-bar { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 12px; background: var(--navy); color: var(--navy-words); }
+.arcadia.gray.quick-bar-root.blurred .quick-bar { background: var(--off); color: #ffffff; }
+.arcadia.gray.quick-bar-root[m-background] .quick-bar { background: none; color: var(--fg); }
+.gray .quick-field { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; height: 27px; padding: 0 30px 0 7px; text-align: left; }
+.gray .quick-profile { flex: none; display: flex; align-items: center; gap: 4px; max-width: 34%; padding: 1px 6px 2px 3px; background: var(--face); box-shadow: var(--thin-up); }
+.arcadia.gray .quick-profile svg.k-i { flex: none; width: 16px; height: 16px; }
+.gray .quick-host { flex: 0 1 auto; }
+.gray :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gray .quick-copy { position: absolute; right: 7px; top: 5px; display: grid; place-items: center; width: 17px; height: 17px; color: var(--words); }
+.arcadia.gray .quick-copy svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.arcadia.gray .quick-copy .k-copied { opacity: 0; }
+.gray .quick-field[m-hover] .quick-host { text-decoration: underline; }
+.gray .quick-go { flex: none; display: flex; max-width: 48%; }
+.gray .quick-open { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.gray .quick-open b { font-weight: 700; }
+.gray .quick-bar-root .quick-open kbd { margin: 0; font: inherit; opacity: .72; }
+.gray .quick-more { width: 22px; min-width: 22px; padding: 0; }
+.gray .quick-more:enabled:active { padding: 1px 0 0 1px; }
+.gray .quick-more svg { width: 7px; height: 4px; fill: currentColor; }
+.gray .g-btn[m-hover] { background: color-mix(in srgb, var(--hi) 35%, var(--face)); }
+.gray .quick-lights { display: flex; gap: 0; margin: 0 0 0 5px; }
+.arcadia.gray .quick-lights .g-x { display: grid; width: 24px; height: 21px; border: 0; border-radius: 0; background: var(--face); }
+.arcadia.gray .quick-lights .quick-close { margin-left: 2px; }
+.gray .quick-lights .g-x::after { inset: -6px 0; }
+/* The spaces: a list under Open's end, typed in. */
+.arcadia.gray .quick-bar-menu { position: absolute; top: 8px; right: 86px; display: flex; flex-direction: column; gap: 0; width: 250px; max-height: calc(100% - 14px); margin: 0; padding: 3px; overflow: hidden; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); color: var(--words); }
+.gray .quick-find { flex: none; display: flex; padding: 5px; }
+.gray .quick-find .g-field { flex: 1; }
+.gray .quick-find input::placeholder { color: var(--grayed); }
+.gray .quick-list { min-height: 0; margin: 0 5px 5px; padding: 2px; }
+.gray .quick-list .quick-menu-item { display: flex; align-items: center; gap: 7px; width: 100%; height: 26px; padding: 0 6px; }
+.gray .quick-menu-item.chosen { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .quick-tile { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 13px; }
+.gray .iconless > .quick-tile::after { content: ""; width: 10px; height: 10px; border: 1px solid var(--dk); background: var(--row-color, #888888); }
+.gray .quick-none { margin: 0 5px 5px; padding: 14px; text-align: center; color: var(--quiet); }
+@media (max-width: 530px) { .gray :is(.quick-open kbd, .quick-profile) { display: none; } }

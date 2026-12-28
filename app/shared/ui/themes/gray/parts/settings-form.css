@@ -1,0 +1,39 @@
+/* Boxes. The fields come one after another with a heading between, so each draws its own piece of the frame: both sides, and
+   the first and the last of a box its top and its bottom. */
+.gray .settings-form { color: var(--words); font: 12px/16px var(--k-font); --side: linear-gradient(90deg, var(--lo) 1px, var(--hi) 1px 2px, transparent 2px calc(100% - 2px), var(--lo) calc(100% - 2px) calc(100% - 1px), var(--hi) calc(100% - 1px)) no-repeat; --line: linear-gradient(var(--lo) 1px, var(--hi) 1px 2px, transparent 2px) no-repeat; }
+.gray .settings-form > * { margin: 0; padding: 4px 13px; background: var(--side); }
+.gray .settings-form > .setting-group { height: 28px; margin-top: 0; padding: 0 9px; background: var(--line) 0 6px, var(--side) 0 6px; font-weight: 400; }
+.gray .settings-form > :not(.setting-group) + .setting-group { margin-top: 9px; }
+.gray .setting-group > span { display: inline-block; max-width: 100%; padding: 0 3px; overflow: hidden; background: var(--face); line-height: 14px; vertical-align: top; white-space: nowrap; text-overflow: ellipsis; }
+.gray .settings-form > :first-child:not(.setting-group) { padding-top: 12px; background: var(--line), var(--side); }
+.gray .settings-form > :is(:last-child, :has(+ .setting-group)) { padding-bottom: 13px; background: linear-gradient(var(--lo) 1px, var(--hi) 1px 2px) 0 100% / 100% 2px no-repeat, var(--side); }
+.gray .settings-form > :first-child:is(:last-child, :has(+ .setting-group)):not(.setting-group) { background: var(--line), linear-gradient(var(--lo) 1px, var(--hi) 1px 2px) 0 100% / 100% 2px no-repeat, var(--side); }
+.gray .settings-form label.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 33px; }
+.gray .settings-form label.setting > .label { min-width: 0; }
+.gray .settings-form label.setting.check { justify-content: flex-start; gap: 7px; min-height: 26px; }
+.gray .settings-form label.setting.stacked { flex-direction: column; align-items: stretch; gap: 5px; }
+.gray .settings-form label.setting.disabled .label { color: var(--grayed); text-shadow: 1px 1px var(--hi); }
+.gray .settings-form .g-drop { flex: 0 1 auto; min-width: 150px; }
+.gray .settings-form textarea { height: auto; min-height: 60px; padding: 5px 7px; resize: vertical; }
+.gray .settings-form :is(input, textarea)::placeholder { color: var(--grayed); }
+/* A check box: a sunken box of 13, its tick drawn point by point. */
+.gray .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 13px; height: 13px; margin: 0; border: 0; border-radius: 0; background: var(--list); box-shadow: var(--down); }
+.gray .settings-form input.toggle:checked::before { content: ""; position: absolute; left: 3px; top: 3px; width: 7px; height: 7px; background: var(--words); clip-path: polygon(0 2px, 1px 2px, 1px 3px, 2px 3px, 2px 4px, 3px 4px, 3px 3px, 4px 3px, 4px 2px, 5px 2px, 5px 1px, 6px 1px, 6px 0, 7px 0, 7px 3px, 6px 3px, 6px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 6px, 3px 6px, 3px 7px, 2px 7px, 2px 6px, 1px 6px, 1px 5px, 0 5px); }
+.gray .settings-form .check:active input.toggle:enabled { background: var(--face); }
+.gray .settings-form input.toggle:focus-visible { outline: 0; }
+.gray .settings-form input.toggle:focus-visible + .label { outline: 1px dotted var(--words); outline-offset: 2px; }
+/* A number with its two small arrows. */
+.gray .settings-form input.number { flex: none; width: 78px; padding-right: 2px; }
+.gray .settings-form input.number::-webkit-inner-spin-button { -webkit-appearance: none; appearance: none; width: 17px; height: 21px; margin: 0; opacity: 1; background-color: var(--face); background-repeat: no-repeat; box-shadow: var(--up);
+  background-image: linear-gradient(var(--words), var(--words)), linear-gradient(var(--words), var(--words)), linear-gradient(var(--words), var(--words)), linear-gradient(var(--words), var(--words)), linear-gradient(var(--words), var(--words)), linear-gradient(var(--words), var(--words)), linear-gradient(var(--dk) 1px, var(--hi) 1px);
+  background-size: 1px 1px, 3px 1px, 5px 1px, 5px 1px, 3px 1px, 1px 1px, 100% 2px; background-position: 8px 5px, 7px 6px, 6px 7px, 6px 14px, 7px 15px, 8px 16px, 0 10px; }
+.gray .settings-form input.shortcut { flex: none; width: 116px; cursor: default; }
+.gray .settings-form input.shortcut.recording { background: var(--navy); color: var(--navy-words); }
+.gray .settings-form input.color { flex: none; width: 52px; height: 25px; padding: 5px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); cursor: default; }
+.gray .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.gray .settings-form input.color::-webkit-color-swatch { border: 1px solid var(--dk); border-radius: 0; }
+.gray .settings-form .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 11px; }
+.gray .settings-form .actions .g-btn { height: auto; min-height: 25px; padding-block: 4px; white-space: normal; }
+.gray .settings-form .actions .help { flex: 1 1 200px; margin: 0; }
+.gray .settings-form .help { color: var(--quiet); }
+.gray .settings-form .help.error { color: light-dark(#a00000, #ff9da5); }
