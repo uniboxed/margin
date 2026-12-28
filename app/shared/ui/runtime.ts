@@ -150,8 +150,8 @@ export type Rt = {
   spaceView(id: string): ViewModel | null,
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
-  blendSpace(to: string | null, progress: number, under?: 0 | 1 | null): boolean,
-  /** The spaces of other themes, drawn in their own as they slide in (ui/next-space.ts); null: none here, or this is one. */
+  blendSpace(to: string | null, progress: number): boolean,
+  /** The spaces of other themes, drawn in their own to come in once they've slid in (ui/next-space.ts); null: none here, or this is one. */
   next: NextSpaces | null,
   /** A still drawing (`createRuntime`'s `still`): nothing listened to, nothing made ahead. */
   still: boolean,
@@ -190,7 +190,7 @@ export type Rt = {
  */
 export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false }: {
   host: Host,
-  /** The spaces of other themes, each drawn in its own as it slides in (host/overlay.ts); none: a switch to one is drawn by the theme on screen, its own after it. */
+  /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
   /** A still drawing: the theme as it is on screen, nothing listened to, drawn again only when its owner says (`render`, `setUi`). */
   still?: boolean,
@@ -418,13 +418,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
-  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners().map(placed) });
-  // (A still drawing slides over the window as a whole: its places are its own, wherever it is.)
-  function placed<T extends { left: number, top: number } | null>(box: T): T {
-    if (!still || !box || container.nodeType === 9) return box;
-    const at = (container as ShadowRoot).host.getBoundingClientRect();
-    return at.left || at.top ? { ...box, left: box.left - at.left, top: box.top - at.top } : box;
-  }
+  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
   let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
   let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
   const lit = !!themeGround(themeInfo.id, null, 'light')?.faded; // this theme's ground has lights, as wide as what's beside the page
@@ -546,7 +540,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         root.removeAttribute('m-appearance');
       }
     }
-    if (appearance && !was) background.place(placed(view.measurePageOuter()));
+    if (appearance && !was) background.place(view.measurePageOuter());
     followFloat();
     followCards();
     if (background.revision() !== before) onGround?.();
@@ -602,6 +596,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // this theme's idea of the space, not the other theme's ground). Null: drawn as this theme draws it (the same theme,
   // an imported one's, a host without themes per space).
   function otherGround(id: string, dark: boolean): ThemeGround | null {
+    if (next?.otherTheme(id)) return null; // (it comes in whole, once the space has slid in: ui/next-space.ts)
     const features = (host.platform as any)?.features;
     if (!spaceThemesOn(features)) return null;
     const state = host.getState();
@@ -793,7 +788,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function releaseSlide() {
     if (slideTimeout !== undefined) { rt.cancel(slideTimeout); slideTimeout = undefined; }
     view.presentLibraryOffset(0);
-    if (slide && !holesSaid && !destroyed) background.place(placed(view.measurePageOuter()));
+    if (slide && !holesSaid && !destroyed) background.place(view.measurePageOuter());
     slide = null;
     if (!whole && !destroyed) background.holes(paneOpenings(view.layout));
   }
@@ -874,7 +869,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       releaseSlide();
     }
-    background.place(placed(view.measurePageOuter()));
+    background.place(view.measurePageOuter());
   }
   // A theme change moves the frame and toolbar before the native hole comes
   // back. Only take over a confirmed, single full tile. Remember newer reports
@@ -889,8 +884,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!whole && !slide) background.holes(holesSaid);
     }
   }
+  /** The background cut at the card in between as another space's theme comes in over it (ui/next-space.ts); null: as said. */
+  let between = false;
+  function groundBetween(list: readonly PageBox[] | null) {
+    if (destroyed || (!list && !between)) return;
+    between = !!list;
+    if (!whole) background.holes(list ?? holesSaid);
+  }
   function groundHoles(list: readonly PageBox[] | null, byApps = false) {
     holesSaid = list;
+    if (between) return;
     if (byApps) fillsPanes = true; else if (ahead) fillsPanes = false;
     ahead = false;
     if (byApps && !filled) releaseResize();
@@ -967,10 +970,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // runtime goes then: app/shared/host/overlay.ts swapTheme), or another space is asked for; null: none.
   let held: string | null = null;
   const landedOn = () => pending.space?.spaceId ?? (host.getState() as any)?.activeSpaceByWindow?.[windowId() as number] ?? null;
-  // (`under`: that space is drawn in its own theme over this one (ui/next-space.ts), which brings its ground: nothing of
-  // it here (0), or all of it, where this theme's own drawing of it is what comes out under one that goes (1). `progress`
-  // is then only what the ground above the window follows.)
-  function blendSpace(to: string | null, progress: number, under: 0 | 1 | null = null): boolean {
+  function blendSpace(to: string | null, progress: number): boolean {
     if (destroyed) return false;
     const root = view.rootElement() as HTMLElement | null;
     if (!to) {
@@ -1004,15 +1004,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
       ground: drawsBackground(shown) ? null : groundFor(blending, appearanceOf(shown, dark) === 'dark'),
-    }, under ?? p);
+    }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
     if (palette && !background.active()) followFloat();
     blendedTo = p;
     onTopGround?.();
-    if (root && under === 0) { blendOnRoot(root, null); return !!palette; }
     if (!root || !themeBlends) return !!palette;
     const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
-    blendOnRoot(root, { p: under ?? p, color, appearance: appearanceOf(shown, dark), palette });
+    blendOnRoot(root, { p, color, appearance: appearanceOf(shown, dark), palette });
     return true;
   }
   // The space sliding in on the theme's root (null: none), each only where it changed.
@@ -1198,6 +1197,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (vm.ready) firstRender = false;
     for (const b of list) b.afterRender?.(vm, prev);
     expireLater();
+    next?.follow();
     return vm;
   }
 
@@ -1586,12 +1586,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function renderPalette() {
     if (destroyed || !ui.palette.open || !vm?.palette.open) return vm;
     if (!vm.ready || view.holdLauncher || incoming) return render();
-    const next = updatePalette(vm, viewState(host.getState()), fullUi(), host.platform);
-    vm = keepChoice(next);
+    vm = keepChoice(updatePalette(vm, viewState(host.getState()), fullUi(), host.platform));
     if (vm !== drawn) {
       drawn = vm;
       view.update(vm);
       behaviors.palette.afterRender(vm);
+      next?.follow();
     }
     return vm;
   }
@@ -1607,6 +1607,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.update(vm);
     }
     behaviors.palette.afterRender(vm);
+    next?.follow();
   }
 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
@@ -1659,14 +1660,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   // A space asked of the app (`askedSpace`: the page area's item comes before the state).
-  // (One sliding in in its own theme: its page area goes with it, so its windows are placed once, there:
-  // ui/next-space.ts.)
   function askSpace(payload: Record<string, any>) {
     behaviors.swipe?.sendNow?.();
-    const own = next && typeof payload?.spaceId === 'string' && (payload.windowId == null || payload.windowId === windowId());
-    const layout = own ? next.ask(payload.spaceId) : null;
-    const request = host.send('setSpace', layout ? { ...payload, layout } : payload);
-    if (own) next.told();
+    const request = host.send('setSpace', payload);
     askedSpace(payload, request);
     return request;
   }
@@ -1856,12 +1852,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // feel): the slide asks for the space and switches as it lands (ui/behaviors/swipe.ts slideTo). Else at once.
         // (Not to a space whose own theme is still to be drawn: the theme's switch is its motion, and its page (Settings)
         // waits for it, so it starts at once rather than once the slide is in: Tirth, 2026-12-10, "shouldn't setting be
-        // able to show up instantly". One that comes in already in its own theme (ui/next-space.ts) slides as any.)
-        if ((next?.ready(arg) || !waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null)) && behaviors.swipe?.slideTo?.(arg)) return true;
+        // able to show up instantly". Where its theme comes in over the window (ui/next-space.ts) it slides as any.)
+        if ((next?.otherTheme(arg) || !waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null)) && behaviors.swipe?.slideTo?.(arg)) return true;
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
         // (The swipe's or slide's own switch as it lands: the request its settle sent, not another.)
         switchSpace(arg, payload, behaviors.swipe?.askedFor?.(arg) ?? null);
+        // (Its own theme with it, or on its way as it lands already; not while the fingers are on it still.)
+        if (!behaviors.swipe?.busy?.()) next?.come(arg);
         return true;
       case 'space.new': {
         // A new space opens in the editor once it's there (Arcadia); shown
@@ -2583,6 +2581,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
     groundHoles,
+    groundBetween,
     /** The background layer out of sight, or back (ui/background.ts conceal). */
     concealGround: (on: boolean) => background.conceal(on),
     moveGround,

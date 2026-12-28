@@ -39,8 +39,6 @@ import { accessOf, storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
-import { DEFAULT_BROWSER } from '../ui/platform.ts';
-import { plateColor } from '../ui/plate-color.ts';
 import { createAppNotices, createGestureFeedback, gestureInsets } from '../ui/app-feedback.ts';
 import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
@@ -48,8 +46,9 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
-import { pickTransition, transitionSetting, usesEffects } from '../ui/space-transitions.ts';
+import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
+import { cutOutAll } from '../ui/background.ts';
+import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
@@ -386,10 +385,7 @@ function geometryOf(of: typeof runtime): Geometry | null {
   // takes a layout as the window's only with the window's mode in it: MarginWindowController.)
   // (Margin's own window: the colour around the page's rounded corners too, the ground the app puts under the page area.)
   // (A space's background: Margin's ground under the theme, its colour there: runtime.backgroundAt.)
-  // (The next space's drawing sliding in, `nextSpaces`: at its own place, wherever it is now.)
-  const at = of === runtime ? null : (of!.view.rootElement()?.getRootNode() as ShadowRoot | undefined)?.host?.getBoundingClientRect();
-  const ground = at ? (x: number, y: number) => of!.backgroundAt(x - at.left, y - at.top) : of!.backgroundAt;
-  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground })?.fills ?? null : null;
+  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground: of!.backgroundAt })?.fills ?? null : null;
   // (And the colour its loader draws in the page area: the ground there while an item opens, ui/host.ts Geometry `under`.)
   const under = host.appWindow ? of!.pageLoaderColor() ?? null : null;
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
@@ -658,7 +654,8 @@ function startEarly(forPage = false) {
 
 // Only the selected theme is read, and mount consumes the same checked package.
 function startIncoming() {
-  if (!early || early.read || nextSpaces?.active || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
+  // (Not where the theme comes in over the page whole: ui/next-space.ts.)
+  if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
   if (runtime?.needsIncoming(early.pkg.id) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
@@ -744,6 +741,11 @@ async function readAhead(id: string) {
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
   await swipeLanded();
+  await readAside(pkg);
+}
+/** A theme read beside the page's own, and kept. */
+async function readAside(pkg: any) {
+  const id = String(pkg.id);
   const wants = wantsSystemMaterials(pkg.manifest);
   // (Read with the system's materials as it asks for them, `materials.ts`: one that doesn't ask but names them is read
   // only as it's drawn, with them off.)
@@ -757,31 +759,48 @@ async function readAhead(id: string) {
   runtime?.prepareAhead();
 }
 let nextSpaces: NextSpaces | null = null;
+/** The drawing coming in over the page (null: none): the ground above the window is its from its start. */
+let drawnOver: ReturnType<typeof createRuntime> | null = null;
 /** Whether a theme's sheets for either light or dark are made as it's read: one of the system's materials, for a space of
  *  it drawn beside the page's own (`dress` in ui/next-space.ts; any other theme's are made as they're needed). */
-const bothSchemes = (pkg: any) => !!host?.appWindow && transitionSetting(transitionChosen()) === 'fade' && wantsSystemMaterials(pkg?.manifest) && knowsMaterials();
-/** The next space in its own theme: Margin's own window, the transition chosen the slide's own, motion allowed. */
-const slidesThemes = () => !!motionOn && !!host?.appWindow && !preview.pkg && transitionSetting(transitionChosen()) === 'fade'
-  && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bothSchemes = (pkg: any) => !!host?.appWindow && wantsSystemMaterials(pkg?.manifest) && knowsMaterials();
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether a space's own theme comes in over the page (ui/next-space.ts): Margin.app's own window on the Mac, on screen. */
+const themesComeIn = () => !!motionOn && !!host?.appWindow && !preview.pkg && (host.platform.features as { spaceTransitions?: boolean } | undefined)?.spaceTransitions === true
+  && (motionOn === 'always' || document.visibilityState === 'visible');
 function makeNextSpaces() {
   if (!host || nextSpaces) return nextSpaces;
   nextSpaces = createNextSpaces({
-    doc: document, host: host as unknown as StillHost, make: createRuntime, on: slidesThemes, themeFor,
+    doc: document, host: host as unknown as StillHost, make: createRuntime, on: themesComeIn, less: lessMotion, themeFor,
     live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {} }),
     openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
-    tintOf: (row) => {
-      const state = host?.getState();
-      const tab: any = row == null ? null : state?.tabs?.[row as number] ?? Object.values(state?.tabs ?? {}).find((t: any) => t?.mid === row);
-      const space = state?.spaces?.find((s) => s.id === state.tabSpace?.[tab?.id]);
-      const dark = host?.systemDark ?? matchMedia('(prefers-color-scheme: dark)').matches;
-      return plateColor(tab, { tints: host?.toolbarTints, dark, engine: host?.platform.browsers?.find((b) => b.id === (tab?.browser || space?.browser || DEFAULT_BROWSER))?.engine });
+    edges: (of) => {
+      const page = (of ?? runtime)?.view.pageEl;
+      // (A split's: each pane's own, but one with its loader in it.)
+      return page ? [...cardParts(page).slice(1), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
+    },
+    floats: () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); },
+    cut: (holes, ground) => {
+      document.body.style.clipPath = holes ? `path(evenodd, "${cutOutAll(innerWidth, innerHeight, holes)}")` : '';
+      runtime?.groundBetween(ground);
     },
     remeasure: () => { lastLayout = ''; measureNow(); },
     conceal: (on) => { document.body.style.opacity = on ? '0' : ''; runtime?.concealGround(on); },
+    style: () => chooseTransition(),
+    picture: coverAsked() ? appCover : null,
+    pointer: () => (Number.isNaN(hoverX) ? null : [hoverX, hoverY]),
+    press: (name, arg) => { runtime?.dispatch(name, arg, 'behavior'); },
+    cameIn: (over) => { drawnOver = over; sayTopGround(); },
+    ahead: () => runtime?.prepareAhead(),
     log: (text) => log('note', text),
   });
-  host.onState(() => nextSpaces?.stateChanged());
+  host.onState(() => {
+    nextSpaces?.stateChanged();
+    // (In the page's own theme as well: another theme for it from here is a change of it, not a switch to it.)
+    const space = shownSpace();
+    if (space && !nextSpaces?.otherTheme(space)) drawnFor = space;
+  });
   return nextSpaces;
 }
 /**
@@ -905,6 +924,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   measureNow();
   if (previewing && !usableLayout()) { previewFailed('Margin couldn’t use it: its page is too small to show, or outside the window.'); return false; }
   if (!fallback && !usableLayout()) return fallBack(id, 'its page slot is too small or outside the window');
+  if (!previewing) drawnFor = shownSpace();
   // Settings says why Margin fell back to Arcadia (the theme field's status), until a theme draws.
   runtime.setUi({ settingsStatus: { ...(runtime.ui.settingsStatus ?? {}), theme: themeFailure ? { text: `Margin couldn’t draw the theme chosen here (${themeFailure.why}), so it’s using Arcadia.`, error: true } : undefined } });
   hitsSoon();
@@ -917,7 +937,10 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   return true;
 }
 
-// Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; chosen in the theme store):
+// Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; chosen in the theme store). A space
+// switched to in Margin.app's window: its theme comes in over the page, drawn ahead (`comesIn`, ui/next-space.ts), and the
+// page's own is drawn under it (`swapUnder`). Else (the theme of the space shown changed; Margin for Windows; the page not on
+// screen; a theme that can't be read ahead):
 // drawn once a space swipe has landed (the space is asked for at the lift, its settle still sliding in the
 // theme it started in), then with its motion (Tirth, 2026-12-08; before, 2026-11-20: none), ui/space-switch-motion.ts:
 // - hosting one window or none (`movingSwap`): the page card goes from the old theme's place, size, corners, border and
@@ -1011,12 +1034,12 @@ function swipeComing(): boolean {
   return sliding() || (fingersMoving && performance.now() - fingersSaidAt < SWIPE_WAIT_MS) || swipeRun();
 }
 /** Once no swipe is coming (true), or SWIPE_WAIT_MS on (false: drawn anyway). */
-function swipeLanded(): Promise<boolean> {
-  if (!swipeComing()) return Promise.resolve(true);
+function swipeLanded(sooner: () => boolean = () => false): Promise<boolean> {
+  if (!swipeComing() || sooner()) return Promise.resolve(true);
   const from = performance.now();
   return new Promise((resolve) => {
     // (Timers, not frames: an overlay off screen gets none.)
-    const check = () => (!swipeComing() ? resolve(true) : performance.now() - from > SWIPE_WAIT_MS ? resolve(false) : void setTimeout(check, 10));
+    const check = () => (!swipeComing() || sooner() ? resolve(true) : performance.now() - from > SWIPE_WAIT_MS ? resolve(false) : void setTimeout(check, 10));
     setTimeout(check, 10);
   });
 }
@@ -1052,7 +1075,7 @@ let topOf = '';
 let topDrawn = new Set<string>(); // the textures in what was said last: the app has them drawn, their pictures not sent again
 function sayTopGround() {
   if (!top || !runtime) return;
-  const now = runtime.topGround(top.above, top.below, topKey);
+  const now = (drawnOver ?? runtime).topGround(top.above, top.below, topKey);
   if (now === 'same') return;
   if (!now) { topKey = null; topOf = ''; void post('topGround', {}).catch(() => {}); return; }
   const { key, of, ...body } = now;
@@ -1205,14 +1228,16 @@ async function swapTheme(pkg: any): Promise<unknown> {
 }
 async function swapOnce(pkg: any): Promise<unknown> {
   if (swipeComing()) stats.themeAfterSwipe = String(pkg?.id ?? '');
-  swapForced = !(await swipeLanded());
+  // (Whole over the page already: drawn under it at once, whatever the fingers may do next.)
+  swapForced = !(await swipeLanded(() => !!nextSpaces?.whole && nextSpaces.theme === pkg?.id));
   stats.themeAfterSwipe = '';
   return swapLanded(pkg);
 }
 async function swapLanded(pkg: any): Promise<unknown> {
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
-  if (nextSpaces?.front?.theme === pkg?.id) return swapUnder(pkg);
+  if (await comesIn(pkg)) return swapUnder(pkg);
+  if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (!motionWanted()) return heldSwap(pkg, false);
   // (An app's window on its way into the page area, the theme here first (a switch parks the one shown, then shows the
   // next: 2026-12-09, from Notes to a Safari tab, the theme came in the ~50 ms between): waited for, at most
@@ -1233,22 +1258,31 @@ async function swapLanded(pkg: any): Promise<unknown> {
   const card = (hostedBox != null || !!host?.appWindow) && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
-/** The swap to the theme the space in front came in with (ui/next-space.ts): drawn under it, which then goes. Nothing
- *  moves, nothing waited for: its windows were placed at its page area as the space was asked for. */
+/** Whether the theme comes in over the page with the space shown (ui/next-space.ts): on its way already, or from now, where
+ *  another space is shown than the one the page's own was drawn for (its theme read first, if it wasn't). */
+let drawnFor: string | null = null;
+async function comesIn(pkg: any): Promise<boolean> {
+  const next = makeNextSpaces(), space = shownSpace();
+  if (!next || !pkg || !space) return false;
+  if (next.theme === pkg.id) return true;
+  if (space === drawnFor || next.otherTheme(space) !== pkg.id) return false;
+  if (!keptTheme(pkg)) {
+    const was = keptThemes.get(pkg.id); // (changed since)
+    if (was) { keptThemes.delete(pkg.id); letGoTheme(was.theme); }
+    await readAside(pkg);
+  }
+  return pkg === pendingTheme && shownSpace() === space && !swipeComing() && next.come(space);
+}
+/** The swap to the theme that comes in over the page: once it's whole, drawn under it, which then goes. Nothing moves then. */
 async function swapUnder(pkg: any) {
-  if (swipeBegunSince()) return DEFERRED;
-  const asked = performance.now();
-  // (Its window seen in it first: making the page's own drawing holds the page up a while.)
-  await nextSpaces?.settled('seen');
-  if (swipeBegunSince()) return DEFERRED;
+  const asked = performance.now(), next = nextSpaces!;
+  if (!(await next.arrived())) return DEFERRED;
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   const from = performance.now();
-  const result = await mount(pkg, SWAP_MOUNT);
-  if (result === DEFERRED) return DEFERRED;
-  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'slide', picture: 'none' }, null);
+  const result = await mount(pkg);
+  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'blend', picture: 'none' }, null);
   await nextFrame();
-  await nextSpaces?.settled();
-  nextSpaces?.release();
+  next.release();
   return result;
 }
 function skipped(pkg: any, why: 'superseded' | 'drawn') {
@@ -1276,10 +1310,10 @@ function manifestOf(pkg: any) {
 /** A theme's own settings as saved, Margin's one sidebar width over them (ui/theme-schema.ts themeOwnSettings). */
 const ownSettings = (pkg: any) => themeOwnSettings(host?.getState()?.settings, manifestOf(pkg), String(pkg?.id ?? ''));
 const settingsKey = (pkg: any) => { try { return JSON.stringify(ownSettings(pkg) ?? null); } catch { return null; } };
-function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'slide' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
+function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'blend' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
   stats.themeSwaps.push(entry);
   if (stats.themeSwaps.length > 20) stats.themeSwaps.shift();
-  const how = entry.motion === 'card' ? `, its card moved in ${entry.frames} frame(s) over ${entry.motionMs} ms` : entry.motion === 'circle' ? ', shown in its circle' : entry.motion === 'slide' ? ', come in with its space' : '';
+  const how = entry.motion === 'card' ? `, its card moved in ${entry.frames} frame(s) over ${entry.motionMs} ms` : entry.motion === 'circle' ? ', shown in its circle' : entry.motion === 'blend' ? ', come in over the one before' : '';
   const pictured = entry.picture === 'cover' ? ', the theme before pictured by the app' : entry.picture === 'transition' ? ', the theme before pictured by a view transition' : '';
   log('note', `theme ${JSON.stringify(entry.id.slice(0, 64))} drawn in ${entry.ms} ms${waited ? ` (${waited})` : ''}${how}${pictured}`);
 }
@@ -2068,7 +2102,7 @@ document.addEventListener('focusout', (e) => {
   // (With the device the last gesture came from, as the app told it: Edit Theme Color's ticks.)
   /** A switch to another theme with its motion (on, as Margin draws it) or without (the app's tests of the hold). */
   setMotion(on: boolean | 'always') { motionOn = on === 'always' ? 'always' : !!on; },
-  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), themeDrawn: drawn?.pkg?.id ?? null, swapsPending, drawnAhead: nextSpaces?.layers.map(({ space, theme, shown }) => ({ space, theme, shown })) ?? [], device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
+  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), themeDrawn: drawn?.pkg?.id ?? null, swapsPending, drawnAhead: nextSpaces?.layers.map(({ space, theme, shown }) => ({ space, theme, shown })) ?? [], layoutHeld: !!(host as { layoutHeld?: boolean } | null)?.layoutHeld, device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
   // DEV-HOOK: an action run as a theme's behaviour would (DevHooks.swift `host { ui }`, the on-screen checks of the preview card
   // and split view), and what the page shows of them: its tab in front, its card, its split. Never addresses.
   devDispatch: (action: string, arg?: unknown) => (runtime ? !!runtime.dispatch(action, arg, 'behavior') : false), // DEV-HOOK

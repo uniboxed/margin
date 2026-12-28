@@ -30,7 +30,7 @@ export type Geometry = {
    *  pageLoaderColor): the ground the app puts under the page area while it's `loading` (margin-core page `under`). */
   under?: string | null,
   /** Margin's own window: whether it's a page area for a hosted window (host-app.ts reportLayout; none said: as the app
-   *  hosts now). The next space's is said ahead (ui/next-space.ts). */
+   *  hosts now). One on its way to another theme's says it (ui/next-space.ts). */
   pageHosted?: boolean,
   /** A split shown in Margin's own window (docs/PEEK-SPLIT.md §4): its id, and each `<m-pane>`'s box in the
    *  container (x, y, width, height), by its pane's item, in the split's order (ui/render.ts View.measure). */
