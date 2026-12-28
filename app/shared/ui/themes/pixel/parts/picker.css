@@ -14,7 +14,7 @@
 .pixel .px-sheet { height: 170px; margin: 2px; box-shadow: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink); }
 .pixel .px-sheet [m-knob] { width: 14px; height: 14px; padding: 0; border-radius: 0; background: none; box-shadow: 0 0 0 2px #2b2340, 0 0 0 4px #ffffff; }
 .pixel .px-sheet [m-knob="key"] { width: 18px; height: 18px; padding: 0; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2b2340; }
-.pixel .px-sheet [m-picker-empty] { color: #ffffff; text-shadow: 2px 0 #2b2340, -2px 0 #2b2340, 0 2px #2b2340, 0 -2px #2b2340, 2px 2px #2b2340, -2px 2px #2b2340, 2px -2px #2b2340, -2px -2px #2b2340; font: 15px/20px var(--k-font); }
+.pixel .px-sheet [m-picker-empty] { inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 4px 10px; background: #2b2340; color: #ffffff; font: 15px/20px var(--k-font); }
 .pixel .px-paints .px-key { flex: none; display: grid; place-items: center; min-width: 32px; height: 28px; padding: 0 0 3px; background: var(--key); box-shadow: var(--key-lip); }
 .pixel .px-paints .px-words { max-width: 100%; padding: 0 10px 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pixel .px-paints .px-wide { flex: 1; min-width: 0; }
