@@ -1,0 +1,45 @@
+/* Boxed rows under a bold word: what it is at the left, how it stands at the right. */
+.ubuntu .settings-form { color: var(--k-fg); font: 473 14px/20px var(--k-font); }
+.ubuntu .setting-group + .setting-group { margin-top: 20px; }
+.ubuntu .group-label { margin: 0 0 8px; color: var(--u-strong); font-size: 14px; font-weight: 700; }
+.ubuntu .setting-rows { border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); }
+.ubuntu .setting { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; padding: 7px 14px; }
+.ubuntu .setting:not(:first-child, .joined) { border-top: 1px solid var(--u-card-line); }
+.ubuntu .setting.joined { min-height: 0; margin-top: -8px; padding-bottom: 12px; }
+.ubuntu .setting.stacked { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
+.ubuntu .setting.disabled > * { opacity: .5; }
+.ubuntu .setting.info { justify-content: flex-start; gap: 10px; color: var(--k-muted); }
+.ubuntu .setting.info.ready { color: var(--k-fg); }
+.ubuntu .ready-mark { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--u-go); color: #ffffff; }
+.arcadia.ubuntu .ready-mark svg.k-i { width: 14px; height: 14px; }
+.ubuntu .settings-form .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.ubuntu .settings-form .label { overflow-wrap: anywhere; }
+.ubuntu .settings-form .help { color: var(--k-muted); font-size: 12px; line-height: 16px; }
+.ubuntu .settings-form .help.error { color: var(--u-danger); }
+/* A list to choose from: a word and an arrow, no box until it's pointed at, as the Settings app's rows have it. */
+.ubuntu .choice-box { flex: none; position: relative; display: flex; max-width: 55%; margin-right: -8px; }
+.ubuntu .settings-form select { appearance: none; -webkit-appearance: none; min-width: 0; max-width: 100%; height: 34px; padding: 0 30px 0 10px; border: 0; border-radius: 6px; outline: none; background: none; color: var(--k-fg); font: inherit; text-align: end; text-align-last: end; text-overflow: ellipsis; cursor: default; }
+.arcadia.ubuntu .choice-box > svg.k-i { position: absolute; right: 8px; top: 9px; width: 16px; height: 16px; pointer-events: none; }
+.ubuntu .settings-form select:hover { background: var(--k-hover); }
+.ubuntu .settings-form select:active { background: var(--k-press); }
+.ubuntu .settings-form select option { color: #3d3d3d; background: #ffffff; }
+.ubuntu .settings-form :is(input.number, input.shortcut, textarea) { box-sizing: border-box; height: 34px; padding: 0 9px; border: 0; border-radius: 6px; outline: none; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--u-strong); font: inherit; }
+.ubuntu .settings-form textarea { height: auto; min-height: 76px; padding: 7px 9px; resize: vertical; }
+.ubuntu .settings-form input.number { flex: none; width: 88px; }
+.ubuntu .settings-form input.shortcut { flex: none; width: 136px; text-align: center; cursor: default; }
+.ubuntu .settings-form :is(input.number, input.shortcut, textarea):focus, .ubuntu .settings-form input.shortcut.recording { box-shadow: inset 0 0 0 2px var(--u-orange); }
+.ubuntu .settings-form ::placeholder { color: var(--k-muted); }
+.ubuntu .settings-form input.color { flex: none; box-sizing: border-box; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 6px; background: var(--k-hover); cursor: default; }
+/* The switch: 46 by 26, a round of 20 in it. */
+.ubuntu .settings-form input.toggle { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 46px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 13px; background: var(--u-trough); cursor: default; }
+.ubuntu .settings-form input.toggle::before { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fcfcfc; box-shadow: 0 2px 2px rgb(0 0 0 / 10%); }
+.ubuntu .settings-form input.toggle:hover { box-shadow: inset 0 0 0 13px var(--k-behind); }
+.ubuntu .settings-form input.toggle:checked { background: var(--u-accent-bg); }
+.ubuntu .settings-form input.toggle:checked::before { transform: translateX(20px); }
+.ubuntu .settings-form .setting-button { flex: none; max-width: 60%; min-height: 34px; padding: 4px 16px; border: 0; border-radius: 6px; background: var(--k-hover); color: var(--u-strong); font: inherit; font-weight: 600; }
+.ubuntu .settings-form .setting-button:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+.ubuntu .settings-form .setting-button:active { background: color-mix(in srgb, var(--k-fg) 30%, transparent); }
+.ubuntu .settings-form .setting-button:disabled { opacity: .5; background: var(--k-hover); }
+.ubuntu .settings-form :is(select, .setting-button, input.toggle, input.color):focus-visible { outline: 2px solid var(--u-orange); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .settings-form input.toggle::before { transition: transform 100ms ease-out; } }
+@media (prefers-contrast: more) { .ubuntu .setting-rows { box-shadow: 0 0 0 1px var(--k-fg); } .ubuntu .settings-form input.toggle { box-shadow: 0 0 0 1px var(--k-fg); } }
