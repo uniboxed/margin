@@ -33,7 +33,7 @@ import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { livePanes, openingsIn } from './live-panes.ts';
-import { checkCssValue, checkIconUrl } from './sanitize.ts';
+import { checkCssValue, checkIconUrl, iconFailed } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
@@ -2331,6 +2331,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));
 
   // Keystrokes in Margin's UI stay away from the page's own shortcuts.
+  // An icon that couldn't be drawn (its image's `error`, which doesn't bubble): its letter in its place, once for all that
+  // fail together.
+  let iconsFailed = false;
+  rt.listen(container, 'error', (e: Event) => {
+    const img = e.target as Element | null;
+    if (img?.localName !== 'img' || !iconFailed(img.getAttribute('src')) || iconsFailed) return;
+    iconsFailed = true;
+    rt.later(() => { iconsFailed = false; render(); }, 0);
+  }, true);
   const stopKeys = (e: Event) => { if (view.owns(e.target)) e.stopPropagation(); };
   for (const type of ['keydown', 'keyup', 'keypress']) rt.listen(container, type, stopKeys);
 

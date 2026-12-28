@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl,
+  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl, iconFailed,
   tokenizeCss, parseInterpolation, isBundledPath, LIMITS, VISUAL_EFFECTS,
 } from '../app/shared/ui/sanitize.ts';
 import { ACTIONS, checkAction, contextFromState, isAction } from '../app/shared/ui/actions.ts';
@@ -392,6 +392,21 @@ test('values Margin binds into CSS variables: colors and lengths, never URLs, st
 test('icon values: base64 data: images only', () => {
   assert.equal(checkIconUrl(pngIcon([9, 9, 9])), true);
   for (const bad of ['https://evil.test/i.png', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'data:text/html;base64,PGI+', 'data:image/png;base64,@@', null, 3]) assert.equal(checkIconUrl(bad), false, String(bad));
+});
+
+test('an icon the page couldn\'t draw is no icon from then on; a picture\'s length, another address or a flood of them changes nothing', () => {
+  const icon = pngIcon([1, 2, 3]), other = pngIcon([3, 2, 1]);
+  assert.equal(iconFailed(icon), true, 'news: draw again');
+  assert.equal(iconFailed(icon), false, 'known by now');
+  assert.equal(checkIconUrl(icon), false);
+  assert.equal(checkIconUrl(other), true, 'another icon is still one');
+  for (const bad of ['https://evil.test/i.png', '', null, undefined, 3]) assert.equal(iconFailed(bad), false, String(bad));
+  const long = `data:image/png;base64,${'A'.repeat(64_000)}`;
+  assert.equal(iconFailed(long), false);
+  assert.equal(checkIconUrl(long), true, 'too long to keep: left as it is');
+  let kept = 0;
+  for (let i = 0; i < 1000; i++) if (iconFailed(`data:image/png;base64,${btoa(String(i))}`)) kept++;
+  assert.ok(kept > 100 && kept < 400, `only so many are kept (${kept})`);
 });
 
 test('theme.json: fields checked, unknown ones removed, fonts must be bundled woff2', () => {

@@ -10,7 +10,7 @@ import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { chromeRects, cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
-import { MockState } from './view-model.ts';
+import { MockState, pngIcon } from './view-model.ts';
 import { auditDom } from './audit.ts';
 import { HTML_PAYLOADS, CSS_PAYLOADS, CSS_TARGET, EVIL_VM, wrap } from './payloads.ts';
 import type { LoadedTheme, ThemePackage } from '../../app/shared/ui/theme-loader.ts';
@@ -1754,6 +1754,34 @@ const withRuntime = Object.assign(T, {
     m.build();
     rt.host.setState(m.state);
     return { apps: [today[1], today[3]], site: today[2], pin: pin.id };
+  },
+  // Two sites' rows: one's icon replaced by `icon` (a damaged one), another's by a good one. Which rows they are.
+  rtDamagedIcon(icon: string) {
+    const [a, b] = rt.runtime!.vm!.space.today.map((t) => t.id as number).slice(1, 3);
+    this.rtSiteIcon(a, icon);
+    this.rtSiteIcon(b, pngIcon([20, 120, 200]));
+    return { damaged: a, good: b };
+  },
+  rtMendIcon({ damaged }: { damaged: number }) { this.rtSiteIcon(damaged, pngIcon([200, 60, 20])); },
+  // A site's icon as it arrives, for the site open in a tab (which goes to a site of its own first).
+  rtSiteIcon(id: number, data: string) {
+    const m = rt.mock, origin = `https://icon-${id}.test`;
+    const tab = m.state.tabs[id];
+    m.state = { ...m.state, tabs: { ...m.state.tabs, [id]: { ...tab, url: `${origin}/` } }, favicons: { ...m.state.favicons, [origin]: { data, href: `${origin}/icon.png`, at: 1 } } } as typeof m.state;
+    m.build();
+    rt.host.setState(m.state);
+  },
+  // What a row shows for its site: its icon's drawn width, or its letter.
+  rtRowIcon(id: number | string) {
+    const el = rowEl(id);
+    if (!el) return null;
+    const shown = (e: Element | null) => (e?.getClientRects().length ? e : null);
+    const img = shown(el.querySelector('img')) as HTMLImageElement | null;
+    return { width: img && img.naturalWidth, letter: shown(el.querySelector('.letter'))?.textContent?.trim() ?? null };
+  },
+  // Images shown that hold no picture.
+  rtEmptyIcons() {
+    return [...rt.target.querySelectorAll('img')].filter((i) => i.getClientRects().length && i.complete && !i.naturalWidth).length;
   },
   // A row's icon, its title's left edge and the row's height.
   rtRowParts(id: number | string) {
