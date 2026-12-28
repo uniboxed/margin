@@ -552,10 +552,10 @@ func preparedBrowserTests(_ library: Library) {
         r.w.after(30) { halfway = r.w.front }
         r.run { _ = library.perform("newTab", ["windowId": 1, "url": "https://prompt.example/"]) }
         let pid = r.w.pid(FakeHostWorld.safari)
-        check("a Safari that asks something as it starts, never answered: in front with it, no window asked of its copy, a hint in the requesting window",
+        check("a Safari that asks something as it starts, never answered: in front with it, no window asked of its copy, its card in the requesting window with why",
               halfway == pid && r.session.safariWindows.isEmpty && r.engine.hosts.isEmpty && r.w.clock > 60 &&
-              r.window.pushed.contains { $0.contains("Safari needs an answer") } && !r.links.types().contains { ["newWindow", "hostShow", "closeWindow"].contains($0) },
-              "\(r.w.seen) \(r.links.types()) \(r.session.done.suffix(4)) \(r.window.pushed.suffix(2))")
+              r.window.failed != nil && r.window.failedWhy == "question" && r.window.pushed.allSatisfy { !$0.contains("hostNote") } && !r.links.types().contains { ["newWindow", "hostShow", "closeWindow"].contains($0) },
+              "\(r.w.seen) \(r.links.types()) \(r.session.done.suffix(4)) \(String(describing: r.window.failedWhy)) \(r.window.pushed.suffix(2))")
         hostRun { await r.engine.quitAll() }
         check("...left running with its question as Margin quits", r.w.processRuns(pid: pid) && r.w.questions[pid] != nil && r.w.front == pid, "\(r.w.seen)")
         for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
@@ -1197,6 +1197,21 @@ func hostedTests() {
     check("hosted: what Margin's window is pushed: the session's state, the profile's settings and site icons spliced in",
           ((drawnWhole?["openTabs"] as? JSONObject)?["tabs"] as? JSONObject)?.count == 3 && (drawnWhole?["settings"] as? JSONObject)?["sidebarPinnedOpen"] as? Bool == false
           && drawnWhole?["favicons"] is JSONObject && (drawnWhole?["spaces"] as? [Any])?.isEmpty == false, String(source.stateText().suffix(200)))
+    for (tabs, icons, size) in [(20, 20, 3000), (300, 60, 3000), (1300, 170, 24000)] { // TEMP-BENCH
+        let big = Library.open(dataRoot: tempFolder("bench-\(tabs)"), background: false)
+        var entries: [JSONObject] = [["collection": "spaces", "id": "home", "value": ["name": "Home", "order": 0] as JSONObject]]
+        for i in 0..<tabs { entries.append(["collection": "tabs", "id": "t-x\(i)", "value": ["title": "A page with a name \(i)", "url": "https://s\(i % icons).example/path/\(i)", "spaceId": "home", "lastUsed": Double(i), "order": i] as JSONObject]) }
+        for i in 0..<icons { entries.append(["collection": "siteIcons", "id": "https://s\(i).example", "value": ["data": "data:image/png;base64," + String(repeating: "A", count: size), "href": "", "at": 1.0] as JSONObject]) }
+        big.store(entries, at: 1.8e12)
+        let its = HostedSession(library: big, engine: engine, links: FakeHostedLinks())
+        let src = LibraryWindowSource(library: big, session: its, profileSource: DataSetWindowSource(data: DataSets(root: tempFolder("bench-p\(tabs)")), library: big, pick: { nil }))
+        func ms(_ f: () -> Int) -> (Double, Int) { var all: [Double] = [], n = 0; for _ in 0..<30 { let t = Diagnostics.now(); n = f(); all.append((Diagnostics.now() - t) * 1000) }; return (all.sorted()[15], n) }
+        let whole = ms { (#"{"seq":1,"type":"state","state":"# + src.stateText(window: 1, icons: true) + "}").utf8.count }
+        let bare = ms { (#"{"seq":1,"type":"state","state":"# + src.stateText(window: 1, icons: false) + "}").utf8.count }
+        let a = src.stateText(window: 1, icons: false), b = src.stateText(window: 1, icons: false)
+        let same = ms { a == b ? 1 : 0 }
+        print("BENCH \(tabs) tabs, \(icons) icons of \(size): whole \(whole), without icons \(bare), compared \(same)")
+    } // TEMP-BENCH
     let bNumber = session.number(ofItem: bItem)
     let mark3 = links.asked.count
     run { _ = source.perform("activateTab", ["windowId": 1, "tabId": bNumber, "hint": ["url": "https://b.example/"]]) }
@@ -1360,9 +1375,11 @@ func hostedTests() {
     check("hosted: …its row again: the app shown again at once", engine.shown == HostTarget.app("com.apple.TextEdit").id && window.hosted == editWindow)
 
     // ---- Safari and Chrome picked as apps ----
-    let before = library.items().count
+    let beforeChrome = library.items().count
     run { session.openApp("com.google.Chrome", windowId: 1) }
-    check("hosted: Chrome picked: not supported yet, nothing added or launched", library.items().count == before && !w.calls.contains { $0.contains("Chrome") })
+    check("hosted: Chrome picked: a new page in Chrome, in a space of Safari's too (not Chrome hosted as an app)", library.items().count == beforeChrome + 1
+          && library.items().contains { $0.value["url"] as? String == "about:blank" && library.target(ofItem: $0.id) == .web(browser: "chrome", profile: nil) }, "\(library.items().map { library.target(ofItem: $0.id) as Any })")
+    let before = library.items().count
     run { session.openApp("com.apple.Safari", windowId: 1) }
     check("hosted: Safari picked: a new web item in Safari (not Safari hosted as an app)", library.items().count == before + 1
           && library.items().contains { $0.value["url"] as? String == "about:blank" } && engine.shown == safari)

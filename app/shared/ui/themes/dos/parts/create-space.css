@@ -1,54 +1,55 @@
 /* Create a Space, on the paper it will have. */
-.new-space { --on-paper: var(--d-btn); flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 40px 11px 0; background: var(--d-paper); color: var(--d-ink); overflow: hidden auto; scrollbar-width: none; }
-.margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 9px)); }
-.margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) steps(6) forwards; }
-.ns-title { margin: 0; font: inherit; color: var(--d-strong); text-align: center; }
-.ns-text { margin: 20px 0 0; text-align: center; }
-.ns-field { flex: none; display: flex; height: 20px; background: var(--d-dos); color: var(--d-dos-ink); }
-.ns-name { margin-top: 40px; padding: 0 9px; gap: 9px; }
-.ns-icon-box { position: relative; flex: none; display: flex; width: 36px; }
-.ns-icon-box > .ns-plus { position: absolute; left: 14px; color: var(--d-dos-sign); pointer-events: none; }
-.ns-emoji { box-sizing: border-box; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: center; caret-color: transparent; cursor: default; }
-.ns-emoji::selection { background: transparent; }
-.ns-emoji:not(:placeholder-shown) ~ .ns-plus { display: none; }
-.ns-emoji:is(:hover, :focus) { background: var(--d-hov); color: #000000; }
-.ns-emoji:is(:hover, :focus) ~ .ns-plus { color: #000000; }
+:where(.dos) .new-space { --on-paper: var(--d-btn); flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 40px 11px 0; background: var(--d-paper); color: var(--d-ink); overflow: hidden auto; scrollbar-width: none; }
+:where(.dos) .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 9px)); }
+:where(.dos) .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) steps(6) forwards; }
+:where(.dos) .ns-title { margin: 0; font: inherit; color: var(--d-strong); text-align: center; }
+:where(.dos) .ns-text { margin: 20px 0 0; text-align: center; }
+:where(.dos) .ns-field { flex: none; display: flex; height: 20px; background: var(--d-dos); color: var(--d-dos-ink); }
+:where(.dos) .ns-name { margin-top: 40px; padding: 0 9px; gap: 9px; }
+:where(.dos) .ns-icon-box { position: relative; flex: none; display: flex; width: 36px; }
+:where(.dos) .ns-icon-box > .ns-plus { position: absolute; left: 14px; color: var(--d-dos-sign); pointer-events: none; }
+:where(.dos) .ns-emoji { box-sizing: border-box; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: center; caret-color: transparent; cursor: default; }
+:where(.dos) .ns-emoji::selection { background: transparent; }
+:where(.dos) .ns-emoji:not(:placeholder-shown) ~ .ns-plus { display: none; }
+:where(.dos) .ns-emoji:is(:hover, :focus) { background: var(--d-hov); color: #000000; }
+:where(.dos) .ns-emoji:is(:hover, :focus) ~ .ns-plus { color: #000000; }
 .dos .ns-name .typed > input { color: var(--d-dos-ink); caret-color: currentColor; }
 .dos .ns-name .typed > .cursor { background: var(--d-dos-ink); }
-.ns-input::placeholder { color: var(--d-dos-dim); opacity: 1; }
-.ns-profile { flex: none; display: flex; height: 20px; margin-top: 20px; gap: 9px; }
-.ns-label { flex: none; }
+:where(.dos) .ns-input::placeholder { color: var(--d-dos-dim); opacity: 1; }
+:where(.dos) .ns-profile { flex: none; display: flex; height: 20px; margin-top: 20px; gap: 9px; }
+:where(.dos) .ns-label { flex: none; }
 .arcadia.dos .ns-chip { flex: 1; min-width: 0; display: flex; height: 20px; margin: 0; padding: 0; border: 0; background: var(--d-dos); color: var(--d-dos-ink); font: inherit; text-align: left; white-space: nowrap; }
-.ns-chip-name { flex: 1; min-width: 0; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; }
-.ns-chevron { flex: none; width: 27px; background: var(--on-paper); color: #000000; text-align: center; }
-.ns-chip:is(:hover, :focus-visible) { outline: 0; }
-.ns-chip:is(:hover, :focus-visible) .ns-chevron { background: #ffff55; }
+:where(.dos) .ns-chip-name { flex: 1; min-width: 0; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .ns-chevron { flex: none; width: 27px; background: var(--on-paper); color: #000000; text-align: center; }
+:where(.dos) .ns-chip:is(:hover, :focus-visible) { outline: 0; }
+:where(.dos) .ns-chip:is(:hover, :focus-visible) .ns-chevron { background: #ffff55; }
 /* Eight papers as blocks; the chosen one between brackets (their shape: two lines at its sides). */
-.ns-colors { flex: none; display: flex; justify-content: space-between; margin-top: 20px; padding: 0 9px; background: #ffffff; }
-.ns-colors > .swatch { position: relative; flex: 0 1 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: #000000; }
-.swatch::before { content: ""; position: absolute; inset: 2px 1px; background: var(--d-paper); }
-.ns-colors > .swatch::before { background: var(--p, #0000aa); }
-.ns-colors > .swatch[data-paper="#0984e3"] { --p: #00aaaa; } .ns-colors > .swatch[data-paper="#00b894"] { --p: #00aa00; } .ns-colors > .swatch[data-paper="#fdcb6e"] { --p: #aaaaaa; }
-.ns-colors > .swatch[data-paper="#e17055"] { --p: #aa5500; } .ns-colors > .swatch[data-paper="#d63031"] { --p: #aa0000; } .ns-colors > .swatch[data-paper="#e84393"] { --p: #aa00aa; } .ns-colors > .swatch[data-paper="#636e72"] { --p: #000000; }
-.swatch:is([aria-checked="true"], :focus-visible)::after {
+:where(.dos) .ns-colors { flex: none; display: flex; justify-content: space-between; margin-top: 20px; padding: 0 9px; background: #ffffff; }
+:where(.dos) .ns-colors > .swatch { position: relative; flex: 0 1 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: #000000; }
+:where(.dos) .swatch::before { content: ""; position: absolute; inset: 2px 1px; background: var(--d-paper); }
+/* (One step beside the sixteen: a screen of one ink swaps those, and here they're what's chosen between.) */
+:where(.dos) .ns-colors > .swatch::before { background: var(--p, #0000ab); }
+:where(.dos) .ns-colors > .swatch[data-paper="#0984e3"] { --p: #00aaab; } :where(.dos) .ns-colors > .swatch[data-paper="#00b894"] { --p: #00aa01; } :where(.dos) .ns-colors > .swatch[data-paper="#fdcb6e"] { --p: #aaaaab; }
+:where(.dos) .ns-colors > .swatch[data-paper="#e17055"] { --p: #aa5501; } :where(.dos) .ns-colors > .swatch[data-paper="#d63031"] { --p: #aa0001; } :where(.dos) .ns-colors > .swatch[data-paper="#e84393"] { --p: #aa00ab; } :where(.dos) .ns-colors > .swatch[data-paper="#636e72"] { --p: #000000; }
+:where(.dos) .swatch:is([aria-checked="true"], :focus-visible)::after {
   content: ""; position: absolute; inset: 2px -5px; outline: 0;
   background: linear-gradient(#000000, #000000) 0 0 / 2px 100%, linear-gradient(#000000, #000000) 0 0 / 4px 2px, linear-gradient(#000000, #000000) 0 100% / 4px 2px,
     linear-gradient(#000000, #000000) 100% 0 / 2px 100%, linear-gradient(#000000, #000000) 100% 0 / 4px 2px, linear-gradient(#000000, #000000) 100% 100% / 4px 2px;
   background-repeat: no-repeat;
 }
-.swatch:focus-visible { outline: 0; }
-.ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; }
-.ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; margin: 40px 0; padding-right: 9px; }
+:where(.dos) .swatch:focus-visible { outline: 0; }
+:where(.dos) .ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; }
+:where(.dos) .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; margin: 40px 0; padding-right: 9px; }
 .arcadia.dos .ns-actions .btn { padding: 0 9px; }
 
 .arcadia.dos .ns-create.btn:not(.ready) { background: #aaaaaa; color: #555555; box-shadow: none; }
 
 /* Pulled past the last space: a + out of the frame's side. */
-.pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
-.margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
-.pull-button { position: absolute; top: round(down, 50%, 20px); right: -27px; width: 27px; height: 20px; background: #ffff55; color: #000000; text-align: center; transform: translateX(calc(-1 * round(min(36px, var(--m-pull, 0px) * 1.65), 9px))); }
-.margin-sidebar[m-pull-armed] .pull-button { background: var(--d-cur); color: var(--d-cur-ink); }
-.margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 90ms steps(3); }
-@media (prefers-reduced-motion: reduce) { .pull-new * { transition: none !important; } }
-.arcadia[data-side="right"] .pull-button { right: auto; left: -27px; transform: translateX(round(min(36px, var(--m-pull, 0px) * 1.65), 9px)); }
-.arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+:where(.dos) .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+:where(.dos) .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+:where(.dos) .pull-button { position: absolute; top: round(down, 50%, 20px); right: -27px; width: 27px; height: 20px; background: #ffff55; color: #000000; text-align: center; transform: translateX(calc(-1 * round(min(36px, var(--m-pull, 0px) * 1.65), 9px))); }
+:where(.dos) .margin-sidebar[m-pull-armed] .pull-button { background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 90ms steps(3); }
+@media (prefers-reduced-motion: reduce) { :where(.dos) .pull-new * { transition: none !important; } }
+.arcadia:where(.dos)[data-side="right"] .pull-button { right: auto; left: -27px; transform: translateX(round(min(36px, var(--m-pull, 0px) * 1.65), 9px)); }
+.arcadia:where(.dos)[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }

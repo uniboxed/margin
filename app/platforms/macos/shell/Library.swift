@@ -126,6 +126,10 @@ final class Library {
         Library(root: folder(in: dataRoot), background: background)
     }
 
+    // Everything changed so far on disk now: what's saved within two seconds of another save is written with it, later
+    // (margin-core data/store.rs `gathering`). Margin quits, or the Mac sleeps.
+    func flush() { core.flush() }
+
     // ---- reading (each one call of the core's: the start's lines, the tests; never per frame) ----
 
     // A collection's live values: { id: value }.
@@ -280,10 +284,11 @@ final class Library {
         core.call(["type": "settings.drawn", "extra": extra])["settings"] as? JSONObject ?? [:]
     }
 
-    // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state).
+    // The same as each draw's text (`"settings":…`, `"favicons":…`, which the core splices into the library's state).
     func settingsTail(extra: JSONObject = [:]) -> String {
-        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{},"favicons":{}"#
+        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{}"#
     }
+    func iconsTail() -> String { core.call(["type": "icons.tail"])["tail"] as? String ?? #""favicons":{}"# }
 
     // A settings request of the UI's (`updateSettings`, `updateThemeSettings`), kept: true when something changed.
     @discardableResult func performSetting(_ kind: String, _ payload: JSONObject) -> Bool {
@@ -394,6 +399,7 @@ final class LibraryCore {
     }
 
     func written() { _ = call(["type": "written"]) }
+    func flush() { _ = call(["type": "flush"]) }
 
     func spaceTheme(window: Int) -> String? {
         var buf = [UInt8](repeating: 0, count: 64)

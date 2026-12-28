@@ -174,7 +174,7 @@ export class Stage {
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
   static async open(browser: Browser, id: string, mode: Mode) {
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
-    context.setDefaultTimeout(5000);
+    context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
     const stage = new Stage(page, id, mode);
     page.on('pageerror', (e) => stage.errors.push(e.message));

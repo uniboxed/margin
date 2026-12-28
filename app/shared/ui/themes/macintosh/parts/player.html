@@ -1,6 +1,6 @@
     <!-- What plays in another tab or app: a desk accessory over the list's foot. The pointer or the keys on it bring up the others. -->
     <m-if test="media">
-      <div class="mini-player">
+      <div class="mini-player" m-class:paused="{{media.paused}}">
         <div class="mini-deck">
           <m-for each="mediaDeck" as="track">
             <div class="mini-card" data-media-id="{{track.id}}" m-class:paused="{{track.paused}}">

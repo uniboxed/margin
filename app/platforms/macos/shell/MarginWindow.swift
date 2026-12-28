@@ -446,11 +446,10 @@ enum MarginMenu {
         _ = menu(appName, [
             own("About \(appName)", .about),
             .separator(),
+            own("Settings…", .settings, ","),
             own("Set Up \(appName)…", .setUp),
             .separator(),
             services,
-            .separator(),
-            own("Settings…", .settings, ","),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

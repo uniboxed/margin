@@ -86,13 +86,21 @@ struct LibraryPresentation {
 // that space's own light or dark (its background's; nil: the system's); `perform`: a request
 // of the UI's (its `send` type and payload, or a `perform` name and argument), the window's id in the payload as
 // `windowId`, answered as the page's request is (`{ ok, result }` or `{ ok: false, error }`; nil: done,
-// `{ ok: true, result: true }`); `onChange`: the state changed.
+// `{ ok: true, result: true }`); `onChange`: the state changed. `icons` false: the state without its site icons
+// (`favicons`), most of its size and seldom changed: a page that has those of `iconsRev` keeps them (ui/host-app.ts).
 protocol MarginWindowSource: AnyObject {
     func stateText(window: Int?) -> String
+    func stateText(window: Int?, icons: Bool) -> String
+    var iconsRev: Int { get }
     func spaceTheme(window: Int) -> String?
     func spaceAppearance(window: Int) -> SpaceAppearance?
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject?
     var onChange: (() -> Void)? { get set }
+}
+// (A source that never says its icons apart.)
+extension MarginWindowSource {
+    func stateText(window: Int?, icons: Bool) -> String { stateText(window: window) }
+    var iconsRev: Int { 0 }
 }
 
 final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate, WKNavigationDelegate {
@@ -174,6 +182,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // as the core keeps it (core/page/press.rs).
     var pageWantsKeyboard: Bool { core.fieldKeys }
     private var themeSent: String?
+    private var stateSent: (state: String, windows: String, icons: Int)? // (without the icons; nil: none, all of it said again)
+    private var stateWaits = false // (`stateChanged`)
     // What was pushed into the page, the last 50 (the tests read it), and how many in all: a large push only as its
     // head (`pushedNote`).
     private(set) var pushed: [String] = []
@@ -386,7 +396,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let frame = options.harness ? (options.frame ?? Self.harnessFrame) : (options.frame ?? Self.centred())
         window = MarginWindow(frame: frame, harness: options.harness, singleSpace: options.singleSpace, onDesktop: options.onDesktop)
         StartTrace.mark("its window being made")
-        webView = pages.makeWebView(size: frame.size)
+        let ahead = options.harness ? nil : pages.takesAhead()
+        webView = ahead?.view ?? pages.makeWebView(size: frame.size)
+        loadedAhead = ahead?.asked
         StartTrace.mark("its web view made")
         homePanel = MarginPanel(frame: frame, harness: options.harness)
         // (Its Desktop's own, as the window under it: `floats`. And Mission Control has Margin with its sidebar then.)
@@ -469,8 +481,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (A test's window: full screen is its state only, at once, or as its stand-in answers.)
         if options.harness, options.alwaysFullScreen { firstAsked = true; tryFullScreen("its first ask") }
         pages.ready { [weak self] in
+            guard let self else { return }
+            // (Asked for already: what it has said by now, in a turn of its own as it'd have come.)
+            if let at = loadedAhead {
+                loadAsked = at
+                return DispatchQueue.main.async { [weak self] in if let self, !isClosed { pages.bridge.hears(webView) } }
+            }
+            pages.bridge.hears(webView)
             StartTrace.mark("its page asked to load")
-            self?.loadPage()
+            loadPage()
         }
         guard !options.harness else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + options.showWithin) { [weak self] in self?.showByItself() }
@@ -589,11 +608,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard panelHeld, panel.isVisible else { return }
         revealMark = probeFirstFrame()
     }
+    // The size its page's first drawing was in a frame at, as its page said with its readiness (nil: no frame came then).
+    private var drewAt: CGSize?
+    // That was the size it's shown at: no other drawing to ask for, only what it was told since to wait for. (Asked for all the
+    // same until 2026-12-28, two frames more behind all the page does once it has drawn: 110 to 340 ms on a large library.)
+    private var drewWhole: Bool { atLaunchSize && drewAt == webView.bounds.size }
 
     private func probeFirstFrame() -> UInt64? {
-        let before = core.drawnMark
+        let before = drawnMark
+        StartTrace.mark("its first frame at that size asked for")
         pushLayout(pageStateJSON)
-        return core.drawnMark > before ? core.drawnMark : nil
+        return drawnMark > before ? drawnMark : nil
     }
 
     // Shown only after entry and readiness. Without a matching early draw, use the same post-entry
@@ -605,7 +630,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return
         case .probe:
             // (Not numbered: nothing to wait for, shown now.)
-            revealMark = probeFirstFrame() ?? 0
+            if drewWhole { StartTrace.mark("its first drawing was at that size already") }
+            revealMark = drewWhole ? drawnMark : probeFirstFrame() ?? 0
             revealIfDrawn()
         case .show:
             reveal()
@@ -856,10 +882,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             fitPanel("hosting nothing")
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
-        pushLayout(PageCore.pushMessage(.pageHosted, on: on))
-        saySlides()
-        updatePage()
-        settlePage()
+        together {
+            pushLayout(PageCore.pushMessage(.pageHosted, on: on))
+            saySlides()
+            updatePage()
+            settlePage()
+        }
     }
 
     // (`pageSlides`: the theme's `m-page-slides`, ui/host-app.ts: its Library slides the page past the window's edge,
@@ -3290,12 +3318,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         frontSaid = front
         return PageCore.windowsList(window: id, fullScreen: drawsFullScreen, focused: front)
     }
-    func sayWindows() { push(#"{"type":"windows","list":"# + windowsJSON + "}") }
+    func sayWindows() {
+        let json = windowsJSON
+        push(#"{"type":"windows","list":"# + json + "}")
+        stateSent?.windows = json
+    }
     func sayFront() { if !isClosed, asked, inFront != frontSaid { sayWindows() } }
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
         isFullScreen = on
+        if on { StartTrace.mark("its window over the display") }
         Diagnostics.note("Margin's window \(id): \(on ? "in full screen (its own Space)" : "windowed")")
         // (In full screen the base never takes the mouse: everything that does is the panel's. Windowed, its buttons. On
         // the Desktop too, so no click goes through it to another app's window behind.)
@@ -3315,7 +3348,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             attachPanel("in full screen")
             if enteringFirst {
                 if let mark = revealMark {
-                    if isReady, atLaunchSize, mark == core.drawnMark, core.drawnThrough(mark) {
+                    if isReady, atLaunchSize, mark == drawnMark, core.drawnThrough(mark) {
                         StartTrace.mark("its first full-screen layout drawn during the slide")
                     } else {
                         revealMark = nil
@@ -3762,7 +3795,33 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // saying once it drew it (`drawn`), which a switch's freeze waits for (HostEngine `layoutDrawn`). Not said: no number.
     func pushLayout(_ json: String) {
         guard asked, !untold else { return }
-        push(core.tagPush(json) ?? json)
+        sendState() // (its number before this one's)
+        if gathered != nil { gathered?.append(json) } else { send(core.tagPush(json) ?? json) }
+    }
+    // The last number given to a push of its page's, what's still waiting to be sent among them.
+    private var drawnMark: UInt64 {
+        sendGathered()
+        sendState()
+        return core.drawnMark
+    }
+
+    // The layout pushes of one change (Settings opened over what was hosted: the page hosted no more, sliding again, its card's
+    // state) as one message with one number, `{ type: 'together', parts }`: its page takes them one after another and draws
+    // once (host/overlay.ts). Anything else said meanwhile, or their number read, sends the ones before it first.
+    private var gathered: [String]?
+    private func together(_ change: () -> Void) {
+        guard gathered == nil else { return change() }
+        gathered = []
+        change()
+        sendGathered()
+        gathered = nil
+    }
+    private func sendGathered() {
+        guard let parts = gathered, let first = parts.first else { return }
+        gathered = []
+        let json = parts.count == 1 ? first : #"{"type":"together","parts":["# + parts.joined(separator: ",") + "]}"
+        let tagged = core.tagPush(json)
+        send(tagged ?? json, notes: parts.map { tagged == nil ? $0 : #"{"seq":"# + "\(core.drawnMark)," + $0.dropFirst() })
     }
     // During a handoff the base window can still be ordered in on the old
     // Space. Only the panel containing WebKit can supply the two frames the
@@ -3773,7 +3832,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func layoutMark() -> Int? {
         guard asked, isReady, !isClosed, !pageOut, webView.window === panel else { return nil }
-        let mark = core.drawnMark
+        let mark = drawnMark
         guard mark > 0, !core.drawnThrough(mark) else { return nil }
         guard panelCanDraw(panel) else {
             Diagnostics.note("Margin's window \(id): layout pending on a hidden panel (active \(panel.isOnActiveSpace), ordered \(panel.isVisible))")
@@ -3808,8 +3867,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     func push(_ json: String, kept: Bool, kind: String = "pagePicture") {
         guard asked else { return } // its hello, when it asks, has this already
-        pushes += 1
-        pushed.append(kept ? Self.pushedNote(json) : #"{"type":"\#(kind)"}"#)
+        sendGathered() // (what changed before it, first)
+        sendState()
+        send(json, notes: [kept ? Self.pushedNote(json) : #"{"type":"\#(kind)"}"#])
+    }
+    // (`notes`: what the tests' list keeps of it.)
+    private func send(_ json: String, notes: [String]? = nil) {
+        let notes = notes ?? [Self.pushedNote(json)]
+        pushes += notes.count
+        pushed += notes
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }
@@ -3839,27 +3905,48 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panel.setAccessibilityTitle(title)
     }
 
-    func stateChanged() {
+    // One change is several calls (the library's, the session's, the settings'), each the whole state again: it waits, and is
+    // sent once, as the core's call that made it ends or with the turn (MarginWindows `sourceChanged`, `sendStates`), and
+    // never after anything else its page is told, nor after its last number is read (`drawnMark`: a switch's freeze let go
+    // before the new layout is drawn would show the one before).
+    func stateChanged() { if asked { stateWaits = true } }
+
+    func sendState() {
+        guard stateWaits else { return }
+        stateWaits = false
         guard asked, let owner else { return }
+        sendGathered()
         followAppearance()
         saySystemAppearance()
         named(owner.windowTitle(self))
-        let state = owner.source.stateText(window: id)
-        // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
-        // the screen waits for, margin-core session/screen.rs.)
-        push(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + state + #","windows":"# + windowsJSON + "}")
-        if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent {
-            themeSent = theme
-            push(#"{"type":"theme","theme":"# + theme + "}")
+        let state = owner.source.stateText(window: id, icons: false), windows = windowsJSON, icons = owner.source.iconsRev
+        // (The same as it has: nothing to draw, and no number taken for it. Its icons only when they're others.)
+        if stateSent?.state != state || stateSent?.windows != windows || stateSent?.icons != icons {
+            let whole = stateSent?.icons == icons ? state : owner.source.stateText(window: id)
+            stateSent = (state, windows, icons)
+            // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
+            // the screen waits for, margin-core session/screen.rs.)
+            send(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + whole + #","windows":"# + windows + "}")
         }
+        if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent { sayTheme(theme) }
     }
+
+    // A package told to its page; one of Margin's own with what its build made of it (`clean`: beside the package, never in it),
+    // the first time: the page keeps those it has read.
+    private var cleanSaid: Set<String> = []
+    private func sayTheme(_ theme: String) {
+        themeSent = theme
+        let clean = cleanSaid.contains(theme) ? nil : cleanTheme(theme)
+        if clean != nil { cleanSaid.insert(theme) }
+        push(#"{"type":"theme","theme":"# + theme + (clean.map { #","clean":"# + $0 } ?? "") + "}")
+    }
+    func cleanTheme(_ package: String) -> String? { owner?.cleanTheme(package) }
 
     // A stored theme changed under the same id (a linked folder's theme stored again, docs/THEME-STORE.md §1): drawn
     // again if it's the one this window draws.
     func themeStored() {
         guard asked, let owner, let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent else { return }
-        themeSent = theme
-        push(#"{"type":"theme","theme":"# + theme + "}")
+        sayTheme(theme)
     }
     // Its page waits for a theme it asked to be kept (Use Theme): the next is sent even if it's the package drawn before,
     // as when a file is imported a second time.
@@ -3875,6 +3962,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         var payload = payload
         if payload["windowId"] == nil { payload["windowId"] = id }
         asks.append(type)
+        defer { owner?.sendStates() } // (what it changed is there before its answer is)
         return owner?.source.perform(type, payload)
     }
 
@@ -3898,6 +3986,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (The facts this window reads, in the order the Swift read them; the hello itself the core's: its fields, their
         // order, the card's state and words, core/page/hello.rs.)
         let state = owner.source.stateText(window: id)
+        stateWaits = false
+        stateSent = (owner.source.stateText(window: id, icons: false), windowsJSON, owner.source.iconsRev)
         let windows = windowsJSON, themes = owner.themes(), apps = owner.apps()
         let theme = owner.theme(id, owner.source.spaceTheme(window: id))
         themeSent = theme
@@ -3911,10 +4001,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
-        return core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, windowLook: !options.alwaysFullScreen, texts: [
+        let hello = core.hello(windowId: id, singleSpace: options.singleSpace, takesIn: options.onDesktop, windowLook: !options.alwaysFullScreen, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
+        cleanSaid = []
+        guard let theme, let clean = cleanTheme(theme), hello.hasSuffix("}") else { return hello }
+        cleanSaid = [theme]
+        return String(hello.dropLast()) + #","clean":"# + clean + "}"
     }
 
     private static let toolbarAX = SafariChromeAX()
@@ -4283,6 +4377,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var look: OwnLook?
 
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "ready" {
+            let size = (body["size"] as? [Any] ?? []).compactMap { num($0) }, ms = (body["ms"] as? [Any] ?? []).compactMap { int($0) }
+            drewAt = size.count == 2 ? CGSize(width: size[0], height: size[1]) : nil
+            if ms.count == 4, !isReady { Diagnostics.note("Margin's window \(id): its page drew first \(ms[0]) ms after its script began: its theme read in \(ms[1] - ms[0]) ms, laid out in \(ms[2] - ms[1]), \(drewAt == nil ? "no frame came" : "in a frame") \(ms[3] - ms[2]) ms later") }
+        }
         if op == "ownLook" {
             look = OwnLook(body["look"])
             owner?.looked(self)
@@ -4430,7 +4529,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if warn { Diagnostics.warn(line) } else { Diagnostics.note(line) }
         case .drawn:
             // (Kept by the core: a switch's freeze reads it, HostEngine `layoutDrawn`.)
-            break
+            if let mark = revealMark, mark > 0, core.drawnThrough(mark) { StartTrace.mark("its page says that frame is drawn") }
         }
     }
 
@@ -4447,9 +4546,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ---- navigation: only overlay.html ----
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        let url = action.request.url
-        let ours = url?.scheme == OverlaySchemeHandler.scheme && url?.host == "app" && url?.path == OverlaySchemeHandler.page.path && action.targetFrame?.isMainFrame == true
-        decisionHandler(ours ? .allow : .cancel)
+        decisionHandler(OverlaySchemeHandler.isPage(action) ? .allow : .cancel)
     }
 
     // Its page's process died: loaded again (its state comes with the new hello).
@@ -4465,6 +4562,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         isReady = false
         hasTabSelection = false
         asked = false
+        drewAt = nil
+        (stateSent, stateWaits) = (nil, false)
         revealMark = nil
         sidebarResizing(false)
         recordsKeys(false)
@@ -4472,6 +4571,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
     private var loadAsked = 0.0
+    private let loadedAhead: Double? // (OverlayPages `loadsAhead`)
     private func loadPage() {
         loadAsked = ProcessInfo.processInfo.systemUptime
         webView.load(URLRequest(url: OverlaySchemeHandler.page))
@@ -4538,6 +4638,7 @@ final class MarginWindows {
     var themes: () -> String = { "[]" }
     var shareCSS: (String) -> String? = { _ in nil }
     var themePackage: (String) -> String? = { _ in nil }
+    var cleanTheme: (String) -> String? = { _ in nil } // (a package `theme` gives, one of Margin's own: BuiltinThemes `clean`)
     // The profiles' names (JSON: `{ names: { browser: { id: name } }, fallback: { browser: id } }`; "null": none known),
     // for a space's tooltip (M2.10, Arc's: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
     // again as they change (`tellProfiles`).
@@ -5548,9 +5649,19 @@ final class MarginWindows {
         onPaneClick?(c, r)
     }
 
+    // Sent as the core's call that changed it ends (`sendStates`: HostedSession `onCallOver`, a page's request answered);
+    // what's changed in another way, with this turn of the main thread.
+    private var statesDue = false
     private func sourceChanged() {
         for c in controllers { c.stateChanged() }
+        guard !statesDue else { return }
+        statesDue = true
+        DispatchQueue.main.async { [weak self] in
+            self?.statesDue = false
+            self?.sendStates()
+        }
     }
+    func sendStates() { for c in controllers { c.sendState() } }
 
     // The installed apps changed: every window told (each page checks them: shared/apps.ts).
     func pushApps() {

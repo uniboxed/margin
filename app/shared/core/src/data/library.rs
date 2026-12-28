@@ -79,6 +79,11 @@ impl LibraryStore {
         Applied { changed, values }
     }
 
+    /// Every save handed to the writer on disk now, none gathered any longer (a quit, sleep).
+    pub fn flush(&self) {
+        self.store.wait_for_writes();
+    }
+
     /// The saves written since (the writer's wake): nothing to act on but what the log says (a failed one).
     pub fn written(&mut self) -> Vec<Note> {
         let failed = self.store.take_done().into_iter().filter(|d| matches!(d.outcome, Outcome::Failed(_))).count();

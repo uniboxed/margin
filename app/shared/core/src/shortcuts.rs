@@ -693,9 +693,7 @@ fn with_code(combo: Combo, code: &str) -> Option<Combo> {
 /// without an arrow, another shape) names nothing, so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
 pub fn settings_keys(settings: &serde_json::Map<String, serde_json::Value>) -> HashMap<String, Vec<String>> {
     use serde_json::Value;
-    let combo = |v: Option<&Value>| {
-        v.and_then(Value::as_str).and_then(Combo::parse).filter(|c| c.modifiers() != Modifiers::SHIFT)
-    };
+    let combo = |v: Option<&Value>| v.and_then(Value::as_str).and_then(Combo::parse);
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     let navigation = settings.get("shortcuts").and_then(Value::as_object);
     for (field, command) in NAVIGATION_FIELDS {
@@ -1653,8 +1651,15 @@ mod tests {
             settings(serde_json::json!({ "sidebarShortcut": "Shift+KeyA", "shortcuts": { "nextTab": "Shift+KeyB" },
             "appKeys": { "togglePin": "Shift+KeyD", "copyUrl": "Shift+Alt+KeyC" } }));
         let b = settings_bindings(&s, Os::MacOs);
-        assert!(["Shift+KeyA", "Shift+KeyB", "Shift+KeyD"].iter().all(|t| command_of(&b, t).is_none()));
-        assert_eq!(command_of(&b, "Meta+KeyD"), Some(AppCommand::TogglePin), "its default holds, as Settings shows");
+        assert!(["Shift+KeyA", "Shift+KeyB", "Shift+KeyD"].iter().all(|t| Combo::parse(t).is_none()), "no combination");
+        assert!(b.keys().all(|k| k.modifiers() != Modifiers::SHIFT));
+        for (text, command) in [
+            ("Alt+KeyS", AppCommand::ToggleSidebar),
+            ("Alt+Meta+ArrowDown", AppCommand::NextTab),
+            ("Meta+KeyD", AppCommand::TogglePin),
+        ] {
+            assert_eq!(command_of(&b, text), Some(command), "its default holds, as Settings shows");
+        }
         assert_eq!(command_of(&b, "Alt+Shift+KeyC"), Some(AppCommand::CopyUrl), "with ⌥ too it's a shortcut");
     }
 

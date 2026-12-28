@@ -3,7 +3,7 @@
 // (next-space.test.ts, bench-motion.ts, film-spaces.ts).
 import type { Page } from 'playwright';
 import { mountOverlay, stored } from './overlay-fixture.ts';
-import { themePackage } from '../../scripts/build.ts';
+import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
 
 export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string };
@@ -18,12 +18,14 @@ export type SpacesOptions = {
   split?: string, bare?: string,
   /** Each space with as many tabs, and pins, folders and favorites: a library somebody uses. */
   crowded?: boolean,
+  /** So many tabs in each space (2; 60, crowded). */
+  tabs?: number,
 };
 
 const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydration chart: stiff dough to open crumb', 'Inbox', 'Lisbon in three days', 'Typeface shortlist', 'Ten-day forecast', 'Release notes', 'Issue 4127', 'Where to stay'];
 
 /** The library as Margin.app says it with `at` the space shown: open tabs in each (its front row, `picks`) but `bare`. */
-export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false }: Omit<SpacesOptions, 'spaces'> = {}) {
+export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false, tabs }: Omit<SpacesOptions, 'spaces'> = {}) {
   const s: any = stored(false);
   const open = s.openTabs;
   s.spaces = spaces.map((sp, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
@@ -33,16 +35,16 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
   open.tabSpace = {};
   s.pins = []; s.folders = []; s.archive = [];
   const fronts: Record<string, string> = {};
-  const per = crowded ? 60 : 2;
+  const per = tabs ?? (crowded ? 60 : 2), apart = tabs ? 1000 : crowded ? 100 : 10;
   spaces.forEach((sp, i) => {
     if (sp.id === bare) return;
     for (let n = 0; n < per; n++) {
-      const id = 100 + i * (crowded ? 100 : 10) + n;
+      const id = 100 + i * apart + n;
       open.tabs[id] = { ...base, id, index: i * per + n, url: `https://${sp.id}${n}.example/`, title: `${sp.id} page ${n}${crowded && n % 3 ? ` · ${WORDS[(n + i) % WORDS.length]}` : ''}`, active: sp.id === at && n === 0, mid: `t-${id}`, lastActive: 100 - n };
       open.tabSpace[id] = sp.id;
       if (crowded) s.favicons[`https://${sp.id}${n}.example`] = icon([(40 + n * 37) % 256, (90 + i * 60 + n * 11) % 256, (200 + n * 71) % 256]);
     }
-    fronts[sp.id] = `t-${100 + i * (crowded ? 100 : 10)}`;
+    fronts[sp.id] = `t-${100 + i * apart}`;
     if (!crowded) return;
     for (const f of [0, 1]) s.folders.push({ id: `f-${sp.id}-${f}`, spaceId: sp.id, name: ['Reading', 'Projects'][f], open: !f, pos: f * 5 });
     for (let n = 0; n < 9; n++) s.pins.push({ id: `p-${sp.id}-${n}`, spaceId: sp.id, url: `https://${sp.id}${n + 10}.example/pin`, title: WORDS[(n + i) % WORDS.length], pos: n < 6 ? n : n + 6, ...(n < 6 ? { folderId: `f-${sp.id}-${n < 3 ? 0 : 1}` } : {}) });
@@ -65,12 +67,14 @@ export async function mountSpaces(page: Page, { spaces = SPACES, ...options }: S
   const packages = Object.fromEntries([...new Set(spaces.map((s) => s.theme))].map((id) => [id, themePackage(id)]));
   const states = Object.fromEntries(spaces.map((s) => [s.id, library(spaces, s.id, options)]));
   // (Before the page's first question for a theme, which isn't asked twice; and before a drawing is made: its root closed.)
-  await page.evaluate((packages) => {
+  // (Each with what Margin's build made of it, `[package, clean]`, as Margin.app answers for one of its own.)
+  const asked = Object.fromEntries(Object.entries(packages).map(([id, p]) => [id, [JSON.stringify(p), JSON.stringify(cleanBuiltin(p))]]));
+  await page.evaluate((asked) => {
     const w = window as any, attach = Element.prototype.attachShadow;
-    w.themePackage = (id: string) => (packages[id] ? JSON.stringify(packages[id]) : null);
+    w.themePackage = (id: string) => asked[id] ?? null;
     w.roots = new WeakMap();
     Element.prototype.attachShadow = function (o) { const r = attach.call(this, o); w.roots.set(this, r); return r; };
-  }, packages);
+  }, asked);
   await mountOverlay(page);
   await page.evaluate(({ packages, states, spaces }) => {
     const w = window as any;
@@ -133,5 +137,5 @@ export const made = (page: Page, id = 'work') => page.waitForFunction((id) => {
 export const drawnIn = (page: Page, id: string) => page.waitForFunction((id) => {
   const s = (window as any).marginApp.stats();
   return s.themeDrawn === id && !s.swapsPending && !document.querySelector('.m-swiping, .m-swipe-ghost')
-    && [...document.querySelectorAll('margin-next-space')].every((el) => getComputedStyle(el).visibility === 'hidden');
+    && [...document.querySelectorAll('margin-next-space')].every((el) => el.hasAttribute('m-ready') || getComputedStyle(el).visibility === 'hidden');
 }, id, WAIT);

@@ -130,7 +130,7 @@
 /* ---- what Margin draws itself (themes README): Carbon's own buttons, fields, tables and toggles --------------------------- */
 
 @layer margin-controls {
-  /* (Not quite opaque: Safari's engine mixes white into a selection's color that is.) */
+  /* (Not quite opaque: Safari's engine draws a selection's color see-through when it is.) */
   ::selection { background: rgb(from var(--c-fill) r g b / 99%); color: #ffffff; }
   input, textarea { caret-color: var(--c-text); }
   input[type="checkbox"]:not(.toggle) { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }

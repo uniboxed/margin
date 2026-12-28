@@ -234,20 +234,29 @@ export type LoadedTheme = {
   unload(): void,
 };
 
+/** A package checked and sanitized, its images `data:` URLs of their bytes: what a theme is drawn from. */
+export type CleanTheme = { manifest: any, tree: any, css: string };
+export function cleanTheme(pkg: ThemePackage) {
+  const sizes = checkPackage(pkg);
+  if (sizes.length) return { ok: false as const, errors: sizes, removed: [] };
+  const files = pkg.files ?? {};
+  const assetUrl = (path: string) => `data:${MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'};base64,${base64(files[path])}`;
+  return sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+}
+
 /**
  * Loads a package into `document`: checked, sanitized, its template built,
  * its sheets constructed, its fonts made from bytes and added to the
  * document's fonts. A font that doesn't load is reported, not fatal.
- * @param options `settings`: the user's saved ones (settings.themes[id]); `schemes`: its sheets for either light or
+ * @param options `clean`: what `cleanTheme` gives for this package, worked out as Margin was built (scripts/build.ts): only
+ *   for one of Margin's own, said so by the app beside the package, never by the package (host/overlay.ts `cleanOnes`);
+ *   none: worked out here (a third of a slow start's page, 2026-12-28); `settings`: the user's saved ones (settings.themes[id]); `schemes`: its sheets for either light or
  *   dark (`inScheme`) made now, with it (a theme of the system's materials, which a sheet keeps only as it's read:
  *   host/materials.ts)
  * */
-export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, settings = null, schemes = false }: { document?: Document, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
-  const sizes = checkPackage(pkg);
-  if (sizes.length) return { ok: false, report: { errors: sizes, removed: [] } };
+export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, clean = null, settings = null, schemes = false }: { document?: Document, clean?: CleanTheme | null, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
   const files = pkg.files ?? {};
-  const assetUrl = (path: string) => `data:${MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'};base64,${base64(files[path])}`;
-  const report = sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+  const report = clean ? { ok: true as const, ...clean, errors: [], removed: [] } : cleanTheme(pkg);
   if (!report.ok) return { ok: false, report };
   // (A live document, with its window: themes are drawn only in one.)
   const win = doc.defaultView!;

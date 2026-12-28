@@ -205,12 +205,12 @@ for (const [name, engine] of ENGINES) {
         });
 
         await t.test('a pin\'s open that fails: back to the row in front', async () => {
-          await ev((ms) => T.rtSlowHost(ms, { fail: ['openPin'] }), 150);
+          // (Read in the page right after the click's drawing: on a busy Mac the test's next look can come after the answer.)
+          await ev((ms) => T.rtSlowHost(ms, { fail: ['openPin'] }), 300);
           const pin = await ev(() => T.rtUnopenPin(5));
           await page.waitForTimeout(50);
-          await ev((i) => T.rtDispatch('pin.open', i), pin);
-          assert.equal(await ev((i) => T.rtRowActive(i), pin), true, 'in front at once');
-          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: scaled(1500) });
+          assert.equal(await ev(async (i) => { T.rtDispatch('pin.open', i); const at = T.rtRowActive(i); if (at) return at; await T.rtFrames(1); return T.rtRowActive(i); }, pin), true, 'in front at once');
+          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: scaled(2000) });
         });
 
         await t.test('a second click while the first is pending: the newest wins, and stays', async () => {

@@ -88,6 +88,7 @@ final class Shell: ExtensionLinkDelegate {
     }()
     var paneActivator: PaneActivator? // the window server's records (HostSystem's), for the press tap
     var marginWindows: MarginWindows? // made the first time one is opened
+    var ownAhead: OwnDesktop? // its own Desktop, asked for before they're made (ShellHosted.swift `asksDesktop`)
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
@@ -177,7 +178,10 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its backgrounds opened")
         link.delegate = self
         if let system = options.hostSystem { host = HostEngine(system: system, marker: nil, options: options.hostOptions ?? HostEngine.Options()) }
-        apps.onChange = { [weak self] _ in self?.soon() }
+        apps.onChange = { [weak self] why in
+            if why == "will sleep" || why == "will power off" { self?.library.flush() }
+            self?.soon()
+        }
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
@@ -185,8 +189,9 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its shell made")
     }
 
-    // The app's own: the window server and NSWorkspace, Carbon's hot keys.
-    static func forApp() -> Shell {
+    // The app's own: the window server and NSWorkspace, Carbon's hot keys. `showsWindow`: this start opens Margin's window, as
+    // far as is known by now: its page is asked for as soon as its settings are read, before anything else is made.
+    static func forApp(showsWindow: Bool = false) -> Shell {
         StartTrace.mark("its shell's options")
         var options = Options()
         options.safariData = SafariProfiles.safariFolder
@@ -214,7 +219,9 @@ final class Shell: ExtensionLinkDelegate {
         link.relay = RelayHub()
         Connector.installHostFiles()
         StartTrace.mark("Chrome's and Edge's host files checked")
-        return Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
+        let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
+        if showsWindow { shell.pages.loadsAhead(size: MarginWindowController.centred().size) }
+        return shell
     }
 
     // At launch, before start() (AppDelegate.startShell): which private calls are there. With no resolver nothing is
@@ -267,6 +274,7 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.setAppKeyGuard(active: false)
         dismissQuitPrompt()
         apps.stop()
+        library.flush()
         safariNames?.stop()
         devHooks?.stop() // DEV-HOOK
         devHooks = nil // DEV-HOOK
@@ -415,6 +423,10 @@ final class Shell: ExtensionLinkDelegate {
         entry.connection.drawn(hosted: hostedIds, windows: windows(of: entry.connection.key).map { Int64($0.id) })
     }
 
+    // Nobody there to see it (the screen locked, its displays asleep, the Mac kept awake by something else): seldom, never
+    // not at all, as a look also lets go of what ended. (Unlocked or awake again is an event: looked at once.)
+    static func nextLook(_ after: Double?, unseen: Bool) -> Double? { after.map { unseen ? max($0, 30) : $0 } }
+
     // One read: Margin's keys, the host's poll, Safari's restored windows; the next one while the host has something
     // or a copy is linked.
     func track() {
@@ -435,7 +447,7 @@ final class Shell: ExtensionLinkDelegate {
         } else {
             after = links.isEmpty ? nil : options.restPoll
         }
-        guard let after else { return }
+        guard let after = Self.nextLook(after, unseen: apps.unseen) else { return }
         let timer = Timer(timeInterval: options.harness ? min(after, options.restPoll) : after, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.track() }
         }

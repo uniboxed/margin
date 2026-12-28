@@ -1,4 +1,4 @@
 /* What stands in a page's place: its buttons wide pills. */
 @layer margin-page-cards {
-  .ui-button { min-height: 42px; padding: 0 26px; border-radius: 21px; font-weight: 700; }
+  .ui-button { min-height: 42px; padding: 0 26px; border: 0; border-radius: 21px; box-shadow: none; font-weight: 700; }
 }

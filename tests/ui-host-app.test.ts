@@ -13,8 +13,9 @@ import { pageTranslation } from '../app/shared/ui/host.ts';
 import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
 import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile } from '../scripts/build.ts';
+import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile, cleanThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
 import { tick } from './support/wait.ts';
@@ -1153,6 +1154,33 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(listed({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })), { rects: [], all: false }, 'held by the list: cut at its edge, off the slot');
 });
 
+test('one change said in several parts is drawn once, all of it there; a state without its icons keeps the ones it has', () => {
+  const b = bridge();
+  const icons = { 'https://a.example': { data: 'data:image/png;base64,iVBORw0KGgoAAAA=', href: '', at: 1 } };
+  const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageSlides: false, pageState: 'shown' }), post: b.post });
+  const drawn: unknown[] = [];
+  host.onState(() => drawn.push([host.pageHosted, host.pageSlides, host.pageState]));
+  host.together(() => {
+    host.receive({ type: 'pageHosted', on: false });
+    host.receive({ type: 'pageSlides', on: true });
+    host.receive({ type: 'pageState', state: 'empty', label: null });
+  });
+  assert.deepEqual(drawn, [[false, true, 'empty']]);
+  host.together(() => host.receive({ type: 'pageHosted', on: false }));
+  assert.equal(drawn.length, 1, 'nothing changed: nothing drawn');
+  host.receive({ type: 'pageHosted', on: true });
+  assert.equal(drawn.length, 2, 'alone: at once, as before');
+  // (margin-core's state, its `favicons` only when they changed: MarginWindowController `sendState`.)
+  const state = stored();
+  host.receive({ type: 'state', state: { ...state, favicons: icons } });
+  assert.deepEqual(host.getState()!.favicons, icons);
+  const { favicons: _none, ...rest } = { ...state, favicons: {} };
+  host.receive({ type: 'state', state: rest });
+  assert.deepEqual(host.getState()!.favicons, icons, 'not said: kept');
+  host.receive({ type: 'state', state: { ...rest, favicons: {} } });
+  assert.deepEqual(host.getState()!.favicons, {}, 'said to be none: none');
+});
+
 test('dist/app is up to date with app/shared/host and extension/ (run `npm run build`)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'margin-app-test-'));
   try {
@@ -1171,6 +1199,11 @@ test('dist/app is up to date with app/shared/host and extension/ (run `npm run b
       assert.equal(pkg.id, id);
       assert.equal(JSON.parse(pkg.manifest).id, id);
       assert.ok(typeof pkg.html === 'string' && typeof pkg.css === 'string' && typeof pkg.files === 'object');
+      // What the page would make of it, worked out by the build: the very same, whatever the page is given (`clean`).
+      const files = Object.fromEntries(Object.entries(pkg.files as Record<string, string>).map(([path, data]) => [path, new Uint8Array(Buffer.from(data, 'base64'))]));
+      const made = cleanTheme({ ...pkg, files });
+      assert.ok(made.ok, id);
+      assert.deepEqual(JSON.parse(readFileSync(join(tmp, cleanThemeFile(id)), 'utf8')), JSON.parse(JSON.stringify({ manifest: made.manifest, tree: made.tree, css: made.css })), `${id}: as the page cleans it`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });

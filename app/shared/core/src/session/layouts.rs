@@ -253,7 +253,7 @@ impl Core {
         let mut kept: Vec<String> = match self.unlinked_browser_items(&webs, &ended).await {
             Ok(asked) => {
                 for (item, why) in &asked {
-                    self.pane_why(item, *why);
+                    self.pane_why(item, why);
                 }
                 asked.into_iter().map(|(i, _)| i).collect()
             }
@@ -865,6 +865,7 @@ impl Core {
         let results = read_results(&answer);
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
         if results.values().any(|r| r.superseded) {
+            self.failing(w, focused.unwrap_or(main), None);
             self.note(format!("layout: {main}: given up for the item picked since"));
             return Laid::Other;
         }
@@ -1168,7 +1169,10 @@ impl Core {
     /// once, in the library (its `removeFromSplit`), the person told why (a toast), the rest laid out again by the show
     /// the removal asks for, `focus` keeping the keys.
     async fn leave_split(&self, split: &str, failed: &[(String, Option<String>)], focus: &str, w: i64) {
-        self.failing(w, focus, None); // (its next show is on its way: no card for a moment)
+        // (Its next show is on its way: no card for a moment, for the pane picked neither.)
+        for item in failed.iter().map(|(i, _)| i.as_str()).chain([focus]) {
+            self.failing(w, item, None);
+        }
         let mut room = false;
         let mut names: Vec<String> = Vec::new();
         for (item, why) in failed {
