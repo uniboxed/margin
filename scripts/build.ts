@@ -254,7 +254,9 @@ export function builtinThemeHtml(id: string) {
     if (!html.includes(at)) throw new Error(`Arcadia's template has no ${at}`);
     html = html.replace(at, `${at} ${more}`);
   }
-  html = html.replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return parts[name] ?? ''; })
+  // (Up to `/look: name` is Arcadia's own: in its place, the looks' part of that name.)
+  html = html.replace(/<!-- look: (\w+) -->([\s\S]*?)<!-- \/look: \1 -->/g, (_, name, own) => { placed.add(name); return parts[name] ?? own; })
+    .replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return parts[name] ?? ''; })
     .replaceAll(/class="arcadia(?=[ "])/g, `class="arcadia ${classes}`);
   html = withIcons(id, html);
   for (const name of Object.keys(parts)) if (!placed.has(name)) throw new Error(`${id}: Arcadia's template has no place for the look's part ${name}`);

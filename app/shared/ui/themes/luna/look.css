@@ -63,7 +63,6 @@
   --k-drag-x: 76px;
   --k-drag-w: calc(100vw - 76px);
 }
-.arcadia.luna[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.luna[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 90px); }
 .arcadia.luna .margin-sidebar::before { content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(light-dark(#7ba2e7, #39456e), light-dark(#6375d6, #262d4b)); pointer-events: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar::before { inset: 76px 0 38px; }
@@ -74,10 +73,9 @@
   background: linear-gradient(light-dark(#fff, #3a3b42), light-dark(#fff, #3a3b42)) no-repeat 0 32px / 100% 1px, linear-gradient(light-dark(#0997ff, #3c5690), light-dark(#0053ee, #22396f) 9%, light-dark(#0050ee, #21386d) 24%, light-dark(#06f, #2b478a) 60%, light-dark(#0057f3, #243d78) 88%, light-dark(#003dd7, #182b57)) no-repeat 0 0 / 100% 32px;
   box-shadow: 0 1px 0 var(--k-line);
 }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; }
-.luna .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 12px; color: #fff; font: 700 14.5px/31px var(--caption-font); text-shadow: 1px 1px 1px #0f1089; }
-.arcadia.luna[data-mode="windowed"] .look-caption { padding-left: 80px; }
-.luna .margin-sidebar .top .nav { width: 30px; height: 30px; border-radius: 50%; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { grid-row: 1; margin-left: 10px; color: #fff; }
+.luna .look-caption { justify-self: start; max-width: calc(100% - 100px); padding-left: 80px; color: #fff; font: 700 14.5px/31px var(--caption-font); text-shadow: 1px 1px 1px #0f1089; }
+.luna .margin-sidebar .top .nav { width: 30px; height: auto; aspect-ratio: 1; border-radius: 50%; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) { border: 1px solid #fff; background: radial-gradient(circle at 35% 25%, #b6e8a5, #46b035 55%, #2c8a20); box-shadow: 0 0 0 1px #2c7a24; color: #fff; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav) svg { opacity: 1; scale: 0.86; }
 .luna .margin-sidebar .top :is(.spacer + .nav, .spacer + .nav + .nav):hover { filter: brightness(1.1); }

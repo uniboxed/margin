@@ -517,12 +517,11 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) { color: var(--ink); }
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: 0.6; }
 
-/* The top: a slim row. The window's buttons' room (windowed), the sidebar
-   toggle (Keep open / Auto-hide), and back, forward, reload by the page.
-   It wraps and shows one line, so in a narrow sidebar the last buttons
-   give way instead of squeezing. Arc's (measured): 32 pt buttons 2 pt apart,
-   8 pt from the window's top (the page card's top level with them), the last 6 pt from the sidebar's edge. */
-.margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 32px; margin: 8px -2px 6px 0; overflow: hidden; }
+/* The top: a slim row. The window's buttons, the sidebar toggle (Keep open / Auto-hide), and back, forward, reload by
+   the page. Arc's (measured): 32 pt buttons 2 pt apart, 8 pt from the window's top (the page card's top level with
+   them), the last 6 pt from the sidebar's edge. In a narrow sidebar the space between them goes first, then their
+   width (22 pt at the narrowest, 160): all of them are always there. */
+.margin-sidebar .top { flex: none; display: flex; align-items: center; column-gap: clamp(0px, 100% - 205px, 2px); height: 32px; margin: 8px -2px 6px 0; overflow: hidden; }
 /* Arc's buttons (Cra's reading of Arc 1.177): a 6 pt corner; the fill under the pointer fading in and out over 150 ms
    with a slow start; a press shrinks the fill (not the glyph) to 0.93 and darkens the glyph; Back's arrow goes 2.8 pt back, Forward's on, and
    Reload's turns a quarter, each springing back. */
@@ -536,6 +535,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   height: 32px;
   border-radius: 6px;
 }
+.margin-sidebar .top > :is(.keep-open, .bar-button) { flex-shrink: 1; min-width: 19px; padding: 0; }
 .margin-sidebar :is(.keep-open, .bar-button)::before {
   content: "";
   position: absolute;
@@ -573,10 +573,33 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   .margin-sidebar :is(.keep-open, .bar-button)::before, .margin-sidebar :is(.keep-open, .bar-button) svg { transition: none; }
 }
 .margin-sidebar :is(.keep-open, .bar-button, .address, .clear):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
-/* Windowed: the window's buttons go at the row's start (Margin.app puts them in this box, centred). Not in full
-   screen. Arc's: the first at 12 pt from the window's left, the sidebar toggle at 77. */
-.window-controls { display: none; }
-.arcadia[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 1px 0 4px; }
+/* The window's buttons, at Arc's size and place (12 pt, 20 apart, the sidebar toggle at 77 from the window's left),
+   each to press 20 pt wide and the row high. One tone, the space's: the sidebar's ground a set step darker (lighter in
+   the dark) and stronger, so they stand out as much whatever the colour; over a background, Margin's ink for it. Never
+   faded to: a slide between spaces changes it with every frame. */
+.window-controls { flex: 0 1 66px; min-width: 58px; display: flex; align-items: center; justify-content: flex-end; height: 32px; margin-right: 1px; padding-right: 1px; --dot: light-dark(oklch(from var(--frame) calc(l - .32) min(c * 2.4, .14) h), oklch(from var(--frame) calc(l + .34) min(c * 2.4, .11) h)); --sign: light-dark(#fff, #000); }
+.arcadia[m-background] .window-controls { --dot: color-mix(in srgb, var(--m-fg) 70%, transparent); --sign: var(--m-bg); }
+.window-button { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; outline: none; }
+.window-button svg { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--dot); fill: none; stroke: var(--sign); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.window-button path { opacity: 0; transition: opacity 100ms ease-out; }
+.window-controls:is(:hover, :has(:focus-visible)) path { opacity: 1; }
+.window-controls:not([data-front], :hover) .window-button svg { background: color-mix(in srgb, var(--fg) 20%, transparent); }
+.window-button:active svg { background: color-mix(in srgb, var(--dot) 78%, var(--ink)); }
+.window-button:focus-visible svg { outline: 2px solid var(--drop); outline-offset: 2px; }
+.window-controls[data-full] .grow, .window-controls:not([data-full]) .shrink { display: none; }
+@media (prefers-contrast: more) { .window-controls { --dot: var(--ink); --sign: var(--frame); } }
+/* Under the Library the sidebar's own give way to the Library's, in the very same place (`--buttons-top`: the row's top),
+   which stay as it comes in; in a low window its rail starts below them (`--rail-from`), its sections a little lower
+   each. Where a look keeps the sidebar's own in sight: `--row-buttons: visible; --library-buttons: none;
+   --buttons-top: -36px`, no room kept. */
+.arcadia:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }
+.library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top, 8px); left: var(--pad); width: 66px; margin: 0; }
+.arcadia:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia[data-side="right"] .library > .window-controls { left: auto; right: 38px; }
+.window-controls:empty { display: none; }
+.library:has(> m-window-controls:not(:empty)) { --rail-low: calc(36px + var(--buttons-top, 8px)); }
+@media (max-height: 726px) { .library { --rail-from: var(--rail-low); } }
+.arcadia[m-sidebar-fixed] .library { --rail-from: var(--rail-low); }
 
 /* The address pill: the site of the tab in front; a click opens the command
    bar. Arc's (measured; Cra's reading of Arc 1.177 for its corner, text and
@@ -605,7 +628,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; mask-image: linear-gradient(to left, transparent 2px, #000 18px); }
 .margin-sidebar .address-tools { position: absolute; top: 4px; right: 5px; display: flex; gap: 0; opacity: 0; visibility: hidden; transition: opacity 140ms cubic-bezier(0, 0, 0.58, 1), visibility 0s linear 140ms; }
 .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; transition: opacity 140ms cubic-bezier(0, 0, 0.58, 1); }
-@media (prefers-reduced-motion: reduce) { .margin-sidebar :is(.address, .address-tools) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar :is(.address, .address-tools), .window-button path { transition: none; } }
 .margin-sidebar .address-bar:is(:hover, :focus-within) .host {
   mask-image: linear-gradient(to left, transparent var(--cover, 54px), #000 calc(var(--cover, 54px) + 12px));
 }
@@ -2802,10 +2825,10 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
 .arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }
 .arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
-/* Keep the toggle in the first line even when the last navigation buttons wrap out of sight. */
-.arcadia[data-side="right"] .margin-sidebar .top { position: relative; padding-right: 34px; }
+/* The toggle in the sidebar's outer corner, the row's room kept for it. */
+.arcadia[data-side="right"] .margin-sidebar .top { position: relative; padding-right: clamp(24px, 100% - 161px, 34px); }
 .arcadia[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
-.arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; }
+.arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; width: clamp(24px, 100% - 163px, 32px); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { left: auto; right: 12px; }
@@ -2848,11 +2871,11 @@ a.lc-row:hover { background: var(--hover); }
 
 /* Keep all seven sections visible on laptop displays, with a scroll fallback on short tiles. */
 .arcadia .library .lib-rail {
-  top: 20px; bottom: 54px; gap: clamp(2px, 1vh, 12px);
+  top: max(20px, var(--rail-from, 0px)); bottom: 54px; gap: clamp(2px, 1vh, 12px);
   justify-content: safe center; overflow-y: auto; overscroll-behavior: contain;
 }
 .arcadia:not([m-sidebar-fixed]) .library .lib-section {
-  height: clamp(47px, calc(13vh - 10px), 80px); flex: none;
+  height: clamp(47px, calc(13vh - 10px - var(--rail-from, 0px) / 15), 80px); flex: none;
   justify-content: center; padding: 0; gap: 4px;
 }
 /* Play once on a new choice, never on hover or the initial mount. */
@@ -2884,10 +2907,11 @@ a.lc-row:hover { background: var(--hover); }
   74% { transform: translateY(.5px); }
 }
 @keyframes route-turn { 0%,100% { transform: none; } 36% { transform: rotate(-26deg); } 68% { transform: rotate(6deg); } }
-.arcadia[m-sidebar-fixed] .library .lib-rail { top: 8px; bottom: 82px; gap: 4px; }
+.arcadia[m-sidebar-fixed] .library .lib-rail { top: max(8px, var(--rail-from, 0px)); bottom: 82px; gap: 4px; }
+.arcadia[m-sidebar-fixed] .library .lib-main { top: max(0px, var(--rail-from, 0px) - 8px); }
 .arcadia[m-sidebar-fixed] .library .lib-section { flex: none; padding: 0; justify-content: center; }
 @media (max-height: 630px) {
-  .arcadia .library .lib-rail { top: 8px; gap: 2px; }
+  .arcadia .library .lib-rail { top: max(8px, var(--rail-from, 0px)); gap: 2px; }
   .arcadia .lib-rail .li { width: 21px; height: 21px; --li-px: 21px; }
 }
 [data-library-content] { position: absolute; inset: 0; color: var(--fg); }

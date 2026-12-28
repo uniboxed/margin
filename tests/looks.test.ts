@@ -23,8 +23,9 @@ test('every icon of a look is its own: none of Arcadia\'s left, none another loo
   for (const id of LOOKS) {
     const own = icons(id);
     assert.deepEqual([...own.keys()].sort(), names, `${id}: the same icons as the others, by name`);
-    // (Nor what a look draws once itself, in its own parts: Pixel's coin.)
-    const parts = existsSync(new URL(`${id}/look.html`, THEMES)) ? svgs(text(`${id}/look.html`)).map((s) => s.inner).filter((inner) => inner && !arcadia.has(inner)) : [];
+    // (Nor what a look draws once itself, in its own parts: Pixel's coin; nor the plain signs of the window's buttons, which
+    // aren't Arcadia's either.)
+    const parts = [`${id}/look.html`, 'looks/parts.html'].filter((f) => existsSync(new URL(f, THEMES))).flatMap((f) => svgs(text(f)).map((s) => s.inner)).filter((inner) => inner && !arcadia.has(inner));
     const left = svgs(builtinThemeHtml(id)).filter((s) => !/\bk-i\b|\blook-marks\b/.test(s.attrs) && !s.inner.includes('pull-ring') && !parts.includes(s.inner));
     assert.deepEqual(left, [], `${id}: every icon in its window from its own set`);
     for (const [name, inner] of own) {

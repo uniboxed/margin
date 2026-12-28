@@ -10,16 +10,16 @@
   <nav class="sidebar" aria-label="Sidebar">
     <div class="column" m-swipe="spaces">
 
-      <!-- Windowed (Margin covers the toolbar): the window's buttons, after
-           the board's "Glass on dark" set, as three square pixel dots. -->
-      <div class="window-bar">
-        <m-window-controls class="window-controls">
-          <button class="btn wc close" aria-label="Close window" m-action="window.close"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1z"></path></svg></button>
-          <button class="btn wc min" aria-label="Minimise window" m-action="window.minimise"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M1 3h5v1H1z"></path></svg></button>
-          <button class="btn wc full" aria-label="Full screen" m-action="window.fullscreen"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M1 1h3v1H2v2H1zM6 6H3V5h2V3h1z"></path></svg></button>
+      <!-- The window's buttons, after the board's "Glass on dark" set, as
+           three square pixel dots; where a drag moves it beside them. -->
+      <m-if test="window.buttons"><div class="window-bar">
+        <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}">
+          <button class="btn wc close" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1z"></path></svg></button>
+          <button class="btn wc min" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M1 3h5v1H1z"></path></svg></button>
+          <button class="btn wc full" m-class:back="{{window.full}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path class="out" d="M1 1h3v1H2v2H1zM6 6H3V5h2V3h1z"></path><path class="in" d="M2 0h1v3H0V2h2zM4 4h3v1H5v2H4z"></path></svg></button>
         </m-window-controls>
         <m-drag-region class="drag-region"></m-drag-region>
-      </div>
+      </div></m-if>
 
       <div class="toolbar">
         <button class="btn hl press tool side-toggle" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
