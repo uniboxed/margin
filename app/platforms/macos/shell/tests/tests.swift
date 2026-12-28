@@ -140,6 +140,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     windowedTests() // windowed-tests.swift: what the windowed design works out without a screen
     paneClickTests() // pane-click-tests.swift: the first click in another pane goes through (the tap's decision, its hold, the engine's bookkeeping)
     paneHoverTests() // pane-hover-tests.swift: the pane the pointer comes into has the keys, with no click
+    dockEdgeTests() // dock-edge-tests.swift: the pointer held off the Dock's edge on Margin's Desktop
     panesActiveTests() // panes-active-tests.swift: the record that gives a window the keys, its launch check, the front app's calls
     print(failures == 0 ? "all \(passed) checks passed" : "\(failures) of \(passed + failures) checks failed", String(format: "(%.2f s)", Date().timeIntervalSince(started)))
     exit(failures == 0 ? 0 : 1)

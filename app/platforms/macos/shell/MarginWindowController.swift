@@ -4623,6 +4623,10 @@ final class MarginWindows {
             if let desktop = self?.desktop, desktop.on, let s = self?.front?.window.screen, NSScreen.screensHaveSeparateSpaces || s == NSScreen.screens.first {
                 desktop.pointer(at, in: ScreenGeometry.appKitRect(s.frame), band: DesktopLook.top(of: s))
             }
+            if let desktop = self?.desktop, desktop.on {
+                let its = !desktop.here ? nil : self?.controllers.lazy.filter { $0.window.isVisible }.compactMap { $0.window.screen }.map { ScreenGeometry.appKitRect($0.frame) }.first { $0.contains(at) }
+                desktop.edge.moved(at, in: its)
+            }
         }
         if !options.harness { startKeyRelay(); startWheelPhases(); startPointers() }
         pointer.onPress = { [weak self] at, number in if self?.isHeld == true { return }; if NSScreen.screens.count > 1 { self?.pressedBeside?() }; for c in self?.controllers ?? [] { c.pressed(at, number: number) } }
