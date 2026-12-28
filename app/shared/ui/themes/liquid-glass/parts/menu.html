@@ -2,7 +2,7 @@
 
   <template m-part="menu">
     <m-for each="menu.panels" as="panel">
-      <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+      <div class="tab-menu glass-float" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
         <m-for each="panel.items" as="i">
           <m-if test="i.separator">
             <div class="menu-separator" role="separator"></div>

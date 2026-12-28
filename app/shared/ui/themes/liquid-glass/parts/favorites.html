@@ -1,6 +1,6 @@
     <!-- Favorites grid (Track 2 M2.3): fixed above Space swipes, supports web tabs & macOS apps. -->
     <m-if test="favorites.hasItems">
-      <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
+      <div class="favorites glass-drop" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
         <m-for each="favorites.items" as="fav">
           <a class="favorite-tile" data-favorite-id="{{fav.id}}" data-help="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
             <m-if test="fav.icon">

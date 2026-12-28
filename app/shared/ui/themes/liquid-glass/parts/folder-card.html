@@ -1,6 +1,6 @@
   <!-- A closed folder pointed at: its tabs, beside the sidebar. -->
   <template m-part="folder-card">
-    <div class="folder-card" role="dialog" m-attr:aria-label="{{folderCard.name}}">
+    <div class="folder-card glass-float" role="dialog" m-attr:aria-label="{{folderCard.name}}">
       <div class="folder-find"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="folder-search" m-attr:placeholder="{{folderCard.labels.search}}" m-attr:aria-label="{{folderCard.labels.search}}" spellcheck="false" autocomplete="off"></div>
       <m-if test="folderCard.hasRows">
         <div class="folder-tabs">

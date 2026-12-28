@@ -225,17 +225,18 @@
   }
 }
 
-/* The system's glass (Margin.app on macOS 26 and later; read nowhere else): the panel, what floats, and the subdued kind for
-   what's on the panel. With more contrast asked for, the plain look stays. */
+/* The system's glass (Margin.app on macOS 26 and later; read nowhere else): the panel (.glass-pane), what floats
+   (.glass-float), and the subdued kind for what's on the panel (.glass-drop). The colours and shadows their own rules use are
+   clear in them, so a hover or a drop is a tint over the glass and nothing reaches past it. With more contrast asked for, the
+   plain look stays. */
 @supports (-apple-visual-effect: -apple-system-glass-material) {
   @media (prefers-contrast: no-preference) {
-    .arcadia.liquid-glass :is(.look-panel, .lib-panel) { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
-    .arcadia.liquid-glass .margin-sidebar :is(.look-group, .look-dock, .address, .favorites, .mini-deck) { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material-subdued; }
-    .arcadia.liquid-glass :is(.palette .search, .palette .results, .tab-menu, .folder-card, .quick-bar-menu) { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    .arcadia.look.liquid-glass :is(.glass-pane, .glass-float) { overflow: hidden auto; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    .arcadia.look.liquid-glass .glass-drop { --glass: linear-gradient(transparent, transparent); --glass-edge: 0 0 transparent; --k-shadow: 0 0 transparent; overflow: hidden auto; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material-subdued; }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .arcadia.liquid-glass :is(.look-panel, .lib-panel) { background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); -apple-visual-effect: none; }
-    .arcadia.liquid-glass .margin-sidebar :is(.look-group, .look-dock, .address, .favorites, .mini-deck) { background: var(--glass); box-shadow: var(--glass-edge); -apple-visual-effect: none; }
-    .arcadia.liquid-glass :is(.palette .search, .palette .results, .tab-menu, .folder-card, .quick-bar-menu) { background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-pane { background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-float { background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-drop { --glass: light-dark(#ffffff, #37373e); --glass-edge: inset 0 0 0 .5px light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 20%)); background: var(--glass); box-shadow: var(--glass-edge); -apple-visual-effect: none; }
   }
 }

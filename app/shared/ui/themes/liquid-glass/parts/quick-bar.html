@@ -21,7 +21,7 @@
         </span>
       </div>
       <m-if test="quickBar.menuOpen">
-        <div class="quick-bar-menu" role="menu">
+        <div class="quick-bar-menu glass-float" role="menu">
           <div class="quick-find"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="quick-space" m-attr:placeholder="{{quickBar.labels.search}}" m-attr:aria-label="{{quickBar.labels.search}}" spellcheck="false" autocomplete="off"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-down --><svg class="line-icon"></svg></button></div>
           <m-if test="quickBar.hasChoices">
             <div class="quick-list">
