@@ -1,10 +1,10 @@
 // What's done with the themes people add (docs/THEME-STORE.md): one imported, followed, tried from the store, updated,
-// shared, reported or removed. The requests are Margin.app's (ui/host-app.ts perform); each says how it went on a line
+// shared, saved as a file, reported or removed. The requests are Margin.app's (ui/host-app.ts perform); each says how it went on a line
 // of its own (`ui.settingsStatus`, by the same keys as before: `themeImport`, `storeTry:<id>` …), wherever that line is
 // drawn: the theme store (ui/theme-store/page.ts), or Settings over a browser (ui/behaviors/settings.ts).
 import type { Rt } from '../runtime.ts';
 import { motionSummary } from '../theme-motion.ts';
-import { removePrompt, storePrompt, STORE_TRY, UNLINK_PREFIX } from '../settings-form.ts';
+import { removePrompt, storePrompt, STORE_TRY, THEME_EXPORT, UNLINK_PREFIX } from '../settings-form.ts';
 
 type ActsHost = Pick<Rt, 'view' | 'host' | 'ui' | 'setUi'> & { readonly vm: { space: { id: string } } | null };
 
@@ -44,6 +44,8 @@ export function themeActs(rt: ActsHost) {
       // installing it) or updated the same way.
       if (key === 'storeRefresh') { status(key, 'Loading the store’s themes…'); return ask('theme.store.open'); }
       if (key.startsWith(STORE_TRY)) { status(key, 'Downloading it…'); return ask('theme.store.try', { id: key.slice(STORE_TRY.length) }); }
+      // Save a Copy asks the app where, in its save panel: the theme as a file, to keep, send or import elsewhere.
+      if (key.startsWith(THEME_EXPORT)) { status(key, 'Choose where to save it…'); return ask('theme.export', { id: key.slice(THEME_EXPORT.length) }); }
       // Remove, Report and Share ask first, in Margin's prompt.
       const prompt = removePrompt(key, rt.host.userThemes ?? []) ?? storePrompt(key, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore });
       if (!prompt) return null;

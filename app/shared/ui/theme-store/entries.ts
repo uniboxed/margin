@@ -5,6 +5,7 @@ import { BUILTIN_FACTS, THEME_GROUPS, type ThemeFacts, type ThemeGroup } from '.
 import { BUILTIN_PICTURES, type PictureFacts } from './pictures.ts';
 import { storeRows, userThemeList } from '../settings-form.ts';
 import { spaceThemeId, themeChoices } from '../space-theme.ts';
+import type { Side } from '../sidebar-side.ts';
 
 export type StoreRow = ReturnType<typeof storeRows>[number];
 export type StoreTheme = {
@@ -20,6 +21,12 @@ export type StoreTheme = {
   pictures: PictureFacts | null,
   /** Its row in the theme store's list, if it's there. */
   row: StoreRow | null,
+  /** The license its theme.json names ('': none; null: Margin doesn't know). */
+  licence: string | null,
+  /** The sides its sidebar can be on, as far as they're known. */
+  sides: readonly Side[],
+  /** What it takes up here, in bytes, and when it was put here or last read again (ms); 0: one of Margin's own, or not here. */
+  bytes: number, savedAt: number,
 };
 
 /** Every theme there is to show, Margin's own first, in the order every list of themes has them. */
@@ -27,19 +34,19 @@ export function storeThemes(features: Record<string, any> | null | undefined): S
   const rows = storeRows(features?.themeStore);
   const own: StoreTheme[] = BUILTIN_FACTS.map((f) => ({
     id: f.id, name: f.name, tagline: f.tagline, description: f.description, author: f.author, version: f.version,
-    from: 'margin', group: f.group, here: true, facts: f, pictures: BUILTIN_PICTURES[f.id] ?? null, row: null,
+    from: 'margin', group: f.group, here: true, facts: f, pictures: BUILTIN_PICTURES[f.id] ?? null, row: null, licence: f.licence, sides: f.sides, bytes: 0, savedAt: 0,
   }));
   const added = userThemeList(features?.userThemes).map((t): StoreTheme => {
     const row = t.store ? rows.find((r) => r.id === t.id) ?? null : null;
     return {
-      id: t.id, name: t.name || t.id, tagline: '', description: row?.description ?? '', author: t.author, version: t.version,
-      from: t.store ? 'store' : t.linked ? 'folder' : 'copy', group: 'people', here: true, facts: null, pictures: null, row,
+      id: t.id, name: t.name || t.id, tagline: t.tagline, description: t.description || (row?.description ?? ''), author: t.author, version: t.version,
+      from: t.store ? 'store' : t.linked ? 'folder' : 'copy', group: 'people', here: true, facts: null, pictures: null, row, licence: t.licence, sides: t.sides, bytes: t.bytes, savedAt: t.savedAt,
     };
   });
   const there = new Set(added.map((t) => t.id));
   const more = rows.filter((r) => !there.has(r.id)).map((r): StoreTheme => ({
     id: r.id, name: r.name, tagline: '', description: r.description, author: r.author, version: r.version,
-    from: 'store', group: 'people', here: false, facts: null, pictures: null, row: r,
+    from: 'store', group: 'people', here: false, facts: null, pictures: null, row: r, licence: null, sides: [], bytes: 0, savedAt: 0,
   }));
   return [...own, ...added, ...more];
 }
@@ -85,7 +92,7 @@ export const FROM_WORDS: Readonly<Record<StoreTheme['from'], string>> = Object.f
   margin: 'Built into Margin', store: 'The theme store', copy: 'A file you imported', folder: 'A folder Margin follows',
 });
 /** The sides its sidebar can be on, in words. */
-export const sidesWords = (f: ThemeFacts) => (f.sides.length > 1 ? 'Left or right' : f.sides[0] === 'right' ? 'Right only' : 'Left only');
+export const sidesWords = (f: { sides: readonly Side[] }) => (f.sides.length > 1 ? 'Left or right' : f.sides[0] === 'right' ? 'Right only' : 'Left only');
 /** What the community part of the store has to say when it has no themes to show; '' when it has. */
 export function peopleWords(features: Record<string, any> | null | undefined): string {
   const store = features?.themeStore;

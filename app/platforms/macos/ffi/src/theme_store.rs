@@ -17,6 +17,8 @@
 //! - `publicKey` → `{ ok, publicKey }` (the key read or made), for [`margin_theme_store_solve`]
 //! - `register.request` { challenge, nonce, now } → a request
 //! - `upload.request` { message, now } → a request (the stored theme as its .margintheme), or `{ ok: false, message }`
+//! - `file` { message } → `{ ok, name, zip: base64 }` (the stored theme as a .margintheme to save), or `{ ok: false,
+//!   message }`; the store needn't be open
 //! - `report.request` { id, reason, now } → a request, or `{ ok: false, message }`
 //! - `outcome` { kind, status, body: base64 } → what the answer means (data::theme_store::outcome)
 
@@ -81,6 +83,12 @@ impl MarginThemeStore {
                 status,
                 &bytes_of(o, "body").unwrap_or_default(),
             );
+        }
+        if kind == "file" {
+            return match store::theme_zip(json::string(o.get("message")).unwrap_or("")) {
+                Ok((zip, m)) => json!({ "ok": true, "name": store::file_name(&m), "zip": BASE64.encode(zip) }),
+                Err(why) => refused(&format!("Margin can’t save a copy: {why}.")),
+            };
         }
         let Some(config) = self.config.clone() else { return refused("The theme store isn’t open yet.") };
         let now = json::num(o.get("now")).filter(|n| n.is_finite() && *n > 0.0).map(|n| n as u64).unwrap_or(0);
@@ -257,6 +265,11 @@ mod tests {
         let mut c = client(dir.path(), false);
         assert_eq!(call(&mut c, json!({ "type": "config" })), json!({ "open": false }));
         assert_eq!(call(&mut c, json!({ "type": "index.request" }))["message"], "The theme store isn’t open yet.");
+        let theme =
+            json!({ "id": "x", "manifest": "{\"id\":\"x\",\"name\":\"My X\"}", "html": "", "css": "", "files": {} });
+        let file = call(&mut c, json!({ "type": "file", "message": theme.to_string() }));
+        assert_eq!((file["ok"].as_bool(), file["name"].as_str()), (Some(true), Some("My X.margintheme")));
+        assert_eq!(call(&mut c, json!({ "type": "file", "message": "{}" }))["ok"], false);
         assert!(!dir.path().join("key").exists(), "no key made for a store that isn't open");
     }
 

@@ -10,13 +10,14 @@ import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
 import { panelTheme } from '../easel-style.ts';
-import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
+import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
 import { pageAccent } from '../theme-options.ts';
 import { themeActs } from './acts.ts';
 import { STORE_STYLE, TRY_STYLE } from './style.ts';
 import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
-import { optionCount, themeOptionsPart, type Child, type Props } from './options.ts';
+import { themeFacts } from './facts.ts';
+import { themeOptionsPart, type Child, type Props } from './options.ts';
 import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
 
 /** A picture turns once the pointer is still on it this long, or has been on it, moving, for the longer time: one only
@@ -442,7 +443,7 @@ export function installThemeStore(rt: Rt) {
       const space = target(), front = shownSpace();
       options?.draw(front && used.some((s) => s.id === front.id) ? null : nameOf(front));
       const mine = !!space && used.some((s) => s.id === space.id);
-      const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
+      const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${THEME_EXPORT}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
       const fresh = newSpaceTheme(rt.state?.settings, f);
       const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, kept.trying]);
       if (key === at) return;
@@ -462,7 +463,7 @@ export function installThemeStore(rt: Rt) {
         drawMode(modes);
       }
       drawWhere(where, t, by, fresh);
-      facts.replaceChildren(...factsOf(t, used).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+      facts.replaceChildren(...themeFacts(t, used.map(nameOf), features()).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
       drawMore(more, t);
       if (had && !root!.activeElement) (store.querySelector<HTMLElement>(`[data-key="${win.CSS.escape(had)}"]`) ?? acts.querySelector('button') ?? store.querySelector<HTMLElement>('.one h1'))?.focus({ preventScroll: true });
     };
@@ -492,22 +493,12 @@ export function installThemeStore(rt: Rt) {
     const out: HTMLElement[] = [];
     const go = (key: string, label: string, bad = false) => out.push(h('button', { class: bad ? 'b no' : 'b', 'data-key': key, click: () => act(key) }, label));
     if (f?.themeStore && t.here && (t.from === 'copy' || t.from === 'folder')) go(`${THEME_SHARE}${t.id}`, 'Share…');
+    if (f?.themeStore && t.here && t.from !== 'margin') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
     if (t.row && t.row.state !== 'yours') go(`${STORE_REPORT}${t.id}`, 'Report…');
     if (t.from === 'folder') go(`${UNLINK_PREFIX}${t.id}`, 'Unlink');
     if (t.here && t.from !== 'margin') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
     el.hidden = !out.length;
     el.replaceChildren(...out);
-  }
-  function factsOf(t: StoreTheme, used: SpaceUse[]): [string, string][] {
-    const f = t.facts;
-    return [
-      ['Made by', t.author || 'Not said'], ['Version', t.version || 'Not said'], ['Comes from', FROM_WORDS[t.from]],
-      // (The key a theme of the store is signed with: the same for every theme of one author.)
-      ...(t.row?.authorKey ? [['Author’s key', t.row.authorKey]] as [string, string][] : []),
-      ...(t.here ? [['Options', `${optionCount(t, features())} to change`]] as [string, string][] : []),
-      ...(f ? [['Works in', 'Light and dark'], ['Sidebar', `${sidesWords(f)}, ${f.widths[0]} to ${f.widths[1]} wide`], ['Icons', f.icons], ['Letters', f.letters]] as [string, string][] : []),
-      ['Used now in', used.length ? used.map(nameOf).join(', ') : 'No space'],
-    ];
   }
 
   // ---- its place in the window -----------------------------------------------------------------------------------

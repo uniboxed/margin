@@ -232,6 +232,30 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await page.evaluate(() => T.rtSetUi({ themesPage: true } as any));
         });
 
+        await t.test('a theme somebody else made: what\'s known of it, and saved as a file, its line saying how that went', async () => {
+          const now = Date.UTC(2026, 11, 27, 12);
+          await page.evaluate((at) => {
+            const { host, runtime } = (window as any).__rt, f = host.platform.features;
+            f.themeStore = { state: 'ready', rows: [] };
+            f.userThemes = [{ id: 'mine', name: 'Mine <b>', version: '1.0.0', author: 'Me', tagline: 'Short', description: 'Longer words', licence: 'MIT', sides: ['left'], bytes: 541_199, savedAt: at }];
+            host.perform = (name: string, arg: unknown) => { ((window as any).__asked ??= []).push([name, arg]); return true; };
+            runtime.setUi({});
+          }, now);
+          await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
+          await card(page, 'mine').locator('.cap').click();
+          assert.deepEqual([await store(page).locator('.one h1').textContent(), await store(page).locator('.head p').textContent(), await store(page).locator('.lead').textContent()], ['Mine <b>', 'Short', 'Longer words']);
+          assert.match((await store(page).locator('.facts').textContent())!, /AddedDec 27, 2026Size541 KB.*SidebarLeft only.*LicenseMIT/);
+          await store(page).getByRole('button', { name: 'Save a Copy…' }).click();
+          assert.deepEqual(await page.evaluate(() => (window as any).__asked), [['theme.export', { id: 'mine' }]]);
+          assert.equal(await store(page).locator('.lines').textContent(), 'Choose where to save it…');
+          await page.evaluate(() => T.rtSetUi({ settingsStatus: { 'themeExport:mine': { text: 'Saved. Import Theme… reads that file back.', error: false } } } as any));
+          assert.equal(await store(page).locator('.lines').textContent(), 'Saved. Import Theme… reads that file back.');
+          await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
+          await card(page, pick).locator('.cap').click();
+          assert.equal(await store(page).getByRole('button', { name: 'Save a Copy…' }).count(), 0, 'never one of Margin\'s own');
+          await page.evaluate(() => { const { host, runtime } = (window as any).__rt; delete host.platform.features.themeStore; delete host.platform.features.userThemes; delete host.perform; runtime.setUi({}); });
+        });
+
         await t.test('nothing runs over its edges, from a wide window to a narrow one', async () => {
           assert.equal(await store(page).locator('.one h1').textContent(), name, 'come back to: the page it was left on');
           await store(page).getByRole('button', { name: 'Themes', exact: true }).click();

@@ -49,7 +49,7 @@ const listed = (licence: string, file: RegExp, names: Record<string, string>) =>
 
 export type ThemeFacts = {
   id: string, name: string, tagline: string, description: string, author: string, version: string,
-  group: ThemeGroup, icons: string, letters: string, sides: readonly Side[], widths: readonly [number, number], width: number,
+  group: ThemeGroup, icons: string, letters: string, licence: string, sides: readonly Side[], widths: readonly [number, number], width: number,
 };
 
 /** A built-in theme's facts; null for any other. */
@@ -62,6 +62,7 @@ export function builtinFacts(id: string): ThemeFacts | null {
     group: THEME_GROUPS.find((g) => (g.themes as readonly string[]).includes(id))!.id,
     icons: listed(licence, /icons\/LICENSE-(\w+)\.txt/g, ICON_SETS)[0] ?? 'Drawn for it',
     letters: listed(licence, /fonts\/OFL-(\w+)\.txt/g, FONT_NAMES).join(', ') || 'Your system’s',
+    licence,
     sides: themeSides(m.layout), widths: [m.layout.sidebarMin, m.layout.sidebarMax], width: m.layout.sidebarDefault,
   };
 }

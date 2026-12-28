@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes } from '../app/shared/ui/theme-store/entries.ts';
+import { ownLicence, sizeWords, themeFacts } from '../app/shared/ui/theme-store/facts.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 import { newSpaceTheme } from '../app/shared/ui/space-theme.ts';
 import { themeActs } from '../app/shared/ui/theme-store/acts.ts';
@@ -92,6 +93,29 @@ test('what it says: where one comes from, its sides, and the community part whil
   assert.match(peopleWords({ themeStore: { state: 'error', message: '<b>x</b>' } }), /couldn’t reach.*without a connection/);
 });
 
+test('the facts on a theme\'s page: all of Margin\'s own; of somebody else\'s what its theme.json and the store say, nothing guessed', () => {
+  const facts = (id: string, features: any = FEATURES, used: string[] = []) => Object.fromEntries(themeFacts(storeThemes(features).find((t) => t.id === id)!, used, features));
+  for (const id of PACKAGE_THEMES) {
+    const f = facts(id);
+    assert.deepEqual(Object.keys(f), ['Made by', 'Version', 'Comes from', 'Options', 'Works in', 'Sidebar', 'Icons', 'Letters', 'License', 'Used now in'], id);
+    assert.match(f.License, /^GPL 3\.0 or later, as Margin(\. |$)/);
+    assert.ok(!/\.txt|see /.test(f.License) && !Object.values(f).includes('Not said'), `${id}: ${f.License}`);
+  }
+  assert.equal(ownLicence('Fonts: OFL, see fonts/OFL-Doto.txt and fonts/OFL-Geist.txt. Icons: MIT, see icons/LICENSE-X.txt'), 'GPL 3.0 or later, as Margin. Fonts: OFL. Icons: MIT');
+  // One stored with what it says of itself, and one Margin has no more than a name of.
+  const at = Date.UTC(2026, 11, 27, 12);
+  const said = { ...FEATURES, userThemes: [{ id: 'mine', name: 'Mine', version: '3.0.0', author: 'Me', tagline: 'Short', description: 'Long‮er', licence: '', sides: ['right', 'up'], bytes: 541_199, savedAt: at }, ...FEATURES.userThemes.slice(1)] };
+  const mine = storeThemes(said).find((t) => t.id === 'mine')!;
+  assert.deepEqual([mine.tagline, mine.description, mine.sides], ['Short', 'Longer', ['right']]);
+  const f = facts('mine', said, ['Home', 'Work']);
+  assert.deepEqual(f, { 'Made by': 'Me', Version: '3.0.0', 'Comes from': 'A file you imported', Added: 'Dec 27, 2026', Size: '541 KB', Options: f.Options, Sidebar: 'Right only', License: 'Not said', 'Used now in': 'Home, Work' });
+  assert.deepEqual(Object.keys(facts('linked')), ['Made by', 'Version', 'Comes from', 'Options', 'Used now in'], 'not known: not there');
+  // The store's: its key and dates; one not here yet, what it takes to download.
+  const listed = { ...FEATURES, themeStore: { state: 'ready', rows: ROWS.map((r) => ({ ...r, size: 1_250_000, updated: at })) } };
+  assert.deepEqual(facts('dusk', listed), { 'Made by': 'Ana', Version: '1.2.0', 'Comes from': 'The theme store', 'Author’s key': '0123abcd', 'Updated in the store': 'Dec 27, 2026', Size: '1.3 MB to download', 'Used now in': 'No space' });
+  assert.deepEqual([sizeWords(12), sizeWords(999_400), sizeWords(1_000_000)], ['1 KB', '999 KB', '1.0 MB']);
+});
+
 test('the theme new spaces are made with: a theme that\'s there, in a window where each space has its own', () => {
   assert.equal(newSpaceTheme({ newSpaceTheme: 'pixel' }, FEATURES), 'pixel');
   assert.equal(newSpaceTheme({ newSpaceTheme: 'mine' }, FEATURES), 'mine');
@@ -111,8 +135,8 @@ test('a theme\'s actions: each asks the app for one thing with the theme\'s id, 
   };
   const acts = themeActs(rt as any);
   const run = (key: string, there = true) => acts.run(key, () => there);
-  for (const key of ['themeImport', 'themeLink', 'storeRefresh', 'storeTry:dusk', 'unlinkTheme:linked']) assert.equal(run(key), true, key);
-  assert.deepEqual(asked, [['theme.import', undefined], ['theme.link', undefined], ['theme.store.open', undefined], ['theme.store.try', { id: 'dusk' }], ['theme.unlink', { id: 'linked' }]]);
+  for (const key of ['themeImport', 'themeLink', 'storeRefresh', 'storeTry:dusk', 'unlinkTheme:linked', 'themeExport:paper']) assert.equal(run(key), true, key);
+  assert.deepEqual(asked, [['theme.import', undefined], ['theme.link', undefined], ['theme.store.open', undefined], ['theme.store.try', { id: 'dusk' }], ['theme.unlink', { id: 'linked' }], ['theme.export', { id: 'paper' }]]);
   assert.match(ui.settingsStatus['storeTry:dusk'].text, /Downloading/);
   assert.match(ui.settingsStatus.themeLink.text, /^Unlinked/);
   assert.equal(ui.prompt, undefined);

@@ -634,10 +634,14 @@ export function fieldsIn(fields: SettingsField[], category: SettingsCategory): S
 const INVISIBLE = /[\u0000-\u001f\u007f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 export const themeText = (text: unknown, max: number) => { const t = String(text ?? '').replace(INVISIBLE, '').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
 
+const amount = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
 /** Margin.app's index of imported themes, as Settings shows it. */
 export function userThemeList(list: unknown) {
   return (Array.isArray(list) ? list : []).filter((e) => e && typeof e.id === 'string' && USER_THEME_ID.test(e.id) && !PACKAGE_THEMES.includes(e.id)).slice(0, 50)
-    .map((e) => ({ id: e.id, name: themeText(e.name, 40), version: themeText(e.version, 16), author: themeText(e.author, 40), linked: e.linked === true, store: !!e.store && typeof e.store === 'object' }));
+    .map((e) => ({ id: e.id, name: themeText(e.name, 40), version: themeText(e.version, 16), author: themeText(e.author, 40), linked: e.linked === true, store: !!e.store && typeof e.store === 'object',
+      // (What it says of itself, and Margin of it: the theme store's page. One Margin has no word on: null.)
+      tagline: themeText(e.tagline, 60), description: typeof e.description === 'string' ? themeText(e.description, 280) : null, licence: typeof e.licence === 'string' ? themeText(e.licence, 200) : null,
+      sides: SIDES.filter((s) => Array.isArray(e.sides) && e.sides.includes(s)), bytes: amount(e.bytes), savedAt: amount(e.savedAt) }));
 }
 
 const SETTING_PREFIX = 'themeSetting:';
@@ -683,6 +687,8 @@ function importFields(f: Record<string, any>, status: Record<string, { text: str
 export const STORE_TRY = 'storeTry:';
 export const STORE_REPORT = 'storeReport:';
 export const THEME_SHARE = 'themeShare:';
+/** A theme that's here saved as a file: `themeExport:<id>`. */
+export const THEME_EXPORT = 'themeExport:';
 const STORE_MAX = 200;
 const STORE_STATES = ['install', 'installed', 'update', 'yours'];
 
@@ -692,7 +698,7 @@ export function storeRows(store: unknown) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && USER_THEME_ID.test(r.id) && !PACKAGE_THEMES.includes(r.id) && STORE_STATES.includes(r.state)).slice(0, STORE_MAX)
     .map((r) => ({
       id: r.id as string, name: themeText(r.name, 60) || r.id, version: themeText(r.version, 16), author: themeText(r.author, 40), authorKey: /^[0-9a-f]{8}$/.test(r.authorKey) ? r.authorKey as string : '',
-      description: themeText(r.description, 280), state: r.state as string, installedVersion: themeText(r.installedVersion, 16),
+      description: themeText(r.description, 280), state: r.state as string, installedVersion: themeText(r.installedVersion, 16), size: amount(r.size), updated: amount(r.updated),
     }));
 }
 
@@ -731,12 +737,13 @@ export function storePrompt(fieldId: string, features: Record<string, any>) {
   return null;
 }
 
-/** A line a theme store answer may go to: a store theme's Try or Report, one of the person's Share. */
-export const storeKey = (key: unknown): key is string => typeof key === 'string' && /^(storeTry|storeReport|themeShare):[a-z0-9][a-z0-9-]{0,40}$/.test(key);
+/** A line a theme store answer may go to: a store theme's Try or Report, one of the person's Share, one saved as a file. */
+export const storeKey = (key: unknown): key is string => typeof key === 'string' && /^(storeTry|storeReport|themeShare|themeExport):[a-z0-9][a-z0-9-]{0,40}$/.test(key);
 
 /** What a theme store request came to, in Margin's words: the store's own on a refusal (capped by the app). */
 export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown, data?: any }): { text: string, error: boolean } {
   const theirs = typeof msg.message === 'string' && msg.message.trim() ? msg.message.slice(0, 300) : null;
+  if (String(msg.key).startsWith(THEME_EXPORT)) return msg.ok ? { text: msg.data?.saved === true ? 'Saved. Import Theme… reads that file back.' : '', error: false } : { text: theirs ?? 'Margin couldn’t save a copy.', error: true };
   if (!msg.ok) return { text: theirs ?? 'The theme store didn’t answer: try again later.', error: true };
   const d = msg.data && typeof msg.data === 'object' ? msg.data : {};
   if (String(msg.key).startsWith('storeReport:')) return { text: d.again ? 'You reported it already.' : 'Reported. Thank you: the store’s review looks at it.', error: false };

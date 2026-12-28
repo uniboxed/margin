@@ -60,7 +60,10 @@ test('what a store request came to, in Margin\'s words', () => {
   assert.equal(storeWords({ key: 'storeReport:dusk', ok: true, data: { reported: true, again: true } }).text, 'You reported it already.');
   assert.deepEqual(storeWords({ key: 'storeTry:dusk', ok: false, message: 'The theme store doesn’t have that.' }), { text: 'The theme store doesn’t have that.', error: true });
   assert.equal(storeWords({ key: 'storeTry:dusk', ok: false }).text, 'The theme store didn’t answer: try again later.');
-  assert.ok(storeKey('storeTry:dusk') && storeKey('themeShare:mine') && !storeKey('themeImport') && !storeKey('storeTry:../x') && !storeKey('theme:dusk'));
+  assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: true, data: { saved: true } }), { text: 'Saved. Import Theme… reads that file back.', error: false });
+  assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: true, data: { saved: false } }), { text: '', error: false }, 'the save panel closed: nothing to say');
+  assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: false }), { text: 'Margin couldn’t save a copy.', error: true });
+  assert.ok(storeKey('storeTry:dusk') && storeKey('themeExport:dusk') && storeKey('themeShare:mine') && !storeKey('themeImport') && !storeKey('storeTry:../x') && !storeKey('theme:dusk'));
 });
 
 test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s own window; its answers kept and passed on', async () => {
@@ -74,6 +77,8 @@ test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s
   assert.equal(host.perform('theme.store.try', { id: 'dusk', url: 'https://evil.example/x', sha256: 'f'.repeat(64) }), true);
   assert.equal(host.perform('theme.store.try', { id: '../x' }), false);
   assert.equal(host.perform('theme.share', { id: 'mine' }), true);
+  assert.equal(host.perform('theme.export', { id: 'mine', path: '/etc/x' }), true);
+  assert.equal(host.perform('theme.export', { id: '../x' }), false);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'dusk' }, store: true }), true);
   host.perform('prompt', { id: 'report-theme:dusk', action: 'cancel' });
   host.perform('prompt', { id: 'report-theme:dusk', action: 'boring' });
@@ -82,7 +87,7 @@ test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s
   host.perform('prompt', { id: 'share-theme:mine', action: 'share' });
   await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
-    ['theme.store.open', null], ['theme.store.try', { id: 'dusk' }], ['theme.share', { id: 'mine' }],
+    ['theme.store.open', null], ['theme.store.try', { id: 'dusk' }], ['theme.share', { id: 'mine' }], ['theme.export', { id: 'mine' }],
     ['theme.save', { value: { format: 2, id: 'dusk' }, store: true }],
     ['theme.store.report', { id: 'dusk', reason: 'broken' }], ['theme.share', { id: 'mine' }],
   ]);

@@ -1131,7 +1131,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         }
         // The theme store (ShellThemes.swift, ShellThemeStore.swift): its list; a theme tried (downloaded and previewed),
-        // reported, or one of the person's shared. Only a theme's id ever goes: where its package is and its SHA-256 are
+        // reported, one of the person's shared, or one saved as a file. Only a theme's id ever goes: where its package is and its SHA-256 are
         // the store's list's, which the app checked.
         case 'theme.store.open':
           if (!appWindow) return false;
@@ -1139,6 +1139,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         case 'theme.store.try':
         case 'theme.share':
+        case 'theme.export':
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;

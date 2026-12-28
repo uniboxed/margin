@@ -202,6 +202,10 @@ func storeScenario() async {
   let updated = await until(5, { (entry()?["store"] as? JSONObject)?["version"] as? String == "1.0.1" && entry()?["version"] as? String == "1.0.1" })
   check("Update: previewed, then installed (the store's record follows)", updated, "\(entry() ?? [:])")
 
+  let answered = await waitPage(c.webView, "return marginApp.saving() === null && marginApp.stats().themeDrawn === '\(id)'", 5)
+  let says = String(describing: await js(c.webView, "return marginApp.importStatus()?.text"))
+  check("…and drawn at once, though the space had that theme already", answered && says.contains("Added"), says)
+
   // ---- refused ----
   shell.themeAsked("theme.store.report", ["id": id, "reason": "broken"], window: c.id)
   let ownReport = await waitPage(c.webView, "const s = marginApp.storeStatus('storeReport:\(id)'); return !!s && s.error === true && /own/.test(s.text)")

@@ -132,7 +132,37 @@ func themesScenario() async {
   let imported = await waitJS(c.webView, "return marginApp.preview().shown === true")
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let importStored = await until(5, { version() == "2.0.0" })
+  let entryAt = store.list().first?["savedAt"] as? Double
   check("Import through the same route: previewed, stored, not linked", imported && importStored && store.links().isEmpty, "\(String(describing: version()))")
+
+  // ---- Save a Copy: the stored theme as a file where the person says, which Import reads back ----
+  let line = { await js(c.webView, "return JSON.stringify(marginApp.storeStatus('themeExport:my-theme'))") as? String ?? "" }
+  var offered = ""
+  let copy = root.appendingPathComponent("copy.margintheme")
+  shell.userThemes.place = { offered = $0; return copy }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let copied = await waitJS(c.webView, "return /^Saved/.test(marginApp.storeStatus('themeExport:my-theme')?.text ?? '')")
+  said = await line()
+  check("Save a Copy: the file where it was said, its theme's name offered, its line saying so", copied && fm.fileExists(atPath: copy.path) && offered.hasSuffix(".margintheme") && offered.count > 12, "\(offered) \(said)")
+  check("…read back as a theme file", ThemeFileReader.read(copy, chosen: true).kind == "zip")
+  shell.userThemes.pick = { copy }
+  shell.themeAsked("theme.import", [:], window: c.id)
+  let again = await waitJS(c.webView, "return marginApp.preview().shown === true")
+  _ = await js(c.webView, "marginApp.previewPress('use'); return true")
+  let same = await until(5, { store.list().first?["savedAt"] as? Double != entryAt })
+  check("…and imported again as it was", again && same && version() == "2.0.0", "\(store.list())")
+  let answered = await waitJS(c.webView, "return marginApp.saving() === null && marginApp.stats().themeDrawn === 'my-theme'")
+  let kept = await js(c.webView, "return JSON.stringify(marginApp.importStatus?.() ?? null)") as? String ?? ""
+  check("…its page answered at once, though the space had that very theme", answered && !kept.contains("didn’t switch"), kept)
+  shell.userThemes.place = { _ in nil }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let closed = await waitJS(c.webView, "return marginApp.storeStatus('themeExport:my-theme')?.text === ''")
+  check("…the panel closed: nothing saved, nothing said", closed)
+  shell.userThemes.place = { _ in URL(fileURLWithPath: "/nowhere/at/all.margintheme") }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let failed = await waitJS(c.webView, "return marginApp.storeStatus('themeExport:my-theme')?.error === true")
+  said = await line()
+  check("…a place that can't be written: said", failed && said.contains("couldn’t save the file there"), said)
 
   // ---- Remove: gone, its link too, Margin's settings back to Arcadia ----
   shell.themeAsked("theme.remove", ["id": "my-theme"], window: c.id)

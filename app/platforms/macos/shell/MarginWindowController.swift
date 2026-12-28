@@ -3766,6 +3766,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         themeSent = theme
         push(#"{"type":"theme","theme":"# + theme + "}")
     }
+    // Its page waits for a theme it asked to be kept (Use Theme): the next is sent even if it's the package drawn before,
+    // as when a file is imported a second time.
+    func themeAwaited() { themeSent = nil }
 
     @discardableResult func ask(_ type: String, _ payload: JSONObject) -> JSONObject? {
         if type == "intelligence.open" {
