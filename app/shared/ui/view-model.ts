@@ -24,7 +24,7 @@ import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
-import { commandIcon, commandKeys } from './command-view.ts';
+import { commandIcon, commandKeysOf } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
@@ -1425,7 +1425,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   const features = platform?.features ?? null;
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
-    keyFor: (command: string) => commandKeys(command, state?.settings, features?.shortcuts ?? null),
+    keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
   };

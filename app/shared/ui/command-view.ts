@@ -95,7 +95,14 @@ const SPACE_KEY = /^space-([1-9])$/;
  * core's defaults not said).
  */
 export function commandKeys(command: string, settings: unknown, keyDefaults: unknown): string {
-  const held = currentShortcuts(settings, keyDefaults);
+  return commandKeysOf(settings, keyDefaults)(command);
+}
+/** The same for many commands (the command bar's, on each key): the settings read once. */
+export function commandKeysOf(settings: unknown, keyDefaults: unknown): (command: string) => string {
+  let held: ReturnType<typeof currentShortcuts> | null = null;
+  return (command) => capsFor(command, held ??= currentShortcuts(settings, keyDefaults), keyDefaults);
+}
+function capsFor(command: string, held: ReturnType<typeof currentShortcuts>, keyDefaults: unknown): string {
   const space = SPACE_KEY.exec(command);
   let combo: string | undefined;
   if (space) combo = held.spaceDigits ? held.spaceDigits.replace(/Digit[0-9]$/, `Digit${space[1]}`) : undefined;

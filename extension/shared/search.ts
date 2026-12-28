@@ -143,9 +143,19 @@ export type PaletteItem = {
 /** An item with the row the ranking reads (its `key` the item's). */
 type Ranked = PaletteItem & { key: string, rank: Candidate };
 
-// What a ranked row knows of its page: its whole address, its site, whether it's a page of search results.
+// What a ranked row knows of its page: its whole address, its site, whether it's a page of search results. Kept by
+// address: every row's is asked for at each letter typed, and reading it was over a third of a letter's work.
+const PAGES_KEPT = 4000;
+const pages = new Map<string, { address: string, host: string, searchPage: boolean }>();
 function pageOf(url: string | undefined) {
-  return { address: url ?? '', host: siteOf(url), searchPage: isSearchPage(url) };
+  const address = url ?? '';
+  let page = pages.get(address);
+  if (!page) {
+    if (pages.size >= PAGES_KEPT) pages.clear();
+    page = { address, host: siteOf(url), searchPage: isSearchPage(url) };
+    pages.set(address, page);
+  }
+  return page;
 }
 
 // The person's things the palette can offer for this window (Margin's own actions are the core's commands:
