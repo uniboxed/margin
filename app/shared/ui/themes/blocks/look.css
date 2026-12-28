@@ -1,136 +1,153 @@
-/* Mondrian, on Arcadia's window (looks/base.css, looks/bar.css): blocks of red, blue, yellow, white and grey
-   between black lines. A block's size goes by its place (the newest tabs the biggest), so switching tabs moves nothing;
-   its colour by what it is: the tab in front red, one playing yellow, a folder and the space in front blue, asleep grey.
-   The red, blue and yellow are the look's own; the space's colour is in what floats (menus, the command bar). */
+/* Mondrian, after De Stijl (DESIGN.md): the window is one composition. Upright planes between black lines of three weights,
+   the white ones where things are read, small ones of red, blue and yellow where something is said: red is what's in front,
+   blue what opens, yellow what sounds or waits. No round corner, no slope, no shadow. Every part but the page's own card is
+   its own (parts/); here are the values they share. */
 .arcadia.blocks {
   --space-default: #1746a8;
   --k-font: "Familjen Grotesk", system-ui, sans-serif;
-  --k-tint: 0%;
-  --k-base-light: #ffffff;
-  --k-base-dark: #0c0c0e;
-  --k-own: 0%;
-  --k-accent: #1746a8;
+  --display: "Margin Planes", "Familjen Grotesk", system-ui, sans-serif;
   --red: #e0201b;
   --blue: #1746a8;
   --yellow: #ffd20a;
-  --gray: #e4e7ec;
-  --line: light-dark(#0c0c0e, #0c0c0e);
-  --k-fg: #0c0c0e;
-  --k-muted: rgb(12 12 14 / 72%);
-  --k-hover: rgb(12 12 14 / 9%);
-  --k-press: rgb(12 12 14 / 16%);
+  --gray: light-dark(#e4e7ec, #383a42);
+  --paper: light-dark(#ffffff, #26272c);
+  --line: light-dark(#0c0c0e, #000000);
+  /* The lines: between two rows, between two groups, between the window's fields. */
+  --l1: 2px;
+  --l2: 4px;
+  --l3: 6px;
+  --cell: 36px;          /* the column a row's icon stands in */
+  --focus: light-dark(#1746a8, #8fb0ff);
+  --blue-ink: light-dark(#1746a8, #8fb0ff);
+  --red-ink: light-dark(#b3120e, #ff8f88);
+  --k-tint: 0%;
+  --k-base-light: #ffffff;
+  --k-base-dark: #26272c;
+  --k-own: 0%;
+  --k-accent: #1746a8;
+  --k-fg: light-dark(#0c0c0e, #ffffff);
+  --k-muted: light-dark(#53555c, #bcbec6);
+  --k-hover: light-dark(#eef0f3, #32343b);
+  --k-press: light-dark(#d5d9e0, #484b55);
   --k-active: #e0201b;
-  --k-active-fg: #fff;
-  --k-behind: #f2b9b6;
-  --k-line: #0c0c0e;
-  --k-field: #fff;
-  --k-field-hover: #eef0f3;
-  --k-surface: light-dark(#fff, #1b1b1f);
-  --k-surface-line: light-dark(#0c0c0e, #5a5a60);
-  --k-shadow: 0 0 0 3px light-dark(#0c0c0e, #5a5a60);
-  --k-page: light-dark(#fff, #141416);
-  --k-row: 34px;
+  --k-active-fg: #ffffff;
+  --k-behind: light-dark(#f2b9b6, #6d2623);
+  --k-line: var(--line);
+  --k-field: var(--paper);
+  --k-field-hover: var(--k-hover);
+  --k-surface: var(--paper);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: var(--k-muted);
+  --k-surface-line: var(--line);
+  --k-select: var(--k-hover);
+  --k-shadow: 0 0 0 4px var(--line);
+  --k-page: var(--paper);
+  --k-row: 36px;
   --k-gap: 0px;
   --k-r: 0px;
-  --k-mark: 17px;
   --k-r-field: 0px;
-  --k-switch: 44px;
-  --k-switch-h: 24px;
-  --k-switch-r: 0px;
-  --k-off: light-dark(#fff, #0c0c0e);
-  --k-off-edge: inset 0 0 0 3px light-dark(#0c0c0e, #fff);
-  --k-on: var(--yellow);
-  --k-on-edge: inset 0 0 0 3px var(--line);
-  --k-knob: 12px;
-  --k-knob-h: 12px;
-  --k-knob-in: 6px;
-  --k-knob-off: light-dark(#0c0c0e, #fff);
-  --k-knob-lit: #0c0c0e;
-  --k-knob-shadow: none;
   --k-r-card: 0px;
+  --k-mark: 16px;
+  --k-mark-s: 12px;
+  --k-mark-menu: 16px;
   --k-size: 14px;
-  --k-weight: 700;
+  --k-weight: 600;
   --k-active-weight: 700;
-  --k-tile: 42px;
+  --k-tile: 44px;
   --k-tile-gap: 0px;
+  --k-lid: 52px;
   --frame-radius: 0px;
-  --float-inset: 6px;
-  --pad: 6px;
-  --k-pad: 6px;
-  --k-bar: 54px;
-  --k-btn: 48px;
-  --k-first: var(--width);
-  --k-start: calc(var(--width) + 144px);
-  --k-address-h: 48px;
-  --k-end: 48px;
-  --k-address: calc(100vw - var(--k-start) - var(--k-end) - 6px - 120px);
-  --k-inset: 6px;
-  --k-new: flex;
-  --k-new-row: none;
+  --frame-inset: 0px;
+  --float-inset: 0px;
+  --float-radius: 0px;
+  --pad: 0px;
+  --pane-shadow: 0 0 0 2px var(--line);
 }
-.arcadia.blocks[data-side="right"] { --k-last: var(--width); --k-start: calc(6px + var(--k-lead) + 144px); --k-address: calc(100vw - var(--k-start) - var(--width) - 168px); }
-/* The Library lies on the ground itself, black in dark: no white blocks there for black words. */
-.arcadia.blocks .library { --fg: light-dark(#0c0c0e, #fff); --ink: var(--fg); --muted: light-dark(rgb(12 12 14 / 72%), rgb(255 255 255 / 76%)); --icon: var(--muted); --k-fg: var(--fg); --k-muted: var(--muted); --hover: light-dark(rgb(12 12 14 / 9%), rgb(255 255 255 / 12%)); --active: light-dark(rgb(12 12 14 / 13%), rgb(255 255 255 / 18%)); }
-/* A block: its own black line, half of it each side, so two together are one line. */
-.blocks .margin-sidebar :is(.favorite-tile, .tab, .pin, .folder, .new-tab-row, .split-row, .space-title, .address, .editor, .ns-field, .ns-create) { border: 3px solid var(--line); border-radius: 0; }
-.blocks .margin-sidebar :is(.tab, .pin, .folder, .split-row, .space-title, .new-tab-row) { background: var(--row, #fff); }
-.blocks .card-edge { box-shadow: 0 0 0 6px var(--line); }
-.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]):not(.framed) .card-edge { box-shadow: none; }
-.arcadia.blocks[m-background] .margin-sidebar { --rule: transparent; }
-.blocks .margin-sidebar .favorites { grid-template-columns: repeat(var(--fav-cols, 3), minmax(0, 1fr)); margin-top: 3px; padding-bottom: 0; }
-.blocks .margin-sidebar .favorite-tile:nth-of-type(4n+3) { background: var(--yellow); }
-.blocks .margin-sidebar .favorite-tile:nth-of-type(5n+1) { background: var(--gray); }
-.blocks .margin-sidebar .favorite-tile:hover { background: color-mix(in srgb, #0c0c0e 8%, var(--yellow)); }
-.blocks .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: none; }
-.blocks .margin-sidebar .favorite-tile.active { background: var(--red); }
-.blocks .margin-sidebar .space-title { height: 42px; padding: 0 5px 0 7px; color: #0c0c0e; font-size: 18px; font-weight: 700; }
-.blocks .margin-sidebar .space-title:hover { background: #fff; }
-.blocks .margin-sidebar .tabs-section { padding-top: 0; }
-.blocks .margin-sidebar .folder { --row: var(--blue); color: #fff; }
-.blocks .margin-sidebar .folder:hover { --row: #1f53c0; }
-.blocks .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(min(var(--depth, 0) * 18px, 40%)); }
-.blocks .margin-sidebar .pin.asleep:not(.active) { --row: var(--gray); }
-.blocks .margin-sidebar .today-split { height: 14px; padding: 0 3px; }
-.blocks .margin-sidebar .today-split .rule { visibility: hidden; }
-.blocks .margin-sidebar .today-split .clear { position: absolute; z-index: 2; right: 3px; top: -1px; margin: 0; height: 15px; color: light-dark(#0c0c0e, #fff); }
-.blocks .margin-sidebar :is(.tab, .pin, .split-row):hover:not(.active, [m-selected]) { --row: #eef0f3; }
-.blocks .margin-sidebar :is(.tab, .pin):has(> .row-sound):not(.active, [m-selected]) { --row: var(--yellow); }
-.blocks .margin-sidebar :is(.tab, .pin).active .icon:hover { background-color: rgb(0 0 0 / 18%); }
-.blocks .margin-sidebar .tab.active > .title { color: #fff; }
-.blocks .margin-sidebar .m-renaming { --mark: #0b0b0b; --mark-fg: #fff; }
-.blocks .margin-sidebar :is(.tab.active, .favorite-tile.active, .folder) .m-renaming { --mark: #fff; --mark-fg: #0b0b0b; }
-/* Today's tabs: blocks six across. */
-.blocks .margin-sidebar .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 34px; }
-.blocks .margin-sidebar .tabs > * { grid-column: span 3; height: auto; }
-.blocks .margin-sidebar .tabs > :is(.new-tab-row, .split-row) { grid-column: 1 / -1; }
-.blocks .margin-sidebar .tab { align-items: center; gap: 7px; padding: 0 7px; font-size: 13.5px; line-height: 1.08; }
-.blocks .margin-sidebar .tab .title { white-space: nowrap; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+8) { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2px; padding: 6px 7px; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+8) .title { flex: 0 1 auto; width: 100%; max-height: 3.24em; white-space: normal; text-overflow: clip; overflow-wrap: break-word; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+8) > .row-sound { position: absolute; top: 4px; right: 8px; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+8) .icon { top: 3px; right: 4px; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(2) { grid-column: span 4; grid-row: span 4; font-size: 25px; line-height: 0.96; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(2) .title { max-height: 2.88em; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(2) .avatar:not(.app) { width: 20px; height: 20px; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(3) { grid-column: span 2; grid-row: span 2; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(4) { grid-column: span 2; grid-row: span 2; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(5) { grid-row: span 2; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(6) { grid-row: span 2; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(7) { grid-column: span 2; grid-row: span 2; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(8) { grid-column: span 4; grid-row: span 2; font-size: 17px; }
-.blocks .margin-sidebar .tabs > .tab.asleep:not(.active, :hover) { --row: var(--gray); }
-.arcadia.blocks:not(.m-dragging) .margin-sidebar .tabs > .tab:not(.m-drag-ghost):is(::before, ::after) { content: none; }
-.blocks .margin-sidebar .mini-player { --k-player: inset 0 0 0 3px var(--line); margin: 0 3px 6px; }
-.blocks .margin-sidebar .mini-card { background: var(--yellow); color: #0c0c0e; }
-.blocks .margin-sidebar .bar { height: 54px; box-shadow: none; color: light-dark(#0c0c0e, #fff); }
-.blocks .margin-sidebar .bar .bar-button { color: light-dark(#0c0c0e, #fff); }
-.blocks .margin-sidebar .chip .chip-face::before { border-radius: 0; }
-.blocks .margin-sidebar .chip.active .chip-face::before { background: var(--blue); box-shadow: 0 0 0 3px var(--line); }
-.arcadia.blocks:not([m-background]) m-chrome-bar { color: light-dark(#0c0c0e, #fff); }
-/* The bar: a block each. */
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.nav, .look-new) { width: 48px; height: 48px; border: 3px solid var(--line); border-radius: 0; background: #fff; color: #0c0c0e; }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new { margin-right: 3px; padding: 0; background: var(--blue); color: #fff; }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .look-new:hover { background: #1f53c0; }
-.blocks .look-new .look-word { display: none; }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address { padding-left: 12px; font-size: 14px; font-weight: 700; }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top :is(.window-controls, .keep-open) { color: light-dark(#0c0c0e, #fff); }
+/* The page's field: the line at its top is the strip's own; hidden and framed, a line goes round it. */
+.blocks .card-edge { box-shadow: none; }
+.arcadia.blocks.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame-inset: 6px; --frame: var(--line); }
+/* A plane is pulled across its field, or drops into it: upright, straight, and at rest at once. */
+@keyframes blocks-in { from { opacity: 0; } }
+@keyframes blocks-out { to { opacity: 0; } }
+@keyframes blocks-drop { from { transform: translateY(-14px); opacity: 0; } }
+@keyframes blocks-grow-x { from { transform: scaleX(0); } }
+@keyframes blocks-grow-y { from { transform: scaleY(0); } }
+.arcadia.blocks { --slide: cubic-bezier(.2, .8, .2, 1); }
+
+/* What Margin draws itself (themes/README.md): white planes with black lines, headings in the planes' own letters, the main
+   button blue. What only one of them has is in parts/, in a file by its name. */
+.arcadia.blocks {
+  --own-paper: var(--paper);
+  --own-ink: var(--k-fg);
+  --own-line: var(--line);
+  --own-surface: var(--paper);
+  --own-key: var(--blue-ink);
+  --own-on-key: light-dark(#ffffff, #0c0c0e);
+  --own-lift: none;
+  --own-r: 0px;
+  --own-edge: 2px solid var(--line);
+  --own-font: var(--k-font);
+  --own-button: var(--paper);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--blue);
+  --own-on-main: #ffffff;
+  --own-button-r: 0px;
+  --own-button-edge: 2px solid var(--line);
+  --own-bar: var(--yellow);
+  --own-on-bar: #0c0c0e;
+  --own-hi: var(--line);
+  --own-lo: var(--line);
+  /* A list's sign: two blocks, one under the other. */
+  --arrow: linear-gradient(var(--line), var(--line)) right 28px center / 2px 100% no-repeat, linear-gradient(currentColor, currentColor) right 9px top 40% / 10px 3px no-repeat, linear-gradient(currentColor, currentColor) right 12px top calc(40% + 4px) / 4px 3px no-repeat;
+}
+@layer margin-controls {
+  ::selection { background: var(--yellow); color: #0c0c0e; }
+  input, textarea { caret-color: var(--red-ink); }
+  select { appearance: none; min-height: 32px; padding: 0 38px 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--arrow), var(--paper); color: var(--k-fg); font-weight: 600; }
+  select:hover { background: var(--arrow), var(--k-hover); }
+  /* A check box: an empty plane, or one with a block of red in it. */
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 22px; height: 22px; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+  input[type="checkbox"]:hover { background: var(--k-hover); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:checked { background: linear-gradient(var(--red), var(--red)) center / 10px 10px no-repeat, var(--paper); }
+  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--k-fg), var(--k-fg)) no-repeat 50% / 100% 4px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 24px; border: 2px solid var(--line); border-radius: 0; background: var(--red); box-shadow: none; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 0; background: var(--k-muted) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 4px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); box-shadow: none; }
+  .ui-bar { min-height: 40px; padding: 0 12px; border: 0; border-bottom: 4px solid var(--line); border-radius: 0; background: var(--yellow); color: #0c0c0e; }
+  .ui-title { font: 400 18px/22px var(--display); letter-spacing: 0; }
+  .ui-heading { color: var(--k-fg); font: 400 12px/18px var(--display); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 32px; padding: 0 12px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 13px/18px var(--k-font); box-shadow: none; }
+  .ui-button:enabled:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-button.ui-on { background: var(--red); color: #ffffff; }
+  .ui-main { background: var(--blue); color: #ffffff; }
+  .ui-main:enabled:hover { background: #1f53c0; color: #ffffff; }
+  .ui-danger { color: var(--red-ink); }
+  .ui-button:enabled:active { background: var(--yellow); color: #0c0c0e; transform: none; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: 1; background: var(--gray); color: var(--k-muted); }
+  .ui-tool, .ui-close { border-radius: 0; color: inherit; }
+  .ui-tool:enabled:hover, .ui-close:hover { background: var(--k-press); color: var(--k-fg); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--yellow); color: #0c0c0e; transform: none; }
+  .ui-link { color: var(--blue-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .ui-link:hover { color: var(--red-ink); }
+  /* A few to choose one of: cells of one box. */
+  .ui-tabs { gap: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); box-shadow: none; }
+  .ui-tab { padding: 0 12px; border-radius: 0; background: var(--paper); color: var(--k-fg); box-shadow: 2px 0 0 var(--line); font-weight: 700; }
+  .ui-tab:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-tab.ui-on { background: var(--red); color: #ffffff; box-shadow: 2px 0 0 var(--line); }
+  .ui-field { min-height: 34px; padding: 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); box-shadow: none; }
+  .ui-field:hover { background: var(--k-hover); }
+  .ui-field:is(:focus, :focus-visible) { background: var(--paper); outline: 3px solid var(--focus); outline-offset: -2px; box-shadow: none; }
+  .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
+  .ui-row { border-radius: 0; }
+  .ui-row:hover { background: var(--k-hover); }
+  .ui-row.ui-on { background: var(--red); color: #ffffff; }
+  .ui-card { border: 2px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+  .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible, .ui-card:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+}

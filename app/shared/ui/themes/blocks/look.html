@@ -1,0 +1,8 @@
+<!-- part: controls -->
+<!-- (The window's buttons: three planes, a red one as high as two, a yellow and a blue one over each other beside it. A sign
+     on each, of upright blocks, while the pointer is on any.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button bk-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 5h8v2h-8z"/></svg></button>
+  <button class="window-button bk-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M1 2h10v8h-10zM3 4v4h6v-4z"/><path class="shrink" d="M1 6h5v4h-5zM7 2h4v2h-4z"/></svg></button>
+  <button class="window-button bk-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h3v3h-3zM8 1h3v3h-3zM3 3h2v2h-2zM7 3h2v2h-2zM4 4h4v4h-4zM3 7h2v2h-2zM7 7h2v2h-2zM1 8h3v3h-3zM8 8h3v3h-3z"/></svg></button>
+</m-window-controls>

@@ -1,0 +1,47 @@
+{
+  "sidebar": {
+    "[m-library-swipe]": "looks/across.css says it for a look with a strip on the page: the column fades where it stands, the strip stays"
+  },
+  "top": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once",
+    "[m-library-swipe]": "the window's planes are in the strip on the page, which stays (looks/across.css)"
+  },
+  "address": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once"
+  },
+  "favorites": {
+    "[data-sidebar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does",
+    "[m-page-toolbar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does"
+  },
+  "title": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once",
+    ".iconless": "the plane of the space's color is its sign; with no icon it stands alone",
+    "[data-sidebar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does",
+    "[m-page-toolbar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does"
+  },
+  "rows": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once",
+    "[m-changed]": "a pin back at its page and a folder opened change at once: the red and the blue say it"
+  },
+  "update": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once"
+  },
+  "bottom": {
+    "prefers-color-scheme": "the Library's icon is one drawing in both"
+  },
+  "library": {
+    "[aria-checked]": "the colors to choose are the same cells everywhere (create-space.css)"
+  },
+  "palette": {
+    ".dark-ink": "the chosen row is red, yellow or blue, never the space's color; a site's own ink comes with it"
+  },
+  "loader": {
+    ".with-icon": "without an icon the painting's white plane is empty"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once"
+  },
+  "split": {
+    "prefers-reduced-motion": "nothing in it moves: its colors change at once"
+  }
+}

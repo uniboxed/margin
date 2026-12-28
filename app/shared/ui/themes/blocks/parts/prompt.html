@@ -1,0 +1,14 @@
+  <!-- A question: large, on a plane of color; what it means under it; the answers in cells beside them. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="prompt-title">{{prompt.title}}</div>
+        <div class="prompt-text">{{prompt.text}}</div>
+        <div class="prompt-actions"><i class="bk-fill" aria-hidden="true"></i>
+          <m-for each="prompt.actions" as="a">
+            <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

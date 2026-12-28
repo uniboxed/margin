@@ -1,0 +1,37 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- The page's strip: the sidebar's button, the arrows, the address, a field to move the window by, its three planes.
+         (Out over the page they're the sidebar's own first two rows.) -->
+    <div class="lid" m-resize-box="inset">
+      <!-- part: top -->
+      <span class="bk-page docked-only" aria-hidden="true">{{tab.title}}</span>
+      <!-- part: address -->
+    </div>
+
+    <!-- One column of fields: the space's name, its favorites, its pins, its tabs. The name and the lists slide with their space. -->
+    <div class="list" data-swipe-box>
+      <div class="swipes">
+        <!-- part: title -->
+        <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+        <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      </div>
+
+      <!-- part: favorites -->
+
+      <!-- part: create-space -->
+
+      <div class="space-pane">
+        <!-- part: rows -->
+      </div>
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
+    <!-- part: bottom -->
+
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>
