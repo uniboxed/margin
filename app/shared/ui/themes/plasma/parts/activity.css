@@ -1,8 +1,12 @@
 @layer margin-activity {
-  .ui-title { font-weight: 400; font-size: 17px; }
+  .ui-bar { padding: 8px; gap: 8px; }
+  .ui-title { font-size: 17px; line-height: 24px; }
+  .docked .ui-window { background: none; box-shadow: none; }
+  .docked .ui-title { display: none; }
   .ui-heading { display: flex; align-items: center; gap: 7px; }
   .ui-heading::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
-  .ui-tab { box-shadow: none; }
-  .ui-foot { background: var(--pop-head); border-top: 1px solid var(--head-line); }
+  .ui-row b { background: none; border-radius: 3px; }
+  .ui-foot { gap: 4px; padding: 6px 8px; border-top: 1px solid var(--k-line); }
+  .ui-card { border-radius: 5px; box-shadow: 0 0 0 1px var(--ring); }
   .ui-card:hover { box-shadow: 0 0 0 2px var(--accent); }
 }

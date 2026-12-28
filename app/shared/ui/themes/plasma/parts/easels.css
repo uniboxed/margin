@@ -1,0 +1,5 @@
+@layer margin-easels {
+  .ui-bar { min-height: 46px; padding: 0 8px; border-bottom: 1px solid var(--head-line); background: var(--head); }
+  nav { gap: 2px; padding: 4px; border-radius: 5px; background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); }
+  nav .ui-tool { border-radius: 5px; }
+}

@@ -33,3 +33,5 @@
 .plasma .brief-page { background: var(--k-page); }
 .arcadia.plasma .brief-page header h1 { font-size: 24px; font-weight: 400; letter-spacing: 0; line-height: 32px; }
 .arcadia.plasma .brief-page header span { color: var(--k-muted); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.plasma .brief-page .settings-form .setting-group { margin: 0; padding: 14px 0; font-size: 13px; font-weight: 400; }
+.arcadia.plasma .brief-page .settings-form { max-width: none; --names: 24%; }

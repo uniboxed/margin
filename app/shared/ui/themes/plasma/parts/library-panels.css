@@ -1,9 +1,18 @@
 @layer margin-library-panels {
-  :host { font: 13px/18px var(--k-font); }
+  :host { gap: 8px; padding: 8px; font: 13px/18px var(--k-font); }
   /* (Its name is in the popup's header already.) */
   .ui-title { display: none; }
   .ui-bar:not(:has(button)) { display: none; }
-  .ui-list { background: none; }
-  .ui-row { border: 0; }
-  .ui-foot { border-top: 1px solid var(--k-line); }
+  form { gap: 8px; }
+  .ui-list { padding: 0; background: none; }
+  .ui-row { min-height: 42px; border: 0; padding: 4px 8px; border-radius: 5px; }
+  .ui-row + .ui-row { margin-top: 2px; }
+  .item i { width: 26px; height: 26px; border-radius: 0; background: none; color: var(--k-fg); }
+  .item i svg { width: 22px; height: 22px; }
+  .ui-switch { width: 36px; height: 18px; border-radius: 9px; background: var(--groove); box-shadow: inset 0 0 0 1px var(--edge); }
+  .ui-switch::after { background: light-dark(#fcfcfc, #31363b); box-shadow: 0 0 0 1px var(--edge), 0 1px 2px rgb(0 0 0 / 30%); }
+  .ui-switch.ui-on { background: color-mix(in srgb, var(--accent) 75%, var(--groove)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-tool { min-width: 28px; height: 28px; font-size: 13px; }
+  .ui-foot { gap: 8px; padding: 8px 0 0; border-top: 1px solid var(--k-line); }
+  .empty svg { opacity: .6; }
 }

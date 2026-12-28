@@ -1,4 +1,4 @@
-.plasma .mini-player { position: relative; z-index: 4; flex: 0 1 398px; min-width: 40px; height: var(--k-tile); color: var(--k-fg); }
+.plasma .mini-player { position: relative; z-index: 4; flex: 0 1000 398px; min-width: 180px; height: var(--k-tile); container-type: inline-size; color: var(--k-fg); }
 .plasma .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(279px, 70vh); overflow: clip; border-radius: 5px; }
 .plasma .mini-card { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: var(--k-tile); }
 .plasma .mini-info { flex: 1; min-width: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 100%; padding: 0 6px 0 4px; outline: none; }
@@ -29,10 +29,11 @@
 .plasma .mini-player:has(.mini-card + .mini-card) .mini-info { flex: 0 1 auto; }
 .plasma .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { height: var(--k-tile); }
 .arcadia.plasma.creating .margin-sidebar .mini-player { visibility: hidden; }
-@media (max-width: 1080px) { .plasma .mini-player { flex-basis: 250px; } }
-@media (max-width: 860px) { .plasma .mini-player { flex-basis: 176px; } .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-text { display: none; } }
-@media (max-width: 720px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { flex-basis: 104px; } .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; } }
+/* (The words go before the pager's names do.) */
+@container (max-width: 250px) { .plasma .mini-text { display: none; } }
+@media (max-width: 420px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { display: none; } }
+@media (max-width: 720px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { flex-basis: 108px; min-width: 108px; } .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; } }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-info { justify-content: flex-start; padding-left: 8px; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-text { flex-basis: auto; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-text { display: grid; flex-basis: auto; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:hover .mini-btn.skip { display: grid; }
