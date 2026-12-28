@@ -157,7 +157,8 @@
 .arcadia.gray[data-mode="windowed"] { --k-lead: 0px; }
 .arcadia.gray[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 6px); }
 .gray .card-edge { box-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
-.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; border-radius: 0; box-shadow: var(--frame-up), 2px 2px 0 rgb(0 0 0 / 35%); }
+/* (Out over the page it's a window in front of it, the page's edge too.) */
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 1; outline: 0; border-radius: 0; box-shadow: var(--frame-up), 2px 2px 0 rgb(0 0 0 / 35%); }
 /* The edge that's dragged: the dotted bar a frame left behind it as it was moved. */
 .gray .resizer::after { top: 0; bottom: 0; right: 4px; width: 4px; border-radius: 0; background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
 .gray .resizer:is(:hover, .m-resizing)::after { opacity: .55; }
