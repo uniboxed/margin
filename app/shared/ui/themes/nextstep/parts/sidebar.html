@@ -52,7 +52,7 @@
   </div>
 
   <!-- The page's title bar: black while the page has the keys, dark gray under a panel, light gray with another app in front. -->
-  <div class="lid" m-resize-box="inset" m-attr:data-front="{{window.focused}}" m-class:under="{{palette.open}}" m-class:under-prompt="{{prompt}}" m-class:under-editor="{{editor}}" m-class:under-new="{{newSpace}}" m-class:under-preview="{{preview}}">
+  <div class="lid" m-resize-box="inset" m-attr:data-front="{{window.focused}}" m-class:under="{{palette.open}}" m-class:under-prompt="{{prompt}}" m-class:under-editor="{{editor}}" m-class:under-new="{{newSpace}}" m-class:under-preview="{{preview}}" m-class:under-library="{{library.shown}}">
     <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
       <button class="window-button nx-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
       <button class="window-button nx-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h9v9H3zM4 6h7v5H4z"/></svg></button>

@@ -13,7 +13,8 @@
 .arcadia.nextstep[data-side="right"] .library { left: auto; right: 0; padding: 0 0 0 9px; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.nextstep[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .nextstep .nx-lib { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; border: solid #000000; border-width: 0 1px 1px 0; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) 0 100% / 100% 9px no-repeat, var(--n-face); container: nx-lib / inline-size; timeline-scope: --nx-found; }
-.nextstep .nx-lbar { position: relative; height: 22px; border-bottom: 1px solid #000000; background: var(--n-bar2); box-shadow: var(--n-bar-gray); font-weight: 700; line-height: 21px; text-align: center; }
+.nextstep .nx-lbar { position: relative; height: 22px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; font-weight: 700; line-height: 21px; text-align: center; }
+.nextstep .nx-lbar[data-front="false"] { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
 .nextstep .nx-lname { display: block; margin: 0 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .nx-lbar .nx-wb { position: absolute; z-index: 1; top: 3px; right: 3px; }
 .nextstep .nx-lbar .window-controls { display: none; }

@@ -129,7 +129,7 @@
 
 /* ---- The page's title bar: black, the only black one, while the page has the keys ---- */
 .nextstep .lid { --bar: #000000; --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
-.nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
+.nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new, .under-library) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
 .nextstep .lid[data-front="false"] { --bar: var(--n-bar2); --bar-fg: var(--n-fg); --bar-in: var(--n-bar-gray); }
 .nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { padding: 0; border-radius: 0; background: #000000; box-shadow: 0 0 0 1px #000000; }
@@ -141,7 +141,7 @@
 .nextstep .margin-sidebar .lid .window-controls:has(:hover, :active) .window-button:not(:active) { background: var(--n-grain-hover); }
 .nextstep .margin-sidebar .lid[data-front="false"] .window-button:not(:hover) { background: var(--n-bar2); color: var(--n-fg); box-shadow: var(--n-bar-gray); }
 .nextstep .window-controls[data-full="true"] .grow, .nextstep .window-controls:not([data-full="true"]) .shrink { display: none; }
-.nextstep .margin-sidebar .lid .spacer { position: absolute; z-index: 1; inset: 0; height: auto; }
+.nextstep .margin-sidebar .lid .spacer { position: absolute; z-index: 1; inset: 0 42px 0 22px; height: auto; }
 .nextstep .nx-name { position: absolute; inset: 1px 44px auto; display: flex; justify-content: center; height: 21px; overflow: hidden; font-weight: 700; line-height: 21px; white-space: nowrap; pointer-events: none; }
 .nextstep .nx-page { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nextstep .nx-host { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }

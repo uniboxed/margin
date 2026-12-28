@@ -1,10 +1,10 @@
-<!-- The Library, the File Viewer once more: a light gray bar with its name and close key, search, the path as pictures
+<!-- The Library, the File Viewer once more: a bar with its name, black while the window has the keys (the page's is dark gray then), and close key, search, the path as pictures
      (Library ▹ the section), a sunken browser with the sections in its first column and what the open one has beside it.
      Spaces is the browser across the window: a column for each space. -->
 <m-if test="library.shown">
   <aside class="library" aria-label="Library" m-swipe="spaces">
     <div class="nx-lib">
-      <div class="nx-lbar">
+      <div class="nx-lbar" m-attr:data-front="{{window.focused}}">
         <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
           <button class="nx-wb nx-lw-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h9v9H3zM4 6h7v5H4z"/></svg></button>
           <button class="nx-wb nx-lw-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h4L3 7zM12 12H8l4-4z"/></svg></button>
