@@ -58,13 +58,33 @@ starts. With Reduce Motion everything stands where it lands.
 | Menus | the action menu |
 | Question | a dialogue box, its answers in a second window |
 | The window's buttons | three sprites, red, orange and green: raised as keys when the pointer comes to any, pale when another window is in front |
-| Toast | "you got a …": a banner with a star |
-| Settings | Options: [ON] [OFF], lines of dots from word to setting |
-| Library | the inventory |
+| Toast | "you got a …": a banner with a star; what it can take back is a key beside the words |
+| Notice | someone at the page's corner holds up a sign; the answers are keys in a row |
+| Settings | Options: a window for each group, its name on a plate; [ON] [OFF], lines of dots from word to setting, what it does under it |
+| The Brief | a quest log: the same windows, one for each part of the day |
+| Library | the inventory; its spaces are party members side by side, each with a name plate |
+| A tab that plays | a speaker beside its icon; on a favorite, a tag hung on the slot's corner |
+| Something coming in | a meter that fills, in the sidebar and under the bookshelf |
 | Player | a cassette, its reels turning as it starts |
 | Opening | the app comes walking, its icon for a body |
 | New tab | a title screen with nobody in a hurry |
 | Edit Theme Color | a paint box: squares, ten blocks of strength |
 | Create a Space | a flag on a hill, and a name to enter |
+
+## What Margin draws itself
+
+Media, Downloads, Easels, Boosts, the site's panel, the shop of themes, the activity window, the icon picker, the question before
+quitting, picture in picture and the chat are Margin's own HTML. The theme speaks to them in two ways:
+
+- `--own-*` tokens on the root give them the paper, the ink, the face and square corners.
+- `@layer margin-controls` and `margin-panels` (`look.css`) make their controls the game's: keys with a lip, sunken fields, square
+  check boxes, a ▶ before the row that's chosen, a plate for a title. What one of them needs of its own is in its part
+  (`parts/easels.css`, `boosts.css`, `theme-store.css`, …).
+
+The rule for all of them: a button is a key, the one that goes ahead is a key in the space's color, a field is a hollow, a list
+stands in a window with two lines. Page surfaces (`site-panel`, `page-cards`) say what differs again in their own block, since Margin's
+rules for them are by id.
+
+Colors a person picks from, and pictures, keep their own look: the round knobs in a Boost's color field are the page's colors, not keys.
 
 All drawn for Margin: no game's own art, sounds or letters.
