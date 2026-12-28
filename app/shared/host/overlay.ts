@@ -351,7 +351,7 @@ function reportPeekPage() {
   lastPeekPage = said;
   void post('peekRect', r ? { rect: [r.x, r.y, r.width, r.height], radius: r.radius, ...(r.above == null ? {} : { above: r.above }) } : { rect: null }).catch(() => {});
 }
-// Margin's own window: where the theme draws its buttons and where a drag moves it (host-app.ts chromeRects).
+// Margin's own window: where a drag moves it (host-app.ts chromeRects).
 let lastChrome = '';
 function reportChrome(root: Element) {
   if (!host?.appWindow) return;
@@ -809,6 +809,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   const settingsView = loaded?.ok ? runtime?.takeSettings(loaded) : null;
   const keep = {
     ...(runtime ? {
+      fullPage: runtime.ui.fullPage,
       ...(settingsView ? { prompt: runtime.ui.prompt } : {}),
       palette: runtime.ui.palette,
       settingsOpen: runtime.ui.settingsOpen,

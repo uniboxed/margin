@@ -31,6 +31,7 @@
 import { GUARDED_PARTS, GUARDED_SLOTS, TEXT_ATTRS, checkCssValue, checkIconUrl, guardText, parseInterpolation } from './sanitize.ts';
 import type { CleanNode } from './sanitize.ts';
 import { cssIn, type Scheme } from './scheme-css.ts';
+import { WINDOW_BUTTONS_CSS, plainWindowButtons } from './window-buttons.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -231,6 +232,7 @@ m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-bo
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
 m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker,m-folder-card{display:block}
+${WINDOW_BUTTONS_CSS}
 m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(22px,6vw,72px) clamp(16px,5vw,64px);overflow-wrap:anywhere}
 m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
 m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
@@ -393,6 +395,8 @@ const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-preview': { part: 'preview', test: ['preview'] },
   // Margin's own bar over a quick window (ui/quick-bar.ts, in Margin.app's panel over its Safari window).
   'm-quick-bar': { part: 'quick-bar', test: ['quickBar'] },
+  // The window's buttons, in Margin's own window (Margin's plain ones where the theme draws none: ui/window-buttons.ts).
+  'm-window-controls': { part: 'window-controls', test: ['window', 'buttons'] },
   // Edit Theme Color drawn by the theme (M2.9 step 5b: ui/picker/part.ts; without the part, Margin's own panel).
   'm-picker': { part: 'background-picker', test: ['picker'] },
 };
@@ -628,6 +632,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         // Its part (or what's inside it) goes in while the test holds.
         usePath(slot.test);
         const inside = [...el.childNodes].filter((c) => c.nodeType === 1 || /\S/.test(c.nodeValue ?? ''));
+        if (!inside.length && name === 'm-window-controls') inside.push(plainWindowButtons(ctx.doc));
         const fallback = inside.length ? compileBlock(inside, GUARDED_SLOT.has(name) ? { ...ctx, guard: true } : ctx, locals) : null;
         if (fallback) for (const h of fallback.heads) heads.add(h);
         bindings.push({ kind: 'slot', path, slot: name, part: slot.part, test: slot.test, fallback });

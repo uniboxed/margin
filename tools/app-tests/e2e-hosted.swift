@@ -57,6 +57,14 @@ func press(_ window: NSWindow, at p: CGPoint, number: Int = 0, clicks: Int = 1, 
   }
 }
 
+// One of the window's three buttons, the theme's own (0 close, 1 minimize, 2 the third: Arcadia's order; the page's build
+// leaves no `m-action` to find them by), pressed as a person presses it: a theme's actions run on a real press only.
+@MainActor
+func pressWindowButton(_ c: MarginWindowController, _ at: Int, number: Int) async {
+  let box = await js(c.webView, "const r = document.querySelectorAll('.margin-sidebar .window-controls button')[\(at)]?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")
+  if let r = rect(box) { press(c.panel, at: CGPoint(x: r.midX, y: r.midY), number: number) }
+}
+
 @MainActor
 func hostedScenario() async {
   func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("hosted: \(label)", ok, detail()) }
@@ -91,7 +99,7 @@ func hostedScenario() async {
   func buttons(_ w: MarginWindowController) -> [NSButton] {
     [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.window.standardWindowButton($0) }
   }
-  check("a windowed launch keeps the three standard controls", buttons(c).count == 3 && buttons(c).allSatisfy { !$0.isHidden })
+  check("a window: macOS's three buttons out of sight (the theme draws the window's)", buttons(c).count == 3 && buttons(c).allSatisfy { $0.isHidden })
   check("only Margin's session restores the base window", !c.window.isRestorable)
   var published: [CGRect?] = []
   c.window.onPageRectChange = { published.append($0) }
@@ -122,7 +130,12 @@ func hostedScenario() async {
         page.minX >= content.minX + 150 && page.maxX <= content.maxX && page.minY >= content.minY && page.maxY <= content.maxY && page.width >= 600 && page.height >= 600,
         "page \(page) content \(content)")
   check("published with its callback", published.last == page, "\(published)")
-  check("the theme's window controls reported (the buttons go there)", await until(3, { c.controls != nil }) && (c.controls?.width ?? 0) > 0, "\(String(describing: c.controls))")
+  // The window's buttons: the theme's own, pressed as a person presses them (the app then does it: `minimized` a test's).
+  let buttonOf = "[...document.querySelectorAll('.margin-sidebar .window-controls button')]"
+  let named = await js(c.webView, "return \(buttonOf).map((b) => `${b.getAttribute('aria-label')} ${b.firstElementChild.getBoundingClientRect().width}`).join()") as? String
+  check("the theme's three window buttons are there in a window, 12 points each", named == "Close Window 12,Minimize 12,Enter Full Screen 12", named ?? "none")
+  await pressWindowButton(c, 1, number: 8101)
+  check("its minimize pressed as a window: into the Dock", await until(3, { c.minimized == ["dock"] }), "\(c.minimized)")
 
   // ---- nothing hosted: the page area is Margin's own, the theme's launcher, opaque ----
   check("its panel's background is opaque (no edge of it see-through)",
@@ -142,13 +155,8 @@ func hostedScenario() async {
   check("over the page area: the window takes the mouse (nothing is behind it)", !c.panel.ignoresMouseEvents && c.slot == nil)
   c.pointerMoved(CGPoint(x: content.minX + 60, y: page.midY), buttonsDown: false)
   check("over the sidebar: the window takes it", !c.panel.ignoresMouseEvents)
-  if let controls = c.controls {
-    c.pointerMoved(CGPoint(x: content.minX + controls.midX, y: content.minY + controls.midY), buttonsDown: false)
-    let through = c.panel.ignoresMouseEvents && !c.window.ignoresMouseEvents
-    c.pointerMoved(CGPoint(x: content.minX + 60, y: page.midY), buttonsDown: false)
-    check("windowed, over the theme's window controls: the panel lets the pointer through to the window's own buttons (the base takes it there), and takes it again off them",
-          through && !c.panel.ignoresMouseEvents, "\(controls)")
-  }
+  c.pointerMoved(CGPoint(x: content.minX + 26, y: content.minY + 26), buttonsDown: false)
+  check("windowed, over the theme's window buttons: the panel takes it (they're the page's)", !c.panel.ignoresMouseEvents && c.controls == nil)
 
   // ---- the menu: New Tab opens the palette ----
   guard let newTab = MarginMenu.item(.newTab, in: windows.menu), let action = newTab.action, let target = newTab.target as? MarginMenuTarget else { return check("New Tab in the menu", false) }
@@ -301,7 +309,15 @@ func hostedScenario() async {
         await until(5, { (c.window.pageRect?.width ?? 0) == before.width + 200 && (c.window.pageRect?.height ?? 0) == before.height + 100 }), "\(String(describing: c.window.pageRect))")
   c.toggleFullScreen() // (a test's window: its state only, it never leaves its place)
   check("full screen: the page draws in full-screen mode", await waitJS(c.webView, "return marginApp.appWindow().mode === 'fullscreen'"))
-  check("full screen: the theme hides its window controls (AppKit's own then)", await until(3, { c.controls == nil }))
+  check("full screen: the theme's three buttons still there, the third saying the way back; macOS's own in its bar at the top edge",
+        await waitJS(c.webView, "const b = \(buttonOf); return b.length === 3 && b[2].getBoundingClientRect().width > 0 && b[2].getAttribute('aria-label') === 'Exit Full Screen'")
+          && buttons(c).allSatisfy { !$0.isHidden })
+  await pressWindowButton(c, 1, number: 8102)
+  check("its minimize pressed over the display: Margin put away, never its window alone", await until(3, { c.minimized == ["dock", "hidden"] }), "\(c.minimized)")
+  await pressWindowButton(c, 2, number: 8103)
+  check("its third button pressed: a window again", await until(3, { !c.isFullScreen }))
+  c.toggleFullScreen()
+  _ = await waitJS(c.webView, "return marginApp.appWindow().mode === 'fullscreen'")
   check("full screen: a page area still", await until(3, { c.window.pageRect != nil }))
   c.toggleFullScreen()
   check("windowed again", await waitJS(c.webView, "return marginApp.appWindow().mode === 'windowed'") && c.mode == "windowed")
@@ -417,9 +433,9 @@ func hostedScenario() async {
     let refused = stubborn.fullScreenAsks
     check("macOS refuses the toggle: asked again and again with a back-off (after 1.6 s: the first ask and the looks at 0.3 and 0.9 s, not a loop), still not in", !stubborn.isFullScreen && (2...4).contains(refused), "\(refused)")
     stubborn.showWindowedFallback()
-    check("the windowed fallback restores its buttons, the theme's controls and its visible panel",
-          await until(3, { stubborn.layout?.mode == "windowed" && stubborn.controls != nil }) && stubborn.isShown &&
-            buttons(stubborn).allSatisfy { !$0.isHidden } && stubborn.panel.alphaValue == 1 && stubborn.window.alphaValue == 1)
+    check("the windowed fallback: its visible panel, macOS's buttons still out of sight (the theme's are drawn)",
+          await until(3, { stubborn.layout?.mode == "windowed" }) && stubborn.isShown &&
+            buttons(stubborn).allSatisfy { $0.isHidden } && stubborn.panel.alphaValue == 1 && stubborn.window.alphaValue == 1)
     macOSEnters = true
     let tookIt = await until(4, { stubborn.isFullScreen })
     check("… and in as soon as macOS takes it (never given up while its window is open)", tookIt, "\(stubborn.fullScreenAsks)")
