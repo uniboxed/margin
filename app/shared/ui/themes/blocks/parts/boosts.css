@@ -6,6 +6,7 @@
   .ui-bar .ui-title { font: 400 14px/18px var(--display); }
   .ui-list { font: 600 14px/20px var(--k-font); }
   .ui-tabs { gap: 2px; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--line); }
+  .ui-window nav { background: none; box-shadow: none; }
   .ui-tab, .ui-tab i { border-radius: 0; }
   .ui-tab { min-width: 0; padding: 0; box-shadow: none; }
   .ui-select { width: 100%; opacity: 1; }
