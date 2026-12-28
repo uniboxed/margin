@@ -464,7 +464,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
   // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
-  const arcEnds = ['library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile'];
+  const arcEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile'];
   // The theme store, a page of Margin's own (docs/THEME-STORE.md).
   const themeStore = ['themes.open'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.

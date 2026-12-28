@@ -102,6 +102,12 @@ impl Core {
         }
         self.made_pages.borrow_mut().remove(&item); // (gone on to a page at an address: one like any other)
         if let Some(kind) = json::string(msg.get("activity")) {
+            // (A download link pressed: said to the window its page is in, for the platform's downloads.)
+            if kind == "download"
+                && let Some(w) = self.ports.window(self.read(|s| s.hosting_window))
+            {
+                self.ports.push(w, r#"{"type":"downloadAsked"}"#);
+            }
             if self.ports.settings().get("keepHistory").and_then(Value::as_bool) != Some(false) {
                 self.perform(HISTORY_VISIT, object(json!({"item":item,"url":url,"activity":kind})));
             }

@@ -41,7 +41,7 @@ export type MenuItem = { id: string, label: string, separator: boolean, danger: 
    *  it goes in the icon's place (one with none: the theme's own folder, a space's dot). `label` has it in its words. */
   mark?: string, plain?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, selection?: Selection, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -309,6 +309,13 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // Its theme, chosen in the theme store (ui/theme-store/): where each space's is drawn.
       if (spaceThemesOn(features)) item('Change Theme…', 'themes.open', sp.id);
       separator();
+      // Its place among the spaces, as the bottom bar and the Library show them (the Library's cards drag too).
+      {
+        const all = state.spaces!, at = all.indexOf(sp);
+        if (at > 0) item('Move Left', 'space.move', { space: sp.id, before: all[at - 1].id });
+        if (at < all.length - 1) item('Move Right', 'space.move', { space: sp.id, before: all[at + 2]?.id ?? null });
+      }
+      separator();
       item('New Space', 'space.new');
       // The last space can't be deleted (the editor's rule); a second press confirms.
       if (state.spaces!.length > 1) { // (sp is one of them)
@@ -353,6 +360,15 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       splitItems(split, tabId);
       separator();
       item('Close Split Pane', 'split.closePane', tabId);
+      break;
+    }
+    // An archived tab's row in the Library.
+    case 'archived': {
+      if (!(state.archive ?? []).some((a) => a.id === target.id)) return [];
+      item('Restore Tab', 'archive.restore', target.id);
+      item('Delete', 'archive.remove', target.id);
+      separator();
+      item('Clear Archive', 'archive.clear', undefined, { danger: true, confirm: true });
       break;
     }
     case 'preview':

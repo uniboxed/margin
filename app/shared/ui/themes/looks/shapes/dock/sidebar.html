@@ -11,11 +11,12 @@
     <!-- part: create-space -->
     <div class="space-pane">
       <!-- part: title -->
-      <m-editor class="editor-slot"></m-editor>
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
       <!-- part: rows -->
     </div>
   </div>
   <!-- part: player -->
   <!-- part: update -->
+  <div class="downloads-slot"></div>
   <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
 </aside>

@@ -81,11 +81,13 @@ export const OWN_SURFACES = Object.freeze({
     bar: ['header'], title: ['header>span'], field: ['input'], select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],
   }, ['title', 'form', 'search', 'list', 'status', 'foot']),
-  activity: surface('Media and Downloads, in the Library and by themselves', 'panel', 'dialog', {
+  activity: surface('Media, Downloads and the pages visited, in the Library and by themselves', 'panel', 'dialog', {
     window: ['main'], bar: ['header'], title: ['header>strong'], heading: ['h3'], field: ['header>input'], main: ['.primary'],
-    button: ['nav button', 'footer button', 'header>button', '.primary'], tab: ['footer button[aria-pressed]', 'header>button[aria-pressed]'],
-    list: ['section'], row: ['section>button'], card: ['.grid>button'], note: ['small', 'output', 'section>p'], foot: ['footer'],
+    button: ['nav button', 'footer button', 'header>button', '.empty button', '.note button', '.primary'], tab: ['footer button[aria-pressed]', 'header>button[aria-pressed]'],
+    list: ['section'], row: ['.row>button:first-child', '.visit>button:first-child'], tool: ['.row>button+button', '.visit>.remove'], card: ['.grid>button'],
+    note: ['small', 'output', 'section>p'], foot: ['footer'],
   }),
+  downloads: surface('The files coming in, at the foot of the sidebar', 'panel', ':host', { card: ['li'], title: ['b'], tool: ['.tools button'], note: ['small'] }),
   easels: surface('An Easel, and their gallery', 'panel', 'dialog', {
     window: ['main'], bar: ['header'], title: ['header>strong'], field: ['header input', '.sharing input'], select: ['select'],
     button: ['header>button', '.sharing button', '.more button'], main: ['.primary'], danger: ['.danger'], tool: ['nav button:not(.swatch)', 'figure button', 'article .row button'],

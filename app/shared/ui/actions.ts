@@ -99,8 +99,12 @@ export const ACTIONS = Object.freeze({
   // intensity, Use for All Spaces, Done), what it does Margin's.
   'picker.run': 'picker-item',
   'space.setBackground': Object.freeze({ space: 'space', background: 'background?', color: 'hex?' }),
+  // A space's menu under its own ••• (the Library's Spaces cards); its place in the order (before another, null: last).
+  'space.menu': 'space',
+  'space.move': Object.freeze({ space: 'space', before: 'space?' }),
   'space.delete': 'space',
-  'today.clear': 'none',
+  // (Which space's: none, the one shown.)
+  'today.clear': 'optional-space',
   'nav.back': 'none',
   'nav.forward': 'none',
   'nav.reload': 'none',
@@ -127,6 +131,9 @@ export const ACTIONS = Object.freeze({
   'archive.open': 'none',
   'archive.restore': 'archive',
   'archive.restoreLast': 'none',
+  // One archived tab gone from the archive, or all of them (its menu's, which asks first).
+  'archive.remove': 'archive',
+  'archive.clear': 'none',
   // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
   'activity.history': 'none',
@@ -145,6 +152,8 @@ export const ACTIONS = Object.freeze({
   'library.open': 'none',
   'library.close': 'none',
   'library.section': 'library-section',
+  // What's typed in the archive's search, looked for in the command bar (the history's pages too).
+  'library.searchHistory': 'none',
   // Arc's Create a Space (a pull past the last space, Arc's "+"): opened, cancelled, its space made (Create Space),
   // made and its Edit Theme Color opened (Choose a Theme), the profile it opens in (its `profile` menu's items).
   'newSpace.open': 'none',
@@ -238,7 +247,7 @@ export const isAction = (name: string) => typeof name === 'string' && Object.has
 // "Really delete?").
 export const BEHAVIOR_ONLY = Object.freeze(new Set([
   ...Object.entries(ACTIONS).filter(([, kind]) => typeof kind === 'object').map(([name]) => name),
-  'space.delete', 'tab.ask',
+  'space.delete', 'tab.ask', 'archive.clear',
 ]));
 
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
@@ -446,7 +455,9 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.editBackground | space id        | local: Edit Theme Color       | (it sends space.setBackground)          |
 // | space.setBackground | {space, background, color} | renameSpace          | { spaceId, background (as the model reads it; null: none), color? } |
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
-// | today.clear        | none              | clearToday                    | { windowId }                            |
+// | space.menu         | space id          | local: that space's menu, under the button |                            |
+// | space.move         | {space, before}   | orderSpaces                   | { spaceIds } (before null: last)        |
+// | today.clear        | none or space id  | clearToday                    | { windowId, spaceId? }                  |
 // | nav.back, .forward, .reload | none     | host, else goBack, goForward, reload | { windowId }                     |
 // | nav.stop           | none              | host, else stop               | { windowId }                            |
 // | nav.reloadOrStop   | none              | nav.stop while the tab in front loads (runtime.ts), else nav.reload     |
@@ -479,8 +490,11 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | sidebar.toggle     | none              | updateSettings                | { patch: { sidebarPinnedOpen: !now } }  |
 // | archive.open       | none              | openLauncher                  | { windowId }                            |
 // | archive.restore    | archive id        | restoreArchive                | { archiveId, windowId }                 |
+// | archive.remove     | archive id        | removeArchive                 | { archiveId }                           |
+// | archive.clear      | none              | removeArchive                 | { all: true }                           |
 // | library.open, .close | none            | local: Arc's Library open or not (behaviors/ends.ts)                    |
 // | library.section    | section id        | local: the rail's section shown                                         |
+// | library.searchHistory | none           | local: the archive's search in the command bar                          |
 // | newSpace.open, .cancel | none          | local: Arc's Create a Space shown or not                                |
 // | newSpace.create    | none              | createSpace                   | { windowId, name, emoji?, color, profile? } |
 // | newSpace.theme     | none              | createSpace, then Edit Theme Color for it                               |
@@ -510,7 +524,7 @@ const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.ease
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
+  'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload', 'nav.stop': 'stop' };
 
 /**
@@ -622,7 +636,14 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.setTheme': return send('setSpaceTheme', { spaceId: arg.space, theme: arg.theme ?? null });
     case 'space.setBackground': return send('renameSpace', { spaceId: arg.space, background: arg.background === null ? null : backgroundOf(arg.background), ...(typeof arg.color === 'string' ? { color: arg.color } : {}) });
     case 'space.delete': return send('deleteSpace', { spaceId: arg });
-    case 'today.clear': return send('clearToday', { windowId });
+    case 'space.move': {
+      const ids = ((state?.spaces ?? []) as { id: string }[]).map((s) => s.id).filter((id) => id !== arg.space);
+      const at = arg.before === null ? ids.length : ids.indexOf(arg.before);
+      if (at < 0) return { kind: 'none', reason: 'space.move: before itself' };
+      ids.splice(at, 0, arg.space);
+      return send('orderSpaces', { spaceIds: ids });
+    }
+    case 'today.clear': return send('clearToday', { windowId, ...(typeof arg === 'string' && arg ? { spaceId: arg } : {}) });
     case 'nav.reloadOrStop': return { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId } } };
     case 'nav.back': case 'nav.forward': case 'nav.reload': case 'nav.stop':
       return { kind: 'host', name, fallback: { type: NAV[name], payload: { windowId } } };
@@ -656,6 +677,8 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'themes.open': return send('openMarginPage', { windowId, page: 'themes' });
     case 'archive.restore': return send('restoreArchive', { archiveId: arg, windowId });
     case 'archive.restoreLast': return send('restoreLastArchive', { windowId });
+    case 'archive.remove': return send('removeArchive', { archiveId: arg });
+    case 'archive.clear': return send('removeArchive', { all: true });
     case 'media.toggle': return send('mediaControl', { command: 'toggle' });
     case 'media.prev': return send('mediaControl', { command: 'prev' });
     case 'media.next': return send('mediaControl', { command: 'next' });

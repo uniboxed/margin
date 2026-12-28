@@ -953,6 +953,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .margin-sidebar .bar .archive { justify-self: start; }
 .margin-sidebar .bar .add { justify-self: end; }
+/* Something being downloaded: a line under the Library's box, as long as how much of it has come. */
+.receiving { position: absolute; left: 7px; right: 7px; bottom: 2px; height: 2.5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 22%, transparent); }
+.receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
+.receiving.unsure::before { transform: none; animation: receiving 1.1s ease-in-out infinite alternate; }
+@keyframes receiving { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .receiving::before { transition: none; animation: none; } }
+.downloads-slot { flex: none; }
 /* Arc's (measured 2026-11-27): its Library button (below) at the left, a 14 pt "+" (2 pt strokes) at the right, both dark. */
 .margin-sidebar .bar .plus-icon { width: 13.937px; height: 13.937px; stroke-width: 1.969; }
 .margin-sidebar .bar :is(.archive-icon, .plus-icon) { opacity: 0.75; }
@@ -1050,8 +1057,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   .margin-sidebar .chip-icon, .margin-sidebar .chip-face::before, .margin-sidebar .chip-face::after { transition: none; }
 }
 
-/* The space editor (Margin's <m-editor>, the "space-editor" part), under the space's name. */
-.margin-sidebar .editor {
+/* The space editor (Margin's <m-editor>, the "space-editor" part), under the space's name, or on its card in the
+   Library's Spaces. */
+:is(.margin-sidebar, .lib-card) .editor {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -1061,8 +1069,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   border-radius: 12px;
   background: var(--field);
 }
-.margin-sidebar .editor .row { display: flex; gap: 6px; align-items: center; }
-.margin-sidebar .editor input {
+:is(.margin-sidebar, .lib-card) .editor .row { display: flex; gap: 6px; align-items: center; }
+:is(.margin-sidebar, .lib-card) .editor input {
   min-width: 0;
   height: 28px;
   padding: 0 8px;
@@ -1073,19 +1081,19 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   font: inherit;
   outline: none;
 }
-.margin-sidebar .editor input:focus { border-color: var(--space-color); }
-.margin-sidebar .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; }
-.margin-sidebar .editor .name { flex: 1; }
-.margin-sidebar .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
-.margin-sidebar .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--chip-color); }
-.margin-sidebar .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
-.margin-sidebar .theme-choice { align-self: flex-start; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
-.margin-sidebar .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
-.margin-sidebar .editor .actions button { height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
-.margin-sidebar .editor .actions button:hover { background: var(--hover); color: var(--fg); }
-.margin-sidebar .editor .actions .primary { background: var(--space-color); color: #fff; }
-.margin-sidebar .editor .actions .delete, .margin-sidebar .editor .actions .delete:hover { color: var(--danger); }
-.margin-sidebar .editor .delete:disabled { opacity: 0.4; }
+:is(.margin-sidebar, .lib-card) .editor input:focus { border-color: var(--space-color); }
+:is(.margin-sidebar, .lib-card) .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; }
+:is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+:is(.margin-sidebar, .lib-card) .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+:is(.margin-sidebar, .lib-card) .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--chip-color); }
+:is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
+:is(.margin-sidebar, .lib-card) .theme-choice { align-self: flex-start; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); background: var(--hover); }
+:is(.margin-sidebar, .lib-card) .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
+:is(.margin-sidebar, .lib-card) .editor .actions button { height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+:is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--hover); color: var(--fg); }
+:is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--space-color); color: #fff; }
+:is(.margin-sidebar, .lib-card) .editor .actions .delete, :is(.margin-sidebar, .lib-card) .editor .actions .delete:hover { color: var(--danger); }
+:is(.margin-sidebar, .lib-card) .editor .delete:disabled { opacity: 0.4; }
 
 /* Resize handle: on hover or while dragging, a soft light pill runs the
    height of the page card, just inside the sidebar's edge, 2 px from the
@@ -2537,14 +2545,15 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-filter .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
 .lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
-.lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 14px; border-radius: 10px; }
-.lib-row:hover { background: var(--hover); }
+.lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 0; border-radius: 10px; }
+.lib-row:hover, .lib-row:focus-within { background: var(--hover); }
+.lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding-left: 14px; border-radius: inherit; }
 .lib-row .fav, .lib-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 /* Arc's buttons on a row under the pointer: restore (the row's own click) and delete (not in Margin: drawn). */
 .lib-tools { display: none; flex: none; gap: 2px; }
-.lib-row:hover .lib-tools { display: flex; }
-.lib-tool { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
-.lib-tool:hover { background: var(--hover); color: var(--fg); }
+.lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.library .lib-tool { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.library .lib-tool:hover { background: var(--hover); color: var(--fg); }
 .lib-tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lib-title, .lib-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -2556,6 +2565,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-empty .lib-x { display: inline-block; width: 12px; height: 12px; margin: 0 2px; vertical-align: -1px; padding: 1px; border-radius: 3px; background: var(--hover); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .lib-empty-title { margin-top: 12px; margin-bottom: -4px; font-size: 17px; line-height: 20px; font-weight: 700; color: var(--fg); }
 .lib-empty-text { margin: 8px 0 0; max-width: 270px; font-size: 13px; line-height: 17px; }
+.library .lib-further { margin-top: 12px; height: 30px; padding: 0 12px; border-radius: 8px; background: var(--hover); color: var(--fg); font-size: 13px; font-weight: 500; }
+.library .lib-further:hover { background: var(--active); }
+.lib-note { margin: 10px 14px 6px; font-size: 12px; line-height: 16px; text-align: center; color: var(--muted); }
 /* While an app is hosted (the sidebar's own width): the rail's icons only, the section beside them, no Filter. */
 .arcadia[m-sidebar-fixed] .lib-rail { width: 44px; top: calc(50% - 159px); gap: 10px; }
 .arcadia[m-sidebar-fixed] .lib-section { width: 44px; height: 44px; padding: 11px 0 0; }
@@ -2685,7 +2697,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
-.lc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
+.lc-open { flex: 1; min-width: 0; height: 30px; margin-left: -6px; padding: 0 6px; display: flex; align-items: center; gap: 6px; border-radius: 8px; }
+.lc-open:hover { background: var(--hover); }
+.lc-open:hover .lc-name, .lib-card.active .lc-name { color: var(--fg); }
+.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
 .lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .lc-profile-icon { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .lc-edit { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
@@ -2700,10 +2715,24 @@ a.lc-row:hover { background: var(--hover); }
 .lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
-.lc-clear { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
-.lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; color: var(--muted); }
+.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.lib-card .lc-clear:hover { background: var(--hover); color: var(--fg); }
+.lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; color: var(--muted); }
+.lc-foot > * { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+.lc-foot > :hover { background: var(--hover); color: var(--fg); }
 .lc-foot svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
 .lc-more svg circle { fill: currentColor; stroke: none; }
+/* A card moved among the others (Margin's drag: behaviors/space-order.ts): it's over them, they make room. */
+.lc-move, .lc-head { cursor: grab; }
+.m-drag-space, .m-drag-space * { cursor: grabbing; }
+.m-drag-space .lib-card { transition: transform 200ms cubic-bezier(.2, .8, .3, 1); }
+.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: 0 8px 28px rgba(0, 0, 0, .28); }
+@media (prefers-reduced-motion: reduce) { .m-drag-space .lib-card { transition: none; } }
+.lib-card .editor-slot:not(:empty) {
+  flex: none; padding: 0 8px; --space-color: var(--card-color);
+  --field: light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.1)); --input: light-dark(rgba(255, 255, 255, 0.65), rgba(0, 0, 0, 0.22));
+}
+.lib-main { outline: none; }
 /* A folder's icon, as Arc's: two flat panels, 16 pt, hinged at their bottom left corner. Open, they turn away from each
    other in depth and the shades over them come in. Closed, neither has a transform (no layer of its own). Its colours are
    the space's at Arc's depths: the hue kept, the lightness moved until the luminance is the one given. */

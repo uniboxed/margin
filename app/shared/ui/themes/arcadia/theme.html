@@ -165,7 +165,8 @@
       </div>
       <!-- /part: title -->
 
-      <m-editor class="editor-slot"></m-editor>
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
 
       <!-- part: rows -->
       <div class="tab-viewport">
@@ -343,12 +344,16 @@
     </m-if>
     <!-- /part: update -->
 
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
     <!-- part: bottom -->
     <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
     <footer class="bar">
       <!-- look: bar -->
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
         <!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 18 24" aria-hidden="true"><path class="lb-box" fill-rule="evenodd" d="M3.5 11H14.5A.5 .5 0 0 1 15 11.5V17.5A2.5 2.5 0 0 1 12.5 20H5.5A2.5 2.5 0 0 1 3 17.5V11.5A.5 .5 0 0 1 3.5 11ZM8 12A1 1 0 0 0 8 14H10A1 1 0 0 0 10 12Z"></path><g class="lb-cut"><path class="lb-star" d="M8.3 8.02A.8 .8 0 0 1 9.7 8.02L10.46 9.41A.8 .8 0 0 0 11.01 9.81L12.57 10.1A.8 .8 0 0 1 13 11.44L11.92 12.59A.8 .8 0 0 0 11.71 13.24L11.91 14.81A.8 .8 0 0 1 10.77 15.63L9.34 14.96A.8 .8 0 0 0 8.66 14.96L7.23 15.63A.8 .8 0 0 1 6.09 14.81L6.29 13.24A.8 .8 0 0 0 6.08 12.59L5 11.44A.8 .8 0 0 1 5.43 10.1L6.99 9.81A.8 .8 0 0 0 7.54 9.41Z"></path><g class="lb-tri"><path class="lb-old" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path><path class="lb-new" d="M10.62 11.57A.5 .5 0 0 1 10.62 12.43L8.57 13.62A.5 .5 0 0 1 7.82 13.18L7.82 10.82A.5 .5 0 0 1 8.57 10.38Z"></path></g></g><g class="lb-dot"><path class="lb-old" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path><path class="lb-new" d="M8.05 12a.95 .95 0 1 0 1.9 0a.95 .95 0 1 0-1.9 0Z"></path></g></svg>
+        <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
       </button>
       <!-- Arc's space switcher: every space's icon while they fit (each at least 24 pt), else (Margin's m-fit says so:
            m-crowded) the space in front's icon and the others as dots; a dot under the pointer shows its icon, and
@@ -417,9 +422,8 @@
       </nav>
       <div class="lib-bottom">
         <button class="bar-button lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 3.25 2.5 8l4.75 4.75M2.5 8h11"></path></svg></button>
-        <span class="bar-button lib-gift inert" title="Gifts (not in Margin yet)" aria-hidden="true"><!-- icon: gift --><svg class="line-icon" viewBox="0 0 16 16"><rect x="2.5" y="5.5" width="11" height="3" rx="1"></rect><path d="M3.5 8.5v4.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V8.5M8 5.5V14M8 5.5c-1-2.5-4-3-4-1.25S8 5.5 8 5.5zM8 5.5c1-2.5 4-3 4-1.25S8 5.5 8 5.5z"></path></svg></span>
       </div>
-      <section class="lib-main">
+      <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 15 15" aria-hidden="true"><circle cx="6.2" cy="6.2" r="5.45"></circle><path d="M10.1 10.1 14.2 14.2"></path></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
@@ -440,14 +444,17 @@
               <m-if test="r.day">
                 <h3 class="lib-day">{{r.label}}</h3>
                 <m-else>
-                  <a class="lib-row" role="listitem" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
-                    <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
-                    <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span>
-                    <span class="lib-tools"><span class="lib-tool" title="Restore" aria-hidden="true"><!-- icon: restore --><svg viewBox="0 0 16 16"><path d="M6 4.2 3 7.2l3 3"></path><path d="M3.3 7.2h6.2a3.3 3.3 0 0 1 0 6.6H8"></path></svg></span><span class="lib-tool inert" title="Delete (not in Margin yet)" aria-hidden="true"><!-- icon: close --><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"></path></svg></span></span>
-                  </a>
+                  <div class="lib-row" role="listitem">
+                    <a class="lib-link" title="{{r.url}}" m-action="archive.restore" m-arg="{{r.id}}">
+                      <m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if>
+                      <span class="lib-text"><span class="lib-title">{{r.title}}</span><span class="lib-sub">{{r.address}}</span></span>
+                    </a>
+                    <span class="lib-tools"><button class="lib-tool" tabindex="-1" data-help="Restore" aria-label="Restore" m-action="archive.restore" m-arg="{{r.id}}"><!-- icon: restore --><svg viewBox="0 0 16 16"><path d="M6 4.2 3 7.2l3 3"></path><path d="M3.3 7.2h6.2a3.3 3.3 0 0 1 0 6.6H8"></path></svg></button><button class="lib-tool" data-help="Delete" aria-label="Delete" m-action="archive.remove" m-arg="{{r.id}}"><!-- icon: close --><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"></path></svg></button></span>
+                  </div>
                 </m-else>
               </m-if>
             </m-for>
+            <m-if test="library.note"><p class="lib-note">{{library.note}}</p></m-if>
           </div>
           <m-else>
             <m-if test="library.empty">
@@ -459,39 +466,41 @@
                   <m-if test="sec.boosts"><!-- icon: boost --><svg class="li li-boosts" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-boosts-6"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/></g><g class="ai ai-boosts-5"><path class="s" transform="matrix(0.82173,0,0,0.82173,0.265,30.285)" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07Z"/></g><g class="ai ai-boosts-4"><g class="s" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)"><rect x="0" y="0" width="88" height="88" rx="19.9"/></g></g><g class="ai ai-boosts-3"><path class="p" transform="matrix(1.06252,-0.2847,0.2847,1.06252,2.611,28.919)" d="M0 20.5L0.25 17.29L1 14.17L2.23 11.19L3.92 8.45L6 6L8.45 3.92L11.19 2.23L14.17 1L17.29 0.25L20.5 0L67.5 0L70.71 0.25L73.83 1L76.81 2.23L79.55 3.92L82 6L84.08 8.45L85.77 11.19L87 14.17L87.75 17.29L88 20.5L88 67.5L87.75 70.71L87 73.83L85.77 76.81L84.08 79.55L82 82L79.55 84.08L76.81 85.77L73.83 87L70.71 87.75L67.5 88L35.21 88L35.41 87.88L35.67 87.73L35.93 87.58L36.19 87.43L36.44 87.28L36.7 87.13L37.22 86.83L37.73 86.53L37.99 86.38L38.77 85.93L39.02 85.78L39.28 85.63L39.54 85.48L39.8 85.33L40.04 85.18L40.29 85.01L40.53 84.84L40.77 84.65L41 84.46L41.23 84.26L41.29 84.22L41.53 84.06L41.78 83.88L42.01 83.7L42.25 83.51L42.47 83.31L42.68 83.1L42.89 82.88L43.09 82.65L43.27 82.41L43.44 82.17L43.6 81.91L43.63 81.87L43.64 81.85L43.84 81.63L44.04 81.41L44.22 81.17L44.39 80.92L44.55 80.67L44.7 80.41L44.75 80.3L66.9 80.3L69 80.14L71.04 79.64L72.98 78.84L74.78 77.74L76.38 76.38L77.74 74.78L78.84 72.98L79.64 71.04L80.14 69L80.3 66.9L80.3 21.1L80.14 19L79.64 16.96L78.84 15.02L77.74 13.22L76.38 11.62L74.78 10.26L72.98 9.16L71.04 8.36L69 7.86L66.9 7.7L39.73 7.7L39.6 7.64L39.32 7.53L39.04 7.43L38.76 7.34L38.47 7.26L38.18 7.2L37.89 7.14L37.59 7.1L37.3 7.08L37 7.06L36.95 7.06L36.92 7.06L36.63 6.99L36.33 6.94L36.04 6.9L35.74 6.87L35.45 6.86L35.15 6.86L34.85 6.87L34.55 6.9L34.26 6.94L33.96 6.99L33.67 7.05L33.62 7.06L33.6 7.06L33.3 7.08L33 7.1L32.71 7.14L32.41 7.19L32.12 7.25L31.83 7.33L31.55 7.42L31.26 7.52L30.99 7.63L30.84 7.7L21.1 7.7L19 7.86L16.96 8.36L15.02 9.16L13.22 10.26L11.62 11.62L10.26 13.22L9.16 15.02L8.36 16.96L7.86 19L7.7 21.1L7.7 29.1L7.68 29.11L7.42 29.25L7.17 29.4L6.91 29.55L6.65 29.7L6.39 29.85L6.13 30L5.87 30.14L5.61 30.29L5.36 30.44L5.1 30.59L4.84 30.74L4.58 30.89L4.32 31.04L4.06 31.19L3.81 31.34L3.55 31.49L3.29 31.64L3.03 31.79L2.77 31.94L2.51 32.09L2.26 32.24L2 32.39L1.74 32.54L1.48 32.69L1.23 32.84L0.99 33.01L0.74 33.18L0.51 33.37L0.28 33.56L0.08 33.74L0 33.79ZM11.07 85.69L11.22 85.54L11.43 85.34L11.65 85.14L11.86 84.93L12.07 84.73L12.29 84.52L12.5 84.32L12.71 84.11L12.94 83.89L13.15 83.68L13.36 83.47L13.58 83.26L13.79 83.05L14 82.84L14.22 82.63L14.43 82.41L14.64 82.2L14.86 81.99L15.05 81.8L15.26 81.59L15.39 81.46L15.47 81.59L15.62 81.85L15.77 82.11L15.92 82.37L16.07 82.63L16.21 82.89L16.36 83.15L16.51 83.41L16.66 83.66L16.81 83.92L16.96 84.18L17.12 84.44L17.29 84.69L17.46 84.93L17.64 85.16L17.82 85.39L18.03 85.61L18.04 85.62L18.07 85.68L18.24 85.93L18.42 86.17L18.59 86.4L18.78 86.63L18.98 86.85L19.19 87.07L19.41 87.28L19.64 87.47L19.88 87.66L20.12 87.83L20.37 87.99L17.29 87.75L14.17 87L11.19 85.77Z"/></g><g class="ai ai-boosts-2"><g transform="matrix(0.82173,0,0,0.82173,0.265,30.285)"><path class="pk" stroke-width="8.58" d="M24.16 54.87A3.79 3.79 0 0 1 24.1 49.52L31.4 42.06A3.79 3.79 0 0 1 36.76 42L75.23 79.64A3.79 3.79 0 0 1 75.28 84.99L67.99 92.45A3.79 3.79 0 0 1 62.63 92.51ZM37.89 68.31L10.75 86.4A14.44 14.44 0 0 0 31.4 106.6L48.9 79.07"/><circle class="pk" stroke-width="6.86" cx="21.08" cy="96.5" r="2.16"/><g class="ai-boosts-head"><path class="pk" stroke-width="8.58" d="M39.42 44.6L74.48 78.9L97.3 55.58A6.12 6.12 0 0 0 97.25 46.98L53.24 3Q45.28 32.23 39.42 44.6Z"/><path class="p" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M80.48 35.07Q78.35 46.14 69.17 54.54Q79.51 54.05 90.89 41.94Z"/></g></g></g><g class="ai ai-boosts-1"><path class="p" stroke="currentColor" stroke-width="1.51" stroke-linejoin="round" d="M68.22 30.35Q68.05 37.03 74.72 37.34Q68.04 37.17 67.73 43.85Q67.9 37.17 61.23 36.86Q67.91 37.03 68.22 30.35Z"/></g><g class="ai ai-boosts-0"><path class="p" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" d="M85.35 40.04Q85.1 50.09 95.14 50.55Q85.09 50.29 84.63 60.33Q84.89 50.29 74.85 49.83Q84.9 50.08 85.35 40.04Z"/></g></svg></m-if>
                   <m-if test="sec.archive"><!-- icon: archive --><svg class="li li-archive" viewBox="0 0 128 128" aria-hidden="true"><g class="ai ai-archive-5"><g class="s"><rect x="21.92" y="27.6" width="84.11" height="16.74" rx="2.1"/></g></g><g class="ai ai-archive-4"><g class="ai-archive-m4"><path class="s" d="M28.75 48.43h70.46v59.19H28.75z"/></g></g><g class="ai ai-archive-3"><rect class="pk" stroke-width="7.17" x="20.85" y="27.88" width="86.24" height="18.55" rx="4.48"/></g><g class="ai ai-archive-2"><g class="ai-archive-m2"><path class="p" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-1" style="opacity:0.07"><g class="ai-archive-m1"><path class="p" transform="matrix(1,0,0,-1,0,152.47)" d="M24.11 48.78V96.8A13.2 13.2 0 0 0 37.31 110H90.63A13.2 13.2 0 0 0 103.83 96.8V48.78H96.36V96.8A5.73 5.73 0 0 1 90.63 102.54H37.31A5.73 5.73 0 0 1 31.58 96.8V48.78Z"/></g></g><g class="ai ai-archive-0"><g class="ai-archive-slot"><path class="pl" d="M49.26 64.75 Q63.775 69.87 78.29 64.75"/></g></g></svg></m-if>
                 </m-if></m-for>
-                <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><!-- icon: close --><svg class="lib-x" viewBox="0 0 12 12" aria-label="✕"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"></path></svg></m-if>{{library.empty.after}}</p></div>
+                <m-if test="library.empty.title"><strong class="lib-empty-title">{{library.empty.title}}</strong></m-if><p class="lib-empty-text">{{library.empty.text}}<m-if test="library.empty.x"><!-- icon: close --><svg class="lib-x" viewBox="0 0 12 12" aria-label="✕"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"></path></svg></m-if>{{library.empty.after}}</p>
+                <m-if test="library.empty.search"><button class="lib-further" m-action="library.searchHistory">Search History</button></m-if></div>
             </m-if>
           </m-else>
         </m-if>
         <!-- Spaces: Arc's space manager, across the window: a card per space as its sidebar shows it (its name, icon,
-             profile, its folders and pins, today's tabs); the pencil edits it; Arc's move handle and ••• drawn. -->
+             profile, its folders and pins, today's tabs); its name goes to it, the pencil edits it there, Clear and ••• are
+             the sidebar's own for it, and its head or the handle at its foot moves it among the others. -->
         <m-if test="library.wide">
           <div class="lib-spaces" role="list" aria-label="Spaces">
             <m-for each="library.spaces" as="sp">
               <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
-                <header class="lc-head">
-                  <span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span>
-                  <span class="lc-name">{{sp.name}}</span>
+                <header class="lc-head" m-drag="space">
+                  <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji" aria-hidden="true">{{sp.emoji}}</span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
                   <m-if test="sp.hasProfile"><span class="lc-profile"><!-- icon: profile --><svg class="lc-profile-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.6v1.6M8.4 2.6v1.6M2.4 6.6c.8 1.6 2.1 2.4 3.6 2.4s2.8-.8 3.6-2.4"></path></svg>{{sp.profile}}</span></m-if>
                   <button class="lc-edit" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><!-- icon: edit --><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.4 3.1 12.9 5.6 6 12.5 3 13l.5-3z"></path></svg></button>
                 </header>
+                <m-if test="sp.editing"><m-editor class="editor-slot"></m-editor></m-if>
                 <div class="lc-list">
                   <m-for each="sp.pinned" as="r">
                     <m-if test="r.isFolder">
-                      <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></i></span><span class="lc-title">{{r.name}}</span></div>
+                      <div class="lc-row lc-folder" m-class:open="{{r.open}}" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></i></span><span class="lc-title" m-rename="folder">{{r.name}}</span></div>
                       <m-else>
-                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title">{{r.title}}</span></a>
+                        <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title" m-rename="pin">{{r.title}}</span></a>
                       </m-else>
                     </m-if>
                   </m-for>
                   <m-if test="sp.hasToday">
-                    <div class="lc-split" aria-hidden="true"><span class="lc-rule"></span><span class="lc-clear">↓ Clear</span></div>
+                    <div class="lc-split"><span class="lc-rule"></span><button class="lc-clear" aria-label="Clear today's tabs" m-action="today.clear" m-arg="{{sp.id}}">↓ Clear</button></div>
                     <m-for each="sp.today" as="t">
-                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title">{{t.title}}</span></a>
+                      <a class="lc-row" title="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}"><m-if test="t.icon"><img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else></m-if><span class="lc-title" m-rename="tab">{{t.title}}</span></a>
                     </m-for>
                   </m-if>
                 </div>
-                <footer class="lc-foot" aria-hidden="true"><span class="lc-move inert" title="Move (not in Margin yet)"><!-- icon: move-all --><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6.4 3.6M8 2l1.6 1.6M8 14l-1.6-1.6M8 14l1.6-1.6M2 8l1.6-1.6M2 8l1.6 1.6M14 8l-1.6-1.6M14 8l-1.6 1.6"></path></svg></span><span class="lc-more inert" title="More (not in Margin yet)"><!-- icon: more --><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"></circle><circle cx="8" cy="8" r="1.1"></circle><circle cx="12.5" cy="8" r="1.1"></circle></svg></span></footer>
+                <footer class="lc-foot"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"><!-- icon: move-all --><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6.4 3.6M8 2l1.6 1.6M8 14l-1.6-1.6M8 14l1.6-1.6M2 8l1.6-1.6M2 8l1.6 1.6M14 8l-1.6-1.6M14 8l-1.6 1.6"></path></svg></span><button class="lc-more" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><!-- icon: more --><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"></circle><circle cx="8" cy="8" r="1.1"></circle><circle cx="12.5" cy="8" r="1.1"></circle></svg></button></footer>
               </section>
             </m-for>
           </div>

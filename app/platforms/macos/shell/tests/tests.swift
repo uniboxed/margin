@@ -124,6 +124,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     briefAITests() // brief-ai-tests.swift: the Brief's AI: Settings' Test through a stand-in, the runner's processes, the on-device schema
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
     mediaTests() // media-tests.swift: the Library's Media, the pictures and videos of the folders read
+    downloadsTests() // downloads-tests.swift: a download as each browser writes it, the downloads folder read and watched
     safariDispatchTests() // safari-dispatch-tests.swift: the Safari a first message waits for, as the last Margin's marker says
     relayTests() // relay-tests.swift: Chrome's and Edge's relay, the real helper
     behaviourWorldTests() // behaviour-world.swift: Chameleon's switches and their stand-ins (tools/screen-tests)

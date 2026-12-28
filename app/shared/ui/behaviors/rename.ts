@@ -29,10 +29,11 @@ export function installRename(rt: Rt) {
     const item = view.subjectOf(el) as { id?: string | number, tabId?: string | number } | null;
     return kind === 'space' ? item?.id ?? rt.vm?.space?.id : kind === 'tab' ? item?.tabId ?? item?.id : item?.id;
   };
-  // The m-rename element for a folder, space, tab, pin or favorite, if it's drawn and seen (a theme can hide a name).
+  // The m-rename element for a folder, space, tab, pin or favorite, if it's drawn and seen (a theme can hide a name, the
+  // open Library hides the sidebar's: the one on its card then).
   function elementFor(kind: RenameKind, id: string | number) {
     for (const el of view.marked('m-rename', kind)) {
-      if (idAt(el, kind) === id && el.getClientRects().length) return (el as HTMLElement);
+      if (idAt(el, kind) === id && el.getClientRects().length && rt.win.getComputedStyle(el).visibility !== 'hidden') return (el as HTMLElement);
     }
     return null;
   }

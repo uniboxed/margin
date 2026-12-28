@@ -71,6 +71,8 @@ export type UiState = {
      *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
   toast?: { id: string, text: string } | null,
+  /** What's being downloaded, for the Library button's mark (behaviors/downloads.ts): how much of it, 0 to 1 (null: not known). */
+  downloads?: { part: number | null } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
@@ -272,7 +274,8 @@ export type LibraryView = {
   open: boolean,
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
   shown: boolean,
-  section: string,
+  /** The section shown, and its name. */
+  section: string, label: string,
   sections: ({ id: string, label: string, active: boolean, extra: boolean }
     & Record<(typeof LIBRARY_SECTIONS)[number], boolean>)[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
@@ -288,7 +291,11 @@ export type LibraryView = {
    * drawn between `text` and `after`, as its "press the ✕ to archive it").
    * */
   boosts: boolean,
-  empty: { title: string, text: string, x: boolean, after: string } | null,
+  empty: { title: string, text: string, x: boolean, after: string, /** Nothing found: the command bar can look further. */ search: boolean } | null,
+  /** Said under the archive's last row once it's full: what it keeps ('': nothing to say). */
+  note: string,
+  /** A space edited on its card (its `editing`): the sidebar, out of sight, draws no editor of its own meanwhile. */
+  editing: boolean,
   /** Spaces: Arc's space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
   wide: boolean,
   spaces: LibrarySpaceCard[],
@@ -300,6 +307,8 @@ export type LibrarySpaceCard = {
   /** Its ground: a gradient of its background's colours (a space with one), else none (the theme's of its colour). */
   ground: string,
   pinned: (FolderRow | PinRow)[], today: TabRow[], hasPinned: boolean, hasToday: boolean,
+  /** This card's space is the one in the space editor. */
+  editing: boolean,
 };
 /** Arc's Create a Space while it's open (NewSpaceView). */
 export type NewSpaceView = {
@@ -478,6 +487,8 @@ export type ViewModel = {
   notice: NoticeView | null,
   prompt: PromptView | null,
   toast: ToastView | null,
+  /** Something is being downloaded, and how much of it has come (0 to 1; 0 while that isn't known, `unsure`): no names. */
+  downloading: { part: number, unsure: boolean } | null,
   media: MediaView | null, mediaDeck: MediaView[], updateAvailable: boolean,
   preview: PreviewView | null,
   split: ActiveSplitView | null,
@@ -726,6 +737,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const notice = ui.notice ? noticeView(ui.notice) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
   const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140) } : null;
+  const downloading = ui.downloads ? { part: ui.downloads.part ?? 0, unsure: ui.downloads.part == null } : null;
   const gesture = ui.gesture ? gestureView(ui.gesture) : null;
   // (Margin's own words: the name is the app's or the item's, as Margin.app says it.)
   const loadingName = ui.pageOpening ? String(ui.pageOpening.name ?? '').slice(0, 120) : '';
@@ -755,7 +767,7 @@ function fresh(input: ViewModelInput): ViewModel {
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
-      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
     };
   }
@@ -1267,6 +1279,7 @@ function fresh(input: ViewModelInput): ViewModel {
     notice,
     prompt,
     toast,
+    downloading,
     media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true,
     preview,
     split,
@@ -1277,7 +1290,7 @@ function fresh(input: ViewModelInput): ViewModel {
     settingsTab,
     settings,
     platform,
-    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : [], arcadiaBuilt(ui.theme?.id)),
+    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces, editor?.id) : [], arcadiaBuilt(ui.theme?.id)),
     newSpace,
   };
 }
@@ -1318,6 +1331,9 @@ const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, 
   archive: { title: 'Nothing here yet!', text: 'Hover your mouse over a tab and press the ', x: true, after: ' to archive it.' },
 };
 
+// The archive keeps this many (margin-core library/model/kept.rs ARCHIVE_CAP).
+const ARCHIVE_KEEPS = 200;
+
 /** The Library as the theme draws it (LibraryView): its rail, the section shown, its archived tabs by day. */
 export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = [], expanded = false): LibraryView {
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
@@ -1345,16 +1361,16 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
       items.push({ ...row, kind: 'archived', day: false });
     }
   }
-  const words = (w: { title: string, text: string, x?: boolean, after?: string }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '' });
+  const words = (w: { title: string, text: string, x?: boolean, after?: string, search?: boolean }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '', search: !!w.search });
   const empty = !LIBRARY_EMPTY[section] || (expanded && !isArchive) ? null
     : isArchive && groups.length ? null
-    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d` })
+    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d`, search: true })
     : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
     : words(LIBRARY_EMPTY[section]);
   return {
     open: !!ui?.open,
     shown: !!ui?.open || !!ui?.peek,
-    section,
+    section, label: LIBRARY_LABELS[section],
     sections: LIBRARY_SECTIONS.map(id => ({ id, label: LIBRARY_LABELS[id], active: id === section,
       extra: id === 'routing' || id === 'easels', routing: id === 'routing', easels: id === 'easels',
       media: id === 'media', downloads: id === 'downloads', spaces: id === 'spaces', boosts: id === 'boosts',
@@ -1364,6 +1380,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
+    note: isArchive && archive.length >= ARCHIVE_KEEPS && !filtered && !query.trim() ? `Margin keeps your last ${ARCHIVE_KEEPS} archived tabs.` : '',
+    editing: !!ui?.open && cards.some((c) => c.editing),
     wide: section === 'spaces',
     spaces: cards,
   };
@@ -1371,7 +1389,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
 
 // The Library's Spaces cards (Arc's space manager): each space's sidebar as it'd show in this window (its folders and
 // pins, its today's tabs), from the sidebar's own rules (shared/view.ts sidebar), only while the section is shown.
-function libraryCards(state: State, windowId: number | null, tabId: number | null, chips: { id: string, name: string, emoji: string, iconless: boolean, color: string, active: boolean, profile: string, hasProfile: boolean }[]): LibrarySpaceCard[] {
+function libraryCards(state: State, windowId: number | null, tabId: number | null, chips: { id: string, name: string, emoji: string, iconless: boolean, color: string, active: boolean, profile: string, hasProfile: boolean }[], edited?: string): LibrarySpaceCard[] {
   return chips.map((chip) => {
     const shown = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [windowId as number]: chip.id } } as State;
     const v = V.sidebar(shown, windowId, tabId, {});
@@ -1391,6 +1409,7 @@ function libraryCards(state: State, windowId: number | null, tabId: number | nul
       profile: chip.profile, hasProfile: chip.hasProfile,
       ground: colors.length > 1 ? `linear-gradient(180deg, ${colors.join(', ')})` : colors.length ? colors[0] : '',
       pinned, today, hasPinned: pinned.length > 0, hasToday: today.length > 0,
+      editing: chip.id === edited,
     };
   });
 }
@@ -1436,7 +1455,7 @@ function agoInWords(ts: number, now: number) {
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', folderIcon: 'Folder icon', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', folderIcon: 'Folder icon', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).

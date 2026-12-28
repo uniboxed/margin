@@ -30,6 +30,8 @@ export function installEditor(rt: Rt) {
     if (!space) return false;
     rt.behaviors.menus?.close();
     rt.behaviors.peek?.bringOut('edit');
+    // (The Library over the sidebar: edited on the space's card in its Spaces, else the Library goes.)
+    if (rt.ui.library?.open && rt.ui.library.section !== 'spaces') rt.behaviors.ends?.closeLibrary();
     focusName = true;
     rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', confirmDelete: false, fresh } });
     return true;
@@ -45,7 +47,7 @@ export function installEditor(rt: Rt) {
 
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (!rt.ui.editor || e.isComposing) return;
-    const inEditor = isEditorField(e.target) || !!view.rootElement()?.querySelector('m-editor')?.contains((e.target as Node));
+    const inEditor = isEditorField(e.target) || !!(e.target as Element).closest?.('m-editor');
     if (!inEditor) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'Enter' && isEditorField(e.target)) { e.preventDefault(); api.save(); }

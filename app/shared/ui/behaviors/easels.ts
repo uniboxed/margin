@@ -507,6 +507,11 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       e.preventDefault();
       (e.shiftKey ? redo : undo).click();
     }
+    // The drawing clicked last: gone with ⌫, let go with Escape (which closes the Easel after that).
+    const remove = e.key === 'Backspace' || e.key === 'Delete';
+    if (!picked || (!remove && e.key !== 'Escape') || ['TEXTAREA','INPUT','SELECT'].includes((e.target as Element).tagName)) return;
+    e.preventDefault();
+    if (remove) picked.erase(); else pick(null);
   };
   const instruments = (['draw', 'arrow', 'box', 'oval'] as const).map(tool => {
     const b = button({ draw: 'Draw', arrow: 'Arrow', box: 'Rectangle', oval: 'Oval' }[tool],
@@ -705,6 +710,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   stage.onpointerdown = e => {
     if (e.button !== 0 || gesture || !ground(e)) return;
     (shadow.activeElement as HTMLElement | null)?.blur();
+    pick(null);
     const p = local(e);
     if (drawing && room()) {
       checkpoint();
@@ -712,21 +718,33 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       const card: Card = { kind: 'ink', color, ...at(p), points: [0,0,1,1] };
       board!.cards.push(card);
       draw();
-      const path = world.querySelector('svg:last-child path')!;
+      const ink = world.lastElementChild!, path = ink.querySelector('.stroke')!;
       track(e, next => {
         const {x,y} = at(next);
         if (card.points.length >= 4096) return;
         if (tool === 'draw') card.points.push(clamp(x - card.x), clamp(y - card.y));
         else card.points = shape(tool, clamp(x - card.x), clamp(y - card.y));
         path.setAttribute('d', 'M' + card.points.join(' '));
-      }, changed);
+      }, () => { corner(ink, card); changed(); });
     } else if (!drawing) {
       const left = dx, top = dy;
       track(e, next => { dx = left + next.x - p.x; dy = top + next.y - p.y; transform(); });
     }
   };
+  function corner(ink: Element, card: Card) {
+    const { right, top } = extent([{ ...card, x: 0, y: 0 }]), x = ink.querySelector('button')!;
+    x.style.left = right + 'px';
+    x.style.top = top + 'px';
+  }
+  let picked: { card: Card, item: Element, erase: () => void } | null = null;
+  function pick(next: typeof picked) {
+    picked?.item.classList.remove('picked');
+    picked = next;
+    next?.item.classList.add('picked');
+  }
   function draw() {
     actions();
+    pick(null);
     world.replaceChildren();
     empty.hidden = !!board!.cards.length;
     for (const c of board!.cards) {
@@ -736,7 +754,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
         draw();
         changed();
       };
-      let item: HTMLElement | SVGSVGElement;
+      let item: HTMLElement;
       if (c.kind === 'ink') {
         const svg = doc.createElementNS(SVG, 'svg');
         const path = doc.createElementNS(SVG, 'path');
@@ -744,8 +762,11 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
         path.setAttribute('stroke', PEN[c.color]);
         path.setAttribute('d', 'M' + c.points.join(' '));
         svg.append(path);
-        svg.oncontextmenu = e => { e.preventDefault(); erase(); };
-        item = svg;
+        // Its X at its top right corner: under the pointer, or once it's clicked.
+        item = el('div', 'ink');
+        item.append(svg, button('Remove drawing', erase, 'close'));
+        corner(item, c);
+        item.oncontextmenu = e => e.preventDefault();
       } else if (c.kind === 'image') {
         const frame = el('figure');
         const img = el('img');
@@ -784,6 +805,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       item.onpointerdown = e => {
         if (e.button !== 0 || gesture || (e.target as Element).closest('button,textarea')) return;
         const p = at(local(e)), left = c.x, top = c.y;
+        pick(c.kind === 'ink' ? { card: c, item, erase } : null);
         let moved = false;
         track(e, next => {
           if (!moved) { moved = true; checkpoint(); }

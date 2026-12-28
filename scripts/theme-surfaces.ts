@@ -516,7 +516,7 @@ on('toolbar', 'toolbar-narrow', 'In a narrow window', { library: full, settings:
 on('toolbar', 'site-panel', 'The site’s panel', { library: full, settings: TOOLBAR, answers: tools }, PANEL, pressed('controls'));
 on('toolbar', 'site-extensions', 'The site’s extensions', { library: full, settings: TOOLBAR, answers: tools }, PANEL, async (s) => {
   await pressed('controls')(s);
-  await s.page.locator('m-site-panel button', { hasText: /Manage|Extensions/ }).first().click();
+  await s.page.locator('m-site-panel').getByRole('button', { name: 'Manage Extensions' }).click();
   await s.page.locator('m-site-panel', { hasText: 'Reading ruler' }).waitFor();
 });
 on('split', 'split-two', 'A split of two', { library: { full: true, split: 2 } }, 'window');

@@ -3763,6 +3763,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func push(_ json: String) {
         if json.hasPrefix(#"{"type":"pip"#), let pip = owner?.pip { return pip.push(json) }
         if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
+        // (A download link pressed in its page: Downloads', which has it offered here the first time.)
+        if json.hasPrefix(#"{"type":"downloadAsked""#) {
+            if owner?.downloads.asked() == true { push(#"{"type":"hostNote","kind":"downloads"}"#, kept: true) }
+            return
+        }
         push(json, kept: true)
     }
     // What the tests' list keeps of a push: a small one whole, as they read it (a toast, a peek, a note); a large one (a
@@ -4111,7 +4116,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return ["ok": true, "result": (payload["id"] as? String).flatMap { owner?.themePackage($0) } ?? ""]
         }
         if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
-        if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
+        if type == "downloads" { return ["ok": true, "result": await owner?.downloads.request(payload) ?? [:]] }
+        if type == "folderPrivacy" { Workspace.openFolderPrivacy(); return ["ok": true, "result": true] }
         if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
@@ -4540,6 +4546,15 @@ final class MarginWindows {
     var browser = "safari" // the engine hosted pages are in (Settings offers its features)
     // The quick windows' bars (QuickBar.swift): the core's pushes for them from any window go there.
     private(set) lazy var quickBars = QuickBars(pages: pages, harness: options.harness)
+    // The person's downloads folder and what's coming into it (Downloads.swift): one for every window. (A harness's: its
+    // own answers and no folder.)
+    private(set) lazy var downloads: Downloads = {
+        var o = Downloads.Options()
+        if options.harness { o.defaults = UserDefaults(suiteName: "margin-tests-downloads") ?? .standard; o.standard = nil }
+        let d = Downloads(options: o)
+        d.tell = { [weak self] message in if let json = jsonString(message) { self?.tell(json) } }
+        return d
+    }()
     /// The profiles' names told again to every window's page (they changed: MarginWindows.profiles).
     func tellProfiles() { for c in controllers { c.tellProfiles() } }
     /// The imported themes' index told again to every window's page (one stored, linked, unlinked or removed: Settings

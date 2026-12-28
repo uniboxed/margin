@@ -1040,10 +1040,13 @@ host. Immutable: rows that didn't change are the same objects.
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
   its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
-  `after`: Arc's archive button drawn between them, "press the ✕ to archive it"), else null, and `wide` with `spaces[]`
+  `after`: Arc's archive button drawn between them, "press the ✕ to archive it"; `search`: a search found nothing, draw a
+  button for `library.searchHistory`), else null, `label` (the section's name), `note` (a line for the end of a full
+  archive, or ''), `editing` (a space is being edited on its card: draw no `<m-editor>` in the sidebar then), and `wide` with `spaces[]`
   (Spaces: Arc's space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders
-  and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`; only while shown).
+  and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`, `editing` (draw an
+  `<m-editor>` on this card); only while shown).
 - `newSpace` (Arc's Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
   get; `space.color` is it meanwhile, so the sidebar is drawn in it), `hasProfiles`, `profile` (its name) and
   `profileId` (Margin.app's profiles of the space's browser, for its Profile menu) and `profileLabel` ("Profile: Work"), `canCreate` (a name typed) and
@@ -1145,7 +1148,13 @@ else is ignored and logged.
   Restart Safari, closed this way is answered "Not now").
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
-  then closes the Library); a row restores its tab with `archive.restore`.
+  then closes the Library); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
+  Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
+  `space.menu` (that space's menu, at your button), `today.clear` with the space's id, and `m-drag="space"` on what a
+  card is moved by: Margin moves the cards (`m-drag-space` on your root, `m-dragging` on the card) and asks for the order.
+- Downloads: put an empty `<div class="downloads-slot">` in your `.margin-sidebar` (a look that owns `sidebar`: right over `bottom`) and Margin draws its cards there, in your
+  `--fg`, `--muted`, `--field`, `--hover` and `--accent`; without one, a toast. `downloading` is null, or `part` (0 to 1) and
+  `unsure` (not known yet), for a mark on your Library button. You never get a file's name.
 - Arc's Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
   name, icon, colour and profile, and shown), `newSpace.theme` (made, then Edit Theme Color for it), `menu.open` with
   `profile` (its profiles' menu); its fields are `<input m-input="new-space-name">` and
@@ -1475,7 +1484,8 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `page-cards` | what stands in the page's place: Margin starting, a window to bring back, a slow browser, a pane that didn't open | block |
 | `picker` | Edit Theme Color, unless you draw it (`background-picker`, above) | block, arrangement |
 | `library-panels` | Easels, Link Routing and Boosts in the Library | block, arrangement |
-| `activity` | Media and Downloads | block |
+| `activity` | Media, Downloads and the pages visited (View History) | block |
+| `downloads` | the files coming in, at the foot of the sidebar (your `.downloads-slot`) | block |
 | `easels` | an Easel, and their gallery | block |
 | `boosts` | the Boost editor and gallery | block |
 | `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |

@@ -129,8 +129,8 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
 | the spaces | from x 41 to the `+`'s left; 34 tall |
 | `+` | sidebar width − 40, 32 × 32 |
 
-- Home's hover shows a rounded-square fill and Arc's latest download (a file's icon, name and age) above it: Margin
-  has no downloads, so the preview is one of the inert parts.
+- Home's hover shows a rounded-square fill and Arc's latest download (a file's icon, name and age) above it. Margin shows
+  a download as a card over the bottom bar instead, from its start to its end (decisions/2026-12-28-downloads-seen.md).
 - `+`'s hover: the same rounded-square fill.
 
 ## The space switcher (Arc's "dock")

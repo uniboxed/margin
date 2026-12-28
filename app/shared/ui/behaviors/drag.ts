@@ -92,7 +92,7 @@ export function installDrag(rt: Rt) {
     const hit = view.behaviorAt(target, 'm-drag');
     if (!hit) return;
     const row = rowOf(hit.el);
-    if (!row || row.kind === 'space') return; // spaces don't move (no handler for it)
+    if (!row || row.kind === 'space') return; // (a space's card: space-order.ts)
     // A control in the row (its close button): not a drag.
     const action = view.actionAt(target);
     // (A split's parts are what its row is pressed by.)

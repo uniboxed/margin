@@ -710,7 +710,7 @@ export function installSwipe(rt: Rt) {
     const done = () => {
       if (swiping !== s || s.token !== token) return;
       draw(s, to, false);
-      if (open && !s.libOpen) rt.behaviors.ends?.openLibrary();
+      if (open && !s.libOpen) rt.behaviors.ends?.openLibrary({ keys: !!curve });
       else if (!open && s.libOpen) rt.behaviors.ends?.closeLibrary();
       finish();
     };
@@ -951,6 +951,8 @@ export function installSwipe(rt: Rt) {
     // A switch while the Library or Create a Space is open (a key's: their chips can't be clicked then): they go, and
     // the space is drawn at once (false: the caller switches as without a slide), never taken for one of their settles.
     if (rt.ui.library?.open || rt.ui.newSpace) {
+      // (The space in front picked on its card: only the Library to slide away.)
+      if (target === rt.vm?.space?.id && !rt.ui.newSpace && slideLibrary(false)) return true;
       rt.behaviors.ends?.closeLibrary();
       rt.behaviors.ends?.cancelNewSpace();
       return false;

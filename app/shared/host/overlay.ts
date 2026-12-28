@@ -94,6 +94,8 @@ const notices = createAppNotices({
     // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
     // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
     if (kind === 'link-routed' && action === 'here') void host?.send('linkHere', {});
+    // The person's downloads shown from now on (Downloads.swift; macOS asks for the folder itself).
+    if (kind === 'downloads' && action === 'show') void host?.send('downloads', { allow: true });
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
 });
@@ -1868,6 +1870,9 @@ function onMessage(msg: any) {
     case 'gesture':
       if (!gestures.shown || gestures.shown.state === 'leaving' || gestures.shown.state === 'done') placeGesture(msg.tabId);
       gestures.push(msg);
+    // A download of the person's as the app sees it (Downloads.swift): coming in, done, or cancelled.
+    case 'download':
+      runtime?.download(msg.item);
       return;
     case 'toast':
       if (typeof msg.text === 'string' && msg.text) runtime?.showToast(msg.text);
@@ -1908,7 +1913,7 @@ function onMessage(msg: any) {
       runtime?.closeSiteControls();
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
       runtime?.closePalette();
-       (document.activeElement as any)?.blur?.();
+      letGo();
       return;
     case 'blur':
       leaveHover();
@@ -1920,7 +1925,7 @@ function onMessage(msg: any) {
       // (`focus` off), so no field shows focused while the keys go to the browser.
       // (The palette's close gives the focus back to what had it before: that lets go too.)
       runtime?.closePalette();
-       (document.activeElement as any)?.blur?.();
+      letGo();
       setKeys(false);
       return;
     case 'shown':
@@ -1945,6 +1950,7 @@ function onMessage(msg: any) {
       // browser: margin-core session/links.rs.)
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });
       // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
+      if (msg.kind === 'downloads') notices.say(msg.kind);
       if (msg.kind === 'default-browser') notices.say(msg.kind, { os: (host?.platform as any)?.os });
       return;
     case 'push':
@@ -1972,6 +1978,8 @@ const editable = (el: any) => {
   const field = el?.shadowRoot?.activeElement ?? el;
   return !!field && (field.localName === 'input' || field.localName === 'textarea' || field.localName === 'select' || field.isContentEditable || !!panelAt(el));
 };
+// What's focused lets go of the keys (one of Margin's private panels': the field inside it, which its host can't blur).
+const letGo = () => { const el = document.activeElement as HTMLElement | null; ((el && panelAt(el)?.activeElement as HTMLElement | null) ?? el)?.blur?.(); };
 let hasKeys = false;
 // A field that has the keys and is then taken out of the page (an editor closed, the launcher gone) fires no focusout
 // in WebKit, which left the app thinking a field of Margin's still had them (seen 2026-11-15 in the hosted e2e: a
@@ -1987,7 +1995,11 @@ let keysCheck = false;
 const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen || runtime?.paletteOpen);
 // (Settings' buttons, categories and rows too, reached with Tab: the keys stay for the whole page, not only its fields.)
 const inSettings = (el: any) => !!(el?.shadowRoot?.activeElement ?? el)?.closest?.('m-launcher')?.querySelector('m-settings');
-const stillHasKeys = () => editable(document.activeElement) || inSettings(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
+// (The Library opened by a press has them, a part of it with no field focused itself, its Spaces: until a press on the
+// page, which lets go of what's focused.)
+const inLibrary = (el: any) => !!runtime?.vm?.library?.open && !!el?.closest?.('.library');
+const inOwn = (el: any) => editable(el) || inSettings(el) || inLibrary(el);
+const stillHasKeys = () => inOwn(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;
   hasKeys = on;
@@ -2004,7 +2016,7 @@ const setKeys = (on: boolean) => {
   }
   void post('focus', { on }).catch(() => {});
 };
-document.addEventListener('focusin', (e) => { if (editable(e.target) || inSettings(e.target)) setKeys(true); });
+document.addEventListener('focusin', (e) => { if (inOwn(e.target)) setKeys(true); });
 document.addEventListener('focusout', (e) => {
   // Moving focus from item to item inside a menu keeps the keys throughout.
   if (runtime?.vm?.menu && (e.relatedTarget as Element | null)?.closest?.('m-menu')) return;

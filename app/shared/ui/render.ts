@@ -1600,7 +1600,9 @@ export class View {
   /** The input bound to `name` (m-input), if one is drawn. */
   input(name: string): HTMLInputElement | null {
     const root = this.rootElement();
-    const el = root?.querySelector(`input[m-input="${name}"]`);
+    // (Drawn twice: the one in sight. A look's own sidebar has a space editor too, behind the Library's Spaces.)
+    const all = [...(root?.querySelectorAll<HTMLElement>(`input[m-input="${name}"]`) ?? [])];
+    const el = all.length > 1 ? all.find((e) => e.getClientRects().length && e.ownerDocument.defaultView!.getComputedStyle(e).visibility !== 'hidden') ?? all[0] : all[0];
     return el && this.inputs.get(el) === name ? (el as HTMLInputElement) : null;
   }
 
