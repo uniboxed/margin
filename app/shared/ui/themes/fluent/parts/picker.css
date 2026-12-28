@@ -24,7 +24,7 @@
 /* The colour ring, how many colours beside it. */
 .fluent .w-spectrum { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 16px; align-items: center; }
 .fluent .w-spectrum m-picker-field { display: block; width: 168px; height: 168px; border-radius: 50%; }
-.fluent .w-spectrum [m-picker-empty] { padding: 0 24px; color: #1a1a1a; font: 400 12px/16px var(--k-font); text-align: center; }
+.fluent .w-spectrum [m-picker-empty] { padding: 0 24px; background: rgb(255 255 255 / 50%); color: #1a1a1a; font: 400 12px/16px var(--k-font); text-align: center; }
 .fluent .w-spectrum [m-knob] { border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%), 0 2px 4px rgb(0 0 0 / 26%); }
 .fluent .w-count { display: grid; grid-template-columns: 32px 32px; gap: 6px; }
 .fluent .w-count-word, .fluent .w-rule { grid-column: 1 / -1; }
