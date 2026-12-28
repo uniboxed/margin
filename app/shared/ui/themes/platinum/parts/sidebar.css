@@ -1,10 +1,10 @@
 /* The desktop's near side: the list's window, the player under it, the bottom edge across the window (looks/across.css). */
 .platinum .margin-sidebar {
   position: absolute; z-index: 1; top: 0; left: 0; width: min(var(--width), 100vw); height: 100%;
-  display: flex; flex-direction: column; gap: 6px; padding: var(--frame-inset) calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset);
+  display: flex; flex-direction: column; gap: 6px; padding: var(--o-gap) calc(var(--o-gap) + 6px) var(--o-gap) var(--o-gap);
   color: var(--o-ink); isolation: isolate;
 }
-.arcadia.platinum.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-bottom: calc(var(--k-foot) + var(--frame-inset)); }
+.arcadia.platinum.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-bottom: calc(var(--k-foot) + var(--o-gap)); }
 .platinum .pl-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .platinum .pl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
 .platinum .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--o-col); }
@@ -22,7 +22,7 @@
   background: repeating-linear-gradient(135deg, transparent 0 3.54px, var(--o-lo3) 3.54px 4.24px, transparent 4.24px 4.95px) 3px 3px / 11px 11px no-repeat, var(--o-face); box-shadow: var(--o-soft); }
 .platinum .pl-grow:hover { background-color: var(--o-hover); }
 .platinum .resizer { position: absolute; z-index: 2; top: 0; right: 4px; width: 10px; height: 100%; cursor: col-resize; touch-action: none; }
-.platinum .resizer::after { content: ""; position: absolute; top: var(--frame-inset); bottom: var(--frame-inset); left: 3px; width: 2px; background: repeating-linear-gradient(#ffffff 0 2px, #000000 2px 4px); opacity: 0; }
+.platinum .resizer::after { content: ""; position: absolute; top: var(--o-gap); bottom: var(--o-gap); left: 3px; width: 2px; background: repeating-linear-gradient(#ffffff 0 2px, #000000 2px 4px); opacity: 0; }
 .platinum .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 .platinum .downloads-slot { flex: none; }
@@ -68,7 +68,7 @@
 .arcadia.look.platinum.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .pl-body { visibility: hidden; height: 0; }
 
 /* ---- On the right: the two windows change places, the boxes keep their ends ---- */
-.arcadia.platinum[data-side="right"] .margin-sidebar { left: auto; right: 0; padding-left: calc(var(--frame-inset) + 6px); padding-right: var(--frame-inset); }
+.arcadia.platinum[data-side="right"] .margin-sidebar { left: auto; right: 0; padding-left: calc(var(--o-gap) + 6px); padding-right: var(--o-gap); }
 .arcadia.platinum[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 8px)); }
 .arcadia.platinum[data-side="right"] .resizer { right: auto; left: 4px; }
 .arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { left: 20px; right: 14px; }

@@ -23,7 +23,7 @@
     ".m-drop-into": "The spaces are in the bar: top.css has it",
     ".unsure": "The line of what's downloaded is drawn once, for the bar and for here: top.css has it",
     "prefers-reduced-motion": "The spaces and the line that moves are in top.css",
-    "[m-crowded]": "The spaces are in the bar, where they scroll and never shrink",
+    "[m-crowded]": "The spaces are in the bar: top.css has it",
     "[m-hover-hint]": "The spaces are in the bar: top.css has it",
     "[aria-expanded]": "Its + is a button of the bar's kind: top.css has the pressed state",
     "prefers-color-scheme": "The colors are written for light and dark at once, with light-dark()"
@@ -62,9 +62,6 @@
   },
   "space-editor": {
     ":disabled": "every push button's (look.css)"
-  },
-  "preview": {
-    ".bare": "A floating window has its title bar whatever the app below hides of its own: the card and its bar are the same with and without"
   },
   "page-toolbar": {
     "prefers-reduced-motion": "Nothing in it moves but Margin's own copied mark",

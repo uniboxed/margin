@@ -12,9 +12,11 @@
 .beos .margin-sidebar .address-tool:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l1); }
 .beos .margin-sidebar .address-tool:active { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
 .beos .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
-.arcadia.beos .margin-sidebar .address-tool svg.k-i { width: 18px; height: 18px; }
+.arcadia.beos .margin-sidebar .address-tool svg.k-i { width: 18px; height: 18px; opacity: 1; animation: none; }
 .beos .address-tool .b-site { width: 16px; height: 16px; border-radius: 3px; object-fit: contain; box-shadow: 0 0 0 1px var(--b-rim); }
 .beos .address-tool .b-site ~ svg { position: absolute; inset: 0; margin: auto; }
+/* (The tick once it's copied, the pages before.) */
+.arcadia.beos .address-tool:not([m-copied]) .k-off, .arcadia.beos .address-tool[m-copied] .k-i:not(.k-off, :only-of-type) { display: none; }
 .beos .address-tool:not(:hover, :focus-visible, [m-copied]) .b-site ~ svg, .beos .address-tool:is(:hover, :focus-visible, [m-copied]) .b-site { visibility: hidden; }
 /* (Margin's own buttons for the site, and the extensions' beside them: the field ends before them.) */
 .arcadia.beos[m-site-tools] .margin-sidebar .address { margin-right: calc(var(--tools-width) - 2px); }

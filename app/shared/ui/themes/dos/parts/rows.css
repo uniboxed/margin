@@ -1,0 +1,160 @@
+/* ---- The list ------------------------------------------------------------------------------------------------------------- */
+:where(.dos) .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:where(.dos) .tabs-section { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding: 20px 0; padding-bottom: 40px; }
+/* The section you're in keeps its name at the top while its rows go by under it. */
+:where(.dos) .tabs-section .sect { position: sticky; z-index: 2; top: 0; background: var(--d-paper); }
+.arcadia:where(.dos)[m-background] .tabs-section .sect { position: relative; }
+:where(.dos) .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 2px; pointer-events: none; }
+:where(.dos) .tab-scroller::before { content: ""; position: absolute; left: 0; width: 2px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--d-head); opacity: 0; }
+:where(.dos) .tab-scroller[m-scrolling]::before { opacity: 1; }
+:where(.dos) .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, :where(.dos) .m-swipe-ghost .tab-scroller { display: none; }
+/* The way back to the current tab stands in the lines above and below the list, so it covers no name. */
+.arcadia.dos .scroll-jump { position: absolute; z-index: 4; left: round(down, 50%, 9px); width: 27px; height: 20px; margin: 0; padding: 0; border: 0; background: var(--d-paper); color: var(--d-line); font: inherit; text-align: left; }
+:where(.dos) .scroll-jump > b { color: var(--d-sign); font: inherit; }
+:where(.dos) .scroll-jump.up { top: 0; }
+:where(.dos) .scroll-jump.down { top: 100%; }
+.arcadia.dos .scroll-jump:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .scroll-jump:is(:hover, :focus-visible) > b { color: inherit; }
+.arcadia.dos :is(.scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump) { display: none; }
+
+:where(.dos) .pins:not(.expanded), :where(.dos) .pins:not(.has) { display: none; }
+:where(.dos) .pins, :where(.dos) .tabs { position: relative; display: flex; flex-direction: column; margin: 0 2px; }
+.arcadia:where(.dos)[m-starting] .tabs::after { content: ""; flex: none; height: 60px; margin: 0 9px 0 10px; background: repeating-linear-gradient(var(--d-off) 0 1px, transparent 0 20px) 0 9px; }
+
+:where(.dos) button.sect-name:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) button.sect-name:active { background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .sect-name[aria-expanded="true"] > .shut { display: none; }
+:where(.dos) .clear { flex: none; display: none; height: 20px; margin: 0 11px 0 0; padding: 0; border: 0; background: none; color: var(--d-line); font: inherit; white-space: nowrap; }
+:where(.dos) .margin-sidebar:hover .clear, :where(.dos).m-dragging .clear, :where(.dos) .clear:focus-visible { display: block; }
+:where(.dos).m-dragging .clear { pointer-events: none; }
+:where(.dos) .clear:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .clear:active { background: var(--d-press); color: var(--d-press-ink); }
+
+/* ---- Rows ------------------------------------------------------------------------------------------------------------------ */
+/* One row of the screen: the picture in its second and third cells, the name from the fifth. What a row is, its one bar
+   says: bright for the page in front, dark for the pointer, turned round while it's pressed. */
+:where(.dos) .tab, :where(.dos) .pin, :where(.dos) .new-tab-row, :where(.dos) .folder {
+  --sig: var(--d-head); --soft: var(--d-dim); --tree: var(--d-line);
+  position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: var(--k-row); padding: 0 9px 0 10px;
+  color: var(--d-ink); text-decoration: none; white-space: nowrap; cursor: default; outline: 0;
+}
+:where(.dos) .margin-sidebar .title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) :is(.tab, .pin, .split-pane-btn) > .avatar.avatar.avatar { margin-right: calc(10px - var(--over, 0px)); }
+:where(.dos) :is(.tab, .pin):is(.asleep, .away) { color: var(--d-dim); }
+:where(.dos) :is(.tab, .pin, .new-tab-row).behind { color: var(--d-strong); }
+:where(.dos) :is(.tab, .pin)[m-selected] { color: var(--d-many); }
+:where(.dos) :is(.tab, .pin, .new-tab-row, .folder):is(:hover, :focus-visible) { --sig: currentColor; --soft: currentColor; --tree: currentColor; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) :is(.tab, .pin, .new-tab-row, .folder):is(.m-pressed, :active) { --sig: currentColor; --soft: currentColor; --tree: currentColor; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) :is(.tab, .pin, .new-tab-row).active { --sig: currentColor; --soft: currentColor; --tree: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) :is(.tab, .pin).active[m-selected] { background: var(--d-many); color: var(--d-paper); }
+.arcadia.dos .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn):focus-visible { box-shadow: none; }
+/* Reached by keys: the dark bar with a pointer at each end. */
+:where(.dos) :is(.tab, .pin, .new-tab-row, .folder):focus-visible::before {
+  content: ""; position: absolute; inset: 0 1px; background: currentColor; pointer-events: none;
+  clip-path: polygon(0 5px, 5px 10px, 0 15px, 0 10px, 100% 10px, 100% 15px, calc(100% - 5px) 10px, 100% 5px, 100% 10px, 0 10px);
+}
+
+/* Asleep: every other dot of its picture is gone. */
+:where(.dos) :is(.tab, .pin, .split-pane-btn).asleep > .avatar { -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+/* Loading: | / - \ in turn, in the picture's place, so the name stays where it is. */
+:where(.dos) .spin { flex: none; width: 9px; height: 20px; margin: 0 17px 0 0; overflow: hidden; color: var(--sig); }
+:where(.dos) .busy > .avatar.avatar.avatar { display: none; }
+:where(.dos) .spin > i { display: block; width: 36px; animation: dos-spin 480ms steps(4) infinite; }
+@keyframes dos-spin { to { transform: translateX(-36px); } }
+@media (prefers-reduced-motion: reduce) { :where(.dos) .spin > i { animation: none; } }
+
+:where(.dos) .margin-sidebar .row-sound { flex: none; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--sig); }
+.arcadia.dos .margin-sidebar .row-sound svg.k-i, .arcadia.dos .margin-sidebar .mini-volume svg.k-i { width: 16px; height: 16px; margin: 2px 0 0 -3px; }
+:where(.dos) .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .row-sound:not(.muted) .k-off, :where(.dos) .row-sound.muted .k-i:not(.k-off) { display: none; }
+:where(.dos) :is(.tab, .pin).muted > .row-sound { color: var(--soft); }
+
+/* `[x]` at the end of the row under the pointer; the name gets shorter, nothing moves. */
+:where(.dos) .icon { flex: none; display: none; width: 27px; height: 20px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+:where(.dos) :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { display: block; }
+:where(.dos) .icon:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .icon:active { background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) .m-renaming[contenteditable][contenteditable] ~ .icon { display: none !important; }
+
+/* + New Tab, its key at the end. */
+:where(.dos) .new-tab-row > .plus { flex: none; width: 26px; }
+:where(.dos) .new-tab-row > .key { flex: none; margin-left: 9px; color: var(--soft); }
+
+/* Folders are directories: a white name, an arrow, and what they are at the end. (No room for both: the name.) */
+:where(.dos) .pins > .folder:not(:hover, :focus-visible, .m-pressed) { color: var(--d-strong); }
+:where(.dos) .folder-toggle { flex: 1; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; overflow: hidden; }
+.arcadia.dos .folder .folder-icon { flex: none; position: static; width: 26px; height: 20px; margin: 0; color: var(--sig); }
+.arcadia.dos .folder .folder-mark { flex: none; position: static; width: 14px; height: 20px; margin: 0 4px 0 -18px; clip-path: none; transform: none; background: none; color: inherit; overflow: hidden; font-size: 11px; line-height: 20px; }
+:where(.dos) .folder-toggle > .title { flex: 1 1 auto; max-width: calc(100% - 26px); }
+:where(.dos) .subdir { flex: none; margin-left: 9px; color: light-dark(var(--d-dim), var(--d-ink)); }
+:where(.dos) .folder:is(:hover, :focus-visible, .m-pressed, :active) .subdir { color: inherit; }
+:where(.dos) .folder:not(.open) .is-open, :where(.dos) .folder.open .is-shut { display: none; }
+
+/* What's in one hangs from it on the lines of a directory tree, as a tab does under the tab it came from. */
+:where(.dos) .pins :is(.pin, .folder):not([style*="--depth: 0"]) { padding-left: calc(10px + min(var(--depth, 0) * 18px, 40%)); }
+:where(.dos) .child-tab { padding-left: calc(10px + min(var(--tab-depth, 1) * 18px, 40%)); }
+:where(.dos) :is(.pin.nested, .child-tab)::after {
+  content: ""; position: absolute; top: -10px; left: calc(min(var(--depth, var(--tab-depth, 1)) * 18px, 40%) - 6px); width: 15px; height: 20px; pointer-events: none;
+  background: linear-gradient(var(--tree), var(--tree)) 0 0 / 2px 20px no-repeat, linear-gradient(var(--tree), var(--tree)) 0 19px / 15px 1px no-repeat;
+}
+:where(.dos) .folder + .pin.nested::after, :where(.dos) .tab:not(.child-tab) + .child-tab::after { top: 0; height: 10px; background-size: 2px 10px, 15px 1px; background-position: 0 0, 0 9px; }
+:where(.dos) .folder.m-drag-ghost::after, :where(.dos) .m-drag-ghost:is(.pin.nested, .child-tab)::after { content: none; }
+
+/* A pin away from its address: a slash after its picture, and the picture is the way back. */
+:where(.dos) .pin.drifted > .avatar.avatar.avatar { position: relative; z-index: 1; margin-right: calc(1px - var(--over, 0px)); pointer-events: none; }
+:where(.dos) .pin > .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 36px; margin: 0; padding: 0; border: 0; background: none; }
+:where(.dos) .pin > .pin-home:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); }
+:where(.dos) .pin-slash { flex: none; width: 9px; color: var(--sig); }
+:where(.dos) .pin.drifted > .title { margin-left: 0; }
+:where(.dos) .pin-hint { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { display: block; flex: 1; }
+:where(.dos) .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon) { display: none; }
+:where(.dos) .pin-hint .apart, .arcadia:where(.dos)[m-command] .pin-hint .back { display: none; }
+.arcadia:where(.dos)[m-command] .pin-hint .apart { display: inline; }
+
+/* A split: halves of one row, a line between them, the bar on the half in use. */
+:where(.dos) .split-row { position: relative; flex: none; display: flex; height: var(--k-row); color: var(--d-ink); }
+:where(.dos) .split-pane-btn {
+  --sig: var(--d-head); --soft: var(--d-dim);
+  position: relative; flex: 0 0 round(down, (100% - 9px) / 2, 9px); min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: var(--k-row); padding: 0 0 0 10px;
+  color: inherit; white-space: nowrap; container-type: inline-size; outline: 0;
+}
+:where(.dos) .split-pane-btn:first-child:nth-last-child(3), :where(.dos) .split-pane-btn:first-child:nth-last-child(3) ~ .split-pane-btn { flex-basis: round(down, (100% - 18px) / 3, 9px); }
+:where(.dos) .split-pane-btn:first-child:nth-last-child(4), :where(.dos) .split-pane-btn:first-child:nth-last-child(4) ~ .split-pane-btn { flex-basis: round(down, (100% - 27px) / 4, 9px); }
+:where(.dos) .split-pane-btn + .split-pane-btn { margin-left: 9px; }
+:where(.dos) .split-row > .split-pane-btn:last-child { flex: 1 1 0; }
+:where(.dos) .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; top: 0; bottom: 0; left: -6px; width: 2px; background: var(--d-line); pointer-events: none; }
+:where(.dos) .split-pane-btn.asleep { color: var(--d-dim); }
+:where(.dos) .split-pane-btn:is(:hover, :focus-visible) { --sig: currentColor; --soft: currentColor; background: var(--d-hov); color: var(--d-hov-ink); }
+:where(.dos) .split-pane-btn:active { --sig: currentColor; background: var(--d-press); color: var(--d-press-ink); }
+:where(.dos) .split-row.active > .split-pane-btn { color: var(--d-strong); }
+:where(.dos) .split-row.active > .split-pane-btn:is(:hover, :focus-visible) { color: var(--d-hov-ink); }
+:where(.dos) .split-row.active > .split-pane-btn.active { --sig: currentColor; --soft: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
+:where(.dos) .split-pane-btn > .apart, .arcadia:where(.dos)[m-option] .split-pane-btn > .close { display: none; }
+:where(.dos) .split-pane-btn > .icon { margin-left: 0; }
+:where(.dos) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close, .arcadia:where(.dos)[m-option] .split-pane-btn:is(:hover, :focus-visible) > .apart { display: block; }
+.arcadia:where(.dos)[m-option] .split-pane-btn:is(:hover, :focus-visible) > .close { display: none; }
+@container (max-width: 62px) {
+  :where(.dos) .split-pane-btn > .title { display: none; }
+  :where(.dos) .split-pane-btn:is(:hover, :focus-visible) > :is(.avatar, .row-sound) { display: none; }
+}
+
+/* ---- Moving a row: where it lands is a yellow line with an arrow at each end --------------------------------------------------- */
+:where(.dos) .m-drag-ghost:is(.tab, .pin, .folder, .split-row, .favorite-tile) { background: var(--d-press); color: var(--d-press-ink); box-shadow: none; will-change: transform; }
+:where(.dos) .m-drag-ghost .icon, .arcadia:where(.dos).m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { display: none; }
+.arcadia:where(.dos).m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-pane-btn):hover:not(.active, .m-drag-ghost) { background: none; color: var(--d-ink); }
+.arcadia.dos .margin-sidebar :is(.m-drop-before, .m-drop-after, .pins.m-drop-end):is(.m-drop-before)::before,
+.arcadia.dos .margin-sidebar .m-drop-after::after, .arcadia.dos .margin-sidebar .pins.m-drop-end::after {
+  content: ""; position: absolute; z-index: 5; left: 0; right: 0; top: auto; width: auto; height: 9px; background: var(--d-many); pointer-events: none;
+  clip-path: polygon(0 0, 5px 4px, calc(100% - 5px) 4px, 100% 0, 100% 9px, calc(100% - 5px) 5px, 5px 5px, 0 9px);
+}
+.arcadia.dos .margin-sidebar .m-drop-before::before { top: -5px; }
+.arcadia.dos .margin-sidebar .m-drop-after::after, .arcadia.dos .margin-sidebar .pins.m-drop-end::after { bottom: -5px; }
+.arcadia.dos .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.dos .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -6px; right: auto; width: 2px; height: auto; clip-path: none; }
+.arcadia.dos .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -6px; }
+.arcadia.dos .margin-sidebar .folder.m-drop-into { --sig: currentColor; background: var(--d-many); color: var(--d-many-ink); box-shadow: none; }
+.arcadia.dos .margin-sidebar .tabs.m-drop-into { border-radius: 0; box-shadow: 0 0 0 2px var(--d-many); }
+:where(.dos) .drop-hint { display: none; }
+.arcadia:where(.dos).m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: 20px; background: var(--d-hov); color: var(--d-hov-ink); }
+.arcadia:where(.dos).m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; padding: 0 36px; }
+@media (prefers-contrast: more) { :where(.dos) :is(.tab, .pin).active { outline: 2px solid var(--d-strong); outline-offset: -2px; } }

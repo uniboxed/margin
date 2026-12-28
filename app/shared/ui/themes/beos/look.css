@@ -40,10 +40,11 @@
   --b-grip: radial-gradient(circle at 1px 1px, var(--b-l3) 1px, transparent 1.2px) 0 0 / 4px 4px;
 
   /* A cross, what's on; the triangle at a pop-up's end. */
-  --b-cross: linear-gradient(45deg, transparent 43%, var(--k-accent) 43% 57%, transparent 57%) center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 43%, var(--k-accent) 43% 57%, transparent 57%) center / 8px 8px no-repeat;
+  --b-mark: var(--accent);
+  --b-cross: linear-gradient(45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 43%, var(--b-mark) 43% 57%, transparent 57%) center / 8px 8px no-repeat;
 
   --k-own: 0%;
-  --k-accent: light-dark(#1b528c, #8fbdf2);
+  --k-accent: light-dark(#314e8d, #95bbf5);
   --k-fg: var(--b-ink); --k-muted: var(--b-dim); --k-line: var(--b-l1);
   --k-hover: var(--b-face); --k-press: var(--b-l2);
   --k-active: var(--b-tab); --k-active-fg: var(--b-tab-ink); --k-active-shadow: var(--b-front);
@@ -57,7 +58,7 @@
   --k-size: 13px; --k-weight: 400; --k-active-weight: 700; --k-mark: 18px; --k-mark-s: 14px; --k-icon: 16px;
 
   --own-paper: var(--b-panel); --own-ink: var(--b-ink); --own-surface: var(--b-doc); --own-line: var(--b-l1); --own-lift: var(--b-frame);
-  --own-key: var(--k-accent); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid var(--b-l3); --own-font: var(--k-font);
+  --own-key: var(--b-mark); --own-on-key: light-dark(#ffffff, #000000); --own-r: 0px; --own-edge: 1px solid var(--b-l3); --own-font: var(--k-font);
   --own-button: var(--b-face); --own-on-button: var(--b-ink); --own-main: var(--b-face); --own-on-main: var(--b-ink); --own-button-r: 1px; --own-button-edge: 0 solid;
   --own-bar: #ffcb00; --own-on-bar: #000000; --own-hi: var(--b-shine); --own-lo: var(--b-l3);
   --drop: var(--b-focus);
@@ -67,6 +68,9 @@
 }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.beos {
+    /* The accent chosen: a mark deep enough on light panels and light enough on dark ones, and what has the keys in more of it. */
+    --b-mark: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .76) c h));
+    --b-focus: light-dark(oklch(from var(--accent) min(l, .45) calc(c * 2.6) h), oklch(from var(--accent) clamp(.7, calc(l - .065), .82) calc(c * 1.6) h));
     --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
     --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
     /* (More of its color, as chosen for the theme: stronger, never lighter.) */
@@ -92,7 +96,7 @@
 /* A tab: over the frame's two outer lines, its own lower line the panel's gray, so nothing is between them. */
 .beos .b-tab {
   position: absolute; z-index: 1; left: 0; top: 0; display: flex; align-items: center; max-width: calc(100% - 40px); height: 25px; padding: 0 8px 1px 6px;
-  background: linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px, linear-gradient(var(--b-tab), var(--b-tab)) no-repeat 0 0 / 100% 24px;
+  background: linear-gradient(var(--b-tab), var(--b-tab)) no-repeat 0 0 / 100% 24px, linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px;
   box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo);
   color: var(--b-tab-ink); font: 700 13px/24px var(--k-font);
 }
@@ -143,8 +147,8 @@
 .beos .b-group > .b-title { position: absolute; left: 9px; top: -9px; padding: 0 5px; background: var(--b-panel); font: 700 12px/18px var(--k-font); }
 .beos .b-etch { height: 2px; border-top: 1px solid var(--b-etch); background: var(--b-etch-lit); }
 /* Something under way: a pole whose stripes slide inside it. */
-.beos .b-pole { position: relative; display: block; height: 9px; overflow: hidden; background: var(--b-status); box-shadow: inset 0 0 0 1px var(--b-l4); }
-.beos .b-pole::before { content: ""; position: absolute; inset: 1px 1px 1px -21px; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: beos-pole 900ms linear infinite; }
+.beos .b-pole { position: relative; display: block; box-sizing: border-box; height: 9px; overflow: hidden; border: 1px solid var(--b-l4); background: var(--b-status); }
+.beos .b-pole::before { content: ""; position: absolute; inset: 0 0 0 -20px; background: repeating-linear-gradient(-45deg, var(--b-status) 0 7px, var(--b-status-lit) 7px 14px); animation: beos-pole 900ms linear infinite; }
 @keyframes beos-pole { to { transform: translateX(19.8px); } }
 @media (prefers-reduced-motion: reduce) { .beos .b-pole::before { animation: none; } }
 
@@ -193,7 +197,7 @@
   .ui-window { padding: 0 5px 5px; border: 0; background: linear-gradient(var(--b-panel), var(--b-panel)) 0 24px no-repeat; box-shadow: none; color: var(--b-ink); font: 12px/16px var(--k-font); }
   .ui-window::before { content: ""; position: absolute; z-index: 3; inset: 24px 0 0; box-shadow: var(--b-frame); pointer-events: none; }
   .ui-bar { position: relative; display: flex; align-items: center; gap: 7px; min-height: 64px; padding: 29px 9px 0; border: 0; background: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); letter-spacing: 0; }
-  .ui-title { position: absolute; z-index: 4; left: -5px; top: 0; box-sizing: border-box; max-width: calc(100% - 30px); height: 25px; margin: 0; padding: 0 22px 1px 42px; overflow: hidden; background: linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px, var(--b-tab); box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); font: 700 13px/25px var(--k-font); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; }
+  .ui-title { position: absolute; z-index: 4; left: -5px; top: 0; box-sizing: border-box; max-width: calc(100% - 30px); height: 25px; margin: 0; padding: 0 22px 1px 42px; overflow: hidden; background: linear-gradient(var(--b-tab), var(--b-tab)) no-repeat 0 0 / 100% 24px, linear-gradient(var(--b-panel), var(--b-panel)) no-repeat 1px 100% / calc(100% - 3px) 1px; box-shadow: inset 1px 1px 0 var(--b-l2), inset -1px 0 0 var(--b-l4), inset 2px 2px 0 var(--b-tab-hi), inset -2px 0 0 var(--b-tab-lo); color: var(--b-tab-ink); font: 700 13px/25px var(--k-font); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; }
   .ui-close { position: absolute; z-index: 5; left: 3px; top: 5px; display: grid; place-content: center; width: 14px; height: 14px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px solid; border-color: var(--b-x-line) var(--b-x-lit) var(--b-x-lit) var(--b-x-line); background: linear-gradient(135deg, var(--b-x-a), var(--b-x-b) 52%, var(--b-x-c)); box-shadow: inset 1px 1px 0 var(--b-x-lit), inset -1px -1px 0 var(--b-x-line); color: #000; }
   .ui-close::before { content: ""; position: absolute; inset: -6px; }
   .ui-close svg { width: 8px; height: 8px; stroke-width: 3; opacity: 0; }

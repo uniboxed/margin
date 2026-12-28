@@ -1,10 +1,4 @@
-Icons, from Carbon Icons 11.94.0, fetched once on 2026-12-26 (npm package
-@carbon/icons). Margin never fetches them at run time: icons.svg holds the
-ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: one thin line with square ends and sharp corners,
+its small marks squares. None is copied from Carbon's own set.
 
-https://github.com/carbon-design-system/carbon
-
-Drawn for Margin instead: folder-open, tabs, window, layout, split, space-new,
-columns, rows, main, stacked.
-
-Licence (Apache License 2.0): LICENSE-CarbonIcons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

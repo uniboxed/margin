@@ -21,13 +21,13 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   material: { strip: true, cards: true },
   pixel: { cards: true },
   blocks: { lid: true, cards: true },
-  crowd: { sites: true },
+  crowd: { strip: true, sites: true },
   fluent: { strip: true, foot: true },
   adwaita: { bar: true, title: true, rows: true, names: true },
-  carbon: { bar: true, title: true, rows: true, names: true },
+  carbon: { strip: true, cards: true },
   shadcn: { bar: true, title: true, names: true },
   'one-ui': { foot: true, lid: true, cards: true },
-  dots: { title: true, cards: true },
+  dots: { cards: true },
   metro: { title: true },
   aqua: { strip: true, foot: true, cards: true, lozenge: true },
   aero: { strip: true, foot: true, rows: true, names: true, cards: true },
@@ -38,9 +38,9 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   plasma: { strip: true, foot: true, cards: true },
   platinum: { foot: true, lid: true, names: true, cards: true },
   macintosh: { strip: true, lid: true, cards: true },
-  nextstep: { cards: true },
+  nextstep: { side: true, lid: true, cards: true },
   beos: { cards: true },
-  dos: { cards: true },
+  dos: { strip: true, foot: true, lid: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

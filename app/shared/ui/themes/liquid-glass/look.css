@@ -1,8 +1,8 @@
-/* Liquid Glass: macOS's own glass (macOS 26 and later) on Arcadia's window (looks/base.css). The sidebar is one floating
-   panel of glass over a soft light in the space's colour, the page a card beside it with the same corner; the buttons, the
-   address and the spaces are glass capsules on the panel; menus, the command bar and dialogs are glass of their own.
+/* Liquid Glass (DESIGN.md): the space's light under the whole window, one floating panel of glass over it, and on the panel
+   a few clear capsules the list goes out under. Its parts are in parts/; here are its tokens, in both modes, the light, the
+   panel, and the glass itself.
 
-   Two looks from one sheet: first drawn plain (translucent fills, hairlines, soft shadows: every browser and the tests),
+   Two looks from one sheet: first drawn plain (translucent fills, bright rims, soft shadows: every browser and the tests),
    then, where the web view has the system's materials (theme.json systemMaterials), the block at the end puts the real glass
    in their place. Few glass layers, never one per row; and nothing reaches past a glass element's box (it grows to cover
    all of it). */
@@ -16,72 +16,91 @@
   /* Buttons and what's chosen: the Mac's accent. */
   --k-accent: #007aff;
   --k-own: 0%;
-  --k-fg: light-dark(rgb(0 0 0 / 86%), rgb(255 255 255 / 93%));
-  --k-muted: light-dark(rgb(0 0 0 / 56%), rgb(255 255 255 / 62%));
-  --k-hover: light-dark(rgb(0 0 0 / 5.5%), rgb(255 255 255 / 8%));
-  --k-press: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 14%));
-  --k-active: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 17%));
-  --k-active-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)), 0 1px 3px light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 30%));
-  --k-behind: light-dark(rgb(255 255 255 / 42%), rgb(255 255 255 / 9%));
-  --k-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 13%));
-  --k-field: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
-  --k-field-hover: light-dark(rgb(255 255 255 / 74%), rgb(255 255 255 / 14%));
-  --k-surface: light-dark(#f9f9fc, #2a2a30);
+  --k-fg: light-dark(rgb(0 0 0 / 87%), rgb(255 255 255 / 94%));
+  --k-muted: light-dark(rgb(0 0 0 / 64%), rgb(255 255 255 / 70%));
+  --k-hover: light-dark(rgb(0 0 0 / 5.5%), rgb(255 255 255 / 9%));
+  --k-press: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 15%));
+  /* The lens: what's in front, a clear drop on the panel. */
+  --k-active: light-dark(rgb(255 255 255 / 86%), rgb(255 255 255 / 19%));
+  --k-active-shadow: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 26%)), inset 0 0 0 .5px light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 12%)), 0 0 0 .5px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 34%)), 0 2px 7px light-dark(rgb(0 0 0 / 11%), rgb(0 0 0 / 26%));
+  --k-behind: light-dark(rgb(255 255 255 / 42%), rgb(255 255 255 / 10%));
+  --k-line: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 14%));
+  --k-field: light-dark(rgb(255 255 255 / 54%), rgb(255 255 255 / 10%));
+  --k-field-hover: light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 16%));
+  /* What floats, and a page of Margin's own. */
+  --k-surface: light-dark(#f8f8fb, #2b2b31);
   --k-surface-fg: light-dark(#1d1d1f, #f5f5f7);
-  --k-surface-muted: light-dark(rgb(0 0 0 / 55%), rgb(255 255 255 / 60%));
-  --k-surface-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%));
-  --k-shadow: 0 2px 6px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%)), 0 18px 60px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%));
-  --k-select: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%));
-  --k-page: light-dark(#f8f8fa, #18191c);
-  --k-page-card: light-dark(#fff, #26272b);
+  --k-surface-muted: light-dark(rgb(0 0 0 / 62%), rgb(255 255 255 / 66%));
+  --k-surface-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 15%));
+  --k-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 70%)), 0 3px 9px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 28%)), 0 18px 48px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 46%));
+  --k-select: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 11%));
+  --k-page: light-dark(#f5f5f8, #18191c);
+  --k-page-card: light-dark(#ffffff, #27282d);
+  /* Sizes: corners go in steps from the panel's 22, each its own distance in. */
   --k-row: 32px;
   --k-gap: 2px;
   --k-r: 11px;
-  --k-r-field: 13px;
-  --k-switch: 40px;
-  --k-switch-h: 20px;
-  --k-knob: 24px;
-  --k-knob-h: 16px;
+  --k-r-field: 14px;
   --k-r-card: 18px;
   --k-size: 13px;
   --k-weight: 450;
-  --k-active-weight: 550;
+  --k-active-weight: 590;
   --k-row-pad: 10px;
-  --k-tile: 40px;
-  --k-tile-gap: 6px;
-  --k-fav-end: 6px;
-  --k-fav-gap: 2px;
-  --k-title-room: 40px;
-  --k-mark: 19px;
-  --k-mark-s: 15px;
-  /* The panel: 8 px in from the window and from the page; what's in it 10 px in from its edge. */
+  --k-icon: 17px;
+  --k-icon-gap: 9px;
+  --k-tile: 44px;
+  --k-mark: 18px;
+  --k-mark-s: 14px;
   --panel-in: 8px;
   --panel-r: 22px;
-  --pad: 18px; --buttons-top: 17px;
+  --pad: 18px;
+  --buttons-top: 17px;
   --frame-radius: 18px;
   --float-inset: 8px;
-  --float-radius: var(--panel-r);
-  --panel-fill: light-dark(rgb(255 255 255 / 50%), rgb(38 38 44 / 56%));
-  --panel-edge: inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 15%)), inset 0 1px 0 light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 16%)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 50%));
-  --panel-shadow: 0 1px 1.5px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 30%)), 0 2px 7px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 34%));
-  --capsule-edge: inset 0 0 0 0.5px light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 11%)), inset 0 1px 0 light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%));
-  /* The light behind the panel: the space's colour and two neighbours of it. */
+  --float-radius: 22px;
+  /* How far the list goes on under the glass at its two ends. */
+  --under: 26px;
+  --panel-fill: light-dark(rgb(255 255 255 / 52%), rgb(36 37 43 / 58%));
+  --panel-edge: inset 0 0 0 .5px light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 15%)), inset 0 1px 0 light-dark(rgb(255 255 255 / 92%), rgb(255 255 255 / 20%)), 0 0 0 .5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 55%));
+  --panel-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 30%)), 0 4px 14px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 32%));
+  /* A capsule of clear glass: lighter at the top, a bright rim, a little shadow of its own. */
+  --glass: linear-gradient(light-dark(rgb(255 255 255 / 68%), rgb(255 255 255 / 15%)), light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 9%)));
+  --glass-edge: inset 0 1px 0 light-dark(rgb(255 255 255 / 95%), rgb(255 255 255 / 24%)), inset 0 0 0 .5px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 12%)), 0 0 0 .5px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 40%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 24%));
+  /* A floating card, plain; its rim. */
+  --sheet: light-dark(#f8f8fb, #2b2b31);
+  --rim: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 20%)), inset 0 0 0 .5px light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 13%));
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+  --blue: color-mix(in srgb, var(--accent) 88%, #000000);
+  --on-blue: #ffffff;
+  --danger: light-dark(#c4162a, #ff7b74);
+  --spring: linear(0, .171, .461, .704, .863, .951, .992, 1.007, 1.009, 1.007, 1.005, 1.003, 1);
+  /* The light: the space's colour and two neighbours of it. */
   --light-b: var(--space-shown);
   --light-c: var(--space-shown);
   --glow-a: light-dark(color-mix(in srgb, var(--space-shown) 74%, #fff), color-mix(in srgb, var(--space-shown) 62%, #06060a));
   --glow-b: light-dark(color-mix(in srgb, var(--light-b) 58%, #fff), color-mix(in srgb, var(--light-b) 50%, #06060a));
   --glow-c: light-dark(color-mix(in srgb, var(--light-c) 66%, #fff), color-mix(in srgb, var(--light-c) 56%, #06060a));
+  /* The window's lights: the Mac's three, each with some of the space's colour in it. */
+  --red: color-mix(in oklab, #ff5b52 84%, var(--space-shown));
+  --yellow: color-mix(in oklab, #fdb92c 84%, var(--space-shown));
+  --green: color-mix(in oklab, #2fc248 84%, var(--space-shown));
 }
 @supports (color: AccentColor) {
   .arcadia.liquid-glass { --k-accent: AccentColor; }
 }
 @supports (color: oklch(from red l c h)) {
-  .arcadia.liquid-glass { --light-b: oklch(from var(--space-shown) l c calc(h + 42)); --light-c: oklch(from var(--space-shown) l c calc(h - 36)); }
+  .arcadia.liquid-glass {
+    --light-b: oklch(from var(--space-shown) l c calc(h + 42));
+    --light-c: oklch(from var(--space-shown) l c calc(h - 36));
+    /* (White reads on it whatever the accent: greens, light to the eye, are taken further down.) */
+    --blue: oklch(from var(--accent) min(l, .565 - .042 * max(0, cos((h - 165) * 1deg))) c h);
+  }
 }
 
 /* The light and the panel, under a docked sidebar (its own box is clear, so a slide between spaces can be cut to the
    panel); the panel out over the page is the sidebar's own. */
-.liquid-glass .look-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); pointer-events: none; }
+/* (Cut where the page begins: the panel's soft shadow is wider than the gap, and nothing is painted over the page.) */
+.liquid-glass .look-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); overflow: clip; pointer-events: none; }
 .liquid-glass .look-ground::before {
   content: ""; position: absolute; inset: 0; opacity: var(--k-ground);
   background:
@@ -95,115 +114,130 @@
 .liquid-glass[data-side="right"] .look-ground::before { transform: scaleX(-1); }
 .liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-ground { display: none; }
 .liquid-glass .look-panel { position: absolute; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); }
-.arcadia.liquid-glass:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; }
-.arcadia.liquid-glass:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { clip-path: inset(var(--panel-in) round var(--panel-r)); }
-/* Out over the page: the panel is the sidebar, on the ground (nothing of the page is Margin's to bend). */
-.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { --pad: 10px; outline: none; box-shadow: var(--panel-edge), var(--k-shadow); }
-.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
-  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; opacity: var(--k-ground); pointer-events: none;
-  background: radial-gradient(120% 46% at 8% 2%, color-mix(in srgb, var(--glow-a) 46%, transparent) 0, transparent 74%), radial-gradient(125% 44% at 14% 100%, color-mix(in srgb, var(--glow-c) 40%, transparent) 0, transparent 74%);
+.arcadia.liquid-glass:is(.library-open, [m-library-swipe]) .look-panel { opacity: calc(1 - var(--lib-p)); }
+/* The page: a hairline and a little depth, as the panel's. */
+.liquid-glass .card-edge { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 15%)), 0 4px 14px light-dark(rgb(0 0 0 / 11%), rgb(0 0 0 / 34%)); }
+
+/* The window's three lights: beads of coloured glass, their signs with the pointer near; clear while another window is in front. */
+.arcadia.liquid-glass .window-controls { justify-content: flex-start; margin: 0 6px 0 0; padding: 0; }
+.liquid-glass .bead { position: relative; flex: 1 1 21px; min-width: 19px; max-width: 21px; display: grid; place-items: center; height: 32px; padding: 0; outline: 0; --bead: light-dark(rgb(0 0 0 / 17%), rgb(255 255 255 / 24%)); }
+.liquid-glass .bead svg { display: block; width: 14px; height: 14px; border-radius: 7px; background: radial-gradient(72% 46% at 50% 12%, rgb(255 255 255 / 62%), transparent), var(--bead); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 20%), 0 .5px 1px rgb(0 0 0 / 10%); fill: none; stroke: rgb(0 0 0 / 66%); stroke-width: 1.500; stroke-linecap: round; stroke-linejoin: round; }
+.liquid-glass .bead path { opacity: 0; }
+.liquid-glass .window-controls:is([data-front], :hover) .bead-close { --bead: var(--red); }
+.liquid-glass .window-controls:is([data-front], :hover) .bead-small { --bead: var(--yellow); }
+.liquid-glass .window-controls:is([data-front], :hover) .bead-full { --bead: var(--green); }
+.liquid-glass .window-controls:is(:hover, :has(:focus-visible)) .bead path { opacity: 1; }
+.liquid-glass .bead:active svg { background: linear-gradient(rgb(0 0 0 / 24%), rgb(0 0 0 / 24%)), var(--bead); }
+.liquid-glass .bead:focus-visible svg { box-shadow: var(--focus); }
+.liquid-glass .window-controls[data-full] .grow, .liquid-glass .window-controls:not([data-full]) .shrink { display: none; }
+
+/* What several parts share. */
+.liquid-glass :is(input, textarea)::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.liquid-glass .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--blue)) 64%, #000000); }
+@supports (color: oklch(from red l c h)) { .liquid-glass .letter { --letter-ground: oklch(from var(--letter, var(--blue)) min(l, .5) c h); } }
+@keyframes glass-fade { from { opacity: 0; } }
+@keyframes glass-gone { to { opacity: 0; } }
+@keyframes glass-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes glass-drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes glass-turn { to { transform: rotate(360deg); } }
+
+/* What Margin draws itself (themes/README.md): a floating pane, its buttons capsules. */
+.arcadia.liquid-glass {
+  --own-paper: var(--sheet);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--k-surface-line);
+  --own-surface: light-dark(#ffffff, #37373e);
+  --own-key: light-dark(#0060c9, #79b8ff);
+  --own-on-key: light-dark(#ffffff, #06182b);
+  --own-lift: var(--k-shadow);
+  --own-r: 22px;
+  --own-edge: 1px solid light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 13%));
+  --own-font: var(--k-font);
+  --own-button: light-dark(#e9e9ed, #404048);
+  --own-on-button: var(--k-surface-fg);
+  --own-main: var(--blue);
+  --own-on-main: #ffffff;
+  --own-button-r: 15px;
+  --own-button-edge: 0 solid transparent;
+  --own-bar: transparent;
+  --own-on-bar: var(--k-surface-fg);
+  --own-hi: light-dark(#ffffff, rgb(255 255 255 / 20%));
+  --own-lo: light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
+}
+@layer margin-controls {
+  ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+  select { appearance: none; box-sizing: border-box; height: 30px; padding: 0 28px 0 12px; border: 0; border-radius: 15px; background: conic-gradient(from 135deg at 50% 0, currentColor 90deg, transparent 0) right 11px top 9px / 7px 4px no-repeat, conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0) right 11px bottom 9px / 7px 4px no-repeat, var(--own-button); color: var(--own-on-button); text-overflow: ellipsis; }
+  select:focus-visible { outline: 0; box-shadow: var(--focus); }
+  option { background: var(--own-surface); color: var(--own-ink); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 6px; background: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 17%)); box-shadow: inset 0 0 0 .5px var(--own-line); }
+  input[type="checkbox"]::before { content: none; }
+  input[type="checkbox"]:checked { background: var(--blue); }
+  input[type="checkbox"]:not(.toggle)::after { content: ""; display: none; position: absolute; left: 6px; top: 3px; width: 4px; height: 8px; border: solid #ffffff; border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(42deg); }
+  input[type="checkbox"]:not(.toggle):checked::after { display: block; }
+  input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
+  input[type="range"] { appearance: none; height: 24px; margin: 0; background: linear-gradient(light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 20%)), light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 20%))) 0 9px / 100% 6px no-repeat; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 28px; height: 18px; border: 0; border-radius: 9px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 16%), 0 2px 5px rgb(0 0 0 / 24%); }
+  input[type="range"]:focus-visible { outline: 0; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus); }
+}
+@layer margin-panels {
+  .ui-window { border-radius: 22px; background: var(--own-paper); box-shadow: var(--rim), var(--own-lift); }
+  .ui-bar { min-height: 52px; padding: 0 12px 0 20px; border: 0; background: none; }
+  .ui-title { font: 700 15px/20px var(--k-font); letter-spacing: -.1px; }
+  .ui-close { display: grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 15px; background: var(--own-button); color: var(--own-ink); opacity: 1; }
+  .ui-close:hover { background: light-dark(#dedee3, #4c4c55); }
+  .ui-heading { font: 600 12px/16px var(--k-font); letter-spacing: 0; text-transform: none; color: var(--k-surface-muted); opacity: 1; }
+  .ui-button { min-height: 30px; padding: 0 15px; border-radius: 15px; font: 550 13px/18px var(--k-font); }
+  .ui-button:enabled:hover { background: light-dark(#dedee3, #4c4c55); }
+  .ui-main, .ui-main:enabled:hover { background: var(--own-main); color: #ffffff; }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--own-main) 88%, #000000); }
+  .ui-danger { color: var(--danger); }
+  .ui-tool { border-radius: 15px; }
+  .ui-tool:enabled:hover { background: var(--k-select); }
+  .ui-tabs { gap: 2px; padding: 3px; border: 0; border-radius: 17px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%)); }
+  .ui-tab { min-height: 28px; border: 0; border-radius: 14px; background: none; color: var(--own-ink); font: 500 12px/16px var(--k-font); }
+  .ui-tab:enabled:hover:not(.ui-on) { background: var(--k-select); }
+  .ui-tab.ui-on { background: light-dark(#ffffff, #5a5a64); box-shadow: 0 0 0 .5px var(--own-line), 0 1px 4px rgb(0 0 0 / 14%); color: var(--own-ink); }
+  .ui-field { height: 32px; min-height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); color: var(--own-ink); font: 400 13px/18px var(--k-font); }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-field:focus { outline: 0; box-shadow: var(--focus); }
+  .ui-switch { position: relative; flex: none; width: 40px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: light-dark(rgb(0 0 0 / 17%), rgb(255 255 255 / 24%)); }
+  .ui-switch::after { content: ""; position: absolute; width: 24px; height: 16px; left: 2px; top: 2px; margin: 0; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 22%); }
+  .ui-switch.ui-on { background: var(--own-main); }
+  .ui-switch.ui-on::after { transform: translateX(12px); }
+  .ui-switch:focus-visible { outline: 0; box-shadow: var(--focus); }
+  .ui-row { border-radius: 12px; }
+  .ui-card { border-radius: 14px; }
+  .ui-note { color: var(--k-surface-muted); opacity: 1; }
+  .ui-foot { border-color: var(--own-line); background: none; }
 }
 
-/* …over a space's own background, the same sheet over it as docked (above the background Margin draws in it, under the rows). */
-.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
-.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
-  --sheet: calc(100% * var(--m-space-blend, 0)); background: linear-gradient(color-mix(in srgb, var(--panel-fill) var(--sheet), transparent) 0 100%), var(--ground);
+@media (prefers-contrast: more) {
+  .arcadia.liquid-glass { --glass-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 62%), rgb(255 255 255 / 66%)); --panel-edge: 0 0 0 1px light-dark(rgb(0 0 0 / 62%), rgb(255 255 255 / 66%)); --rim: inset 0 0 0 1px light-dark(rgb(0 0 0 / 62%), rgb(255 255 255 / 66%)); --focus: 0 0 0 3px var(--accent); --panel-fill: light-dark(rgb(255 255 255 / 86%), rgb(20 20 24 / 88%)); }
 }
-.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar::after { --sheet: calc(100% * (1 - var(--m-space-blend, 0))); }
-
-/* The top: the toggle round, back, forward and reload on one capsule, exactly as wide as they are. In a narrow sidebar
-   the window's buttons give up the room beside them first (67 to 59), then the toggle (to 26), then these three. */
-.liquid-glass .margin-sidebar .top { position: relative; isolation: isolate; column-gap: 0; margin: 17px 0 9px; }
-.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { margin-top: 10px; }
-.liquid-glass .margin-sidebar .top :is(.keep-open, .bar-button) { border-radius: 16px; }
-.liquid-glass .margin-sidebar .top .keep-open { flex: none; width: clamp(26px, 100% - 160px, 32px); }
-.liquid-glass .margin-sidebar .top .nav { flex: none; width: min(31px, (100% - 85px) / 3); }
-.liquid-glass .margin-sidebar .top .nav svg { scale: 0.92; }
-.liquid-glass .margin-sidebar .top :is(.keep-open, .bar-button)::before { inset: 2px; }
-.liquid-glass .margin-sidebar .top .nav::before { inset: 2px 1.5px; }
-.liquid-glass .look-group { position: absolute; z-index: -1; top: 0; right: 0; width: min(93px, 100% - 85px); height: 32px; border-radius: 16px; background: var(--k-field); box-shadow: var(--capsule-edge); }
-.liquid-glass[data-side="right"] .margin-sidebar .top { padding-right: clamp(26px, 100% - 160px, 34px); }
-.liquid-glass[data-side="right"] .margin-sidebar .top .nav { width: min(31px, (100% - 59px) / 3); }
-.liquid-glass[data-side="right"] .look-group { right: auto; left: clamp(59px, 100% - 119px, 67px); }
-/* Nothing in it: a new space being made, or the page's own toolbar holding the three. */
-.liquid-glass:is(.creating, [m-page-toolbar]) .look-group { display: none; }
-.liquid-glass .margin-sidebar .address-bar { height: 34px; margin-bottom: 6px; }
-.liquid-glass .margin-sidebar .address { padding-left: 12px; gap: 6px; border-radius: 17px; box-shadow: var(--capsule-edge); transition: background-color 150ms, transform 120ms; }
-.liquid-glass .margin-sidebar .address:active { transform: scale(0.985); }
-.liquid-glass .margin-sidebar .address-tools { top: 3px; }
-.liquid-glass .margin-sidebar .address-tool { border-radius: 14px; }
-.liquid-glass .look-mark { flex: none; display: grid; color: var(--k-muted); }
-.liquid-glass .margin-sidebar .look-mark svg.k-i { width: 14px; height: 14px; }
-.liquid-glass .address:not(:has(.host:not(.hint))) .look-mark { display: none; }
-
-/* The space: its name large, how many tabs beside it. */
-.liquid-glass .margin-sidebar .space-title { gap: 7px; padding: 4px 4px 0 8px; border-radius: 11px; color: var(--k-title-fg, var(--fg)); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-.liquid-glass .margin-sidebar .space-title:hover { background: none; }
-.liquid-glass .margin-sidebar .space-title .emoji { display: none; }
-.liquid-glass .margin-sidebar .space-title > .title { flex: 0 1 auto; }
-.liquid-glass .margin-sidebar .space-title > .look-count { display: block; flex: 1; padding-top: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.liquid-glass .margin-sidebar .space-title > :is(.title-chevron, .title-more) { order: 2; border-radius: 13px; }
-/* Favorites: quiet tiles, the one in front lit. */
-.liquid-glass .favorite-tile { background: light-dark(rgb(255 255 255 / 38%), rgb(255 255 255 / 7%)); box-shadow: var(--capsule-edge); transition: transform 120ms; }
-.liquid-glass .favorite-tile:hover { background: var(--k-field-hover); }
-.liquid-glass .favorite-tile:active { transform: scale(0.96); }
-.liquid-glass .favorite-tile.open:not(.active) { box-shadow: var(--capsule-edge); }
-.liquid-glass .favorite-tile.active { background: var(--k-active); box-shadow: var(--k-active-shadow); }
-.liquid-glass .margin-sidebar .tabs-section { padding-top: 2px; }
-.liquid-glass .margin-sidebar .folder-icon { color: color-mix(in srgb, var(--space-shown) 55%, var(--k-fg)); }
-.liquid-glass .margin-sidebar .icon { border-radius: 12px; }
-.liquid-glass .margin-sidebar .today-split { height: 24px; }
-.liquid-glass .margin-sidebar .clear { border-radius: 9px; }
-.liquid-glass .margin-sidebar .clear:hover { background: var(--k-hover); }
-.liquid-glass .margin-sidebar .tab-scroller { right: calc(3px + var(--panel-in) - var(--pad)); }
-.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .tab-scroller { right: calc(3px - var(--pad)); }
-.liquid-glass .margin-sidebar .mini-player { margin: 6px 0; }
-
-/* The foot: Library, the spaces and New on one capsule, the space in front lit. */
-.liquid-glass .margin-sidebar .bar { z-index: 5; grid-template-columns: 34px minmax(0, 1fr) 34px; height: 40px; margin: 6px 0 18px; padding: 0 3px; }
-.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
-.arcadia.liquid-glass[m-list-more] .margin-sidebar .bar { box-shadow: none; }
-.liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 20px; background: var(--k-field); box-shadow: var(--capsule-edge); }
-.liquid-glass .margin-sidebar .bar .bar-button { width: 34px; height: 34px; border-radius: 17px; }
-.liquid-glass .margin-sidebar .spaces .chip .chip-face::before { inset: 2px max(0px, calc((100% - 30px) / 2)); border-radius: 15px; }
-.liquid-glass .margin-sidebar .spaces .chip.active .chip-face::before { background: var(--k-active); box-shadow: var(--k-active-shadow); }
-
-/* The page: a hairline and a little depth. */
-.liquid-glass .card-edge { box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%)), 0 1px 6px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 34%)); }
-/* What floats: rounder than the rest, its rows with it. */
-.liquid-glass .palette { border-radius: 24px; }
-.liquid-glass .palette .result { border-radius: 14px; }
-.liquid-glass :is(.notice, .prompt) button { border-radius: 14px; }
-.liquid-glass .settings-form :is(select, input, button) { border-radius: 9px; }
-.liquid-glass .settings-category { border-radius: 14px; }
-.liquid-glass .settings-category.selected { background: var(--accent); color: var(--on-accent); }
-
 /* Less transparency: solid fills (and, below, no glass). */
 @media (prefers-reduced-transparency: reduce) {
   .arcadia.liquid-glass {
     --panel-fill: light-dark(#f4f4f7, #232327);
-    --k-field: light-dark(#fff, #34343a);
-    --k-field-hover: light-dark(#fff, #3e3e45);
-    --k-active: light-dark(#fff, #48484f);
+    --k-field: light-dark(#ffffff, #34343a);
+    --k-field-hover: light-dark(#ffffff, #3e3e45);
+    --glass: light-dark(#ffffff, #37373e);
+    --k-active: light-dark(#ffffff, #4b4b53);
+    --k-behind: light-dark(#eaeaee, #303036);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .liquid-glass :is(.favorite-tile, .address) { transition: none !important; }
 }
 
-/* The system's glass (Margin.app on macOS 26 and later; read nowhere else): the panel, what floats, and the subdued kind for
-   what's on the panel. With more contrast asked for, the plain look stays. */
+/* The system's glass (Margin.app on macOS 26 and later; read nowhere else): the panel (.glass-pane), what floats
+   (.glass-float), and the subdued kind for what's on the panel (.glass-drop). The colours and shadows their own rules use are
+   clear in them, so a hover or a drop is a tint over the glass and nothing reaches past it. With more contrast asked for, the
+   plain look stays. */
 @supports (-apple-visual-effect: -apple-system-glass-material) {
   @media (prefers-contrast: no-preference) {
-    .liquid-glass .look-panel { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
-    .liquid-glass :is(.look-group, .look-dock) { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material-subdued; }
-    .liquid-glass .margin-sidebar .address { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material-subdued; }
-    .liquid-glass .margin-sidebar .address:hover { background: var(--k-hover); }
-    .arcadia.liquid-glass :is(.palette, .tab-menu, .folder-card, .quick-bar-menu) { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    .arcadia.look.liquid-glass :is(.glass-pane, .glass-float) { overflow: hidden auto; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    .arcadia.look.liquid-glass .glass-drop { --glass: linear-gradient(transparent, transparent); --glass-edge: 0 0 transparent; --k-shadow: 0 0 transparent; overflow: hidden auto; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material-subdued; }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .liquid-glass .look-panel { background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); -apple-visual-effect: none; }
-    .liquid-glass :is(.look-group, .look-dock), .liquid-glass .margin-sidebar .address { background: var(--k-field); box-shadow: var(--capsule-edge); -apple-visual-effect: none; }
-    .arcadia.liquid-glass :is(.palette, .tab-menu, .folder-card, .quick-bar-menu) { background: var(--k-surface); box-shadow: 0 0 0 0.5px var(--k-surface-line), var(--k-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-pane { background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-float { background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass .glass-drop { --glass: light-dark(#ffffff, #37373e); --glass-edge: inset 0 0 0 .5px light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 20%)); background: var(--glass); box-shadow: var(--glass-edge); -apple-visual-effect: none; }
   }
 }

@@ -1,63 +1,68 @@
 /* A floating window over the page's tile, which goes to a third of itself: the accent's border, a title bar 30 high. */
-.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --preview-dim: color-mix(in srgb, var(--o-bg) 65%, transparent); }
-.preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
-.preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; cursor: default; pointer-events: none; outline: none; }
-.preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
-.preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
-.preview-dim, .preview-card { position: absolute; left: round(down, clamp(4px, 10%, calc(50% - 208px)), 1px); right: round(down, clamp(4px, 10%, calc(50% - 208px)), 1px); top: round(down, clamp(4px, 7%, calc(50% - 184px)), 1px); bottom: round(down, clamp(4px, 7%, calc(50% - 184px)), 1px); }
-.preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 120ms linear both; }
-.preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 80ms linear both; }
-.preview-card { display: flex; flex-direction: column; background: none; box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); pointer-events: none; transform-origin: 50% 50%; animation: omarchy-float 120ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.preview-backdrop.closing .preview-card { animation: arcadia-preview-fade-out 80ms linear both; }
-@keyframes omarchy-float { from { opacity: 0; transform: scale(0.96); } }
+:where(.omarchy) .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --preview-side: 10%; --preview-dim: color-mix(in srgb, var(--o-bg) 65%, transparent); }
+:where(.omarchy) .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+:where(.omarchy) .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; cursor: default; pointer-events: none; outline: none; }
+:where(.omarchy) .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, :where(.omarchy) .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+:where(.omarchy) .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+:where(.omarchy) .preview-dim, :where(.omarchy) .preview-card { position: absolute; left: round(down, clamp(4px, var(--preview-side), calc(50% - 208px)), 1px); right: round(down, clamp(4px, var(--preview-side), calc(50% - 208px)), 1px); top: round(down, clamp(4px, 7%, calc(50% - 184px)), 1px); bottom: round(down, clamp(4px, 7%, calc(50% - 184px)), 1px); }
+:where(.omarchy) .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 120ms linear both; }
+:where(.omarchy) .preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 80ms linear both; }
+:where(.omarchy) .preview-card { display: flex; flex-direction: column; background: none; box-shadow: 0 0 0 2px var(--o-accent), var(--o-edge); pointer-events: none; transform-origin: 50% 50%; animation: omarchy-preview-in 150ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+:where(.omarchy) .preview-backdrop.closing .preview-card { animation: omarchy-preview-out 80ms linear both; }
+@keyframes omarchy-preview-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes omarchy-preview-out { to { opacity: 0; } }
 /* Out of its link and back into it (Margin's motion): the whole page dimmed, no window in it yet. */
-.preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
-.preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+:where(.omarchy) .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+:where(.omarchy) .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 
-.preview-bar { flex: none; display: flex; align-items: center; box-sizing: border-box; height: 30px; border-bottom: 1px solid var(--o-hair); background: var(--o-bg); color: var(--o-fg); pointer-events: auto; container: floating / inline-size; }
-.preview-host { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; font-size: 12px; }
-.preview-host span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.preview-btn { flex: none; display: grid; place-items: center; width: 28px; height: 29px; padding: 0; border: 0; background: none; color: var(--o-fg); font: 400 12px/20px var(--k-font); cursor: default; outline: none; }
+:where(.omarchy) .preview-bar { flex: none; display: flex; align-items: center; box-sizing: border-box; height: 30px; border-bottom: 1px solid var(--o-hair); background: var(--o-bg); color: var(--o-fg); pointer-events: auto; container: floating / inline-size; }
+:where(.omarchy) .preview-host { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; font-size: 12px; }
+:where(.omarchy) .preview-host span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .preview-btn { flex: none; display: grid; place-items: center; width: 28px; height: 29px; padding: 0; border: 0; background: none; color: var(--o-fg); font: 400 12px/20px var(--k-font); cursor: default; outline: none; }
 .arcadia.omarchy :is(.preview-btn, .preview-host) svg.k-i { flex: none; width: 16px; height: 16px; }
 .arcadia.omarchy .preview-host svg.k-i { color: var(--o-muted); }
-.preview-btn:hover { background: var(--o-hover); }
-.preview-btn:active { background: var(--o-press); }
-.preview-btn:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
-.preview-btn.primary { width: auto; height: 22px; margin: 0 4px; padding: 0 10px; background: var(--o-block); color: var(--o-bg); font-weight: 700; white-space: nowrap; }
-.preview-btn.primary:hover { box-shadow: inset 0 0 0 1px var(--o-bg); }
-.preview-btn.primary:active { box-shadow: inset 0 0 0 2px var(--o-bg); }
-.preview-btn.primary:focus-visible { outline-offset: 1px; }
-.preview-close:hover { background: var(--o-redfill); color: var(--o-bg); }
-.preview-close:active { background: var(--o-red); box-shadow: inset 0 0 0 2px var(--o-bg); }
-@container floating (max-width: 430px) { .preview-copy, .preview-split { display: none; } }
+:where(.omarchy) .preview-btn:hover { background: var(--o-hover); }
+:where(.omarchy) .preview-btn:active { background: var(--o-press); }
+:where(.omarchy) .preview-btn:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
+:where(.omarchy) .preview-btn.primary { width: auto; height: 22px; margin: 0 4px; padding: 0 10px; background: var(--o-block); color: var(--o-bg); font-weight: 700; white-space: nowrap; }
+:where(.omarchy) .preview-btn.primary:hover { box-shadow: inset 0 0 0 1px var(--o-bg); }
+:where(.omarchy) .preview-btn.primary:active { box-shadow: inset 0 0 0 2px var(--o-bg); }
+:where(.omarchy) .preview-btn.primary:focus-visible { outline-offset: 1px; }
+/* (Where the browser's own bar stays on over the page, 52 of it: the address on a line of its own covers the rest.) */
+:where(.omarchy) .preview-backdrop:not(.bare, .quick-tab) { --preview-side: 8%; }
+:where(.omarchy) .preview-backdrop:not(.bare, .quick-tab) .preview-bar { flex-wrap: wrap; align-content: flex-start; height: 52px; }
+:where(.omarchy) .preview-url { order: 1; flex: 0 0 100%; box-sizing: border-box; height: 22px; padding: 0 10px; overflow: hidden; border-top: 1px solid var(--o-hair); color: var(--o-muted); font-size: 12px; line-height: 21px; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .preview-close:hover { background: var(--o-redfill); color: var(--o-bg); }
+:where(.omarchy) .preview-close:active { background: var(--o-red); box-shadow: inset 0 0 0 2px var(--o-bg); }
+@container floating (max-width: 430px) { :where(.omarchy) .preview-copy, :where(.omarchy) .preview-split { display: none; } }
 
-.preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: none; }
-.preview-backdrop:not(.ready) .preview-page { background: var(--o-bg); pointer-events: auto; }
-.preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--o-bg)); }
+:where(.omarchy) .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: none; }
+:where(.omarchy) .preview-backdrop:not(.ready) .preview-page { background: var(--o-bg); pointer-events: auto; }
+:where(.omarchy) .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--o-bg)); }
 /* On its way: the spinner of the pages that open. */
-.preview-backdrop.loading .preview-page::before, .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 16px; background: var(--o-dots); }
-.preview-backdrop.loading .preview-page::after { width: 3px; height: 3px; margin-left: 4px; background: var(--o-bg); transform: translate(5px, 0); animation: omarchy-spin 0.8s step-end infinite; }
+:where(.omarchy) .preview-backdrop.loading .preview-page::before, :where(.omarchy) .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 16px; background: var(--o-dots); }
+:where(.omarchy) .preview-backdrop.loading .preview-page::after { width: 3px; height: 3px; margin-left: 4px; background: var(--o-bg); transform: translate(5px, 0); animation: omarchy-spin 0.8s step-end infinite; }
 
 /* Quick Tab: the launcher's menu, its rows under it as they come. */
-.preview-backdrop.quick-tab .preview-dim { display: none; }
-.preview-backdrop.quick-tab .preview-card { top: max(8px, calc(50% - 187px)); right: auto; bottom: auto; left: 50%; translate: -50%; box-sizing: border-box; width: min(644px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 187px)) - 8px); padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); pointer-events: auto; }
-.preview-backdrop.quick-tab .preview-bar { height: 44px; border: 0; }
-.preview-backdrop.quick-tab .preview-page { display: none; }
-.preview-field { flex: 1 1 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 10px; border: 0; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: 400 18px/22px var(--k-font); outline: none; }
-.preview-field::placeholder { color: var(--o-muted); opacity: 1; }
-.preview-backdrop.quick-tab .preview-close { width: 30px; height: 30px; }
-.quick-options { flex: 0 1 auto; min-height: 0; margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
-.quick-option { display: flex; align-items: center; gap: 14px; width: 100%; height: 46px; padding: 0 14px; background: none; color: var(--o-fg); font: 400 16px/22px var(--k-font); text-align: left; outline: none; }
-.quick-option:hover { background: var(--o-fill); }
-.quick-option.chosen { background: var(--o-hover); color: var(--o-ink); }
-.quick-option:active { background: var(--o-press); }
-.quick-option :is(img, .quick-letter) { flex: none; width: 20px; height: 20px; text-align: center; }
-.quick-option .quick-letter { background: var(--o-hover); font-size: 12px; line-height: 20px; }
-.quick-name, .quick-site { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.quick-site { flex: 0 100 auto; color: var(--o-muted); font-size: 12px; }
-.quick-source { flex: none; margin-left: auto; color: var(--o-muted); font-size: 12px; }
-.quick-option.chosen :is(.quick-site, .quick-source) { color: inherit; }
+:where(.omarchy) .preview-backdrop.quick-tab .preview-dim { display: none; }
+:where(.omarchy) .preview-backdrop.quick-tab .preview-card { top: max(8px, calc(50% - 187px)); right: auto; bottom: auto; left: 50%; translate: -50%; box-sizing: border-box; width: min(644px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 187px)) - 8px); padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); pointer-events: auto; }
+:where(.omarchy) .preview-backdrop.quick-tab .preview-bar { height: 44px; border: 0; }
+:where(.omarchy) .preview-backdrop.quick-tab .preview-page { display: none; }
+:where(.omarchy) .preview-field { flex: 1 1 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 10px; border: 0; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: 400 18px/22px var(--k-font); outline: none; }
+:where(.omarchy) .preview-field::placeholder { color: var(--o-muted); opacity: 1; }
+:where(.omarchy) .preview-backdrop.quick-tab .preview-close { width: 30px; height: 30px; }
+:where(.omarchy) .quick-options { flex: 0 1 auto; min-height: 0; margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+:where(.omarchy) .quick-option { display: flex; align-items: center; gap: 14px; width: 100%; height: 46px; padding: 0 14px; background: none; color: var(--o-fg); font: 400 16px/22px var(--k-font); text-align: left; outline: none; }
+:where(.omarchy) .quick-option:hover { background: var(--o-fill); }
+:where(.omarchy) .quick-option.chosen { background: var(--o-hover); color: var(--o-ink); }
+:where(.omarchy) .quick-option:active { background: var(--o-press); }
+:where(.omarchy) .quick-option :is(img, .quick-letter) { flex: none; width: 20px; height: 20px; text-align: center; }
+:where(.omarchy) .quick-option .quick-letter { background: var(--o-hover); font-size: 12px; line-height: 20px; }
+:where(.omarchy) .quick-name, :where(.omarchy) .quick-site { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .quick-site { flex: 0 100 auto; color: var(--o-muted); font-size: 12px; }
+:where(.omarchy) .quick-source { flex: none; margin-left: auto; color: var(--o-muted); font-size: 12px; }
+:where(.omarchy) .quick-option.chosen :is(.quick-site, .quick-source) { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
-  .preview-card { animation-name: arcadia-preview-fade-in; }
-  .preview-backdrop.loading .preview-page::after { animation: none; }
+  :where(.omarchy) .preview-card { animation-name: arcadia-preview-fade-in; }
+  :where(.omarchy) .preview-backdrop.loading .preview-page::after { animation: none; }
 }

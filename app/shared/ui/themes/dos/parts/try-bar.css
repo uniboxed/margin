@@ -1,0 +1,4 @@
+/* The bar while a theme is tried: a gray line with its two buttons. */
+@layer margin-try-bar {
+  :host { gap: 9px; padding: 10px 9px 10px 18px; background: #aaaaaa; box-shadow: var(--drop-shadow); color: #000000; font: 400 16px/20px var(--k-font); }
+}

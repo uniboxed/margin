@@ -23,15 +23,15 @@ a blue one. The store's Palette option (Tonal, Vibrant, Expressive, Neutral) cha
 
 | role | light | dark | where |
 |---|---|---|---|
-| surface container (`--sc`) | 13 % over `#f6f3fa` | 10 % over `#17161b` | the window |
+| surface container (`--sc`) | 13 % over `#f7f7f7` | 10 % over `#161616` | the window |
 | lowest (`--item`) | 2 % over white | 8 % of the words' colour over `--sc` | rows, fields |
-| high (`--sc-high`) | 7 % over `#f9f7fc` | 10 % over `#26252b` | what floats |
+| high (`--sc-high`) | 7 % over `#fafafa` | 10 % over `#262626` | what floats |
 | primary | lightness .45 | .82 | the main button, a switch, a ring, the wave |
-| primary container | .87 | .38 | icons in circles, chosen tiles |
+| primary container | .87 | .38 | icons in circles, chosen tiles, the new version |
 | secondary container | .84 | .41 | the row in front, tonal buttons |
-| tertiary container | .90, 60° on | .40, 60° on | New Tab, the new version |
+| tertiary container | .90, 60° on | .40, 60° on | New Tab, what's playing, an empty page's shape |
 | error | `#b3261e` | `#f2b8b5` | what takes something away |
-| inverse surface | `#2c2a30` | `#e8e2ec` | snackbars, tooltips |
+| inverse surface | `#2c2c2c` | `#e6e6e6` | snackbars, tooltips |
 
 ## States
 

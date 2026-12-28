@@ -1,0 +1,63 @@
+/* The card over the page: a rounded window with a clear bar. Its page's window comes clear once it is in place (.ready);
+   the page under it dims. */
+.liquid-glass .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius); pointer-events: none; --beside: 64px; --preview-dim: light-dark(rgb(24 26 36 / 26%), rgb(0 0 0 / 50%)); }
+.liquid-glass .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.liquid-glass .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.liquid-glass .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .liquid-glass .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.liquid-glass .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.liquid-glass :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 22px; }
+.liquid-glass .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.liquid-glass .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.liquid-glass .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.liquid-glass .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: glass-preview-fade-in 180ms ease-out both; }
+.liquid-glass .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); animation: glass-preview-in 200ms var(--spring) both; }
+.liquid-glass .preview-backdrop.closing .preview-dim { animation: glass-preview-fade-out 130ms ease-in both; }
+.liquid-glass .preview-backdrop.closing .preview-card { animation: glass-preview-out 130ms cubic-bezier(.4, 0, 1, 1) both; }
+.liquid-glass .preview-bar { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 10px; pointer-events: auto; background: var(--sheet); box-shadow: inset 0 -1px var(--k-surface-line); }
+.liquid-glass .quick-tab .preview-bar { height: 60px; padding: 0 14px 0 20px; box-shadow: none; }
+.liquid-glass .preview-host { flex: 1; min-width: 0; padding: 0 14px; overflow: hidden; border-radius: 16px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 9%)); font: 550 13px/32px var(--k-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .preview-field { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); caret-color: var(--accent); font: 450 20px/26px var(--k-font); }
+.liquid-glass .preview-field::placeholder { color: var(--k-surface-muted); }
+.liquid-glass .preview-btn { position: relative; flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--k-surface-fg); font: 590 13px/18px var(--k-font); cursor: default; }
+.liquid-glass .preview-btn:hover { background: var(--k-select); }
+.liquid-glass .preview-btn.primary { padding: 0 17px; background: var(--blue); color: #ffffff; }
+.liquid-glass .preview-btn.primary:hover { background: color-mix(in srgb, var(--blue) 90%, #000000); }
+.arcadia.liquid-glass .preview-btn svg.k-i { width: 18px; height: 18px; }
+.arcadia.liquid-glass .preview-btn:is(.preview-close, .preview-more) svg.k-i { width: 16px; height: 16px; }
+.liquid-glass :is(.preview-btn, .preview-round):active { opacity: .7; }
+.liquid-glass :is(.preview-btn, .preview-round):focus-visible { outline: 0; box-shadow: var(--focus); }
+/* Its three buttons beside a card with no bar of its own. */
+.liquid-glass .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(16px - var(--m-bar-height, 0px)); display: grid; gap: 10px; animation: glass-preview-fade-in 180ms ease-out both; }
+.liquid-glass .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.liquid-glass .preview-round { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 19px; pointer-events: auto; cursor: default; background: var(--sheet); box-shadow: var(--rim), 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 70%)), 0 4px 14px rgb(0 0 0 / 22%); color: var(--k-surface-fg); }
+.liquid-glass .preview-round:hover { background: light-dark(#ffffff, #3d3d45); }
+.arcadia.liquid-glass .preview-round svg.k-i { width: 19px; height: 19px; }
+/* Its page, covered while it loads and as it goes. */
+.liquid-glass .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.liquid-glass .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.liquid-glass .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.liquid-glass .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
+.liquid-glass .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.liquid-glass .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.liquid-glass .preview-backdrop.quick-tab .preview-page { display: none; }
+.liquid-glass .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 14px; background: conic-gradient(transparent 14%, var(--accent)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: glass-turn 1s linear infinite; }
+/* Quick Tab's list, as the command bar's. */
+.liquid-glass .preview-card:has(.quick-options) { background: var(--sheet); }
+.liquid-glass .quick-options { min-height: 0; padding: 0 8px 8px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
+.liquid-glass .quick-option { display: flex; align-items: center; gap: 11px; width: 100%; height: 40px; padding: 0 12px; border-radius: 14px; background: none; color: inherit; text-align: left; }
+.liquid-glass .quick-option:hover { background: var(--k-select); }
+.liquid-glass .quick-option.chosen { background: var(--blue); color: #ffffff; }
+.liquid-glass :is(.quick-option img, .quick-letter) { flex: none; width: 20px; height: 20px; border-radius: 6px; }
+.liquid-glass .quick-letter { background: linear-gradient(rgb(255 255 255 / 22%), transparent), #5b5d68; color: #ffffff; font: 650 11.5px/20px var(--k-font); text-align: center; }
+.liquid-glass :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .quick-option:not(.chosen) :is(.quick-site, .quick-source) { color: var(--k-surface-muted); }
+.liquid-glass .quick-source { flex: none; margin-left: auto; font-size: 12px; }
+@keyframes glass-preview-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes glass-preview-out { to { opacity: 0; transform: scale(.97); } }
+@keyframes glass-preview-fade-in { from { opacity: 0; } }
+@keyframes glass-preview-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass .preview-card { animation-name: glass-preview-fade-in; }
+  .liquid-glass .preview-backdrop.closing .preview-card { animation-name: glass-preview-fade-out; }
+  .liquid-glass .preview-backdrop.loading .preview-page::after { animation: none; }
+}

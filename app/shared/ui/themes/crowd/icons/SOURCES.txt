@@ -1,10 +1,4 @@
-Icons, from Phosphor Icons 2.1.1, its duotone style, the second tone in the
-space's colour, fetched once on 2026-12-26 (npm package @phosphor-icons/core).
-Margin never fetches them at run time: icons.svg holds the ones it draws,
-their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: solid pictograms as a station's signs have them, and arrows
+of 2.3 with square ends and sharp corners, one color. No agency's sign or pictogram was traced.
 
-https://github.com/phosphor-icons/core
-
-Drawn for Margin instead: columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Phosphor.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

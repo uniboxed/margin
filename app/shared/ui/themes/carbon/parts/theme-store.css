@@ -1,0 +1,73 @@
+/* The themes: a page of a product's catalog: its name large and light, the groups as tabs, the pictures on tiles whose foot
+   is their caption. */
+@layer margin-theme-store {
+  :host { border: 0; background: var(--c-bg); color: var(--c-text); font: 400 14px/18px var(--k-font); }
+  .pick, .seg, .seg button, .groups button, .face, .big, .th span, .th, .back, .b, .back .b, .crumb, .cap, .sw, .ink, .any, .link, .undo, .find input { border-radius: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 0; }
+  .ui-title { font: 300 28px/36px var(--k-font); letter-spacing: 0; }
+  .crumb { min-height: 40px; padding: 0 16px 0 8px; background: none; color: var(--c-link); }
+  .crumb:hover { background: var(--c-hover); }
+  .crumb:active { background: var(--c-press); }
+  .pick { height: 40px; background: none; }
+  .pick .ui-select { height: 40px; }
+  .find .ui-field { height: 40px; padding: 0 16px 0 44px; background: var(--c-layer); }
+  .find .ui-field:hover { background: var(--c-hover); }
+  .find > svg { left: 16px; z-index: 1; color: var(--c-text2); opacity: 1; }
+  /* The groups: tabs with a line under them, thick at the one shown. */
+  .groups { gap: 0; }
+  .groups button { height: 40px; padding: 0 16px; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text2); font-weight: 400; }
+  .groups button:hover { background: none; box-shadow: inset 0 -2px 0 var(--c-strong); color: var(--c-text); }
+  .groups button[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--c-line); color: var(--c-text); font-weight: 600; }
+  /* A few to choose one of: Carbon's content switcher. */
+  .seg { gap: 0; padding: 0; border: 0; background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-text); }
+  .seg button { height: 32px; padding: 0 16px; color: var(--c-text2); }
+  .seg button:hover { background: var(--c-hover); color: var(--c-text); }
+  .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--c-inverse); box-shadow: none; color: var(--c-inverse-fg); font-weight: 600; }
+  .seg .chips .ink + .ink { margin-left: 0; }
+  .body { scrollbar-width: none; }
+  .grid { gap: 24px 16px; }
+  .face { box-shadow: 0 0 0 1px var(--c-rule); }
+  .card:is(:hover, :focus-within) .face { box-shadow: 0 0 0 2px var(--c-line); }
+  .card:hover .cap b { color: var(--c-link); }
+  .plain { color: var(--c-text); }
+  .cap { padding: 12px 16px 14px; background: var(--c-layer); }
+  .card:hover .cap { background: var(--c-hover); }
+  .cap b { font-size: 14px; font-weight: 600; }
+  .cap .line, .used, .soft, .foot, .head p { color: var(--c-text2); }
+  .cap .line { font-size: 12px; line-height: 16px; }
+  .b { min-height: 40px; padding: 0 32px 0 16px; border: 0; background: var(--c-second); color: #ffffff; font-size: 14px; font-weight: 400; }
+  .b:hover { background: var(--c-secondh); }
+  .b:active { background: var(--c-secondp); }
+  .b.go { background: var(--c-fill); }
+  .b.go:hover { background: var(--c-fillh); }
+  .b.go:active { background: var(--c-fillp); }
+  .b.no { background: var(--c-red); }
+  .b.no:hover { background: var(--c-redh); }
+  .back .b { background: color-mix(in srgb, var(--m-ti) 16%, var(--m-tp)); color: var(--m-ti); }
+  .back .b:hover { background: color-mix(in srgb, var(--m-ti) 24%, var(--m-tp)); }
+  .back .b.go, .back .b.go:hover { background: var(--m-ti); color: var(--m-tp); }
+  .head h1 { font: 300 32px/40px var(--k-font); letter-spacing: 0; }
+  .head p { font-size: 14px; line-height: 20px; }
+  .big { box-shadow: 0 0 0 1px var(--c-rule); }
+  .th { color: var(--c-text2); }
+  .th span { box-shadow: 0 0 0 1px var(--c-rule); }
+  .th[aria-pressed="true"] { color: var(--c-text); font-weight: 600; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--c-line); }
+  .lead { font-size: 16px; line-height: 24px; }
+  .one h2, .foot h2 { color: var(--c-text); font: 400 20px/28px var(--k-font); }
+  .foot { border-color: var(--c-rule); }
+  .opt { min-height: 48px; border-color: var(--c-rule); }
+  .opt:hover { background: none; }
+  .opt small { font-size: 12px; line-height: 16px; }
+  .facts dt { color: var(--c-text2); font-size: 12px; }
+  .spaces li { min-height: 40px; border-color: var(--c-rule); }
+  .sw { width: 32px; height: 32px; }
+  .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c-text); }
+  .sw:hover .ink { transform: none; box-shadow: 0 0 0 1px var(--c-strong); }
+  .ink { width: 20px; height: 20px; box-shadow: none; }
+  .any { min-height: 32px; border: 0; background: var(--c-layer); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); }
+  .any[data-on] { box-shadow: inset 0 0 0 2px var(--c-text); font-weight: 400; }
+  .link, .undo { color: var(--c-link); }
+  .link:hover, .undo:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+}

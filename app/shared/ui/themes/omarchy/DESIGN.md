@@ -33,7 +33,7 @@ only what deletes or closes.
 
 ## Motion
 
-Lists, menus and the launcher are there at once. A floating window comes in 120 ms from 96 % of its size. A page's border
+Lists, menus and the launcher are there at once. A floating window comes in 150 ms from 96 % of its size. A page's border
 changes its color in 500 ms. The spinner has eight steps in 0.8 s. With Reduce Motion the spinner stands and nothing grows.
 
 ## What each surface is modelled on

@@ -13,7 +13,9 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 /** The themes whose menus have no icons. */
-const WORDS_ALONE = new Set(['metro', 'adwaita', 'macintosh']);
+const WORDS_ALONE = new Set(['metro', 'adwaita', 'macintosh', 'dos', 'ubuntu', 'nextstep']);
+/** … and those whose list of folders is names alone too. */
+const FOLDERS_BY_NAME = new Set(['ubuntu']);
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
   test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief, a notice', { skip: absent(engine) }, async (t) => {
@@ -32,6 +34,8 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               const at = (x: number, y: number) => {
                 // (The name takes no click, so it isn't what's found under a point: for this, it does.)
                 (e as HTMLElement).style.pointerEvents = 'auto';
+                // (Nor is the sidebar's edge to drag it by, which has nothing drawn, over it.)
+                (e.getRootNode() as ShadowRoot).querySelectorAll<HTMLElement>('[m-resize]').forEach((x) => { x.style.pointerEvents = 'none'; });
                 return e.contains((e.getRootNode() as ShadowRoot).elementFromPoint(x, y));
               };
               return { words: e.textContent!.trim(), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, seen: getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity === '1',
@@ -59,11 +63,11 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               const { view } = (window as any).__rt.runtime;
               return ['tab.activate', 'pin.open', 'favorite.open', 'split.focus'].flatMap((action) => (view.actionElements(action) as HTMLElement[]).filter((e) => e.getClientRects().length).map((e) => {
                 const b = e.matches('[role=button]') ? e : e.querySelector('[role=button]');
-                return { action, name: (b?.getAttribute('aria-label') || b?.textContent || '').trim(), hides: b === e && !!e.querySelector('button') && action !== 'favorite.open', open: b?.getAttribute('aria-current') === 'true' };
+                return { action, name: (b?.getAttribute('aria-label') || b?.textContent || '').trim(), hides: b === e && !!e.querySelector('button') && action !== 'favorite.open', open: b?.getAttribute('aria-current') === 'true', away: !b?.getClientRects().length || !!b.closest('[aria-hidden=true]') };
               }));
             });
             for (const action of ['tab.activate', 'pin.open', 'favorite.open', 'split.focus']) assert.ok(said.some((r) => r.action === action), `${action} drawn`);
-            assert.deepEqual(said.filter((r) => !r.name || r.hides), [], 'each a button by its name, none hiding its × from a screen reader');
+            assert.deepEqual(said.filter((r) => !r.name || r.hides || r.away), [], 'each a button by its name that a screen reader finds, none hiding its ×');
             assert.equal(said.filter((r) => r.open).length, 1, `one said to be open: ${JSON.stringify(said.filter((r) => r.open))}`);
             // (The command bar: the keys stay in its field, which names the row chosen.)
             await surface('palette-results').draw(stage);
@@ -84,11 +88,13 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             await surface('menu-tab-group').draw(stage);
             const folders = await items();
             assert.ok(!folders.some((i) => i.words.includes('📁') || i.emoji === '📁'));
+            if (!FOLDERS_BY_NAME.has(id)) {
             const plain = named(folders, 'Trip');
-            // (Windows Phone's and GNOME's menus are words alone, but for lists of what has an icon of its own.)
+            // (Windows Phone's, GNOME's, MS-DOS's and NeXTSTEP's menus are words alone, but for lists of what has an icon of its own.)
             const asked = WORDS_ALONE.has(id) ? plain : named(folders, 'Pin to Folder');
             assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === asked.shape, 'the theme\'s own folder');
             assert.equal(named(folders, 'Dinner').emoji, '🍲', 'the icon it was given');
+            } else assert.deepEqual(['Trip', 'Type', 'Dinner'].filter((n) => !folders.some((i) => i.words === n)), [], 'every folder by its name');
             await surface('menu-tab-spaces').draw(stage);
             const spaces = await items();
             assert.deepEqual([named(spaces, 'Kitchen').words, named(spaces, 'Kitchen').emoji], ['Kitchen', '🍋']);
@@ -103,7 +109,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const card = await page.locator('.lib-card').first().locator('.lc-row').evaluateAll((all) => all.map((e) => ({
               name: e.querySelector('.lc-title')!.textContent!.trim(), left: Math.round(e.querySelector('.lc-title')!.getBoundingClientRect().left),
               nested: getComputedStyle(e).getPropertyValue('--depth').trim() > '0',
-              folder: [...e.querySelectorAll('.folder-icon i, .folder-icon svg')].map((i) => getComputedStyle(i).transform + getComputedStyle(i).opacity).join(' '),
+              folder: [...e.querySelectorAll('.folder-icon i, .folder-icon svg')].map((i) => { const c = getComputedStyle(i); return [c.transform, c.opacity, c.display, c.visibility].join(''); }).join(' '),
             })));
             if (card.length) {
               const row = (name: string) => card.find((r) => r.name === name)!;

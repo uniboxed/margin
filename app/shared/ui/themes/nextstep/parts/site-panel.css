@@ -1,0 +1,63 @@
+/* The Site Inspector: a black bar with its name, keys, the site's extensions and settings in boxes, a foot. */
+.arcadia.nextstep m-site-panel { --tool-bg: var(--n-face); --tool-fg: var(--n-fg); width: min(278px, 100vw - 12px); padding: 0 0 9px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; color: var(--n-fg); font: 13px/20px var(--n-font); overscroll-behavior: none; scrollbar-width: none; animation: none; }
+.arcadia.nextstep m-site-panel::before, .arcadia.nextstep m-site-panel::after { content: none; }
+.arcadia.nextstep m-site-panel[m-pointed] { overflow: hidden auto; }
+.arcadia.nextstep m-site-panel > .own-bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 22px; margin: 0 0 10px; padding: 0 26px; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; }
+.arcadia.nextstep m-site-panel > .own-bar b { overflow: hidden; font: 700 13px/20px var(--n-font); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.nextstep m-site-panel > .own-bar button { position: absolute; right: 3px; top: 3px; width: 15px; height: 15px; min-height: 0; padding: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; }
+.arcadia.nextstep m-site-panel > .own-bar button svg { width: 9px; height: 9px; stroke-width: 3; stroke-linecap: butt; }
+.arcadia.nextstep m-site-panel > :not(.own-bar) { margin-left: 11px; margin-right: 11px; }
+/* A key, everywhere in it. */
+.arcadia.nextstep m-site-panel button { height: 26px; min-height: 26px; padding: 0 9px 1px; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+.arcadia.nextstep m-site-panel button[hidden] { display: none; }
+.arcadia.nextstep m-site-panel button:enabled:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; outline: none; --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-second: #333333; }
+.arcadia.nextstep m-site-panel button:enabled:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
+.arcadia.nextstep m-site-panel button:enabled:is(:active, [aria-expanded="true"]) { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.arcadia.nextstep m-site-panel button:disabled { color: var(--n-off); opacity: 1; }
+.arcadia.nextstep m-site-panel svg.k-i { width: 18px; height: 18px; }
+/* The groups: a heading on an etched line. */
+.arcadia.nextstep m-site-panel strong { display: flex; align-items: center; gap: 8px; margin-top: 9px; margin-bottom: 5px; padding: 0; opacity: 1; font: 13px/20px var(--n-font); }
+.arcadia.nextstep m-site-panel strong::after { content: ""; flex: 1; height: 2px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0); }
+.arcadia.nextstep .site-card section { flex: none; display: grid; gap: 2px; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.nextstep .site-card .site-actions { grid-auto-flow: column; }
+.arcadia.nextstep .site-card .site-actions + .site-actions { margin-top: 2px; }
+.arcadia.nextstep .site-card .site-actions button { justify-content: center; height: 40px; padding: 0; }
+.arcadia.nextstep .site-card .site-actions + .site-actions button { height: 28px; }
+.arcadia.nextstep .site-card .site-actions svg.k-i { width: 24px; height: 24px; }
+.arcadia.nextstep .site-card .site-actions + .site-actions svg.k-i { width: 16px; height: 16px; }
+.arcadia.nextstep .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.arcadia.nextstep .site-card .site-tiles > div { position: relative; display: flex; }
+.arcadia.nextstep .site-card .site-pin { justify-content: center; width: 100%; height: 42px; padding: 0; font-size: 16px; }
+.arcadia.nextstep .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
+.arcadia.nextstep .site-card .site-tiles button[data-tool="pin"] { position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; min-height: 0; padding: 0; justify-content: center; }
+.arcadia.nextstep .site-card .site-tiles button[data-tool="pin"]::before { content: ""; position: absolute; inset: -4px 0 0 -4px; }
+.arcadia.nextstep .site-card .site-tiles [data-tool="pin"] svg.k-i { width: 11px; height: 11px; }
+.arcadia.nextstep .site-card .site-tiles > button { justify-content: center; width: 100%; height: 42px; padding: 0; }
+.arcadia.nextstep .site-card .site-manage { grid-column: 1 / -1; justify-content: center; }
+.arcadia.nextstep .site-card .site-tiles > .site-manage { height: 26px; }
+/* What the site may do: a row each, its answer in the second color, a check in the square when it's on. */
+.arcadia.nextstep .site-card button.site-setting { position: relative; display: flex; align-items: center; gap: 9px; width: auto; height: 38px; padding: 0 6px; background: none; box-shadow: none; text-align: left; line-height: 16px; }
+.arcadia.nextstep .site-setting > * { pointer-events: none; }
+.arcadia.nextstep .site-setting small { padding: 0; color: var(--n-second); font-size: 12px; line-height: 15px; opacity: 1; }
+.arcadia.nextstep .site-setting svg.k-i { width: 20px; height: 20px; padding: 0; border-radius: 0; background: none; color: inherit; }
+.arcadia.nextstep .site-card button.site-setting:enabled:hover { box-shadow: var(--n-cell); }
+.arcadia.nextstep .site-card button.site-setting:enabled:focus-visible { box-shadow: inset 0 0 0 2px #000000; }
+.arcadia.nextstep m-site-panel button[aria-pressed]:not([data-tool="pin"]) { position: relative; }
+.arcadia.nextstep m-site-panel button[aria-pressed]:not([data-tool="pin"])::after { content: ""; flex: none; width: 15px; height: 15px; margin-left: auto; background: var(--n-face); box-shadow: var(--n-up); }
+.arcadia.nextstep m-site-panel button[aria-pressed="true"]:not([data-tool="pin"])::before { content: ""; position: absolute; right: 6px; top: calc(50% - 7.5px); width: 15px; height: 15px; background: var(--n-fg); mask: var(--p-check) center / 15px no-repeat; }
+/* The foot. */
+.arcadia.nextstep .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 9px; border: 0; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) no-repeat; font: 13px/20px var(--n-font); }
+.arcadia.nextstep .site-card .site-host { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 24px; padding: 0; border-radius: 0; background: none; color: var(--n-second); font-size: 12px; }
+.arcadia.nextstep .site-host svg.k-i { width: 14px; height: 14px; }
+.arcadia.nextstep .site-card footer button { justify-content: center; width: 28px; padding: 0; border-radius: 0; }
+.arcadia.nextstep .site-card .site-origin { margin: 0; padding: 8px 0 0; white-space: normal; overflow-wrap: anywhere; color: var(--n-second); font-size: 12px; }
+.arcadia.nextstep .site-card .site-origin[hidden] { display: none; }
+/* The extensions' own list: rows. */
+.arcadia.nextstep m-site-panel hr { height: 2px; margin-top: 8px; margin-bottom: 8px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0); }
+.arcadia.nextstep m-site-panel small { padding: 0; opacity: 1; color: var(--n-second); font-size: 12px; line-height: 16px; }
+.arcadia.nextstep m-site-panel:not(.site-card) button { box-shadow: none; background: none; }
+.arcadia.nextstep m-site-panel:not(.site-card) > button { width: calc(100% - 22px); padding: 0 6px 1px; }
+.arcadia.nextstep m-site-panel:not(.site-card) button:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--n-sel); color: #000000; }
+.arcadia.nextstep m-site-panel:not(.site-card) button[data-tool="pin"] { width: 30px; padding: 0; justify-content: center; }
+.arcadia.nextstep m-site-panel:not(.site-card) > .own-bar button { background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; }
+.arcadia.nextstep m-site-panel [data-tool="extensions"]::after { content: ""; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }

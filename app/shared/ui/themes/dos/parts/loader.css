@@ -1,0 +1,55 @@
+/* The screen behind what's opening: gray with blue dots, and the other way round where it's dark (a dark app comes in there: no light in between). */
+.arcadia:where(.dos) .page-loader, .arcadia:where(.dos) > m-startup, .arcadia:where(.dos) m-pane > m-pane-loader { background: conic-gradient(from 270deg at 1px 1px, light-dark(#0000aa, #aaaaaa) 90deg, transparent 0) 1px 0 / 4px 4px, conic-gradient(from 270deg at 1px 1px, light-dark(#0000aa, #aaaaaa) 90deg, transparent 0) 3px 2px / 4px 4px, light-dark(#aaaaaa, #0000aa); color: #000000; font: 400 16px/20px var(--k-font); }
+.dos .opening { --track: 252px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; width: min(342px, 100% - 36px); min-height: 140px; padding: 40px 45px; overflow: hidden; }
+:where(.dos) .opening-mark { width: 26px; height: 20px; }
+:where(.dos) .opening-mark:not(.with-icon) { display: none; }
+:where(.dos) .opening-icon { display: block; width: 16px; height: 16px; margin: 2px 0 0; object-fit: contain; }
+:where(.dos) .opening-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The track, a quarter of its dots, and the block of six cells that runs along it in steps of one. */
+:where(.dos) .opening::before, :where(.dos) .opening::after { content: ""; position: absolute; left: 45px; top: 80px; height: 16px; }
+:where(.dos) .opening::before { right: 45px; background: conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 3px 1px / 4px 2px; }
+:where(.dos) .opening::after { width: 54px; background: #0000aa; animation: dos-run 2.2s steps(22) infinite alternate; }
+@keyframes dos-run { to { transform: translateX(198px); } }
+/* It's somewhere else (its window minimized, on another desktop, out of Margin): the same box, nothing running. */
+.arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { width: min(432px, 100% - 36px); min-height: 100px; }
+.arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { white-space: normal; overflow-wrap: anywhere; }
+.arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::before, .arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::after { content: none; }
+
+/* Margin's own start, over the whole window: the track and the block alone. */
+.arcadia:where(.dos) > m-startup::before, .arcadia:where(.dos) > m-startup::after,
+.arcadia:where(.dos)[m-starting][m-page-state="empty"] .page-loader::before, .arcadia:where(.dos)[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; width: 252px; height: 16px; box-shadow: 0 0 0 20px #aaaaaa; background: conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 1px 0 / 4px 2px, conic-gradient(from 270deg at 1px 1px, #000000 90deg, transparent 0) 3px 1px / 4px 2px, #aaaaaa; }
+.arcadia:where(.dos) > m-startup::after, .arcadia:where(.dos)[m-starting][m-page-state="empty"] .page-loader::after { width: 54px; margin-right: 198px; box-shadow: none; background: #0000aa; animation: dos-run 2.2s steps(22) infinite alternate; }
+.arcadia:where(.dos) > m-startup > [m-startup-spin] { display: none; }
+/* It couldn't: a dialog in the bar's place, what it says and its buttons. */
+.arcadia:where(.dos) > m-startup:has(> [m-startup-stuck])::before, .arcadia:where(.dos) > m-startup:has(> [m-startup-stuck])::after { content: none; }
+.arcadia:where(.dos) > m-startup > [m-startup-stuck] { box-sizing: border-box; top: 50%; gap: 20px; padding: 40px 36px 50px; background: var(--gray-box); box-shadow: var(--drop-shadow); transform: translate(-50%, -50%); }
+.arcadia:where(.dos) > m-startup > [m-startup-stuck] [m-startup-actions] { gap: 20px 18px; }
+.arcadia:where(.dos) > m-startup > [m-startup-keys] { top: calc(50% + 48px); width: max-content; max-width: calc(100% - 36px); padding: 0 9px; background: #aaaaaa; }
+/* (With both to say, the keys are at the foot, clear of the dialog.) */
+.arcadia:where(.dos) > m-startup:has(> [m-startup-stuck]) > [m-startup-keys] { top: auto; bottom: 40px; }
+.arcadia:where(.dos) > m-startup:has(> [m-startup-keys], > [m-startup-stuck]) > [m-startup-stuck] { top: 50%; }
+.arcadia:where(.dos) > m-startup [m-startup-action] { height: 20px; margin: 0; padding: 0 18px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: inherit; }
+.arcadia:where(.dos) > m-startup [m-startup-action]:is(:hover, :focus-visible) { outline: 0; background: #ffff55; }
+
+/* A web app's picture over the page's place (Margin's), its words on a bar. */
+.arcadia:where(.dos) > m-page-picture { background: var(--d-ground); }
+.arcadia:where(.dos) > m-page-picture > [m-picture-label] { border-radius: 0; background: var(--d-cur); color: var(--d-cur-ink); font: 400 16px/20px var(--k-font); }
+
+/* A pane of a split still opening: the same, in its own box. */
+.arcadia:where(.dos) m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 20px "label" 20px / minmax(0, auto); place-content: center; justify-items: center; }
+.arcadia:where(.dos) m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1 / 3 / 2; justify-self: stretch; margin: -20px -18px; background: #aaaaaa; box-shadow: var(--drop-shadow); }
+.arcadia:where(.dos) m-pane-loader > img[m-pane-icon] { position: relative; grid-area: mark; width: 16px; height: 16px; }
+.arcadia:where(.dos) m-pane-loader > m-pane-spinner { display: none; }
+.arcadia:where(.dos) m-pane-loader > m-pane-label { position: relative; grid-area: label; max-width: 100cqw; overflow: hidden; opacity: 1; font: inherit; white-space: nowrap; text-overflow: ellipsis; }
+/* What else stands in the page's place (a window to bring back, a slow browser, a pane that didn't open): the same gray, a
+   dialog's button. */
+@layer margin-page-cards {
+  :host:is(m-pane-unopened) { gap: 20px; font: 400 16px/20px var(--k-font); }
+  :host:is(m-pane-unopened) > :is(m-pane-label, m-pane-detail) { margin: 0; opacity: 1; font: inherit; }
+  :host > [m-restore-detail] { padding: 0 9px; background: #aaaaaa; color: #000000; opacity: 1; font: 400 16px/20px var(--k-font); }
+  :host > :is([m-restore-action], m-pane-retry) { box-sizing: border-box; height: 20px; padding: 0 18px; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); }
+  :host > :is([m-restore-action], m-pane-retry):is(:hover, :focus-visible, [m-hover]) { outline: 0; background: #ffff55; }
+  :host > :is([m-restore-action], m-pane-retry):active { translate: 9px 10px; box-shadow: none; }
+  :host > [m-slow-label] { padding: 0 9px; box-shadow: var(--drop-shadow); font: 400 16px/20px var(--k-font); }
+}
+@media (prefers-reduced-motion: reduce) { :where(.dos) .opening::after, .arcadia:where(.dos) > m-startup::after, .arcadia:where(.dos)[m-starting] .page-loader::after { animation: none !important; } }

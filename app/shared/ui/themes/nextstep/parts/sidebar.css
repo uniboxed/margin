@@ -1,0 +1,186 @@
+/* ---- The sidebar's own box ---- */
+.nextstep .margin-sidebar {
+  position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; gap: 8px;
+  padding: 0 9px 0 0; background: var(--ground); color: var(--n-fg); font: 13px/20px var(--n-font); -webkit-font-smoothing: antialiased;
+}
+.nextstep[data-side="right"] .margin-sidebar { left: auto; right: 0; padding: 0 0 0 9px; }
+/* While one slides in or out the page card's spread is the ground under it. */
+.arcadia.nextstep[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+/* Hidden or out over the page: a window of its own, there at once, in black lines. */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); padding: 0; gap: 0; outline: 1px solid #000000; outline-offset: 0; border-radius: 0; box-shadow: none;
+  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden;
+}
+.arcadia.nextstep[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.nextstep[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.nextstep[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none;
+}
+.nextstep .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nextstep .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.nextstep .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.nextstep .downloads-slot { flex: none; margin: 0 6px; }
+.nextstep .downloads-slot:empty { display: none; }
+
+/* A title bar's keys: 15 px raised squares, the grain under the pointer, white and sunken while held. */
+.nextstep .margin-sidebar .window-button {
+  position: relative; flex: none; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; color: #000000; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; outline: none;
+}
+.nextstep .margin-sidebar .window-button::before { content: ""; position: absolute; inset: -5px; }
+.nextstep .margin-sidebar .window-button svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 0; background: none; outline: none; pointer-events: none; }
+.arcadia.nextstep .margin-sidebar .window-button path { opacity: 1; transition: none; }
+.nextstep .margin-sidebar .window-button:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
+.nextstep .margin-sidebar .window-button:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
+.nextstep .margin-sidebar .window-button:disabled { color: #555555; }
+
+/* ---- The main menu: a black title, then a raised cell for every command ---- */
+.nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
+.nextstep .nx-menu { flex: none; width: 114px; border: solid #000000; border-width: 0 1px 1px 0; background: var(--n-face); }
+.nextstep .nx-mt {
+  display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: var(--n-title); color: #ffffff; font-weight: 700; line-height: 20px;
+  box-shadow: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 #555555;
+}
+.nextstep .nx-mt .nx-sub { display: none; margin: 1px 3px 0 auto; --n-sk: #ffffff; --n-so: #ffffff; --n-sl: #8c8c8c; }
+.nextstep .nx-cell {
+  position: relative; display: flex; align-items: center; width: 100%; height: 20px; padding: 0 6px 2px 5px; border: 0; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-face); color: var(--n-fg); box-shadow: var(--n-cell);
+  font: 13px/17px var(--n-font); text-align: left; white-space: nowrap; outline: none;
+}
+.nextstep .nx-cell:last-child { height: 19px; border-bottom: 0; }
+.nextstep .nx-cell .nx-sub { margin: 2px 0 0 auto; }
+.nextstep .nx-cell:is(:hover, :focus-visible, :active, [aria-expanded="true"]) { background: var(--n-sel); color: var(--n-sel-fg); --n-sk: #000000; --n-so: #555555; --n-sl: #aaaaaa; }
+.nextstep .nx-cell:focus-visible { box-shadow: var(--n-cell), inset 0 0 0 2px #000000; }
+.nextstep .nx-cell:active { box-shadow: inset 1px 1px 0 #000000, inset 2px 2px 0 #555555; }
+/* Something coming down: a line in the Library's cell, as long as how much of it has come. */
+.nextstep .receiving { position: absolute; left: 5px; right: 22px; bottom: 1px; height: 2px; overflow: hidden; background: var(--n-lo); }
+.nextstep .receiving::before { content: ""; position: absolute; inset: 0; background: var(--n-hi); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+.nextstep .receiving.unsure::before { transform: none; animation: nextstep-unsure 1.2s steps(6) infinite alternate; }
+@keyframes nextstep-unsure { from { opacity: 0.2; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nextstep .receiving.unsure::before { animation: none; } }
+
+/* ---- The File Viewer ---- */
+.nextstep .nx-viewer { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 9px; border: 1px solid #000000; background: var(--n-face); container: nx-viewer / inline-size; }
+.nextstep .nx-tools { flex: none; display: flex; gap: 6px; height: 24px; margin: 7px 6px 0; }
+/* (The page's toolbar has the keys and the address.) */
+.arcadia.nextstep[m-page-toolbar] .nx-tools { display: none; }
+/* (The slimmest: the address under the keys, or a letter is all there's room for.) */
+@container nx-viewer (max-width: 189px) {
+  .nextstep .nx-tools { flex-wrap: wrap; height: 54px; }
+  .nextstep .margin-sidebar .nx-tools > .address-bar { flex: 1 0 100%; }
+}
+.nextstep .nx-status { flex: none; height: 24px; margin: 4px 8px 0; overflow: hidden; color: var(--n-second); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.nextstep .nx-status .nx-one, .nextstep .nx-status[data-tabs="1"] > .nx-many, .nextstep .nx-status:not([data-tabs="0"]) > .nx-none, .nextstep .nx-status[data-tabs="0"] > :is(.nx-n, .nx-many) { display: none; }
+.nextstep .nx-status[data-tabs="1"] > .nx-one { display: inline; }
+.nextstep .nx-folders { counter-reset: nx-folder; }
+/* (How many: said by the last of them, so it's drawn anew whenever they are.) */
+.nextstep .nx-folders i { counter-increment: nx-folder; font-style: normal; }
+.nextstep .nx-folders i:not(:last-of-type) { position: absolute; visibility: hidden; }
+.nextstep .nx-folders u { text-decoration: none; }
+.nextstep .nx-folders u::before { content: counter(nx-folder); }
+.nextstep .nx-folders b { font-weight: inherit; }
+.nextstep .nx-folders i:only-of-type b { display: none; }
+.nextstep .nx-well { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 6px 5px; background: var(--n-list); timeline-scope: --nx-list; }
+.nextstep .nx-well::after { content: ""; position: absolute; z-index: 4; inset: 0; box-shadow: var(--n-well); pointer-events: none; }
+.nextstep .nx-well > .list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 2px 1px 1px 21px; overflow: clip; }
+/* The scroller, always on the left; the plain grain while everything fits. */
+.nextstep .tab-scroller { position: absolute; left: 2px; top: 2px; bottom: 1px; width: 19px; border-right: 1px solid #000000; background: var(--n-grain); box-shadow: inset 1px 1px 0 var(--n-g2), inset -1px -1px 0 var(--n-g2); pointer-events: none; }
+.nextstep .nx-rail { position: absolute; inset: 1px 1px 35px; display: block; }
+.nextstep .nx-knob, .nextstep .nx-ar { position: absolute; left: 0; width: 16px; background: var(--n-face); box-shadow: var(--n-up); opacity: 0; }
+.nextstep .nx-knob { top: 0; height: clamp(16px, var(--m-scroller-size, 40%), 100%); }
+.nextstep .nx-knob::after { content: ""; position: absolute; left: 5px; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px); }
+.nextstep .nx-ar { left: 1px; height: 16px; }
+.nextstep .nx-ar.up { bottom: 18px; }
+.nextstep .nx-ar.down { bottom: 1px; }
+.nextstep .nx-ar::after { content: ""; position: absolute; left: 3px; top: 4px; width: 9px; height: 7px; background: var(--n-fg); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.nextstep .nx-ar.down::after { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* It follows the list by itself (a timeline of its scroll; with nothing to scroll there's none, so no knob either). */
+@supports (animation-timeline: --x) {
+  .nextstep .margin-sidebar .tabs-section { scroll-timeline: --nx-list block; }
+  .nextstep .nx-rail { animation: nextstep-rail linear both; animation-timeline: --nx-list; }
+  .nextstep .nx-knob { animation: nextstep-knob linear both; animation-timeline: --nx-list; }
+  .nextstep .nx-ar { animation: nextstep-arrows linear both; animation-timeline: --nx-list; }
+}
+@supports not (animation-timeline: --x) {
+  .nextstep .tab-scroller[m-scrolling] :is(.nx-knob, .nx-ar) { opacity: 1; }
+  .nextstep .nx-knob { top: var(--m-scroller-top, 0px); }
+}
+@keyframes nextstep-rail { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes nextstep-knob { from { opacity: 1; transform: none; } to { opacity: 1; transform: translateY(-100%); } }
+@keyframes nextstep-arrows { from { opacity: 1; } to { opacity: 1; } }
+.nextstep .m-swipe-ghost .tab-scroller { display: none; }
+/* The resize bar: 9 px, a notch 28 px from each end. */
+.nextstep .nx-resize {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 9px;
+  background:
+    linear-gradient(90deg, var(--n-lo) 2px, var(--n-hi) 0) 28px 100% / 3px 7px no-repeat,
+    linear-gradient(90deg, var(--n-lo) 2px, var(--n-hi) 0) calc(100% - 28px) 100% / 3px 7px no-repeat,
+    linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0),
+    var(--n-face);
+}
+
+/* ---- The Dock ---- */
+.nextstep .nx-tile { position: relative; flex: none; display: block; width: 64px; height: var(--k-tile); padding: 0; border: 0; border-radius: 0; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); color: var(--n-fg); outline: none; }
+.nextstep button.nx-tile:active { background: #ffffff; }
+.nextstep button.nx-tile:focus-visible::after { content: ""; position: absolute; inset: 2px; box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3px #000000; }
+.nextstep :is(.nx-paper, .nx-cycle)::before { content: ""; position: absolute; left: 8px; top: 7px; width: 50px; height: 50px; background: var(--p-sheet) center / contain no-repeat; }
+.nextstep .nx-cycle::before { background-image: var(--p-cycle); }
+.nextstep .nx-cycle:is(:hover, :focus-visible)::before { animation: nextstep-turn 480ms steps(4) 1; }
+@keyframes nextstep-turn { from { transform: none; } to { transform: rotate(120deg); } }
+@media (prefers-reduced-motion: reduce) { .nextstep .nx-cycle:is(:hover, :focus-visible)::before { animation: none; } }
+.nextstep .nx-led { position: absolute; left: 4px; top: 5px; display: grid; place-items: center; width: 55px; height: 17px; background: #22244b; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaab7; color: var(--n-led); font: 11px/17px "Workspace Led", var(--n-keys); white-space: nowrap; }
+.nextstep .nx-leaf { position: absolute; left: 14px; top: 24px; width: 36px; height: 36px; background: var(--p-day); color: #000000; font: 700 16px/16px var(--n-font); }
+.nextstep .nx-leaf time { position: absolute; left: 0; top: 11px; width: 31px; text-align: center; }
+.nextstep .nx-leaf time:first-child { top: 0; overflow: hidden; color: #ffffff; font-size: 8px; line-height: 11px; text-transform: uppercase; }
+.arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side { align-items: flex-start; gap: 0; padding: 0; overflow: visible; }
+.arcadia.nextstep[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side { align-items: flex-end; }
+.nextstep .side > .nx-cycle { margin-top: auto; }
+
+/* ---- The page's title bar: black, the only black one, while the page has the keys ---- */
+.nextstep .lid { --bar: var(--n-title); --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
+.nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new, .under-library) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
+.nextstep .lid:not([data-front]) { --bar: var(--n-bar2); --bar-fg: var(--n-fg); --bar-in: var(--n-bar-gray); }
+.nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }
+.arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { padding: 0; border-radius: 0; background: #000000; box-shadow: 0 0 0 1px #000000; }
+.nextstep .lid > .window-controls { display: contents; }
+.nextstep .margin-sidebar .lid .window-button { position: absolute; z-index: 2; top: 4px; }
+.nextstep .margin-sidebar .lid .nx-min { left: 3px; }
+.nextstep .margin-sidebar .lid .nx-close { right: 3px; }
+.nextstep .margin-sidebar .lid .nx-full { right: 22px; }
+.nextstep .margin-sidebar .lid .window-controls:has(:hover, :active) .window-button:not(:active) { background: var(--n-grain-hover); }
+.nextstep .margin-sidebar .lid:not([data-front]) .window-button:not(:hover) { background: var(--n-bar2); color: var(--n-fg); box-shadow: var(--n-bar-gray); }
+.nextstep .window-controls[data-full] .grow, .nextstep .window-controls:not([data-full]) .shrink { display: none; }
+.nextstep .margin-sidebar .lid .spacer { position: absolute; z-index: 1; inset: 0 42px 0 22px; height: auto; }
+.nextstep .nx-name { position: absolute; inset: 1px 44px auto; display: flex; justify-content: center; height: 21px; overflow: hidden; font-weight: 700; line-height: 21px; white-space: nowrap; pointer-events: none; }
+.nextstep .nx-page { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nextstep .nx-host { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Out over the page: one window, its bar on top, then the menu, the viewer and the Dock's tiles as a row ---- */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { display: block; position: relative; z-index: 1; order: -2; flex: none; height: 23px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::before { inset: 0; border-bottom: 1px solid #000000; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side { display: block; order: -1; flex: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.nx-head, .nx-viewer) { order: 0; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side > .docked-only { display: none; }
+
+/* ---- A slim sidebar: the menu as wide as it, the Player a strip under it ---- */
+.nextstep .nx-head { container: nx-head / inline-size; }
+
+/* ---- Low windows: the menu folds to its title and opens over what's below ---- */
+@media (max-height: 640px) {
+  .nextstep .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
+  .nextstep .nx-menu { height: 22px; overflow: visible; }
+  .nextstep .nx-menu:is(:hover, :focus-within) { height: auto; margin-bottom: -119px; }
+  .nextstep .nx-mt .nx-sub { display: block; }
+}
+
+/* ---- The resize edge: the joint between the two windows ---- */
+.nextstep .resizer { position: absolute; z-index: 2; top: 0; right: -4px; width: 14px; height: 100%; cursor: col-resize; touch-action: none; }
+.nextstep .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 7px; width: 2px; background: #ffffff; opacity: 0; }
+.nextstep .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
+.nextstep[data-side="right"] .resizer { right: auto; left: -4px; }
+.nextstep[data-side="right"] .resizer::after { right: auto; left: 7px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* ---- A space being made: its card in the viewer's place ---- */
+.arcadia.nextstep.creating .margin-sidebar :is(.space-pane, .tab-scroller, .nx-status, .nx-tools, .nx-shelf) { display: none; }
+.arcadia.nextstep.creating .nx-well { margin: 4px 6px 6px; }
+.arcadia.nextstep.creating .nx-well > .list { margin-left: 2px; }

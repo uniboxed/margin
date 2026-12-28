@@ -9,6 +9,9 @@
 .material .setting.disabled > * { opacity: .5; }
 .material .setting.info { justify-content: flex-start; gap: 12px; min-height: 0; background: none; color: var(--on-surface-variant); font-size: 13.5px; line-height: 19px; text-wrap: pretty; }
 .material .setting.info.ready { background: var(--k-page-card); color: inherit; font-size: 15px; line-height: 22px; }
+/* (After a line of words with no surface, and before one, the list has its ends again.) */
+.material .setting.info:not(.ready) + .setting:not(.info), .material .setting.info:not(.ready) + .setting.ready { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.material .setting:is(.ready, :not(.info)):has(+ .setting.info:not(.ready)) { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
 .arcadia.material .settings-form svg.ready-mark { flex: none; width: 22px; height: 22px; color: var(--primary); }
 .material .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .material .settings-form .label { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
@@ -16,7 +19,7 @@
 .material .settings-form .help.error { color: var(--danger); }
 .material .settings-form ::placeholder { color: var(--on-surface-variant); opacity: 1; }
 .material .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 0; border-radius: 12px; outline: none; background: var(--sc-highest); color: var(--on-surface); box-shadow: none; font: inherit; font-size: 14px; }
-.material .settings-form :is(select, input, textarea):focus-visible, .material .settings-form input.recording { box-shadow: inset 0 0 0 3px var(--ring); }
+.material .settings-form :is(select, input, textarea):focus-visible, .material .settings-form input.recording { box-shadow: inset 0 0 0 2px var(--ring); }
 .material .settings-form select { -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: min(56%, 260px); height: 40px; padding: 0 34px 0 16px; border-radius: 20px; background: var(--drop), var(--sc-highest); font-weight: 500; text-overflow: ellipsis; cursor: default; }
 .material .settings-form select:hover { background: var(--drop), color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest)); }
 .material .settings-form input.number { flex: none; width: 88px; height: 40px; padding: 0 14px; font-variant-numeric: tabular-nums; }

@@ -40,7 +40,7 @@ On the whole blue the words are `#141618` (Breeze's white is 2.5:1). A row's hig
 - **Settings:** System Settings: names against their controls, check boxes before their words.
 - **Questions, notices, toasts, tips:** a message box, notifications over the panel's right end (a toast's time runs out along its top),
   Plasma's tooltip. What destroys never has the blue button.
-- **New Tab:** the desktop itself. **Split:** a splitter between lines; the pane with the keys has a task's 3 px line on top.
+- **New Tab:** the desktop itself. **Split:** a splitter of 6 px with a small grip, a line round each pane; the pane with the keys has a task's 3 px line on top. **A quick window's bar:** gray, on 4 px of its space's wallpaper.
 - **Out over the page** the sidebar is a window of its own: title bar, short toolbar, the site, the places, then player, favorites and pager.
 
 ## Options

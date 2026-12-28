@@ -12,7 +12,7 @@
 
 /* The trackpad's pull (reload) and swipes (back, forward): the panel's black round, its ring filling with the fingers. */
 .ubuntu .gesture {
-  --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--u-black); color: var(--u-white);
+  --gesture: 0; --g: var(--gesture-live, var(--gesture)); visibility: visible; position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--u-black); color: var(--u-white);
   box-shadow: 0 2px 8px rgb(0 0 0 / 35%); pointer-events: none; opacity: min(1, calc(var(--g) * 2.500)); will-change: transform, opacity;
 }
 .ubuntu .gesture::before { content: ""; position: absolute; inset: 3px; border-radius: 17px; background: conic-gradient(var(--u-orange) calc(var(--g) * 360deg), rgb(242 242 242 / 16%) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.500px)); }

@@ -13,7 +13,7 @@
 .fluent .preview-backdrop.closing .preview-card { animation: fluent-window-out 120ms linear both; }
 @keyframes fluent-window { from { opacity: 0; transform: scale(.94); } }
 @keyframes fluent-window-out { to { opacity: 0; transform: scale(.96); } }
-.fluent .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; padding: 0 0 0 6px; background: var(--w-base); color: var(--w-ink); pointer-events: auto; }
+.fluent .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 0 0 6px; background: var(--w-base); color: var(--w-ink); pointer-events: auto; }
 .fluent .preview-host { flex: 1 1 0; min-width: 0; margin: 0 8px; padding: 5px 12px 6px; overflow: hidden; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control); white-space: nowrap; text-overflow: ellipsis; text-align: left; }
 .fluent .preview-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 38px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); cursor: default; }
 .arcadia.fluent .preview-btn svg.k-i { width: 17px; height: 17px; }

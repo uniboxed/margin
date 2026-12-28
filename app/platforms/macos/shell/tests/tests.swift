@@ -88,6 +88,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     passThrough()
     shortcuts()
     pushedNotes()
+    screenAway()
     geometry()
     dataSets() // data-tests.swift (the files themselves: margin-core's tests)
     libraryTests() // library-tests.swift: the app's own spaces, margin-core's library object
@@ -326,6 +327,31 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("pushed: a push at the limit kept whole", MarginWindowController.pushedNote(String(repeating: "a", count: 4096)).count == 4096)
   }
 
+  // Locked, or the displays asleep: the shell's regular look comes seldom (Shell `nextLook`), and at once again after.
+  static func screenAway() {
+    var away = ScreenAway()
+    var locked = true, dark = true
+    let still = (locked: { locked }, dark: { dark })
+    check("screen: seen until it's said to be locked or asleep", !away.isAway(at: 0, still: still))
+    away.heard("screen locked", at: 10)
+    away.heard("screen sleep", at: 11)
+    away.heard("screen wake", at: 20)
+    check("screen: awake again but still locked: away", away.isAway(at: 100, still: still))
+    away.heard("app activated", at: 101)
+    check("screen: another app's coming in front says nothing of it", away.isAway(at: 101, still: still))
+    away.heard("screen unlocked", at: 102)
+    check("screen: unlocked: seen", !away.isAway(at: 102, still: still))
+    away.heard("screen sleep", at: 200)
+    dark = false
+    check("screen: asleep is taken as said for a moment", away.isAway(at: 203, still: still))
+    check("screen: its waking never said: asked of macOS, and seen", !away.isAway(at: 206, still: still) && !away.isAway(at: 207, still: still))
+    away.heard("screen locked", at: 300)
+    locked = false
+    check("screen: its unlocking never said: the same", away.isAway(at: 303, still: still) && !away.isAway(at: 306, still: still))
+    check("screen: nobody there: a look every 30 s, not at 1.5; seen: as it was; nothing hosted or linked: none either way",
+          Shell.nextLook(1.5, unseen: true) == 30 && Shell.nextLook(1.5, unseen: false) == 1.5 && Shell.nextLook(nil, unseen: true) == nil && Shell.nextLook(60, unseen: true) == 60)
+  }
+
   static func shortcuts() {
     check("⌃⌘↓", Combo.parse("Ctrl+Meta+ArrowDown") == Combo(keyCode: 125, modifiers: UInt32(0x1000 | 0x0100)))
     check("⌘T", Combo.parse("Meta+KeyT")?.keyCode == 17)
@@ -528,9 +554,11 @@ final class FakeRegistrar: HotKeyRegistrar {
               look.map { QuitPromptStyle.resolved($0["paper"], dark: true).redComponent < 0.3 && QuitPromptStyle.resolved($0["paper"], dark: false).redComponent > 0.7 } == true
               && look?.font(13).familyName == "Tahoma" && OwnLook(said.merging(["font": ["No Such Type"]]) { $1 })?.font(13) == NSFont.systemFont(ofSize: 13))
         let plain = QuitPrompt(note: "n", harness: true), prompt = QuitPrompt(note: "n", look: look, harness: true)
+        // (A colour that is light or dark as it's drawn is like no other to AppKit, its twin neither: as each is drawn.)
+        func alike(_ a: NSColor?, _ b: NSColor?) -> Bool { a != nil && b != nil && [false, true].allSatisfy { QuitPromptStyle.resolved(a!, dark: $0) == QuitPromptStyle.resolved(b!, dark: $0) } }
         check("quit prompt in a theme's look: its colours, taller by its title bar; the same words and buttons, the appearance the theme's when it has one",
               prompt.view?.title.stringValue == plain.view?.title.stringValue && prompt.view?.buttons.map(\.title) == plain.view?.buttons.map(\.title) && prompt.appearance == nil
-              && prompt.view?.title.textColor == look?["ink"] && QuitPrompt(note: "n", look: OwnLook(said.merging(["mode": "dark"]) { $1 }), harness: true).appearance?.name == .darkAqua,
+              && alike(prompt.view?.title.textColor, look?["ink"]) && !alike(prompt.view?.title.textColor, plain.view?.title.textColor) && prompt.frame.height > plain.frame.height && QuitPrompt(note: "n", look: OwnLook(said.merging(["mode": "dark"]) { $1 }), harness: true).appearance?.name == .darkAqua,
               "\(prompt.frame.size) \(plain.frame.size)")
         // To look at it: MARGIN_LOOKS a file of looks (a list, as `ownLook` says them), each drawn to MARGIN_LOOKS_TO/<theme>-<light or dark>.png.
         let asked = ProcessInfo.processInfo.environment

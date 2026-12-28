@@ -1,0 +1,52 @@
+/* A new tab's page: the field a wide capsule, the pinned pages as tiles, what was archived in one inset card. */
+.liquid-glass .launcher { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: clamp(24px, 11vh, 104px) 28px 40px; background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .launcher > * { flex: none; box-sizing: border-box; width: min(640px, 100%); }
+.liquid-glass .search-field { position: relative; display: flex; align-items: center; }
+.liquid-glass .launcher-query { width: 100%; height: 54px; padding: 0 24px; border: 0; border-radius: 27px; outline: 0; background: var(--k-page-card); box-shadow: var(--rim), 0 0 0 .5px var(--k-surface-line), 0 8px 28px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 30%)); color: var(--k-surface-fg); caret-color: var(--accent); font: 450 20px/26px var(--k-font); }
+.liquid-glass .launcher-query::placeholder { color: var(--k-surface-muted); }
+.liquid-glass .launcher-query:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 28px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 30%)); }
+.liquid-glass .launcher h2 { margin: 0 0 10px; padding: 0 6px; font: 700 17px/22px var(--k-font); letter-spacing: -.2px; }
+.liquid-glass .pins-tiles { margin-top: 38px; }
+.liquid-glass .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.liquid-glass .tile { display: grid; justify-items: center; align-content: start; gap: 9px; padding: 12px 6px 10px; border-radius: 20px; color: inherit; text-align: center; }
+.liquid-glass .tile:hover { background: var(--k-select); }
+.liquid-glass .tile:active { background: var(--k-press); }
+.liquid-glass .launcher .tile .avatar { box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 13px; border-radius: 17px; object-fit: contain; background: var(--k-page-card); box-shadow: var(--rim), 0 0 0 .5px var(--k-surface-line), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 28%)); }
+.liquid-glass .launcher .tile .avatar.app { padding: 4px; }
+.liquid-glass .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; background: linear-gradient(rgb(255 255 255 / 24%), transparent), var(--letter-ground); color: #ffffff; font: 650 25px/1 var(--k-font); }
+.liquid-glass .tile .title { max-width: 100%; overflow: hidden; font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .archive-section { margin-top: 34px; }
+.liquid-glass .archive-list { margin: 0; padding: 4px; list-style: none; border-radius: 20px; background: var(--k-page-card); box-shadow: 0 0 0 .5px var(--k-surface-line); }
+.liquid-glass .archive-item + .archive-item { border-top: 1px solid transparent; }
+.liquid-glass .archive-row { display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 12px; border-radius: 16px; color: inherit; }
+.liquid-glass .archive-row .avatar { flex: none; width: 20px; height: 20px; border-radius: 6px; object-fit: contain; }
+.liquid-glass .archive-row .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 14%), transparent), var(--letter-ground); color: #ffffff; font: 650 11.5px/1 var(--k-font); }
+.liquid-glass .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass .archive-row .when { flex: none; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }
+.liquid-glass .archive-item .archive-row:hover { background: var(--k-select); }
+.liquid-glass .archive-item .archive-row:active { background: var(--k-press); }
+.liquid-glass :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { outline: 0; box-shadow: var(--focus); }
+.liquid-glass .archive-more { height: 32px; margin: 12px 0 0; padding: 0 16px; border-radius: 16px; background: var(--own-button); color: inherit; font: 550 13px/18px var(--k-font); }
+.liquid-glass .archive-more:hover { background: light-dark(#dedee3, #4c4c55); }
+.liquid-glass .archive-more:active { background: light-dark(#cfcfd6, #5a5a64); }
+/* Settings under them, in a browser's own tab. */
+.liquid-glass .launcher .settings { margin-top: 34px; }
+.liquid-glass .launcher .settings h1 { margin: 0 0 16px; font: 700 26px/32px var(--k-font); letter-spacing: -.4px; }
+.liquid-glass .settings-summary button { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 15px 0 13px; border-radius: 16px; background: var(--own-button); color: inherit; font: 550 13px/18px var(--k-font); }
+.liquid-glass .settings-summary button::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 1.500px 1.500px 0 0; transform: rotate(45deg); }
+.liquid-glass .settings-summary button[aria-expanded="true"]::before { transform: rotate(135deg); }
+.liquid-glass .settings-summary button:hover { background: light-dark(#dedee3, #4c4c55); }
+.liquid-glass .launcher .settings.open .settings-slot { display: block; margin-top: 18px; }
+/* A space's Brief: its own page, a title and its groups as inset cards. */
+.arcadia.liquid-glass .brief-page { padding: 34px clamp(18px, 5cqi, 56px) 48px; background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.arcadia.liquid-glass .brief-page > * { max-width: 640px; }
+.arcadia.liquid-glass .brief-page header { padding: 0 6px 18px; }
+.arcadia.liquid-glass .brief-page h1 { margin: 0; font: 700 26px/32px var(--k-font); letter-spacing: -.5px; }
+.arcadia.liquid-glass .brief-page header span { color: var(--k-surface-muted); font: 550 13px/18px var(--k-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.liquid-glass .brief-page .settings-form { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.arcadia.liquid-glass .brief-page .settings-form .setting-group { margin: 0 0 22px; padding: 0; border: 0; font: 450 13px/18px var(--k-font); }
+.arcadia.liquid-glass .brief-page .settings-form .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 5px 0; }
+.arcadia.liquid-glass .brief-page .settings-form .actions button { height: auto; min-height: 32px; padding: 6px 16px; border: 0; border-radius: 16px; background: var(--own-button); color: var(--k-surface-fg); font: 550 13px/18px var(--k-font); text-align: left; }
+.arcadia.liquid-glass .brief-page .settings-form .actions button:hover { background: light-dark(#dedee3, #4c4c55); }
+.arcadia.liquid-glass .brief-page .settings-form .help { color: var(--k-surface-muted); font-size: 12px; line-height: 16px; }
+.arcadia.liquid-glass .brief-page .settings-form > .help { margin: 0; padding: 0 0 8px; }

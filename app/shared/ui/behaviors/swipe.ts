@@ -67,6 +67,12 @@ const ASK_MS = 80;
 const ASK_FRAMES = 1; // (`askAfter`: those two frames)
 // A settle this near its end (px) is as good as there: a split is asked for then.
 const NEARLY = 4;
+// The Library's rows out of view are drawn this long after its slide.
+const FILL_MS = 120;
+// The spaces beside the one shown are made again once nothing has changed for this long.
+const QUIET_MS = 500;
+// So long after a space is come to its own changes (its page, its theme) are part of coming to it.
+const CAME_MS = 1500;
 // With this much of its way to go (of the slot's width) the space's own theme begins to come in: the spring's long end and
 // its first, faint frames are one motion. The app is asked no sooner for a space in the other light or dark.
 const COMES = 0.05, TURNS = 0.1;
@@ -212,18 +218,21 @@ export function installSwipe(rt: Rt) {
   // gesture is under way, the two spaces beside the one shown are made, so the touch finds them ready (made at the
   // touch, they took the page 11-25 ms then: 2026-12-11, Tirth: "sure", to making them while Margin is idle). Asked
   // once however many drawings come before that frame; nothing made again while they're still good (`prepareNeighbours`). A theme
-  // with no space swipe (no `m-swipe="spaces"`): nothing.
-  let aheadFrame = 0;
+  // with no space swipe (no `m-swipe="spaces"`): nothing. In a space just come to (CAME_MS), at once: the next swipe may follow. After
+  // any other change once nothing has changed for QUIET_MS: each one throws the copies away, and a page whose title goes on
+  // changing had both made again for every one (4 ms each). The touch makes what isn't there.
+  let aheadFrame = 0, quietAt = 0, drawnSpace: unknown, cameAt = 0;
   function prepareAhead() {
     if (aheadFrame || swiping || rt.still) return;
+    const wait = () => Math.max(0, holdUntil - Date.now(), quietAt - Date.now());
     aheadFrame = requestAnimationFrame(() => {
       rt.later(() => {
         aheadFrame = 0;
         if (swiping || rt.busy(api)) return;
-        if (Date.now() < holdUntil) return prepareAhead();
+        if (wait()) return prepareAhead();
         if (!view.rootElement()?.querySelector('[m-swipe="spaces"]')) return;
         prepareNeighbours(true);
-      }, Math.max(0, holdUntil - Date.now()));
+      }, wait());
     });
   }
   // The Library's end of the spaces (Arc's ends): before the first space, toward the sidebar on the left; past the last
@@ -254,6 +263,7 @@ export function installSwipe(rt: Rt) {
       if (drew) return prepareAhead();
       drew = !!rt.next?.early(id);
     }
+    if (ahead) rt.next?.warmUp();
     if (ahead) rt.next?.readThemes(spaces.map((sp, i) => ({ id: sp.id, far: Math.abs(i - at) })).sort((a, b) => a.far - b.far).map((sp) => sp.id));
   }
   function ghost(s: NonNullable<typeof swiping>, dir: string) {
@@ -346,11 +356,12 @@ export function installSwipe(rt: Rt) {
       if (root.hasAttribute('m-library-swipe')) { root.removeAttribute('m-library-swipe'); root.style.removeProperty('--m-library-progress'); view.flushLayout(); }
       return;
     }
-    // (Its rows drawn while it can be seen: `peek`.)
-    if (!s.peeked) { s.peeked = true; rt.behaviors.ends?.peek(true); }
-    // (The page's place before the Library moves it: measured once, before its first progress.)
+    // (The page's place before the Library moves it: measured once, before its first progress, and before its rows are drawn, or
+    // the page is laid out twice in that frame.)
     const place = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
     if (!s.resizing && !s.libBase) s.libBase = place();
+    // (Its rows drawn while it can be seen: `peek`. Those in view: the rest once it's there, `fill`.)
+    if (!s.peeked) { s.peeked = true; view.seenOnly = true; rt.behaviors.ends?.peek(true); }
     if (!root.hasAttribute('m-library-swipe')) root.setAttribute('m-library-swipe', '');
     root.style.setProperty('--m-library-progress', String(Math.round(Math.max(0, Math.min(1, p)) * 1000) / 1000));
     // (The page moved with it (Arcadia's Library slides the page right in Margin's window, as Arc's): the host told
@@ -472,6 +483,7 @@ export function installSwipe(rt: Rt) {
   // Still "active" this long after a switch it sent (the runtime keeps the space it asked for shown meanwhile:
   // runtime.ts viewState), as it was when the switch went at the settle's start.
   let holdUntil = 0;
+  const fill = () => { if (!swiping) view.fillLists(); }; // (another slide: once that's over)
   function finish() {
     const s = swiping;
     if (!s) return;
@@ -481,9 +493,11 @@ export function installSwipe(rt: Rt) {
     cancelAnimationFrame(s.blendFrame);
     cancelAnimationFrame(s.libFrame);
     rt.next?.slides(false);
+    rt.markSpace(null);
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
     if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
+    if (s.peeked) { rt.behaviors.scroll?.settled?.(); rt.later(fill, FILL_MS); }
     if (!s.el.hasAttribute('m-pull-leaving')) setPull(s, 0);
     s.el.classList.remove('m-swiping', 'm-settling');
     s.el.style.removeProperty('--m-swipe-offset');
@@ -660,7 +674,7 @@ export function installSwipe(rt: Rt) {
           if (!on()) return;
           cancelAnimationFrame(s.blendFrame);
           s.blendFrame = 0;
-          rt.next?.come(id);
+          if (rt.next?.come(id)) rt.markSpace(id); // (marked as it is once a slide within a theme is in)
         }, nearlyAt(s, at, duration, curved, s.width * COMES));
       }
     } else if (!s.target && s.requested && s.anchor) {
@@ -755,6 +769,7 @@ export function installSwipe(rt: Rt) {
     if (!s || !s.settling || !s.arc) return;
     const x = drawnNow(s);
     s.token++; // (its end never comes)
+    rt.markSpace(null);
     s.settling = false;
     // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
     // synchronously, so there's no need to flush styles on the outgoing rows too.
@@ -1098,6 +1113,9 @@ export function installSwipe(rt: Rt) {
     afterRender(vm: ViewModel) {
       if (swiping?.dispatched && vm?.space?.id === swiping.target) finish();
       if (!freshPrepared()) prepared = null;
+      const at = vm?.space?.id, now = Date.now();
+      if (at !== drawnSpace) { drawnSpace = at; cameAt = now; }
+      quietAt = now - cameAt < CAME_MS ? 0 : now + QUIET_MS;
       prepareAhead();
     },
   };

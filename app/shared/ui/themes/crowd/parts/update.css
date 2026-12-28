@@ -1,0 +1,12 @@
+/* A notice of works: black on yellow, over the map's key; its two controls rise over it. */
+:where(.crowd) .release-slot { position: relative; z-index: 3; flex: none; height: 30px; margin: 0 0 6px; }
+:where(.crowd) .release-card { position: absolute; bottom: 0; left: 6px; right: 6px; border-radius: var(--k-r-field); background: var(--t-out); color: #14171b; overflow: hidden; outline: none; }
+:where(.crowd) .release-title { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; font: 600 14px/20px var(--k-font); white-space: nowrap; }
+:where(.crowd) .release-title span { overflow: hidden; text-overflow: ellipsis; }
+.arcadia.crowd .margin-sidebar .release-card svg.k-i { flex: none; width: 15px; height: 15px; }
+:where(.crowd) .release-controls { display: none; gap: 6px; padding: 8px 8px 0; }
+:where(.crowd) .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+:where(.crowd) .release-card:focus-visible { box-shadow: 0 0 0 2px var(--t-focus); }
+:where(.crowd) .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; padding: 0 12px; border: 0; border-radius: var(--k-r); background: rgb(20 23 27 / 12%); color: rgb(20 23 27 / 72%); font: 600 14px/20px var(--k-font); }
+:where(.crowd) .release-controls .restart { background: rgb(20 23 27 / 26%); }
+@media (prefers-reduced-motion: no-preference) { :where(.crowd) .release-controls { animation: crowd-shown 90ms linear; } }

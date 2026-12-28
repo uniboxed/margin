@@ -21,7 +21,7 @@
 .arcadia.material > m-startup [m-startup-action="skip"] { background: none; color: var(--primary); }
 .arcadia.material > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 52px); }
 .arcadia.material > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 108px); }
-.arcadia.material > m-startup:has(> [m-startup-stuck])::before, .arcadia.material > m-startup:has(> [m-startup-stuck])::after { animation-play-state: paused; opacity: .5; }
+.arcadia.material > m-startup:has(> [m-startup-stuck])::before, .arcadia.material > m-startup:has(> [m-startup-stuck])::after { animation-play-state: paused; background: color-mix(in srgb, var(--load-shape) 45%, var(--k-page)); }
 .arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { --load-shape: var(--secondary-container); }
 .arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before { animation: none; }

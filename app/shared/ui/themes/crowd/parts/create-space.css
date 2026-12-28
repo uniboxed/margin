@@ -1,0 +1,60 @@
+/* A new line, planned: dashed, in the color it will have, a ring at each thing asked. */
+:where(.crowd) .new-space { --line: light-dark(#8b919a, #7d848e); flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px 44px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; color: var(--fg); font: 500 14px/20px var(--k-font); }
+:where(.crowd) .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+:where(.crowd) .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.crowd .new-space svg.k-i { flex: none; width: 16px; height: 16px; }
+:where(.crowd) .new-space > * { position: relative; }
+/* (Dashed from each stop to the next, the last of them Create Space.) */
+:where(.crowd) .new-space > :is(.ns-head, .ns-text, .ed-box)::after { content: ""; position: absolute; left: -25px; top: 16px; bottom: -18px; width: 5px; background: repeating-linear-gradient(var(--accent) 0 9px, transparent 9px 14px); }
+:where(.crowd) .new-space > .ns-head::after { top: 23px; bottom: -6px; }
+:where(.crowd) .new-space > .ns-text::after { top: 0; bottom: -20px; }
+:where(.crowd) .new-space :is(.ns-head, .ed-box, .ns-actions)::before { content: ""; position: absolute; left: -31px; top: 0; box-sizing: border-box; width: 16px; height: 16px; border: 3px solid var(--t-ink); border-radius: 50%; background: var(--t-stop); }
+:where(.crowd) .ns-head { flex: none; margin-top: 22px; }
+:where(.crowd) .new-space .ns-head::before { left: -34px; top: 1px; width: 22px; height: 22px; border-width: 4px; }
+:where(.crowd) .ns-title { margin: 0; font: 600 19px/24px var(--k-font); }
+:where(.crowd) .ns-text { flex: none; margin: 6px 0 20px; color: var(--muted); }
+:where(.crowd) .new-space .ed-box { flex: none; margin-bottom: 18px; }
+:where(.crowd) .new-space .ed-name { color: var(--fg); font-size: 14px; font-weight: 600; }
+:where(.crowd) .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 2px dashed var(--line); border-radius: 50%; color: var(--fg); }
+:where(.crowd) .ns-icon-box:hover { background: var(--hover); }
+:where(.crowd) .ns-icon-box:focus-within { border-style: solid; border-color: var(--t-focus); }
+:where(.crowd) .ns-emoji { position: absolute; inset: -2px; width: auto; padding: 0; border: 0; outline: none; background: none; color: var(--fg); caret-color: transparent; font: 16px/30px system-ui, sans-serif; text-align: center; cursor: default; }
+:where(.crowd) .ns-emoji::selection { background: transparent; }
+:where(.crowd) .ns-plus { pointer-events: none; }
+:where(.crowd) .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-style: solid; border-color: var(--accent); }
+:where(.crowd) .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+:where(.crowd) .ns-input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: var(--k-r-field); background: var(--k-field); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg); caret-color: var(--accent); font: 600 15px/20px var(--k-font); outline: none; }
+:where(.crowd) .ns-input:hover { background: var(--k-field-hover); box-shadow: inset 0 0 0 1px var(--fg); }
+:where(.crowd) .ns-input:focus { box-shadow: inset 0 0 0 2px var(--t-focus); }
+:where(.crowd) .ns-input::placeholder { color: var(--muted); font-weight: 500; opacity: 1; }
+:where(.crowd) .new-space .ns-colors { gap: 6px 7px; }
+:where(.crowd) .ns-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--k-r-field); background: var(--k-field); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg); font: 500 14px/20px var(--k-font); outline: none; }
+:where(.crowd) .ns-chip:hover { background: var(--hover); }
+:where(.crowd) .ns-chip:active { background: var(--press); }
+:where(.crowd) .ns-chip:focus-visible { box-shadow: inset 0 0 0 2px var(--t-focus); }
+:where(.crowd) .ns-chip-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.crowd .new-space .ns-chevron.k-i { width: 14px; height: 14px; }
+:where(.crowd) .ns-actions { flex: none; display: flex; flex-direction: column-reverse; gap: 6px; }
+:where(.crowd) .new-space .ns-actions::before { top: 5px; left: -34px; width: 22px; height: 22px; border-width: 4px; }
+.arcadia.crowd .new-space .t-b.primary { min-height: 34px; background: light-dark(#14171b, #ffffff); color: light-dark(#ffffff, #14171b); font-size: 15px; }
+.arcadia.crowd .new-space .t-b.primary:hover { background: light-dark(#2f353d, #e3e5e1); }
+.arcadia.crowd .new-space .t-b.primary:active { background: light-dark(#4b535e, #c9ccc7); }
+.arcadia.crowd .new-space .ns-cancel { background: none; color: var(--fg); }
+.arcadia.crowd .new-space .ns-cancel:hover { background: var(--hover); }
+.arcadia.crowd .new-space .ns-cancel:active { background: var(--press); }
+.arcadia.crowd .new-space .t-b:focus-visible { outline-color: var(--t-focus); }
+/* (Not yet: no name in it.) */
+.arcadia.crowd .new-space .ns-create:not(.ready), .arcadia.crowd .new-space .ns-create:not(.ready):is(:hover, :active) { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--muted); }
+
+/* The pull past the last space: a stop with a +, as far in as the fingers have come. */
+:where(.crowd) .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+:where(.crowd) .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+:where(.crowd) .pull-tile { position: absolute; top: calc(50% - 23px); right: -48px; display: grid; place-items: center; width: 46px; height: 46px; box-sizing: border-box; border: 5px solid var(--t-ink); border-radius: 50%; background: #ffffff; color: #14171b; overflow: hidden; transform: translateX(calc(-1 * min(60px, var(--m-pull, 0px) * 1.65))); }
+:where(.crowd) .pull-fill { position: absolute; inset: 0; background: var(--accent); opacity: 0.4; transform: scaleY(var(--m-pull-progress, 0)); transform-origin: 0 100%; }
+.arcadia.crowd .pull-tile svg.k-i { position: relative; z-index: 1; width: 18px; height: 18px; }
+:where(.crowd) .margin-sidebar[m-pull-armed] .pull-tile { color: var(--on-accent); }
+:where(.crowd) .margin-sidebar[m-pull-armed] .pull-fill { opacity: 1; }
+:where(.crowd) .margin-sidebar[m-pull-leaving] .pull-tile { transform: none; transition: transform 140ms cubic-bezier(0.4, 0, 1, 1); }
+.arcadia:where(.crowd)[data-side="right"] .pull-tile { right: auto; left: -48px; transform: translateX(min(60px, var(--m-pull, 0px) * 1.65)); }
+.arcadia:where(.crowd)[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-tile { transform: none; }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .margin-sidebar[m-pull-leaving] .pull-tile { transition: none; } }

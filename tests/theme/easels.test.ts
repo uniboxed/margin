@@ -116,7 +116,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const boost = page.locator('[data-boosts]');
         await openBoost();
         if (arcadiaBuilt(id)) {
-          assert.equal(await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth), 184);
+          const wide = await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth);
+          assert.ok(id === 'arcadia' ? wide === 184 : wide >= 170 && wide <= 260, `the editor's width: ${wide}`); // (a look's own, with its system's letters)
           for (const name of ['Zap', 'Code']) assert.equal(await boost.getByRole('button', { name, exact: true }).count(), 0, name + ': nothing that does nothing');
           assert.equal(await boost.locator('button:disabled').count(), 0);
           assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);
@@ -155,7 +156,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.waitForFunction(() => String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));
         for (const b of ['Remove', 'Revert', 'Done']) {
           const button = boost.getByRole('button', { name: b, exact: true });
-          assert.ok(await button.evaluate(el => el.scrollWidth <= el.clientWidth), b + ': its whole word');
+          // (The word itself: a ring round the button that Return presses, Macintosh's, lies outside it and would count as its width.)
+          assert.ok(await button.evaluate(el => { const word = document.createRange(); word.selectNodeContents(el); return word.getBoundingClientRect().width <= el.clientWidth; }), b + ': its whole word');
         }
         await boost.getByRole('button', { name: 'Revert' }).click();
         await page.waitForFunction(() => !String((window as any).__rt.mock.state.settings.siteBoosts).includes('Cool'));

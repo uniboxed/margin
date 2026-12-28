@@ -1,0 +1,26 @@
+/* A space's own pane, in its title's place: its icon and name, its colour, its choices as rows, the buttons at the foot. */
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 9px; padding: 10px; border-radius: 18px; background: var(--k-field); box-shadow: var(--glass-edge); color: var(--k-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .margin-sidebar .editor { margin: calc(var(--under) + 10px) 0 4px; }
+.liquid-glass .lib-card .editor { margin: 0 0 8px; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 7px; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 34px; padding: 0 12px; border: 0; border-radius: 12px; outline: none; background: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 11%)); box-shadow: inset 0 0 0 .5px var(--k-line); color: var(--k-fg); font: 550 14px/18px var(--k-font); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--k-muted); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 34px; padding: 0; text-align: center; font-size: 17px; caret-color: transparent; cursor: default; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: light-dark(#ffffff, rgb(255 255 255 / 18%)); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { font-size: 11px; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .swatches { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .theme-choice { box-sizing: border-box; min-width: 0; height: 34px; padding: 0 12px; overflow: hidden; border-radius: 12px; background: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 11%)); box-shadow: inset 0 0 0 .5px var(--k-line); color: var(--k-fg); font: 500 13px/18px var(--k-font); text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .theme-choice:hover { background: light-dark(#ffffff, rgb(255 255 255 / 18%)); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: 6px; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 11px; border-radius: 15px; background: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 13%)); color: var(--k-fg); font: 550 12px/16px var(--k-font); white-space: nowrap; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions button:enabled:hover { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%)); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: var(--blue); color: #ffffff; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#a80f22, #ffc9c5); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming:enabled:hover { flex-basis: 100%; background: #c4162a; color: #ffffff; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .delete:disabled { color: var(--k-muted); opacity: .6; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { opacity: .74; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass :is(.margin-sidebar, .lib-card) .editor { animation: glass-drop 260ms var(--spring); } }

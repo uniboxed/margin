@@ -1,0 +1,16 @@
+<!-- update: a notification in the sidebar: a new version, its buttons while it's pointed at. (They stay disabled until the app
+     can tell its policy and restart.) -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title"><!-- icon: gift --><svg class="line-icon" viewBox="0 0 16 16"></svg><span>New version of Margin</span></div>
+          <div class="release-controls">
+            <button disabled aria-description="Unavailable">
+              <!-- icon: stop --><svg viewBox="0 0 16 16"></svg>
+              Automatic Updates
+            </button>
+            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+          </div>
+        </div>
+      </div>
+    </m-if>

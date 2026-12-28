@@ -1,0 +1,43 @@
+/* The first row: the window's three dots, the sidebar's button, and Back, Forward and Reload by the page. */
+.dots .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; height: 40px; margin: 0 -4px; padding-top: 4px; }
+.dots .margin-sidebar .top .spacer { flex: 1; align-self: stretch; min-width: 0; }
+.dots .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: 0 1 30px; min-width: 24px; display: grid; place-items: center; height: 30px; padding: 0; border-radius: 15px; color: var(--ink); }
+.dots .margin-sidebar .top .nav::before { display: none; }
+.dots .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
+.dots .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--press); }
+.dots .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.dots .margin-sidebar .top svg.k-i { width: 18px; height: 18px; opacity: 1; transition: none; }
+.dots .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
+.dots .margin-sidebar .top .nav:not(.loading) > .nav-stop, .dots .margin-sidebar .top .nav.loading > .nav-reload { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .margin-sidebar .top .nav-icon { transition: transform 220ms var(--d-out); }
+  .dots .margin-sidebar .top .nav:active .nav-back { transform: translateX(-2px); }
+  .dots .margin-sidebar .top .nav:active .nav-forward { transform: translateX(2px); }
+  .dots .margin-sidebar .top .nav:active .nav-reload { transform: rotate(60deg); }
+}
+/* The window's buttons: three dots, the first red. Under the pointer each comes apart into its sign. */
+.dots .window-controls { flex: none; display: flex; width: 66px; height: 30px; margin: 0 4px 0 0; padding: 0; color: var(--ink, var(--k-fg)); }
+.dots .window-button { flex: none; display: grid; place-items: center; width: 22px; height: 30px; padding: 0; border-radius: 11px; outline: 0; color: inherit; }
+.dots .window-button svg { width: 12px; height: 12px; overflow: visible; border-radius: 0; background: none; }
+.dots .window-button .whole { fill: currentColor; stroke: none; opacity: .34; }
+.dots .window-close .whole { fill: var(--red); opacity: 1; }
+.dots .window-button .sign { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.dots .window-controls:is(:hover, :has(:focus-visible)) .whole { opacity: 0; }
+.dots .window-controls:is(:hover, :has(:focus-visible)) .sign { opacity: 1; }
+.dots .window-close:hover .sign { stroke: var(--red); }
+.dots .window-button:hover { background: var(--hover); }
+.dots .window-button:active { background: var(--press); }
+.dots .window-button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.dots .window-controls:not([data-front], :hover) .whole { fill: currentColor; opacity: .2; }
+.dots .window-controls[data-full] .grow, .dots .window-controls:not([data-full]) .shrink { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .window-button :is(.whole, .sign) { transform-origin: 6px 6px; transition: transform 160ms var(--d-out); }
+  .dots .window-controls:not(:hover, :has(:focus-visible)) .sign { transform: scale(.3); }
+}
+@media (prefers-contrast: more) { .dots .window-button .whole { opacity: .7; } }
+/* (Under the Library its own are in the very same place.) */
+.dots:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.dots.creating .margin-sidebar .top .nav { display: none; }
+/* (On the right the sidebar's button is the one in the corner.) */
+.dots[data-side="right"] .toggle-icon { scale: -1 1; }
+.dots[data-side="right"] .margin-sidebar .top .keep-open { order: 2; }

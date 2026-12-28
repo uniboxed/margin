@@ -600,7 +600,15 @@ fn an_edge_cards_expand_falls_back_to_a_popup_around_its_tab_then_its_address() 
     pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
     let out = peek(&s, "expand", json!({ "window": 1 }));
     let item = s.core().requested_in(1).unwrap();
-    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, true));
+    // (The item's own popup, 96, made by its copy as the engine opens it.)
+    let mut answers = edge_laid_out(&world, false, true);
+    let seen = pump(&s, &world, out, &mut |c| {
+        if matches!(c, Command::Engine { op, .. } if op == "open") {
+            s.core().edit(Field::SafariWindows, |st| st.item_windows.insert(item.clone(), ("p-e1".into(), 96)));
+        }
+        answers(c)
+    });
+    assert_eq!((s.core().shown_in(1).as_ref(), s.core().card_item(1)), (Some(&item), None), "{:?}", s.done());
     let promotes: Vec<Value> = seen
         .iter()
         .filter_map(|c| match c {
@@ -621,7 +629,7 @@ fn an_edge_cards_expand_falls_back_to_a_popup_around_its_tab_then_its_address() 
     );
     assert_eq!(s.core().safari_window("p-e1", Role::Card), Some(95), "still the card's");
 
-    let out = edge_click(&s, 91);
+    let out = edge_click(&s, 96);
     pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
     let out = peek(&s, "expand", json!({ "window": 1 }));
     let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
