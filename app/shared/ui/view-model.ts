@@ -163,7 +163,7 @@ export type Face = { title: string, url: string, host: string, icon: string | nu
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
   depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
-  /** The row above it in the list as drawn is a tab of the same site (Crowd draws such a run as one). */
+  /** The row above it in the list as drawn is a tab of the same site (Transit draws such a run as one). */
   sameSite?: boolean,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
@@ -230,7 +230,7 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
-  /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Crowd's rows are thinner by it). */
+  /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
   crowd: number,
   newTab: { active: boolean },
   /** Its background as stored (extension/state/model.ts backgroundOf), null for none: Margin draws it under the theme (ui/background.ts). */

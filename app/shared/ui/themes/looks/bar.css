@@ -1,4 +1,4 @@
-/* A bar across the window over the page (Blocks, Fluent, Adwaita, Carbon, shadcn, Aqua, Aero, Luna, Gray): Arcadia's own
+/* A bar across the window over the page (De Stijl, Fluent, Adwaita, Carbon, shadcn, Aqua, Aero, Luna, Chicago): Arcadia's own
    top row and address, laid out over the window while the sidebar is docked. Hidden, out over the page, or with
    Margin's toolbar over the page on, there's no bar: both are back in the sidebar, as in Arcadia, and the page takes
    the room. A look says how tall it is (--k-bar), with a title bar over it (--k-caption) and a taskbar at the bottom
@@ -110,7 +110,7 @@
 .arcadia.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot) { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
 .arcadia.look-bar.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot, .resizer) { visibility: hidden; }
 
-/* The taskbar (Luna, Gray): Arcadia's bottom row across the window, under the page too. */
+/* The taskbar (Luna, Chicago): Arcadia's bottom row across the window, under the page too. */
 .arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) :is(.page, .card-edge, .launcher-slot, .page-loader) { bottom: calc(var(--card-inset) + var(--k-foot)); }
 .arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { padding-bottom: var(--k-foot); }
 .arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {

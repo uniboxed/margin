@@ -1,4 +1,4 @@
-/* Crowd: for many tabs at once, on Arcadia's window (looks/base.css). Thin rows, thinner the more there are; tabs of one
+/* Transit: for many tabs at once, on Arcadia's window (looks/base.css). Thin rows, thinner the more there are; tabs of one
    site next to each other share its icon and a line in its colour (.same-site, and --site on a title: scripts/build.ts). */
 .arcadia.crowd {
   --space-default: #4b7bec;

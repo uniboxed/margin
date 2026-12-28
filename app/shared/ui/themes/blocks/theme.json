@@ -1,11 +1,11 @@
 {
   "format": 2,
   "id": "blocks",
-  "name": "Blocks",
+  "name": "De Stijl",
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "The newest tabs get the biggest tiles",
-  "description": "Blocks of red, blue and yellow with black lines between them, after De Stijl. The newest tabs are the biggest, and the one in front is red.",
+  "description": "Red, blue and yellow with black lines between them, after the Dutch painters of the 1920s. The newest tabs are the biggest, and the one in front is red.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-FamiljenGrotesk.txt. Icons: MIT, see icons/LICENSE-Ionicons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

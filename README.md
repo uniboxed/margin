@@ -41,7 +41,7 @@ the page, and you can pick one, change one or write your own.
 | **Liquid Glass** | macOS's own glass: a floating glass sidebar, glass capsules and a glass command bar over a soft ground in the space's color (the system's real glass in Margin.app on macOS 26 and later, translucent fills elsewhere) |
 | **Material** | Android's: every color worked out from the space's, tabs as a grouped list, big round shapes |
 | **Pixel** | an 8-bit game, calm, light and dark: a dotted paper or night ground, notched corners, pixel type and a coin per space |
-| **Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna, Gray** | flat blocks of color, very full lists, and the looks of systems and apps, today's and older ones |
+| **De Stijl, Transit, Fluent, Adwaita, Carbon, shadcn, One UI, Dot Matrix, Metro, Aqua, Aero, Luna, Chicago** | flat blocks of color, very full lists, and the looks of systems and apps, today's and older ones |
 
 All of them are in the theme store inside Margin (a space's menu › Change Theme…), with pictures and each one's options.
 

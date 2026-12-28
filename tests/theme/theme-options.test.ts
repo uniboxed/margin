@@ -149,7 +149,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         const own = await still(page);
         ok(own.rows.length >= 3 && own.page.right >= 0, `its window is drawn: ${own.rows.length} rows`);
         const options = themeOptions(id);
-        // (Crowd's rows get thinner from the seventeenth tab on: enough of them to see.)
+        // (Transit's rows get thinner from the seventeenth tab on: enough of them to see.)
         const many = (on: boolean) => page.evaluate((x) => {
           const { host } = (window as any).__rt, s = host.getState(), tabs = { ...s.tabs }, tabSpace = { ...s.tabSpace };
           for (let id = 900; id < 924; id++) if (x) { tabs[id] = { ...tabs[101], id, index: id }; tabSpace[id] = 'home'; } else { delete tabs[id]; delete tabSpace[id]; }
@@ -167,7 +167,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
               const k = { small: 0.92, large: 1.1, larger: 1.2 }[value as 'small'];
-              const least = (d: Drawn) => Math.min(...d.titles.map((x) => x.size)); // (Blocks' first page is a title)
+              const least = (d: Drawn) => Math.min(...d.titles.map((x) => x.size)); // (De Stijl's first page is a title)
               ok(Math.abs(least(it) - least(own) * k) < 0.11, `${at}: a row's words ${least(own)} → ${least(it)}`);
             }
             if (o.id === 'rows') ok(value === 'compact' ? times(it.rows[0].height, own.rows[0].height) < 0.93 : times(it.rows[0].height, own.rows[0].height) > 1.1, `${at}: a row ${own.rows[0].height} → ${it.rows[0].height}`);

@@ -33,7 +33,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Metro's and Gray's rows have no fill: Metro's words change colour, Gray's name is underlined.)
+          // (Metro's and Chicago's rows have no fill: Metro's words change colour, Chicago's name is underlined.)
           const fill = () => row.evaluate((el, words) => {
             const name = words && el.querySelector('.title');
             return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el).backgroundColor;

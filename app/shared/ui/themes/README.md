@@ -57,8 +57,8 @@ my-theme/
 ## Margin's looks (built-ins on Arcadia's window)
 
 Every built-in but Arcadia is Arcadia's window with other colours, type, corners, icons and, for some, a bar across the
-window: Liquid Glass, Material, Pixel, Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna
-and Gray. They're built-ins only: an imported theme is
+window: Liquid Glass, Material, Pixel, De Stijl, Transit, Fluent, Adwaita, Carbon, shadcn, One UI, Dot Matrix, Metro, Aqua, Aero, Luna
+and Chicago. They're built-ins only: an imported theme is
 always a whole package. The build puts each one's package together (`scripts/build.ts` `builtinThemeHtml`,
 `builtinThemeCss`), so it has all of Arcadia (the Library, Create a Space, its motion, every setting) and every later fix
 of it, and it ships as any other package: the same checks, the same caps.
@@ -657,9 +657,9 @@ host. Immutable: rows that didn't change are the same objects.
   `color`; an app item's, in Margin.app: the installed app's icon, its name's
   letter when it has none), `active`, `behind`, `away`, `audible`, `muted`, `asleep`, `loading`, `hasCustomTitle`; pins also
   `open`, `tabId`, `folderId`, `nested`, `depth`, `drifted`, `rootUrl`.
-- `sameSite` (a tab row's): the tab row above it is of the same site (Crowd draws a site's colour once, down the run).
+- `sameSite` (a tab row's): the tab row above it is of the same site (Transit draws a site's colour once, down the run).
 - `space.crowd`: how full the space's list is, 0 to 3 (past 16, 23 and 30 rows, or 13, 19 and 27 pins), for a theme that
-  draws a long list's rows thinner (Crowd).
+  draws a long list's rows thinner (Transit).
 - `away` (with `active`): the row is this window's chosen tab, shown live in another window of the profile (two
   windows on one space list the same tabs, and the tab follows the window in front: docs/BROWSER-WINDOWS.md §9). Keep it
   highlighted, faded: Arcadia fades the row. Margin draws the

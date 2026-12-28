@@ -1,4 +1,4 @@
-/* Gray: Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
+/* Chicago: Windows 95's look on Arcadia's window (looks/base.css, looks/bar.css): grey bevels, a navy title bar with the page's
    title, tabs as a tree, a taskbar. The grey and the navy are its own; the space's colour is in what floats. */
 .arcadia.gray {
   --space-default: #000080;

@@ -26,7 +26,7 @@ const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h <= b 
 
 /** Luna's and Aqua's blues in another hue: as light as they were, so what's written on them is read as well. */
 const blues = (to: (l: number, c: number) => [number, number, number]): Paint => (l, c, h) => (c > 0.015 && between(h, 225, 300) ? to(l, c) : null);
-/** Gray's schemes, as Windows had them: its greys a little of one color, its title bars another. */
+/** Chicago's schemes, as Windows had them: its greys a little of one color, its title bars another. */
 const desk = (face: [c: number, h: number], bar: [c: number, h: number]): Paint => (l, c, h, hex) => {
   if (hex === '#ffffff' || l < 0.02) return null;
   if (c > 0.05 && between(h, 225, 300)) return [l, Math.min(c, bar[0]), bar[1]];

@@ -144,11 +144,11 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Space's color in the window | None, Normal, More, Most | all; no None where there's none to begin with |
   | Font | the theme's own, System, Rounded, Serif, Mono | all |
   | Text size | Small, Normal, Large, Larger | all, and the ones people add |
-  | Row height | Compact, Normal, Roomy | all but Blocks |
+  | Row height | Compact, Normal, Roomy | all but De Stijl |
   | Favorites | Small, Normal, Large | the ten that draw them as tiles |
   | Corners | Square, Less, Normal, More | all but the seven square ones |
   | Space around the page | 0 to 28 px | the nine whose page can stand apart |
-  | Shadow around the page | None, Normal, Soft, Deep | all but Pixel, Blocks, Gray |
+  | Shadow around the page | None, Normal, Soft, Deep | all but Pixel, De Stijl, Chicago |
   | Sidebar position | as in every theme, Left, Right | all |
   | Sidebar width | px, the same in every theme | all |
 
@@ -160,19 +160,19 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Pixel | Palette: Arcade, Handheld, Berry, Ink. Pattern |
   | Liquid Glass | Panels: Glass, Solid. Colored light behind them |
   | Material | Color style: Tonal, Vibrant, Expressive, Neutral |
-  | Blocks | Colors: Primary, Secondary, Faded |
-  | Crowd | Each site's color. Thinner rows as tabs add up |
+  | De Stijl | Colors: Primary, Secondary, Faded |
+  | Transit | Each site's color. Thinner rows as tabs add up |
   | Fluent | Selected tab. Color wash: Off, Normal, Strong |
   | Adwaita | Header bar. New Tab button. Selected tab |
   | Carbon | Shade: White and black, Two grays. Selected tab |
   | shadcn | Base color: Neutral, Stone, Slate, Moss. Selected tab |
   | One UI | Space's name: Large, Small. Selected tab |
-  | Dots | The dot, any color. Names in dots or plain letters. Space's name |
+  | Dot Matrix | The dot, any color. Names in dots or plain letters. Space's name |
   | Metro | Tiles in many colors or the accent. Space's name |
   | Aqua | Appearance: Blue, Graphite. Pinstripes |
   | Aero | Light across the glass |
   | Luna | Color scheme: Blue, Olive, Silver |
-  | Gray | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
+  | Chicago | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
 
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.

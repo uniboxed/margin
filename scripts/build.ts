@@ -243,7 +243,7 @@ export function builtinThemeHtml(id: string) {
   const classes = ['look', ...Object.keys(has).map((k) => `look-${k}`), id].join(' ');
   const parts = { ...lookParts('looks/parts.html'), ...(existsSync(new URL(`${id}/look.html`, THEMES)) ? lookParts(`${id}/look.html`) : {}) };
   const placed = new Set<string>();
-  // (Crowd's rows: which ones follow a tab of the same site, and the site's colour; and how full its list is. An element's
+  // (Transit's rows: which ones follow a tab of the same site, and the site's colour; and how full its list is. An element's
   // own attributes, so not parts.)
   const row = '<a class="tab" data-tab-id="{{t.id}}"';
   let html = themeText('arcadia/theme.html');

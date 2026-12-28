@@ -36,8 +36,8 @@ export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Ob
 export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && Object.hasOwn(ARCADIA_LOOKS, id));
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts).
 export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: 'Pixel',
-  blocks: 'Blocks', crowd: 'Crowd', fluent: 'Fluent', adwaita: 'Adwaita', carbon: 'Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
-  dots: 'Dots', metro: 'Metro', aqua: 'Aqua', aero: 'Aero', luna: 'Luna', gray: 'Gray' });
+  blocks: 'De Stijl', crowd: 'Transit', fluent: 'Fluent', adwaita: 'Adwaita', carbon: 'Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
+  dots: 'Dot Matrix', metro: 'Metro', aqua: 'Aqua', aero: 'Aero', luna: 'Luna', gray: 'Chicago' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';
