@@ -325,6 +325,9 @@ m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
 [m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
 @media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
 [m-page-under] m-page-loader{background:var(--m-page-under)!important}
+/* An app opening in the system's own light or dark, not the space's: its loader is as the app will be (runtime.ts, split.ts). */
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="dark"]{color-scheme:dark!important}
+:is(m-page-loader,m-pane-loader)[m-loader-scheme="light"]{color-scheme:light!important}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}

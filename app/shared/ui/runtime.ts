@@ -156,6 +156,9 @@ export type Rt = {
   showToast(text: string, ms?: number): void,
   /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
   runCard(card: PageCard, again: () => void): void,
+  /** The light or dark an app's loader is drawn in where the space's differs, by its bundle id; and that put on a loader. */
+  loaderScheme(bundleId: string | null | undefined): 'dark' | 'light' | null,
+  followScheme(el: Element | null | undefined, scheme: 'dark' | 'light' | null): void,
   /** The palette as the host's palette key opens it (`paletteKeyOptions`), unless it's open: true, opened. `by`: what
    *  opened it, for the host's log (behaviors/empty.ts: a double-click on the sidebar). */
   openPaletteAsKey(by: string): boolean,
@@ -1299,6 +1302,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!root.hasAttribute('m-page-slow')) root.setAttribute('m-page-slow', '');
     if (slowNote.parentNode !== root) root.appendChild(slowNote);
   }
+  // An app follows the system's light or dark, never its space's: what opens it is drawn so where the two differ
+  // (`m-loader-scheme`, BASE_CSS): a white card came before a dark app, 2026-12-27. Null: as the theme has it.
+  function loaderScheme(bundleId: string | null | undefined): 'dark' | 'light' | null {
+    if (!bundleId || browserOfBundle(host.platform.browsers, bundleId) || typeof host.systemDark !== 'boolean') return null;
+    return host.systemDark === media('(prefers-color-scheme: dark)') ? null : host.systemDark ? 'dark' : 'light';
+  }
+  function followScheme(el: Element | null | undefined, scheme: 'dark' | 'light' | null) {
+    if (!el || el.getAttribute('m-loader-scheme') === scheme) return;
+    if (scheme) el.setAttribute('m-loader-scheme', scheme); else el.removeAttribute('m-loader-scheme');
+  }
   // The browser of what the loader or the card is for (its icon's app); null: an app.
   function pageBrowser() { return browserOfBundle(host.platform.browsers, host.pageOpeningBundleId); }
   // A card's button (page-card.ts), the page's or a split's pane's: `again` asks for its item again.
@@ -1544,7 +1557,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     followRestore(root, state);
     followStartup(root);
     const own = view.parts.has('page-loader') && !!root.querySelector('m-page-loader:not([m-default])');
-    if (own) { defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
+    const scheme = state === 'loading' ? loaderScheme(host.pageOpeningBundleId) : null;
+    if (own) { followScheme(root.querySelector('m-page-loader:not([m-default])'), scheme); defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
     if (!defaultLoader) {
       if (state === 'empty' || state === 'shown') return; // (made the first time it's needed)
       defaultLoader = doc.createElement('m-page-loader');
@@ -1563,6 +1577,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       defaultLoader.append(icon, spin, label);
     }
     if (defaultLoader.parentNode !== root) root.appendChild(defaultLoader);
+    followScheme(defaultLoader, scheme);
     if (state !== 'empty' && state !== 'shown') {
       const label = (defaultLoader.lastChild as HTMLElement);
       const text = vm?.pageLoader?.label ?? '';
@@ -2248,7 +2263,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get ui() { return ui; },
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
-    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey, runCard,
+    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {

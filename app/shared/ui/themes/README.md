@@ -434,6 +434,13 @@ A switch between two items that are already open never passes through
 Outside Margin.app (the Windows shell, a page's own Margin) the root has no
 `m-page-state`: the browser's page is always there.
 
+An app opens in the system's light or dark, which can differ from its space's.
+Margin marks what opens it then (`m-page-loader[m-loader-scheme="dark"]`, or
+`"light"`; a pane's `m-pane-loader` too) and sets its `color-scheme`, so a
+loader drawn with `light-dark()` or the system's colours follows by itself; one
+with colours in `@media (prefers-color-scheme: dark)` needs a rule for the
+attribute.
+
 `m-starting` is on your root from its first frame until the frame after
 the state's data was first drawn: draw a skeleton there if you like
 (`.root[m-starting] .tabs { … }`). It's never set when the data is there at

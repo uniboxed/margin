@@ -431,6 +431,9 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
   transition: opacity var(--step), visibility 0s linear .12s;
 }
 .my-theme:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; transition: none; }
+/* An app opens in the system's own light or dark, which its space's can differ from (m-loader-scheme, set only then). */
+.my-theme :is(m-page-loader, m-pane-loader)[m-loader-scheme="light"] { --paper: #f3eee2; --dots: rgba(43, 35, 64, .11); --well: #ece5d6; --ink: #2b2340; --line: #2b2340; --green: #008751; }
+.my-theme :is(m-page-loader, m-pane-loader)[m-loader-scheme="dark"] { --paper: #1d1b36; --dots: rgba(255, 255, 255, .06); --well: #23204a; --ink: #eceaf7; --line: #35315e; --green: #00e436; }
 /* Margin's start (m-startup: Margin.app's own window while its default browser gets ready): the loader's dotted ground
    over the whole window, the meter alone (no app's icon, no words); held up, what's wrong under it. */
 .my-theme > m-startup { background: linear-gradient(var(--well), var(--well)) center / 246px 28px no-repeat, radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); color: var(--ink); font-size: 14px; }

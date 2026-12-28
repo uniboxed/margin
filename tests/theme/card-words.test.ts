@@ -1,5 +1,5 @@
 // The words where a page or an app should be, and in passing (ui/page-card.ts, ui/runtime.ts): readable on every card in
-// Arcadia and looks of each kind, light and dark. In Playwright's WebKit, headless, every request refused. `npm run test:theme`.
+// Arcadia and looks of each kind, light and dark; an app's loader in the system's light or dark, not its space's. In Playwright's WebKit, headless, every request refused. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webkit, type Browser } from 'playwright';
@@ -60,6 +60,22 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
             await context.close();
           });
         }
+        await t.test(`${id}: an app opens in the system's own light or dark, a page in its space's`, async () => {
+          // (macOS dark, the space light: a white card stood there until the dark app came, 2026-12-27.)
+          const { context, ev } = await open(browser, id, dir, 'light');
+          const ground = (bundleId: string, dark: boolean | null) => ev(([b, d]) => {
+            (window as unknown as { __systemDark?: boolean | null }).__systemDark = d;
+            T.rtPageState('loading', 'Opening', b);
+            const l = document.querySelector('m-page-loader')!;
+            const c = document.createElement('canvas').getContext('2d')!;
+            c.fillStyle = getComputedStyle(l).backgroundColor;
+            c.fillRect(0, 0, 1, 1);
+            return c.getImageData(0, 0, 1, 1).data[1] < 90 ? 'dark' : 'light';
+          }, [bundleId, dark] as const);
+          assert.deepEqual([await ground('com.apple.Notes', true), await ground('com.apple.Notes', false), await ground('com.apple.Notes', null)], ['dark', 'light', 'light']);
+          assert.equal(await ground('com.apple.Safari', true), 'light', 'a page is its space\'s');
+          await context.close();
+        });
       }
     } finally {
       await browser.close();

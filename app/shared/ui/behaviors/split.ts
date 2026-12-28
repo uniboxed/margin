@@ -570,6 +570,7 @@ export function installSplit(rt: Rt) {
       el.appendChild(doc.createElement('m-pane-label'));
       p.appendChild(el);
     }
+    rt.followScheme(el, rt.loaderScheme(bundleId));
     const label = el.querySelector('m-pane-label')!;
     // (The keys an app reads as it starts held: its words say to let go of them, the start waits for them.)
     const text = letGoWords(host().keysHeld, name) ?? (name ? `Opening ${name}…` : 'Opening…');
@@ -909,7 +910,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, host().paneWhys ?? null, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), paneBars() ? barOf() : 0, floorsKey(split, el)]);
+      kept, host().paneWhys ?? null, rt.host.systemDark ?? null, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), paneBars() ? barOf() : 0, floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
