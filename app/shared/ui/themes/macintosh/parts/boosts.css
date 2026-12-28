@@ -1,5 +1,6 @@
 /* The Boost editor: a small window of cells. */
 @layer margin-boosts {
+  :host { background: none; }
   .ui-window { border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); font: 400 16px/20px var(--k-font); }
   .ui-bar { gap: 0; height: 27px; min-height: 27px; padding: 0 0 0 9px; border: 0; border-bottom: 3px double var(--blk); background: var(--wht); font: 700 16px/20px var(--k-font); }
   .ui-bar .ui-title { color: var(--blk); font: 700 16px/20px var(--k-font); }

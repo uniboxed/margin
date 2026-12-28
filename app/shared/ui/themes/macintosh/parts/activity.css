@@ -1,7 +1,8 @@
 /* Media, Downloads and the pages visited: a folder's window; in the Library what's in it: a field, a few to choose one of,
    the days in the small face, pictures framed. Pictures keep their colors. */
 @layer margin-activity {
-  .ui-window { font: 400 16px/20px var(--k-font); }
+  :host { background: none; }
+  .ui-window { box-shadow: 1px 1px 0 var(--blk); font: 400 16px/20px var(--k-font); }
   .ui-title { font: 700 16px/20px var(--k-font); }
   .ui-list { padding: 0; border-top: 3px double var(--blk); }
   .row, .visit { border-radius: 0; }
