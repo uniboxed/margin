@@ -9,7 +9,7 @@
 .dots :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--k-active); }
 .dots :is(.margin-sidebar, .lib-card) .editor .emoji::selection { background: none; color: inherit; }
 .dots :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
-.dots :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 4px; padding: 2px; }
+.dots :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 0; padding: 2px 0; }
 .dots :is(.margin-sidebar, .lib-card) .swatch { position: relative; display: grid; place-items: center; width: auto; height: 26px; padding: 0; border-radius: 13px; background: none; }
 .dots :is(.margin-sidebar, .lib-card) .swatch::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--chip-color); }
 .dots :is(.margin-sidebar, .lib-card) .swatch:hover::before { width: 20px; height: 20px; }

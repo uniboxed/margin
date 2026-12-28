@@ -4,7 +4,7 @@
 .dots .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 72px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .dots .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; padding: 5px; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .pins:is(:not(.expanded), :not(.has)) { display: none; }
-.dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); background: var(--row, none); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none; }
+.dots .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); background: var(--row, none); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; font-variant-ligatures: no-common-ligatures; outline: none; }
 .dots .margin-sidebar :is(.pin, .folder) { --in: min(var(--depth, 0) * 28px, 40%); }
 .dots .margin-sidebar :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + var(--in)); }
 .dots .margin-sidebar :is(.pin.nested, .folder:not([style*="depth: 0"], [style*="depth:0"])) { background: radial-gradient(circle, var(--k-muted) 1px, transparent 1.4px) calc(var(--k-row-pad) + 7px + var(--in) - 28px) 0 / 4px calc(var(--k-row) / 8) repeat-y, var(--row, none); }

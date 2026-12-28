@@ -17,6 +17,7 @@
   .item:hover, section:hover { background: var(--k-hover); }
   .item i { width: 34px; height: 34px; border-radius: 17px; background: var(--k-active); color: var(--k-fg); }
   .ui-tool { min-width: 28px; min-height: 28px; border-radius: 14px; }
+  .ui-tool { font-size: 18px; }
   .ui-switch { position: relative; flex: none; box-sizing: border-box; width: 46px; height: 26px; margin: 0; padding: 0; border: 1.5px solid var(--k-muted); border-radius: 13px; background: none; }
   .ui-switch::after { position: absolute; top: 4.5px; left: 5px; width: 14px; height: 14px; margin: 0; border-radius: 50%; background: var(--k-muted); box-shadow: none; }
   .ui-switch.ui-on { border-color: var(--turned); background: var(--turned); }

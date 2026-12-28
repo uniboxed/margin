@@ -18,7 +18,7 @@
 .dots .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 0; border-radius: 21px; outline: 0; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); caret-color: var(--red); font: 550 15px/20px var(--k-font); }
 .dots .margin-sidebar .ns-input::placeholder { color: var(--k-muted); opacity: 1; font-weight: 450; }
 .dots .margin-sidebar .ns-input:focus { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
-.dots .margin-sidebar .ns-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 4px; padding: 2px; }
+.dots .margin-sidebar .ns-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 0; padding: 2px 0; }
 .dots .margin-sidebar .ns-profile { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font-size: 14px; font-weight: 500; text-align: left; }
 .dots .margin-sidebar .ns-profile:hover { background: var(--k-active); }
 .dots .margin-sidebar .ns-profile:active { background: var(--turned); color: var(--on-turned); }

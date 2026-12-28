@@ -11,7 +11,7 @@
   :host hr { height: 3px; margin: 6px 13px; background: var(--dotted); }
   :host :is(strong, small) { padding: 7px 13px; color: var(--k-muted); font-size: 13px; font-weight: 450; line-height: 18px; opacity: 1; }
   :host m-ext-icon { width: 20px; height: 20px; line-height: 20px; }
-  :host:not(.site-card) button[data-tool=pin] { justify-content: center; width: 38px; padding: 0; color: var(--k-muted); }
+  :host:not(.site-card) button[data-tool=pin] { justify-content: center; width: 32px; height: 32px; margin: 3px; padding: 0; border-radius: 16px; color: var(--k-muted); }
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--turned); color: var(--on-turned); }
   :host [data-tool=extensions]::after { content: ""; margin-left: auto; width: 6px; height: 10px; background: radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 0 / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 2px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 4px 4px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 6px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 8px / 2px 2px no-repeat; }
   :host[m-pointed] { transform-origin: var(--tip) 0; }

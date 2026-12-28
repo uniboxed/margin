@@ -8,8 +8,8 @@
 .dots m-page-toolbar button[data-tool=copy] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
 .dots m-page-toolbar button[data-tool=copy] svg.k-i > g:nth-child(2), .dots m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:first-child { opacity: 0; animation: none; }
 .dots m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; animation: none; }
-.dots m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-.dots m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+.dots m-page-toolbar button:enabled:hover:not([aria-expanded=true]) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.dots m-page-toolbar button:enabled:active:not([aria-expanded=true]) { background: color-mix(in srgb, currentColor 22%, transparent); }
 .dots m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: var(--m-toolbar-color); color: var(--m-toolbar-background); }
 .dots m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .dots m-page-toolbar .m-tool-url { height: 28px; padding: 0 14px; border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); font-size: 14px; font-weight: 500; }

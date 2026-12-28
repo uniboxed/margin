@@ -30,7 +30,7 @@
 /* The one from +: as wide as the sidebar's widgets and standing on the last of them, each thing with its sign in a circle. */
 .dots m-menu[m-creation] { left: var(--pad); margin-top: 8px; }
 .dots[data-side="right"] m-menu[m-creation] { left: auto; right: var(--pad); }
-.dots m-menu[m-creation] .tab-menu { width: max(214px, calc(var(--width) - 2 * var(--pad))); min-width: 0; padding: 7px; border-radius: 28px; }
+.dots m-menu[m-creation] .tab-menu { width: max(214px, calc(var(--width) - 2 * var(--pad))); min-width: 0; padding: 7px; border-radius: 28px 28px 22px 22px; }
 .dots m-menu[m-creation] .menu-item { height: 42px; padding: 0 14px 0 5px; border-radius: 21px; font-size: 15px; }
 .dots m-menu[m-creation] .menu-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--k-active); }
 .dots m-menu[m-creation] .menu-item:is(:hover, :focus) .menu-icon { background: color-mix(in srgb, var(--on-turned) 20%, transparent); }

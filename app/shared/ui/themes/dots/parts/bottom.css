@@ -35,7 +35,7 @@
 .dots .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .dots .margin-sidebar .spaces[m-crowded] .chip.active { flex: none; width: 30px; }
 .dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { opacity: 0; }
-.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: calc(50% - 2.5px); top: calc(50% - 2.5px); width: 5px; height: 5px; opacity: 1; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(5px, 60%); height: auto; aspect-ratio: 1; translate: -50% -50%; opacity: 1; }
 .dots .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* Its name, over the bar after a moment. */
 .dots .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; justify-content: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--turned); color: var(--on-turned); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
