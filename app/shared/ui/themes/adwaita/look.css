@@ -182,10 +182,6 @@
 @layer margin-easels {
   .ui-bar { background: var(--sheet-bar); }
 }
-@layer margin-boosts {
-  .ui-bar { background: var(--sheet-bar); }
-  aside nav { padding: 0; background: none; box-shadow: none; }
-}
 @layer margin-downloads {
   .ui-card { border-radius: 12px; background: light-dark(#ffffff, #3d3d42); color: var(--k-surface-fg); }
   .ui-title { font-size: 13px; font-weight: 700; }
