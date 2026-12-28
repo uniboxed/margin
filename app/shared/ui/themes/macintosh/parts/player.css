@@ -11,9 +11,15 @@
 .macintosh .mini-card svg { pointer-events: none; opacity: 1; }
 /* (Its head and its display, not the ground between the keys.) */
 .macintosh .mini-info { position: absolute; inset: 0 0 auto; width: 100%; height: 20px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-align: left; }
-.macintosh .mini-title { position: absolute; left: 29px; right: 10px; top: 2px; overflow: hidden; font: 700 16px/16px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.macintosh .mini-level { position: absolute; left: 10px; top: 26px; width: 58px; height: 21px; padding: 3px 0 0 4px; box-sizing: border-box; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); overflow: hidden; }
-.macintosh .mini-level svg { display: block; }
+.macintosh .mini-line { position: absolute; left: 29px; right: 10px; top: 2px; display: flex; gap: 8px; white-space: nowrap; }
+.macintosh :is(.mini-title, .mini-sub) { overflow: hidden; text-overflow: ellipsis; }
+.macintosh .mini-title { flex: 0 1 auto; min-width: 0; font: 700 16px/16px var(--k-font); }
+/* (Who plays it, in the smaller face; a long title keeps more than half of the line.) */
+.macintosh .mini-sub { flex: none; max-width: 40%; font: 300 12px/17px var(--k-font); }
+.macintosh .mini-level { position: absolute; left: 10px; top: 26px; display: flex; width: 58px; height: 21px; padding: 3px 0 0 4px; box-sizing: border-box; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); overflow: hidden; }
+.macintosh .mini-level svg { display: block; flex: none; }
+/* (Its cover, in the two values, in front of the bars.) */
+.macintosh .mini-art { flex: none; box-sizing: border-box; width: 20px; height: 19px; margin: -3px 3px 0 -4px; border-right: 1px solid var(--blk); object-fit: cover; image-rendering: pixelated; filter: grayscale(1) contrast(100); }
 .macintosh .mini-card.paused .mini-level svg { -webkit-mask: var(--thin); mask: var(--thin); }
 .macintosh .mini-info:active .mini-level { background: var(--blk); color: var(--wht); }
 .macintosh .mini-info:hover .mini-level { box-shadow: inset 0 0 0 1px var(--blk); }

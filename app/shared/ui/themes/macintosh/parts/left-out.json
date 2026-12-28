@@ -36,13 +36,10 @@
  },
  "player": {
   "shows {{media.paused}}": "its cards say it, each for itself",
-  "shows {{mediaDeck[].artwork}}": "the calculator it's drawn after has a display, not a picture: the level, and the title over it",
-  "m-icon=\"{{mediaDeck[].artwork}}\"": "the display has the level instead of a picture",
   "shows {{mediaDeck[].icon}}": "the display has the level instead of a picture",
   "m-icon=\"{{mediaDeck[].icon}}\"": "the display has the level instead of a picture",
   "shows {{mediaDeck[].color}}": "one bit: it is drawn in ink and paper, not in a color",
   "shows {{mediaDeck[].letter}}": "the display has the level instead of a picture",
-  "shows {{mediaDeck[].subtitle}}": "one line of title fits its bar; the whole is in its tooltip",
   "prefers-reduced-motion": "its words and buttons turn over at once; nothing in it moves"
  },
  "palette": {

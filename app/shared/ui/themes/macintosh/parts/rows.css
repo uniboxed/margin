@@ -20,12 +20,14 @@
 .macintosh :is(.tab, .pin):is(.active, [m-selected]) { background: var(--blk); color: var(--wht); box-shadow: none; }
 .macintosh :is(.tab, .pin):is(.active, [m-selected]):is(:hover, :focus-visible) { background: var(--dotted), var(--blk); }
 .macintosh :is(.tab, .pin):is(.active, [m-selected]):active { background: var(--blk); box-shadow: inset 0 0 0 2px var(--blk), inset 0 0 0 3px var(--wht); }
+.macintosh :is(.tab, .pin):is(.active, [m-selected]):not(.away) > .title { background-color: var(--blk); }
 /* (Shown in another window: an edge of the pattern.) */
 .macintosh :is(.tab, .pin).away.active { background: linear-gradient(var(--wht) 0 0) 50% 50% / calc(100% - 4px) calc(100% - 4px) no-repeat, var(--p-gray); color: var(--blk); }
 @media (prefers-contrast: more) { .macintosh :is(.tab, .pin)[m-selected]:not(.active) { box-shadow: inset 0 0 0 1px var(--blk), inset 0 0 0 2px var(--wht); } }
 /* Asleep: every other point of its picture. Loading with none yet: the watch in its place. */
 .macintosh :is(.tab, .pin, .split-pane-btn).asleep > .avatar { mask: var(--thin); }
-.macintosh :is(.tab, .pin).busy > .avatar.letter { color: transparent; border-color: transparent; }
+.macintosh :is(.tab, .pin).busy > .avatar.letter { color: transparent; border-color: transparent; background-color: var(--wht); }
+.macintosh :is(.tab, .pin).busy:is(.active, [m-selected]) > .avatar.letter { background-color: var(--blk); }
 .macintosh .mac-watch { position: absolute; left: 8px; top: calc((var(--rh) - 16px) / 2); width: 16px; height: 16px; pointer-events: none; }
 .macintosh .pin > .mac-watch { left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
 .macintosh .child-tab > .mac-watch { left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
