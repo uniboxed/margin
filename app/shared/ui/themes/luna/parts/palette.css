@@ -94,7 +94,12 @@
 .luna .start .palette:not(:has(.result)) .results { display: block; }
 .luna .start .palette::after { content: ""; flex: none; height: 40px; }
 .luna .start .result { height: 36px; }
-.luna .start .result .detail { display: none; }
+/* (What tells it from another of its name, on a second line under it.) */
+.luna .start .result:has(> .detail) { display: grid; grid-template: 17px 14px / 24px minmax(0, 1fr); grid-auto-columns: auto; align-content: center; gap: 0 7px; }
+.luna .start .result:has(> .detail) > * { grid-row: 1 / -1; align-self: center; }
+.luna .start .result:has(> .detail) > .title { grid-area: 1 / 2; }
+.luna .start .result > .detail { grid-area: 2 / 2; font-size: 11px; line-height: 14px; }
+.luna .start .result:has(> .detail) > .spacer, .luna .start .detail .dash { display: none; }
 
 .luna .start-more { position: absolute; z-index: 6; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-more { left: 0; bottom: var(--k-foot); }

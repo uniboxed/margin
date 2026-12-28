@@ -16,6 +16,7 @@
 .arcadia.luna m-page-toolbar :is([data-tool="back"], [data-tool="forward"]):disabled::before { border-color: light-dark(#a9a693, #5c6a96); background: light-dark(#c9c6b4, #46537c); box-shadow: none; }
 .arcadia.luna[m-page-toolbar="compact"] m-page-toolbar button { height: 26px; }
 .arcadia.luna[m-page-toolbar="compact"] m-page-toolbar [data-tool="copy"] { width: 26px; margin-right: 0; }
+.arcadia.luna[m-page-toolbar="compact"] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -26px; } /* (as wide as it: the address is what's in the middle) */
 .arcadia.luna m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.luna m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.luna m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
 .arcadia.luna m-page-toolbar[m-loading] [data-tool="reload"] svg { transition: opacity 60ms linear .4s; }
