@@ -54,7 +54,7 @@ const read = (page: Page) => page.evaluate(async () => {
   });
   // (The page itself, under Margin's toolbar in its card.)
   const m = document.querySelector('m-page')!, r = m.getBoundingClientRect(), under = parseFloat(getComputedStyle(m).paddingTop), told = T.rtLayouts().at(-1)!;
-  return { press, side: box(side)!, strip: box(side.querySelector('.strip')), foot: box(side.querySelector('.bar'))!, controls: box(side.querySelector('.window-controls')), toggle: box(side.querySelector('.keep-open')),
+  return { press, side: box(side)!, top: box(side.querySelector('.top')), strip: box(side.querySelector('.strip')), foot: box(side.querySelector('.bar'))!, controls: box(side.querySelector('.window-controls')), toggle: box(side.querySelector('.keep-open')),
     address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), favorites: box(side.querySelector('.favorites')), rail: box(side.querySelector('.rail')), list: box(side.querySelector('.space-pane:not(.m-swipe-ghost)')),
     words: [...side.querySelectorAll('.docked-only')].filter(seen).length, library: box(document.querySelector('.library')),
     page: { left: r.left, top: r.top + under, right: r.right, bottom: r.bottom }, told: { left: told.left, top: told.top, right: innerWidth - told.right, bottom: innerHeight - told.bottom }, drags };
@@ -207,6 +207,39 @@ for (const [name, engine] of ENGINES) {
       assert.deepEqual(errors, []);
       await page.close();
     })));
+  });
+
+  test(`the sidebar dragged wider and narrower: the bars stay across the window, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: W, height: H } });
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: script });
+      for (const [shapes, more] of [[['title-bar', 'taskbar']], [['taskbar'], { bar: true }]] as [string[], Look?][]) {
+        await page.evaluate((p) => T.loadBuiltin(p, 'material'), shapesForPage(shapes, more));
+        for (const side of ['left', 'right'] as const) {
+          await page.evaluate(([state, side]) => T.mountRuntime({ container: 'document', width: innerWidth, height: innerHeight, mode: 'windowed', hosted: true, appWindow: true, platform: { browser: 'safari', os: 'mac', app: true },
+            prepare: (mock: { state: any }) => { mock.state = { ...state, settings: { ...state.settings, sidebarSide: side, sidebarPinnedOpen: true } }; } } as never), [HOME as any, side] as const);
+          const before = await read(page), edge = side === 'left' ? before.side.right : before.side.left;
+          await page.mouse.move(edge + (side === 'left' ? -1 : 1), H / 2);
+          await page.mouse.down();
+          for (const by of [40, -20]) {
+            const at = `${shapes.join(' + ')}, ${side}, dragged ${by} px`;
+            await page.mouse.move(edge + (side === 'left' ? by : -by), H / 2, { steps: 3 });
+            const now = await read(page);
+            assert.ok(await page.evaluate(() => (document.querySelector('.margin-sidebar') as HTMLElement).style.width !== ''), `${at}: only the boxes are sized while it's dragged`);
+            assert.ok(Math.abs((now.side.right - now.side.left) - (before.side.right - before.side.left) - by) <= 2, `${at}: the sidebar follows`);
+            for (const [what, bar] of [['the bar at the top', more?.bar ? now.top : now.strip], ['the bar at the bottom', now.foot.bottom === H ? now.foot : null]] as const) {
+              if (bar) assert.ok(Math.abs(bar.left) <= 1 && Math.abs(bar.right - W) <= 1, `${at}: ${what} across the window ${JSON.stringify(bar)}`);
+            }
+          }
+          await page.mouse.up();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
   });
 
   test(`favorites in one column: dropped over or under a tile, by which half of it the pointer is in, in ${name}`, { skip: absent(engine) }, async () => {

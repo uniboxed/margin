@@ -36,7 +36,7 @@
 }
 .arcadia.look-bar[data-mode="windowed"] { --k-lead: 67px; }
 .arcadia.look-bar[data-side="right"] {
-  --k-x: calc(var(--width) - 100vw);
+  --k-x: calc(100% - 100vw); /* (Of the sidebar as it's drawn: while it's dragged, --width is still the old one.) */
   --k-start: calc(var(--k-pad) + var(--k-lead) + 3 * var(--k-btn) + 8px);
 }
 

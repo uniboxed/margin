@@ -19,7 +19,8 @@
 .arcadia.look-bar.look-foot { --k-top: calc(var(--k-caption) + var(--k-bar)); }
 .arcadia.look-bar.look-foot[m-page-toolbar] { --k-top: 0px; }
 .arcadia.look-foot { --k-foot: 44px; }
-.arcadia:is(.look-strip, .look-foot)[data-side="right"] { --k-x: calc(var(--width) - 100vw); }
+/* (Of the sidebar as it's drawn: while it's dragged, --width is still the old one.) */
+.arcadia:is(.look-strip, .look-foot)[data-side="right"] { --k-x: calc(100% - 100vw); }
 
 /* The page between them. */
 .arcadia.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: calc(var(--k-strip) + var(--k-page-top)); --card-inset: var(--k-inset); }
