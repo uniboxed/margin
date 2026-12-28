@@ -147,7 +147,8 @@ test('an imported theme’s words can be read where a panel draws them thinner, 
   assert.equal(groundScheme(lookOf(near, { plain: true })!), 'dark', 'dark whatever the Mac is');
   assert.equal(groundScheme(lookOf({ '--own-paper': '#f4f0ff' }, { plain: true })!), 'light');
   // A middle grey has room for no words thinner than whole: it's moved itself. And fields the other way round from the ground.
-  for (const tokens of [{ '--own-paper': '#8a8f98', '--own-ink': '#999999' }, { '--own-paper': '#ffffff', '--own-surface': '#101010', '--own-ink': '#777777' }]) {
+  const hard: Record<string, string>[] = [{ '--own-paper': '#8a8f98', '--own-ink': '#999999' }, { '--own-paper': '#ffffff', '--own-surface': '#101010', '--own-ink': '#777777' }];
+  for (const tokens of hard) {
     const { paper, surface, ink, danger } = lookOf(tokens, { plain: true })!.light, rgb = (h: string) => hexToRgb(h)!;
     for (const g of [paper, surface]) {
       assert.ok(contrast(over(rgb(ink), 0.6, rgb(g)), rgb(g)) >= 4.5, `${ink} on ${g}`);
