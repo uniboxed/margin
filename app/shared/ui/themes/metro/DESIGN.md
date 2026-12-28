@@ -56,18 +56,26 @@ menus swing down on their top edge; bands fall in from the top; a pressed tile t
 | Space's name | a panorama's title, the next spaces' names after it; a long one runs off the edge, without an ellipsis |
 | Favorites | live tiles: one medium, two small, a wide one; two by two when it's narrow |
 | Tabs and pins | the app list's words, without icons; a folder is a jump list's square |
-| Address, spaces, Library, + and … | the application bar, at the bottom |
+| Address, spaces, Library, + and … | the application bar, at the bottom. More spaces than fit stand as small tiles in two rows, the one in front a medium one among them; the Library's circle fills from its foot while something downloads |
+| A download | a flat tile over the bar, a line of the accent along its foot |
+| What plays | a speaker at the row's end, or in the tile's corner; crossed out while it's muted |
 | Player | a wide tile over the bar |
 | Command bar | the search page: the accent, a white box, large words; the picked one a white band |
 | New tab | the start screen, with the list beside it as the panorama's next page |
 | A row's menu | the context menu, in the contrast pair (*seen*) |
 | + menu, site's panel | what rises from the application bar |
-| Settings | a pivot: small capitals, then the pages' names, the one shown first; switches with On or Off beside them (*seen*) |
+| Settings | a pivot: small capitals, then the pages' names, the one shown first; under a setting's name what it's set to, large, and what it does, small; switches with On or Off beside them (*seen*); a box to search at the top |
 | Library | a hub: a row of tiles, the name of the chosen one large under it |
 | Create a Space, a space edited | a form's page: label over a square box |
 | Question | the message box: a band across the whole screen, the rest dimmed (*seen*) |
-| Toast | an accent band at the top |
-| Notice | the same in the chrome color, with its buttons |
+| Toast | an accent band at the top, its button outlined in white |
+| Notice | a block flush in the page's corner, in the chrome color with the accent down its start: it stays, so it leaves the page's top free |
 | Opening, minimized, elsewhere | an app's splash: its icon on a tile, large words, the dots |
 | Link's preview | a page over the page, the bar at its top |
+| Edit Theme Color | the page of accent colors: square on square, in the chrome color |
+| The icons to choose from | a list that rises from the application bar |
+| Media, Downloads, Easels, Boosts, Link Routing | lists under the hub's large name; what to show of them a pivot at the foot |
+| Theme store | the phone's shop: a large title, the groups a pivot, square pictures |
+| Easel | a bare page; its tools the application bar |
+| A theme tried | a toast that stays |
 | Icons | drawn for this theme on a 24 grid with 2 px strokes, square ends and flat fills |

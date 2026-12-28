@@ -22,6 +22,7 @@
 /* The switch: a frame, the accent filling it with a hair of the page round it, and a block at its end. */
 .metro .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; box-sizing: border-box; flex: none; width: 64px; height: 24px; margin: 3px 4px 3px 0; padding: 2px; border: 2px solid var(--box-line); border-radius: 0; background: var(--k-hover) content-box; cursor: default; }
 .metro .settings-form input.toggle::before { content: ""; position: absolute; top: -5px; left: -4px; width: 12px; height: 30px; box-sizing: content-box; border: solid var(--k-page); border-width: 0 2px; background: var(--fg); }
+.metro .settings-form input.toggle::after { content: none; }
 .metro .settings-form input.toggle:checked { background: var(--fill) content-box; }
 .metro .settings-form input.toggle:checked::before { transform: translateX(52px); }
 .metro .settings-form input.toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 6px; }

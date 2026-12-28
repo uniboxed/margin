@@ -1,56 +1,58 @@
 /* The site's panel: the application bar's list, risen: round buttons, square tiles, large words. */
-.metro m-site-panel { --tool-bg: var(--chrome); --tool-fg: var(--chrome-ink); width: min(264px, 100vw - 12px); padding: 8px 0 10px; border-radius: 0; box-shadow: var(--float-edge); overscroll-behavior: none; scrollbar-width: none; font: 400 16px/1.375 var(--k-font); -webkit-font-smoothing: antialiased; }
-.metro m-site-panel button { gap: 12px; height: 38px; padding: 0 16px; border-radius: 0; color: inherit; font-weight: 400; text-transform: lowercase; }
-.metro m-site-panel button[hidden] { display: none; }
-.metro m-site-panel button svg.k-i { width: 20px; height: 20px; }
-.metro m-site-panel button:enabled:hover, .metro m-site-panel button[aria-expanded=true] { background: var(--box-hover); }
-.metro m-site-panel button:enabled:active { background: var(--fill); color: #fff; }
-.metro m-site-panel button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: -2px; }
-.metro m-site-panel button:disabled { opacity: .5; }
-.metro m-site-panel hr { margin: 8px 16px; background: var(--k-line); }
-.metro m-site-panel :is(strong, small) { padding: 6px 16px; color: var(--k-surface-muted); font-size: 14px; font-weight: 400; line-height: 1.286; opacity: 1; }
-.metro m-site-panel m-ext-icon { width: 20px; height: 20px; line-height: 20px; }
-/* (The list of them: each with its pin at the end, in the accent once it's in the bar.) */
-.metro m-site-panel:not(.site-card) button[data-tool=pin] { justify-content: center; width: 46px; padding: 0; color: var(--k-surface-muted); }
-.metro m-site-panel:not(.site-card) button[data-tool=pin][aria-pressed=true] { color: var(--accent-ink); }
-.metro m-site-panel:not(.site-card) button[data-tool=pin]:enabled:active { color: #fff; }
-.metro m-site-panel [data-tool=extensions]::after { content: ""; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
-.metro m-site-panel[m-pointed] { transform-origin: var(--tip) 0; }
+@layer margin-site-panel {
+  :host { background: var(--chrome); color: var(--chrome-ink); --tool-bg: var(--chrome); --tool-fg: var(--chrome-ink); width: min(264px, 100vw - 12px); padding: 8px 0 10px; border-radius: 0; box-shadow: var(--float-edge); overscroll-behavior: none; scrollbar-width: none; font: 400 16px/1.375 var(--k-font); -webkit-font-smoothing: antialiased; }
+  :host button { gap: 12px; height: 38px; padding: 0 16px; border-radius: 0; color: inherit; font-weight: 400; text-transform: lowercase; }
+  :host button[hidden] { display: none; }
+  :host button svg.k-i { width: 20px; height: 20px; }
+  :host button:enabled:hover, :host button[aria-expanded=true] { background: var(--box-hover); }
+  :host button:enabled:active { background: var(--fill); color: #fff; }
+  :host button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: -2px; }
+  :host button:disabled { opacity: .5; }
+  :host hr { margin: 8px 16px; background: var(--k-line); }
+  :host :is(strong, small) { padding: 6px 16px; color: var(--k-surface-muted); font-size: 14px; font-weight: 400; line-height: 1.286; opacity: 1; }
+  :host m-ext-icon { width: 20px; height: 20px; line-height: 20px; }
+  /* (The list of them: each with its pin at the end, in the accent once it's in the bar.) */
+  :host:not(.site-card) button[data-tool=pin] { justify-content: center; width: 46px; padding: 0; color: var(--k-surface-muted); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { color: var(--accent-ink); }
+  :host:not(.site-card) button[data-tool=pin]:enabled:active { color: #fff; }
+  :host [data-tool=extensions]::after { content: ""; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  :host[m-pointed] { transform-origin: var(--tip) 0; }
 
-.metro m-site-panel.site-card { width: min(272px, 100vw - 12px); padding: 12px 16px 14px; }
-.metro m-site-panel strong { text-transform: lowercase; }
-.metro .site-card strong { display: flex; align-items: center; flex: none; padding: 0 0 10px; color: inherit; font-size: 24px; font-weight: 300; line-height: 1.333; text-transform: lowercase; }
-.metro .site-card strong button { width: auto; height: 26px; margin-left: auto; margin-right: -6px; padding: 0 6px; color: var(--accent-ink); font-size: 14px; }
-.metro .site-card section { display: grid; gap: 8px; flex: none; grid-auto-columns: minmax(0, 1fr); }
-.metro .site-card .site-actions { grid-auto-flow: column; margin-bottom: 10px; }
-.metro .site-card .site-actions + .site-actions { margin-top: 8px; }
-.metro .site-card :is(section, footer) button { height: 46px; justify-content: center; padding: 0; background: var(--box-hover); }
-.metro .site-card .site-actions button { justify-self: center; width: 42px; height: 42px; border: 2px solid currentColor; border-radius: 50%; background: none; }
-.metro .site-card .site-actions button:enabled:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
-.metro .site-card .site-actions button:disabled { opacity: .4; }
-.metro .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; gap: 6px; }
-.metro .site-card .site-tiles button { height: 54px; }
-.metro .site-card .site-tiles .site-manage { grid-column: 1 / -1; height: 38px; }
-.metro .site-tiles > div { position: relative; }
-.metro .site-card .site-pin { font-size: 22px; font-weight: 300; }
-.metro .site-card .site-pin m-ext-icon { width: 26px; height: 26px; }
-/* (Its square in the tile's corner; a little more round it to press.) */
-.metro .site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; top: 0; display: grid; place-items: start end; width: 26px; height: 26px; padding: 0; background: none; color: #fff; }
-.metro .site-card .site-tiles [data-tool=pin] svg.k-i { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; background: var(--fill); }
-.metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: none; }
-.metro .site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) svg.k-i { background: var(--chrome-ink); color: var(--chrome); }
-.metro .site-card button.site-setting { gap: 10px; width: calc(100% + 32px); height: 50px; margin: 0 -16px; padding: 0 16px; font-size: 17px; font-weight: 300; line-height: 1.235; }
-.metro .site-setting > * { pointer-events: none; }
-.metro .site-setting small { display: block; padding: 0; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.231; text-transform: none; opacity: 1; }
-.metro .site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 0; background: var(--fill); color: #fff; }
-.metro .site-card button.site-setting[aria-pressed=false] svg.k-i { background: none; box-shadow: inset 0 0 0 2px var(--box-line); color: var(--k-surface-muted); }
-.metro .site-card .site-setting[aria-pressed] { color: inherit; }
-.metro .site-card .site-setting[aria-pressed]::after { content: none; }
-.metro .site-card .site-setting:enabled:active small { color: inherit; }
-.metro .site-card footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; }
-.metro .site-card .site-host { display: flex; flex: 1; gap: 8px; align-items: center; min-width: 0; height: 38px; padding: 0 8px; border: 2px solid var(--box-line); background: var(--box); color: var(--box-ink); }
-.metro .site-host svg.k-i { width: 16px; height: 16px; }
-.metro .site-card footer button { width: 38px; height: 38px; background: none; }
-.metro .site-card .site-origin { padding: 10px 0 0; white-space: normal; overflow-wrap: anywhere; }
-.metro .site-card .site-origin[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) { .metro m-site-panel { animation: metro-rise 180ms var(--metro-out); } }
+  :host.site-card { width: min(272px, 100vw - 12px); padding: 12px 16px 14px; }
+  :host strong { text-transform: lowercase; }
+  :host.site-card strong { display: flex; align-items: center; flex: none; padding: 0 0 10px; color: inherit; font-size: 24px; font-weight: 300; line-height: 1.333; text-transform: lowercase; }
+  :host.site-card strong button { width: auto; height: 26px; margin-left: auto; margin-right: -6px; padding: 0 6px; color: var(--accent-ink); font-size: 14px; }
+  :host.site-card section { display: grid; gap: 8px; flex: none; grid-auto-columns: minmax(0, 1fr); }
+  :host.site-card .site-actions { grid-auto-flow: column; margin-bottom: 10px; }
+  :host.site-card .site-actions + .site-actions { margin-top: 8px; }
+  :host.site-card :is(section, footer) button { height: 46px; justify-content: center; padding: 0; background: var(--box-hover); }
+  :host.site-card .site-actions button { justify-self: center; width: 42px; height: 42px; border: 2px solid currentColor; border-radius: 50%; background: none; }
+  :host.site-card .site-actions button:enabled:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
+  :host.site-card .site-actions button:disabled { opacity: .4; }
+  :host.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; gap: 6px; }
+  :host.site-card .site-tiles button { height: 54px; }
+  :host.site-card .site-tiles .site-manage { grid-column: 1 / -1; height: 38px; }
+  .site-tiles > div { position: relative; }
+  :host.site-card .site-pin { font-size: 22px; font-weight: 300; }
+  :host.site-card .site-pin m-ext-icon { width: 26px; height: 26px; }
+  /* (Its square in the tile's corner; a little more round it to press.) */
+  :host.site-card .site-tiles button[data-tool=pin] { position: absolute; right: 0; top: 0; display: grid; place-items: start end; width: 26px; height: 26px; padding: 0; background: none; color: #fff; }
+  :host.site-card .site-tiles [data-tool=pin] svg.k-i { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; background: var(--fill); }
+  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: none; }
+  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) svg.k-i { background: var(--chrome-ink); color: var(--chrome); }
+  :host.site-card button.site-setting { gap: 10px; width: calc(100% + 32px); height: 50px; margin: 0 -16px; padding: 0 16px; font-size: 17px; font-weight: 300; line-height: 1.235; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { display: block; padding: 0; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.231; text-transform: none; opacity: 1; }
+  :host.site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 0; background: var(--fill); color: #fff; }
+  :host.site-card button.site-setting[aria-pressed=false] svg.k-i { background: none; box-shadow: inset 0 0 0 2px var(--box-line); color: var(--k-surface-muted); }
+  :host.site-card .site-setting[aria-pressed] { color: inherit; }
+  :host.site-card .site-setting[aria-pressed]::after { content: none; }
+  :host.site-card .site-setting:enabled:active small { color: inherit; }
+  :host.site-card footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; }
+  :host.site-card .site-host { display: flex; flex: 1; gap: 8px; align-items: center; min-width: 0; height: 38px; padding: 0 8px; border: 2px solid var(--box-line); background: var(--box); color: var(--box-ink); }
+  .site-host svg.k-i { width: 16px; height: 16px; }
+  :host.site-card footer button { width: 38px; height: 38px; background: none; }
+  :host.site-card .site-origin { padding: 10px 0 0; white-space: normal; overflow-wrap: anywhere; }
+  :host.site-card .site-origin[hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) { :host { animation: metro-rise 180ms var(--metro-out); } }
+}

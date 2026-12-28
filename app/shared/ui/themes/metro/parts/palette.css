@@ -14,7 +14,7 @@
 .metro .palette .query::selection { background: var(--fill); color: #fff; }
 .metro .palette .site-pill { flex: none; display: flex; align-items: center; height: 38px; margin-left: -4px; padding: 0 12px; background: color-mix(in srgb, var(--site) 88%, #000); color: var(--site-ink, #fff); font-size: 20px; font-weight: 300; white-space: nowrap; text-transform: lowercase; }
 .metro .palette .site-hint:is(:hover, :focus-visible) { color: #000; }
-.metro .palette .site-hint { height: 32px; padding: 0; background: none; font: inherit; flex: none; display: flex; align-items: center; gap: 8px; color: #555; font-size: 15px; white-space: nowrap; }
+.metro .palette .site-hint { text-transform: lowercase; height: 32px; padding: 0; background: none; font: inherit; flex: none; display: flex; align-items: center; gap: 8px; color: #555; font-size: 15px; white-space: nowrap; }
 .metro .palette .site-hint kbd { padding: 1px 7px 2px; border: 2px solid #8a8a8a; color: #000; font: inherit; font-size: 13px; line-height: 1.308; text-transform: lowercase; }
 
 .metro .palette .results { flex: 0 1 auto; box-sizing: content-box; min-height: 0; margin: 14px calc(-1 * var(--side)) 0; padding: 0 var(--side) 24px; overflow-y: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding: 0 0 24px; }

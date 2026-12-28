@@ -20,4 +20,6 @@
   .editor .ui-foot .ui-button { min-height: 34px; padding: 0 8px; font-size: 14px; }
   .editor .tools .ui-button { min-height: 32px; padding: 0 6px; font-size: 13px; }
   .gallery .ui-card { border-radius: 0; }
+  nav { background: none; box-shadow: none; }
+  aside button { border-radius: 0; font: 400 15px/20px var(--k-font); text-transform: lowercase; }
 }

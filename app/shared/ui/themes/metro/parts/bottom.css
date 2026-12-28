@@ -31,23 +31,19 @@
 .metro .margin-sidebar .chip.iconless .chip-face::after { opacity: 1; }
 .metro .margin-sidebar .chip.iconless.active .chip-face::after { background: #fff; }
 .metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
-/* More than fit: small squares, and the one in front, or under the pointer, whole. (What the pointer opens, the one in front
-   gives up, so nothing moves from under it.) */
-.metro .margin-sidebar .spaces[m-crowded] { justify-content: flex-start; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:first-of-type { margin-left: auto; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:last-of-type { margin-right: auto; }
-/* (More than fit even so: the marks run on past the edges, the one in front kept in sight.) */
+/* More than fit: small tiles in two rows, the one in front a medium one among them. (Nothing moves under the pointer, so
+   what's pointed at is what's pressed; the band over the bar says its name.) */
+.metro .margin-sidebar .spaces[m-crowded] { display: grid; grid: repeat(2, 18px) / auto-flow minmax(9px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* (More than fit even so: they run on past the edges, the one in front kept in sight.) */
 .metro .margin-sidebar .spaces[m-crowded]:not(:hover) { scroll-snap-type: x mandatory; }
-.metro .margin-sidebar .spaces[m-crowded] .chip.active { scroll-snap-align: center; }
+.metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; max-width: none; height: 18px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip.active { grid-area: span 2 / span 2; height: 36px; scroll-snap-align: center; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
-.metro .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 var(--slot, 11px); min-width: 6px; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:first-child:nth-last-child(n+10), .metro .margin-sidebar .spaces[m-crowded] .chip:first-child:nth-last-child(n+10) ~ .chip { --mark: 4px; --slot: 6px; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 calc(var(--face) + 6px); }
-.metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active { flex: 0 1 var(--slot, 11px); }
-.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon, .metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active .chip-icon { opacity: 0; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after, .metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active .chip-face::after { opacity: 1; }
-.metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active .chip-face::before { background: none; }
-.metro .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active .chip-face::after { background: var(--fill); }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::before { left: 0; top: 0; width: 100%; height: 100%; margin: 0; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { opacity: 1; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::before { background: var(--fill); }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::after { background: #fff; }
 .metro .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* The name of the one pointed at: a band across the bar's top. */
 .metro .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 var(--pad); background: var(--fill); color: #fff; font-size: 20px; font-weight: 300; line-height: 1.4; text-align: left; text-transform: lowercase; white-space: nowrap; visibility: hidden; pointer-events: none; }
