@@ -25,6 +25,9 @@ Paper `#f7f7f4` and `#181b20`, 5 % of the space's color in it. Signs `#14171b`, 
 Yellow `#ffc917` is the way out and what the keys are on; amber `#ffc94a` is a display's light (times, what plays, a toast); red
 `#d6262b` deletes or closes; the river `#cbe3f1` / `#1c3a4c`. Each tab's part of the line has its site's color (an option).
 
+What's written on a line's color is white or black, whichever reads better on it. A light line (a yellow one) has a thin darker
+casing on light paper, as on a printed map; no other has one.
+
 ## States
 
 Under the pointer a plate comes and goes at once; pressed, a darker one. A sleeping tab's stop is gray, one that changed is
