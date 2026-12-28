@@ -10,7 +10,7 @@
   .ui-bar .ui-button { min-height: 48px; padding: 0 16px; background: none; color: #f4f4f4; }
   .ui-bar .ui-button:hover { background: #333333; }
   .ui-bar .ui-button:active { background: #525252; }
-  .ui-bar .ui-button.ui-main { background: var(--c-fill); }
+  .ui-bar .ui-button.ui-main { background: var(--c-fill); color: #ffffff; }
   .ui-bar .ui-button.ui-main:hover { background: var(--c-fillh); }
   .ui-bar .ui-button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; box-shadow: none; }
   .ui-bar .ui-button:is([aria-label="Undo"], [aria-label="Redo"]) { width: 48px; padding: 0; }
