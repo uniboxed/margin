@@ -63,8 +63,8 @@ pub(crate) fn of_step(step: &str) -> &'static str {
 }
 
 impl Core {
-    /// What `item`'s show in `w` ended with, for its card if nothing's shown at its end (`show_ended`). `None`: given up, no
-    /// failure to tell of.
+    /// What `item`'s show in `w` ended with, for its card if nothing's shown at its end (`show_ended`). `None`: given up, or
+    /// something else says it already (its pane's box, its card for another window): no failure to tell of.
     pub(crate) fn failing(&self, w: i64, item: &str, why: Option<&'static str>) {
         self.failing.borrow_mut().insert((w, item.to_string()), why);
     }
@@ -85,6 +85,7 @@ impl Core {
         if self.card_item(w).is_some()
             || self.quit_at.get().is_some()
             || self.closing_apps.borrow().contains_key(item)
+            || self.item_value(item).is_none()
             || self.ports.window(Some(w)).is_none()
         {
             return;

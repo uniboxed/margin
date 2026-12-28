@@ -616,6 +616,7 @@ impl Core {
             match self.show_split(&split, item, w).await {
                 super::layouts::SplitShown::Shown => {
                     drawn.set(true);
+                    self.failing(w, item, None); // (its own pane not there: its box says why, no card over the others)
                     // (A preview left open over one of its pages: over it again, as the split comes in front or that page is
                     // picked. Another pane picked in the split in front puts it away, as any other item does.)
                     let its = |o: &String| split.panes.contains(o) && (!there || o == item);
@@ -627,7 +628,8 @@ impl Core {
                 super::layouts::SplitShown::Ended if self.split_of_item(item).is_some() => {
                     return self.note(format!("{item}: its split {} not shown: not shown alone either", split.id));
                 }
-                _ => {}
+                // (Alone from here on: how its split ended says nothing of that.)
+                _ => drop(self.failing.borrow_mut().remove(&(w, item.to_string()))),
             }
         }
         let address = url.map(str::to_string).or_else(|| self.item_url(item)).unwrap_or_default();
@@ -894,6 +896,7 @@ impl Core {
                         self.set_safari_tab(item, Some(tab));
                     }
                     self.show_elsewhere(item, w, None);
+                    self.failing(w, item, None); // (that card says it: it didn't fail)
                     self.note(format!(
                         "{item}: its tab in front in {browser} window {window_id}, another Margin window hosting since: its card here"
                     ));

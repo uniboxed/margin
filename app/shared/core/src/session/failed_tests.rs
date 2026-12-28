@@ -2,7 +2,7 @@
 //! adapter, a pick that ends with nothing shown has its card with why, its button asks for it again, and nothing is left
 //! of either once something is shown.
 
-use super::requests_tests::{acts, item, kinds, named, pump, pump_holding, usual};
+use super::requests_tests::{acts, item, kinds, named, pump, pump_holding, tab_switch_world, usual};
 use super::*;
 use crate::session::outside::SafariRun;
 
@@ -130,6 +130,22 @@ fn a_pick_given_up_for_another_or_as_margin_quits_never_has_a_card() {
     pump(&s, &world, s.answer(held[0].0, json!({ "failed": "window", "why": "showed no window" })), &mut usual);
     assert!(failed(&world).is_empty(), "{:?}", s.done());
     assert_eq!(s.core().shown_in(1).as_deref(), Some("m"));
+}
+
+#[test]
+fn a_page_whose_row_is_closed_as_it_opens_puts_nothing_away() {
+    let (s, world, lib) = tab_switch_world();
+    pump(&s, &world, pick(&s, "a1"), &mut usual);
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a1"));
+    let (_, held) = pump_holding(&s, &world, pick(&s, "w1"), 10, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostShow" => None,
+        c => Some(usual(c)),
+    });
+    lib.delete("tabs", "w1");
+    let out = s.answer(held[0].0, json!({ "result": { "tabId": 501, "created": false } }));
+    let seen = pump(&s, &world, out, &mut usual);
+    assert!(seen.is_empty() && failed(&world).is_empty(), "{:?} {:?}", kinds(&seen), s.done());
+    assert_eq!((s.core().shown_in(1).as_deref(), s.core().hosting()), (Some("a1"), Some(1)), "the app stays");
 }
 
 #[test]
