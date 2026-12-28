@@ -23,6 +23,8 @@
   aside nav button + button { border-left: 0; }
   aside nav button:hover { background: var(--c-hover); color: var(--c-text); }
   aside nav button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); }
+  aside .ui-field { background: var(--c-layer); }
+  aside .ui-field:hover { background: var(--c-hover); }
   .ui-select { width: 100%; max-width: none; height: 40px; }
   /* What it does to a page, tried on two squares and a dot grid. */
   .editor article { aspect-ratio: 16 / 9; border: 1px solid var(--c-rule); border-radius: 0; background: radial-gradient(var(--c-edge) 1px, transparent 1.25px) 0 0 / 16px 16px, var(--c-layer); box-shadow: none; }
