@@ -24,7 +24,7 @@ artwork, type or marks is used.
 | Corners | windows 26, cards 24, sheets and menus 28 to 34, rows 18, whatever is a pill half its height |
 | Icons | rounded squares (`corner-shape: squircle` where the engine has it), 22 in a row, 30 with a color in Settings and the Library, 60 on the home screen |
 | Sizes | row 40, a row of Settings 46 and more, address 46, taskbar's pills 50, the page's bar 44 |
-| Lines | between rows of a card only, from where the words begin; no line round anything |
+| Lines | between rows of a card only, from where the words begin; no line round anything, but a hairline of light round what floats in dark, where a dark page would swallow it |
 | Shadows | only under what floats: a pill `0 3px 14px` at 11%, a sheet `0 8px 30px` at 20% |
 | States | under the pointer 5% of the ink, chosen 7%, pressed 10%, or the pale wash with the accent's words; focus is a ring of 2 |
 | Motion | 180 to 320 ms, `cubic-bezier(.22, .25, 0, 1)`, a small spring on what's pressed; sheets and pills come up from below; transform and opacity only, none with reduced motion |
