@@ -53,6 +53,6 @@
 .arcadia.material[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 10; flex: 1 0 100%; }
 .arcadia.material[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .mat-drag { position: absolute; inset: 0 0 auto; min-width: 0; height: 11px; }
 @media (prefers-reduced-motion: no-preference) {
-  .material .margin-sidebar :is(.keep-open, .top .nav), .material .mat-control { transition: border-radius 220ms var(--spring), background-color 100ms linear; }
+  .material .margin-sidebar :is(.keep-open, .top .nav), .material .mat-control { transition: border-radius 220ms var(--spring); }
   .material .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 120ms linear, transform 260ms var(--emph); }
 }

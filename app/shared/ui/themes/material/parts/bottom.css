@@ -46,7 +46,7 @@
 @media (max-height: 560px) { .material .margin-sidebar .bar { gap: 6px; } .material .margin-sidebar .bar .bar-button .mat-name { display: none; } }
 @media (prefers-contrast: more) { .material .margin-sidebar .chip.active .chip-face { outline: 2px solid currentColor; outline-offset: -2px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .material .margin-sidebar .chip-face, .material .margin-sidebar .bar .bar-button::before { transition: border-radius 220ms var(--spring), background-color 100ms linear; }
+  .material .margin-sidebar .chip-face, .material .margin-sidebar .bar .bar-button::before { transition: border-radius 220ms var(--spring); }
   .material .receiving::before { transition: transform 450ms linear; }
   .material .receiving.unsure::before { animation: material-seek 1.4s var(--emph) infinite; }
   .material .margin-sidebar .chip.active[m-changed] .chip-face { animation: material-pill 320ms var(--emph); }

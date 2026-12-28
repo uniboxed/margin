@@ -7,7 +7,7 @@
 .material .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
 .material .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; margin-top: 4px; padding: 0 0 0 6px; color: var(--k-title-fg, var(--on-surface-variant)); }
 .material .margin-sidebar .mat-head { min-width: 0; margin: 0; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-.material .margin-sidebar .clear { flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; color: var(--k-title-fg, var(--accent)); font-size: 13px; font-weight: 600; opacity: 1; visibility: visible; }
+.material .margin-sidebar .clear { flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; color: var(--k-title-fg, var(--accent)); font-size: 13px; font-weight: 600; opacity: 1; visibility: inherit; }
 .material .margin-sidebar .clear:hover { background: var(--state); }
 .material .margin-sidebar .clear:active { border-radius: 9px; background: var(--state-press); }
 .material .margin-sidebar .clear:focus-visible { outline: 3px solid var(--ring); outline-offset: -2px; }
