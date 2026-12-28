@@ -13,8 +13,8 @@ import { tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
 import { commandGlyphs, menuGlyphs, toolGlyphs } from '../app/shared/ui/compact-glyphs.ts';
 import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
 import { markName } from '../app/shared/ui/look-marks.ts';
-import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
-import { additions, ownParts, sharedSheets, withoutUnplayed, withOwnParts } from './look-parts.ts';
+import { ARCADIA_LOOKS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
+import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
 const root = new URL('../', import.meta.url);
 const SOURCE = new URL('extension/', root);
@@ -239,12 +239,15 @@ export function themePackage(id: string) {
 // those parts', with its own after them. Arcadia: its own files, without the marks of its parts.
 const isLook = (id: string) => Object.hasOwn(ARCADIA_LOOKS, id);
 const themeText = (path: string) => readFileSync(new URL(path, THEMES), 'utf8');
-export function builtinThemeHtml(id: string) {
+/** A look tried out with other flags, parts and rules than its folder's (a shape of the window: looks/shapes/, in its tests). */
+export type Trial = { look: Look, own: OwnParts, css: string };
+export function builtinThemeHtml(id: string, trial?: Trial) {
   if (!isLook(id)) return withOwnParts(themeText(`${id}/theme.html`), new Map());
-  const { sites, ...has } = ARCADIA_LOOKS[id];
+  const look = trial?.look ?? ARCADIA_LOOKS[id];
+  const { sites, ...has } = look;
   const classes = ['look', ...Object.keys(has).map((k) => `look-${k}`), id].join(' ');
-  const own = ownParts(id).html;
-  const its = existsSync(new URL(`${id}/look.html`, THEMES)) ? additions(`${id}/look.html`) : {};
+  const own = (trial?.own ?? ownParts(id)).html;
+  const its = !trial && existsSync(new URL(`${id}/look.html`, THEMES)) ? additions(`${id}/look.html`) : {};
   const shared = additions('looks/parts.html');
   const placed = new Set<string>();
   let html = themeText('arcadia/theme.html');
@@ -259,10 +262,14 @@ export function builtinThemeHtml(id: string) {
     if (!html.includes(at)) throw new Error(`Arcadia's template has no ${at}`);
     html = html.replace(at, `${at} ${more}`);
   }
-  html = withOwnParts(html, own, id).replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return its[name] ?? shared[name] ?? ''; })
+  // (Up to `/look: name` is Arcadia's own: in its place, the looks' part of that name.)
+  html = withOwnParts(html, own, id)
+    .replace(/<!-- look: (\w+) -->([\s\S]*?)<!-- \/look: \1 -->/g, (_, name, ours) => { placed.add(name); return its[name] ?? shared[name] ?? ours; })
+    .replace(/<!-- look: (\w+) -->/g, (_, name) => { placed.add(name); return its[name] ?? shared[name] ?? ''; })
     .replaceAll(/class="arcadia(?=[ "])/g, `class="arcadia ${classes}`);
   html = withIcons(id, html);
   for (const name of Object.keys(its)) if (!placed.has(name)) throw new Error(`${id}/look.html: there's no place for its ${name}: Arcadia's template has none, or a part ${id} owns leaves it out (\`<!-- look: ${name} -->\` there, or the HTML itself)`);
+  shapeFits(id, look, html);
   return html;
 }
 // A look's own icons (its icons/icons.svg: one `<g id="name">` a line) in place of Arcadia's, where the template says
@@ -289,10 +296,10 @@ function withIcons(id: string, html: string) {
   }).join('')).replace('<!-- marks -->', () => `<svg class="look-marks" viewBox="${box}">${marks}</svg>`);
 }
 // Its style sheet as written, before it's minified.
-export function builtinThemeSource(id: string) {
+export function builtinThemeSource(id: string, trial?: Trial) {
   if (!isLook(id)) return themeText(`${id}/theme.css`);
-  const own = ownParts(id).css;
-  const sheet = [...sharedSheets(new Set(own.keys()), { bar: ARCADIA_LOOKS[id].bar }), themeText(`${id}/look.css`), ...own.values()].join('\n');
+  const own = (trial?.own ?? ownParts(id)).css;
+  const sheet = [...sharedSheets(new Set(own.keys()), trial?.look ?? ARCADIA_LOOKS[id]), trial?.css ?? themeText(`${id}/look.css`), ...own.values()].join('\n');
   return own.size ? withoutUnplayed(sheet) : sheet;
 }
 // A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and

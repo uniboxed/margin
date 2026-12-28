@@ -478,17 +478,19 @@ for (const [name, engine] of ENGINES) {
         assert.ok(await count('.setting-group') > 0);
       });
 
-      await t.test('windowed: three square controls that run the window\'s actions; none in full screen', async () => {
-        await mount();
-        assert.equal(await ev(() => T.rtVisible('.window-controls')), false);
+      await t.test('the window\'s buttons: three square controls that run its actions, in a window and over the display; none over a browser\'s', async () => {
         await mount({ mode: 'windowed' });
-        assert.equal(await count('.window-controls .wc'), 3);
-        assert.equal(await ev(() => T.rtVisible('.window-controls')), true);
-        const close = (await ev(() => T.rtBox('.wc.close')))!;
-        await page.mouse.click(close.x, close.y);
-        const full = (await ev(() => T.rtBox('.wc.full')))!;
-        await page.mouse.click(full.x, full.y);
-        assert.deepEqual(await ev(() => T.rtPerformed()), ['window.close', 'window.fullscreen']);
+        assert.equal(await count('.window-controls'), 0, 'a browser\'s window has its own');
+        for (const mode of ['fullscreen', 'windowed']) {
+          await mount({ mode, appWindow: true, platform: { browser: 'safari', os: 'mac', features: { windowLook: true } } });
+          assert.equal(await count('.window-controls .wc'), 3, mode);
+          for (const [button, label] of [['close', 'Close Window'], ['min', 'Minimize'], ['full', mode === 'windowed' ? 'Enter Full Screen' : 'Exit Full Screen']]) {
+            assert.equal(await ev((s) => T.rtAttr(s, 'aria-label'), `.wc.${button}`), label);
+            const at = (await ev((s) => T.rtBox(s), `.wc.${button}`))!;
+            await page.mouse.click(at.x, at.y);
+          }
+          assert.deepEqual(await ev(() => T.rtPerformed()), ['window.close', 'window.minimize', 'window.fullscreen'], mode);
+        }
         await mount({ mode: 'inpage' });
         assert.equal(await ev(() => T.rtVisible('.toolbar')), false, 'in a page, the browser\'s toolbar stays');
       });

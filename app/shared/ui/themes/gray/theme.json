@@ -1,11 +1,11 @@
 {
   "format": 2,
   "id": "gray",
-  "name": "Chicago",
+  "name": "Windows 95",
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Gray bevels and a navy title bar, 1995",
-  "description": "Windows 95’s look: gray bevels, a navy title bar and your tabs as a tree of folders.",
+  "description": "Gray bevels, a navy title bar, a taskbar and your tabs as a tree of folders.",
   "licence": "Icons: drawn for Margin, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

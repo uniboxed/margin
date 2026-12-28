@@ -56,8 +56,9 @@ my-theme/
 
 ## Margin's looks (built-ins on Arcadia's window)
 
-Every built-in but Arcadia is a look: Liquid Glass, Material, Pixel, De Stijl, Transit, Fluent, Adwaita, Carbon, shadcn, One UI,
-Dot Matrix, Metro, Aqua, Aero, Luna and Chicago. A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
+Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
+Windows 7 (`aero`), Windows XP (`luna`) and Windows 95 (`gray`). A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.
@@ -72,6 +73,8 @@ fix, and it ships as any other package: the same checks, the same caps. An impor
 looks/base.css      every look's rules: the --k-* tokens handed to Arcadia's own
 looks/icons.css     the looks' icons, their sizes and strokes
 looks/bar.css       the bar across the window (only for the ones with `bar`)
+looks/across.css    a bar across its bottom, or one of the look's own across its top (only with `foot` or `strip`)
+looks/shapes/       other shapes of window to start from ("Another shape of window")
 looks/parts.html    small pieces added to Arcadia's template, hidden unless a look shows them
 ```
 
@@ -116,13 +119,82 @@ each control named for VoiceOver.
   hidden or out over the page (`[data-sidebar]`), on the right (`[data-side="right"]`), full screen or in a window
   (`[data-mode]`), a space sliding in (`.m-swipe-ghost`, `[m-space-blend…]`), and `prefers-contrast`,
   `prefers-reduced-motion`, `prefers-reduced-transparency`.
-- `looks/bar.css` is a shape of the window, not a part's design: with `bar` in `packages.ts` it lays `top` and `address` across
-  the window whoever owns them. Take `bar` away to lay them out yourself.
+- `looks/bar.css` and `looks/across.css` are shapes of the window, not a part's design: with `bar`, `strip` or `foot` in
+  `packages.ts` they lay parts across the window whoever owns them ("Another shape of window", next).
 - The colour picker has no HTML in Arcadia: own `picker` to have one ("Edit Theme Color drawn by your theme").
+
+### Another shape of window
+
+A look needn't have Arcadia's sidebar beside a page. Start from one of the shapes in `looks/shapes/`, each drawn and tried in both
+engines by `tests/theme/look-shapes.test.ts`, then make it yours:
+
+```sh
+node scripts/look-part.ts --shape                  # what there is
+node scripts/look-part.ts --shape luna title-bar   # its parts in luna/parts/, its rules at the end of look.css; says which flag to give it
+```
+
+| Shape | In `packages.ts` | What it is |
+|---|---|---|
+| `taskbar` | `foot: true` | the `bottom` part across the window's bottom: the Library, the spaces, the open page, + |
+| `title-bar` | `strip: true` | a bar across its top with the space's name, the window's buttons at either end |
+| `menu-strip` | `strip: true` | a row of menus across its top, the address at the end |
+| `address-low` | | the sidebar in another order: the spaces at the top, the address at the bottom |
+| `rail` | | the favorites in a rail at the window's edge |
+
+They go together (`strip` with `foot` is a title bar and a taskbar); `bar` is Arcadia's own top row and address across the top, so
+it's that or `strip`, and `foot` goes with either.
+
+**A bar across the bottom**: `foot: true`, and how tall it is. Nothing else is needed: Arcadia's bottom row is laid there. Own
+`bottom` to put more in it; keep the class `bar`, right in the sidebar.
+
+```css
+.arcadia.luna { --k-foot: 40px; }
+```
+
+**A bar across the top**: `strip: true`, and a `<div class="strip">` right in your `parts/sidebar.html` with what goes in it, in any
+order. `--k-strip` is its height, `--k-page-top` the room between it and the page, `--k-inset` the page's room at the other edges.
+
+```html
+<div class="strip">
+  <!-- part: top -->
+  <span class="luna-name docked-only" aria-hidden="true">{{space.name}}</span>
+  <!-- part: address -->
+</div>
+```
+
+Everything in `top` is laid out by the strip itself (a flex row), so `order` puts each where you like: the window's buttons at
+the right end are one rule. `m-window-controls` says where they go, and Margin.app puts them there.
+
+```css
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
+```
+
+**The sidebar in another order**: `parts/sidebar.html` with its parts in the order you like, each once.
+
+- Something of the space's own outside `.space-pane` (its name over the favorites) goes in a `<div class="swipes">`, which slides
+  with it: `address-low/rules.css` has the three rules it needs.
+- Something beside the list that stays while a space slides (a rail) goes outside a `<div data-swipe-box>` around what does:
+  the list is then cut at that box's edges, never drawn over the rail.
+- "+" opens its menu under it in the window's upper half (`m-menu[m-below]`: turn the arrow, as `address-low` does) and over it
+  in the lower; the site's card does the same by the address; tooltips always did.
+- Favorites in one column are dropped over or under a tile, side by side ones left or right of it.
+
+What holds in all of them, and what your rules must leave so:
+
+- These bars are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
+  Hidden, the page has the whole window; out over it, the same parts are rows of the sidebar, so each must look right as one too.
+  What only a bar shows (a title, a menu's word) has the class `docked-only`.
+- Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
+  the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
+- The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`
+  and `--k-foot`. Never move `.page` yourself.
+- The sidebar's button stays in the window's corner on the sidebar's side: it's there with the sidebar hidden too.
+- With the sidebar on the right the bars are still the whole window's. `--k-x` is the window's left edge from the sidebar's.
+- Leave a place that moves the window (`m-drag-region`, the `spacer` in `top`), with no button on it.
 
 ### What there is to work with
 
-- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `title` (the space's name over the
+- **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot` (above), `title` (the space's name over the
   favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
   the space's background), `sites` (a tab marked by its site: `sameSite`).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
@@ -141,7 +213,7 @@ each control named for VoiceOver.
   | sizes | `--k-row`, `--k-gap`, `--k-row-pad`, `--k-tile`, `--k-r`, `--k-r-field`, `--k-r-card` | the same |
   | icons | `--k-icon`, `--k-icon-gap`, `--k-mark`, `--k-mark-menu`, `--k-folder` | the same |
   | controls | `--k-switch(-h, -r)`, `--k-knob…`, `--k-on`, `--k-off`, `--k-check` | the same |
-  | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-foot` (a taskbar), `--k-address…` | the same |
+  | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-address…`; `--k-strip`; `--k-foot` (a taskbar) | the same |
 
   Over a space's background the sidebar's `--fg` and the rest are Margin's, to be read on it: `--k-fg` isn't. Use the short names.
 - **What each part can show** ("The view model" has the fields): `top` `window`, `tab`; `address` `address`; `favorites` `favorites`;
@@ -154,6 +226,15 @@ each control named for VoiceOver.
 - **Icons**: one `<g id="name">` a line in `icons.svg`, the same names in every look. The build puts them where the template says
   `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar (`ui/look-marks.ts`). Never Arcadia's,
   another look's, or a system's own symbols.
+- **The window's buttons** are a small piece, `controls`: Arcadia's own stand between `<!-- look: controls -->` and
+  `<!-- /look: controls -->` in its template, and a look has parts.html's there, three plain dots in its ink (`--dot` and
+  `--sign` on `.window-controls`, base.css, recolour them), until its `look.html` has `<!-- part: controls -->` (or it owns `top` and `library` and draws them there): its own
+  markup, signs and order. Elsewhere than the start of the top row: move the box with CSS (it's an item of
+  `.top`, which is the bar across the window where there's one), and take back the room kept for it, `--k-lead` in bar.css.
+  The part comes twice: the second is the Library's, which covers the sidebar, so they stay where they were as it comes in
+  (`.library > .window-controls`: `--pad` from the left, `--buttons-top` from the top, the row's own top in your look; a look
+  with a bar or a strip across the window keeps that one's and hides this).
+  `tests/theme/window-buttons.test.ts` holds each look to all three, there and pressable at every width on both sides.
 - **The ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
 
 ### As quick as Arcadia
@@ -168,7 +249,7 @@ seen at rest may wait for an animation or the pointer ("Motion").
 
 ```sh
 node scripts/look-part.ts --check <id>                                   # what's lost, the size
-node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts
+node --test tests/looks.test.ts tests/looks-parts.test.ts                # its package, icons, ground, parts, shape
 MARGIN_TEST_LOOK=<id> node --test tests/theme/looks.test.ts              # its window in both engines, every button pressable
 MARGIN_TEST_THEMES=<id> node --test tests/theme/theme-options.test.ts    # its options; so for any test with themesInScope(
 ```
@@ -310,7 +391,8 @@ Margin's slots:
 | `<m-settings>` | the `settings` part (put it in your launcher) | `settingsForm` (Settings open) |
 | `<m-quick-bar>` | the `quick-bar` part (guarded: Margin's own bar over a quick window, below); Margin's own when a theme has none | `quickBar` |
 | `<m-picker>` | the `background-picker` part (guarded: Edit Theme Color drawn by your theme, below); placed by Margin at `--m-picker-x`, `--m-picker-y` | `picker` |
-| `<m-window-controls>`, `<m-drag-region>` | the window's buttons and where a drag moves it (windowed mode) | always |
+| `<m-window-controls>` | the window's three buttons, yours to draw ("The window's buttons" below); Margin's plain ones when it's empty and there's no `window-controls` part | `window.buttons` |
+| `<m-drag-region>` | where a drag moves the window and a double-click zooms it: never over a button | always |
 
 Parts are `<template m-part="name">` anywhere in the template: `menu`, `folder-card`,
 `menu-item`, `space-editor`, `palette`, `palette-row`, `notice`, `prompt`,
@@ -323,6 +405,33 @@ theme that gives it a way out says so on the slot, `--m-exit: 1` while it's clos
 the slot or in its part once it's marked, as with Reduce Motion's `animation: none`: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
 so: `m-menu[m-closing] { --m-exit: 1 }` and `m-menu[m-closing] .tab-menu { animation: … }`. Shown again before then,
 the slot drops the mark and keeps the part.
+
+### The window's buttons
+
+Close, minimize and full screen are your theme's, in its own style, order and place, in Margin's own window whatever its
+mode. macOS's and Windows' own aren't shown. Put them in `<m-window-controls>` (or a `window-controls` part), as ordinary
+buttons:
+
+```html
+<m-window-controls class="controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button m-attr:aria-label="{{window.closeLabel}}" m-action="window.close">…</button>
+  <button m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize">…</button>
+  <button m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen">…</button>
+</m-window-controls>
+```
+
+- `window.close` closes this Margin window; its tabs stay in their spaces. `window.minimize` puts Margin away, a click in
+  the Dock or the taskbar away (over the whole display on the Mac: all of Margin, as Hide Margin). `window.fullscreen` goes
+  between a window and full screen where the app has both; on the Mac, where Margin always covers the display, between
+  Margin around the page and the page alone, to the display's edges. `window.fullLabel` says what a press does now and
+  `window.full` which way it is: draw the third sign by it.
+- `window.focused` is false while another app is in front: make them quieter, still there to press. The pointer on any of
+  them is `:hover` on their box (`.controls:hover .sign`), so every sign can show at once, as on the Mac.
+- Give each a name (the three labels), a focus ring and at least 20 × 20 points to press, and keep them off a
+  `<m-drag-region>`. They're in your sidebar's top as a rule: check the narrowest width, both sides, and the sidebar out over the page.
+- An empty `<m-window-controls>` gets three plain dots in your text colour, in the middle of its box, signs on hover. A
+  theme that shows the box only in a window (`[data-mode="windowed"]`) shows them only there.
+- `window.minimise`, the action's name until 2026-12-28, still works.
 
 ### Long lists (`window`)
 
@@ -388,7 +497,8 @@ it in mind:
 - **The page.** `<m-preview-page>` is measured as laid out (offsets, not the box as drawn: a scale on the card never moves
   the window). While `preview.loading` (its window isn't in place yet) paint it opaque (your panel's colour, a spinner):
   the window is under it. Once `preview.ready`, it must be clear and take no pointer (`pointer-events: none`): the card's
-  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again.
+  window shows through and takes the clicks. As it goes (`preview.closing`) paint it again, in its page's own colour when
+  that's known: `background: var(--m-peek-color, <your ground>)`, or a dark page turns light for that moment.
 - **The dim.** Dim the page area around the card only, never over `<m-preview-page>`: Margin's window is above the hosted
   windows, so a dim drawn over the card's page darkens it. The built-ins use an element at the card's place with
   `box-shadow: 0 0 0 100vmax <dim>` (`<m-preview>`'s `overflow: hidden` keeps it in the page area); light and dark each
@@ -728,7 +838,8 @@ Modes: style `[data-mode="fullscreen|windowed|inpage"]` by binding
 One versioned object (`ui/view-model.ts`, `VM_VERSION`), the same in every
 host. Immutable: rows that didn't change are the same objects.
 
-- `window`: `id`, `mode`, `focused`, `sidebar` (`open`, `hidden`, `peek`),
+- `window`: `id`, `mode`, `focused` (in front, or an app Margin shows is), `buttons`, `full`, `closeLabel`, `minimizeLabel`,
+  `fullLabel` ("The window's buttons" above), `sidebar` (`open`, `hidden`, `peek`),
   `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden`. Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
@@ -933,7 +1044,7 @@ else is ignored and logged.
   page with them open; in Margin.app, its Settings tab), `settings.run` (a
   button of Settings), `settings.category` (one of the Settings page's
   categories, `settingsTab.categories[].id`),
-  `launcher.more`, `window.close`, `window.minimise`, `window.fullscreen`, `window.new` (a Margin window of its own, as
+  `launcher.more`, `window.close`, `window.minimize`, `window.fullscreen` ("The window's buttons"), `window.new` (a Margin window of its own, as
   ⌘N: the command bar's New Window).
 - Only Margin's behaviors and menus run `tab.move`, `tab.pinAt`,
   `tab.moveToSpace`, `pin.move`, `folder.move`, `folder.setName`,
@@ -1036,6 +1147,8 @@ Classes and variables Margin sets for you to style:
   each side (Arcadia's own list does). Leave it unset where the part is its own panel. The space
   beside it is drawn one whole slot on (the part and its bleed), each space its own page, and never closer than 16 px
   to this one's moving parts;
+- `data-swipe-box` on an element inside the `m-swipe` one, around everything a swipe moves: the slide is cut at its edges, and
+  the space beside it is a slot of its width away. For a part that stays beside the list while spaces slide (a rail);
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
   past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and

@@ -217,6 +217,7 @@ fn commit_nines_calls_cost() {
         outside_activates: false,
         pane_tiles: false,
         covers_title: true,
+        window_look: false,
     };
     let hello = per_call(5_000, || {
         let mut n = 0;

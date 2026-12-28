@@ -3,4 +3,4 @@
 
 use margin_core::page::features::Feature;
 
-pub const FEATURES: &[Feature] = &[Feature::DefaultBrowser, Feature::OpenAtSignIn];
+pub const FEATURES: &[Feature] = &[Feature::DefaultBrowser, Feature::OpenAtSignIn, Feature::WindowLook];

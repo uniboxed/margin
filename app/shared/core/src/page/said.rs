@@ -301,6 +301,14 @@ mod tests {
             said(&mut p, "perform", json!({ "name": "pinTab", "arg": [1] })),
             Said::Ask { name: "pinTab".into(), arg: Object::new() }
         );
+        // The window's own buttons, a theme's: carried out by its app, none of them the library's.
+        for name in ["window.close", "window.minimize"] {
+            assert_eq!(
+                said(&mut p, "perform", json!({ "name": name })),
+                Said::Ask { name: name.into(), arg: Object::new() }
+            );
+        }
+        assert_eq!(said(&mut p, "perform", json!({ "name": "window.fullscreen" })), Said::FullScreen);
         assert_eq!(
             said(&mut p, "log", json!({ "level": "warn", "text": "x" })),
             Said::Log { warn: true, text: "x".into() }

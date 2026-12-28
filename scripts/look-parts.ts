@@ -9,6 +9,7 @@
 // sets variables is everyone's: it's what the look's tokens are handed on by, and draws nothing.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseHtml, tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
+import type { Look } from '../app/shared/ui/themes/packages.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 export const themeText = (path: string) => readFileSync(new URL(path, THEMES), 'utf8').replace(/\r\n?/g, '\n');
@@ -243,11 +244,11 @@ export function withoutUnplayed(css: string): string {
 
 export interface OwnParts { html: Map<string, string>, css: Map<string, string> }
 /** The parts look `id` owns, by name, in the window's order. */
-export function ownParts(id: string, dir = new URL(`${id}/parts/`, THEMES)): OwnParts {
+export function ownParts(id: string, dir = new URL(`${id}/parts/`, THEMES), others: string[] = []): OwnParts {
   const out: OwnParts = { html: new Map(), css: new Map() };
   if (!existsSync(dir)) return out;
   const text = (file: string) => themeText(new URL(file, dir).href);
-  const files = new Set(readdirSync(dir).filter((f) => f !== '.DS_Store' && f !== LEFT_OUT));
+  const files = new Set(readdirSync(dir).filter((f) => f !== '.DS_Store' && f !== LEFT_OUT && !others.includes(f)));
   for (const [name, { css }] of Object.entries(LOOK_PARTS)) {
     if (files.delete(`${name}.css`)) out.css.set(name, text(`${name}.css`));
     if (!css && files.delete(`${name}.html`)) out.html.set(name, text(`${name}.html`));
@@ -261,11 +262,21 @@ export function ownParts(id: string, dir = new URL(`${id}/parts/`, THEMES)): Own
 }
 /** The rules every look shares, in their order. */
 export const SHARED = ['arcadia/theme.css', 'looks/base.css', 'looks/icons.css'];
-/** The sheets a look is made of but its own: Arcadia's and the looks' shared rules, without the parts it owns. (looks/bar.css
- *  stays whole: it's a shape of the window, which a look asks for with `bar`, not a part's design.) */
-export function sharedSheets(own: ReadonlySet<string>, { bar = false } = {}): string[] {
+/** The window's shapes a look asks for (ui/themes/packages.ts): bars across it. */
+export const shapeSheets = ({ bar, strip, foot }: Look): string[] => [...(bar ? ['looks/bar.css'] : []), ...(strip || foot ? ['looks/across.css'] : [])];
+/** The sheets a look is made of but its own: Arcadia's and the looks' shared rules, without the parts it owns. (Its shape's
+ *  stay whole: they lay the parts out whoever owns them, and aren't a part's design.) */
+export function sharedSheets(own: ReadonlySet<string>, look: Look = {}): string[] {
   const keep: Keep = (part, tokens) => tokens || part === null || !own.has(part);
-  return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep) : css)), ...(bar ? [themeText('looks/bar.css')] : [])];
+  return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep) : css)), ...shapeSheets(look).map(themeText)];
+}
+/** What a look's shape needs of its HTML, as it's put together. */
+export function shapeFits(id: string, { bar, strip, foot }: Look, html: string) {
+  const inSidebar = (name: string) => [...elements(parsed(html))].find((el) => el.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes('margin-sidebar')))
+    ?.children.some((c) => c.type === 'el' && c.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes(name)));
+  if (bar && strip) throw new Error(`${id}: \`bar\` and \`strip\` are both the bar across the window's top: one of them (ui/themes/packages.ts)`);
+  if (strip && !inSidebar('strip')) throw new Error(`${id}: \`strip\` needs a <div class="strip"> right in the sidebar, in ${id}/parts/sidebar.html (one to start from: node scripts/look-part.ts --shape)`);
+  if (foot && !inSidebar('bar')) throw new Error(`${id}: \`foot\` lays the bottom row across the window: it keeps the class "bar", right in the sidebar (${id}/parts/bottom.html, or parts/sidebar.html if it's inside something there)`);
 }
 
 // ---- what a part does -----------------------------------------------------------------------------------------------
@@ -375,4 +386,21 @@ export function lostBy(id: string, own: OwnParts = ownParts(id), left?: Record<s
     else if (String(why).trim().length < 12) out.push(`${id}/parts/${LEFT_OUT}: ${part}, "${what}": say why`);
   }
   return out;
+}
+
+// ---- the window's shapes --------------------------------------------------------------------------------------------
+
+/** Whole examples of other shapes of window (ui/themes/looks/shapes/<name>/: the parts to own and rules.css, its rules with
+ *  `.shape` for the look's class), each drawn and tried by tests/theme/look-shapes.test.ts. `look`: the flags it needs. */
+export const LOOK_SHAPES: Readonly<Record<string, { what: string, look: Look }>> = Object.freeze({
+  taskbar: { what: 'a bar across the window\'s bottom: the Library, the spaces, the page that\'s open, +', look: { foot: true } },
+  'title-bar': { what: 'a title bar: the space\'s name in the middle, the window\'s buttons at either end', look: { strip: true } },
+  'menu-strip': { what: 'a row of menus across the window\'s top, the address at its end', look: { strip: true } },
+  'address-low': { what: 'the sidebar\'s parts in another order: the spaces at its top, the space\'s name over the favorites, the address at its bottom', look: {} },
+  rail: { what: 'the favorites in a rail at the window\'s edge, the space\'s list beside it', look: {} },
+});
+/** A shape's files for look `id`: the parts it owns, and its rules under the look's own class. */
+export function shapeFor(id: string, shape: string): OwnParts & { rules: string } {
+  if (!Object.hasOwn(LOOK_SHAPES, shape)) throw new Error(`there's no shape ${shape} (${Object.keys(LOOK_SHAPES).join(', ')})`);
+  return { ...ownParts(`looks/shapes/${shape}`, new URL(`looks/shapes/${shape}/`, THEMES), ['rules.css']), rules: themeText(`looks/shapes/${shape}/rules.css`).replace(/\.shape(?![\w-])/g, `.${id}`) };
 }
