@@ -737,8 +737,9 @@ export function storePrompt(fieldId: string, features: Record<string, any>) {
   return null;
 }
 
-/** A line a theme store answer may go to: a store theme's Try or Report, one of the person's Share, one saved as a file. */
-export const storeKey = (key: unknown): key is string => typeof key === 'string' && /^(storeTry|storeReport|themeShare|themeExport):[a-z0-9][a-z0-9-]{0,40}$/.test(key);
+/** A line a theme store answer may go to: a store theme's Try or Report, one of the person's Share, one saved as a file;
+ *  Import's and Load Unpacked's, their picker closed with nothing chosen (their other answers: `themeFile`). */
+export const storeKey = (key: unknown): key is string => typeof key === 'string' && /^(themeImport|themeLink|(storeTry|storeReport|themeShare|themeExport):[a-z0-9][a-z0-9-]{0,40})$/.test(key);
 
 /** What a theme store request came to, in Margin's words: the store's own on a refusal (capped by the app). */
 export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown, data?: any }): { text: string, error: boolean } {

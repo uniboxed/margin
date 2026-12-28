@@ -697,3 +697,12 @@ enum FrontMechanism: String {
     static let key = "MarginFront" // (UserDefaults: `level` or `order`; unset: level, order if the server doesn't hold it)
     static let raised = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
 }
+
+extension NSSavePanel { // (NSOpenPanel too)
+    /// A file panel of Margin's about to open: above its window, which is raised over the app it hosts (`FrontMechanism.raised`;
+    /// at the normal level the panel opened behind it, unseen, 2026-12-27), on the Space shown.
+    func overMargin() {
+        level = .modalPanel
+        collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+    }
+}

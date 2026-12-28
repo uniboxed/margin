@@ -62,8 +62,9 @@ test('what a store request came to, in Margin\'s words', () => {
   assert.equal(storeWords({ key: 'storeTry:dusk', ok: false }).text, 'The theme store didn’t answer: try again later.');
   assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: true, data: { saved: true } }), { text: 'Saved. Import Theme… reads that file back.', error: false });
   assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: true, data: { saved: false } }), { text: '', error: false }, 'the save panel closed: nothing to say');
+  assert.deepEqual(storeWords({ key: 'themeImport', ok: true }), { text: '', error: false }, 'its picker closed with nothing chosen: “Choose a theme’s folder…” goes');
   assert.deepEqual(storeWords({ key: 'themeExport:mine', ok: false }), { text: 'Margin couldn’t save a copy.', error: true });
-  assert.ok(storeKey('storeTry:dusk') && storeKey('themeExport:dusk') && storeKey('themeShare:mine') && !storeKey('themeImport') && !storeKey('storeTry:../x') && !storeKey('theme:dusk'));
+  assert.ok(storeKey('storeTry:dusk') && storeKey('themeExport:dusk') && storeKey('themeShare:mine') && storeKey('themeImport') && storeKey('themeLink') && !storeKey('themeImport:x') && !storeKey('storeTry:../x') && !storeKey('theme:dusk'));
 });
 
 test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s own window; its answers kept and passed on', async () => {

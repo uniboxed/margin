@@ -171,8 +171,7 @@ final class BackgroundStore {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image]
-        // Over Margin's full-screen window: the panel joins the active Space, above it.
-        panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        panel.overMargin()
         NSApp.activate()
         panel.begin { [weak self] answer in
             self?.picking = false

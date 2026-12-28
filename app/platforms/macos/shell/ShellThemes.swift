@@ -87,8 +87,7 @@ final class UserThemes {
         panel.resolvesAliases = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowedContentTypes = [] // any file: the extension is checked when it's read
-        // Over Margin's full-screen window: the panel joins the active Space, above it.
-        panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        panel.overMargin()
         NSApp.activate()
         panel.begin { [weak self] answer in
             self?.picking = false
@@ -103,10 +102,12 @@ final class UserThemes {
         picking = true
         let panel = NSSavePanel()
         panel.title = "Save a Copy of the Theme"
-        panel.nameFieldStringValue = name
+        // (Its extension is the panel's to add, and kept: Import reads no other. In the name too, it was there twice.)
+        let parts = name as NSString
+        if let type = UTType(filenameExtension: parts.pathExtension) { panel.allowedContentTypes = [type] }
+        panel.nameFieldStringValue = panel.allowedContentTypes.isEmpty ? name : parts.deletingPathExtension
         panel.isExtensionHidden = false
-        if let type = UTType(filenameExtension: (name as NSString).pathExtension) { panel.allowedContentTypes = [type] } // (its extension kept: Import reads no other)
-        panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        panel.overMargin()
         NSApp.activate()
         panel.begin { [weak self] answer in
             self?.picking = false
@@ -195,7 +196,11 @@ extension Shell {
             userThemes.choose(folder: linking) { [weak self] url in
                 // (The picker needed Margin active; the app shown gets the activation back.)
                 self?.keysBackToShown("the theme picker closed")
-                guard let self, let url else { return Diagnostics.note("themes: the picker closed with nothing chosen") }
+                guard let self else { return }
+                guard let url else {
+                    Diagnostics.note("themes: the picker closed with nothing chosen")
+                    return reply(self.storeResult(linking ? "themeLink" : "themeImport", ["ok": true])) // (its line said to choose one)
+                }
                 let read = ThemeFileReader.read(url, chosen: true)
                 // (Load Unpacked's answers say so, refusals too: the page reports them on its own line.)
                 let said = { (m: JSONObject) -> String in

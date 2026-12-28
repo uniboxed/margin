@@ -3984,7 +3984,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             save.nameFieldStringValue = name + (format == "png" ? ".png" : ".html")
             panel = save
         }
-        panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        panel.overMargin()
         NSApp.activate()
         let answer = await withCheckedContinuation { done in panel.begin { done.resume(returning: $0) } }
         guard answer == .OK, let url = panel.url else { return ["ok": true, "result": false] }

@@ -117,6 +117,7 @@ final class Workspace {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.allowsMultipleSelection = false
+            panel.overMargin()
             NSApp.activate()
             let response = await withCheckedContinuation { done in panel.begin { done.resume(returning: $0) } }
             if response == .OK { directory = panel.url }
