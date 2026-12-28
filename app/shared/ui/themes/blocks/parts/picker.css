@@ -6,7 +6,7 @@
 .blocks .bk-paint.dropping { outline: var(--l3) solid var(--blue); outline-offset: -10px; }
 .blocks .bk-paint-head { display: flex; align-items: stretch; min-height: 48px; }
 .blocks .bk-paint-head i { flex: none; width: 34px; border-right: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 26px / 100% var(--l2) no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 30px / 100% 100% no-repeat, var(--red); }
-.blocks .bk-paint-head h2 { align-self: center; margin: 0; padding: 8px 14px; font: 400 17px/21px var(--display); }
+.blocks .bk-paint-head h2 { align-self: center; margin: 0; padding: 8px 14px; font: 400 18px/21px var(--display); }
 .blocks .bk-paint button { box-sizing: border-box; min-width: 0; padding: 0 8px; border: 0; border-radius: 0; background: var(--paper); color: inherit; font: inherit; cursor: default; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .blocks .bk-paint button:enabled:hover { background: var(--k-hover); }
 .blocks .bk-paint button:enabled:active { background: var(--yellow); color: #0c0c0e; }

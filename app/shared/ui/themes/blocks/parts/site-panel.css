@@ -1,7 +1,7 @@
 /* The site's card: cells between lines; what Margin can do with the page along its head, its extensions as planes, its settings as
    a table whose first column says on (red) or off (gray). */
 .blocks m-site-panel { --tool-bg: var(--paper); --tool-fg: var(--k-fg); box-sizing: border-box; width: min(292px, 100vw - 16px); padding: 0; border: var(--l2) solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); font: 600 14px/20px var(--k-font); overscroll-behavior: none; }
-.blocks m-site-panel strong { display: flex; align-items: flex-end; flex: none; padding: 16px 12px 8px; color: var(--k-fg); font: 400 13px/18px var(--display); opacity: 1; }
+.blocks m-site-panel strong { display: flex; align-items: flex-end; flex: none; padding: 16px 12px 8px; color: var(--k-fg); font: 400 14px/18px var(--display); opacity: 1; }
 .blocks m-site-panel small { padding: 8px 12px; color: var(--k-muted); font-size: 13px; font-weight: 500; line-height: 18px; opacity: 1; white-space: normal; }
 .blocks m-site-panel button { height: 40px; padding: 0 12px; border-radius: 0; font: inherit; }
 .blocks m-site-panel button[hidden] { display: none; }
@@ -37,7 +37,7 @@
 /* (Over what's said of every panel's buttons.) */
 @layer margin-site-panel {
   .ui-title { font: 700 14px/20px var(--k-font); }
-  .ui-heading { font: 400 13px/18px var(--display); }
+  .ui-heading { font: 400 14px/18px var(--display); }
   .ui-tool, .ui-row, .ui-button { border: 0; }
   .site-tiles > div > button:first-child { background: var(--paper); box-shadow: none; }
   .site-tiles > div > button:first-child:enabled:hover { background: var(--k-hover); }

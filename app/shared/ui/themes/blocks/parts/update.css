@@ -4,7 +4,7 @@
 .blocks .release-card:focus-visible { outline: 3px solid #ffffff; outline-offset: -4px; }
 .blocks .release-title { padding: 10px 12px 9px; font: 400 14px/17px var(--display); }
 .blocks .release-controls { display: flex; flex-direction: column; border-top: var(--l1) solid var(--line); }
-.blocks .release-controls button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 13.5px; font-weight: 700; line-height: 18px; text-align: left; }
+.blocks .release-controls button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: 18px; text-align: left; }
 .blocks .release-controls button + button { border-top: var(--l1) solid var(--line); }
 .blocks .release-controls button:disabled { background: var(--gray); color: var(--k-muted); }
 .blocks .release-controls button:enabled:hover { background: var(--k-press); }

@@ -3,7 +3,7 @@
    wall's. */
 .blocks .settings-page { box-sizing: border-box; display: grid; grid-template-columns: clamp(200px, 28%, 264px) minmax(0, 1fr); height: 100%; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
 .blocks .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border-right: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 50% 0 / var(--l2) 100% no-repeat, linear-gradient(90deg, var(--blue) 50%, var(--gray) 50%); }
-.blocks .settings-title { flex: none; margin: 0; padding: 24px 18px 14px; background: var(--paper); font: 400 24px/28px var(--display); }
+.blocks .settings-title { flex: none; margin: 0; padding: 24px 18px 14px; background: var(--paper); font: 400 22px/28px var(--display); }
 .blocks .settings-search { flex: none; display: flex; align-items: stretch; height: 42px; border: solid var(--line); border-width: var(--l1) 0 0; border-radius: 0; background: var(--paper); cursor: text; }
 .blocks .settings-search svg.k-i { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 13px 14px 11px 18px; }
 .blocks .settings-search input { flex: 1; min-width: 0; padding: 0 12px 0 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; }
@@ -39,6 +39,6 @@
   .blocks .settings-category { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; height: 40px; padding: 0; }
   .blocks .category-icon { width: 36px; height: 100%; border-bottom: 0; }
   .blocks .category-label { padding: 0 8px; }
-  .blocks .pane-title { padding: 18px 16px 0; font-size: 26px; line-height: 30px; }
+  .blocks .pane-title { padding: 18px 16px 0; font-size: 28px; line-height: 30px; }
   .blocks .pane-help { padding: 4px 16px 14px; }
 }

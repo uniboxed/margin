@@ -32,7 +32,7 @@
 .blocks[m-starting] .spaces::before { content: ""; flex: 1; background: var(--gray); }
 
 /* A space's name over the row. */
-.blocks .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(var(--width) - 12px); height: 32px; padding: 0 10px; border: var(--l1) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 13.5px; font-weight: 700; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.blocks .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(var(--width) - 12px); height: 32px; padding: 0 10px; border: var(--l1) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; visibility: hidden; pointer-events: none; }
 .blocks .margin-sidebar .chip:nth-last-of-type(-n+4):not(:nth-of-type(-n+2)) .chip-tip { left: auto; right: 0; }
 .blocks .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .blocks .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; }

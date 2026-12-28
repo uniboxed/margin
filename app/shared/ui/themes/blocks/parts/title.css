@@ -10,7 +10,7 @@
 .blocks .margin-sidebar .title-chevron:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
 .blocks .margin-sidebar .space-title .title { flex: 1; min-width: 0; align-self: flex-end; max-height: 46px; margin: 0; padding: 0 12px 10px; overflow: hidden; font: 400 22px/23px var(--display); overflow-wrap: anywhere; }
 .blocks .margin-sidebar .space-title .title.m-renaming { white-space: nowrap; overflow: hidden; }
-.blocks .bk-count { position: absolute; right: 10px; top: 9px; color: var(--k-muted); font: 400 11px/14px var(--display); }
+.blocks .bk-count { position: absolute; right: 10px; top: 9px; color: var(--k-muted); font: 400 12px/14px var(--display); }
 .blocks .margin-sidebar .title-more { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1) var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); opacity: 0; }
 .blocks .margin-sidebar .title-more svg.k-i { opacity: 1; }
 .blocks .margin-sidebar .space-title:hover .title-more, .blocks .margin-sidebar .title-more:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }

@@ -74,8 +74,8 @@
 .blocks .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 30px; padding: 0; border: solid var(--line); border-width: var(--l1) 0 var(--l1); background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) 100% no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 0 / var(--cell) 100% no-repeat, var(--paper); color: var(--k-fg); }
 .blocks .margin-sidebar .pins-section:not(:has(> .pins.has)) + .today-split { border-top: 0; height: 28px; }
 .blocks .margin-sidebar .today-split .rule { display: none; }
-.blocks .bk-today { flex: 1; min-width: 0; align-self: center; padding: 2px 10px 0 calc(var(--cell) + 11px); overflow: hidden; font: 400 11px/14px var(--display); white-space: nowrap; }
-.blocks .margin-sidebar .clear { flex: none; display: flex; align-items: center; gap: 7px; height: auto; margin: 0; padding: 0 10px; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 12.5px; font-weight: 700; line-height: 18px; visibility: hidden; }
+.blocks .bk-today { flex: 1; min-width: 0; align-self: center; padding: 2px 10px 0 calc(var(--cell) + 11px); overflow: hidden; font: 400 12px/14px var(--display); white-space: nowrap; }
+.blocks .margin-sidebar .clear { flex: none; display: flex; align-items: center; gap: 7px; height: auto; margin: 0; padding: 0 10px; border: solid var(--line); border-width: 0 0 0 var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 13px; font-weight: 700; line-height: 18px; visibility: hidden; }
 .blocks .margin-sidebar .clear svg.k-i { width: 12px; height: 12px; opacity: 1; }
 .blocks .margin-sidebar:hover .clear, .blocks.m-dragging .margin-sidebar .clear, .blocks .margin-sidebar .clear:focus-visible { visibility: inherit; }
 .blocks.m-dragging .margin-sidebar .clear { pointer-events: none; }
@@ -90,7 +90,7 @@
 .blocks .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: var(--cell); padding: 0; border: 0; border-radius: 0; background: none; }
 .blocks .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--yellow); outline: none; }
 .blocks .margin-sidebar .pin-slash { position: absolute; left: 0; bottom: 0; width: var(--cell); height: 5px; background: var(--blue); pointer-events: none; }
-.blocks .margin-sidebar .pin-hint { position: absolute; left: calc(var(--cell) + 13px); right: 8px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 600; line-height: 13px; visibility: hidden; pointer-events: none; }
+.blocks .margin-sidebar .pin-hint { position: absolute; left: calc(var(--cell) + 13px); right: 8px; top: calc(50% + 1px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; line-height: 13px; visibility: hidden; pointer-events: none; }
 .blocks .margin-sidebar .pin-hint .apart, .blocks[m-command] .margin-sidebar .pin-hint .back { display: none; }
 .blocks[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
 .blocks .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: inherit; }
@@ -117,7 +117,7 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title { -webkit-line-clamp: 3; margin: 0 12px 11px; font-size: 22px; line-height: 23px; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title.m-renaming { max-height: 23px; }
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) { grid-column: span 2; border-right-width: 0; }
-.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .title { font-size: 12.5px; }
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .title { font-size: 13px; }
 /* (No room for a speaker and a cross in one narrow plane: the cross comes over the speaker.) */
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > :is(.row-sound, .icon) { width: 26px; }
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .row-sound { border-right-width: 0; }

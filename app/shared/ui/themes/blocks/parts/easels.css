@@ -2,7 +2,7 @@
 @layer margin-easels {
   :host { font: 600 14px/20px var(--k-font); }
   .ui-bar { min-height: 48px; gap: 8px; padding: 0 12px; border-bottom: 6px solid var(--line); background: var(--paper); color: var(--k-fg); }
-  .ui-bar .ui-title { display: flex; align-items: center; font: 400 17px/22px var(--display); }
+  .ui-bar .ui-title { display: flex; align-items: center; font: 400 18px/22px var(--display); }
   .ui-bar input { border-radius: 0; font: 700 15px/20px var(--k-font); }
   .ui-field { padding: 0 10px; border-radius: 0; font: 600 14px/20px var(--k-font); }
   .ui-list { background: var(--k-page); }
