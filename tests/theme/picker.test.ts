@@ -416,6 +416,7 @@ for (const [engineName, engine] of ENGINES) {
         adwaita: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         aqua: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         beos: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        blocks: { variant: 'cells', sliders: [] },
         'my-theme': { variant: 'cells', sliders: [] },
         fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
