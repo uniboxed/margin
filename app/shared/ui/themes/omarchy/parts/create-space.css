@@ -1,0 +1,43 @@
+.new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; background: var(--o-bg); color: var(--o-fg); }
+.margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.omarchy .new-space svg.k-i { flex: none; width: 16px; height: 16px; }
+.ns-head { flex: none; display: flex; }
+.ns-title { display: flex; align-items: center; gap: 8px; height: 26px; margin: 0; padding: 0 10px 0 12px; background: var(--o-block); color: var(--o-bg); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ns-text { flex: none; margin: 12px 12px 22px; color: var(--o-muted); }
+.new-space > .ed-box { flex: none; margin: 0 8px 18px; }
+.ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 26px; border: 1px dashed var(--o-line); color: var(--o-muted); }
+.ns-icon-box:hover { background: var(--o-hover); }
+.ns-icon-box:focus-within { border-style: solid; border-color: var(--o-fg); }
+.ns-emoji { position: absolute; inset: -4px; width: auto; padding: 0; border: 0; outline: none; background: none; color: var(--o-fg); caret-color: transparent; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; cursor: default; }
+.ns-emoji::selection { background: transparent; }
+.ns-plus { pointer-events: none; }
+.ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-style: solid; }
+.ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.ns-input { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 8px; border: 0; background: var(--o-fill); color: var(--o-fg); caret-color: var(--o-accent); font: 400 13px/20px var(--k-font); outline: none; }
+.ns-input:hover { background: var(--o-hover); }
+.ns-input::placeholder { color: var(--o-muted); opacity: 1; }
+.new-space .ns-colors { flex-wrap: wrap; gap: 6px; }
+.ns-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; background: var(--o-fill); color: var(--o-fg); outline: none; }
+.ns-chip:hover { background: var(--o-hover); }
+.ns-chip:active { background: var(--o-press); }
+.ns-chip:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
+.ns-chip-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.ns-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin: auto 0 0; padding: 8px; }
+.arcadia.omarchy .ns-cancel { flex: 1 1 auto; }
+.arcadia.omarchy .ns-create { flex: 2 1 auto; }
+/* (Not yet: no name in it.) */
+.arcadia.omarchy .ns-create:not(.ready) { border-color: var(--o-line); background: none; box-shadow: none; color: var(--o-muted); font-weight: 400; }
+
+/* The pull past the last space: as far in as the fingers have come, its fill rising to where letting go makes one. */
+.pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.pull-tile { position: absolute; top: calc(50% - 22px); right: -46px; display: grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-ink); transform: translateX(calc(-1 * min(56px, var(--m-pull, 0px) * 1.65))); }
+.pull-fill { position: absolute; inset: 0; background: var(--o-block); opacity: 0.35; transform: scaleY(var(--m-pull-progress, 0)); transform-origin: 0 100%; }
+.arcadia.omarchy .pull-tile svg.k-i { position: relative; z-index: 1; width: 16px; height: 16px; }
+.margin-sidebar[m-pull-armed] .pull-tile { color: var(--o-bg); }
+.margin-sidebar[m-pull-armed] .pull-fill { opacity: 1; }
+.margin-sidebar[m-pull-leaving] .pull-tile { transform: none; transition: transform 140ms cubic-bezier(0.4, 0, 1, 1); }
+.arcadia[data-side="right"] .pull-tile { right: auto; left: -46px; transform: translateX(min(56px, var(--m-pull, 0px) * 1.65)); }
+.arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-tile { transform: none; }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar[m-pull-leaving] .pull-tile { transition: none; } }

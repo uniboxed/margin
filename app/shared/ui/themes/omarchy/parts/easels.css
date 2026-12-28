@@ -1,0 +1,48 @@
+/* An Easel is a tile over the window: dots 24 apart, notes as small windows, its tools a status line along the foot. */
+@layer margin-easels {
+  dialog { padding: 24px; background: light-dark(#fffcf0a6, #1a1b26a6); }
+  .ui-bar { flex-wrap: nowrap; padding: 4px; border-bottom: 1px solid var(--o-hair); background: none; font-size: 13px; }
+  /* (Its name, or the way back to them all: the block at the head's corner, as every tile's.) */
+  .ui-bar > svg { box-sizing: content-box; align-self: flex-start; width: 16px; height: 16px; margin: -4px 0 0 -4px; padding: 5px 0 5px 12px; background: var(--o-block); color: var(--o-bg); }
+  .ui-bar > .ui-title { align-self: flex-start; margin: -4px 0 0; padding: 3px 12px; background: var(--o-block); color: var(--o-bg); line-height: 20px; }
+  .ui-bar > svg + .ui-title { margin-left: -4px; padding-left: 8px; }
+  .ui-bar > .ui-button[aria-label="Easels"] { align-self: flex-start; height: 26px; min-height: 26px; margin: -4px 4px 0 -4px; padding: 0 12px; border: 0; background: var(--o-block); color: var(--o-bg); font-weight: 700; }
+  .ui-bar > .ui-button[aria-label="Easels"]:hover { box-shadow: inset 0 0 0 1px var(--o-bg); }
+  .ui-bar > .ui-button[aria-label="Easels"] svg { width: 16px; height: 16px; }
+  .ui-bar .ui-field { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .ui-bar .ui-field:not([type="search"], :hover, :focus) { border-color: transparent; background: none; }
+  .ui-bar .ui-button { min-height: 28px; padding: 0 9px; }
+  .ui-bar .ui-button:is([aria-label="Undo"], [aria-label="Redo"]) { width: 28px; padding: 0; border-color: transparent; background: none; }
+  .ui-bar .ui-button:is([aria-label="Undo"], [aria-label="Redo"]):enabled:hover { background: var(--o-hover); }
+  .ui-select { appearance: none; padding: 0 26px 0 9px; background: var(--o-pick), var(--o-fill); }
+  .more summary { width: 28px; height: 28px; border-radius: 0; }
+  .more > div { border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); }
+  section { background-image: radial-gradient(var(--o-hair) 1px, transparent 1.25px); }
+  figure { border-radius: 0; box-shadow: 0 0 0 1px var(--o-line); }
+  article { padding: 0; border: 1px solid var(--o-line); border-radius: 0; box-shadow: none; }
+  article .row { height: 26px; padding: 0 2px 0 8px; background: light-dark(#00000014, #0000001f); font-size: 12px; }
+  article textarea { font-size: 13px; padding: 8px; }
+  /* (A note's own color is its bar's; its words stand on the tile's ground.) */
+  article:not(.link) { background-image: linear-gradient(var(--o-bg) 0 0); background-position: 0 26px; background-size: 100% 100%; background-repeat: no-repeat; }
+  article:not(.link) textarea { color: var(--o-fg); }
+  article.link { border-top: 1px solid var(--o-line); background: var(--o-bg); color: var(--o-fg); }
+  article.link .row { background: var(--o-block); color: var(--o-bg); }
+  article.link > button { margin: 0 8px 8px; border: 1px solid var(--o-line); background: var(--o-fill); font-weight: 400; }
+  .ink > button { border-radius: 0; background: var(--o-bg); box-shadow: 0 0 0 1px var(--o-line); }
+  .empty { color: var(--o-muted); font-size: 13px; }
+  .empty svg { width: 20px; height: 20px; opacity: 1; color: var(--o-fg); }
+  .empty strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  footer { bottom: 0; flex-wrap: nowrap; gap: 0; align-items: stretch; }
+  .ui-foot { flex: none; max-width: none; padding: 4px 6px; gap: 4px; border: 0; border-top: 1px solid var(--o-hair); background: var(--o-fill); box-shadow: none; }
+  .ui-foot:first-child { flex: 1 1 0; min-width: 0; }
+  .ui-tool { min-height: 26px; padding: 0 8px; border: 1px solid transparent; }
+  .ui-tool.ui-on { border-color: var(--o-fg); background: var(--o-hover); color: var(--o-ink); }
+  .ui-tool svg { width: 16px; height: 16px; }
+  .swatch { width: 18px; height: 18px; min-height: 18px; margin: 4px; border: 0; border-radius: 0; }
+  .swatch[aria-pressed="true"] { outline: 2px solid var(--o-fg); outline-offset: 1px; }
+  .grid { gap: 14px; padding: 14px; }
+  .grid .ui-card { min-height: 120px; padding: 12px; border: 1px solid var(--o-line); background: var(--o-bg); box-shadow: none; font-weight: 400; }
+  .grid .ui-card:hover { border-color: var(--o-accent); background: var(--o-hover); }
+  .grid svg { width: 20px; height: 20px; color: var(--o-ink); }
+  .grid strong { font-size: 13px; font-weight: 700; }
+}

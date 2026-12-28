@@ -1,0 +1,16 @@
+/* A folder's own window: stripes, a line of facts over a double line, a field, lines of name and site. */
+.macintosh .folder-card { counter-reset: inside; box-sizing: border-box; display: flex; flex-direction: column; width: 262px; max-height: min(412px, 100vh - 16px); overflow: hidden; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: none; font: 400 16px/20px var(--k-font); }
+.macintosh .folder-facts { order: 1; flex: none; display: flex; justify-content: space-between; height: 20px; box-sizing: border-box; padding: 2px 8px 0; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 calc(100% - 1px) / 100% 1px no-repeat; font: 300 12px/14px var(--k-font); white-space: nowrap; }
+.macintosh .folder-facts > .n-in::after { content: counter(inside); }
+.macintosh .folder-tab { counter-increment: inside; }
+.macintosh .folder-find { order: 2; position: relative; flex: none; display: flex; padding: 7px 8px; }
+.macintosh .folder-find > svg.k-i { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; pointer-events: none; }
+.macintosh .folder-find > input { flex: 1; padding-left: 24px; }
+.macintosh .folder-tabs { order: 3; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--blk); }
+.arcadia.macintosh .folder-tab { display: flex; align-items: flex-start; gap: 7px; box-sizing: border-box; width: 100%; height: 36px; padding: 4px 8px 0; border: 0; border-radius: 0; background: none; color: var(--blk); text-align: left; }
+.arcadia.macintosh .folder-tab[m-chosen] { background: var(--blk); color: var(--wht); }
+.macintosh .folder-tab > .avatar { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.macintosh .folder-words { min-width: 0; }
+.macintosh .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 16px/16px var(--k-font); }
+.macintosh .folder-words > small { font: 300 12px/13px var(--k-font); }
+.macintosh .folder-none { order: 3; margin: 0; padding: 10px 14px 14px; border-top: 1px solid var(--blk); }

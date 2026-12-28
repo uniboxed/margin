@@ -1,9 +1,9 @@
 .aqua .list-box { position: relative; flex: 1; min-height: 60px; display: flex; flex-direction: column; background: var(--list); box-shadow: var(--well), 0 1px var(--rim); padding: 1px; }
 .aqua .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; background: var(--list); }
-.aqua .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.aqua .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .aqua .margin-sidebar .tabs-section { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: auto; }
 /* The scroll bar: a tube of blue gel in a hollow track, both arrows together at its foot. */
-.aqua .margin-sidebar .tabs-section::-webkit-scrollbar { display: block; width: 15px; }
+.aqua .margin-sidebar .tabs-section::-webkit-scrollbar { display: block; width: clamp(0px, (var(--width) - 198px) * 99, 15px); }
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-track { background: linear-gradient(90deg, light-dark(#c4c5ca, #121315), light-dark(#eeeff1, #232428) 40%, light-dark(#fdfdfd, #2b2c30)); box-shadow: inset 1px 0 var(--edge); }
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-thumb { min-height: 34px; border-radius: 8px; background: linear-gradient(90deg, rgb(255 255 255 / 70%) 1px, rgb(255 255 255 / 10%) 6px, transparent 7px, transparent 10px, rgb(255 255 255 / 45%)), repeating-linear-gradient(rgb(255 255 255 / 18%) 0 3px, transparent 6px 9px, rgb(255 255 255 / 18%) 12px), var(--tube); box-shadow: inset 0 0 0 1px var(--blue-edge); }
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button { display: none; }
@@ -11,15 +11,11 @@
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:end:decrement { background: conic-gradient(from 135deg at 50% 0, light-dark(#3a3c42, #e4e5ea) 90deg, transparent 0) 50% 5px / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#ffffff, #75777e), light-dark(#dfe0e4, #505258)); }
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, light-dark(#3a3c42, #e4e5ea) 90deg, transparent 0) 50% 6px / 8px 4px no-repeat, linear-gradient(90deg, light-dark(#ffffff, #75777e), light-dark(#dfe0e4, #505258)); }
 .aqua .margin-sidebar .tabs-section::-webkit-scrollbar-button:vertical:start { display: none; }
-.aqua .margin-sidebar .tab-scroller { display: none; position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 5px; pointer-events: none; }
-/* (In the narrowest drawer its room is the names': a thin tube while it scrolls.) */
-@container (max-width: 170px) {
-  .aqua .margin-sidebar .tabs-section::-webkit-scrollbar { width: 0; }
-  .aqua .margin-sidebar .tab-scroller { display: block; }
-  .aqua .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 3px; background: var(--tube); opacity: 0; }
-  .aqua .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
-  .aqua .margin-sidebar .scroll-jump { right: 5px; }
-}
+/* (In the narrowest drawer, 198 and less, its room is the names': a thin tube while it scrolls. By the sidebar's own width:
+   a container here styled every row again at each step of widening it, 22 ms for 8.) */
+.aqua .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: clamp(0px, (199px - var(--width)) * 99, 5px); pointer-events: none; }
+.aqua .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 3px; background: var(--tube); opacity: 0; }
+.aqua .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; }
 /* The list, every second row in pale blue, painted once behind them all. */
 .aqua .margin-sidebar .pins-section { flex: none; }
 .aqua .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: 0; padding: 0; color: var(--k-fg); background: repeating-linear-gradient(transparent 0 var(--k-row), var(--band) var(--k-row) calc(var(--k-row) * 2)); }
@@ -71,7 +67,7 @@
 .arcadia.aqua .margin-sidebar .row-sound svg.k-i { width: 15px; height: 15px; pointer-events: none; }
 /* A name typed where it stands: as it was, only its letters marked; nothing round it, nothing moved. */
 .aqua .margin-sidebar .m-renaming { --mark: light-dark(#b5d5ff, #3f638b); }
-.aqua .margin-sidebar :is(.active, [m-selected]) > .m-renaming { --mark: #ffffff; --mark-fg: #0b2a5c; }
+.aqua .margin-sidebar :is(.active, [m-selected], .space-title) > .m-renaming { --mark: #ffffff; --mark-fg: #0b2a5c; }
 .aqua .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
 /* Today: the list's second header, clear. */
 .aqua .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 22px; margin: 0; padding: 0 3px 0 24px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); color: var(--k-fg); font: 400 11.5px/16px var(--k-font); }
@@ -115,7 +111,7 @@
 .aqua .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
 .aqua .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon) { visibility: hidden; }
 /* To the tab in front, when the list has left it. */
-.aqua .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: 20px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--blue-gel); box-shadow: var(--blue-shade), 0 2px 5px rgb(0 0 0 / 30%); color: var(--blue-words); }
+.aqua .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: clamp(5px, (var(--width) - 198px) * 99, 20px); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--blue-gel); box-shadow: var(--blue-shade), 0 2px 5px rgb(0 0 0 / 30%); color: var(--blue-words); }
 .aqua .margin-sidebar .scroll-jump.up { top: 5px; }
 .aqua .margin-sidebar .scroll-jump.down { bottom: 5px; }
 .aqua .margin-sidebar .scroll-jump:active { filter: brightness(.78); }

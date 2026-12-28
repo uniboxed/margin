@@ -13,10 +13,12 @@
   box-shadow: 0 0 0 1px var(--o-line), 1px 1px 0 1px var(--o-hi), -1px 0 0 1px var(--o-lo2), 0 0 0 4px var(--o-frame), 1px 1px 0 4px var(--o-lo2), -1px -1px 0 4px var(--o-hi), 0 0 0 6px var(--o-line), 2px 2px 0 5px var(--o-line); }
 .platinum .preview-backdrop.closing .preview-card { animation: arcadia-preview-out 100ms steps(3) both; }
 .platinum .preview-bar { flex: none; box-sizing: border-box; height: 52px; pointer-events: auto; background: var(--o-frame); }
-.platinum .preview-bar > .pt-bar { height: 19px; margin-top: -4px; padding: 3px 0 0; }
+/* (Over the frame's inner line: that begins under the bar.) */
+.platinum .preview-bar > .pt-bar { height: 19px; margin: -4px -4px 0; padding: 3px 4px 0; background: var(--o-frame); }
 .platinum .preview-bar .preview-close { margin-left: -1px; }
 .platinum .preview-bar .pt-name { max-width: 70%; }
 .platinum .preview-bar .pt-name:has(> span:empty) { display: none; }
+.platinum .preview-bar .pt-name:has(> span:empty) + .pt-rib { display: none; }
 .platinum .preview-strip { display: flex; align-items: center; box-sizing: border-box; height: 37px; padding: 0 9px 1px; border: solid var(--o-line); border-width: 1px 0; background: var(--o-face); box-shadow: var(--o-soft); }
 .platinum .preview-strip > .preview-btn.pt-bev { width: 28px; height: 23px; }
 .platinum .preview-strip > .pt-bev + .pt-bev { margin-left: -1px; }
@@ -39,7 +41,7 @@
   .platinum .preview-backdrop.loading .preview-page::after { animation: none; }
 }
 /* No bar of the window's own to cover: the card may be as tall as the page. */
-.platinum .preview-backdrop.bare:not(.quick-tab) > :is(.preview-dim, .preview-card) { top: calc(12px - var(--m-bar-height, 0px)); bottom: 14px; }
+.platinum .preview-backdrop.bare:not(.quick-tab) > .preview-card, .platinum .preview-backdrop.bare:not(.quick-tab, .morphing) > .preview-dim { top: calc(12px - var(--m-bar-height, 0px)); bottom: 14px; }
 /* Quick Tab's finds, a list under its field. */
 .platinum .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
 .platinum .quick-options { overflow-y: auto; pointer-events: auto; background: var(--o-list); }

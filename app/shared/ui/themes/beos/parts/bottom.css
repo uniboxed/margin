@@ -15,7 +15,7 @@
 .beos .margin-sidebar .chip-face { position: relative; display: block; width: 100%; height: 100%; overflow: visible; background: #336698; container-type: normal; }
 .beos .margin-sidebar .chip-face::after { content: none; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
-  .beos .margin-sidebar .chip-face { background: light-dark(oklch(from var(--chip-color, #336698) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h), oklch(from var(--chip-color, #336698) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
+  .beos .margin-sidebar .chip-face { background: light-dark(oklch(from var(--chip-color, #336698) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h), oklch(from var(--chip-color, #336698) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
 }
 .beos .margin-sidebar .chip.active .chip-face { z-index: 1; }
 .beos .margin-sidebar .chip.active .chip-face { box-shadow: 0 0 0 2px var(--b-name); }

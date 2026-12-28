@@ -13,7 +13,8 @@
 .platinum .find-place > .pt-bev.on { box-shadow: var(--o-in); --i-n: #333366; --i-w: #ffffff; }
 .platinum .pt-big { flex: none; width: 28px; height: 24px; overflow: visible; }
 .platinum .pt-bev > .pt-big { width: 28px; height: 24px; }
-.platinum .bi { stroke: var(--i-n); stroke-width: 1; fill: none; }
+.platinum .bi { stroke: var(--i-n); stroke-width: 1; }
+.platinum :where(.bi:not([fill])) { fill: none; }
 .platinum .bl { fill: var(--i-l); }
 .platinum .bm { fill: var(--i-m); }
 .platinum .bw { fill: var(--i-w); }

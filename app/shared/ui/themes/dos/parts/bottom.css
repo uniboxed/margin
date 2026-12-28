@@ -1,0 +1,54 @@
+/* The spaces are drives: C:Home D:Studio. Too many for the row: the one in front keeps its name, the others their letter and
+   colon, then the letter alone. */
+.spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: hidden; }
+.chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
+.chip-face { display: flex; height: 20px; }
+.chip-face::before { content: ""; flex: 0 1 auto; width: 9px; min-width: 0; }
+.chip-face::after { content: ""; flex: none; width: 9px; }
+.chip-face > .drive { flex: none; }
+.chip-face > .colon { flex: 0 1 auto; width: 9px; min-width: 0; overflow: hidden; }
+.chip-name { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
+.chip:active { background: var(--d-press); color: var(--d-press-ink); }
+.chip.active { background: var(--d-cur); color: var(--d-cur-ink); }
+.chip.m-drop-into { background: var(--d-many); color: var(--d-many-ink); }
+.spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; min-width: 18px; overflow: hidden; }
+.spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
+.spaces[m-crowded] .chip:not(.active) > .chip-face::before { flex: none; }
+.spaces[m-crowded] .chip:not(.active) > .chip-face::after { content: none; }
+.spaces[m-crowded] .chip.active { flex: 0 1 auto; min-width: 18px; }
+/* (The one being made: the next letter.) */
+.making:nth-child(2) { --i: 1; } .making:nth-child(3) { --i: 2; } .making:nth-child(4) { --i: 3; } .making:nth-child(5) { --i: 4; } .making:nth-child(6) { --i: 5; }
+.making:nth-child(7) { --i: 6; } .making:nth-child(8) { --i: 7; } .making:nth-child(9) { --i: 8; } .making:nth-child(10) { --i: 9; } .making:nth-child(11) { --i: 10; } .making:nth-child(12) { --i: 11; }
+.making:nth-child(13) { --i: 12; } .making:nth-child(14) { --i: 13; } .making:nth-child(15) { --i: 14; } .making:nth-child(16) { --i: 15; } .making:nth-child(17) { --i: 16; } .making:nth-child(18) { --i: 17; }
+
+.arcadia[m-starting] .spaces { visibility: hidden; }
+
+/* A drive's whole name, over it, after a moment: one yellow row. */
+.arcadia.dos .margin-sidebar .chip-tip {
+  position: absolute; z-index: 6; left: 9px; bottom: 40px; display: flex; gap: 18px; width: auto; max-width: calc(100% - 18px); height: 20px; padding: 0 9px; border-radius: 0;
+  background: #ffff55; color: #000000; white-space: nowrap; visibility: hidden; pointer-events: none;
+}
+.arcadia.dos .margin-sidebar .chip { position: static; }
+.tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tip-profile { flex: none; color: #555555; }
+.tip-keys { flex: none; display: flex; }
+.spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+
+/* The frame's last line: the Library at its left, + at its right. */
+.arcadia.dos .margin-sidebar .archive { position: relative; width: 99px; }
+.archive > .archive-word { display: inline-block; width: 72px; text-align: right; color: var(--d-ink); }
+.archive:is(:hover, :focus-visible, :active) > .archive-word { color: inherit; }
+.nav-room { display: none; flex: none; width: 81px; }
+.line-bottom > .short { flex: 0 0 9px; display: none; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.nav-room, .line-bottom > .short) { display: block; }
+.line-bottom > .ln { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 100% 1px no-repeat; }
+.add[aria-expanded="true"] { background: var(--d-cur); color: var(--d-cur-ink); }
+.add[aria-expanded="true"] > b { color: inherit; }
+/* Something being downloaded: a line under the Library's word, as long as how much of it has come. */
+.receiving { position: absolute; left: 9px; right: 9px; bottom: 1px; height: 2px; overflow: hidden; background: var(--d-off); }
+.receiving::before { content: ""; position: absolute; inset: 0; background: var(--d-head); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+.receiving.unsure::before { width: 18px; transform: none; animation: dos-receive 960ms steps(8) infinite; }
+@keyframes dos-receive { to { transform: translateX(72px); } }
+@media (prefers-reduced-motion: reduce) { .receiving.unsure::before { animation: none; } }
+@container (max-width: 242px) { .arcadia.dos .margin-sidebar .archive { width: 27px; } .archive > .archive-word { display: none; } .receiving { left: 2px; right: 2px; } }

@@ -1,0 +1,30 @@
+/* A quick window's bar: one row of cells in the middle of the toolbar's height it covers. (Its panel is hardly ever key, so
+   the pointer is Margin's word, m-hover.) */
+.arcadia.quick-bar-root { --quick-row: 20; --quick-rows: 12; --quick-menu: 120; position: relative; font: 400 16px/20px var(--k-font); }
+.quick-bar-root .quick-bar.quick-bar { display: flex; align-items: center; gap: 0; padding: 0 9px 0 18px; background: var(--d-ground); color: var(--d-ink); box-shadow: inset 0 -1px var(--d-line); }
+.quick-bar-root .quick-lights.quick-lights { flex: none; display: flex; gap: 0; margin: 0; }
+.arcadia.quick-bar-root button.quick-light.sh { width: 27px; height: 20px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.arcadia.quick-bar-root button.quick-light.sh[m-hover] { background: var(--d-hov); }
+.arcadia.quick-bar-root.blurred { --d-sign: var(--d-line); }
+.arcadia.quick-bar-root .quick-field.quick-field { flex: 0 1 auto; display: flex; min-width: 0; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: var(--d-cur); color: var(--d-cur-ink); font: inherit; white-space: nowrap; }
+.arcadia.quick-bar-root.blurred .quick-field.quick-field { background: none; color: var(--d-ink); }
+.arcadia.quick-bar-root .quick-field.quick-field[m-hover] { background: var(--d-hov); color: var(--d-hov-ink); }
+.quick-host { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.quick-profile { flex: none; max-width: 40%; margin-right: 9px; padding-right: 9px; overflow: hidden; box-shadow: inset -2px 0 currentColor; text-overflow: ellipsis; }
+.quick-copy { display: none; }
+.arcadia.quick-bar-root .quick-open.quick-open { display: flex; gap: 9px; max-width: 45%; }
+.quick-open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.quick-open > kbd.kbd, .quick-bar-root .quick-open > kbd { margin: 0; padding: 0; border: 0; background: none; font: inherit; opacity: 1; color: var(--d-sign); }
+.quick-open[m-hover] > kbd { color: inherit; }
+.arcadia .quick-bar-menu.gbox { position: absolute; top: calc((var(--qb-height, 47px) + 20px) / 2); right: 27px; display: flex; flex-direction: column; width: 288px; max-height: calc(100% - var(--qb-height, 47px)); margin: 0; padding: 20px 27px 30px; gap: 0; overflow: hidden; }
+.quick-find { flex: none; padding-bottom: 20px; background: linear-gradient(#000000, #000000) 0 29px / 100% 1px no-repeat; }
+.quick-find > .field { width: 100%; }
+.quick-find > .field::placeholder { color: #aaaaaa; }
+.quick-list { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.arcadia .quick-list .quick-menu-item { display: flex; width: 100%; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: none; color: #000000; font: inherit; text-align: left; white-space: nowrap; }
+.arcadia .quick-list .quick-menu-item:is(.chosen, [m-hover]) { background: var(--g-cur); }
+.quick-tile { flex: none; width: 27px; overflow: hidden; }
+.iconless > .quick-tile { visibility: hidden; }
+.quick-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.quick-none { margin: 0; padding: 0 9px; }
+@media (max-width: 530px) { .quick-bar-root .quick-open > kbd, .quick-profile { display: none; } }

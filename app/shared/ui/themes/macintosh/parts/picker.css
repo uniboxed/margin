@@ -1,0 +1,47 @@
+/* Edit Theme Color: a window with its stripes. The colors are the only thing in it with any. */
+.macintosh m-picker:focus { outline: none; }
+.macintosh .color-box { display: flex; flex-direction: column; box-sizing: border-box; width: min(304px, 100vw - 16px); max-height: calc(100vh - 16px); border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); font: 400 16px/20px var(--k-font); }
+.macintosh .color-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px 14px 14px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; }
+.macintosh .color-looks { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+/* A round button: 12, a point in the one chosen, a second line round it while it's pressed. */
+.macintosh .mac-round { display: flex; align-items: center; gap: 7px; height: 20px; padding: 0 2px 0 0; border: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/20px var(--k-font); }
+.macintosh .mac-round > svg { flex: none; width: 12px; height: 12px; }
+.macintosh .mac-round[aria-checked="true"] > .r0, .macintosh .mac-round:not([aria-checked="true"]) > .r1 { display: none; }
+.macintosh .mac-round:hover { box-shadow: inset 0 -1px 0 var(--blk); }
+.macintosh .mac-round:active > svg { background: var(--blk); }
+.macintosh .mac-round:focus-visible { outline: 1px dotted var(--blk); outline-offset: 1px; }
+.macintosh .color-row { display: flex; align-items: center; gap: 8px; }
+.macintosh .color-row > .mb { min-width: 0; }
+.macintosh .color-step { flex: none; display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); }
+.macintosh .color-step + .color-step { margin-left: -9px; }
+.macintosh .color-step:enabled:hover { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .color-step:enabled:active { background: var(--blk); color: var(--wht); }
+.macintosh .color-step:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
+.macintosh .color-step:disabled > svg { mask: var(--thin); }
+.macintosh .color-basics { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.macintosh .color-well { height: 22px; padding: 0; border: 1px solid var(--blk); border-radius: 0; background: var(--swatch); }
+.macintosh .color-well:is(:hover, :focus-visible) { outline: 0; box-shadow: inset 0 0 0 1px var(--wht), inset 0 0 0 2px var(--blk); }
+.macintosh .color-well[aria-checked="true"] { box-shadow: inset 0 0 0 1px var(--blk), inset 0 0 0 3px var(--wht); }
+.macintosh .color-field { border: 1px solid var(--blk); }
+.macintosh .color-field m-picker-field { height: 150px; border-radius: 0; }
+.macintosh .color-field [m-cell] { border-radius: 0; }
+.macintosh .color-field [m-knob] { width: 13px; height: 13px; padding: 2px; border-radius: 0; background: #ffffff; box-shadow: 0 0 0 1px #000000; }
+.macintosh .color-field [m-knob="key"] { width: 19px; height: 19px; padding: 3px; }
+.macintosh .color-field [m-knob] > i { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+.macintosh .color-field [m-picker-empty] { padding: 4px 8px; background: #ffffff; color: #000000; font: 700 16px/18px var(--k-font); text-shadow: none; }
+.macintosh .color-field :focus-visible { outline: 2px solid #000000; outline-offset: 1px; box-shadow: 0 0 0 1px #ffffff; }
+.macintosh .color-count { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .color-slide { display: flex; align-items: center; gap: 8px; }
+.macintosh .color-word { flex: none; width: 72px; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .color-value { flex: none; width: 40px; text-align: right; }
+.macintosh .color-name { flex: 1; box-sizing: border-box; height: 22px; margin: 0 -9px; border: 1px solid var(--blk); overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+/* A slider: a scroll bar lying down, its white box in the pattern. */
+.macintosh .color-slide m-picker-slider { flex: 1; height: 20px; }
+.macintosh .color-slide [m-track] { box-sizing: border-box; height: 16px; border: 1px solid var(--blk); border-radius: 0; background: var(--p-light); }
+.macintosh .color-slide [m-fill] { background: none; }
+.macintosh .color-slide [m-thumb] { box-sizing: border-box; width: 16px; height: 16px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: none; }
+.macintosh .color-slide m-picker-slider:active [m-thumb] { background: var(--blk); }
+.macintosh .color-slide m-picker-slider:focus-visible { outline: 1px solid var(--blk); outline-offset: 1px; }
+.macintosh .color-note { font: 300 12px/14px var(--k-font); }
+.macintosh .color-foot { display: flex; justify-content: space-between; margin-top: 2px; padding: 14px 4px 4px 0; background: var(--dot-h) 0 0 / 100% 1px no-repeat; }
+.macintosh .color-box.dropping .color-body { box-shadow: inset 0 0 0 2px var(--wht), inset 0 0 0 4px var(--blk); }

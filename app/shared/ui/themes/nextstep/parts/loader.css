@@ -1,0 +1,42 @@
+/* An optical disc turning in eight steps, on the workspace; an app that's opening: its tile white and its picture faint,
+   as the Dock showed one coming up, the disc before the words under it. */
+.arcadia.nextstep :is(.page-loader, m-page-restore), .arcadia.nextstep m-pane > m-pane-loader { --load-bg: var(--frame); --load-fg: var(--n-ground-fg); background: var(--load-bg); }
+.arcadia.nextstep > m-page-restore:not(:empty) { background: none; }
+.nextstep .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
+.nextstep .opening-mark, .arcadia.nextstep > m-startup::before { content: ""; grid-area: 1 / 1; display: grid; place-items: center; width: 64px; height: 64px; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); }
+.nextstep .opening-mark::after, .arcadia.nextstep > m-startup::after { content: ""; grid-area: 1 / 1; width: 48px; height: 48px; background: var(--p-disc) center / contain no-repeat; animation: nextstep-turning 960ms steps(8) infinite; }
+@keyframes nextstep-turning { to { transform: rotate(360deg); } }
+.nextstep .opening-mark.with-icon { background: #ffffff; }
+.nextstep .opening-mark.with-icon::after { display: none; }
+.nextstep .opening-icon { grid-area: 1 / 1; width: 44px; height: 44px; object-fit: contain; opacity: 0.35; }
+.nextstep .opening-label { position: absolute; top: calc(100% + 12px); max-width: min(420px, 100% - 48px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--load-fg); font: 13px/20px var(--n-font); }
+.nextstep .with-icon + .opening-label::before { content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 8px; vertical-align: top; background: var(--p-disc) center / contain no-repeat; animation: nextstep-turning 960ms steps(8) infinite; }
+/* Its windows elsewhere, minimized or outside: the tile still, three dots at its corner, as an app that isn't running. */
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); opacity: 1; }
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 1; }
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label::before { display: none; }
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--load-fg); font-weight: 400; }
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { display: block; opacity: 1; width: 12px; height: 2px; align-self: end; justify-self: start; margin: 0 0 6px 6px; background: linear-gradient(90deg, #ffffff 2px, transparent 0) 0 0 / 5px 2px; animation: none; }
+/* Margin's start: the same tile over the whole window; held up, what's wrong under it with two buttons. */
+.arcadia.nextstep > m-startup { background: var(--ground); color: var(--n-fg); }
+.arcadia.nextstep > m-startup > [m-startup-stuck] { box-sizing: border-box; width: min(340px, 100% - 48px); padding: 16px 16px 12px; border: 1px solid #000000; background: var(--n-face); box-shadow: var(--n-cell); }
+.arcadia.nextstep > m-startup > [m-startup-spin] { display: none; }
+.arcadia.nextstep > m-startup [m-startup-action] { min-height: 24px; padding: 1px 14px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+.arcadia.nextstep > m-startup [m-startup-action]:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; }
+.arcadia.nextstep > m-page-picture { background: var(--frame); }
+.arcadia.nextstep > m-page-picture > [m-picture-label] { border: 1px solid #000000; border-radius: 0; background: var(--n-face); color: var(--n-fg); }
+/* A pane's own, the same in the pane. */
+.arcadia.nextstep m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark mark" 64px "disc label" auto / auto minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; background: var(--load-bg); color: var(--load-fg); font: 13px/20px var(--n-font); }
+.arcadia.nextstep m-pane > m-pane-loader::before { content: ""; grid-area: mark; width: 64px; height: 64px; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); }
+.arcadia.nextstep m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 44px; height: 44px; opacity: 0.35; }
+.arcadia.nextstep m-pane-loader > m-pane-spinner { grid-area: mark; width: 48px; height: 48px; border: 0; border-radius: 0; background: var(--p-disc) center / contain no-repeat; animation: nextstep-turning 960ms steps(8) infinite; }
+.arcadia.nextstep m-pane > m-pane-loader[m-with-icon]::before { background: #ffffff; }
+.arcadia.nextstep m-pane-loader[m-with-icon] > m-pane-spinner { grid-area: disc; width: 20px; height: 20px; margin-right: 8px; }
+.arcadia.nextstep m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .nextstep .opening-mark::after, .nextstep .with-icon + .opening-label::before, .arcadia.nextstep > m-startup::after, .arcadia.nextstep m-pane-loader > m-pane-spinner { animation: none; } }
+/* What stands in the page's place. */
+@layer margin-page-cards {
+  :host > [m-slow-label] { padding: 4px 12px 6px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  :host > [m-restore-detail] { opacity: 1; color: var(--load-fg); font: 13px/18px var(--n-font); }
+  .ui-button { min-height: 24px; padding: 1px 14px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); opacity: 1; }
+}

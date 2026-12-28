@@ -1,0 +1,17 @@
+Bundled fonts, read by Margin from these files; nothing is fetched at run time.
+
+blockzone.woff2   BlockZone 1.004: the VGA's text face, 9 x 16 dots, the letters
+                  of code page 437 at their places in Unicode. Drawn anew by its
+                  makers, not a file of IBM's.
+                  https://github.com/ansilove/BlockZone (BlockZone.ttf, master,
+                  2026-12-28), as it is, packed as WOFF2 with nothing changed.
+text-mode.woff2   "Margin Text Mode" 1.0: what that set has no letter for, drawn
+                  for Margin on the same dots (2026-12-28). Its own: the signs of
+                  the Mac's keys, the ellipsis, dashes, single and low quotes,
+                  euro, copyright, trademark, O with a stroke, L with one, eth,
+                  thorn, OE. Put together from BlockZone's letters and marks: the
+                  accented letters of Latin-1, Latin Extended-A and Romanian and
+                  Welsh. A changed font may not keep the name (its licence), so
+                  it has another; theme.json gives both one family, "Text Mode".
+
+Licence (SIL Open Font License 1.1), both: OFL-BlockZone.txt

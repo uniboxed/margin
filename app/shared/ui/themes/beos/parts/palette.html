@@ -14,7 +14,6 @@
               <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
               <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
             </span>
-            <button class="b-btn def b-open" type="button" tabindex="-1" m-action="palette.run" m-arg="{{palette.selected}}">Open</button>
           </div>
           <div class="b-table">
             <div class="b-cols" aria-hidden="true"><span>Name</span><span>Details</span></div>
@@ -63,6 +62,8 @@
             </div>
             <div class="b-foot" aria-hidden="true"><span class="b-tell">⌥ Return opens it in a split, ⌘ Return in a tab behind this one</span></div>
           </div>
+          <!-- (It runs the chosen row, so it stands after the rows: the first with that name is what a screen reader is told.) -->
+          <button class="b-btn def b-open" type="button" tabindex="-1" m-action="palette.run" m-arg="{{palette.selected}}">Open</button>
         </div>
       </div>
     </div>

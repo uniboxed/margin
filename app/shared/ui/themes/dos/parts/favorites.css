@@ -1,0 +1,31 @@
+/* Two columns of names parted by a line, one in a narrow sidebar: as a file manager's brief view. */
+.favorites {
+  --half: round(down, (100% - 9px) / 2, 9px);
+  position: relative; z-index: 3; flex: none; display: grid; margin: 0 2px; column-gap: 9px;
+  grid-template-columns: repeat(auto-fill, max(var(--half), min(100%, (225px - 100%) * 999)));
+}
+/* (Joined to the frame's line over it and to the section's under it. In one column it's off the window.) */
+.favorites::before { content: ""; position: absolute; top: -11px; bottom: -10px; left: min(round(down, (100% - 9px) / 2, 9px) + 3px, (100% - 216px) * 999); width: 2px; background: var(--d-line); pointer-events: none; }
+.favorite-tile {
+  --sig: var(--d-head);
+  position: relative; display: flex; align-items: center; min-width: 0; height: var(--k-row); box-sizing: border-box; padding: 0 0 0 10px; color: var(--d-ink);
+  text-decoration: none; white-space: nowrap; cursor: default; outline: 0;
+}
+.favorite-tile > .avatar.avatar.avatar { margin-right: 10px; }
+.favorite-tile > .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.favorite-tile:is(:hover, :focus-visible) { --sig: currentColor; background: var(--d-hov); color: var(--d-hov-ink); }
+.favorite-tile:active { --sig: currentColor; background: var(--d-press); color: var(--d-press-ink); }
+.favorite-tile.active { --sig: currentColor; background: var(--d-cur); color: var(--d-cur-ink); }
+.favorite-tile > .fav-sound { flex: none; width: 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--sig); }
+.arcadia.dos .margin-sidebar .fav-sound svg.k-i { width: 16px; height: 16px; margin: 2px 0 0 -3px; }
+.fav-sound:not(.muted) .k-off, .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.favorite-tile > .fav-sound:is(:hover, :focus-visible) { outline: 0; background: var(--d-press); color: var(--d-press-ink); }
+.favorite-tile > .drift-dot { flex: none; color: var(--sig); }
+.favorite-tile.muted > .fav-sound { color: var(--d-dim); }
+.favorites.m-drop-into { background: var(--d-hov); color: var(--d-hov-ink); }
+/* None yet: a place to drop one while a row is dragged, over what follows. */
+.favorites-drop { display: none; }
+:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.favorites-drop-zone { position: absolute; left: 2px; right: 2px; top: 0; height: 20px; background: var(--d-hov); }
+.favorites-drop.m-drop-into .favorites-drop-zone { background: var(--d-cur); }
+.arcadia.creating .margin-sidebar .favorites { display: none; }

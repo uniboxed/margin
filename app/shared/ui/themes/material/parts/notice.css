@@ -1,0 +1,18 @@
+/* A notice in the page's corner: a card, its text button and its filled one at the right. */
+.material .notice { position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; box-sizing: border-box; width: min(360px, 100vw - 24px); padding: 16px 12px 12px 20px; border-radius: 24px; background: var(--sc-high); box-shadow: var(--elev-3); color: var(--on-surface); font: 500 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.material[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.arcadia.material[m-sidebar-fixed] .notice { top: 60px; }
+.material .notice .text { align-self: center; text-wrap: pretty; }
+.material .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.material .notice-actions button { box-sizing: border-box; min-height: 40px; padding: 0 16px; border-radius: 20px; color: var(--primary); font-size: 14px; font-weight: 600; }
+.material .notice-actions button:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.material .notice-actions button:active { border-radius: 12px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.material .notice button.primary { background: var(--primary); color: var(--on-primary); }
+.material .notice button.danger { background: var(--danger); color: light-dark(#ffffff, #601410); }
+.material .notice button.primary:is(:hover, :active) { background: color-mix(in srgb, var(--on-primary) 10%, var(--primary)); }
+.material .notice button.danger:is(:hover, :active) { background: color-mix(in srgb, var(--sc-high) 14%, var(--danger)); }
+.material .notice button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.material .notice .notice-close { align-self: start; display: grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; padding: 0; border-radius: 16px; color: var(--on-surface-variant); }
+.material .notice .notice-close:hover { background: var(--k-hover); color: var(--on-surface); }
+.arcadia.material .notice .notice-close svg.k-i { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: no-preference) { .material .notice { animation: material-drop 260ms var(--emph); transform-origin: 100% 0; } .material .notice button { transition: border-radius 220ms var(--spring); } }

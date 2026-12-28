@@ -8,8 +8,9 @@
 .ubuntu .top { flex: none; display: flex; align-items: center; gap: 2px; }
 .ubuntu .top > .spacer { flex: 1; align-self: stretch; }
 
-/* In the header on the page: its parts are the header's own; what's bare of it moves the window. */
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { position: absolute; z-index: -1; inset: 0; }
+/* In the header on the page: its parts are the header's own. (What moves the window is the 6 px over them, and the panel:
+   the whole place of a drag region does, a button on it too.) */
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { position: absolute; inset: 0 0 auto; height: 6px; }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 0; }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
 /* (The sidebar on the right: they stay at the window's right end, so over the list, in its header.) */
@@ -29,8 +30,8 @@
 .ubuntu .win-button:active > svg { background: color-mix(in srgb, var(--k-fg) 34%, transparent); }
 .ubuntu .win-button:focus-visible { outline: none; }
 .ubuntu .win-button:focus-visible > svg { outline: 2px solid var(--u-orange); outline-offset: 1px; }
-.ubuntu .window-controls[data-front="false"] .win-button:not(:hover, :active) > svg { background: none; opacity: .55; }
-.ubuntu .window-controls:not([data-full="true"]) .shrink, .ubuntu .window-controls[data-full="true"] .grow { display: none; }
+.ubuntu .window-controls:not([data-front]) .win-button:not(:hover, :active) > svg { background: none; opacity: .55; }
+.ubuntu .window-controls:not([data-full]) .shrink, .ubuntu .window-controls[data-full] .grow { display: none; }
 
 .arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .nav { visibility: hidden; }
 .arcadia.ubuntu:is(.library-open, [m-library-swipe]).library-wide .top .nav { opacity: .45; }

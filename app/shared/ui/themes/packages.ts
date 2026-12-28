@@ -18,7 +18,7 @@
 export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean, lozenge?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
-  material: { cards: true },
+  material: { strip: true, cards: true },
   pixel: { cards: true },
   blocks: { lid: true, cards: true },
   crowd: { sites: true },
@@ -33,14 +33,14 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   aero: { strip: true, foot: true, rows: true, names: true, cards: true },
   luna: { strip: true, foot: true, rows: true, names: true, cards: true },
   gray: { bar: true, foot: true, rows: true, names: true, cards: true },
-  omarchy: { cards: true },
+  omarchy: { strip: true, cards: true },
   ubuntu: { strip: true, lid: true, cards: true },
   plasma: { strip: true, foot: true, cards: true },
   platinum: { foot: true, lid: true, names: true, cards: true },
-  macintosh: { cards: true },
-  nextstep: { cards: true },
+  macintosh: { strip: true, lid: true, cards: true },
+  nextstep: { side: true, lid: true, cards: true },
   beos: { cards: true },
-  dos: { cards: true },
+  dos: { strip: true, foot: true, lid: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

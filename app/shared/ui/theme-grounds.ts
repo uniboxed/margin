@@ -95,8 +95,8 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
       };
     },
   },
-  // The space's colour 9% over #f3eff6 (8% over #1f1e24 in dark), as its nearest surface, `--sc`.
-  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.08 : 0.09, a === 'dark' ? '#1f1e24' : '#f3eff6', t, t ? TONES[t] : 1), under: null }) },
+  // The space's colour 13% over #f7f7f7 (10% over #161616 in dark), as its nearest surface, `--sc`.
+  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#161616' : '#f7f7f7', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
@@ -111,22 +111,30 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
   gray: look('#000080', 0, '#c0c0c0', '#333336'),
-  omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
+  omarchy: look('#7d7aa8', 0.16, '#e7dee1', '#404168'),
   ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
   platinum: look('#6666cc', 0.38, '#5c5c62', '#1e1e24', 0.17),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
-  nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
+  // The workspace: the space's own hue at the slate's depth (--n-ground-light, --n-ground-dark: its look.css), or one color for every
+  // space (ui/theme-own-options.ts `workspace`, `display`). More of the space's color comes over it as over a dark ground in both.
+  nextstep: { space: '#555577', draw: (s, a, { tint: t, workspace, display }) => {
+    const dark = a === 'dark';
+    if (display) return { ground: hex(dark ? '#000000' : '#555555'), under: null };
+    const own = workspace === 'slate' ? (dark ? '#23233a' : '#555577') : workspace ? (dark ? '#262626' : '#555555') : rgbToHex(fromOklch(s, dark ? { L: 0.27, maxC: 0.045 } : { L: 0.46, maxC: 0.055 }));
+    return { ground: tinted(s, 0, own, t), under: null };
+  } },
   // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-more, and theirs in dark), or Ember's brown.
   beos: {
     space: '#4d85c0',
     draw: (s, a, { tint: t, palette }) => {
-      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.53, Math.max(0.43, 0.19 + l * 0.5));
+      const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.52, Math.max(0.43, 0.19 + l * 0.5));
       const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36') : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
       return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
     },
   },
-  dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
+  // The nearest of eight papers, white in light mode (its look.css `data-paper`); a screen of one ink is dark in both.
+  dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' && !/^(green|amber|white)$/.test(palette ?? '') ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

@@ -1,0 +1,4 @@
+<!-- A short message that goes by itself: a cyan box, one line round one line. -->
+<template m-part="toast">
+  <div class="toast-pill" role="status" aria-live="polite"><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action btn" m-action="toast.run">{{toast.action}}</button></m-if></div>
+</template>

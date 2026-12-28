@@ -1,0 +1,20 @@
+/* A notice, as the Mac's notifications: a rounded pane in the page's corner, a mark, its words, its buttons on one row. */
+.liquid-glass .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); box-sizing: border-box; display: grid; grid-template-columns: 34px minmax(0, 1fr) 24px; align-items: start; gap: 12px 11px; width: min(352px, 100vw - 24px); padding: 14px; border-radius: 24px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; }
+.liquid-glass .notice::before { content: ""; width: 34px; height: 34px; border-radius: 10px; background: radial-gradient(circle at 50% 10.5px, #ffffff 2px, transparent 2.6px), linear-gradient(#ffffff, #ffffff) 50% 15.500px / 3.500px 10px no-repeat, linear-gradient(rgb(255 255 255 / 26%), transparent), var(--blue); box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%); }
+.liquid-glass .notice .text { align-self: center; min-width: 0; text-wrap: pretty; }
+.liquid-glass .notice .notice-close { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 12px; background: var(--k-select); color: var(--k-surface-muted); }
+.liquid-glass .notice .notice-close:hover { background: var(--k-press); color: var(--k-surface-fg); }
+.liquid-glass .notice .notice-close:active { background: var(--k-surface-line); }
+.arcadia.liquid-glass .notice .notice-close svg.k-i { width: 13px; height: 13px; }
+.liquid-glass .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.liquid-glass .notice .notice-actions button { flex: 1 1 auto; min-width: 72px; height: 32px; padding: 0 16px; border-radius: 16px; background: var(--own-button); color: var(--k-surface-fg); font: 550 13px/18px var(--k-font); white-space: nowrap; }
+.liquid-glass .notice .notice-actions button:hover { background: light-dark(#dedee3, #4c4c55); }
+.liquid-glass .notice .notice-actions button.primary { background: var(--blue); color: #ffffff; }
+.liquid-glass .notice .notice-actions button.danger { color: var(--danger); }
+.liquid-glass .notice .notice-actions button.primary:hover { background: color-mix(in srgb, var(--blue) 90%, #000000); }
+.liquid-glass .notice .notice-actions button:active { opacity: .76; }
+.liquid-glass .notice :is(.notice-close, .notice-actions button):focus-visible { outline: 0; box-shadow: var(--focus); }
+.arcadia.liquid-glass[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+/* (A window as wide as the sidebar has no page: below the row with the window's buttons.) */
+.arcadia.liquid-glass[m-sidebar-fixed] .notice { top: 58px; }
+@media (prefers-reduced-motion: no-preference) { .liquid-glass .notice { animation: glass-drop 320ms var(--spring); } }

@@ -1,0 +1,26 @@
+.macintosh .favorites {
+  --tiles: calc(100% / var(--fav-cols, 4) - 0.1px); --fewer: calc(100% / var(--fav-few, 4) - 0.1px);
+  flex: none; display: grid; grid-template-columns: repeat(auto-fill, round(down, max(var(--tiles), min(var(--fewer), (var(--fav-cols, 4) * 58px - 100%) * 999)), 2px)); justify-content: center;
+  padding-bottom: 5px; background: linear-gradient(var(--wht) 0 0) 0 0 / 100% calc(100% - 1px) no-repeat, var(--dot-h) 0 100% / 100% 1px no-repeat;
+}
+.macintosh .favorite-tile { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; height: var(--k-tile); padding-top: calc((var(--k-tile) - 44px) / 2); border-radius: 0; background: var(--wht); color: var(--blk); text-decoration: none; cursor: default; outline: 0; }
+.macintosh .favorite-tile > .avatar { flex: none; width: 32px; height: 32px; }
+.macintosh .fav-name { max-width: calc(100% - 4px); margin-top: 2px; padding: 0 3px; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .favorite-tile:hover { background: var(--dotted), var(--wht); }
+.macintosh .favorite-tile:focus-visible { box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .favorite-tile:active { box-shadow: inset 0 0 0 2px var(--blk); }
+/* The one in front turns over, picture and name each for itself. */
+.macintosh .favorite-tile.active > .fav-name { background: var(--blk); color: var(--wht); }
+.macintosh .favorite-tile.active > .avatar { --in: 0; }
+.macintosh .favorite-tile > .fav-sound { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 18px; height: 16px; padding: 0; border: 0; border-radius: 0; background: var(--wht); color: var(--blk); }
+.macintosh .favorite-tile > .fav-sound:hover { background: var(--dotted), var(--wht); }
+.macintosh .favorite-tile > .fav-sound:active { background: var(--blk); color: var(--wht); }
+.macintosh .favorite-tile > .fav-sound:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--blk); }
+.macintosh .favorite-tile.muted > .avatar { mask: var(--thin); }
+.macintosh .favorite-tile .drift-dot { position: absolute; top: 7px; left: calc(50% - 22px); width: 4px; height: 4px; background: var(--blk); }
+.macintosh .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--blk); }
+.macintosh .favorites-drop { display: none; }
+.macintosh:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.macintosh .favorites-drop-zone { position: absolute; left: 4px; right: 4px; top: 4px; height: 50px; background: var(--dotted), var(--wht); }
+.macintosh .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--wht); box-shadow: inset 0 0 0 2px var(--blk); }
+.arcadia.macintosh.creating .margin-sidebar .favorites { display: none; }

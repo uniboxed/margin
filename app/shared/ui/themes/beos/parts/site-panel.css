@@ -24,7 +24,7 @@
   .site-tiles .site-pin { font: 700 13px/20px var(--k-font); }
   .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
   .site-tiles [data-tool="pin"] { position: absolute; display: grid; place-items: center; right: 1px; bottom: 1px; width: 13px; height: 13px; min-height: 0; padding: 0; border-radius: 0; background: #ffcb00; box-shadow: inset 0 0 0 1px #8a5f00; color: #000; }
-  .site-tiles [data-tool="pin"]::before { content: ""; position: absolute; inset: -6px -1px -1px -6px; }
+  .site-tiles [data-tool="pin"]::before { content: ""; position: absolute; inset: -4px -1px -1px -4px; }
   .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
   /* All of the browser's extensions: a line each, its pin at the end, pressed in while it's pinned. */
   .s-group > div:not(.site-tiles) { display: flex; flex-direction: column; gap: 1px; margin: 5px 0 0; padding: 5px 0 0; border-top: 1px solid var(--b-etch); box-shadow: inset 0 1px 0 var(--b-etch-lit); }

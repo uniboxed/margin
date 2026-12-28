@@ -27,6 +27,7 @@
 @keyframes plasma-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
 /* A light space beside a dark one: each on its own gray, never on one half way between them. */
 .arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar::before { background: var(--frame-own); }
+.arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .panel { background: color-mix(in srgb, var(--frame-own) 86%, transparent); }
 .arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: 0 0 0 var(--pad) var(--win); color: var(--k-fg); }
 .arcadia.plasma.creating .margin-sidebar .space-pane { display: none; }
 .plasma .downloads-slot { flex: none; --download-r: 5px; }
