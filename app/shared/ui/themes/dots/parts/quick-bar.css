@@ -1,1 +1,63 @@
+/* The bar over a quick window: the window's three dots, the address in a pill, one black button. */
+.dots.quick-bar-root { --quick-row: 42; --quick-rows: 8; --quick-menu: 20; position: relative; font: 500 14px/20px var(--k-font); }
+.dots.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 10px; background: var(--card); box-shadow: inset 0 -1px 0 var(--k-line); color: var(--k-fg); }
+.dots.quick-bar-root .quick-lights { gap: 0; margin: 0; }
+.dots.quick-bar-root .quick-light { display: grid; place-items: center; width: 22px; height: 30px; border: 0; border-radius: 11px; background: none; color: inherit; }
+.dots.quick-bar-root .quick-light svg { width: 12px; height: 12px; overflow: visible; }
+.dots .quick-light .whole { fill: currentColor; opacity: .34; }
+.dots .quick-close .whole { fill: var(--red); opacity: 1; }
+.dots .quick-light .sign { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.dots .quick-lights:has([m-hover], :focus-visible) .whole { opacity: 0; }
+.dots .quick-lights:has([m-hover], :focus-visible) .sign { opacity: 1; }
+.dots.quick-bar-root.blurred .quick-lights:not(:has([m-hover])) .whole { fill: currentColor; opacity: .2; }
+.dots.quick-bar-root .quick-light[m-hover] { background: var(--k-hover); }
+.dots.quick-bar-root .quick-light:active { background: var(--k-active); }
+.dots.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(34px, 100% - 6px); padding: 0; border-radius: 17px; }
+.dots.quick-bar-root .quick-field { position: relative; justify-content: center; padding: 0 34px; background: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font-size: 14px; line-height: 20px; }
+.dots.quick-bar-root .quick-field[m-hover] { background: var(--k-field-hover); }
+.dots.quick-bar-root .quick-field:active { background: var(--k-active); }
+.dots .quick-profile { order: 2; display: flex; align-items: center; gap: 5px; max-width: 34%; margin-left: 10px; color: var(--k-muted); font-size: 13px; }
+.dots .quick-profile svg.k-i { flex: none; width: 13.5px; height: 13.5px; }
+.dots :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dots .quick-host { max-width: 60%; }
+.dots .quick-copy { position: absolute; right: 9px; display: grid; place-items: center; width: 18px; height: 18px; }
+.dots .quick-copy > svg { position: absolute; }
+.dots.quick-bar-root .quick-copy svg.k-i { width: 18px; height: 18px; }
+.dots .quick-copy svg.k-copied, .dots [m-copied] .quick-copy svg.addr-link { opacity: 0; animation: none; }
+.dots [m-copied] .quick-copy svg.k-copied { opacity: 1; animation: none; }
+.dots .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--turned); color: var(--on-turned); }
+.dots :is(.quick-go, .quick-find) button { flex: none; height: 100%; padding: 0; color: inherit; }
+.dots .quick-go button[m-hover] { background: color-mix(in srgb, var(--on-turned) 18%, transparent); }
+.dots .quick-find button[m-hover] { background: var(--k-active); }
+.dots .quick-go button:active { background: color-mix(in srgb, var(--on-turned) 32%, transparent); }
+.dots .quick-go .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; font-size: 14px; font-weight: 500; }
+.dots .quick-open:last-child { padding-right: 16px; }
+.dots .quick-open b { font-weight: 700; }
+.dots.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: inherit; font-size: 13px; opacity: .8; }
+.dots.quick-bar-root .quick-more { display: grid; place-items: center; width: 34px; }
+.dots .quick-more svg.k-i { width: 18px; height: 18px; }
+.dots.quick-bar-root button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.dots.quick-bar-root .quick-go button:focus-visible { outline-color: var(--on-turned); border-radius: 17px; }
 
+.dots .quick-bar-menu { position: absolute; top: 4px; right: 100px; width: 252px; max-height: calc(100% - 8px); margin: 0; padding: 7px; overflow: hidden; border-radius: 26px; box-shadow: var(--line); background: var(--card); color: var(--k-fg); }
+.dots .quick-find { flex: none; display: flex; align-items: center; height: 38px; margin: 0 0 6px; padding: 0 0 0 12px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); overflow: hidden; }
+.dots .quick-find > svg.k-i { flex: none; width: 18px; height: 18px; margin-right: 10px; }
+.dots .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--red); font: inherit; }
+.dots .quick-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .quick-find .quick-more svg.k-i { scale: 1 -1; }
+.dots .quick-list { min-height: 0; overflow-y: auto; scrollbar-width: none; border-radius: 19px; }
+.dots .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 42px; padding: 0 14px 0 13px; border-radius: 21px; color: inherit; }
+.dots .quick-menu-item.chosen { background: var(--turned); color: var(--on-turned); }
+.dots .quick-menu-item:active { background: var(--k-active); color: var(--k-fg); }
+.dots .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 20px; font-size: 16px; }
+.dots .iconless > .quick-tile::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--row-color, currentColor); }
+.dots .quick-label { font-size: 15px; font-weight: 500; }
+.dots .quick-none { margin: 0; padding: 8px 14px 12px; color: var(--k-muted); font: 15px/18px var(--matrix); text-align: center; }
+@media (max-width: 530px) {
+  .dots :is(.quick-open kbd, .quick-profile) { display: none; }
+  .dots .quick-host { max-width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dots [m-copied] .quick-copy svg.k-copied { animation: dots-pop 160ms var(--d-out); }
+  .dots .quick-bar-menu { animation: dots-pop 150ms var(--d-out); }
+}

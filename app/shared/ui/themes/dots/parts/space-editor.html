@@ -1,4 +1,4 @@
-  <!-- The space editor, under the space's name. -->
+<!-- space-editor: a space edited under its name: a widget with its sign, its name, its color, and what it uses. -->
   <template m-part="space-editor">
     <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
       <div class="row">
@@ -11,10 +11,10 @@
         </m-for>
       </div>
       <m-if test="editor.hasProfiles">
-        <button class="theme-choice" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button>
+        <button class="theme-choice" aria-haspopup="menu" m-action="menu.open" m-arg="profile"><!-- icon: profile --><svg></svg><span>{{editor.profileLabel}}</span></button>
       </m-if>
       <m-if test="editor.hasThemes">
-        <button class="theme-choice" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button>
+        <button class="theme-choice" m-action="themes.open" m-arg="{{editor.id}}"><!-- icon: appearance --><svg></svg><span>{{editor.themeLabel}}</span></button>
       </m-if>
       <div class="row actions">
         <button class="delete" title="{{editor.deleteTitle}}" m-attr:disabled="{{editor.cannotDelete}}" m-class:confirming="{{editor.confirmDelete}}" m-action="editor.delete">{{editor.deleteLabel}}</button>

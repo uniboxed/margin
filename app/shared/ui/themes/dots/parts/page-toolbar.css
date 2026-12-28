@@ -1,0 +1,40 @@
+/* The bar over the page, in the page's own color or the widgets' face: round tools, the address a pill in the middle, a line of
+   dots under it. */
+.dots m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--card)); --m-toolbar-color: var(--m-tab-ink, var(--k-fg)); padding: 0 8px; border-bottom: 0; font: 500 14px/20px var(--k-font); }
+.dots m-page-toolbar::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: radial-gradient(circle, currentColor .8px, transparent 1.2px) 0 50% / 5px 3px repeat-x; opacity: .32; pointer-events: none; }
+.dots m-page-toolbar button { width: 30px; height: 30px; border-radius: 15px; }
+.dots m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
+.dots m-page-toolbar button svg.k-i { width: 18px; height: 18px; }
+.dots m-page-toolbar button[data-tool=copy] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.dots m-page-toolbar button[data-tool=copy] svg.k-i > g:nth-child(2), .dots m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:first-child { opacity: 0; animation: none; }
+.dots m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { opacity: 1; animation: none; }
+.dots m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.dots m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+.dots m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: var(--m-toolbar-color); color: var(--m-toolbar-background); }
+.dots m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.dots m-page-toolbar .m-tool-url { height: 28px; padding: 0 14px; border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); font-size: 14px; font-weight: 500; }
+.dots[m-page-toolbar=compact] m-page-toolbar { padding: 0 3px; }
+.dots[m-page-toolbar=compact] m-page-toolbar .m-tool-url { padding: 0 10px; font-size: 13px; }
+.dots[m-page-toolbar=compact] m-page-toolbar button:not(.m-tool-url) { width: 26px; }
+.dots m-page-toolbar .m-tool-stop { position: absolute; }
+.dots m-page-toolbar:not([m-loading]) .m-tool-stop, .dots m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+/* On a site made here: the bar turned round, black in light and white in dark, its address in dots. */
+.dots m-page-toolbar[m-developer] { --m-toolbar-background: var(--turned); --m-toolbar-color: var(--on-turned); gap: 0; padding: 0 8px; }
+.dots m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 12px; box-shadow: none; font: 15px/18px var(--matrix); }
+.dots m-page-toolbar[m-developer] .m-tool-url::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: light-dark(#ff4d55, #d71921); }
+.dots m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 30px; }
+.dots m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.dots m-page-toolbar button:disabled { opacity: .45; }
+@container (max-width: 680px) { .dots m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
+.dots m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots m-page-toolbar button[data-tool=copy][m-copied] svg.k-i > g:nth-child(2) { animation: dots-pop 160ms var(--d-out); }
+  .dots m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(60deg); transition: transform 220ms var(--d-out); }
+}
+/* A pane's own bar, and the name over an app. */
+.dots m-chrome { font: 500 14px/20px var(--k-font); }
+.dots m-chrome-bar { gap: 10px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--k-line); background: var(--card); color: var(--k-fg); }
+.dots[m-background] m-chrome-bar { --muted: var(--k-muted); }
+.dots m-chrome-title { font-weight: 600; }
+.dots m-chrome-host { padding: 0; background: none; color: var(--k-muted); font-size: 13px; opacity: 1; }
+.dots[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }

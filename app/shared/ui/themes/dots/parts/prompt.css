@@ -1,1 +1,23 @@
-
+/* A question: a widget in the middle, a display across its top with the sign in dots 6 apart, buttons as wide as they can be. */
+.dots .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; padding: 12px; background: light-dark(rgb(227 227 229 / 70%), rgb(0 0 0 / 66%)); }
+.dots .prompt { box-sizing: border-box; width: min(372px, 100%); max-height: 100%; padding: 8px 8px 10px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 32px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); font: 450 14px/20px var(--k-font); overflow-wrap: anywhere; outline: none; -webkit-font-smoothing: antialiased; }
+.dots .prompt-sign { display: grid; place-items: center; height: 90px; border-radius: 24px; background: radial-gradient(circle, var(--unlit) 38%, transparent 42%) 50% 0 / 6px 6px light-dark(#f7f7f8, #000); box-shadow: var(--line); }
+.dots .prompt-sign svg.ask { width: 30px; height: 42px; fill: none; stroke: var(--k-fg); stroke-width: 5; stroke-linecap: round; }
+.dots .prompt:has(.danger) .prompt-sign svg.ask { stroke: var(--red); }
+.dots .prompt-title { padding: 18px 14px 0; font-size: 20px; font-weight: 650; line-height: 25px; text-wrap: balance; }
+.dots .prompt-text { padding: 6px 14px 0; color: var(--k-muted); text-wrap: pretty; }
+.dots .prompt-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 18px 2px 0; }
+.dots .prompt button { flex: 1 1 auto; min-width: 104px; min-height: 42px; padding: 8px 18px; border-radius: 21px; background: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); color: var(--k-fg); font: inherit; font-size: 15px; font-weight: 600; }
+.dots .prompt button:hover { background: var(--k-hover); }
+.dots .prompt button:active { background: var(--k-active); }
+.dots .prompt button.primary { background: var(--turned); color: var(--on-turned); }
+.dots .prompt button.primary:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .prompt button.danger { background: var(--red); box-shadow: none; color: #fff; }
+.dots .prompt button.danger:hover { background: #b3121a; }
+.dots .prompt button:focus-visible { outline: var(--focus); outline-offset: 2px; }
+@media (max-height: 320px) { .dots .prompt-sign { display: none; } }
+@media (prefers-contrast: more) { .dots .prompt { outline: 2px solid var(--k-fg); outline-offset: -2px; } .dots .prompt-sign { background-image: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .prompt { animation: dots-pop 180ms var(--d-out); }
+  .dots .prompt-layer { animation: dots-shown 120ms linear; }
+}

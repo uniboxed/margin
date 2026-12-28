@@ -1,9 +1,7 @@
-  <!-- The page card's loader: a soft tile in the space's colour with the
-       opening app's icon in it (Safari's for a web item) and a thin ring
-       turning around it, and Margin's words under it ("Opening Safari…"). -->
+<!-- loader: what's opening: rings of dots round its picture, lit from the middle out, and Margin's words under them. -->
   <template m-part="page-loader">
     <div class="opening" role="status">
-      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><svg class="rings" viewBox="0 0 144 144"><circle class="ring core" cx="72" cy="72" r="1" pathLength="1"></circle><circle class="ring core" cx="72" cy="72" r="16" pathLength="8"></circle><circle class="ring core" cx="72" cy="72" r="32" pathLength="16"></circle><circle class="ring" cx="72" cy="72" r="48" pathLength="24"></circle><circle class="ring" cx="72" cy="72" r="64" pathLength="32"></circle></svg><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if></span>
       <span class="opening-label">{{pageLoader.label}}</span>
     </div>
   </template>

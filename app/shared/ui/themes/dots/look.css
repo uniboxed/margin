@@ -70,3 +70,83 @@
 @keyframes dots-shown { from { opacity: 0; } }
 @keyframes dots-pop { from { transform: scale(.94); opacity: 0; } }
 @keyframes dots-gone { to { opacity: 0; } }
+
+/* What Margin draws itself (themes/README.md): widgets on the same ground, round and hairlined, titles in dots, the main
+   button turned black. What only one of them has is in parts/, in a file by its name. */
+.arcadia.dots {
+  --own-paper: var(--card);
+  --own-ink: var(--k-fg);
+  --own-line: var(--k-line);
+  --own-surface: var(--k-page);
+  --own-key: var(--k-fg);
+  --own-on-key: var(--on-turned);
+  --own-lift: var(--k-shadow);
+  --own-r: 26px;
+  --own-edge: 1px solid var(--k-line);
+  --own-font: var(--k-font);
+  --own-button: var(--k-page);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--turned);
+  --own-on-main: var(--on-turned);
+  --own-button-r: 18px;
+  --own-button-edge: 1px solid var(--k-line);
+  --own-bar: var(--card);
+  --own-on-bar: var(--k-fg);
+  --own-hi: var(--k-line);
+  --own-lo: var(--k-line);
+  /* An arrow down, of five dots. */
+  --arrow: radial-gradient(circle, currentColor 1px, transparent 1.4px) right 26px top calc(50% - 3px) / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 23px top 50% / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 20px top calc(50% + 3px) / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 17px top 50% / 3px 3px no-repeat, radial-gradient(circle, currentColor 1px, transparent 1.4px) right 14px top calc(50% - 3px) / 3px 3px no-repeat;
+}
+@layer margin-controls {
+  ::selection { background: light-dark(#d9d9de, #48484f); color: var(--k-fg); }
+  input, textarea { caret-color: var(--red); }
+  select { appearance: none; min-height: 36px; padding: 0 36px 0 14px; border: 0; border-radius: 18px; background: var(--arrow), var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: 500 14px/20px var(--k-font); }
+  select:hover { background: var(--arrow), var(--k-active); }
+  select:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--k-fg); }
+  /* A switch: its dot goes red and to the end. */
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; box-sizing: border-box; width: 46px; height: 26px; margin: 0; padding: 0; border: 1.5px solid var(--k-muted); border-radius: 13px; background: none; }
+  input[type="checkbox"]:hover { background: var(--k-hover); }
+  input[type="checkbox"]:checked { border-color: var(--turned); background: var(--turned); }
+  input[type="checkbox"]::after { content: ""; position: absolute; top: 4.5px; left: 5px; box-sizing: border-box; width: 14px; height: 14px; margin: 0; border: 0; border-radius: 50%; background: var(--k-muted); box-shadow: none; transform: none; }
+  input[type="checkbox"]:checked::after { background: light-dark(#ff3b43, #d71921); transform: translateX(19px); }
+  input[type="checkbox"]:focus-visible { outline: var(--focus); outline-offset: 2px; }
+  input[type="range"] { appearance: none; height: 28px; background: radial-gradient(circle, light-dark(#a9a9af, #5a5a61) 2px, transparent 2.5px) 0 50% / 8px 6px repeat-x; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--turned); box-shadow: 0 0 0 3px var(--card); }
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 6px; background: light-dark(#a9a9af, #5a5a61) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 28px; background: var(--card); color: var(--k-fg); box-shadow: var(--line), var(--k-shadow); }
+  .ui-bar { min-height: 52px; padding: 8px 16px; border: 0; background: none; color: inherit; }
+  .ui-title { font: 20px/24px var(--matrix); letter-spacing: 0; }
+  .ui-heading { color: var(--k-fg); font: 15px/20px var(--matrix); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); box-shadow: var(--line); }
+  .ui-button:enabled:hover { background: var(--k-active); }
+  .ui-button.ui-on, .ui-main { background: var(--turned); color: var(--on-turned); box-shadow: none; }
+  .ui-main:enabled:hover, .ui-button.ui-on:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); color: var(--on-turned); }
+  .ui-danger { color: var(--red-ink); }
+  .ui-button:enabled:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); transform: none; }
+  .ui-button:disabled, .ui-tool:disabled { opacity: .45; }
+  .ui-tool, .ui-close { border-radius: 16px; color: inherit; }
+  .ui-tool:enabled:hover, .ui-close:hover { background: var(--k-active); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--turned); color: var(--on-turned); transform: none; }
+  .ui-link { color: var(--k-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+  .ui-link:hover { text-decoration-style: solid; }
+  /* A few to choose one of: pills in a pill, the chosen one black. */
+  .ui-tabs { gap: 0; padding: 3px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
+  .ui-tab { padding: 0 13px; border-radius: 16px; background: none; color: var(--k-fg); box-shadow: none; font: 500 14px/20px var(--k-font); }
+  .ui-tab:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-tab.ui-on { background: var(--turned); color: var(--on-turned); box-shadow: none; font-weight: 600; }
+  .ui-field { min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--k-page); color: var(--k-fg); font: 500 14px/20px var(--k-font); box-shadow: var(--line); }
+  .ui-field:hover { background: var(--k-field-hover); }
+  .ui-field:is(:focus, :focus-visible) { outline: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
+  .ui-row { border-radius: 22px; }
+  .ui-row:active { background: var(--k-active); color: var(--k-fg); }
+  .ui-card { border: 0; border-radius: 22px; background: var(--k-page); box-shadow: var(--line); }
+  .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible { outline: var(--focus); outline-offset: 2px; }
+  .ui-row:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline-offset: -2px; }
+}

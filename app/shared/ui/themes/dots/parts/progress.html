@@ -1,15 +1,9 @@
-    <div class="loader"><div class="loader-bar"></div></div>
-    <!-- Margin's trackpad gestures on the page (pull to refresh at the top,
-         swipe back and forward at the sides): a dark round badge that comes
-         in with the fingers and takes the space's color once letting go
-         would do it. Never takes the pointer. -->
+<!-- progress: a page on its way: a row of dots along the page's top edge, three red ones running over it; and the page's
+     trackpad gestures, a round widget that turns black once letting go does it. -->
+    <div class="loader" aria-hidden="true"><i class="run"></i></div>
     <m-if test="gesture.pull">
-      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
-        <!-- icon: reload --><svg class="line-icon" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"></path></svg>
-      </div>
+      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}"><!-- icon: reload --><svg class="line-icon"></svg></div>
     </m-if>
     <m-if test="gesture.swipe">
-      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
-        <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
-      </div>
+      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}"><!-- icon: back --><svg class="line-icon"></svg></div>
     </m-if>

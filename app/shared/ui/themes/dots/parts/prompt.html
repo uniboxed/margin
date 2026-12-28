@@ -1,7 +1,8 @@
-  <!-- Margin's prompts and confirmations (e.g. "install Margin.app"). -->
+<!-- prompt: a question: a widget in the window's middle, its sign a question mark across a display. -->
   <template m-part="prompt">
     <div class="prompt-layer">
       <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="prompt-sign" aria-hidden="true"><svg class="ask" viewBox="0 0 30 42"><path d="M9 3h.01M15 3h.01M21 3h.01M3 9h.01M27 9h.01M27 15h.01M21 21h.01M15 27h.01M15 39h.01"></path></svg></div>
         <div class="prompt-title">{{prompt.title}}</div>
         <div class="prompt-text">{{prompt.text}}</div>
         <div class="prompt-actions">
