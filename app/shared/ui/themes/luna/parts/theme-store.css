@@ -17,7 +17,7 @@
   .pick i { margin: 0; padding: 0; color: var(--x-ink); }
   .pick > svg { display: none; }
   .pick select { height: 26px; padding: 1px 26px 2px 7px; border: 1px solid var(--x-field-edge); background: var(--x-list); font-size: 13px; }
-  .find > svg { left: 7px; z-index: 1; opacity: 1; }
+  .find > svg { left: 7px; z-index: 1; color: var(--x-sign); stroke-width: 2; opacity: 1; }
   .find input { height: 26px; padding-left: 27px; font-size: 13px; }
   .seg { gap: 2px; padding: 0; border-radius: 0; background: none; }
   .seg button { height: 26px; }
