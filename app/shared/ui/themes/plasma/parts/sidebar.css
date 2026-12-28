@@ -24,6 +24,8 @@
 .plasma .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .plasma .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: plasma-settle var(--m-swipe-settle, 0s) forwards; }
 @keyframes plasma-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+/* A light space beside a dark one: the one coming in brings its own gray. */
+.arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: 0 0 0 var(--pad) var(--win); color: var(--k-fg); }
 .arcadia.plasma.creating .margin-sidebar .space-pane { display: none; }
 .plasma .downloads-slot { flex: none; --download-r: 5px; }
 

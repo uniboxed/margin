@@ -36,6 +36,8 @@
 .arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(9)) .chip { flex: none; height: 20px; }
 .arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(17)) { max-width: 448px; }
 .arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(27)) { max-height: 42px; overflow: hidden auto; scrollbar-width: none; }
+/* Margin starting: the pager's cells, still empty. */
+.arcadia.plasma[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 220px; height: 34px; margin: 0; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--hov) 0 72px, transparent 72px 74px); box-shadow: none; opacity: .7; }
 
 /* The end of the panel. */
 .plasma .panel-rest { flex: 1; min-width: 0; }
@@ -51,6 +53,7 @@
 .arcadia.plasma .tray .receiving { position: absolute; inset: 9px 2px; height: auto; border-radius: 50%; overflow: visible; background: conic-gradient(var(--accent) calc(var(--received, 0) * 1turn), color-mix(in srgb, var(--k-fg) 20%, transparent) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); pointer-events: none; }
 .arcadia.plasma .tray .receiving::before { display: none; }
 .arcadia.plasma .tray .receiving.unsure { background: conic-gradient(var(--accent) 25%, color-mix(in srgb, var(--k-fg) 20%, transparent) 0); animation: plasma-turn 900ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .arcadia.plasma .tray .receiving.unsure { animation: none; } }
 .arcadia.plasma .tray:has(.receiving) svg { width: 16px; height: 16px; }
 
 /* A space's name under the pointer, where its cell doesn't say it. */

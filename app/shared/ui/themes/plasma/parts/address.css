@@ -16,7 +16,7 @@
 .plasma .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; }
 .arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button) { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }
 .arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):is(:hover, [aria-expanded="true"]) { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
-.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):is(:active, [aria-expanded="true"]) { background: var(--prs); }
+.arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):is(:active, [aria-expanded="true"], [aria-busy="true"]) { background: var(--prs); }
 .arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma .margin-sidebar :is(.address-tool, m-site-tools button) svg { width: 22px; height: 22px; opacity: 1; }
 .arcadia.plasma .margin-sidebar .address-tool svg { width: 20px; height: 20px; }

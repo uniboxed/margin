@@ -62,6 +62,7 @@
 .arcadia.plasma .margin-sidebar .folder .folder-icon svg.k-i { position: absolute; inset: -2px; width: 22px; height: 22px; }
 .arcadia.plasma .folder .fold-front svg.k-i, .arcadia.plasma .folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.plasma .folder.open .fold-front svg.k-i { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.plasma .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 120ms linear; } }
 .arcadia.plasma .folder .folder-mark { position: absolute; inset: 6px 0 0; display: grid; place-items: center; width: auto; height: auto; font: 9px/10px var(--k-font); }
 .arcadia.plasma .margin-sidebar .folder-chevron.k-i { flex: none; width: 16px; height: 16px; opacity: 1; }
 .plasma .margin-sidebar .folder.open .folder-chevron { transform: rotate(90deg); }
