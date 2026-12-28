@@ -1,11 +1,13 @@
 /* The window's row: its buttons, the sidebar's, then (in the page card's header) Back, Forward and Reload. Ghost buttons. */
-.shadcn .margin-sidebar .top { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; height: 32px; margin: 8px 0; overflow: hidden; }
-.shadcn .margin-sidebar :is(.keep-open, .bar-button) { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 1px; border-radius: 8px; color: var(--fg); isolation: auto; }
+.shadcn .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; height: 32px; margin: 8px 0; overflow: hidden; }
+.shadcn .margin-sidebar :is(.keep-open, .bar-button) { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 1px; padding: 0; border-radius: 8px; color: var(--fg); isolation: auto; }
 .shadcn .margin-sidebar :is(.keep-open, .bar-button)::before { content: none; }
 .shadcn .margin-sidebar :is(.keep-open, .bar-button):hover { background: var(--hover); }
 .shadcn .margin-sidebar :is(.keep-open, .bar-button):active { background: var(--press); }
 .shadcn .margin-sidebar :is(.keep-open, .bar-button):focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
 .shadcn .margin-sidebar :is(.keep-open, .bar-button) svg { opacity: 1; }
+/* (A narrow sidebar's row: the room between them goes first, then their width, 20 px at the narrowest. All are always there.) */
+.shadcn .margin-sidebar .top > :is(.keep-open, .nav) { flex: 0 1 28px; min-width: 20px; margin: 0 clamp(0px, (100% - 208px) / 8, 1px); }
 .shadcn .margin-sidebar .top .nav { color: var(--muted); }
 .shadcn .margin-sidebar .top .nav:hover { color: var(--fg); }
 .shadcn .margin-sidebar .top .spacer { flex: 1; align-self: stretch; height: 32px; }
@@ -15,13 +17,28 @@
 .shadcn .margin-sidebar .nav-stop { position: static; margin: 0; }
 .shadcn .margin-sidebar .nav:not(.loading) > .nav-stop, .shadcn .margin-sidebar .nav.loading > .nav-reload { opacity: 0; transform: scale(.7); }
 @media (prefers-reduced-motion: no-preference) { .shadcn .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 100ms ease-out, transform 100ms ease-out; } }
-.shadcn .window-controls { display: none; }
-.shadcn[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 1px 0 4px; }
+/* The window's buttons: small outline ones, quiet at rest and all of them in full ink with the pointer on any. */
+.shadcn .window-controls { flex: 0 1 84px; min-width: 60px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 32px; margin: 0; padding: 0 clamp(0px, 100% - 180px, 4px) 0 0; }
+.shadcn .window-controls:empty { display: none; }
+.shadcn .shadcn-control {
+  position: relative; flex: 0 1 24px; min-width: 20px; display: grid; place-items: center; box-sizing: border-box; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--field); color: var(--muted); box-shadow: var(--xs);
+}
+.shadcn .shadcn-control::after { content: ""; position: absolute; inset: -5px -1px; } /* (to press: the row high) */
+.shadcn .shadcn-control svg { display: block; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.shadcn .window-controls:hover .shadcn-control { color: var(--fg); }
+.shadcn .shadcn-control:hover { background: var(--field-hover); }
+.shadcn .window-controls .shadcn-close:hover { border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.shadcn .shadcn-control:active { background: var(--press); }
+.shadcn .shadcn-control:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; color: var(--fg); }
+.shadcn .window-controls:not([data-front], :hover) .shadcn-control { background: none; box-shadow: none; }
+.shadcn .window-controls:not([data-front], :hover) .shadcn-control svg { opacity: .5; }
+.shadcn .window-controls[data-full] .grow, .shadcn .window-controls:not([data-full]) .shrink { display: none; }
 .arcadia.shadcn.creating .margin-sidebar .top .nav { display: none; }
 .shadcn[data-side="right"] .toggle-icon { scale: -1 1; }
-.shadcn[data-side="right"] .margin-sidebar .top { padding-right: 30px; }
+.shadcn[data-side="right"] .margin-sidebar .top { padding-right: clamp(24px, 100% - 150px, 30px); }
 .shadcn[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
-.shadcn[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 2px; }
+.shadcn[data-side="right"] .margin-sidebar .top > .keep-open { position: absolute; right: 0; top: 2px; width: clamp(24px, 100% - 152px, 28px); margin: 0; }
 
 /* Docked: the row's across the window, and from the sidebar's edge it's the card's header. */
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after {
@@ -29,15 +46,18 @@
   background: var(--header); box-shadow: var(--head-ring); clip-path: inset(-1px -1px 0); pointer-events: none; /* (the line under it is the card's) */
 }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top::after { left: var(--k-inset); right: calc(var(--width) + var(--head-shift)); }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { width: 30px; height: 30px; margin-right: 0; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { width: 30px; height: 30px; margin: 0 0 0 calc(var(--k-pad) + var(--k-lead)); }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { width: 28px; margin: 0 1px; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { width: var(--k-lead); margin-left: var(--k-pad); padding-right: 4px; }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { grid-template-columns: calc(16px + var(--k-lead)) repeat(3, var(--k-btn)) minmax(0, 1fr) auto var(--k-last); }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .keep-open { top: auto; margin: 0 var(--k-pad) 0 0; }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .window-controls { margin-left: 16px; }
 /* Where the window's dragged: the sidebar's part of the row (the switcher over it takes its own presses), and the header between
    where you are and the tools at its end. (The first takes the pointer, or a double-click there is one on the sidebar's empty part.) */
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: calc(var(--k-pad) + var(--k-lead) + 32px); right: auto; width: calc(var(--width) - var(--k-pad) - var(--k-lead) - 32px); pointer-events: auto; }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { left: auto; right: 40px; width: calc(var(--width) - 40px); }
 /* (With the switcher in this row, only the strip over it.) */
-.arcadia.shadcn:is(:not([data-mode="windowed"]), [data-side="right"]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { top: calc(-1 * var(--k-caption)); bottom: auto; height: var(--k-caption); }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .spacer { top: calc(-1 * var(--k-caption)); bottom: auto; height: var(--k-caption); }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .shadcn-drag {
   display: block; position: absolute; top: 0; bottom: 0; left: calc(var(--k-start) + min(var(--k-address), var(--k-crumbs)) + 4px); width: calc(var(--k-address) - var(--k-crumbs) - 100px);
 }

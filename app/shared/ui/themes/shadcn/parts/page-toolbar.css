@@ -8,7 +8,7 @@
 .shadcn[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { margin-left: -8px; } /* (28 px wide where Margin makes room for 20: the address in the middle) */
 .shadcn m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.shadcn m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.shadcn m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
-.shadcn m-page-toolbar button[aria-expanded=true] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.shadcn m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 10%, transparent); }
 .shadcn m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 14%, transparent); }
 .shadcn m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .shadcn m-page-toolbar button:disabled { opacity: .5; }

@@ -59,6 +59,7 @@
   --k-caption: 8px;
   --k-pad: 8px;
   --k-btn: 30px;
+  --k-lead: 84px; /* the window's buttons: three of 24, 4 apart */
   --head-shift: 0px; /* as far as the header's page has made room for the Library */
   --k-first: calc(var(--width) + var(--head-shift) + 8px);
   --k-start: calc(var(--width) + var(--head-shift) + 118px);

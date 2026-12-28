@@ -31,10 +31,9 @@
 .arcadia.shadcn.creating .margin-sidebar :is(.space-pane, .shadcn-head) { display: none; }
 
 /* New Tab: an outline button, its key at the end. Room over it for the space's switcher, which slides with its space. */
-/* (The switcher over it goes up into the window's row where the window's buttons aren't. Told here, not on the window: a change
-   of mode would style every row anew.) */
-.shadcn .shadcn-head { position: relative; flex: none; height: 32px; margin: 6px 0 8px; }
-.arcadia.shadcn:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [data-mode="windowed"]:not([data-side="right"])) .shadcn-head { margin-top: calc(var(--switch) + 6px); }
+/* (On the right the switcher over it goes up into the window's row, whose buttons are at the window's other end.) */
+.shadcn .shadcn-head { position: relative; flex: none; height: 32px; margin: calc(var(--switch) + 6px) 0 8px; }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { margin-top: 6px; }
 .shadcn .shadcn-new {
   display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 0 8px; overflow: hidden; box-sizing: border-box; width: 100%; height: 100%; padding: 0 5px 0 7px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--field); color: var(--fg); box-shadow: var(--xs); font-size: 14px; font-weight: 500; text-align: left;
@@ -65,3 +64,18 @@
 .arcadia.shadcn.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
 .arcadia.shadcn:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
 .arcadia.shadcn.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { visibility: hidden; }
+
+/* An empty space's page: a dashed box in its middle. Only where Margin says there's nothing in the page's place, and a moment
+   after: a tab closing shows the next one. */
+.arcadia.shadcn .shadcn-empty { display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--bg); }
+.arcadia.shadcn:not([m-page-state="empty"]) .shadcn-empty, .arcadia.shadcn[m-starting] .shadcn-empty, .shadcn m-launcher:has(> *) ~ .shadcn-empty { display: none; }
+.shadcn .shadcn-empty-box { display: flex; flex-direction: column; align-items: center; gap: 16px; box-sizing: border-box; width: min(100%, 384px); padding: 48px 24px; border: 1px dashed var(--k-surface-line); border-radius: 12px; animation: shadcn-fade 160ms ease-out 160ms backwards; }
+.shadcn .shadcn-empty-media { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--soft); }
+.arcadia.shadcn .shadcn-empty-media svg.k-i { width: 20px; height: 20px; }
+.shadcn .shadcn-empty strong { font-size: 16px; font-weight: 500; line-height: 24px; }
+.shadcn .shadcn-empty-new { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-surface); color: inherit; box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
+.arcadia.shadcn .shadcn-empty-new svg.k-i { width: 16px; height: 16px; }
+.shadcn .shadcn-empty-new:hover { background: var(--k-select); }
+.shadcn .shadcn-empty-new:active { background: var(--soft-hover); }
+.shadcn .shadcn-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .shadcn .shadcn-empty-box { animation: none; } }

@@ -4,7 +4,6 @@
   position: absolute; z-index: 3; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--head) + var(--switch) + 6px)); box-sizing: border-box; height: var(--switch);
   display: grid; grid-template: 18px 16px / 32px minmax(0, 1fr) 16px; align-content: center; gap: 0 8px; padding: 0 8px; border-radius: 8px; color: var(--fg); container-type: inline-size;
 }
-.arcadia.shadcn:not([data-mode="windowed"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 34px; }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 34px; }
 .shadcn .margin-sidebar .space-title:hover { background: var(--hover); }
 .shadcn .margin-sidebar .space-title:has(> .title-more:active) { background: var(--press); }

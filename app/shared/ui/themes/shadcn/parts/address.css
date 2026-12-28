@@ -20,7 +20,7 @@
 .shadcn .margin-sidebar .address-tool:focus-visible, .shadcn m-site-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 .shadcn .margin-sidebar .address-tool svg.k-i { width: 16px; height: 16px; }
 .arcadia.shadcn m-site-tools button { border-radius: 6px; }
-.arcadia.shadcn m-site-tools button[aria-expanded=true] { background: var(--active); }
+.arcadia.shadcn m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--active); }
 .arcadia.shadcn[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
 .arcadia.shadcn[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
 .arcadia.shadcn[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }

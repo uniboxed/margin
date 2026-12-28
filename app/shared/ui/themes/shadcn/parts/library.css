@@ -93,3 +93,12 @@
 .arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
 .arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px -20px -20px calc(100% - 48px)); }
 .arcadia.shadcn[data-side="right"].library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px calc(100% - 48px) -20px -20px); }
+/* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the very same
+   place: they stay as it comes in, its nav under them. */
+.shadcn .library > .window-controls { display: none; }
+.arcadia.shadcn[m-page-toolbar] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 8px; left: var(--pad); width: 84px; padding-right: 4px; }
+.arcadia.shadcn[m-page-toolbar]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.shadcn[m-page-toolbar]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.arcadia.shadcn[m-page-toolbar][data-side="right"] .library > .window-controls { left: auto; right: max(8px, calc(var(--lib-split) - 92px)); }
+.arcadia.shadcn[m-page-toolbar] .library:has(> .window-controls:not(:empty)) .lib-rail { padding-top: 48px; }
+.arcadia.shadcn[m-page-toolbar][m-sidebar-fixed] .library:has(> .window-controls:not(:empty)) .lib-main { top: 40px; }

@@ -3,6 +3,12 @@
        isn't shown at all. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- (Only with Margin's toolbar over the page: else the window's own row stays, its buttons with it.) -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="shadcn-control shadcn-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <button class="shadcn-control" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button class="shadcn-control" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="grow" d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/><path class="shrink" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button>
+      </m-window-controls>
       <nav class="lib-rail" aria-label="Library sections">
         <button class="lib-back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg><span class="lib-label">Back</span></button>
         <m-for each="library.sections" as="sec">
