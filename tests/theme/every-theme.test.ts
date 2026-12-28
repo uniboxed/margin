@@ -13,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 /** The themes whose menus have no icons. */
-const WORDS_ALONE = new Set(['metro', 'adwaita']);
+const WORDS_ALONE = new Set(['metro', 'adwaita', 'macintosh']);
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
   test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief, a notice', { skip: absent(engine) }, async (t) => {

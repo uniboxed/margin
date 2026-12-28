@@ -418,6 +418,7 @@ for (const [engineName, engine] of ENGINES) {
         fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },
+        macintosh: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         pixel: { variant: 'cells', sliders: [] },
         shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },

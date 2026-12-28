@@ -48,6 +48,9 @@ const highlight = (light: string, dark: string) => (css: string) => decl(css, ['
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** One palette for another, each its colors in one order, six letters a color. */
 const exchange = (from: string, to: string): Paint => swap(Object.fromEntries(from.match(/.{6}/g)!.map((c, i) => [`#${c}`, `#${to.slice(i * 6, i * 6 + 6)}`])));
+/** Macintosh's two values as another screen has them: its icons, black and white over that, as dim, and what's said on the accent as its paper. */
+const tinted = (value: string, name: string, map: Record<string, string>, dim: string, paper: string): Choice => ({ ...scheme(value, name, swap(map)),
+  css: (css) => decl(decl(css, ['--bit'], (v) => `${v} brightness(${dim})`), ['--on-accent'], () => `oklch(from var(--accent) clamp(.2, (0.67 - l) * 1000, ${paper})`) });
 /** Material's accent roles, each at the lightness it has: how strong at most, and turned by how much. (Its third color is turned already.) */
 const roles = (main: number, container: number, turn = 0) => (css: string) => decl(css, ['--primary', '--primary-container', '--on-primary-container', '--secondary-container', '--on-secondary-container', '--tertiary-container', '--on-tertiary-container'],
   (v, name) => v.replace(/(oklch\(from var\(--space-color\) [\d.]+ )min\(c,\s*([\d.]+)\) h\)/g, (_, head, most) => `${head}min(c, ${+(Number(most) * (name.includes('secondary') ? container : main)).toFixed(3)}) ${turn && name.includes('secondary') ? `calc(h + ${turn})` : 'h'})`)
@@ -158,6 +161,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('icons', 'Their icons', (css) => `${css}.omarchy .margin-sidebar .chip:not(.iconless) :is(.chip-n,.chip-front){display:none}.omarchy .margin-sidebar .chip:not(.iconless) .chip-icon{display:block;font-size:13px}.omarchy .margin-sidebar .chip.active:not(.iconless){box-shadow:inset 0 -2px var(--o-fg)}`)] },
   ],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250], [0.035, 255])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27], [0.06, 45])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195], [0.055, 75])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150], [0.055, 170])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5], [0.05, 335]))] }],
+  macintosh: [
+    { id: 'palette', name: 'Screen', sample: ['#ffffff', '#000000'], choices: [scheme(null, 'White'), tinted('phosphor', 'Phosphor', { '#000000': '#0a1420', '#ffffff': '#dcebf5' }, '.9', '.92) .02 233'), tinted('portable', 'Portable', { '#000000': '#20261a', '#ffffff': '#b4bfa0' }, '.72', '.79) .045 121')] },
+    { id: 'pattern', name: 'Desktop pattern', help: 'Between the windows, and in an empty space.', choices: [own(null, 'Each space its own'), ...['Gray', 'Light', 'Dark', 'Dots', 'Rain', 'Brick', 'Scale', 'Tile'].map((name) => own(name.toLowerCase(), name, (css) => `${css}.arcadia.macintosh.macintosh.macintosh,.macintosh :is(.mac-desk,.launcher-ground)[data-pattern][data-pattern]{--desk:var(--p-${name === 'Gray' ? 'desk' : name.toLowerCase()})}`))] },
+    { id: 'sites', name: 'Icons', help: 'Of sites and apps, and the signs of spaces.', choices: [own(null, 'Black and white'), own('color', 'In their colors', (css) => `${css}.macintosh :is(.avatar:not(.letter),.mac-sign,.opening-icon,m-pane-loader>img,.menu-icon svg){filter:none!important;mix-blend-mode:normal!important}.macintosh .mac-sign{background:none;color:inherit}.macintosh .mac-sign::after{content:none}`)] },
+  ],
   plasma: [
     // (Breeze Twilight: the panel and what opens from it dark in light mode too. Breeze Classic: a dark title bar alone.)
     { id: 'palette', name: 'Color scheme', help: 'In dark mode all three are Breeze Dark.', choices: [own(null, 'Breeze'),
@@ -248,7 +256,7 @@ export function ownCss(css: string, id: string, chosen: OwnChosen): string {
   const paint = painted(id, chosen);
   let out = paint ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => { const v = paintText(value, paint); return v === value ? all : `${name}:${v}`; }) : css;
   for (const o of ownOptions(id)) {
-    const at = o.id !== 'palette' || !paint ? chosen[o.id] : undefined;
+    const at = chosen[o.id]; // (a scheme can change more than its colors)
     if (at === undefined) continue;
     if (o.id === 'dot') out = decl(out, ['background'], (v) => (v.trim() === '#d71921' ? (at === 'space' ? 'var(--space-color)' : at) : v));
     else out = o.choices.find((c) => c.value === at)?.css?.(out) ?? out;

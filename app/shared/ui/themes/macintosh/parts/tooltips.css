@@ -1,0 +1,5 @@
+/* What a sign does: a white plate in the small face, its keys after it. */
+.arcadia.macintosh m-tool-hint { position: fixed; z-index: 2147483632; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: max-content; max-width: min(300px, 100vw - 10px); min-height: 18px; padding: 1px 5px 1px 6px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); font: 300 12px/14px var(--k-font); overflow-wrap: anywhere; pointer-events: none; }
+.arcadia.macintosh m-tool-hint kbd { margin-left: 9px; padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
+.arcadia.macintosh m-tool-hint kbd + kbd { margin-left: 0; }
+.arcadia.macintosh m-tool-hint[m-kind="row"] { min-height: 18px; }

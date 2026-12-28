@@ -1,0 +1,67 @@
+  <!-- The page area with nothing in it: the bare desktop. A new tab in a browser has the space's pins on it as pictures and
+       the Open box in the middle, with what was archived last. Settings is the Control Panel, the Brief a sheet. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="settings-page brief-page">
+        <div class="brief-sheet mac-scroll">
+          <header class="brief-head"><h1 class="brief-title">{{launcher.brief.title}}</h1><span class="brief-space">{{launcher.brief.space}}</span></header>
+          <m-settings class="settings-slot"></m-settings>
+        </div>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <div class="launcher-ground" m-attr:data-pattern="{{space.color}}" aria-hidden="true"></div>
+    <main class="launcher mac-scroll">
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles" aria-label="Pinned">
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <span class="tile-pic"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if></span>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <div class="open-box mac-dlg">
+        <m-if test="launcher.canSearch"><label class="search-field"><span class="go-to">Go to:</span><input class="launcher-query mac-field-in" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off"></label></m-if>
+        <m-if test="launcher.hasArchive">
+          <section class="archive-section">
+            <h2>Recently archived</h2>
+            <ul class="archive-list mac-scroll">
+              <m-for each="launcher.archive" as="a">
+                <li class="archive-item">
+                  <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                    <m-if test="a.icon">
+                      <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                      <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                    </m-if>
+                    <span class="title">{{a.title}}</span>
+                    <span class="when">{{a.ago}}</span>
+                  </a>
+                </li>
+              </m-for>
+            </ul>
+            <m-if test="launcher.more"><button class="archive-more mb" m-action="launcher.more">{{launcher.moreLabel}}</button></m-if>
+          </section>
+        </m-if>
+        <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+        <m-if test="launcher.hasSettings">
+          <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+            <m-if test="launcher.settingsPage"><h1 class="settings-heading">Settings</h1></m-if>
+            <m-if test="launcher.canSearch"><div class="settings-summary"><button class="mb" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open">Settings</button></div></m-if>
+            <m-settings class="settings-slot"></m-settings>
+          </section>
+        </m-if>
+      </div>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

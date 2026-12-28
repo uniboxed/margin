@@ -1,0 +1,20 @@
+/* What's coming in, under the list: a line each, its measure filling with the pattern. */
+@layer margin-downloads {
+  :host { color: var(--blk); font: 400 16px/18px var(--k-font); }
+  ul { gap: 0; padding: 0; }
+  .ui-card { border-top: 1px solid var(--blk); border-radius: 0; background: var(--wht); animation: none; }
+  .ui-card:hover { background: var(--dotted), var(--wht); }
+  button { border-radius: 0; }
+  .open { grid-template-columns: 16px minmax(0, 1fr); column-gap: 7px; padding: 4px 8px 6px; }
+  .open:active { background: var(--blk); color: var(--wht); }
+  .open svg { width: 16px; height: 16px; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; opacity: 1; }
+  .ui-title { font: 400 16px/18px var(--k-font); }
+  .ui-note { color: inherit; font: 300 12px/13px var(--k-font); }
+  .bar { height: 8px; margin-top: 4px; border: 1px solid currentColor; border-radius: 0; background: none; }
+  .bar i { border-radius: 0; background: var(--p-gray); }
+  .tools { top: 4px; right: 4px; height: auto; gap: 0; }
+  .ui-tool { width: 24px; height: 24px; border-radius: 0; background: none; }
+  .ui-tool:hover { background: var(--dotted); }
+  .ui-tool svg { width: 12px; height: 12px; stroke-width: 2.5; }
+  :focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+}

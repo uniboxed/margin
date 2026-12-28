@@ -1,0 +1,52 @@
+/* The site's panel hangs from its sign: four cells, the extensions, the site's switches as check boxes with their state under
+   them, then the lock. */
+@layer margin-site-panel {
+  :host { width: min(248px, 100vw - 12px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); color: var(--blk); font: 700 16px/18px var(--k-font); animation: none; }
+  :host::before, :host::after { content: none; }
+  .ui-title { opacity: 1; }
+  .ui-heading { padding: 8px 12px 4px; opacity: 1; font: 300 12px/14px var(--k-font); }
+  .ui-note { padding: 8px 12px; opacity: 1; font: 300 12px/14px var(--k-font); }
+  section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); }
+  .site-actions { grid-auto-flow: column; border-bottom: 1px solid var(--blk); }
+  .site-actions svg { width: 16px; height: 16px; }
+  .ui-button { justify-content: center; width: auto; height: 32px; padding: 0; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); }
+  .ui-button::before { content: none; }
+  .ui-button + .ui-button { border-left: 1px solid var(--blk); }
+  .ui-button:enabled:hover { background: var(--dotted); }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
+  .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 1px 12px 8px 13px; }
+  .site-tiles > * { position: relative; height: 36px; margin: -1px 0 0 -1px; border: 1px solid var(--blk); }
+  .site-tiles .site-pin { width: 100%; height: 100%; border: 0; font-size: 16px; }
+  .site-tiles .site-pin m-ext-icon { width: 16px; height: 16px; }
+  .site-manage { grid-column: 1 / -1; }
+  /* The browser's list: a row each, its pin at the end, thin while it isn't pinned. */
+  :host > div > div { align-items: center; height: 24px; }
+  :host > div > div > button { height: 24px; }
+  :host > div > div > [data-tool="pin"] { flex: none; justify-content: center; width: 32px; padding: 0; }
+  [data-tool="pin"][aria-pressed="false"] svg { mask: var(--thin); }
+  .site-tiles [data-tool="pin"] { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; padding: 0; border-radius: 0; background: none; color: var(--blk); }
+  .site-tiles [data-tool="pin"] svg { width: 12px; height: 12px; background: var(--wht); }
+  .ui-row { width: auto; height: 24px; border-radius: 0; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); }
+  .ui-row:enabled:hover { background: var(--dotted); }
+  .ui-row:enabled:is(:active, :focus-visible) { outline: 0; background: var(--blk); color: var(--wht); }
+  .ui-row:disabled { opacity: 1; & > * { color: transparent; background: var(--dim-word) text; } & > small { color: var(--blk); background: none; } }
+  /* A switch: its box where its picture was, the × only when it's on. */
+  button.site-setting { position: relative; display: block; height: 38px; padding: 2px 8px 0 31px; text-align: left; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting svg { position: absolute; left: 12px; top: 5px; width: 12px; height: 12px; }
+  .site-setting > svg { box-sizing: border-box; padding: 0; border: 1px solid currentColor; border-radius: 0; background: none; color: inherit; }
+  .site-setting > svg > * { display: none; }
+  .site-setting[aria-pressed="true"] > svg { background: linear-gradient(45deg, transparent 6.3px, currentColor 6.4px 7.7px, transparent 7.8px), linear-gradient(-45deg, transparent 6.3px, currentColor 6.4px 7.7px, transparent 7.8px); }
+  .site-setting:not([aria-pressed]) > svg { display: none; }
+  .site-setting[aria-pressed]::after { content: none; }
+  .site-setting small { padding: 0; font: 300 12px/13px var(--k-font); opacity: 1; }
+  hr { height: 1px; margin: 5px 0; background: var(--dot-h); }
+  .ui-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 5px; padding: 0; background: var(--dot-h) 0 0 / 100% 1px no-repeat; font: 700 16px/18px var(--k-font); }
+  .site-host { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 9px 12px; }
+  .site-host svg { width: 16px; height: 16px; }
+  footer > button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border-radius: 0; }
+  footer > button:enabled:is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
+  footer > button svg { width: 16px; height: 16px; }
+  .site-origin { padding: 0 12px 9px; font: 300 12px/14px var(--k-font); white-space: normal; overflow-wrap: anywhere; }
+  [hidden] { display: none; }
+}

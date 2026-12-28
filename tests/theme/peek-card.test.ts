@@ -125,7 +125,9 @@ for (const [name, engine] of ENGINES) {
         // The page area around the card: dimmed (main shows through, darker), the dim never taking the pointer now.
         if (id !== 'default') {
           const dim = await ev(() => T.rtComputed('.preview-dim', 'box-shadow'));
-          assert.match(dim ?? '', /(rgba?|color)\(.*\b\d{3,}px/, `the dim: ${dim}`);
+          // (Macintosh has no gray and no veil: the page's own title bar goes plain instead.)
+          if (String(id) === 'macintosh') assert.deepEqual([dim, await ev(() => T.rtCount('.lid-bar.behind'))], [null, 1]);
+          else assert.match(dim ?? '', /(rgba?|color)\(.*\b\d{3,}px/, `the dim: ${dim}`);
           assert.equal(await ev(() => T.rtComputed('.preview-backdrop > button', 'pointer-events')), 'none', 'the scrim never the pointer\'s once the window is in place');
         }
         const sizeAgain = (await ev(() => T.rtPeekPage()))!;

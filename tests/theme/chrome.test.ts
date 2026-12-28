@@ -335,7 +335,8 @@ for (const [name, engine] of ENGINES) {
         const panel = page.locator('m-site-panel');
         const toggle = page.locator('.keep-open, .side-toggle, .sidebar-toggle');
         const left = await toggle.boundingBox();
-        assert.ok(left && left.x < 320);
+        // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
+        assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < 320));
         const checkToggle = async (expected: NonNullable<typeof left>) => {
           assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
           const now = (await toggle.boundingBox())!;
@@ -357,7 +358,8 @@ for (const [name, engine] of ENGINES) {
         // (One with a strip on the page's box: its page under what's left of that.)
         const plainTop = async () => (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
-        const underStrip = () => page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().bottom);
+        // (Macintosh's window under it keeps its title too.)
+        const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
         const corners = await page.evaluate(() => T.rtRadii()!);
         // (The page's bottom corners with the toolbar on: a look with a bar has them as with none.)
         const below = () => (ARCADIA_LOOKS[id]?.bar ? Array(2).fill(Math.max(...corners)) : corners.slice(2));
